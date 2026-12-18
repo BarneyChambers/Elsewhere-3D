@@ -1,4 +1,5 @@
 import {dist2,turn} from './geo.js'
+import {carrySwimmer} from './swim.js'
 import {stride} from './pace.js'
 import {advanceDrive,applyDrive,driveBaseline,motorInput,replayDrive} from './vehicle-replay.js'
 import {PassengerMotion} from './passenger-motion.js'
@@ -21,8 +22,8 @@ export class MovementHistory{
     this.steps.push(this.current)
     g.motionHistory=this
   }
-  stride(motion,vel,air,attack){
-    if(this.current)Object.assign(this.current,{motion,vel,air,attack})
+  stride(motion,vel,air,attack,afloat){
+    if(this.current)Object.assign(this.current,{motion,vel,air,attack,afloat})
   }
   finish(){this.current=null}
   motor(g,input,dt){
@@ -67,7 +68,9 @@ export class MovementHistory{
         commands.push({input:step.input,dt})
       }else if(step.motion&&!car){
         stride(velocity,step.motion,step.vel,step.air,step.attack,dt)
-        const next=g.space.move(p,[velocity[0]*dt,velocity[1]*dt],y,.33,step.low?1.24:1.74)
+        const delta=[velocity[0]*dt,velocity[1]*dt]
+        if(step.afloat)carrySwimmer(g.space,p,delta,dt)
+        const next=g.space.move(p,delta,y,.33,step.low?1.24:1.74)
         speed=Math.sqrt(dist2(p,next))/dt
         p=next
         if(step.jump&&!air&&!step.low&&!g.swimming&&!g.focus){air=true;vertical=4.08}

@@ -285,8 +285,8 @@ Compare the walkable floors, road decks, skyline and one-metre water mask to the
 
 Match a wet or dry metre on the walkable terrain to its painted surface. The game clock drives both the shoreline used for movement and the shader. Check the Kaldvik horizon against the same survey as the nearby rock.
 
-- **Source** [waterscapes](src/waterscapes.js) · [bank cover](src/bank-cover.js) · [fjord](src/fjord.js)
-- **Tests** [waterscapes](tests/waterscapes.test.mjs) · [bank cover](tests/bank-cover.test.mjs) · [fjord](tests/fjord.test.mjs)
+- **Source** [waterscapes](src/waterscapes.js) · [current field](src/water-current.js) · [bank cover](src/bank-cover.js) · [fjord](src/fjord.js)
+- **Tests** [waterscapes](tests/waterscapes.test.mjs) · [current, helm and swimmer](tests/water-current.test.mjs) · [bank cover](tests/bank-cover.test.mjs) · [fjord](tests/fjord.test.mjs)
 
 ### Land and water
 

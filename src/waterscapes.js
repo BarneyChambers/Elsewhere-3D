@@ -1,5 +1,6 @@
 import {HALF,SIZE,clamp,hits} from './geo.js'
 import {sampleWaterscape,riverStage,waterCycle} from '../Elsewhere/src/waterscapes.js'
+import {stageDepth,waterCurrentAxis} from '../Elsewhere/src/water-current.js'
 import {boatWaterKind} from '../Elsewhere/src/boat-water.js'
 
 // Preserve the depth already measured at a permanent wet survey cell.
@@ -23,6 +24,29 @@ export function surveyedColumn(d,p){
 // The same threshold travels in the terrain texture's unused alpha channel.
 // Values 211..254 encode depth for the water colour. Ordinary ink is opaque.
 const tideBase=3,floodBase=110
+export const CURRENT_GRID=4
+
+// The local channel axis changes slowly compared with water depth. Keep
+// 25 vectors per wet sector, sampled at shared boundaries in world metres.
+function currentGrid(site,x0,z0){
+  if(!site.channel&&!site.banks)return
+  const pitch=SIZE/CURRENT_GRID,data=new Float32Array(2*(CURRENT_GRID+1)**2)
+  let active=false
+  for(let j=0,k=0;j<=CURRENT_GRID;j++)for(let i=0;i<=CURRENT_GRID;i++,k+=2){
+    const axis=waterCurrentAxis(site,[x0+i*pitch,z0+j*pitch])
+    if(!axis||!(axis[0]||axis[1]))continue
+    active=true
+    data[k]=axis[0];data[k+1]=axis[1]
+  }
+  if(active)return data
+}
+
+export function bankDepthAt(band,minutes=0){
+  const river=band>=floodBase,levels=waterCycle(minutes)
+  const contour=(band-(river?floodBase:tideBase))/100
+  return stageDepth(river?levels.flood:levels.tide,contour)
+}
+
 const surfaces={water:5,bare_rock:6,sand:7,snow:8,mud:9,wetland:18,gravel:27}
 export function surveyBanks(tile){
   const site=tile.waterscapes.find(s=>hits(s.box,tile.box))
@@ -51,7 +75,10 @@ export function surveyBanks(tile){
     ink[k+2]=128
     ink[k+3]=band>2?band:s.water?211+Math.round(43*clamp(Math.log1p(s.depth)/4)):255
   }
-  if(touched)return {bands,ink,waterColumns,stages:[...stages].sort((a,b)=>a-b)}
+  if(touched){
+    const waterCurrent=waterColumns&&currentGrid(site,x0,z0)
+    return {bands,ink,waterColumns,waterCurrent,stages:[...stages].sort((a,b)=>a-b)}
+  }
 }
 
 // Sample at pixel centres, including small masks used by distant sectors.

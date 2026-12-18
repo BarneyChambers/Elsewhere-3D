@@ -1,6 +1,7 @@
 import {esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
 import {powerBar} from '../motor-dash.js'
+import {currentAt} from '../water-current.js'
 import {exitBoat} from './gameplay.js'
 
 const electric=b=>b.plan.drive==='electric'
@@ -71,6 +72,19 @@ export function helmKey(g,key,shift=false){
   if(key==='KeyR')service(g,b,shift)
 }
 
+const directions=['E','SE','S','SW','W','NW','N','NE']
+function waterLabel(g,b){
+  const flow=currentAt(g.space,b.p)
+  if(flow){
+    const knots=Math.hypot(...flow)*3600/1852
+    if(knots>=.05){
+      const index=Math.round(Math.atan2(flow[1],flow[0])*4/Math.PI)&7
+      return 'Current '+directions[index]+' '+knots.toFixed(1)+' kn'
+    }
+  }
+  return b.kind==='sea'?'Open water':b.kind==='river'?'River':'Lake'
+}
+
 export function helmHud(g){
   const b=g.helm,p=b.plan,crew=g.helmSeat>0,first=g.helmView??b.first
   const speed=Math.hypot(b.v,b.drift)*3600/1852
@@ -80,7 +94,7 @@ export function helmHud(g){
     crew?'Passenger  ·  Leave at a stop':!b.hp?keyName('marineRepair')+' to repair the engine':
     !b.fuel?keyName('marineFuel')+(electric(b)?' to fit a battery':' to add fuel'):
     margin<.44?'Shallows · Slow ahead':null
-  const hint=warning||(b.kind==='sea'?'Open water':b.kind==='river'?'River':'Lake')+
+  const hint=warning||waterLabel(g,b)+
     '  ·  '+(margin>=100?'100+':Math.max(0,margin).toFixed(1))+' m under keel'+(b.lights?'  ·  Lights on':'')
   const state=b.waiting?'Waiting':b.v<-.19?'Astern':b.v>.19?'Ahead':'Stopped'
   const gauge='<div class="dash aircraftDash"><strong>'+speed.toFixed(speed<10?1:0)+'</strong><small>kn</small>'+

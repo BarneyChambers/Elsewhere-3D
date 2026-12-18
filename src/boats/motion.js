@@ -1,4 +1,5 @@
 import {clamp,decay,facing,TAU} from '../geo.js'
+import {currentAt} from '../water-current.js'
 import {sampleWaves} from '../waves.js'
 import {boatPlan} from './plan.js'
 
@@ -44,7 +45,24 @@ function thrust(b,p,throttle,stop,slow,dt){
   return clamp(v,-p.reverse,p.speed)
 }
 
-function step(b,gas,turn,brake,slow,dt,clear,consume){
+// Hold station automatically beside a jetty. Release gradually over the
+// first knot of way so that a stopped or unattended hull never drifts.
+function hullFlow(space,p,v,drift){
+  const speed=Math.hypot(v,drift)
+  if(speed<=.05)return null
+  const flow=currentAt(space,p)
+  if(!flow||speed>=.58)return flow
+  const a=(speed-.05)/.53,k=a*a*(3-2*a)
+  return [k*flow[0],k*flow[1]]
+}
+
+export function hullVelocity(space,b){
+  const flow=hullFlow(space,b.p,b.v,b.drift)
+  return [b.u[0]*b.v-b.u[1]*b.drift+(flow?.[0]??0),
+    b.u[1]*b.v+b.u[0]*b.drift+(flow?.[1]??0)]
+}
+
+function step(b,gas,turn,brake,slow,dt,clear,consume,space){
   const p=b.plan
   const steer=decay(b.steer,turn,p.tiller?8:5.6,dt)
   const available=b.fuel>0&&b.hp>0
@@ -66,20 +84,24 @@ function step(b,gas,turn,brake,slow,dt,clear,consume){
   const drift=Math.abs(side)<.0001?0:side*Math.exp(-damping*dt)
   const cross=(b.drift+drift)*.5
   const a=b.yaw+rotation*.5,s=Math.sin(a),c=Math.cos(a)
-  const pos=[b.p[0]+(s*speed+c*cross)*dt,b.p[1]+(s*cross-c*speed)*dt]
   if(speed||cross||rotation){
+    // Add stream set to velocity over ground. Propeller thrust, drag,
+    // fuel and sideslip are all relative to the surrounding water.
+    const flow=hullFlow(space,b.p,speed,cross)
+    const east=s*speed+c*cross+(flow?.[0]??0),south=s*cross-c*speed+(flow?.[1]??0)
+    const pos=[b.p[0]+east*dt,b.p[1]+south*dt]
     // Only commit a checked step. Late sectors preserve helm and fuel,
     // hard contacts leave the hull at its last valid position.
     const q=clear(pos,yaw,p)
     if(!q.ok){
       if(q.reason==='unloaded')return q
-      const impact=Math.hypot(v,drift,spin*p.length*.5)
+      const impact=Math.hypot(east,south,spin*p.length*.5)
       stopBoat(b)
       return {...q,impact}
     }
     b.waterY=q.level;b.depth=q.depth;b.kind=q.kind
     b.p=pos;b.u=facing(yaw);b.yaw=yaw
-    b.distance+=Math.hypot(speed,cross)*dt
+    b.distance+=Math.hypot(east,south)*dt
     b.boarding=null
   }
   b.v=v;b.drift=drift;b.spin=spin;b.steer=steer;b.throttle=power
@@ -91,15 +113,17 @@ function step(b,gas,turn,brake,slow,dt,clear,consume){
   }
 }
 
-export function advanceHull(b,input,dt,clear,consume){
+export function advanceHull(b,input,dt,clear,consume,space){
   const gas=clamp((+!!input.w-+!!input.s)||input.gas||input.pad?.gas||0,-1,1)
   const steer=clamp((+!!input.d-+!!input.a)||input.steer||input.pad?.steer||0,-1,1)
   const brake=input.jump||input.pad?.lock||input.pad?.opposed||input.w&&input.s
   // Bound the movement of the furthest end through a steering sweep.
-  const travel=Math.hypot(b.v,b.drift)+(Math.abs(b.spin)+.36)*b.plan.length*.55+b.plan.accel*dt
+  const sector=space?.get?.(b.p)
+  const stream=sector?.waterCurrent||sector?.riverFlow?1.25:0
+  const travel=stream+Math.hypot(b.v,b.drift)+(Math.abs(b.spin)+.36)*b.plan.length*.55+b.plan.accel*dt
   const count=Math.max(1,Math.ceil(dt*60-1e-8),Math.ceil(travel*dt/.29))
   for(let i=0;i<count;i++){
-    const hit=step(b,gas,steer,brake,input.slow||input.pad?.slow,dt/count,clear,consume)
+    const hit=step(b,gas,steer,brake,input.slow||input.pad?.slow,dt/count,clear,consume,space)
     if(hit)return hit
   }
 }

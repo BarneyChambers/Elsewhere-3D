@@ -7,6 +7,7 @@ import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
 import {inspect} from '../src/inspection.js'
 import {localWaterStage} from '../src/map.js'
+import {boatWater} from '../src/boat-water.js'
 import {depthAt} from '../src/swim.js'
 import {surveyBanks,paintBanks,surveyBand} from '../src/waterscapes.js'
 import {tile,centerBox,SIZE,HALF} from '../src/geo.js'
@@ -64,7 +65,17 @@ test('each tidal and river contour controls surface ink, navigation, movement an
         const wet=t>=crossing&&t<=period-crossing
         assert.equal(g.space.water(p),wet,f.id)
         assert.equal(d.shore[i],wet?1:0)
-        assert.equal(depthAt(g.space,p),wet?.31:0)
+        const depth=depthAt(g.space,p)
+        const standing=boatWater(g.space,p)
+        if(wet){
+          assert.ok(standing.estimated)
+          assert.ok(Math.abs(depth*.89-standing.depth)<1e-8)
+          if(t===period/2)assert.equal(depth,.31)
+          else assert.ok(depth>0&&depth<.05)
+        }else{
+          assert.equal(depth,0)
+          assert.equal(standing,null)
+        }
         assert.equal(localWaterStage(code,t).level>=inundation,wet)
       }
       assert.equal(g.navVersion,version+2)

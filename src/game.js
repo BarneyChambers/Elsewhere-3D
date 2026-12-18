@@ -65,7 +65,7 @@ import {integrateBoats,parkedBoats,boatOffer,unloadBoats,releaseHelm} from './bo
 import {restoreBoats,boatSnapshot} from './boats/records.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
-import {immersion} from './swim.js'
+import {carrySwimmer,immersion} from './swim.js'
 import {seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {climbHeight,headroom,planStep,startVault,vaultStep} from './traversal.js'
@@ -1015,10 +1015,12 @@ export class Game extends Survival{
     const regen=this.focus&&!this.equip.gun?.328:1
     if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen*staminaRecovery(this))
     if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
-    this.motionHistory?.stride(motion,vel,this.air,this.attack)
+    const afloat=this.swimming&&!this.air&&!this.support
+    this.motionHistory?.stride(motion,vel,this.air,this.attack,afloat)
     stride(this.velocity,motion,vel,this.air,this.attack,dt)
     const previous=this.p,grounded=!this.air&&!this.swimming
     const delta=this.melee.motion(this,this.velocity.map(x=>x*dt),input)
+    if(afloat)carrySwimmer(this.space,previous,delta,dt)
     const h=this.crouch?1.24:1.74
     this.p=this.support?deckMove(this.space,this,delta,this.y,.33,h):this.space.move(previous,delta,this.y,.33,h,null,a||b?this:null)
     if(this.descent){landStep(this,dt);return}

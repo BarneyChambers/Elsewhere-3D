@@ -496,6 +496,7 @@ class Sector {
     if(this.banks){
       out.bands=this.banks.bands
       if(this.banks.waterColumns)out.waterColumns=this.banks.waterColumns
+      if(this.banks.waterCurrent)out.waterCurrent=this.banks.waterCurrent
       out.stages=this.banks.stages
       out.shore??=new Uint8Array(SIZE*SIZE)
       updateShore(out,0)
@@ -549,6 +550,7 @@ export function transferList(d){
   if(d.riverFlow)result.push(d.riverFlow.buffer)
   if(d.bands)result.push(d.bands.buffer)
   if(d.waterColumns)result.push(d.waterColumns.buffer)
+  if(d.waterCurrent)result.push(d.waterCurrent.buffer)
   if(d.cover)result.push(d.cover.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result

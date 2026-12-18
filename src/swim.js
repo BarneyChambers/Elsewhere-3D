@@ -1,6 +1,7 @@
 import {add,clamp,dir,TAU,decay} from './geo.js'
+import {currentAt} from './water-current.js'
 import {riverDepth} from './riverbed.js'
-import {surveyedColumn} from './waterscapes.js'
+import {bankDepthAt,surveyBand,surveyedColumn} from './waterscapes.js'
 
 const rays=Array.from({length:12},(_,k)=>dir(k*TAU/12))
 const range=2.68
@@ -10,8 +11,9 @@ const range=2.68
 // bridge decks and piers exactly as the movement and navigation systems do.
 export function depthAt(space,p,ref){
   if(!space.water(p,ref))return 0
-  if(space.shallow?.(p))return .31
-  const d=space.get?.(p),survey=surveyedColumn(d,p)
+  const d=space.get?.(p),band=surveyBand(d,p)
+  if(band>2)return bankDepthAt(band,space.waterClock)/.89
+  const survey=surveyedColumn(d,p)
   if(survey)return clamp(survey.depth/.89,.008,1)
   const depth=riverDepth(d,p)
   if(depth>0)return clamp(depth/.89,.008,1)
@@ -30,6 +32,17 @@ export function depthAt(space,p,ref){
   }
   return Math.max(.008,clamp(distance/range))
 }
+// Do not put the stream into stride velocity. Otherwise damping varies
+// its strength with the frame rate and carries it onto the bank.
+export function carrySwimmer(space,p,delta,dt){
+  const flow=currentAt(space,p)
+  if(flow){
+    delta[0]+=flow[0]*dt
+    delta[1]+=flow[1]*dt
+  }
+  return delta
+}
+
 export function immersion(g,dt){
   const enter=g.swimming
   const depth=depthAt(g.space,g.p,g.y)

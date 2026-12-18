@@ -3,7 +3,7 @@ import {together} from '../company.js'
 import {cancelField} from '../field-state.js'
 import {immersion,depthAt} from '../swim.js'
 import {boatWater} from '../boat-water.js'
-import {advanceHull,stopBoat,floatBoat} from './motion.js'
+import {advanceHull,hullVelocity,stopBoat,floatBoat} from './motion.js'
 import {boatApproach,leavePoint,passage,releaseHelm} from './berths.js'
 
 const notes={
@@ -13,8 +13,8 @@ const notes={
 
 export function syncHelm(g,b){
   g.p=b.p;g.y=b.waterY;g.yaw=b.yaw
-  g.speed=Math.hypot(b.v,b.drift)
-  g.velocity=[b.u[0]*b.v-b.u[1]*b.drift,b.u[1]*b.v+b.u[0]*b.drift]
+  g.velocity=hullVelocity(g.space,b)
+  g.speed=Math.hypot(...g.velocity)
   g.room=g.prompt=g.aim=null
   g.swimming=g.crouch=g.air=g.sprint=g.vaultHint=false
   g.immersion=g.vertical=0
@@ -137,7 +137,7 @@ export function helmStep(g,input,dt){
   if(g.helmSeat>0){syncHelm(g,b);return}
   if(b.checkWater&&!departure(g,b))return
   const yaw=b.yaw
-  const hit=advanceHull(b,input,dt,(p,a)=>passage(g,b,p,a),g.mode!=='explore')
+  const hit=advanceHull(b,input,dt,(p,a)=>passage(g,b,p,a),g.mode!=='explore',g.space)
   b.waiting=hit?.reason==='unloaded'
   b.grounded=!!hit&&!b.waiting
   if(b.waiting)g.waitingTerrain=hit.missing

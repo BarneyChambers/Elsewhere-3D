@@ -5,7 +5,7 @@ import {GRID,HALF,SIZE,add,bounds,clamp,contains,dist2,facing,hits,inShape,inter
 import {supportPoint} from './levels.js'
 import {riverDepth} from './riverbed.js'
 import {marineBed} from './seafloor.js'
-import {surveyBand,surveyedColumn} from './waterscapes.js'
+import {bankDepthAt,surveyBand,surveyedColumn} from './waterscapes.js'
 
 const pitch=SIZE/GRID
 const sea=f=>f.tags.water==='sea'||f.tags.water==='ocean'
@@ -57,7 +57,7 @@ export function boatWater(space,p){
     const survey=surveyedColumn(d,p)
     if(survey)return {...survey,level:survey.kind==='sea'?0:ground(d,p)}
   }
-  if(band>2)return {kind:band>=110?'river':'sea',level:ground(d,p),depth:.31*.89,estimated:true}
+  if(band>2)return {kind:band>=110?'river':'sea',level:ground(d,p),depth:bankDepthAt(band,space.waterClock),estimated:true}
   const column=riverDepth(d,p)
   if(!band&&column){
     if(column<0)return null

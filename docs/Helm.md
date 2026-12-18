@@ -45,7 +45,13 @@ The [Atlas site generator](../Elsewhere/src/boat-sites.js) uses world seed and s
 | Repair | Shift + R | RB |
 | Disembark | E | X |
 
-Hold the throttle gently in confined water. Harbour speed limits the engine to about 3.6 knots and takes time to slow a boat already at speed. The display shows speed in knots and clearance under the keel in metres. The rudder needs flow to turn. Steering reverses when going astern. Fast hulls can take many boat lengths to stop.
+Hold the throttle gently in confined water. Harbour speed limits the engine to about 3.6 knots and takes time to slow a boat already at speed. The display shows speed through the water in knots and clearance under the keel in metres. The rudder needs flow to turn. Steering reverses when going astern. Fast hulls can take many boat lengths to stop.
+
+## Reading the water
+
+**Current E 1.9 kn** means the stream carries you east at 1.9 knots. Aim a little upstream to cross a river. Allow extra room on the downstream side before turning. The log counts the distance you travel over the ground. Stop the boat to hold station automatically. A moored boat stays put while you swim or explore ashore.
+
+On the Atlas, the estuary gauge reverses with the tide. The flood runs inland, the ebb runs out to sea and the current dies away at high and low water. River channels run downstream and accelerate as they rise. The outer flood bands are for wading. A darkening wet meadow is still too shallow for most keels. Lakes and the open ocean have no charted stream. Wind and swell can still rock a stationary hull.
 
 A blocked hull stops at its last clear position. Reverse and line up a different approach. A waiting message means the next sector is still loading. Service requires a stop. Carry a fuel can, or a battery for electric boats, and a vehicle repair kit in Survival. Fuel is in litres and charge is in kWh. Exploration allows free service.
 
