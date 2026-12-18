@@ -1,5 +1,7 @@
 // The multiplayer build token is a protocol check. Keep the exact file hash
 // outside the file it signs and retain the source pair separately for support.
+import {registerAssets} from './asset-review.mjs'
+import {verifyDistribution} from './distribution.mjs'
 import {readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -43,8 +45,9 @@ export function buildLabel({version,channel,source,atlas,build,generator,format}
 export function releaseInfo(build,channel='offline',{strict=false}={}){
   const {name,version}=json('package.json')
   const source=revision(root),atlas=revision(join(root,'Elsewhere'))
-  const assets=inputs(root,'assets')
+  const assets=Array.from(inputs(root,'assets'))
   const digest=strict?checkAssets(assets,json('tools/runtime-assets.json')):inventory(assets)
+  if(strict)registerAssets(assets)
   const info={name,version,channel,source,atlas,build,generator:GENERATOR_ID,format:gameFormat,
     worldFormat:SAVE_SCHEMA,inventory:digest,lock:sha256(readFileSync(join(root,'pnpm-lock.yaml')))}
   return {...info,label:buildLabel(info)}
@@ -52,6 +55,7 @@ export function releaseInfo(build,channel='offline',{strict=false}={}){
 
 export function verifyRelease(){
   checkCompatibility()
+  verifyDistribution()
   const atlas=join(root,'Elsewhere')
   const pin=checkBuildPin()
   const recorded=json('dist/game-manifest.json')

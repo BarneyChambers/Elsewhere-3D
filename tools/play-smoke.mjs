@@ -126,6 +126,16 @@ try{
       await click('close')
     }
     await pause()
+    if(mode==='explore'){
+      await click('guide')
+      await click('credits')
+      await p.locator('#noticeList > summary').click()
+      const audio=p.locator('#noticeList details').filter({hasText:'Sound and music'})
+      await audio.locator('summary').click()
+      assert.ok((await audio.locator('pre').innerText()).includes('NatalieMaynor'))
+      await snap('notices')
+      await click('close')
+    }
     await snap(mode)
     await click('home')
     await menu()
@@ -163,6 +173,25 @@ try{
   await click('loadRun:2')
   await pause()
   await snap('resumed')
+  for(const name of ['Elsewhere','Motor Pool','Wardrobe']){
+    const study=await context.newPage()
+    study.setDefaultTimeout(30000)
+    study.on('pageerror',e=>evidence.errors.push(name+': '+e.message))
+    const atlas=name==='Elsewhere'
+    const path=atlas?resolve('Elsewhere/Elsewhere.html'):join(dist,name+'.html')
+    await study.goto(pathToFileURL(path).href+'?capture=off')
+    if(atlas){
+      await study.locator('[data-panel="help"]').click()
+      await study.locator('#help .licence-list > summary').click()
+    }else await study.locator('#show-notices').click()
+    const row=study.locator('.licences details').first()
+    await row.locator('summary').click()
+    assert.ok((await row.locator('pre').innerText()).length>100)
+    assert.equal(await study.evaluate(()=>!!document.pointerLockElement),false)
+    await study.screenshot({path:join(dir,name+'-licences.png')})
+    await study.close()
+    record(name+' offline credits')
+  }
   assert.deepEqual(evidence.errors,[])
   assert.deepEqual(evidence.network,[])
   evidence.passed=true

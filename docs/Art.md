@@ -2,6 +2,17 @@
 
 A normal build reads the processed assets in this repository. Play, build and test work without an asset service, a creator account or a network connection once dependencies and the submodule are present.
 
+## Reviewing a processed asset
+
+Run `pnpm review:assets` to rebuild the [technical register](../tools/asset-review.mjs) in `dist/asset-register.json`. Each entry links the processed path and SHA-256 to a source reference, transformation and destination. Original model hashes are separate. Git dates describe the latest commit visible in this checkout, which can be shallow. They do not establish a creation date. The fourteen vehicle GLBs remain survey references. Guide plates belong to the field guide. Neither group is packed into the main game.
+
+1. Keep the previous processed file and its source record in Git. Use the converter named in the register. Check metres, ground pivot, orientation, seams, materials, motion and the player view. The [format checks](../tools/asset-formats.mjs) also read the actual vertex and index buffers and enforce byte and geometry limits.
+2. Verify the source record and the exact processed digest before updating [runtime hashes](../tools/runtime-assets.json). Run `pnpm build` and inspect the result. Compare the licence text and requested credit, including modifications, with the source.
+3. Append a record to [asset reviews](../tools/asset-reviews.json) with path, sha256, status, reviewer, date in YYYY-MM-DD format and evidence reference. Keep personal contact details and private documents out of the record. The last decision for those bytes applies. Rejected bytes fail verification. Reverting the file and digest to the previous approved version restores its decision.
+4. Run `pnpm verify:release` from a clean commit. Use `pnpm review:assets --require-approval` to check for pending decisions before a public release. A clean technical check alone does not establish permission. The music sleeve illustration still requires a source record.
+
+The Field guide links full notices under Credits. Open Help in the standalone atlas or Credits and licences in either studio. These texts are also available offline.
+
 ## Field guide for the first playable pass
 
 Millham sets the reference. Keep the graphic silhouette and let the light describe the planes. Protect a clear outline around the survivor even with the HUD and introduction visible.

@@ -1,3 +1,4 @@
+import {studioNotices,licenceStyle} from './distribution.mjs'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -17,10 +18,8 @@ function print(template){
     return '@font-face{font-family:'+family+';font-style:normal;font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+
       read(file,'base64')+') format("woff2")}'
   }).join('\n')
-  const packages=['three',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
-  const licenses=packages.map(name=>read('node_modules/'+name+'/LICENSE')).join('\n\n').replaceAll('--','–')
-  return template.replace('/*printing*/',()=>face+'\n'+read('tools/motor-pool/pool.css'))
-    .replace('<!--licenses-->',()=>'<!--\n'+licenses+'\n-->')
+  return template.replace('/*printing*/',()=>face+'\n'+read('tools/motor-pool/pool.css')+licenceStyle)
+    .replace('<!--licenses-->',()=>studioNotices('motors'))
 }
 // A rider needs the game skeleton, seated and standing poses and one colour map.
 // Leave the rest of the animation bank and the normal map in the game.

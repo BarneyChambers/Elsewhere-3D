@@ -421,6 +421,7 @@ export function panel(app){
       body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Motor Pool builds the vehicles. Original chassis references, equipment and furniture by Mint. Animated animals by Tevy.</p>${hr}
         <p>Surface textures from Poly Haven. Title painting, posters, inventory illustrations and selected surfaces created with OpenAI image generation. Type set in Alfa Slab One, Bebas Neue, Special Elite, Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${hr}<p>Animal calls by Oona Räisänen, mikewest, AntumDeluge and JarredGibb. <a href="https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm" target="_blank" rel="noopener">Domestic pig grunting</a> by NatalieMaynor, trimmed, filtered and levelled under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>. Music uses Versilian Studios samples.</p>
+        <details class="dataGuide" id="noticeList"><summary>Credits and licences · full texts</summary></details>
         <label>Build details for support<input type="text" style="display:block;width:100%" readonly value="${esc(globalThis.GAME_FILES?.release?.label||'Development build')}"></label>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'contact':
@@ -588,6 +589,7 @@ export function panel(app){
     if(next)next.focus({preventScroll:true})
     panel.querySelector('.sheet').scrollTop=y||0
   }
+  if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='runtime')app.previewReport()
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)

@@ -37,6 +37,12 @@ The timing export includes a random trial ID, browser version, platform, GPU ren
 Run `node tools/compare-timings.mjs first.json second.json` for repeated trials. The comparison rejects duplicate, incomplete, interactive and reduced-load samples, different scenes and different machines or settings. Use `--cost` with equally many ordinary and instrumented trials to report the difference between their median frame rates. Never combine the two distributions into a play result.
 
 
+### Local Horde measurements on 18 December 2026
+
+Ten independent offline Chrome 158 runs used game 06ac324 with atlas 8cbd178 on Windows and a GeForce RTX 3090 Ti. Each 20-second trial sustained 250 living pursuers at High, 1280 × 720 and 57° field of view. The median of five ordinary runs was 98.58 FPS. The median 1% low was 48.52 FPS and median p99 interval was 20 ms. One ordinary callback interval reached 50 ms.
+
+Five instrumented runs gave a median 97.18 FPS, 1.42% lower. There were 2,439 valid GPU samples. GPU p95 ranged from 7.54 to 7.94 ms. First-draw submission took 1.38 to 1.47 seconds. These are headless results on one machine with no other test suite running. Desktop display latency, integrated graphics and other quality tiers remain separate checks.
+
 ### Streaming and crowd measurements
 
 A Node trial used four generated sectors with 64 repetitions per site and version. Median receive, decode and integration time fell from 5.663 to 4.420 ms. The 95th percentile fell from 13.519 to 11.827 ms. Packing takes more worker time, from 0.256 to 0.563 ms at the median. The trial transferred a simulated 1024 × 1024 ground mask and actual meshes and records.
