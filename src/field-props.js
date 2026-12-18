@@ -3,6 +3,7 @@ import {ordnanceMesh} from './ordnance-model.js'
 import {blades} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
 import {Cases} from './ejected-cases.js'
+import {flashesAllowed} from './display-options.js'
 import * as T from 'three'
 import {Batch,T as mat} from './mesh.js'
 import {geometry} from './actors.js'
@@ -146,7 +147,7 @@ export class FieldProps{
     const fx=g.shotFX,age=fx?g.time-fx.time:Infinity
     const active=fx?.id===id&&age>=0,quiet=id==='fw190'||id==='fw189'||id==='fw188'
     const suppressed=id==='fw060'||id==='fw078'
-    const flash=active&&!quiet&&!suppressed&&view.settings.motion!==false?clamp(1-age/.074):0
+    const flash=active&&!quiet&&!suppressed&&flashesAllowed(view.settings)?clamp(1-age/.074):0
     if(id==='fw100'){
       const delta=clamp(g.time-(this.rotorAt??g.time),0,.1)
       this.rotorAt=g.time

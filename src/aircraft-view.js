@@ -142,7 +142,7 @@ export function aircraftCamera(view,g){
   view.pressure=view.screen.focus.value=0
   view.screen.portraitLens.value.set(4,0)
   view.pos(p,y,cam.position)
-  cam.rotation.set(-pitch,-g.camYaw,-v.bank*(nose?.82:.19),'YXZ')
+  cam.rotation.set(-pitch,-g.camYaw,view.settings.motion===false?0:-v.bank*(nose?.82:.19),'YXZ')
   cam.fov=clamp(view.settings.fov+(nose?8:0),44,101)
   cam.updateProjectionMatrix();cam.updateMatrixWorld()
   u.lampOrigin.value.copy(cam.position)

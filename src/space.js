@@ -455,7 +455,7 @@ export class Space{
     }
     return result
   }
-  each(p,r,fn,query,ray){
+  each(p,r,fn,query,ray,cover){
     let a=Math.floor((p[0]-r)/cellSize),b=Math.floor((p[0]+r)/cellSize)
     const c=Math.floor((p[1]-r)/cellSize),d=Math.floor((p[1]+r)/cellSize),id=++this.serial
     const stamp=!query||a!==b||c!==d
@@ -489,9 +489,10 @@ export class Space{
           if(boxes&&(boxes[4*k]>query[2]||boxes[4*k+2]<query[0]||boxes[4*k+1]>query[3]||boxes[4*k+3]<query[1]))continue
           if(s.snapped)continue
           if(s.door){
-            const open=this.open.has(s.door)&&!this.blocked.has(s.door)
-            if(s.pocket&&this.panelPhase){
-              const lift=this.panelPhase(s.door,open)
+            const state=cover||this
+            const open=state.open.has(s.door)&&!state.blocked.has(s.door)
+            if(s.pocket&&state.panelPhase){
+              const lift=state.panelPhase(s.door,open)
               if(lift===1)continue
               // Keep the full span indexed. The partial segment only
               // exists for this query and shares the rendered easing.
@@ -505,7 +506,7 @@ export class Space{
         }
       }
     }
-    const nearby=r<=vehicleRange?this.vehicleCells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize))):this.dynamic
+    const nearby=cover?cover.dynamic:r<=vehicleRange?this.vehicleCells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize))):this.dynamic
     if(!nearby)return false
     for(let k=0;k<nearby.length;k++){
       const s=nearby[k]
@@ -602,10 +603,10 @@ export class Space{
   }
   // This query is reserved for the game's ranged actions. Movement,
   // looting, melee, camera and ordinary pathfinding retain solid walls.
-  project(p,y,q,z,r=.025,panes=true){
-    return this.cast(p,y,q,z,r,null,false,panes)
+  project(p,y,q,z,r=.025,panes=true,cover){
+    return this.cast(p,y,q,z,r,null,false,panes,null,cover)
   }
-  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore){
+  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore,cover){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
@@ -655,13 +656,13 @@ export class Space{
       if(va*vb<=0&&Math.abs(va-vb)>1e-7){
         const k=va/(va-vb),t=ta+(tb-ta)*k
         if(windows&&s.glazing&&t>=0&&t<=hit&&
-          openPane(s.glazing,lerp(s.a,s.b,k),y+(z-y)*t/len,r,windows,t/len,this.patches))return
+          openPane(s.glazing,lerp(s.a,s.b,k),y+(z-y)*t/len,r,windows,t/len,cover?.patches??this.patches))return
         if(t>=0)test(s,Math.max(0,t-radius))
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))
       if(Math.abs(vb)<radius&&tb>-radius)test(s,Math.max(0,tb-Math.sqrt(radius*radius-vb*vb)))
       return !windows&&hit===0
-    },bounds,len>12?{x:p[0],z:p[1],dx,dz,pad:pad+this.endPad}:null)
+    },bounds,len>12?{x:p[0],z:p[1],dx,dz,pad:pad+this.endPad}:null,cover)
     return hit/len
   }
   // A patch can add a cabinet to a room in a previous save. An object

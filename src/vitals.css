@@ -15,10 +15,8 @@
 #bottom.quiet #hotbar .slot:not(.active){opacity:.52}
 #bottom.quiet #hotbar .slot:is(.empty,.missing){opacity:.22}
 #bottom.quiet #hints{opacity:0}
-@media(prefers-reduced-motion:no-preference){
-  #bottom:not(.still) :is(.slot,#hints){transition:opacity .1s ease-out}
-  #bottom.quiet:not(.still) :is(.slot,#hints){transition-duration:.54s}
-}
+#bottom:not(.still) :is(.slot,#hints){transition:opacity .1s ease-out}
+#bottom.quiet:not(.still) :is(.slot,#hints){transition-duration:.54s}
 #hotbar .slot .painted{width:76%;height:auto}
 #hotbar .slot b,#hotbar .slot em{
   font-size:clamp(11px,min(1vw,2.2vh),21px);
@@ -59,10 +57,7 @@
   0%,100%{color:#ff523d;filter:drop-shadow(0 1px 3px #240605)}
   45%{color:#ffb29a;filter:drop-shadow(0 0 7px #ff2107)}
 }
-@media(prefers-reduced-motion:no-preference){
-  #needs.pulse .need.critical svg{animation:needPulse 1.4s ease-in-out infinite}
-}
-@media(prefers-reduced-motion:reduce){.need .liquid{transition:none}}
+#needs.pulse .need.critical svg{animation:needPulse 1.4s ease-in-out infinite}
 #context{bottom:calc(4.2vh + clamp(78px,4.8vw,95px));max-width:46vw}
 
 #gearCorner{margin-left:auto;display:flex;flex-direction:column;align-items:end}

@@ -18,6 +18,12 @@ Open the game in a current desktop browser. It checks WebGL 2 limits, world work
 
 **Settings → Browser & diagnostics** shows browser warnings and a report preview. Choose a symptom and inspect the text. The report includes build IDs, browser family, preset and capability status. The world seed and performance readings are optional while playing. **Save report** writes the displayed JSON to your device. Review it before sharing. It contains no saved progress or raw crash logs.
 
+## Motion and flash settings
+
+Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately. **Reset** returns both to the automatic settings.
+
+Reduced motion stops menu animations, camera bob, speed zoom and impact shake. The flight camera keeps a level horizon and reports the bank angle in words. Reduced flashes remove lightning flashes, muzzle flashes, explosive glare and the sudden red damage overlay. Indicators and emergency lights stay steady while active. The weather, smoke, damage text, health and low-resource warnings remain visible. Aiming still follows the survivor’s breathing. The world can still move or change in brightness, especially while turning, travelling or changing time of day.
+
 ## Controls
 
 On foot, aim at an object and press **E** to use it. When several objects are close, **[** and **]** cycle through reachable targets. Check the direction, distance and marker, then press **E**. **Esc** cancels the selection. If the target moves away or the action changes, choose again.

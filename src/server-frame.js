@@ -200,7 +200,7 @@ export function makeFrame(g,context={},batch){
     context.message=message
     frame.notice=message.text
   }
-  recordShots(g,frame,context)
+  recordShots(g,frame,context,batch)
   return frame
 }
 

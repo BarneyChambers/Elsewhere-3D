@@ -1,3 +1,4 @@
+import {flashesAllowed} from './display-options.js'
 import {tunnelRoof} from './mountain-pass.js'
 import {waterCycle} from '../Elsewhere/src/waterscapes.js'
 import {Vector2,Vector3,Vector4,BufferAttribute,BufferGeometry,DynamicDrawUsage,ShaderMaterial,Points,AdditiveBlending} from 'three'
@@ -85,7 +86,7 @@ export function weatherUniforms(){
     roofCount:U(0),roofBounds:U(new Vector4()),roofHeight:U(0),roofEdges:U(Array.from({length:roofLimit},()=>new Vector4())),
     cloudBase:U(new Vector3()),cloudEdge:U(new Vector3()),skyCover:U(0),mistLevel:U(0),storm:U(0),deck:U(new Vector2()),
     moon:U(new Vector3()),moonlight:U(0),twilight:U(0),directSun:U(0),sidereal:U(new Vector2()),
-    lightning:U(new Vector4()),flash:U(0)}
+    lightning:U(new Vector4()),flash:U(0),steadyLights:U(0)}
 }
 
 export function applyWeather(u,g,origin,settings){
@@ -105,7 +106,9 @@ export function applyWeather(u,g,origin,settings){
   const twilight=smooth(-.181,.035,h)*(1-smooth(.246,.676,h))*(1-midday)*(1-.73*overcast)
   const solarTint=sunrise?.78:1
   const day=f.day*(1-overcast*.086-squall*.122)
-  const flash=settings.motion===false?0:(f.bolt?.flash||0)*(1-above)
+  const flashes=flashesAllowed(settings)
+  u.steadyLights.value=flashes?0:1
+  const flash=flashes?(f.bolt?.flash||0)*(1-above):0
   const flow=g.weatherFlow||[0,0]
   const drift=g.weatherMotion?.drift||[0,0]
   u.sun.value.fromArray(f.sun);u.moon.value.fromArray(f.moon)

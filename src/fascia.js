@@ -1,5 +1,6 @@
 import {mirrorMount,MirrorCharms} from './mirror-charms.js'
 import {classics} from './classics.js'
+import {flashesAllowed} from './display-options.js'
 import * as T from 'three'
 import {Batch,T as M} from './mesh.js'
 import {cabins} from './cabin.js'
@@ -200,7 +201,7 @@ export class Fascia{
     const mesh=this.fit(k,plan)
     if(!mesh.parent)view.scene.add(mesh)
     if(v.charm||this.charms.active)this.charms.mount(mesh,v,view.settings.motion!==false,plan)
-    this.instrument.update(g,v)
+    this.instrument.update(g,v,!flashesAllowed(view.settings))
     mesh.rotation.copy(carRotation(v))
     mesh.position.set(v.p[0]-view.origin[0],v.y+(v.ride||0),v.p[1]-view.origin[1])
     mesh.translateX(plan.dx);mesh.translateY(plan.dy);mesh.translateZ(plan.hip[2]-hip[2])

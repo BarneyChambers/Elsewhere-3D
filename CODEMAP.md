@@ -97,6 +97,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
 | Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
+| Adjust motion and flash sensitivity | [display options](src/display-options.js) → [menus](src/panels.js) → [camera](src/renderer.js) · [lighting](src/weather.js) · [effects](src/plumes.js) | [display settings](tests/display-options.test.mjs) · [flight](tests/aircraft.test.mjs) · [storm](tests/climate-cycle.test.mjs) · [lens](tests/eye-view.test.mjs) |
 | Navigate a menu by keyboard | [input](src/main.js) → [focus](src/panel-focus.js) → [menus](src/panels.js) · [inventory](src/inventory.js) | [forward, reverse and restored focus](tests/panel-focus.test.mjs) |
 | Move a chosen quantity | [pack](src/inventory.js) · [loot](src/panels.js) → [quantity](src/quantity.js) → [capacity](src/transfer-plan.js) → [dedicated checks](src/server-actions.js) | [quantities](tests/quantity.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
@@ -189,7 +190,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Tools** [rooms](tools/rooms.mjs) · [pack](tools/package-server.mjs) · [tunnel](tools/online.mjs) · [load test](tools/relay-benchmark.mjs) · [launcher](Host-online.cmd)
 - **Tools** [saved worlds](tools/world-store.mjs) · [daily backup](tools/backup-worlds.mjs)
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
-- **Source** [motion replay](src/prediction.js) · [action timeline](src/peer-motion.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [F8 diagnostics](src/network-monitor.js)
+- **Source** [motion replay](src/prediction.js) · [action timeline](src/peer-motion.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [historical cover](src/shot-cover.js) · [F8 diagnostics](src/network-monitor.js)
 - **Tools** [population grid](tools/population-grid.mjs) · [engine benchmark](tools/net-load.mjs) · [socket harness](tools/net-sockets.mjs) · [crowd load fixture](tools/net-horde.mjs) · [isolated packet loss](tools/net-loss.sh) · [Chrome benchmark](tools/net-browser.mjs) · [release verification](tools/check-release.mjs)
 - **Tests** [prediction](tests/net-prediction.test.mjs) · [protocol](tests/network-contract.test.mjs) · [peer motion](tests/peer-motion.test.mjs) · [crowd presentation](tests/peer-crowd.test.mjs) · [combat](tests/shot-network.test.mjs) · [shared infected](tests/shared-horde.test.mjs)
 - **Project** [K3s release](deploy/release.sh)
@@ -542,9 +543,9 @@ Resolve sound cues, spatial gain, the environmental sound field, engine audio an
 Draw the HUD and its panels, control cameras and optics, and save discoveries and prints. The shared style sheets also cover the title screen.
 
 - **Tests** [minimap](tests/minimap.test.mjs)
-- **Source** [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
+- **Source** [display options](src/display-options.js) · [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js)
-- **Tests** [hud-compass](tests/hud-compass.test.mjs)
+- **Tests** [display options](tests/display-options.test.mjs) · [hud-compass](tests/hud-compass.test.mjs)
 
 ### Postcards and guide
 

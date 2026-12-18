@@ -1,3 +1,4 @@
+import {effectStatus} from './display-options.js'
 import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
@@ -55,8 +56,8 @@ export const modes={
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
-const range=(key,a,b,step,val)=>`<div class="row"><b id="n-${key}">${val}</b><input aria-label="${key}" type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"></div>`
-const check=(k,val)=>`<input type="checkbox" aria-label="${k}" data-option="${k}" ${val?'checked':''}>`
+const range=(key,a,b,step,val)=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"></span>`
+const check=(k,val)=>`<input type="checkbox" data-option="${k}" ${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,source){
@@ -79,12 +80,18 @@ const guideEntries=[
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Eye level while exploring on foot','Shift + K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Wheel loads','Shift + P in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Detach trailer','Backspace at rest'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
 ]
 export function settingsContent(s){
+  const row=(k,v)=>`<label class="setting"><span>${esc(k)}</span>${v}</label>`
+  const select=(key,first)=>`<select data-option="${key}">${[first,'Reduced','Full'].map((label,i)=>
+    `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${label}</option>`).join('')}</select>`
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
     row('Aircraft controls',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${label}</option>`).join('')}</select>`)+
-    row('Camera movement',check('motion',s.motion))+row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
+    row('Camera movement',select('motionMode','Match system'))+row('Flash effects',select('flashMode','Match motion'))+
+    `<p class="note" role="status" id="effectStatus">${effectStatus(s)}</p>`+
+    '<p class="note">Reduced motion steadies the camera and stops menu animations. Reduced flashes soften impacts and keep warning lights steady.</p>'+
+    row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
     row('Fade idle controls',check('fadeControls',s.fadeControls!==false))+row('Minimap',check('minimap',s.minimap!==false))+
     row('Master volume',range('volume',0,1,.01,s.volume))+
     row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+

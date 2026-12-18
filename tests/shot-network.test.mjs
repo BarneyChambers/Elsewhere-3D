@@ -6,6 +6,8 @@ import {selectGun} from '../src/field-state.js'
 import {action,controls} from '../src/server-actions.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
 import {attachShooting} from '../src/shot-network.js'
+import {parkedShell} from '../src/parking.js'
+import {paneKey} from '../src/windows.js'
 
 const wire=data=>JSON.parse(JSON.stringify(data))
 function range(id='courier',walls=[]){
@@ -110,6 +112,176 @@ test('a stale display falls back to current geometry without moving or resurrect
   assert.equal(z.hp,100)
   assert.equal(client.shots.trace.at(-1).rewindMs,0)
   assert.equal(client.shots.trace.at(-1).reason,'air')
+})
+
+test('delayed shots see vehicles on the displayed side of the lane without moving the live collision grid',()=>{
+  for(const before of [0,5])for(const trailer of [false,true]){
+    const {server:g,client,z,out,frame,accept}=range()
+    const v={id:'crossing',model:0,p:[before,-3],u:[1,0],y:0,caravan:trailer}
+    const space=g.space
+    space.setDynamic([{...v,w:4.4,d:1.9,h:2,...trailer?{coach:v}:{vehicle:v}}])
+    accept(frame())
+    client.horde.shoot()
+    g.time+=.25
+    v.p[0]=5-before
+    space.reposition(v)
+    const faces=space.dynamic.map(s=>s.a.slice())
+    const live=()=>space.project([.66,0],1.3,[.66,-6],1.3)
+    assert.equal(live()===1,before===0)
+    assert(action(g,out[0]))
+    assert.equal(z.hp,before===0?100:22)
+    assert.equal(g.shotFX.surface,before===0?'wall':'actor')
+    assert.equal(live()===1,before===0)
+    assert.equal(v.p[0],5-before)
+    assert.deepEqual(space.dynamic.map(s=>s.a),faces)
+  }
+})
+
+test('fractional views intersect the crossing vehicle, including at the muzzle alone',()=>{
+  for(const muzzle of [false,true]){
+    const {server:g,client,z,out,frame,accept}=range()
+    const v={id:'crossing',model:0,p:[-3,muzzle?-1:-3],u:[0,-1],y:0}
+    g.space.setDynamic([{...v,w:muzzle?.6:4,d:muzzle?.3:1.8,h:2,vehicle:v}])
+    accept(frame())
+    const first=client.shots.latest
+    g.time+=.1
+    v.p[0]=muzzle?3.24:4.32
+    g.space.reposition(v)
+    accept(frame())
+    client.shots.view=first+.5
+    client.horde.shoot()
+    g.time+=.1
+    assert(action(g,out[0]))
+    assert.equal(z.hp,100)
+    assert.equal(g.shotFX.surface,'wall')
+    assert(g.shotFX.point.p[1]>-1.1)
+    assert.equal(g.shots.results[0].event.rewindMs,150)
+  }
+})
+
+test('a vehicle turning through a half circle keeps its length at the midpoint',()=>{
+  const {server:g,client,z,out,frame,accept}=range()
+  const v={id:'turn',model:0,p:[2,-3],u:[0,-1],y:0}
+  g.space.setDynamic([{...v,w:4,d:1.6,h:2,vehicle:v}])
+  accept(frame())
+  const first=client.shots.latest
+  g.time+=.2
+  v.u=[0,1]
+  g.space.reposition(v)
+  accept(frame())
+  client.shots.view=first+.5
+  client.horde.shoot()
+  assert(action(g,out[0]))
+  assert.equal(z.hp,100)
+  assert.equal(g.shotFX.surface,'wall')
+  assert.equal(g.space.project([.66,0],1.3,[.66,-6],1.3),1)
+})
+
+test('detaching a salvage shell retains its old sides only for earlier shots',()=>{
+  const {server:g,client,z,out,frame,accept}=range()
+  const v={id:'wreck',model:0,p:[.66,-3],u:[1,0],y:0}
+  const d=flat()
+  parkedShell(d,v)
+  g.integrate(d)
+  accept(frame())
+  client.horde.shoot()
+  g.time+=.1
+  g.space.detachWreck(v)
+  v.wreck=true
+  v.p[0]+=6
+  g.wreckage[v.id]=v
+  g.reindex()
+  assert(action(g,out[0]))
+  assert.equal(z.hp,100)
+  assert.equal(g.shotFX.surface,'wall')
+  assert(!d.wrecks.length)
+  assert.equal(g.space.project([.66,0],1.3,[.66,-6],1.3),1)
+})
+
+test('removing or adding a barricade cannot rewrite an earlier view',()=>{
+  for(const built of [false,true])for(const attached of [false,true]){
+    const door={a:[-1,-3],b:[2,-3],r:.05,h:2.4,y:0,door:'hall'}
+    const {server:g,client,z,out,frame,accept}=range('courier',attached?[door]:[])
+    const wall={id:'camp/1',p:[0,-3],u:[1,0],y:0,...attached?{door:'hall'}:{w:2,d:.28,h:2}}
+    g.space.open.add('hall')
+    const build=placed=>{
+      g.structures=placed?[wall]:[]
+      g.space.blocked.clear()
+      g.indexBarricades()
+      g.reindex()
+    }
+    build(built)
+    accept(frame())
+    client.horde.shoot()
+    g.time+=.1
+    build(!built)
+    assert(action(g,out[0]))
+    assert.equal(z.hp,built?100:22)
+    assert.equal(g.structures.length,+!built)
+    assert.equal(g.space.blocked.has('hall'),attached&&!built)
+    assert(g.space.open.has('hall'))
+  }
+})
+
+test('door latches use discrete samples while a sliding panel continues easing between them',()=>{
+  for(const pocket of [false,true])for(const open of [false,true]){
+    const door={a:[-2,-3],b:[2,-3],r:.05,h:2.4,y:0,door:'hall',pocket}
+    const {server:g,client,z,out,frame,accept}=range('courier',[door])
+    if(open||pocket)g.space.open.add('hall')
+    if(pocket)g.doorTimers.hall={from:0,to:1,length:.2,until:g.time+.2}
+    accept(frame())
+    const first=client.shots.latest
+    g.time+=.2
+    if(open)g.space.open.delete('hall')
+    else g.space.open.add('hall')
+    delete g.doorTimers.hall
+    accept(frame())
+    client.shots.view=first+(open?.75:.1)
+    client.horde.shoot()
+    assert(action(g,out[0]))
+    assert.equal(z.hp,open?22:100)
+    assert.equal(g.space.open.has('hall'),!open)
+    assert.equal(g.doorTimers.hall,undefined)
+  }
+})
+
+test('window patches block the past ray and later repairs survive a delayed shatter',()=>{
+  const cut={x:2.5,w:1.8,b:.65,h:1.5}
+  const wall={room:'shop',a:[-2,-3],u:[1,0],out:[0,1],wall:0,y:0,rise:3,levels:[[cut]]}
+  const id=paneKey(wall,cut,0)
+  for(const patched of [false,true]){
+    const {server:g,client,z,out,frame,accept}=range('courier',[
+      {a:wall.a,b:[2,-3],r:.05,h:3,y:0,glazing:wall}])
+    g.brokenPanes[id]=true
+    if(patched)g.space.patches.set(id,{pane:id})
+    accept(frame())
+    client.horde.shoot()
+    g.time+=.2
+    g.space.patches.clear()
+    delete g.brokenPanes[id]
+    assert(action(g,out[0]))
+    assert.equal(z.hp,patched?100:22)
+    assert(!g.brokenPanes[id])
+    assert.equal(g.shards.length,0)
+  }
+})
+
+test('physical launches, stale frames and relocated shooters use current cover',()=>{
+  for(const mode of ['projectile','stale','travel']){
+    const {server:g,client,z,out}=range(mode==='projectile'?'fw190':'courier')
+    client.horde.shoot()
+    if(mode==='stale')g.time+=.5
+    if(mode==='travel'){g.p[1]-=9;z.p[1]-=9}
+    g.space.setDynamic([{id:'new',p:[0,g.p[1]-3],u:[1,0],w:3,d:.18,h:2,y:0}])
+    assert(action(g,out[0]))
+    if(mode==='projectile'){
+      assert.equal(g.shotFX.surface,'projectile')
+      g.effects.update(g,.4)
+    }else assert.equal(g.shotFX.surface,'wall')
+    assert(g.shotFX.point.p[1]>g.p[1]-3)
+    assert.equal(z.hp,100)
+    assert.equal(g.shots.results[0].event.rewindMs,0)
+  }
 })
 
 test('lost confirmations recover from later frames and keep outstanding burst ammunition spent once',()=>{

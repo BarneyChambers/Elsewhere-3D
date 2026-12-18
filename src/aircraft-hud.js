@@ -15,7 +15,7 @@ export function drawFlightStick(el,v,i,settings){
   el.firstElementChild.lastElementChild.setAttribute('transform','translate('+x+' '+y+')')
 }
 
-export function aircraftHud(v,mouse=1){
+export function aircraftHud(v,mouse=1,motion=true){
   const d=airframes[v.type],rotation=Math.round(d.rotate*3.6)
   const stall=v.airborne&&v.v<d.rotate*.89
   const speed=Math.round(v.v*3.6),height=Math.round(v.agl||0),climb=Math.round(v.climb)
@@ -34,6 +34,8 @@ export function aircraftHud(v,mouse=1){
   const keys=[['Throttle','W'],['Brake','S'],[v.airborne?'Bank':'Steer','A / D'],['Climb / descend','Space / C'],
     v.airborne?['Cruise power','Scroll']:null,mouse?['Look around','Hold RMB']:null,
     v.airborne?null:['Reverse','Z'],[mouse?'Centre controls':'Centre view','R'],[v.nose?'Chase view':'Nose view','V'],['Map','M'],v.airborne?null:['Get out','E']]
-  return {title:d.name,hint,gauge,hints:keys.filter(Boolean).map(([name,key])=>'<div>'+name+' <kbd>'+key+'</kbd></div>').join(''),
+  const angle=Math.round((v.bank||0)*180/Math.PI)
+  const bank=motion||!v.airborne?'':angle?' · Bank '+Math.abs(angle)+'° '+(angle<0?'left':'right'):' · Wings level'
+  return {title:d.name,hint:hint+bank,gauge,hints:keys.filter(Boolean).map(([name,key])=>'<div>'+name+' <kbd>'+key+'</kbd></div>').join(''),
     guide:v.route&&!v.taxi?'<div class="action"><kbd>T</kbd> '+(v.route.pushback?'Push back and taxi':'Taxi')+' to '+esc(v.route.ref)+'</div>':''}
 }

@@ -11,6 +11,7 @@ import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
+import {flashesAllowed} from './display-options.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
@@ -247,7 +248,7 @@ export function drawHud(g,view,settings,metrics){
     $('reticle').className='hide'
     return
   }
-  const cockpit=g.pilot&&aircraftHud(g.pilot,settings.flightMouse)
+  const cockpit=g.pilot&&aircraftHud(g.pilot,settings.flightMouse,settings.motion)
   const waiting=!!g.waitingTerrain&&!g.flight&&!cockpit
   if(!waiting)metrics.terrainSince=null
   else metrics.terrainSince??=g.time
@@ -303,7 +304,7 @@ export function drawHud(g,view,settings,metrics){
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     drawReticle(g)
     update('hints',settings.hints&&!lift?helpKeys(g):'')
-    update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('condition',[g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])

@@ -23,10 +23,10 @@ export function fixtureLights(lights,g,room){
 // departing lamp fades where it was mounted, never across the pavement.
 const count=6
 const same=(a,b)=>a&&b&&a.p[0]===b.p[0]&&a.p[1]===b.p[1]&&a.y===b.y&&a.kind===b.kind
-function power(l,day,time){
+function power(l,day,time,steady){
   if(l.metro){
     const age=time+Math.abs(l.p[0]+l.p[1])%13
-    const brownout=l.flicker&&(age%5.7<.18||age%5.7>.87&&age%5.7<.99)
+    const brownout=!steady&&l.flicker&&(age%5.7<.18||age%5.7>.87&&age%5.7<.99)
     return (brownout?.105:1)*(l.signal?1.36:.72)
   }
   if(l.primary)return .12
@@ -38,7 +38,7 @@ function power(l,day,time){
     case 'stair':return .82-.215*day
     case 'display':return .573-.167*day
     case 'strip':return .315
-    case 'fire':return (.91-.653*day)*(.96+.105*Math.sin(time*16))
+    case 'fire':return (.91-.653*day)*(steady?.96:.96+.105*Math.sin(time*16))
     case 'beacon':return .65
     case 'neon':return .542-day*.49
     default:return 1.22-day
@@ -108,7 +108,7 @@ export class LampPool{
       }
       const l=s.lamp,c=l.ink,b=l.bounds
       const energy=s.alpha*s.alpha*(3-2*s.alpha)
-      v.set(l.p[0]-x,l.y,l.p[1]-z,power(l,day,g.time)*energy)
+      v.set(l.p[0]-x,l.y,l.p[1]-z,power(l,day,g.time,u.steadyLights?.value)*energy)
       if(b){
         // Negative w reserves a volume inside this storey. Positive w
         // is still the reflected colour strength of an outdoor sign.

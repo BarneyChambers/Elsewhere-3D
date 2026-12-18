@@ -3,6 +3,7 @@ import {Sphere,Vector3,Mesh,Quaternion,ShaderMaterial} from 'three'
 import {guns} from './field-kit.js'
 import {opticChoices,weaponFit} from './weapon-design.js'
 import {moves} from './combat.js'
+import {flashesAllowed} from './display-options.js'
 import {visibleGear} from './peer-motion.js'
 import {blades,weaponMove} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
@@ -414,7 +415,7 @@ export class PeerPlayers{
       b.drawn=true
       const {age,id,point,surface}=b,x=b.x-ox,z=b.z-oz
       const flash=1-age/.074
-      if(flash>0&&view.settings.motion!==false&&id!=='fw190'&&id!=='fw060'&&id!=='fw078'){
+      if(flash>0&&flashesAllowed(view.settings)&&id!=='fw190'&&id!=='fw060'&&id!=='fw078'){
         const w=.39*guns[id].weight
         plumes.puff(x,b.y,z,0,w,w,0,-1,3,2.1,.93,flash)
         if(point&&surface!=='projectile'&&(id==='fw188'||id==='fw189'||view.quality>0))

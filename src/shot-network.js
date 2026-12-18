@@ -1,6 +1,7 @@
 import {guns} from './field-kit.js'
 import {fieldReady,reconcileLoads} from './field-state.js'
 import {dist2,mix,turn} from './geo.js'
+import {captureCover,sampledCover} from './shot-cover.js'
 
 // The observer names a frame that this seat actually received, rather than
 // setting the room clock, requesting damage or nominating a victim.
@@ -42,10 +43,10 @@ export function sendShot(g,fx,source,started){
   s.pending.set(serial,entry)
 }
 
-// Retain only poses, keyed by the live actor object. A replacement with an
+// Key poses by the live actor object. A replacement with an
 // identical procedural ID cannot inherit a past life. Never move an actor
 // in the simulation, even temporarily, to evaluate another player's shot.
-export function recordShots(g,frame,context){
+export function recordShots(g,frame,context,batch){
   if(!context.shots){
     for(const e of g.effects.flying)delete e.shot
     context.shots={history:[],results:[],queue:[],last:0}
@@ -69,7 +70,7 @@ export function recordShots(g,frame,context){
     }
     poses.set(actor,pose)
   }
-  history.push({poses,seq:frame.seq,at,time:g.time})
+  history.push({poses,seq:frame.seq,at,time:g.time,p:g.p.slice(),cover:captureCover(g,batch)})
   if(s.results.length){
     frame.shots=s.results.map(r=>r.event)
     s.results=s.results.filter(r=>--r.remaining>0)
@@ -85,11 +86,12 @@ export function recordShots(g,frame,context){
 
 function rewind(g,s,view){
   const a=s.history.find(f=>f.seq===Math.floor(view))
-  if(!a||g.time<a.time||g.time-a.time>maxRewind||clock()-a.at>maxRewind*1000)return null
+  if(!a||g.time<a.time||g.time-a.time>maxRewind||clock()-a.at>maxRewind*1000||dist2(a.p,g.p)>6**2)return null
   const b=s.history.find(f=>f.seq===Math.ceil(view))||a
   const t=view-a.seq
   return {
     ms:Math.round(1000*(g.time-mix(a.time,b.time,t))),
+    get cover(){return sampledCover(g.space,a,b,t)},
     get(actor){
       const from=a.poses.get(actor),to=b.poses.get(actor)
       if(!from||actor.ragdoll||dist2(from.p,actor.p)>3**2)return actor

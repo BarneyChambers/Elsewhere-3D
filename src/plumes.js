@@ -1,3 +1,4 @@
+import {flashesAllowed} from './display-options.js'
 import * as T from 'three'
 import {clamp,dist2,hash,random,TAU} from './geo.js'
 import {propMesh} from './field-props.js'
@@ -154,7 +155,7 @@ export class Plumes{
     else if(e.fast||ordnance[e.source]?.kind==='lob'){
       mesh.rotation.set(-Math.atan2(e.rise,Math.hypot(...e.v)),Math.atan2(e.v[0],e.v[1]),0,'YXZ')
     }else mesh.rotation.set(e.age*9,e.age*5,e.age*3)
-    const pulse=view.settings.motion===false?.29:.28+.36*Math.sin(e.age*(grounded?6:24))**2
+    const pulse=!flashesAllowed(view.settings)?.29:.28+.36*Math.sin(e.age*(grounded?6:24))**2
     if(!bolt)this.puff(x,y+.058,z,0,.179,.179,0,-1,1.34,.32,.087,pulse)
     if(bolt)for(let j=1;j<=5;j++){
       const t=.002*j
@@ -193,7 +194,7 @@ export class Plumes{
     if(!prop)return
     const at=this.muzzle.fromArray(weaponFit(fx.id).muzzle).applyQuaternion(prop.quaternion).add(prop.position)
     const dx=fx.point.p[0]-view.origin[0]-at.x,dz=fx.point.p[1]-view.origin[1]-at.z,dy=fx.point.y-at.y
-    const time=view.settings.motion===false?0:g.time
+    const time=view.settings.motion===false||!flashesAllowed(view.settings)?0:g.time
     const n=fire?view.quality?26:16:29
     let px=at.x,py=at.y,pz=at.z
     for(let i=0;i<=n;i++){
@@ -272,7 +273,7 @@ export class Plumes{
   }
   update(view,g){
     const {mesh,pieces}=this,light=view.uniforms.blastLight.value
-    const motion=view.settings.motion!==false
+    const flashes=flashesAllowed(view.settings)
     this.count=pieces.count=this.shown=0;light.w=0
     this.omitted=this.skippedOutlets=this.skippedPieces=0
     this.stream(g,view)
@@ -284,7 +285,7 @@ export class Plumes{
       const age=g.time-e.time,d=dist2(e.p,g.p),k=e.size
       if(age<0||age>3.4||d>140**2)continue
       const x=e.p[0]-view.origin[0],z=e.p[1]-view.origin[1],y=e.y
-      const heat=Math.exp(-age*4.04)*k*(motion?1:.22)
+      const heat=flashes?Math.exp(-age*4.04)*k:0
       if(heat/(4+d)>best){best=heat/(4+d);light.set(x,y+.74,z,heat*7.4)}
       const samples=this.offsets(e)
       const wet=e.wet
@@ -293,11 +294,11 @@ export class Plumes{
         if(age<.7){
           const fade=clamp(1-age/.7),flash=e.kind==='flash'
           const r=(1-fade**3)*k*4.3
-          if(motion)this.puff(x,y+.38,z,0,6*k,5*k,0,-1,1.7,1.86,2.42,clamp(1-age/.18))
+          if(flashes)this.puff(x,y+.38,z,0,6*k,5*k,0,-1,1.7,1.86,2.42,clamp(1-age/.18))
           for(let i=0;i<28;i++){
             const p=samples[i],w=(.53+age*1.8)*p.s
             this.puff(x+r*p.x,y+.28+age*p.b,z+r*p.z,p.a,w,w*.68,p.a,0,
-              flash?.86:.61,flash?.88:.54,flash?.96:.42,fade*.8)
+              flash?.86:.61,flash?.88:.54,flash?.96:.42,fade*(flashes?.8:.25))
           }
         }
         continue
@@ -321,6 +322,8 @@ export class Plumes{
         this.puff(x+p.x*radius+t*.54,y+rise+.36,z+p.z*radius,i+t*.0026,w,w*1.14,p.a+t*(p.b-.5),0,
           shade,shade*.95,shade*.91,clamp(1-life*life)*.925)
       }
+      // Keep the skirt and smoke as a location cue without the incandescent core.
+      if(!flashes)continue
       for(let i=40;i<(view.quality===0?49:57);i++){
         const p=samples[i],t=age-p.k*.09
         if(t<=0)continue
@@ -329,7 +332,7 @@ export class Plumes{
         this.puff(x+p.x*r,y+.21+t*(2+2*p.k),z+p.z*r,i+t*.014,w,w,p.a+t*1.46,1.27-life*1.16,
           .29,.128,.05,clamp(1-life*life))
       }
-      if(age<.28&&motion){
+      if(age<.28){
         const span=k*(3.62+age*14)
         this.puff(x,y+.53,z,0,span,span*.92,0,-1,2.4,1.293,.451,clamp(1-age/.28)*.84)
         this.puff(x,y+.49,z,0,span*1.91,.29,0,-1,2.64,1.48,.62,clamp(1-age/.194)*.63)

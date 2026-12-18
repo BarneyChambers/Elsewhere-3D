@@ -37,11 +37,16 @@ export function breakWindow(g,hit){
   g.shards.push({p,y,u,out,seed:hash(id),time:g.time})
   return true
 }
-export function breakCrossed(g,from,to,r=.031){
+export function breakCrossed(g,from,to,r=.031,cover){
   const hits=[]
-  const fraction=g.space.project(from.p,from.y,to.p,to.y,r,hits)
+  const fraction=g.space.project(from.p,from.y,to.p,to.y,r,hits,cover)
   let shattered=false
-  for(const hit of hits)if(hit.t<=fraction+.00001)shattered=breakWindow(g,hit)||shattered
+  for(const hit of hits){
+    if(hit.t>fraction+.00001)continue
+    // A pane replaced or boarded after this shot must survive validation.
+    if(cover&&(cover.broken.has(hit.id)||g.space.patches.has(hit.id)))continue
+    shattered=breakWindow(g,hit)||shattered
+  }
   return shattered
 }
 

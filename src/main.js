@@ -81,7 +81,8 @@ import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
+const defaults={...displayDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,exportRun,backupNotice} from './saves.js'
@@ -112,7 +113,15 @@ class App{
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
     this.sampleGraphics=params.get('profile')==='gpu'
-    this.settings={...defaults,...read(optionKey,{})}
+    this.settings={...defaults,...loadDisplay(read(optionKey,{}))}
+    const preference=matchMedia('(prefers-reduced-motion: reduce)')
+    this.applyDisplay=()=>applyDisplay(this.settings,preference.matches,document.documentElement)
+    this.applyDisplay()
+    preference.addEventListener('change',()=>{
+      this.applyDisplay()
+      if(this.fitting)this.fitting.force=true
+      this.photo?.change()
+    })
     this.saved=null
     this.records=new Records()
     this.runtime=inspectRuntime(globalThis,canvas)
@@ -1258,7 +1267,9 @@ class App{
     }
   }
   options(key){
+    if(!key||Object.hasOwn(displayDefaults,key))this.applyDisplay()
     write(optionKey,this.settings);this.audio.volume()
+    if(Object.hasOwn(displayDefaults,key))return
     if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
     if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}

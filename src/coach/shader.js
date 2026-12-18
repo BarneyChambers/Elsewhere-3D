@@ -282,7 +282,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
       if((flags&bit)!=0){base=id==70?vec3(.963,.971,1.):vec3(1.,.506,.046);emission=1.591;}
     }
     if(id>=132&&id<=134&&lights.x>1.5){
-      float flash=step(.5,fract(time*2.57+(p.z>0.?.5:0.)));
+      float flash=steadyLights>.5?.5:step(.5,fract(time*2.57+(p.z>0.?.5:0.)));
       emission=.557+1.047*flash;
     }
     base*=1.-smoothstep(.416,.836,coachCrease)*.79;

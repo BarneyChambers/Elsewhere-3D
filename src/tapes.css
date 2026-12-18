@@ -73,4 +73,4 @@
  .sleeve strong{font-size:14px}
  .sleeve span{font-size:9px;letter-spacing:0}
 }
-@media(prefers-reduced-motion:reduce){.cassette i{animation:none}}
+:root[data-motion=reduced] .cassette i{animation:none}

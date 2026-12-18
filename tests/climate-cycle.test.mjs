@@ -182,6 +182,13 @@ test('survey flight clears the weather above the clouds and reduced motion suppr
   assert(u.directSun.value<.12)
   applyWeather(u,g,[0,0],{motion:false})
   assert.equal(u.flash.value,0)
+  applyWeather(u,g,[0,0],{motion:true,flashMode:1})
+  assert.equal(u.flash.value,0)
+  assert.equal(u.steadyLights.value,1)
+  assert(u.rain.value>.98&&u.storm.value>.9&&lightning(g).flash>.95)
+  applyWeather(u,g,[0,0],{motion:false,flashMode:2})
+  assert(u.flash.value>.95)
+  assert.equal(u.steadyLights.value,0)
   g.flight.y=u.deck.value.x+670
   applyWeather(u,g,[0,0],{})
   assert.equal(u.rain.value,0)

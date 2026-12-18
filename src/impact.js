@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {flashesAllowed} from './display-options.js'
 import {clamp} from './geo.js'
 
 const force={jab:.74,cross:1,hook:1.27,counter:1.41,shove:.89,guard:.73,parry:1.12,rising:1.18,return:1.24,turn:1.49,riposte:1.47}
@@ -43,7 +44,7 @@ export class Impact{
   update(view,g){
     const {mesh,mark,center,color}=this
     const hit=g.melee?.event,t=g.time-(hit?.at??-1)
-    mesh.visible=!!hit&&t>=0&&t<.29&&!g.flight&&!g.driving&&!g.photo?.hide
+    mesh.visible=!!hit&&flashesAllowed(view.settings)&&t>=0&&t<.29&&!g.flight&&!g.driving&&!g.photo?.hide
     if(!mesh.visible)return
     const size=strength(hit),k=clamp(t/.29),brief=clamp(t/.108)
     const palette=hit.kind==='parry'?cool:warm

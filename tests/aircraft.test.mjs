@@ -162,6 +162,24 @@ test('nose view skips chase probes and switching back restores terrain and obsta
   assert.ok(g.aim.p[1]>20)
 })
 
+test('a level horizon leaves pitch, bank, direction and stall cues available in either flight camera',()=>{
+  const view={cam:new PerspectiveCamera(),settings:{motion:false,fov:64},screen:{focus:{},portraitLens:{value:new Vector2()}},
+    particles:{},uniforms:{lampOrigin:{value:new Vector3()},lampAxis:{value:new Vector3()},lightOn:{},rain:{value:0},snow:{value:0}},
+    pos(p,y,target){target.set(p[0],y,p[1])}}
+  for(const nose of [false,true])for(const bank of [-.61,0,.61]){
+    const v={type:'lark',p:[10,20],u:[0,-1],y:100,pitch:.08,bank,yaw:0,airborne:true,agl:90,nose,v:3,climb:-1,throttle:.2}
+    const g={pilot:v,space:{height:()=>0},camYaw:.07,pitch:.1}
+    aircraftCamera(view,g)
+    assert.equal(view.cam.rotation.z,0)
+    assert.equal(view.cam.rotation.x,-.1)
+    assert.equal(view.cam.rotation.y,-.07)
+    assert.equal(g.pilot.bank,bank)
+    const ui=aircraftHud(v,1,false)
+    assert.match(ui.gauge,/Stall/)
+    assert.match(ui.hint,bank===0?/Wings level/:bank<0?/Bank 35° left/:/Bank 35° right/)
+  }
+})
+
 test('stick and help follow the selected flight mode, view and free look',()=>{
   const v={type:Object.keys(airframes)[0],airborne:true,agl:50,v:100,climb:0,throttle:.75,nose:false}
   const i={yoke:new FlightYoke()},el={hidden:true,firstElementChild:{lastElementChild:{setAttribute:(k,val)=>{el[k]=val}}}}

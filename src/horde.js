@@ -799,11 +799,12 @@ export class Horde{
     let depth=horizon
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
+    const history=!projectile&&request?.history,cover=history?.cover
     // A ray can pass well above the walking-height tolerance inside a
     // station. Sample the full clearance before testing the ground above.
     const groundAt=(p,y)=>world.metroSectors?.size?
       metroVolume(world.get(p),p,y)?.y??world.height(p):world.height(p)
-    depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026)
+    depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026,true,cover)
     fx.surface=depth<horizon?'wall':'air'
     // Refine the ground crossing so dust doesn't sit half a stride below
     // the surface. Only a confirmed crossing pays for the extra samples.
@@ -827,7 +828,7 @@ export class Horde{
     const canReach=(from,to)=>{
       const span=dist(from.p,to.p)
       if(scoped&&!world.get(to.p))return false
-      if((1-world.project(from.p,from.y,to.p,to.y,.031))*span>.025)return false
+      if((1-world.project(from.p,from.y,to.p,to.y,.031,true,cover))*span>.025)return false
       for(let m=.5;m<span-.12;m+=.5){
         const q=lerp(from.p,to.p,m/span)
         const y=from.y+(to.y-from.y)*m/span
@@ -838,7 +839,7 @@ export class Horde{
     const hits=[]
     const open=!control.range&&depth===horizon
     animalsInView(g,aim,self,open?229:depth,canReach,hits)
-    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped,!projectile&&request?.history)
+    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped,history)
     hits.sort((a,b)=>a.score-b.score)
     const clear=hit=>{
       // The chase camera can see an actor between itself and the player.
@@ -863,14 +864,14 @@ export class Horde{
         const {z,animal,contact,part,outer}=hit
         fx.point??=contact
         fx.count++
-        breakCrossed(g,self,contact)
+        breakCrossed(g,self,contact,.031,cover)
         if(animal){
           g.wildlife.strike(g,animal,style.power)
           if(animal.down)fx.down++
         }else{
-          const power=shotPower(id,dist(g.p,z.p),part,outer)
+          const body=history?.get(z)||z
+          const power=shotPower(id,dist(g.p,body.p),part,outer)
           if(!fx.capsules&&(g.shots?.inspect||request?.inspect)){
-            const body=request?.history?.get(z)||z
             fx.capsules=contactProfile(body,aim,body.floorY??world.height(body.p),this.contacts.palette)
           }
           this.hurt(z,power,style.weight,null,false,false,{id,contact,part,serial:fx.serial})
@@ -883,10 +884,10 @@ export class Horde{
     }
     if(!fx.point){
       const to=at(depth),y=aim.y+ay*depth
-      const fraction=world.project(g.p,height,to,y,.031)
+      const fraction=world.project(g.p,height,to,y,.031,true,cover)
       fx.point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
       if(fraction<1)fx.surface='wall'
-      breakCrossed(g,self,fx.point)
+      breakCrossed(g,self,fx.point,.031,cover)
     }
     if(id==='fw188'&&fx.surface==='ground')g.effects.scorch(g,fx.point)
     g.shotFX=fx

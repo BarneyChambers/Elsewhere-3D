@@ -1,3 +1,4 @@
+import {flashesAllowed} from './display-options.js'
 import {Euler,Matrix4} from 'three'
 import {classics} from './classics.js'
 import {VehicleShadows} from './vehicle-shadows.js'
@@ -31,7 +32,7 @@ export class Fleet{
   sync(view,g,peerCar){
     const origin=view.origin,q=view.quality,fine=[11,17,23][q]**2,near=[24,38,56][q]**2,far=[88,126,169][q]**2
     this.omitted=this.deferred=this.nearOmitted=0
-    const bands=this.bands
+    const bands=this.bands,steady=!flashesAllowed(view.settings),still=view.settings?.motion===false
     for(const b of bands)b.begin()
     const list=this.candidates
     list.length=0
@@ -90,7 +91,7 @@ export class Fleet{
       const rolling=!!v.source&&v.id==='peer/'+v.source
       const running=driver||!!v.traffic&&!v.parked||rolling
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
-      const options={running,driver,rolling,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
+      const options={running,driver,rolling,steady,still,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!Object.keys(g.cache?.['boot/'+v.id]||{}).length}
       for(const door of [g.board,g.partner?.board]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle

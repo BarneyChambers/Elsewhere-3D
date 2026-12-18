@@ -166,11 +166,12 @@ export class Fitting{
     if(old===this.active)return
     old?.fadeOut(.22)
     this.active.reset().play()
+    this.force=this.poseChanged=true
     if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
   }
   draw(t,motion){
     if(this.lost||!this.rig||!this.gl?.domElement.isConnected)return
-    if(!this.force&&(!motion&&this.pose===0&&!(this.blendingUntil>t)||t-this.last<1000/45))return
+    if(!this.force&&(!motion||t-this.last<1000/45))return
     const el=this.gl.domElement.parentElement
     const h=el.clientHeight,w=el.clientWidth
     if(!w||!h)return
@@ -180,10 +181,13 @@ export class Fitting{
       this.width=w;this.height=h
     }
     this.rig.root.rotation.y=this.yaw
-    const dt=Math.min(.08,(t-(this.last||t-16))*.001)
+    // Sample one complete pose and settle crossfades in the still preview.
+    // Dragging or resizing must not advance a paused animation.
+    const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
+    this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt)
     const bend=this.pose===2?.78:.34
-    this.bend.lerp(new THREE.Vector2(bend,bend+.019),1-Math.exp(-dt*14))
+    this.bend.lerp(new THREE.Vector2(bend,bend+.019),motion?1-Math.exp(-dt*14):1)
     this.gl.render(this.scene,this.cam)
     this.last=t;this.force=false
   }

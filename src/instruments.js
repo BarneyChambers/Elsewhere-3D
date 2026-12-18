@@ -100,13 +100,13 @@ export class Instruments{
     this.texture=new T.CanvasTexture(this.ctx.canvas)
     this.texture.minFilter=T.LinearFilter;this.texture.generateMipmaps=false
   }
-  update(g,v){
+  update(g,v,steady=false){
     const k=(v.model||0),lit=!!(v.headlights||g.dark)
     const scale=dialScale(v),pointer=needles(v,g.speed,scale)
     const shift=shiftHint(v),gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
     const lamp=!!(v.handbrake||v.brake)
     const code=k+'/'+scale+'/'+lit,trip=odometer(v)
-    const signal=blink(v,g.time)
+    const signal=blink(v,g.time,steady)
     const tape=g.deck?.playing?recording(g.deck.id):null
     const key=[code,tape?.id,tape?Math.floor(g.deck.at):0,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
     if(this.key===key||this.code===code&&this.last<=g.time&&g.time-this.last<.034)return

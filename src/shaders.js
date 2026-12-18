@@ -30,7 +30,7 @@ const globals=`
 ${bedPalette}
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, dialTime, day, rain, snow, wet, fog, lightOn, burial, drawLimit, powder, flight, inPack;
+uniform float time, dialTime, steadyLights, day, rain, snow, wet, fog, lightOn, burial, drawLimit, powder, flight, inPack;
 uniform vec2 waterStage;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
@@ -2255,7 +2255,7 @@ void main(){
  if(m==29)albedo*=.28;
  #ifndef RIGID_TRIM
  ${signalGlass}
- if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
+ if(m==30)emissive=steadyLights>.5?.92:.4+.96*smoothstep(.23,.5,sin(time*3.6));
  if(m==31){shine=.45;spec=.38;}
  if(m==35){
    // Sample continuously over the entire deck. Local ribbon coordinates

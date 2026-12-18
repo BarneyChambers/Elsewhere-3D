@@ -25,6 +25,7 @@ import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorai
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
+import {flashesAllowed} from './display-options.js'
 import {aimBreath,recoil} from './field-motion.js'
 import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
@@ -1268,13 +1269,14 @@ export class View {
       clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
     const front=walking?1:first*first*(3-2*first)
     const response=!g.photo&&this.settings.motion!==false&&recoil(g)
+    // Aim drift is shared with the server's shot ray and the hold-breath control.
     const breath=!g.photo&&!driving&&!g.talking&&aimBreath(g,this.breath??={})
     const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
-    const lift=this.pressure*(1-focus)
-    const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
+    const lift=this.settings.motion===false?0:this.pressure*(1-focus)
+    const fall=g.dead&&this.settings.motion!==false?clamp((g.time-g.deathTime)/1.55):0
     let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0)+(breath?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
     let transfer=g.photo?null:g.board
@@ -1301,7 +1303,7 @@ export class View {
     const ride=!g.photo&&driving&&!transfer?g.vehicles[vehicleId]:null
     const trailer=ride&&towFraming(g,ride)
     const towing=trailer?.amount||0
-    const pace=ride?clamp(g.speed/39):0
+    const pace=ride&&this.settings.motion!==false?clamp(g.speed/39):0
     const movingCamera=ride&&this.settings.motion
     const strike=g.jolt&&g.jolt.time>(g.carImpact?.time??-1)?g.jolt:g.carImpact
     const impact=ride&&strike?.id===ride.id?strike:null
@@ -1390,7 +1392,7 @@ export class View {
     // would duplicate the draw cost and could disagree with the hit ray.
     const power=entering&&!g.reload&&this.eyeView?.obstructed<.36?gunSight(g).magnification:1
     if(power>1&&first>=.87)this.lensPower=power
-    const normal=angle+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus
+    const normal=angle+(driving?3+pace*9:this.settings.motion!==false&&g.speed>4?3:0)-zoom*focus
     const targetFov=power>1&&first>.45?opticFov(angle,power):normal
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,targetFov,power>1?24:9,dt)
     const lensParams=this.screen.portraitLens.value
@@ -1431,7 +1433,7 @@ export class View {
     const rear=this.uniforms.rearLamps.value
     rear.set(0,0,0,0)
     if(vehicle){
-      lampPower(vehicle,g.time,rear)
+      lampPower(vehicle,g.time,rear,!flashesAllowed(this.settings))
       const plan=coachPlan(vehicle)
       const reach=plan.F+.135,y=plan.cycle?plan.barY-.112:plan.nose-.145
       beams.set(vehicle.p[0]-this.origin[0]+reach*vehicle.u[0],vehicle.y+(vehicle.ride||0)+y+reach*vehicle.pitch,
@@ -1450,7 +1452,8 @@ export class View {
     this.screen.sunFacing.value=visibility
     this.screen.lensPower.value=this.eyeView.scoped?this.lensPower:0
     this.screen.boost.value=this.settings.brightness
-    this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
+    this.screen.damage.value=flashesAllowed(this.settings)?g.damage||0:0
+    this.screen.lowLife.value=clamp(1-g.health/39)
   }
   drawMirror(g){
     const {gl,cam,uniforms:u,origin}=this

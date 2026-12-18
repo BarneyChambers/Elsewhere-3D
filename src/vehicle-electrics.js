@@ -9,8 +9,8 @@ export function indicate(v,side,time,automatic=false){
   v.signalUntil=time+(automatic?12:side===2?3600:16)
   v.turned=v.ticked=false
 }
-export function blink(v,t){
-  return v.signal&&v.signalUntil>t&&(t-v.signalStart)%.71<.345?v.signal:0
+export function blink(v,t,steady=false){
+  return v.signal&&v.signalUntil>t&&(steady||(t-v.signalStart)%.71<.345)?v.signal:0
 }
 export function wiperAngle(v){
   const f=Math.min(1,(v.sweep||0)/.94)
@@ -34,13 +34,13 @@ export function electrics(g,v,dt,bike=false){
   if(next<.94&&(!prev||prev<.47&&next>=.47)&&g.cockpit)g.sound('squeegee',null,.49+.51*rain)
   v.sweep=next>=.94+wait||rain<.031&&next>=.94?0:next
 }
-export function lampBits(v,t,driving,loaded){
-  const state=blink(v,t)
+export function lampBits(v,t,driving,loaded,steady=false){
+  const state=blink(v,t,steady)
   return (v.brake&&driving?1:0)|(loaded?2:0)|(state===-1||state===2?4:0)|
     (state>0?8:0)|(v.gear===-1&&driving?16:0)
 }
-export function lampPower(v,t,out){
-  const side=blink(v,t)
+export function lampPower(v,t,out,steady=false){
+  const side=blink(v,t,steady)
   const dim=clamp(1-(v.dents?.[2]||0)*1.19,.064,1)
   return out.set(side===-1||side===2?dim:0,side>0?dim:0,v.brake?dim:v.headlights?dim*.228:0,v.gear===-1?dim:0)
 }

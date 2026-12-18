@@ -150,12 +150,12 @@ export function writeState(data,i,p,v,options={}){
   data[base+32]=options.left||0;data[base+33]=options.right||0
   data[base+34]=v.rack?1:0;data[base+35]=options.loaded?1:0
   data[base+36]=running?(v.headlights?2:1):0
-  data[base+37]=lampBits(v,options.time||0,running,options.loaded)
+  data[base+37]=lampBits(v,options.time||0,running,options.loaded,options.steady)
   data[base+38]=plateIndex(v)
   data[base+39]=v.finish!=null?(v.livery||0):v.operator!=null?3+v.operator:0
   data[base+40]=p.sill;data[base+41]=p.top;data[base+42]=p.front;data[base+43]=p.crown
   data[base+44]=p.axles[0];data[base+45]=p.axles.at(-1);data[base+46]=p.hub;data[base+47]=p.w
-  data[base+48]=p.wreck?1:0;data[base+49]=v.chains?1:0;data[base+50]=v.wax>0?1:0;data[base+51]=wiperAngle(v)
+  data[base+48]=p.wreck?1:0;data[base+49]=v.chains?1:0;data[base+50]=v.wax>0?1:0;data[base+51]=options.still?.061:wiperAngle(v)
   data[base+52]=p.panel?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
   data[base+53]=p.panel?(p.sill+p.top)*.5:p.sill-.323
   data[base+54]=p.panel?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)

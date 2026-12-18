@@ -3,6 +3,7 @@ import {add,normal,clamp,decay,dist2} from './geo.js'
 import {carRotation} from './driver.js'
 import {camper} from './caravan.js'
 import {geometry} from './actors.js'
+import {flashesAllowed} from './display-options.js'
 import {blink} from './vehicle-electrics.js'
 import {shell,galleyCover,galleyShelf,parkedJack,drawPin,runningLights,awning,touringWheel} from './caravan-body.js'
 
@@ -100,7 +101,7 @@ export class TouringFleet{
       m.legs.visible=!v&&near
       m.pin.visible=!!v
       m.pin.rotation.y=t.bend||0
-      const signal=active&&blink(v,time)
+      const signal=active&&blink(v,time,!flashesAllowed(this.view.settings))
       m.brakes.visible=!!(active&&(v.brake||v.headlights))
       m.blinkers[0].visible=signal===-1||signal===2
       m.blinkers[1].visible=signal===1||signal===2

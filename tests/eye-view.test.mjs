@@ -179,6 +179,24 @@ test('motion setting suppresses lens movement without removing gameplay cost',()
   assert.equal(g.loaded.courier,9)
   assert.deepEqual(g.aim.axis,before)
 })
+test('reduced motion stabilises sprint, crowd pressure and contact without changing the photo lens',()=>{
+  const g=world(),v=fixture()
+  v.settings.motion=false
+  g.pitch=.1;g.camYaw=.4
+  cam(v,g,180)
+  const axis=g.aim.axis,fov=v.cam.fov
+  g.speed=6;g.horde.pressure=9;g.time=.041
+  g.melee.event={at:0,kind:'guard',side:.6}
+  g.effects.blasts.push({time:0,p:[1,1],size:1})
+  cam(v,g,25)
+  assert.deepEqual(g.aim.axis,axis)
+  assert(Math.abs(fov-v.cam.fov)<1e-6)
+  assert.equal(v.cam.rotation.z,0)
+  g.photo={base:g.y,lift:1.34,distance:3.7,fov:39,blur:0}
+  cam(v,g,1)
+  assert.equal(v.cam.fov,39)
+  assert.equal(v.cam.rotation.z,0)
+})
 async function load(name){
   const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
   const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
