@@ -99,9 +99,9 @@ import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId,exportRun,backupNotice} from './saves.js'
-import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
-import {validateSurvivor} from './survivor-save.js'
+import {Records,runId,exportRun} from './saves.js'
+import {panelRequest,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {checkpointName} from './save-status.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
@@ -713,23 +713,7 @@ class App{
     const g=this.game
     if(this.online)return this.online.save()
     if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
-    let state
-    this.saveProblem=''
-    try{state=validateSurvivor(structuredClone(g.snapshot()))}
-    catch(error){this.saveProblem=error.message}
-    const write=state?this.records.put(state):Promise.resolve({saved:false})
-    this.lastWrite=write
-    return write.then(result=>{
-      if(this.lastWrite!==write||this.game!==g||g.dead)return false
-      this.saveWarning=!result.saved
-      if(result.saved)this.saved=state
-      else g.message('Could not save. Pause and export a backup before leaving.',8)
-      if(this.panelId==='pause'){
-        const status=result.saved?'Saved on this device':'Save failed · export a backup'
-        this.saveStatus([status,backupNotice(state)].filter(Boolean).join(' · '))
-      }
-      return result.saved
-    })
+    return saveLocal(this,g)
   }
   saveStatus(text){
     const status=$('saveStatus')
@@ -740,7 +724,13 @@ class App{
     this.show('saving')
     if(await this.save()){
       const list=this.online?.durable&&this.online.host
+      const notice=!this.online&&this.saved?'Saved on this device · '+checkpointName(this.saved):''
       this.home()
+      if(notice){
+        clearTimeout(this.menuNotice)
+        update('messages','<span>'+esc(notice)+'</span>')
+        this.menuNotice=setTimeout(()=>{if(!this.game&&!this.panelId)update('messages','')},5500)
+      }
       if(list)this.lobby()
     }else{
       if(this.online)this.saveProblem=this.online.saveProblem||'The world server did not confirm the save.'

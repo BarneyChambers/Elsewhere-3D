@@ -108,6 +108,36 @@ export async function reviewLoading({page,action,key,click,option,ready,pause,do
   const saved=await checkpoint('saved')
   assert.ok(Math.hypot(...saved.p.map((x,i)=>x-arrived.p[i]))<1)
   record('Retrying the interrupted destination commits one resumable arrival')
+
+  const status=page.locator('#saveStatus')
+  assert.match(await status.innerText(),new RegExp('Run '+saved.nonce))
+  const timestamp=await status.innerText()
+  await resume()
+  await page.evaluate(()=>{
+    const put=Storage.prototype.setItem,tx=IDBDatabase.prototype.transaction
+    Storage.prototype.setItem=function(key,...rest){
+      if(key.startsWith('elsewhere-3d.local-run.'))throw new DOMException('Storage full','QuotaExceededError')
+      return put.call(this,key,...rest)
+    }
+    IDBDatabase.prototype.transaction=function(keys,mode,...rest){
+      if(mode==='readwrite'&&Array.isArray(keys)&&keys.includes('catalogue'))throw new DOMException('Unavailable','QuotaExceededError')
+      return tx.call(this,keys,mode,...rest)
+    }
+    window.restoreCheckpoints=()=>{Storage.prototype.setItem=put;IDBDatabase.prototype.transaction=tx}
+  })
+  await key('Escape')
+  await status.filter({hasText:'Save failed'}).waitFor()
+  assert.ok((await status.innerText()).includes(timestamp.split(' · ').slice(1,3).join(' · ')))
+  await click('home')
+  await action('quit').waitFor()
+  await snap('quota')
+  const recovery=JSON.parse(await download('export','quota-recovery.json')).world.progress
+  assert.equal(recovery.nonce,saved.nonce)
+  await page.evaluate(()=>window.restoreCheckpoints())
+  await home()
+  await click('saves')
+  assert.match(await page.locator('.save-row').innerText(),new RegExp('Run '+saved.nonce,'i'))
+  record('Denied storage preserves the prior confirmation, supports export and retries in place')
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)

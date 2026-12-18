@@ -1,0 +1,139 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {world} from './fixture.mjs'
+import {Records,summary} from '../src/saves.js'
+import {saveLocal} from '../src/run-session.js'
+import {checkpointName,localStamp,saveReference} from '../src/save-status.js'
+import {panel} from '../src/panels.js'
+
+const copy='81ac65f0-17b4-4a4c-a0e1-fe3cbcfdf4ae'
+function player(){
+  const game=world({mode:'explore',nonce:4270911210})
+  game.readyAtSpawn()
+  const storage={saved:new Map(),setItem(key,value){if(this.full)throw Error('Quota');this.saved.set(key,value)}}
+  const store={async put(info,state){if(this.full)throw Error('Transaction');this.saved=structuredClone({info,state})}}
+  const records=new Records(store,storage)
+  return {game,storage,store,records,panelId:'pause',status:[],saveStatus(text){this.status.push(text)}}
+}
+
+test('local confirmations and catalogue entries identify the same run or full copy, including midnight',()=>{
+  const at=new Date(2026,11,19,0,0,5).getTime()
+  const app=player(),state=app.game.snapshot()
+  state.savedAt=at
+  assert.equal(localStamp(at),'2026-12-19 00:00:05 local')
+  assert.equal(localStamp(0),'Undated save')
+  assert.equal(localStamp(Number.MAX_SAFE_INTEGER),'Undated save')
+  assert.equal(checkpointName(state),'Run 4270911210 · 2026-12-19 00:00:05 local')
+  assert.equal(checkpointName(summary(state)),checkpointName(state))
+  state.slot=copy
+  assert.equal(saveReference(state),'Copy '+copy)
+  assert.equal(checkpointName(summary(state)),checkpointName(state))
+  assert.equal(saveReference({id:'bad',nonce:0}),'Run 0')
+})
+
+test('the synchronous and transaction copies report independently and match the stored revision',async()=>{
+  for(const checkpoint of [false,true])for(const catalogue of [false,true]){
+    const app=player(),g=app.game
+    app.storage.full=!checkpoint
+    app.store.full=!catalogue
+    const call=saveLocal(app,g)
+    // Page hide needs its checkpoint before the next task or microtask.
+    assert.equal(app.storage.saved.size,Number(checkpoint))
+    assert.deepEqual(app.status,[])
+    assert.equal(await call,checkpoint||catalogue)
+    assert.equal(app.status.length,1)
+    const text=app.status[0]
+    if(!checkpoint&&!catalogue){
+      assert.match(text,/Save failed.*Local storage.*Export/)
+      assert.equal(app.saved,undefined)
+      continue
+    }
+    assert.match(text,/Saved on this device/)
+    assert.equal(text.includes('Only one local copy'),checkpoint!==catalogue)
+    if(checkpoint){
+      const {state}=JSON.parse([...app.storage.saved.values()][0])
+      assert.ok(text.includes(checkpointName(state)))
+      assert.equal(state.savedAt,app.saved.savedAt)
+    }
+    if(catalogue){
+      assert.ok(text.includes(checkpointName(app.store.saved.info)))
+      assert.equal(app.store.saved.state.savedAt,app.saved.savedAt)
+    }
+  }
+})
+
+test('a failed write reports an earlier receipt only for this exact survivor and never revises it',async()=>{
+  const app=player(),g=app.game
+  assert.equal(await saveLocal(app,g),true)
+  const previous=app.saved,receipt=checkpointName(previous)
+  app.storage.full=app.store.full=true
+  g.clock+=8
+  assert.equal(await saveLocal(app,g),false)
+  assert.match(app.saveProblem,/Last confirmed/)
+  assert.ok(app.saveProblem.includes(receipt))
+  assert.equal(app.saved,previous)
+  assert.equal(app.store.saved.state.clock,previous.clock)
+  g.slot=copy
+  assert.equal(await saveLocal(app,g),false)
+  assert.doesNotMatch(app.saveProblem,/Last confirmed/)
+  app.store.full=false
+  assert.equal(await saveLocal(app,g),true)
+  assert.equal(app.saveProblem,'')
+  assert.ok(app.status.at(-1).includes(copy))
+  assert.equal(app.saved.slot,copy)
+})
+
+test('late and replaced writes cannot report success over a newer attempt or a different session',async()=>{
+  const app=player(),g=app.game
+  const pending=[]
+  app.records.put=state=>new Promise(resolve=>{
+    state.savedAt=1000+pending.length
+    pending.push(saved=>resolve({saved,checkpoint:saved,catalogue:saved}))
+  })
+  const old=saveLocal(app,g)
+  g.clock+=9
+  const latest=saveLocal(app,g)
+  pending[1](true)
+  assert.equal(await latest,true)
+  pending[0](false)
+  assert.equal(await old,false)
+  assert.equal(app.status.length,1)
+  assert.equal(app.saved.clock,g.clock)
+  assert.equal(app.saveWarning,false)
+  const stale=saveLocal(app,g)
+  app.game=player().game
+  pending[2](true)
+  assert.equal(await stale,false)
+  assert.equal(app.status.length,1)
+})
+
+test('validation and interrupted storage fail locally with no raw diagnostics or success receipt',async()=>{
+  const app=player(),g=app.game
+  for(const put of [()=>{throw Error('private path')},async()=>{throw Error('private path')}]){
+    app.records.put=put
+    assert.equal(await saveLocal(app,g),false)
+    assert.doesNotMatch(app.status.at(-1),/private path|Saved on/)
+  }
+  app.records.put=assert.fail
+  g.snapshot=()=>({seed:'damaged'})
+  assert.equal(await saveLocal(app,g),false)
+  assert.match(app.status.at(-1),/validated/)
+  assert.equal(app.saved,undefined)
+})
+
+test('identical seeds and towns remain distinguishable in the list and delete confirmation',t=>{
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  const state=player().game.snapshot()
+  state.seed='旭川 & <شجر>'
+  state.savedAt=new Date(2026,11,19,4,5,6).getTime()
+  const one=summary(state),two=summary({...state,slot:copy})
+  panel({panelId:'saves',data:[one,two]})
+  assert.match(element.innerHTML,/旭川 &amp; &lt;شجر&gt;/)
+  assert.ok(element.innerHTML.includes(checkpointName(one)))
+  assert.ok(element.innerHTML.includes(checkpointName(two)))
+  panel({panelId:'confirmDelete',data:{entry:two,index:1}})
+  assert.ok(element.innerHTML.includes(checkpointName(two)))
+  assert.ok(!element.innerHTML.includes(checkpointName(one)))
+})

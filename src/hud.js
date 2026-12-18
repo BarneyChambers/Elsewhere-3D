@@ -18,6 +18,7 @@ import {items,weight} from './items.js'
 import {actionKeys,actionName,slotLabel} from './action-bar.js'
 import {bindings} from './key-bindings.js'
 import {phrase} from './message-format.js'
+import {checkpointName} from './save-status.js'
 import {ariaKeys,keyName,keyText,cap,compactKey} from './control-labels.js'
 import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
@@ -55,6 +56,11 @@ export function mainMenu(saved,settings){
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('multiplayer','Multiplayer','crew')+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
+  const next=saved&&$('menu').querySelector('[data-do="continue"]')
+  if(next){
+    next.title=saved.town+' · '+checkpointName(saved)
+    next.setAttribute('aria-description',next.title)
+  }
   update('home-footer',`<div class="version"><span>${esc(phrase('home.team','Solo & co-op · {key} for Team',{key:keyName('journal')}))}</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){

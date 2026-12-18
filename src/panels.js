@@ -58,6 +58,7 @@ import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
+import {checkpointName} from './save-status.js'
 export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
@@ -321,9 +322,8 @@ function survivorHeading(e){
   return (trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
 function survivorDetails(e){
-  const date=e.at?new Date(e.at).toLocaleString():'Legacy save'
   return '<strong>'+survivorHeading(e)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+esc(e.seed)+' / '+esc(date)+'</small>'
+    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small><bdi translate="no">'+esc(e.seed)+'</bdi> / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
 }
 
 export function panel(app){
@@ -403,7 +403,7 @@ export function panel(app){
     case 'saves':{
       title='Saved games';tag='Local survivors';size='medium'
       const entries=app.data.map((e,k)=>{
-        const name='save '+(k+1)+' · '+survivorHeading(e)
+        const name='save '+(k+1)+' · '+survivorHeading(e)+' · '+esc(checkpointName(e))
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
           '<div>'+survivorDetails(e)+'</div></button>'+
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
