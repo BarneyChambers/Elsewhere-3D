@@ -45,6 +45,21 @@ No static metro geometry needs to cross the network. The existing dedicated work
 
 ## Reproduce the checks
 
+### Citywide Survival overlay
+
+For an optional spoiler layer, run the following in the game checkout. The first command visits every station in the home city. Allow several minutes. The second command verifies the generator identity and matches one successful report to each station, then embeds a summary in the map.
+
+```text
+node --expose-gc tools/underworld-walk.mjs --city Halcyon --json > Northwick.json
+node tools/underworld-atlas.mjs Halcyon --walk=Northwick.json
+```
+
+Open **Survival survey** to compare potential spawn counts and loot. The top ten stations in each category have gold rings. The armoury list breaks ties by the number of infected. Choosing a station shows its surveyed entrance and lets you plan a walk from there. The layer is closed by default. To open it directly, add `#survival` to the map URL. Generate an ordinary map without `--walk` to omit all supply details.
+
+The report reflects separate fresh sessions, the initial foraging skill and the normal finite actor budget. It excludes supplies and groups along connecting tracks. For parallel testing, run `--city Halcyon --shard=1/4` through `--shard=4/4`. Each part uses the same zero-based station indices. Combine the four `results` arrays under the same `generator` before building the overlay.
+
+### Standard checks
+
 From the game root, install the locked dependencies with `pnpm install --frozen-lockfile`. The independent atlas and game pin must match. Run the following locally with Node 24 and pnpm.
 
 ```text

@@ -25,6 +25,12 @@ nav{position:absolute;top:16px;left:16px;right:16px;display:flex;align-items:fle
 footer{font-size:14px;min-height:68px;flex-wrap:wrap;gap:10px 14px}footer strong{color:#ffcf76}footer a{text-decoration:underline;text-underline-offset:4px}
 footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#c7d1bf}
 @media(max-width:760px){header{padding:12px;gap:8px}header b{font-size:19px}#summary{font-size:12px}main{display:block;height:auto}#field{height:56dvh;min-height:345px}nav select{max-width:45%}aside{padding:16px}#legend{font-size:11px}footer{padding:16px}#build{margin:0}}
+#intel{background:#243c39;color:#fff9e8;border-radius:5px;padding:12px 14px;margin:0 0 20px}
+#intel summary{cursor:pointer;color:#ffd177;font-weight:650;font-size:14px}
+#intel select{color:#1d3030;margin:10px 0 0;padding:6px}
+#intel small{display:block;color:#cedcd6;line-height:1.4;font-size:12px;margin-top:9px}
+#readout{font-size:14px;line-height:1.45;margin-top:12px}
+#readout b{color:#ffd177}#readout span{display:block;margin-top:5px}
 </style></head><body>
 <header><b><i>◉</i> Underworld <span id="city"></span></b><span id="summary"></span></header>
 <main><section id="field" aria-label="Geographic railway map">
@@ -33,6 +39,17 @@ footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav>
 <div id="legend">◎ Interchange &nbsp;·&nbsp; Drag to pan &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; N ↑</div>
 </section><aside>
+<details hidden id="intel"><summary>Survival survey · spoilers</summary>
+<small>Gold rings mark the top ten sites for your search. Select a site to inspect it, then choose a destination below.</small>
+<select id="rank" aria-label="Rank stations by">
+<option value="infected">Largest hordes</option><option value="arms">Hidden armouries</option>
+<option value="cases">Most cases</option><option value="guns">Most firearms</option>
+<option value="ammo">Most ammunition</option><option value="kits">Most medical kits</option>
+</select>
+<select id="matches" aria-label="Survey results"></select>
+<div id="readout" aria-live="polite"></div>
+<small>Each station was surveyed in a fresh game. Counts exclude nearby tunnels. Skills, collected supplies and the active crowd limit affect what you find.</small>
+</details>
 <label for="station">Station index</label><div id="tools"><input id="station" type="search" placeholder="Find a station" list="names"><button id="go">Find</button></div>
 <datalist id="names"></datalist><hr><small id="position"></small>
 <h1 id="name"></h1><div id="condition"></div>
@@ -72,6 +89,46 @@ for(const i of [...all].sort((a,b)=>S[a].name.localeCompare(S[b].name))){
   el('dest').add(new Option(S[i].name,i))
 }
 function button(text,on){const b=document.createElement('button');b.textContent=text;b.onclick=on;return b}
+const intel=el('intel'),rank=el('rank'),matches=el('matches'),marked=new Set()
+function report(){
+  if(!intel.open||intel.hidden)return
+  const s=S[selected],l=s.loot,box=el('readout')
+  matches.value=String(selected)
+  if(matches.selectedIndex<0)matches.selectedIndex=0
+  const title=document.createElement('b')
+  title.textContent=s.name+' · '+l.infected+' spawn points'
+  box.replaceChildren(title)
+  for(const text of [
+    l.cases+' cases · '+l.ammo+' rounds · '+l.kits+' medical kits',
+    l.names.join(' · '),
+    l.arms?'Hidden refuge with two guarded cases':'',
+    'Entrance at '+l.entry.join(' / ')+' m'
+  ])if(text){const line=document.createElement('span');line.textContent=text;box.append(line)}
+}
+function leaders(){
+  marked.clear()
+  if(intel.open&&!intel.hidden){
+    const key=rank.value,score=i=>S[i].loot[key]
+    const order=all.filter(i=>score(i)>0).sort((a,b)=>score(b)-score(a)||
+      S[b].loot.infected-S[a].loot.infected||S[a].name.localeCompare(S[b].name))
+    for(const i of order.slice(0,10))marked.add(i)
+    matches.replaceChildren(new Option('Choose from '+order.length+' stations',-1))
+    for(const i of order)matches.add(new Option(S[i].name+' · '+(key==='arms'?S[i].loot.infected+' spawns':score(i)),i))
+    report()
+  }
+  draw()
+}
+if(S.every(s=>s.loot)){
+  intel.hidden=false
+  intel.ontoggle=leaders
+  rank.onchange=leaders
+  matches.onchange=()=>{
+    if(+matches.value<0)return
+    el('line').value=focused=-1
+    choose(+matches.value,true)
+  }
+  if(location.hash==='#survival')intel.open=true
+}
 function shortest(a,b){
   const unseen=new Set(all),d=S.map(()=>Infinity),prev=[];d[a]=0
   while(unseen.size){
@@ -109,6 +166,7 @@ function plan(){
 }
 function choose(i,centre=false){
   selected=i;const s=S[i]
+  report()
   el('station').value=''
   put('name',s.name)
   put('position',s.p.join(' / ')+' m  ·  Opened '+s.year)
@@ -156,8 +214,12 @@ function draw(){
   const labels=[]
   for(const i of all){
     const s=S[i],[x,y]=pos(s.p)
-    if(x<-8||x>W+8||y<-8||y>H+8||!active.has(i)&&selected!==i)continue
+    if(x<-8||x>W+8||y<-8||y>H+8||!active.has(i)&&selected!==i&&!marked.has(i))continue
     const transfer=s.decks.length>1
+    if(marked.has(i)){
+      pen.beginPath();pen.arc(x,y,7.5,0,7);pen.fillStyle='#ffb32c';pen.fill()
+      pen.strokeStyle='#623d06';pen.lineWidth=1.6;pen.stroke()
+    }
     pen.fillStyle='#fff9ea';pen.strokeStyle='#1a3735';pen.lineWidth=transfer?1.9:1
     pen.beginPath();pen.arc(x,y,transfer?4.1:2.45,0,7);pen.fill();pen.stroke()
     if(selected===i||transfer||scale>base*1.75||focused!==-1||route.size)labels.push({x,y,i,rank:i===selected?10:i===+el('dest').value?8:s.decks.length})

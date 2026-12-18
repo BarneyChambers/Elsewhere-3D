@@ -1,9 +1,12 @@
 // node tools/underworld-walk.mjs [--json] [seed east south]
-// Survey the default 22 stops or one centre / entrance in atlas metres.
+// node tools/underworld-walk.mjs --city [seed] [--shard=1/6] [--json]
+// Survey the default 22 stops, one centre / entrance in atlas metres, or
+// every stop in the home city. Shard 1/6 takes city indices 0, 6, 12, …
 // Each stop uses a separate survival session. Enemy AI does not advance
 // during the walk, so the test measures static access and initial occupancy.
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {add,centerBox,dist,lerp,mix,sub,tile,unit} from '../src/geo.js'
@@ -51,9 +54,9 @@ function itinerary(s){
   return legs
 }
 
-function inspect(world,land,point){
+function inspect(world,land,point,stationId){
   const s=world.query(centerBox(point,8),19).map(f=>f.underworld)
-    .find(s=>s?.kind==='station'&&Math.min(dist(s.centre,point),dist(s.entry,point))<8)
+    .find(s=>s?.kind==='station'&&(stationId?s.id===stationId:Math.min(dist(s.centre,point),dist(s.entry,point))<8))
   assert.ok(s,'No station centre or entrance within eight metres')
   const {id,town,name,centre,entry,style,history,platforms}=s
   const legs=itinerary(s),start=legs[0].steps[0][0]
@@ -100,32 +103,46 @@ function inspect(world,land,point){
   }
   // Probe standing space, interaction reach and stock at each container
   // separately. These positions do not form part of the continuous walk.
-  let items=0
+  let stock=0
+  const cases={},items={}
   for(const bag of bags){
     g.p=bag.p.slice()
     g.y=g.space.ground(g.p,bag.y)
-    const count=Object.values(g.peekLoot(bag)).reduce((n,q)=>n+q,0)
+    const contents=g.peekLoot(bag),key=bag.stock??bag.name
+    const count=Object.values(contents).reduce((n,q)=>n+q,0)
     assert.ok(count>0&&withinReach(g,bag)&&g.space.metro(g.p,g.y)&&!g.space.solid(g.p,g.y,.33,1.74),
       'Empty or blocked container '+bag.id)
-    items+=count
+    stock+=count
+    cases[key]=(cases[key]??0)+1
+    for(const [id,q] of Object.entries(contents))items[id]=(items[id]??0)+q
   }
   return {id,town,name,centre,entry,style,history,decks:platforms.length,depth:round(s.ground-platforms.at(-1).y),
     sectors:g.space.sectors.size,trains:legs.filter(l=>l.kind==='train').length,
     portals:legs.filter(l=>l.kind==='portal').length,samples,metres:round(metres),
-    slots:spawns.length,dormant:spawns.filter(f=>f.dormant).length,actors,containers:bags.length,items}
+    slots:spawns.length,dormant:spawns.filter(f=>f.dormant).length,actors,containers:bags.length,stock,cases,items}
 }
 
-const args=process.argv.slice(2),json=args.includes('--json')
-const inputs=args.filter(a=>a!=='--json'),[customSeed,...xy]=inputs,point=xy.map(Number)
-assert.ok(!inputs.length||point.length===2&&point.every(Number.isFinite),'Expected [--json] [seed east south]')
+const args=process.argv.slice(2),json=args.includes('--json'),city=args.includes('--city')
+const options=args.filter(a=>a.startsWith('--')&&a!=='--json'&&a!=='--city')
+const inputs=args.filter(a=>!a.startsWith('--')),[customSeed,...xy]=inputs,point=xy.map(Number)
+const usage='Expected [--json] [seed east south | --city [seed] [--shard=1/6]]'
+assert.ok(city?inputs.length<=1:!inputs.length||point.length===2&&point.every(Number.isFinite),usage)
+const shard=options[0]?.match(/^--shard=([1-9]\d*)\/([1-9]\d*)$/)
+const part=Number(shard?.[1]??1),parts=Number(shard?.[2]??1)
+assert.ok(!options.length||city&&options.length===1&&shard&&part<=parts&&Number.isSafeInteger(parts),usage)
+const groups=city?[[customSeed??'Halcyon']]:inputs.length?[[customSeed,[point]]]:sample
 const results=[]
-for(const [seed,points] of inputs.length?[[customSeed,[point]]]:sample){
+for(const [seed,points] of groups){
   const world=new World(seed),land=new Land(world)
-  for(const point of points){
+  const stops=city?world.underworld(world.home)?.stations:points.map(centre=>({centre}))
+  assert.ok(stops?.length,'No underground railway in '+world.home.name)
+  for(const [idx,{centre:point,id}] of stops.entries()){
+    if(idx%parts!==part-1)continue
+    const ref=city?{seed,idx,id}:{seed}
     try{
-      results.push({seed,...inspect(world,land,point)})
+      results.push({...ref,...inspect(world,land,point,id)})
     }catch(e){
-      results.push({seed,point,error:e.message})
+      results.push({...ref,point,error:e.message})
       process.exitCode=1
     }
     global.gc?.()
@@ -135,9 +152,10 @@ const passed=results.filter(row=>!row.error)
 const totals={passed:passed.length,failed:results.length-passed.length,
   settlements:new Set(passed.map(row=>row.seed+'/'+row.town)).size,
   styles:new Set(passed.map(r=>r.style)).size,histories:new Set(passed.map(r=>r.history)).size}
-for(const key of ['decks','trains','portals','samples','metres','slots','dormant','actors','containers','items'])
+for(const key of ['decks','trains','portals','samples','metres','slots','dormant','actors','containers'])
   totals[key]=round(passed.reduce((sum,r)=>sum+r[key],0))
-if(json)console.log(JSON.stringify({totals,results},null,2))
+totals.items=passed.reduce((sum,row)=>sum+row.stock,0)
+if(json)console.log(JSON.stringify({generator:GENERATOR_ID,totals,results},null,2))
 else{
   console.table(passed,['seed','name','history','decks','trains','portals','metres','slots','actors','containers'])
   for(const r of results)if(r.error)console.error(r.seed,r.point,r.error)
