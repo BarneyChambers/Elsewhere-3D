@@ -366,6 +366,12 @@ export function panel(app){
       title='Saving…'
       body='<p role="status">'+(app.online?.durable?'Waiting for the world server to confirm your progress.':'Waiting for local storage to confirm your progress.')+'</p>'
       break
+    case 'startFailed':
+      title='Could not open the world'
+      body='<p role="alert">'+esc(app.data.problem)+'</p>'+
+        '<p>No progress was replaced. Retry the same start or return to the main menu.</p>'+
+        actions(button('quit','Main menu','back'),button('retryStart','Try again','play','primary'))
+      break
     case 'saveFailed':
       title='Progress not saved'
       body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export your seed, location, notes and progress before leaving or retry the save.</p>'+

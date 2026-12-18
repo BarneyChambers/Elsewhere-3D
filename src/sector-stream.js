@@ -192,7 +192,13 @@ export function sectorWorkers({hardwareConcurrency:cores=1,deviceMemory:memory=4
   return cores<6||memory<6?1:cores<12?2:3
 }
 
-export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode){
+export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode,signal){
+  signal?.throwIfAborted()
+  let stop
+  const interrupted=signal&&new Promise(resolve=>{
+    stop=()=>resolve({error:signal.reason})
+    signal.addEventListener('abort',stop,{once:true})
+  })
   const helpers=[],lanes=Math.min(tiles.length,Math.max(1,limit)),queue=[]
   let active=true
   // A failed auxiliary worker should be indistinguishable from a browser
@@ -225,7 +231,8 @@ export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>ne
   try{
     for(let i=0;i<lanes;i++)submit(i)
     for(let i=0;i<tiles.length;i++){
-      const result=await queue[i]
+      const result=await (interrupted?Promise.race([queue[i],interrupted]):queue[i])
+      signal?.throwIfAborted()
       queue[i]=null
       if(result.error)throw result.error
       if(i+lanes<tiles.length)submit(i+lanes)
@@ -233,6 +240,10 @@ export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>ne
     }
   }finally{
     active=false
+    signal?.removeEventListener('abort',stop)
     for(const helper of helpers)helper?.close()
+    // An auxiliary sector can already be queued when an earlier one fails
+    // or the player stops loading. The renderer never receives its bitmap.
+    for(const pending of queue)pending?.then(result=>result.data?.sheet?.close())
   }
 }

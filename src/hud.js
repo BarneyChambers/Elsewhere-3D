@@ -59,7 +59,12 @@ export function mainMenu(saved,settings){
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
-  update('loading',`<div class="eyebrow">Generating world</div><h2>${esc(text)}</h2><p>${esc(detail)}</p><span class="track"><i style="width:${fraction*100}%"></i></span>`)
+  const title=$('loadName'),status=$('loadDetail'),track=$('loadTrack')
+  if(title.textContent!==text)title.textContent=text
+  if(status.textContent!==detail)status.textContent=detail
+  const progress=Math.round(fraction*100)
+  track.setAttribute('aria-valuenow',progress)
+  track.firstElementChild.style.width=progress+'%'
 }
 // A parked car or straight taxi can spend hundreds of frames at the
 // same bearing. Reuse the ribbon only when every drawn value matches.

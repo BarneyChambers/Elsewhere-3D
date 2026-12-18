@@ -1,0 +1,57 @@
+import {runId} from './saves.js'
+
+// One button remains focused as the world changes. Each job owns its own
+// signal so a late reply cannot hide the next job's progress or reopen play.
+export class LoadControl{
+  constructor(button){this.button=button}
+  begin(label,foreground,leave){
+    if(this.task)throw Error('Another location is still loading.')
+    const controller=new AbortController()
+    this.task={controller,leave}
+    this.button.hidden=false
+    this.button.textContent=label
+    if(foreground)this.button.focus({preventScroll:true})
+    return controller.signal
+  }
+  finish(signal){
+    if(!signal||this.task?.controller.signal!==signal)return
+    this.task=null
+    this.button.hidden=true
+  }
+  stop(error){
+    const task=this.task
+    if(!task)return false
+    this.finish(task.controller.signal)
+    task.controller.abort()
+    task.leave(error)
+    return true
+  }
+}
+
+// Retrying a storage selection must reread it under a fresh claim. An
+// imported file has no local identity to reread. Keep its original content
+// separate from the mutable game built from it.
+export function startAgain(options){
+  if(options.release)return {id:runId(options.saved)}
+  return {options:options.saved?{...options,saved:structuredClone(options.saved)}:options}
+}
+
+// Asset decoding can outlive cancellation. Serialize rig replacement so
+// an old outfit cannot finish installing over the new survivor.
+export async function prepareView(app,setup){
+  const world=app.world
+  if(app.viewInit)await app.viewInit.catch(()=>{})
+  if(world!==app.world)return
+  const init=app.viewInit=setup()
+  try{await init}finally{if(app.viewInit===init)app.viewInit=null}
+}
+
+export function loadProblem(error){
+  const message=error?.message||''
+  if(/generator mismatch/i.test(message))return 'The map and game versions differ. Reopen the matching game file.'
+  if(/took too long|timed out/i.test(message))return 'The location took too long to load. Close other busy tabs and try again.'
+  if(/graphics|webgl|shader/i.test(message))return 'Graphics could not present the location. Check browser support or try a lower quality setting.'
+  if(/No public platform|No streets|No safe|No starting/i.test(message))return message
+  if(/decode|texture|image|rig|asset/i.test(message))return 'A scene asset could not be read. Retry, or reopen a fresh copy of the game.'
+  return 'The map generator stopped before the location was ready. Try again or choose a different starting point.'
+}

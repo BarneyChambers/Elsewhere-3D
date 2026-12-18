@@ -13,15 +13,21 @@ export class GraphicsRecovery{
     this.lost=true
     this.epoch++
   }
-  wait(timeout=45000){
+  wait(timeout=45000,signal){
+    if(signal?.aborted)return Promise.reject(signal.reason)
     if(!this.lost)return Promise.resolve()
     return new Promise((resolve,reject)=>{
-      const ready=error=>{clearTimeout(timer);if(error)reject(error);else resolve()}
-      const timer=setTimeout(()=>{
+      const abort=()=>ready(signal.reason)
+      const ready=error=>{
+        clearTimeout(timer)
         this.waiters.delete(ready)
-        reject(Error('Graphics are still unavailable. Return to the menu and load your last saved game.'))
-      },timeout)
+        signal?.removeEventListener('abort',abort)
+        if(error)reject(error)
+        else resolve()
+      }
+      const timer=setTimeout(()=>ready(Error('Graphics are still unavailable. Return to the menu and load your last saved game.')),timeout)
       this.waiters.add(ready)
+      signal?.addEventListener('abort',abort,{once:true})
     })
   }
   async restore(prepare){
@@ -45,15 +51,17 @@ export class GraphicsRecovery{
     this.waiters.clear()
     return true
   }
-  async present(draw){
+  async present(draw,signal){
     // A context can go away between issuing the draw and presenting it.
     // Only a frame from one uninterrupted generation may be checkpointed.
     for(;;){
-      if(this.lost)await this.wait()
+      if(this.lost)await this.wait(undefined,signal)
+      signal?.throwIfAborted()
       if(this.lost)continue
       const token=this.epoch
       draw()
       await this.frame()
+      signal?.throwIfAborted()
       if(!this.lost&&token===this.epoch)return
     }
   }

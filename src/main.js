@@ -1,5 +1,6 @@
 import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
+import {LoadControl,prepareView,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor} from './wardrobe/identity.js'
 import {landingIssue} from './arrival.js'
@@ -118,6 +119,7 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     this.graphics=new GraphicsRecovery()
+    this.progress=new LoadControl($('cancelLoad'))
     const params=new URLSearchParams(location.search)
     try{sessionStorage.removeItem('elsewhere-load')}catch{}
     this.wheel=new DriverInput()
@@ -249,6 +251,11 @@ class App{
     const release=this.releaseSlot
     this.releaseSlot=null
     if(release)Promise.resolve(this.lastWrite).then(release,release)
+  }
+  async openSelection(id){
+    const opening=this.opening={}
+    try{await this.continueRun(id)}
+    finally{if(this.opening===opening)this.opening=false}
   }
   async continueRun(id){
     const current=panelRequest(this)
@@ -391,10 +398,13 @@ class App{
     }
   }
   async initView(outfit,companion,traffic){
-    this.view??=new View(canvas,this.settings)
-    await this.view.init(outfit,companion,traffic)
+    await prepareView(this,()=>{
+      this.view??=new View(canvas,this.settings)
+      return this.view.init(outfit,companion,traffic)
+    })
   }
-  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}){
+  async start(options){
+    const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}=options
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
     // Never discard the prior session or a slot claim on a failed probe.
@@ -421,9 +431,19 @@ class App{
     this.playing=false;this.loading=true;this.atlas.hide()
     this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
     update('messages','');loading(seed,.06,'Finding a settlement…')
-    if(!benchmark)this.lock()
+    this.release()
+    let retry={options}
+    const signal=this.online||benchmark?null:this.progress.begin('Cancel loading',this.pointer.foreground,error=>{
+      this.opening=false
+      this.home()
+      if(error)this.show('startFailed',{retry,problem:loadProblem(error)})
+      else if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved?'continue':'new')+'"]')?.focus()
+    })
     try{
-      this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      if(signal)retry=startAgain(options)
+      const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      if(signal?.aborted){if(claimed)claimed();return}
+      this.releaseSlot=claimed
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
@@ -434,6 +454,7 @@ class App{
       // flight worker first. Only the upload waits for setup, never vice versa.
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
+        signal?.throwIfAborted()
         if(Number.isFinite(facing))start.yaw=facing
         if(boat&&mode==='explore'&&!saved&&!this.online){
           start.p=point.slice();start.town='Claymoor'
@@ -462,9 +483,10 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       this.game=g
       this.configure(g)
-      this.link=null
-      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo})
-    }catch(e){this.error(e)}
+      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo,signal})
+      if(!signal?.aborted)this.link=null
+    }catch(e){if(!signal?.aborted)this.error(e)}
+    finally{this.progress.finish(signal)}
   }
   configure(g){
     g.onPanel=(id,obj)=>id==='departures'?this.connections(obj):this.show(id,obj)
@@ -482,7 +504,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0}={}){
+  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0,signal}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
@@ -491,7 +513,7 @@ class App{
       g.integrate(d);this.view.addTile(d,true)
       if(!n&&!this.graphicsLost){
         const epoch=this.graphics.epoch
-        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch).then(()=>null,error=>error)
+        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g).then(()=>null,error=>error)
       }
       loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
@@ -499,11 +521,14 @@ class App{
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
     // Keep the existing worker cap even on a warm restart.
     const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
-    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode)
+    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal)
+    signal?.throwIfAborted()
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
+    signal?.throwIfAborted()
     if(error)throw error
-    if(this.graphicsLost)await this.graphics.wait()
+    if(this.graphicsLost)await this.graphics.wait(undefined,signal)
+    signal?.throwIfAborted()
     if(this.online?.dedicated&&!this.online.simReady){
       loading(start.town,.91,'Joining the dedicated world…')
       await this.online.waitReady()
@@ -539,7 +564,7 @@ class App{
     }
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
-      return this.rally(g,attempt)
+      return this.rally(g,attempt,signal)
     }
     if(attempt)g.message('The horde needed more space · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
@@ -548,13 +573,16 @@ class App{
     // only after applying the view, without advancing the simulation clock.
     if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
+    signal?.throwIfAborted()
     const first=performance.now()
     await this.graphics.present(()=>{
       if(this.sampleGraphics){
         this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
         this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
       }else this.view.draw(g,.035)
-    })
+    },signal)
+    signal?.throwIfAborted()
+    this.progress.finish(signal)
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
     this.benchmark=g.benchmark?new PerformanceTrace(this.started+(g.interiorTest?4700:2600),true):null
@@ -579,17 +607,18 @@ class App{
       if(this.playing)this.show('journal',{group:'Cars',motors:{catalog:true,...this.lastCar}})
     }
   }
-  async rally(g,attempt=0){
+  async rally(g,attempt=0,signal){
     this.loading=true;this.playing=false;this.panelId=''
     $('hud').hidden=$('panel').hidden=true
     loading(g.seed,.09,'Finding a connected street for the horde…')
     try{
       const start=await this.world.ask('rally',{point:g.p,nonce:g.nonce,attempt})
+      signal?.throwIfAborted()
       this.view.reset();g.relocate(start)
       g.yaw=g.camYaw=start.yaw
       g.street=start.street||''
-      await this.populate(g,start,{attempt:attempt+1})
-    }catch(e){this.error(e)}
+      await this.populate(g,start,{attempt:attempt+1,signal})
+    }catch(e){if(!signal?.aborted)this.error(e)}
   }
   order(g,r){
     const i=tile(g.p[0]),j=tile(g.p[1]),list=[]
@@ -828,7 +857,7 @@ class App{
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
-    if(['results','death','error'].includes(this.panelId)){this.home();return}
+    if(['results','death','error','startFailed'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){
@@ -884,6 +913,7 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
+    if(this.loading&&this.progress.stop(e))return
     if(this.online)this.online.finish()
     if(this.loading){
       this.endSurvey()
@@ -909,7 +939,8 @@ class App{
     if(confirmCamp(this.game,this.online))this.save()
   }
   async cmd(raw,amount){
-    if(this.opening||this.panelId==='saving')return
+    if(raw==='cancelLoad'){this.progress.stop();return}
+    if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     if(cmd==='takeAmount'||cmd==='stowAmount'){
       if(this.panelId!=='loot')return
@@ -997,10 +1028,13 @@ class App{
         }
       }
     }
+    else if(cmd==='retryStart'&&this.panelId==='startFailed'){
+      const {id,options}=this.data.retry
+      if(options)await this.start(options)
+      else await this.openSelection(id)
+    }
     else if(cmd==='continue'||cmd==='loadRun'){
-      this.opening=true
-      try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
-      finally{this.opening=false}
+      await this.openSelection(cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
       const saved=copyRun(this.data.saved)
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
@@ -1510,6 +1544,11 @@ class App{
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
       if(!raw.repeat)this.audio.unlock()
+      if(this.loading&&this.progress.task&&raw.code==='Escape'&&!raw.repeat){
+        raw.preventDefault()
+        this.progress.stop()
+        return
+      }
       if(this.loading||this.opening||this.panelId==='saving')return
       const g=this.game
       let action
