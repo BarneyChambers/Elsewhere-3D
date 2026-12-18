@@ -12,7 +12,7 @@ import {dist2,SIZE} from '../src/geo.js'
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve))
 const route={q:{seed:'Unit',x:380,y:-121}}
-const ticket={to:{kind:'Rail',name:'Hollow',p:[265,0],minutes:11,metres:265}}
+const ticket={to:{id:'Hollow',line:'Line1',kind:'Rail',name:'Hollow',p:[265,0],minutes:11,metres:265}}
 const device={hardwareConcurrency:1}
 
 async function journey(t,mode='explore'){
@@ -25,6 +25,7 @@ async function journey(t,mode='explore'){
   const calls=[]
   const flags={held:null,attempts:0,workers:0,retired:0,closed:0,presented:0,reset:0,saved:true}
   const bitmap=()=>({close(){flags.closed++}})
+  const mesh=()=>({data:new Float32Array(0),indices:new Uint16Array(0)})
   const source=new Generator({
     prepare:async()=>'local',
     create:()=>{
@@ -36,8 +37,8 @@ async function journey(t,mode='explore'){
           calls.push(request)
           if(op==='start'||op==='board')flags.attempts++
           const answer=()=>{
-            const data=op==='tile'?{...flat(i,j),sheet:bitmap()}:
-              {generator:GENERATOR_ID,town:trip?.name||'Grove',p:(point||trip.p).slice(),centre:[0,0],yaw:0}
+            const data=op==='tile'?{...flat(i,j),base:mesh(),glass:mesh(),sheet:bitmap()}:
+              {generator:GENERATOR_ID,seed:g.seed,town:trip?.name||'Grove',p:(point||trip.p).slice(),centre:[0,0],yaw:0}
             if(flags.wrong&&op==='tile')data.key='99:99'
             this.onmessage({data:{id,generator:GENERATOR_ID,data}})
           }
@@ -149,7 +150,9 @@ test('a mismatched sector cannot replace the existing scene or partially advance
   const before=g.space
   flags.wrong=true
   await travel(ticket)
-  assert.match(app.data.message,/incomplete neighbourhood/)
+  // The worker contract rejects the wrong sector before staging.
+  assert.match(app.data.message,/map generator/)
+  assert.equal(flags.closed,1)
   assert.equal(g.space,before)
   assert.equal(flags.reset,0)
   assert.equal(g.stats.journeys||0,0)
