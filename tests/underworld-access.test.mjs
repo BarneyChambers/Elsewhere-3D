@@ -21,13 +21,14 @@ test('street props clear the oriented headhouse and pavement approach across sec
 
 const world=new World('Halcyon'),land=new Land(world)
 for(const [obstacle,id,centre] of [
+  ['shallower railway','p0/0/0/underworld/9/stop23',[-4160.938,9150.33]],
   ['lamp','p0/0/0/metro/transit6.0/stop86',[-4479.84,-10350.47]],
   ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]]
-])test('the first metro flight is clear of the '+obstacle+' in both directions',()=>{
+])test('the metro stair is clear of the '+obstacle+' in both directions',()=>{
   const s=world.query(centerBox(centre,8),19).find(f=>f.underworld?.id===id).underworld
   const start=add(s.entry,unit(sub(s.entry,s.centre)),1.5)
   const g=new Game({seed:world.seed,town:s.town,p:start,centre,yaw:0},{mode:'survival',nonce:2})
-  const path=[[start,s.ground],...stationPath(s).slice(0,3)]
+  const path=[[start,s.ground],...stationPath(s).slice(0,obstacle==='shallower railway'?undefined:3)]
   for(const [p] of path)if(!g.space.get(p))g.integrate(land.generate(...p.map(tile),0,'survival'))
   g.p=start
   g.y=g.space.ground(start)
@@ -36,9 +37,11 @@ for(const [obstacle,id,centre] of [
     const [a,y]=path[i-1],[b,h]=path[i],n=Math.ceil(dist(a,b)/.16)
     for(let j=1;j<=n;j++){
       const p=lerp(a,b,j/n)
+      // A diagonal leg can touch a third sector between its two endpoints.
+      if(!g.space.get(p))g.integrate(land.generate(...p.map(tile),0,'survival'))
       g.p=g.space.move(g.p,sub(p,g.p),g.y,.33,1.74)
       g.y=g.footing(.033)
-      assert.ok(dist(g.p,p)<.024,s.name+' blocked at '+p)
+      assert.ok(dist(g.p,p)<.024,s.name+' blocked at '+p+' on leg '+i+' reached '+g.p+' y '+g.y+' tile '+g.space.get(p)?.key)
       assert.ok(Math.abs(g.y-mix(y,h,j/n))<.65,s.name+' lost footing at '+p)
     }
   }
