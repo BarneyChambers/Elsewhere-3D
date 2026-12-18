@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Run independent browser processes so each trial must bring up its own GL
 // resources. Preserve raw exports even if a comparison has to reject one.
 import assert from 'node:assert/strict'
@@ -16,7 +17,7 @@ await mkdir(dir,{recursive:true})
 const data=[]
 async function trial(i,profile){
   const file=join(dir,profile+'-'+i)
-  const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+  const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
     args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
   const problems=[]
   try{

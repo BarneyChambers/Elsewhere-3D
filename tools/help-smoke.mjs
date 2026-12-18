@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Run against packaged files only. All browser contexts are temporary and
 // offline. No storage injection, real profiles or pointer capture.
 import assert from 'node:assert/strict'
@@ -18,7 +19,7 @@ await mkdir(out,{recursive:true})
 const moved=await mkdtemp(join(out,'moved-'))
 for(const name of [guide,game])await copyFile(join(dist,name),join(moved,name))
 const report={version:release.version,build:release.build,passed:false,steps:[],errors:[]}
-const browser=await chromium.launch({channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
+const browser=await launchReview(chromium, {channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
 const note=text=>{report.steps.push(text);console.log(text)}
 const shot=(page,name)=>page.screenshot({path:join(out,name+'.png')})
 const press=(page,key)=>page.keyboard.press(key)

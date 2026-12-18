@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Offline lifetime trial on the built game. Use a fresh temporary profile,
 // with no authentic users, browser state or remote servers.
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ const out={
 }
 await mkdir(report,{recursive:true})
 const flush=()=>writeFile(join(report,'lifetime.json'),JSON.stringify(out,null,2)+'\n')
-const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const context=await browser.newContext({acceptDownloads:true,offline:true,viewport:{width:1280,height:720}})
 const page=await context.newPage()

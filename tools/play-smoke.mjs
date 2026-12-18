@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Clean-profile test of the shipped file. No app internals, real user state
 // or remote services. Like net-browser, use a locally installed Playwright.
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ const record=(step,extra={})=>{
   evidence.steps.push({step,ms,...extra})
   console.log(ms,step)
 }
-const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const context=await browser.newContext({acceptDownloads:true,offline:true,viewport:{width:1280,height:720}})
 const p=await context.newPage()

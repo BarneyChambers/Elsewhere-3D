@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Fault injection uses a new offline browser profile and a synthetic survivor.
 // All feature overrides are confined to this browser process.
 import sharp from 'sharp'
@@ -11,7 +12,7 @@ const dir=resolve(process.env.ELSEWHERE_REVIEW||join('dist','review','recovery-'
 await mkdir(dir,{recursive:true})
 const url=pathToFileURL(resolve('dist/Elsewhere 3D.html')).href+'?capture=off'
 const manifest=JSON.parse(await readFile('dist/game-manifest.json','utf8'))
-const browser=await chromium.launch({channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true,
+const browser=await launchReview(chromium, {channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true,
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 const ctx=await browser.newContext({viewport:{width:1280,height:720},offline:true,acceptDownloads:true})
 const page=await ctx.newPage()

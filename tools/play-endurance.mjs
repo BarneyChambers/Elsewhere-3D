@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // A real-time, single-tab session against a built, unmodified offline game.
 // Never attach to a running browser or a persistent player profile.
 import assert from 'node:assert/strict'
@@ -29,7 +30,7 @@ assert.equal(createHash('sha256').update(await readFile(file)).digest('hex'),man
 await mkdir(path,{recursive:true})
 const data={manifest,minutes,minimum,completed:false,cycles:0,elapsedMs:0,errors:[],network:[],
   samples:[],saves:[],imports:[],hordes:[],trips:[]}
-const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 data.browser=browser.version()
 const context=await browser.newContext({acceptDownloads:true,offline:true,viewport:{width:1280,height:720}})
