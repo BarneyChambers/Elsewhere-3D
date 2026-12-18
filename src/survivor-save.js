@@ -16,6 +16,7 @@ import {usedSlots} from './packing.js'
 import {guns,weapons,loanSize} from './field-kit.js'
 import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
+import {validInfectedState,validTraveller} from './infected-save.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
 import {validFleet} from './boats/records.js'
@@ -210,7 +211,7 @@ function checkActors(s,checked){
   for(const z of enemies){
     if(!checked?.has(z)){
       check(record(z)&&id(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-        integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
+        integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&validInfectedState(z,point,id)&&
         (z.attire===undefined||validAttire(z.attire)),'infected')
       checked?.add(z)
     }
@@ -228,7 +229,7 @@ function checkActors(s,checked){
     if(r.travellers!==undefined){
       check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
       for(const z of r.travellers){
-        check(record(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
+        check(record(z)&&validTraveller(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
           (z.missing===undefined||integer(z.missing,0,15))&&
           (z.attire===undefined||validAttire(z.attire)),'travelling infected')
         ids.add(z.id)

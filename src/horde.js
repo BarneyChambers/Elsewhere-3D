@@ -13,6 +13,7 @@ import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {metroVolume} from './underworld-space.js'
 import {UndergroundFlow,stationRouteBudget} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
+import {infectedSnapshot} from './infected-save.js'
 import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
 import {restoredAttire,spawnAttire,unpackAttire} from './wardrobe/encounters.js'
@@ -276,26 +277,19 @@ export class Flow{
 // Keep one layout for the frequent crowd reads, regardless of which actor
 // first acquired gear, saw the player or joined a group. JSON omits unused
 // fields, so apply the same defaults on resume without re-rolling any state.
-export function infectedState(z){
+function liveActor(z){
   return {gear:undefined,attire:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
     memory:undefined,memoryY:undefined,seenVelocity:undefined,rally:undefined,rallyY:undefined,search:undefined,searchUntil:undefined,
     reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
 }
-// The atlas checks native snapshots before JSON encoding. Strip unused
-// slots on a copy so saving never changes the live actor's property layout.
-export function infectedSnapshot(z){
-  const saved={...z}
-  delete saved.predictedReaction
-  delete saved.blendPose
-  delete saved.netAt
-  delete saved.targetSeat
-  for(const k in saved)if(saved[k]===undefined)delete saved[k]
-  return saved
+export {infectedSnapshot}
+export function infectedState(saved){
+  return liveActor(infectedSnapshot(saved))
 }
 export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
   const r=random(hash(id,seed))
   const {swift,scale,model}=rollInfectedBody(r),gear=infectedGear(id,seed)
-  return infectedState({id,p:p.slice(),home:p.slice(),outfit,gear,scale,model,yaw:r(-Math.PI,Math.PI),
+  return liveActor({id,p:p.slice(),home:p.slice(),outfit,gear,scale,model,yaw:r(-Math.PI,Math.PI),
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
     wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive})
 }
