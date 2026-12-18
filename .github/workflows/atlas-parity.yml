@@ -160,8 +160,15 @@ jobs:
           path: dist/receipts
       - name: Compare Linux and Windows packages
         run: |
-          node Elsewhere/tools/artifact.mjs --compare dist/receipts/receipts-Linux/dist/game-manifest.json dist/receipts/receipts-Windows/dist/game-manifest.json
-          node Elsewhere/tools/artifact.mjs --compare dist/receipts/receipts-Linux/Elsewhere/dist/atlas-manifest.json dist/receipts/receipts-Windows/Elsewhere/dist/atlas-manifest.json
+          for receipt in dist/game-manifest.json Elsewhere/dist/atlas-manifest.json; do
+            linux="dist/receipts/receipts-Linux/$receipt"
+            windows="dist/receipts/receipts-Windows/$receipt"
+            if ! node Elsewhere/tools/artifact.mjs --compare "$linux" "$windows"; then
+              echo "::error title=Independent build mismatch::$receipt differs between Linux and Windows"
+              diff -u "$linux" "$windows" || true
+              exit 1
+            fi
+          done
 
   checks:
     if: always() && github.event_name != 'schedule'

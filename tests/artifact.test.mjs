@@ -1,3 +1,5 @@
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {pack} from '../tools/offline-pack.mjs'
 import {readFileSync} from 'node:fs'
 import {inspectAsset} from '../tools/asset-formats.mjs'
 import {reviewsFor} from '../tools/asset-review.mjs'
@@ -76,4 +78,16 @@ test('unreviewed launch options, capture hooks, diagnostic output and executable
   checkBundle(html)
   for(const extra of ['<script>extra()</script>','window.__test_capture','light-report','sourceMappingURL=test.map'])
     assert.throws(()=>checkBundle(html+extra))
+})
+
+test('offline gzip is OS-neutral and retains compressed content, checksum and source bytes',()=>{
+  for(const source of [Buffer.alloc(0),Buffer.from('Café • 街道'),Buffer.from(Array.from({length:4096},(_,i)=>i%256))]){
+    for(const level of [6,8]){
+      const native=gzipSync(source,{level}),bytes=Buffer.from(pack(source,level),'base64')
+      assert.equal(bytes[9],255)
+      assert.deepEqual(bytes.subarray(0,9),native.subarray(0,9))
+      assert.deepEqual(bytes.subarray(10),native.subarray(10))
+      assert.deepEqual(gunzipSync(bytes),source)
+    }
+  }
 })

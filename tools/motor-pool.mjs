@@ -4,7 +4,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {studyPage} from './study-bundle.mjs'
 import {NodeIO} from '@gltf-transform/core'
-import {gzipSync} from 'node:zlib'
+import {pack} from './offline-pack.mjs'
 import sharp from 'sharp'
 
 const root=resolve(import.meta.dirname,'..')
@@ -39,7 +39,7 @@ async function rider(name){
     for(const a of part.listAttributes())keep.add(a)
   }
   for(const a of scene.listAccessors())if(!keep.has(a))a.dispose()
-  return gzipSync(await io.writeBinary(document),{level:8}).toString('base64')
+  return pack(await io.writeBinary(document))
 }
 export async function motorPool(){
   const riders={}

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {pack} from './offline-pack.mjs'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Quaternion} from 'three'
@@ -21,7 +21,6 @@ import {seamLayout} from '../src/skin-seams.js'
 
 const folder=new URL('../assets/characters/',import.meta.url)
 const digest=a=>createHash('sha256').update(a).digest('hex')
-const pack=a=>gzipSync(a,{level:8}).toString('base64')
 const joints=('Hips LeftUpLeg LeftLeg LeftFoot LeftToeBase RightUpLeg RightLeg RightFoot RightToeBase '+
   'Spine02 Spine01 Spine LeftShoulder LeftArm LeftForeArm LeftHand neck Head head_end headfront '+
   'RightShoulder RightArm RightForeArm RightHand').split(' ')

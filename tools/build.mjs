@@ -12,13 +12,12 @@ import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
+import {pack} from './offline-pack.mjs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
 const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
 const file=name=>readFileSync(resolve(root,name)).toString('base64')
-const pack=str=>gzipSync(str,{level:8}).toString('base64')
 export function bundle(entry){
   return build({absWorkingDir:root,entryPoints:[entry],write:false,format:'iife',target:'es2022',bundle:true,
     minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[{
