@@ -144,6 +144,18 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied,open=0,split
       n.box(point(-4.15+f*.56,f),altitude(f)+.04,.42,.11+.4*f,.49,0x706258,T.stone,normal(u))
     }
   }
+  // Two separate groups between the existing luggage bays. Stagger them
+  // along the grade, leaving the mouths of service passages unobstructed.
+  if(!occupied&&len>3.6&&(index%13===1||index%13===10)){
+    const id=t.id+'/pack'+index,spots=[],n=4+Math.floor(roll(seed,index+915)*4)
+    for(let i=0;i<n;i++){
+      const row=Math.floor(i/2),side=i%2?1:-1
+      const f=.17+.21*row+.06*roll(seed,13*index+i)
+      const offset=side*(.84+roll(seed,19*index+i)*2.31)
+      spots.push({p:point(offset,f),y:altitude(f),kind:'pack'})
+    }
+    tile.metroSites.push({station:{id},spots})
+  }
   if(!occupied&&index%13===6){
     const id=t.id+'/bay'+index
     tile.metroSites.push({station:{id,history:'disused',capacity:12,name:t.line.name,platforms:[]},

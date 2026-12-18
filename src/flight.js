@@ -157,7 +157,7 @@ function land(g){
   g.reindex();g.updateContext()
   if(g.mode==='survival'){
     g.horde.prune()
-    for(const d of g.space.sectors.values())g.horde.seedArea(d)
+    g.horde.seedArea()
     g.horde.count=g.enemies.filter(z=>z.hp>0).length
   }
   if(dist(g.p,f.origin)>128)seedClimate(g)

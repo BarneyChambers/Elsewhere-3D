@@ -905,7 +905,16 @@ void main(){
    // Roll the last part of a reach into the wall smoothly. Reserve
        // space for casing and diagonal boards. A broken opening admits
        // a reach only within its own sill, jambs and head.
-       if(facade.z>.0){
+       if(facade.w< -1.){
+         // Fold the reach toward the actor, easing into contact at 80%.
+         // One scale satisfies both planes even at an acute corner.
+         vec2 delta=transformed.xz-instanceMatrix[3].xz;
+         float reach=max(-dot(delta,facade.xy)/facade.z,-dot(delta,opening.xy)/opening.z);
+         if(reach>.8){
+           float limited=1.-.04/(reach-.6);
+           transformed.xz=instanceMatrix[3].xz+delta*(limited/reach);
+         }
+       }else if(facade.z>.0){
          vec3 local=transformed-instanceMatrix[3].xyz;
          float free=facade.z+dot(local.xz,facade.xy);
          if(free<.321){

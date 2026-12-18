@@ -20,7 +20,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // One worker owns all actors. The original game mutates objects in place
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
-const refs=['cache','storedExpiry','killed','structures','drops','vehicles','caravans','wreckage','garages',
+const refs=['cache','storedExpiry','killed','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock']
@@ -336,6 +336,7 @@ export class SharedState{
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
+    g.horde.metroParty=this.games
     g.occupiedByPeer=f=>{
       for(const peer of this.games.values())if(peer!==g&&!peer.dead&&inPassage(f,peer.p,peer.y))return true
       return false

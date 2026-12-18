@@ -19,6 +19,33 @@ function shop(extra=[]){
   return {g,s:g.space,cut,wall,z,audio}
 }
 
+test('a security wall stops arms on both sides, around a corner and only on its own floor',()=>{
+  const wall=(a,b,door)=>({a,b,y:-24,h:3,r:.095,metro:true,door})
+  const g=world({},flat(0,0,[
+    wall([-2,0],[0,0]),wall([0,0],[0,3]),wall([0,0],[0,3]),
+    wall([-3.68,0],[-2,0],'security'),wall([-8,0],[-3.68,0])
+  ]))
+  const z=Object.assign(infected('guard',[-.48,.47],7),{metro:'bunker'})
+  function reach(y=-24){
+    let first,second
+    wallContact(g,z,y,{setXYZW:(i,...p)=>{first=p}},{setXYZW:(i,...p)=>{second=p}},0)
+    return (dx,dz)=>first[2]>0&&[first,second].some(([x,v,limit])=>-dx*x-dz*v>limit)
+  }
+  assert.ok(reach()(0,-.74))
+  assert.ok(reach()(.67,0))
+  assert.ok(!reach()(-.76,0))
+  assert.ok(!reach(-16)(0,-.74))
+  z.p=[-.48,-.47]
+  assert.ok(reach()(0,.75))
+  assert.ok(!reach()(0,-.75))
+  z.p=[-2.84,.43]
+  assert.ok(reach()(0,-.86))
+  g.space.open.add('security')
+  assert.ok(!reach()(0,-.86))
+  g.space.blocked.add('security')
+  assert.ok(reach()(0,-.86))
+})
+
 test('only the visible openings pass a ray, on both sides and storeys',()=>{
   const {s}=shop()
   for(const y of [1.58,4.67]){

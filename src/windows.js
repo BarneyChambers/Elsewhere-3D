@@ -88,6 +88,34 @@ export function windowSense(g,z,d){
   return !!next.pane&&z.stagger<=.02&&g.space.project(z.p,floor+1.36,g.p,g.y+1.16,.046)>.999
 }
 
+// The two nearest distinct supporting planes fit in the same instance
+// attributes as a facade and its window. Use the nearest point on the real
+// segment so the end of a door jamb cannot extend across an open passage.
+function solidContact(space,z,y,plane,opening,index){
+  let x1=0,z1=0,r1=Infinity,x2=0,z2=0,r2=Infinity
+  const reach=1.32*z.scale
+  space.each(z.p,reach+.2,s=>{
+    if(s.glazing||s.entity||s.fence||s.y>=y+1.8||s.y+s.h<=y+.65)return
+    const q=nearest(z.p,s.a,s.b)
+    const dx=z.p[0]-q[0],dz=z.p[1]-q[1],len=Math.hypot(dx,dz)
+    if(len<.001)return
+    const gap=Math.max(.025,len-Math.max(s.door?.135:.12,s.r+.025))
+    if(gap>reach||gap>=r2)return
+    const x=dx/len,v=dz/len
+    if(x*x1+v*z1>.995){
+      if(gap<r1){x1=x;z1=v;r1=gap}
+    }else if(gap<r1){
+      x2=x1;z2=z1;r2=r1
+      x1=x;z1=v;r1=gap
+    }else{
+      x2=x;z2=v;r2=gap
+    }
+  })
+  if(r1===Infinity)plane.setXYZW(index,0,0,0,0)
+  else plane.setXYZW(index,x1,z1,r1,-2)
+  opening.setXYZW(index,x2,z2,r2===Infinity?1:r2,0)
+}
+
 // A movement capsule protects the body. Animated forearms and fingers
 // extend further. Send the current facade in character-relative metres
 // to the instanced pose shader. This keeps the same buffers and draws
@@ -96,6 +124,11 @@ export function wallContact(g,z,y,plane,opening,index){
   const c=contacts.get(z)
   if(!c||z.ingress||z.vault||z.support||z.ragdoll||!g.room||(g.room.stairs?.id||g.room.id)!==c.w.room||
      dist2(z.p,c.q)>1.54){
+    if(!z.ingress&&!z.vault&&!z.support&&!z.ragdoll&&g.space?.each&&
+       (z.metro||z.floorY!=null||g.room)&&dist2(z.p,g.p)<48**2){
+      solidContact(g.space,z,y,plane,opening,index)
+      return
+    }
     plane.setXYZW(index,0,0,0,0)
     return
   }

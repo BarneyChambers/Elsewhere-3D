@@ -97,7 +97,7 @@ function settle(g,key,p,y,aim){
   if(g.mode==='survival'){
     // Preserve the normal four metre safety radius. Waiting for the first
     // tick would suppress all occupants in the initial camera's sightline.
-    for(const d of g.space.sectors.values())g.horde.seedArea(d)
+    g.horde.seedArea()
     g.horde.count=g.enemies.length
   }
   g.updateContext()

@@ -77,6 +77,104 @@ test('the street does not activate buried groups, but a descent activates both d
   assert.equal(quiet.enemies.length,0)
 })
 
+test('a full street crowd leaves room for a station garrison on descent',()=>{
+  const d=station(),g=world({},d)
+  const road=Array.from({length:MAX_INFECTED},(_,i)=>infected('road/'+i,[i%20,12],7))
+  g.enemies=road.slice()
+  g.y=-16
+  g.horde.seedArea(d)
+  const below=g.enemies.filter(z=>z.metro)
+  assert.ok(below.length>=35&&below.length<=MAX_INFECTED)
+  g.horde.seedArea(d)
+  assert.equal(g.enemies.length,road.length+below.length)
+  const resumed=world({saved:validateSurvivor(structuredClone(g.snapshot()))},station())
+  assert.equal(resumed.enemies.filter(z=>z.metro).length,below.length)
+  assert.equal(resumed.enemies.filter(z=>!z.metro).length,road.length)
+})
+
+test('clearing a platform blocks late arrivals through pruning, streaming and a saved game',()=>{
+  function site(){
+    const d=station()
+    d.spawns=[
+      {id:'down',metro:'m',p:[10,0],y:-16},
+      {id:'late',metro:'m',p:[-26,0],y:-16},
+      {id:'lower',metro:'m',p:[-26,0],y:-24}
+    ]
+    return d
+  }
+  const d=site(),g=world({},d)
+  g.y=-16
+  // Leave one place. The other residents have yet to enter the simulation.
+  g.enemies=Array.from({length:MAX_INFECTED-1},(_,i)=>
+    Object.assign(infected('far/'+i,[300,0],7),{metro:'m',floorY:-16}))
+  g.horde.seedArea(d)
+  const target=g.enemies.find(z=>z.id==='down')
+  assert.ok(target)
+  g.horde.hurt(target,500)
+  g.time+=90
+  g.horde.prune()
+  g.horde.seedArea(d)
+  assert.deepEqual(g.enemies.map(z=>z.id),['lower'])
+  const save=validateSurvivor(structuredClone(g.snapshot()))
+  const fresh=site(),loaded=world({saved:save},fresh)
+  loaded.time+=7200
+  loaded.horde.seedArea(fresh)
+  assert.deepEqual(loaded.enemies.map(z=>z.id),['lower'])
+  // Only an unencountered resident can appear after leaving the district.
+  loaded.p=[250,0]
+  loaded.horde.update(1/30)
+  loaded.p=[0,0];loaded.y=-16
+  loaded.horde.seedArea(site())
+  assert.deepEqual(loaded.enemies.map(z=>z.id).sort(),['late','lower'])
+  assert.equal(loaded.stats.kills,1)
+})
+
+test('a teammate keeps the cleared track safe after the shooter leaves and rejoins',()=>{
+  const config={seed:'Unit',mode:'survival',nonce:0}
+  const state=new SharedState(config)
+  const a=world(config,station()),b=world(config,station())
+  state.bind('host',a);state.bind('guest',b)
+  a.y=b.y=-16
+  const body={id:'track/1',p:[12,0],metro:'m',y:-16}
+  const site=()=>({spawns:[body,{...body,id:'track/2',p:[22,0]}]})
+  a.horde.seedArea({spawns:[body]})
+  a.horde.hurt(a.enemies[0],500)
+  a.p=[300,0]
+  a.horde.update(1/30)
+  b.horde.seedArea(site())
+  assert.equal(b.enemies.length,0)
+  const {personal,shared}=state.checkpoint('guest')
+  const fresh=world({...config,saved:restoreState(config,personal,shared)},station())
+  new SharedState(config,shared).bind('guest',fresh)
+  fresh.horde.seedArea(site())
+  assert.equal(fresh.enemies.length,0)
+})
+
+test('even a quiet stop has guards on each platform while busier stations draw crowds',()=>{
+  for(const [history,min] of [['disused',16],['fire',28],['checkpoint',45],['camp',53]]){
+    const d=station(history,600)
+    assert.ok(d.spawns.length>=min,history+' has '+d.spawns.length)
+    for(const y of [-16,-24])assert.ok(d.spawns.filter(s=>s.y===y).length>=min*.3)
+  }
+})
+
+test('a nearby occupied platform wins the last places over a remote deck loaded first',()=>{
+  const d=station()
+  const other=flat(1,0)
+  d.spawns=Array.from({length:260},(_,i)=>({
+    id:'remote/'+i,p:[12+(i%20)*1.65,-12+Math.floor(i/20)*1.6],metro:'m',y:-24
+  }))
+  // A station is owned by its centre sector. Its platforms may cross into
+  // the one next door, which can arrive last during a stream.
+  other.spawns=[{id:'nearby',p:[8,0],metro:'m',y:-16}]
+  const g=world({},d)
+  g.integrate(other)
+  g.y=-16
+  g.horde.update(1/30)
+  assert.ok(g.enemies.some(z=>z.id==='nearby'))
+  assert.equal(g.enemies.length,MAX_INFECTED)
+})
+
 test('the surveyed deck admits direct shots and projectiles without striking occupants above',()=>{
   for(const id of ['courier','fw190']){
     const g=world({mode:'explore'},station())

@@ -48,6 +48,13 @@ function luggage(tile,slot,stock='metro'){
 export function populateUnderground(tile){
   for(const {station:s,spots} of tile.metroSites||[]){
     if(!spots.length)continue
+    if(spots[0].kind==='pack'){
+      for(const [i,{p,y}] of spots.entries()){
+        const id=s.id+'/z'+i
+        tile.spawns.push({id,p,y,metro:s.id,dormant:i>0&&hash(id,tile.seed)%3!==0})
+      }
+      continue
+    }
     const tunnel=spots[0].kind==='tunnel'
     const site=random(hash(s.id+'/outbreak',tile.seed))
     const traffic=clamp((s.capacity-450)/4000)
@@ -83,7 +90,9 @@ export function populateUnderground(tile){
       for(const slot of ranked.slice(0,cases))slot.loot=true
     }
     let cache=reserve?'civilDefence':site()<(tunnel?.1:.26+.45*clamp(risk))?'response':undefined
-    const density=tunnel?(site()<.16?.25:site(1.2,3.3)):history*(1.37+traffic*1.12+.25*levels)
+    // Raise the minimum station watch without changing luggage rolls or
+    // saved identities. Quiet platforms still have a lookout at each post.
+    const density=tunnel?(site()<.16?.25:site(1.2,3.3)):.12+history*(2.5+traffic*1.12+.25*levels)
     const ranks=[[],[],[],[]]
     for(const slot of slots){
       if(slot.loot){
@@ -95,7 +104,7 @@ export function populateUnderground(tile){
       const hot=kind===s.history||kind==='train'&&s.history==='derailment'||
         kind==='shelter'&&['overrun','camp'].includes(s.history)
       const wanted=density*(hot?1.7:kind==='platform'?1.21:1)
-      const n=Math.min(open.has(kind)?4:1,Math.floor(wanted+r()))
+      const n=Math.max(kind==='platform'?1:0,Math.min(open.has(kind)?4:1,Math.floor(wanted+r())))
       const start=r()*TAU
       for(let j=0;j<n;j++){
         const q=n===1?p:add(p,dir(start+TAU*j/n),n===4?.71:.635)
@@ -104,7 +113,7 @@ export function populateUnderground(tile){
       }
     }
     // Seed the first occupant on every deck before filling out groups.
-    // Leave room under the shared actor limit for nearby streets and bores.
+    // Leave room under the underground limit for adjacent tunnels.
     let remaining=176-serial.guard
     for(const rank of ranks){
       if(remaining<=0)break

@@ -358,13 +358,31 @@ export class Horde{
     const metro=!!this.g.space.metro?.(this.g.p,this.g.y)
     this.noise={p:p.slice(),radius:r,until:this.g.time+seconds,decoy,metro}
   }
-  seedArea(d){
+  // Killed IDs are permanent. These smaller, temporary footprints also
+  // stop never-admitted occupants backfilling the fight when slots free up.
+  // Horizontal departure, not time or another storey, ends protection.
+  releaseClears(){
+    const {g}=this,areas=g.metroClears
+    if(!areas.length)return
+    const players=this.metroParty?[...this.metroParty.values()]:[g]
+    for(let i=areas.length-1;i>=0;i--){
+      const area=areas[i]
+      if(!players.some(player=>!player.dead&&dist2(area.p,player.p)<=160**2))areas.splice(i,1)
+    }
+  }
+  seedArea(sector){
     const g=this.g
     if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
-    const spawned=d.spawned??=new Set()
+    const sectors=sector?[sector]:g.space.sectors.values()
     const underground=!!g.space.metro?.(g.p,g.y)
-    const addOne=(f,group)=>{
-      if(g.enemies.length>=MAX_INFECTED||spawned.has(f.id))return
+    // A crowded intersection can already fill every slot before descent.
+    // Keep the inactive layer for the return trip, outside this layer's budget.
+    let remaining=MAX_INFECTED
+    for(const z of g.enemies)if(!!z.metro===underground)remaining--
+    if(remaining<=0)return
+    const addOne=(d,f,group)=>{
+      const spawned=d.spawned
+      if(remaining<=0||spawned.has(f.id))return
       if(!!f.metro!==underground)return
       if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
@@ -373,6 +391,7 @@ export class Horde{
       const distance=dist2(f.p,g.p)
       if(distance>(f.metro?108:populateAt)**2||!g.space.get(f.p))return
       if(d.deferred?.get(f.id)>g.time)return
+      if(f.metro&&g.metroClears.some(a=>Math.abs(a.y-f.y)<=4&&dist2(a.p,f.p)<=48**2))return
       if(Object.hasOwn(g.killed,f.id)||f.wreck&&g.wreckage[f.wreck]||
         g.enemies.some(z=>z.id===f.id)||!f.metro&&distance<(group?26:16)**2){
         spawned.add(f.id)
@@ -427,11 +446,33 @@ export class Horde{
       }
       z.radius=f.wreck?2.6:group?5.2:3.6
       g.enemies.push(z)
+      remaining--
     }
-    for(const f of d.spawns)addOne(f)
-    if(d.cluster){
-      for(const f of d.cluster.spots)addOne(f,d.cluster)
-      if(g.enemies.some(z=>z.group===d.cluster.id))this.groups.set(d.cluster.id,d.cluster)
+    // A single platform can span several sectors. Give the nearest guards
+    // on this level priority over a whole interchange stacked beneath it.
+    const queue=[]
+    for(const d of sectors){
+      d.spawned??=new Set()
+      if(underground){
+        for(const f of d.spawns){
+          if(!f.metro||d.spawned.has(f.id))continue
+          const range=dist2(f.p,g.p)
+          if(range>108**2)continue
+          const dy=Math.abs(f.y-g.y)
+          queue.push({d,f,rank:range+dy*dy*4+(dy>4?32**2:0)})
+        }
+      }else{
+        for(const f of d.spawns)addOne(d,f)
+        if(d.cluster){
+          for(const f of d.cluster.spots)addOne(d,f,d.cluster)
+          if(g.enemies.some(z=>z.group===d.cluster.id))this.groups.set(d.cluster.id,d.cluster)
+        }
+      }
+    }
+    if(queue.length>remaining)queue.sort((a,b)=>a.rank-b.rank||a.f.id.localeCompare(b.f.id))
+    for(const {d,f} of queue){
+      if(remaining<=0)break
+      addOne(d,f)
     }
   }
   reports(){
@@ -665,6 +706,8 @@ export class Horde{
     if(z.hp<=0){
       if(!g.driving&&!blast)g.sound('bodyFall',z.p,1,z.floorY,z)
       z.deadTime=g.time;g.killed[z.id]=g.clock
+      if(z.metro&&g.mode==='survival'&&!g.metroClears.some(a=>Math.abs(a.y-z.floorY)<1&&dist2(a.p,z.p)<5**2))
+        g.metroClears.push({p:z.p.slice(),y:z.floorY})
       // The seat may leave before the fall completes. Keep the world drop
       // and terminal identity in the same authoritative checkpoint.
       if(g.seatId)dropBelongings(g,z)
@@ -825,7 +868,8 @@ export class Horde{
     if(this.cooldown<=0||g.driving&&this.lastCheck&&dist2(this.lastCheck,g.p)>10**2){
       this.cooldown=1.2;this.lastCheck=g.p.slice()
       this.prune()
-      for(const d of g.space.sectors.values())this.seedArea(d)
+      this.releaseClears()
+      this.seedArea()
     }
     const vehicle=g.driving||g.rolling?.size
     if(!g.enemies.length||g.simulatedCount===0&&g.otherSimulation&&!vehicle){

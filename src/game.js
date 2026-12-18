@@ -88,7 +88,7 @@ export class Game extends Survival{
   }
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false,rules=standardRules}={}){
     super()
-    this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.horde=new Horde(this)
+    this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.metroClears=saved?.metroClears??[];this.horde=new Horde(this)
     this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
@@ -334,7 +334,7 @@ export class Game extends Survival{
     }
     // A field visit chooses its actual elevation after the street is ready.
     else if(this.mode==='survival'&&!this.flight&&!this.serverReplica&&!this.firstVisit){
-      for(const d of a.sectors.values())this.horde.seedArea(d)
+      this.horde.seedArea()
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
     if(this.flight){
@@ -347,6 +347,7 @@ export class Game extends Survival{
   snapshot(encodeInfected=infectedSnapshot){
     if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(encodeInfected),outfit:this.outfit}
+    if(this.metroClears.length)state.metroClears=this.metroClears.slice()
     if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     if(this.rules)state.rules={...this.rules}
