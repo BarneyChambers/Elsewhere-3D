@@ -89,6 +89,10 @@ export function quayHeight(quays,p,ref){
   }
 }
 
+export function onObservationDeck(g){
+  return !!g.space.get(g.p)?.observation&&g.space.publicFloor(g.p,g.y)?.kind==='observation'
+}
+
 // Use a surveyed floor only when the current vertical position can
 // reach it. In particular, a surface query never jumps onto a viaduct.
 export function publicFloor(surfaces,p,ref,vehicle=false){

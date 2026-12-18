@@ -113,6 +113,8 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.viewing)Object.assign(entry,{arrival:f.arrival,viewing:f.viewing})
+    if(f.lift)Object.assign(entry,{lift:f.lift,stratum:f.stratum})
     if(f.boardingId){
       const {airportId,terminalId,boardingId,gateId,standId,headId,boardingPath}=f
       Object.assign(entry,{airportId,terminalId,boardingId,gateId,standId,headId,boardingPath})
@@ -462,6 +464,7 @@ class Sector {
     const nearby=nearbyVenues(this.venues,this.box)
     if(nearby.length)out.nearbySites=nearby
     out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
+    if(out.surfaces.some(s=>s.kind==='observation'))out.observation=true
     if(this.fs.some(f=>f.pass)){
       out.pass=true
       if(this.openings)out.openings=this.openings

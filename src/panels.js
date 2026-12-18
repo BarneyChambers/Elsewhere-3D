@@ -515,10 +515,15 @@ export function panel(app){
       }
       const lift=fixture.levels&&!selected
       const liftPanel=lift?
-        '<div class="split"><b>Lift '+esc(fixture.code)+'</b><span class="tiny muted">'+landingName(fixture.level)+'</span></div>'+
+        '<div class="split"><b>Lift '+esc(fixture.code)+'</b><span class="tiny muted">'+landingName(fixture.level,fixture)+'</span></div>'+
         '<div class="list">'+fixture.levels.filter(l=>l.level!==fixture.level).sort((a,b)=>b.level-a.level).map(l=>
           '<button class="departure" data-do="lift:'+l.level+'"><span class="routeTag">'+(l.level>0?'+1':l.level===0?'G':'−1')+
-          '</span><span><strong>'+landingName(l.level)+'</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
+          '</span><span><strong>'+landingName(l.level,fixture)+'</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
+      if(lift&&fixture.viewing){
+        tag='Observation tower  /  Lift A'
+        body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','globe'))
+        break
+      }
       if(lift&&fixture.level!==1){
         tag='S1  /  Monorail  /  Lift '+fixture.code
         body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','globe'))

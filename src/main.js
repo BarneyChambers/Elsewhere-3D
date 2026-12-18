@@ -64,6 +64,7 @@ import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from 
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
+import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
@@ -548,7 +549,7 @@ class App{
     const world=this.world,space=g.space
     if(this.tileStream.advance(this.view,this.settings.quality===0?512:1024)){
       if(this.survey?.last)return
-      if(!this.settings.quality&&!g.flight||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
+      if(!this.settings.quality&&!g.flight&&!onObservationDeck(g)||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
       // Fill the playable sector ring before spending worker time on the horizon.
       const here=panoramaOrigin(g.p)
       if(this.skippedHorizon===here.join(','))return
@@ -564,6 +565,7 @@ class App{
     }
   }
   async connections(fixture){
+    if(fixture.viewing)return this.show('departures',{fixture,name:fixture.name})
     const request={fixture,loading:true}
     this.show('departures',request)
     try{

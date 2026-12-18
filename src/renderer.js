@@ -17,6 +17,7 @@ import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
 import {movePockets} from './pocket-panels.js'
 import {geometry} from './actors.js'
+import {onObservationDeck} from './levels.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
 import {islandCar} from './isle-carriages.js'
@@ -1157,7 +1158,7 @@ export class View {
     this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
-    this.syncSkyline(g.flight||g.pilot?.airborne,dt)
+    this.syncSkyline(g.flight||g.pilot?.airborne||onObservationDeck(g),dt)
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     const lights=this.sources
@@ -1365,7 +1366,7 @@ export class View {
       if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
       if(room&&high>0)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
       const floor=g.space.publicFloor(center,g.y)
-      if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
+      if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&floor.kind!=='observation'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))

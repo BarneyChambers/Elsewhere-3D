@@ -1,3 +1,4 @@
+import {observationTower,towerPlinth} from './observation-deck.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
@@ -77,6 +78,8 @@ export function placeSign(tile,f){
 }
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
+  if(f.viewing)return observationTower(tile,f)
+  if(f.lift)return
   if(t.waterway==='waterfall'){
     if(f.fall)waterfall(tile,f)
     return
@@ -214,6 +217,7 @@ export function siteFeature(tile,f){
   const y=tile.h(p)
   if(t.amenity==='fountain')fountain(tile,p,f)
   if(t.leisure==='playground'||t.leisure==='pitch'&&f.p.length>=4)sport(tile,f,p,u)
+  if(t.man_made==='column'&&f.site?.endsWith('/observation_tower'))return towerPlinth(tile,f)
   if(t.historic==='monument'||t.man_made==='column'){
     const height=+t.height||8
     m.poly(f.p,y+.13,0x978777,T.slab)
@@ -230,4 +234,3 @@ export function siteFeature(tile,f){
     }
   }
 }
-

@@ -1,8 +1,8 @@
 {
-  "generator": "aef7982657444b6df25d298e1df3dceb8b25b08d81b31fd3e9e1e128eb5769bb",
+  "generator": "884ceed5ffb37d3868a8cabddc2d08171c68cf1460bba734669f23376b3d28af",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Airports now publish private gate exits, controlled transfer paths and boarding heads. Existing buildings, stand IDs and aircraft coordinates are unchanged. The game uses the same generation rules for airport geometry and ground transfers. No save fields or validation limits changed. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Observation towers have a public lift and viewing level with separate map nodes, a ground walk, preserved plaza crossings and the same four supports. The lift adds a stacked floor to the existing saved floor contract. Tower centres, passive landmarks and vehicle routes are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }

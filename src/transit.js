@@ -73,6 +73,7 @@ function longDistance(w,st,result){
 }
 
 export function departures(w,fixture){
+  if(fixture.viewing)return {name:fixture.name,kind:fixture.service,trips:[]}
   if(fixture.metro){
     const town=fixture.town===w.home.id?w.home:findSites(w,centerBox(fixture.p,55000),2).find(t=>t.id===fixture.town)
     const diagram=town&&w.undergroundDiagram(town)
@@ -155,7 +156,9 @@ export function arrival(w,to){
   return to.p.slice()
 }
 
-export const landingName=n=>n===1?'S1 platform':n===-1?'Underground arcade':'Street'
+export const landingName=(n,fixture)=>fixture?.viewing?
+  n===1?'Viewing deck · '+fixture.viewing+' m':'Plaza':
+  n===1?'S1 platform':n===-1?'Underground arcade':'Street'
 export function changeLevel(g,fixture,level){
   if(!fixture?.levels||g.driving||g.flight||g.pilot||g.vault||g.air||g.seat||g.support)return false
   if(dist2(g.p,fixture.p)>3.5**2||Math.abs(g.y+1.29-fixture.y)>1.15)return false
@@ -174,7 +177,7 @@ export function changeLevel(g,fixture,level){
     fixture.code==='C'?direction.map(x=>-x):direction
   g.camYaw=g.yaw=heading(face)
   g.room=g.prompt=g.aim=null
-  g.message(landingName(level)+' · Lift '+fixture.code,2.5)
+  g.message(landingName(level,fixture)+' · Lift '+fixture.code,2.5)
   return true
 }
 
@@ -197,4 +200,3 @@ export function finishTrip(g,to){
   g.message('Arrived · '+to.name,4)
   return true
 }
-

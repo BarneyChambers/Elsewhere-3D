@@ -283,7 +283,7 @@ export function action(g,m){
     return !!result.v
   }
   if(cmd==='lift'&&['0','1','-1'].includes(k)){
-    const f=g.space.nearby(g.p,'fixtures',3.5).find(a=>a.type==='transit'&&a.id===source)
+    const f=g.space.nearby(g.p,'fixtures',3.5).find(a=>a.type==='transit'&&a.id===source&&Math.abs(g.y+1.29-a.y)<=1.15)
     return !!changeLevel(g,f,+k)
   }
   if(cmd==='setup'&&validSetup(m.steps)){
