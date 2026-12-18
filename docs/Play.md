@@ -4,6 +4,10 @@
 
 The starts in this guide open on your computer with [the local server running](../README.md#run-locally). For the offline game, open **Postcards** or choose **New game** and paste a location link. Choose a [Postcard](Postcards.md) for a repeatable start or a [metro visit](Underworld.md#play) for a station or bunker.
 
+## Choosing a starting point
+
+New Survival runs check for a walk from your starting point to the supplies and then to the relay. When the approach is blocked, the game can move the new objective to a connected site. Existing missions keep their positions. A solo start in water, a substantial move from a requested point or an uncertain route offers **Start here**, **Try another street** or **Main menu** before saving. Trying a different street keeps your world, mode, outfit and rules.
+
 ## If you are stuck
 
 Pause with **Esc** and choose **Stuck?**. The game first checks for a normal walking route, a door within reach or a safe dismount. With no way out it can offer a short move to clear, loaded ground on the same floor. Read the distance before confirming. The vehicle, its cargo, your supplies, mission and nearby infected stay in place. You receive no healing or protection. In a dedicated world the host repeats the check while the world continues to run.

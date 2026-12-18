@@ -1,3 +1,4 @@
+import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {gameFormat} from './saves.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
@@ -246,7 +247,7 @@ export class Game extends Survival{
     parkedPlanes(this,list)
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
-  readyAtSpawn(resuming=false,travelling=false){
+  readyAtSpawn(resuming=false,travelling=false,initial=!resuming&&!travelling){
     const a=this.space,p=this.p.slice()
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
@@ -295,6 +296,7 @@ export class Game extends Survival{
     if(!resuming||travelling)seedClimate(this)
     if(this.driving&&this.vehicles[this.driving])loadCargo(this,this.vehicles[this.driving])
     noteTapes(this)
+    const freshRelay=initial&&!this.mission&&!resuming&&!this.firstVisit&&!this.flight&&this.mode==='survival'
     if(!this.mission&&this.mode!=='explore'){
       siteRelay(this)
       const fwd=facing(this.camYaw)
@@ -314,6 +316,7 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
+    if(freshRelay)this.relayConnected=connectRelay(this)
     if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
     if(resuming)for(const z of this.enemies)if(!z.dropped){

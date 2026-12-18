@@ -373,6 +373,11 @@ export function panel(app){
       body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
+    case 'landing':
+      title='Choose a starting point'
+      body='<p role="status">'+esc(app.data.message)+'</p><p class="note">No save has been made. Another street keeps this world, mode, outfit and rules.</p>'+
+        actions(button('quit','Main menu','back'),button('otherLanding','Try another street','pin'),button('keepLanding','Start here','play','primary'))
+      break
     case 'recovery':{
       title='Stuck?'
       const plan=app.data

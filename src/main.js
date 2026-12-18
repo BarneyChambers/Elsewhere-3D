@@ -1,3 +1,4 @@
+import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
@@ -396,7 +397,7 @@ class App{
       this.game=g
       this.configure(g)
       this.link=null
-      await this.populate(g,start,!!saved,!!point,flyTo)
+      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo})
     }catch(e){this.error(e)}
   }
   configure(g){
@@ -415,7 +416,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
+  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
@@ -437,7 +438,12 @@ class App{
       loading(start.town,.91,'Joining the dedicated world…')
       await this.online.waitReady()
     }
-    g.readyAtSpawn(resume,travel)
+    // A pinned new game needs the same precise floor as travel. It is
+    // still a new arrival, so offer a choice before the first checkpoint.
+    g.readyAtSpawn(resume,travel,initial)
+    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.firstVisit&&!g.requestedInterior&&
+      !g.benchmark&&!this.online&&g.mode!=='horde'
+    const landing=checkLanding&&landingIssue(g,start)
     if(g.requestedInterior)positionInterior(g,g.requestedInterior)
     if(g.firstVisit){
       positionVisit(g,g.firstVisit)
@@ -483,7 +489,14 @@ class App{
     g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
-    $('loading').hidden=true;this.resume(false)
+    $('loading').hidden=true
+    if(landing){
+      g.arrivalPending=true
+      this.show('landing',{message:landing})
+      $('panel').querySelector('[data-do="keepLanding"]')?.focus()
+      return
+    }
+    this.resume(false)
     this.save()
     if(this.motorRequest&&g.mode==='explore'&&!this.online){
       this.motorRequest=null
@@ -499,7 +512,7 @@ class App{
       this.view.reset();g.relocate(start)
       g.yaw=g.camYaw=start.yaw
       g.street=start.street||''
-      await this.populate(g,start,false,false,null,attempt+1)
+      await this.populate(g,start,{attempt:attempt+1})
     }catch(e){this.error(e)}
   }
   order(g,r){
@@ -582,7 +595,7 @@ class App{
       this.view.reset();g.relocate(start);g.marker=marker
       g.town=start.town||to.name
       this.data=null
-      await this.populate(g,start,false,true)
+      await this.populate(g,start,{travel:true})
     }catch(e){this.error(e)}
   }
   async travel(q=this.atlas.view){
@@ -612,13 +625,13 @@ class App{
         s.airfield=q.airfield
         g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
       }
-      await this.populate(g,s,false,true)
+      await this.populate(g,s,{travel:true})
     }catch(e){this.error(e)}
   }
   save(){
     const g=this.game
     if(this.online)return this.online.save()
-    if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
+    if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
     let state
     this.saveProblem=''
     try{state=validateSurvivor(structuredClone(g.snapshot()))}
@@ -715,6 +728,7 @@ class App{
   close(){
     if(this.opening||this.panelId==='saving')return
     this.startTicket=null
+    if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -881,6 +895,14 @@ class App{
       await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
     }
     else if(cmd==='close')this.close()
+    else if(cmd==='keepLanding'&&this.panelId==='landing'&&g.arrivalPending){
+      delete g.arrivalPending
+      this.resume();this.save()
+    }else if(cmd==='otherLanding'&&this.panelId==='landing'&&g.arrivalPending){
+      const next=retryRun(g,crypto.getRandomValues(new Uint32Array(1))[0])
+      this.home()
+      await this.start(next)
+    }
     else if(cmd==='recovery'&&this.panelId==='pause'&&!g.benchmark){
       this.show('recovery',recoveryPlan(g))
       $('panel').querySelector('[data-do="close"]')?.focus()
