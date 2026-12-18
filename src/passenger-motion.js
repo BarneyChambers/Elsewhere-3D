@@ -7,7 +7,7 @@ import {coachPlan} from './coach/plan.js'
 // The first nearby peer may be on foot. Keep the HUD and Shift+E on the
 // same eligible car even while the observer list changes order.
 export function rideCandidate(g,peers){
-  if(g.dead||g.passenger||g.driving||g.flight||g.pilot||g.board||g.air||g.interaction||g.descent||g.trainTrip)return null
+  if(g.dead||g.passenger||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return null
   let best=Infinity,selected=null
   for(const peer of peers){
     if(!peer.car||peer.car.trim?.occupied||peer.car.board?.exit||peer.dead||peer.passenger)continue

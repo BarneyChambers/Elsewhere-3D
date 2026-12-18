@@ -7,6 +7,7 @@ export function playContext(g){
   if(g.passenger)return 'passenger'
   if(g.trainTrip)return 'train'
   if(g.glasses)return 'glass'
+  if(g.helm)return 'boat'
   if(g.pilot)return 'plane'
   if(g.flight)return 'flight'
   if(g.driving)return 'car'
@@ -26,6 +27,7 @@ export function menuContext(app,target){
   if(id==='garage')return target.id==='bayCar'?'garageModel':'garage'
   if(id==='map')return target.id==='fieldmap'?'mapFocus':'map'
   if(id==='journal'){
+    if(app.group==='Boats')return target.id==='boatPreview'?'carModel':'cars'
     if(app.group==='Cars')return target.id==='bayCar'?'carModel':'cars'
     if(app.group==='Tapes')return 'tapes'
     return 'journal'

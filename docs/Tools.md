@@ -43,6 +43,8 @@ For a searchable offline map of both projects run `pnpm codemap` after installin
 
 Open `dist/Bodies.html` after a full build to see ten body types in motion. Run `node tools/wardrobe.mjs --builds` to update just this offline viewer.
 
+**[Boat Yard](Boats.md)** covers all 53 boat designs. Run `pnpm boats` and open `dist/Boat Yard.html`, or visit [/boats](http://127.0.0.1:4173/boats) on the local game server. Choose a deck outfit and paint scheme, inspect the helm and drive, or export a GLB. Copy a build code into the Explore Motor book to pilot the same design.
+
 Run `pnpm wardrobe` to refresh the offline [Wardrobe](Wardrobe.md) in `dist/Wardrobe.html`. The local game server also serves [the studio](http://127.0.0.1:4173/wardrobe).
 
 For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 112 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.

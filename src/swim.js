@@ -1,5 +1,6 @@
 import {add,clamp,dir,TAU,decay} from './geo.js'
 import {riverDepth} from './riverbed.js'
+import {surveyedColumn} from './waterscapes.js'
 
 const rays=Array.from({length:12},(_,k)=>dir(k*TAU/12))
 const range=2.68
@@ -10,7 +11,9 @@ const range=2.68
 export function depthAt(space,p,ref){
   if(!space.water(p,ref))return 0
   if(space.shallow?.(p))return .31
-  const depth=riverDepth(space.get?.(p),p)
+  const d=space.get?.(p),survey=surveyedColumn(d,p)
+  if(survey)return clamp(survey.depth/.89,.008,1)
+  const depth=riverDepth(d,p)
   if(depth>0)return clamp(depth/.89,.008,1)
   const bed=space.bedHeight?.(p)
   if(bed!=null)return clamp(-bed/.89,0,1)

@@ -48,6 +48,7 @@ export function spawnCar(g,number,scheme,code,stance){
   if(g.board?.pickup)return {error:'Finish lifting the bike first.'}
   const order=readOrder(code)
   if(code!=null&&(!order||order.variant!==number||order.scheme!==scheme))return {error:'Check the Motor Pool code and paint.'}
+  if(g.helm)return {error:'Leave the boat before choosing a road vehicle.'}
   if(g.pilot||g.driving&&Math.abs(g.speed)>.35)return {error:'Stop driving or leave the aircraft first.'}
   if(!g.flight&&(g.room||g.swimming||g.vault||g.seat||g.air))return {error:'Stand outside on clear ground first.'}
   const bounds=order?footprint(orderVehicle(order)):{w:4.46,d:2.08,h:model.tune.roof}

@@ -71,7 +71,7 @@ export function returnLoan(g,next=null){
 }
 export function selectGun(g,id){
   if(typeof id!=='string'||(!Object.hasOwn(weapons,id)&&!Object.hasOwn(guns,id))||
-     g.dead||g.health<=0||g.driving||g.board||g.flight||g.pilot||g.trainTrip||g.swimming||g.vault||g.effects?.toss)return false
+     g.dead||g.health<=0||g.driving||g.board||g.flight||g.pilot||g.helm||g.trainTrip||g.swimming||g.vault||g.effects?.toss)return false
   const throwing=Object.hasOwn(ordnance,id)
   if(!g.bag[id]){
     if(!g.testKit||!Object.hasOwn(weapons,id))return false

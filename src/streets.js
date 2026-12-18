@@ -1,4 +1,5 @@
 import {reserveCycle} from './cycles/street.js'
+import {pierGate} from './boat-sites.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
@@ -513,6 +514,19 @@ export function ways(tile,f){
         if(t.bridge||t.man_made==='pier'){
           for(const z of [-w/2,w/2]){
             const vv=q(x,z),qq=add(end,v,z)
+            if(t.man_made==='pier'&&pierGate(tile,f,k,x,Math.sign(z))){
+              // Retain both guard rails up to a marked, 1.84 m opening.
+              const left=q(x+1.08,z),right=q(x+2.92,z)
+              for(const [a,b] of [[vv,left],[right,qq]]){
+                for(const h of [.46,.99])m.beam(at(a,y+h),at(b,hy+h),.061,0x6f7877,T.metal,5)
+                tile.solid(a,b,y,1.04)
+              }
+              for(const post of [vv,left,right]){
+                m.pole(post,y-.29,1.32,.092,0x51595a,T.metal)
+                m.pole(post,y+.79,.22,.097,0xe3ad46,T.mark)
+              }
+              continue
+            }
             if(t.highway&&t.bridge&&w<=12&&(period==='wharf'||period==='lane'))stoneRail(tile,vv,qq,y,hy,true)
             else{
               m.pole(vv,y-.29,1.32,.083,0x737b79,T.metal)

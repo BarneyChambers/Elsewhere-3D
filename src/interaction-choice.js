@@ -58,7 +58,7 @@ export function choiceCaption(g){
   return (index+1)+' / '+choices.length+(g.pinnedChoice?' · '+direction+' · '+g.prompt.d.toFixed(1)+' m':'')
 }
 export function cycleChoice(g,delta=1){
-  if(g.driving||g.pilot||g.board||g.flight||g.interaction||g.dead||g.placement||g.passenger)return false
+  if(g.driving||g.pilot||g.helm||g.board||g.flight||g.interaction||g.dead||g.placement||g.passenger)return false
   g.updateContext()
   const choices=g.interactionChoices
   if(!choices.length||choices.length===1&&g.prompt&&!g.pinnedChoice)return false

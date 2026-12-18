@@ -38,7 +38,7 @@ export function nextSector(g,i,j,r,skip){
     if(Math.abs(x-i)<=r&&Math.abs(z-j)<=r&&!sectors.has(tileKey(x,z))&&
       (!skip||x!==skip[0]||z!==skip[1]))return [x,z]
   }
-  const ahead=(g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
+  const ahead=(g.flight||g.driving||g.pilot||g.helm||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
     if(sectors.has(tileKey(x,z))||skip&&x===skip[0]&&z===skip[1])continue
@@ -125,7 +125,7 @@ export class SectorStream{
     let pair=nextSector(g,i,j,r,this.ready[0]?.pair)
     const predict=!pair
     if(predict){
-      if(this.ready.length||!(g.driving||g.flight||g.pilot||g.trainTrip)||g.speed<8)return
+      if(this.ready.length||!(g.driving||g.flight||g.pilot||g.helm||g.trainTrip)||g.speed<8)return
       const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
       const x=tile(ahead[0]),z=tile(ahead[1])
       if(x===i&&z===j)return

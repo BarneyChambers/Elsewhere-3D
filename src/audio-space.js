@@ -151,7 +151,7 @@ const surfaces={
 // Three nearby motors are enough to locate passing traffic. Keep each
 // voice with its own car as their distance order changes on the street.
 export function trafficMix(g){
-  if(!g.traffic?.cars?.size||g.flight||g.pilot)return []
+  if(!g.traffic?.cars?.size||g.flight||g.pilot||g.helm)return []
   const voices=[]
   for(const v of g.traffic.cars.values()){
     if(v.parked||dist2(g.p,v.p)>48**2||Math.abs(g.y-v.y)>13)continue

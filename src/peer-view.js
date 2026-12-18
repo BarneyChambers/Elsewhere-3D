@@ -240,10 +240,11 @@ export class PeerView{
       else this.hide()
       return null
     }
-    const at=chair?passenger:a
+    const aboard=a.helm&&g.boats?.get(a.helm)
+    const at=aboard||(chair?passenger:a)
     const d=dist2(at.p,g.p)+(at.y-g.y)**2
     const loaded=d<170**2&&g.space.get(at.p)
-    const car=loaded&&!chair?this.vehicle(a):null
+    const car=loaded&&!aboard&&!chair?this.vehicle(a):null
     // Beyond the detailed cabin only the instanced body is visible.
     if(!detailed||!loaded||d>(car||chair?[15,26,39][view.quality]:68)**2||g.photo?.hide&&g.photo.subject==='free'){
       this.hide()
@@ -255,11 +256,11 @@ export class PeerView{
     if(!visible)view.scene.add(root)
     view.pos(at.p,at.y,root.position)
     root.visible=true
-    if(!car&&!chair)shadow?.set(root.position.x,a.y,root.position.z,1)
+    if(!aboard&&!car&&!chair)shadow?.set(root.position.x,a.y,root.position.z,1)
     // Keep the interpolated root at display rate. Sample the expensive
     // skeleton and boot placement less often when it occupies few pixels.
     this.elapsed+=dt
-    if(!car&&!chair&&!s.driving&&visible&&!a.events?.length&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)){
+    if(!aboard&&!s.helm&&!car&&!chair&&!s.driving&&visible&&!a.events?.length&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)){
       root.rotation.y=Math.PI-a.yaw
       return null
     }
@@ -272,6 +273,7 @@ export class PeerView{
     s.crouch=a.crouch;s.air=a.air;s.immersion=a.immersion||0;s.swimming=s.immersion>.28
     s.vehicles.peer=chair?passenger:this.car
     s.passenger=chair
+    s.helm=aboard||null;s.helmSeat=a.helmSeat??0
     s.vault=a.vault||null;s.seat=a.seat||null
     const board=chair?a.rideBoard:car&&a.car.board
     s.board=board?{...board,id:'peer'}:null
@@ -280,9 +282,9 @@ export class PeerView{
     s.rain=g.rain;s.dark=g.dark;s.degrees=g.degrees??16;s.space=g.space
     // Space.level registers collision and loot. Use the camera's read-only
     // floor cache instead, even if the peer is standing upstairs.
-    const room=car||chair||g.space.metro?.(a.p,a.y)?null:g.space.room(a.p)
+    const room=aboard||car||chair||g.space.metro?.(a.p,a.y)?null:g.space.room(a.p)
     s.room=room?.stairs?view.flightLevel(room,storey(room.stairs,a.y)):room
-    const id=this.held(view.props&&d<distanceLimit[view.quality]?a.kit:null)
+    const id=this.held(!aboard&&view.props&&d<distanceLimit[view.quality]?a.kit:null)
     s.pitch=a.pitch??s.pitch;s.focus=a.focus??s.focus
     this.actions(a)
     this.actor.pose(s,g.time,this.elapsed)
@@ -343,7 +345,7 @@ export class PeerPlayers{
       const x=a.p[0]-g.p[0],z=a.p[1]-g.p[1]
       v.distance=x*x+z*z+(a.y-g.y)**2
       v.rank=v.distance*(v.actor?.root.visible?.67:1)+(x*sin-z*cos<-.5?220:0)
-      if(a.passenger&&a.passenger===g.driving||a.car&&a.car.id===g.passenger)v.rank=-1
+      if(a.helm&&a.helm===g.helm?.id||a.passenger&&a.passenger===g.driving||a.car&&a.car.id===g.passenger)v.rank=-1
       v.seen=this.frame
       v.phase=(v.phase+Math.abs(a.speed)*dt/1.46)%1
       v.sample=a
@@ -372,7 +374,7 @@ export class PeerPlayers{
       if(v.actor?.root.visible||v.pending){
         budget--;v.idle=0
       }else if(v.actor&&(v.idle+=dt)>1)v.reset()
-      if(!v.actor?.root.visible&&!a.car&&!a.passenger&&v.distance<120**2&&
+      if(!v.actor?.root.visible&&!a.helm&&!a.car&&!a.passenger&&v.distance<120**2&&
          g.space.get(a.p)&&!(g.photo?.hide&&g.photo.subject==='free'))distant.push(v)
       // A sample can be drawn twice (for instance on a context restore).
       // Never replay the same audio, impact or explosion.

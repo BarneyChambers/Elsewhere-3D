@@ -49,7 +49,7 @@ class Terrain{
 
 const view={addTile(){},removeTile(){}}
 const neutral={w:false,a:false,s:false,d:false,jump:false,run:false,slow:false,looking:false,hit:false}
-const available=g=>g?.ready&&!g.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.swimming&&!g.trainTrip
+const available=g=>g?.ready&&!g.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.helm&&!g.swimming&&!g.trainTrip
 const otherRole=role=>role==='host'?'guest':'host'
 const coordinate=n=>Number.isFinite(n)&&Math.abs(n)<=2**39
 function ring(p){
@@ -60,17 +60,17 @@ function ring(p){
 
 function update(g,controls,dt){
   const {paused,camYaw,pitch,input}=controls
-  const state=paused||g.passenger?{...neutral}:{...neutral,...input}
+  const state=paused||g.passenger||g.helmSeat>0?{...neutral,jump:!!g.helm}:{...neutral,...input}
   if(Number.isFinite(camYaw))g.camYaw=camYaw
   if(Number.isFinite(pitch))g.pitch=pitch
-  g.focus=!!(state.focus&&!g.driving&&!g.pilot&&!g.seat)
+  g.focus=!!(state.focus&&!g.driving&&!g.pilot&&!g.helm&&!g.seat)
   g.firstPerson=!!(g.focus&&state.firstPerson&&g.equip.gun)
   g.update(dt,state)
   // Edge commands survive until one tick consumes them, never until the
   // next network packet. Driving uses jump as a held parking brake.
   if(input){
     input.tap=input.shove=false
-    if(paused||!g.driving)input.jump=false
+    if(paused||!g.driving&&!g.helm)input.jump=false
   }
 }
 
@@ -244,7 +244,7 @@ export class WorldEngine{
   }
   async move(role,start,check=()=>true){
     const g=this.games.get(role)
-    if(!g?.ready||g.dead||g.driving||g.passenger||g.pilot||g.trainTrip||this.loading.has(role))return null
+    if(!g?.ready||g.dead||g.driving||g.passenger||g.pilot||g.helm||g.trainTrip||this.loading.has(role))return null
     const ticket={}
     this.loading.set(role,ticket)
     try{
@@ -260,7 +260,7 @@ export class WorldEngine{
         if(this.terrain.error)throw error
         return null
       }
-      if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot)return null
+      if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot||g.helm)return null
       if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip)))return null
       const peer=this.games.get(otherRole(role))
       if(peer?.streetOwner===g){

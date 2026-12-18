@@ -1,4 +1,5 @@
 import {surveySea} from './seafloor.js'
+import {attachBoatSites} from './boat-sites.js'
 import {buildStation} from './underworld-station.js'
 import {buildTunnel} from './underworld-tunnel.js'
 import {populateUnderground} from './underworld-encounters.js'
@@ -491,6 +492,7 @@ class Sector {
     out.shore=this.isles?new Uint8Array(SIZE*SIZE):shoreMask(out)
     if(this.banks){
       out.bands=this.banks.bands
+      if(this.banks.waterColumns)out.waterColumns=this.banks.waterColumns
       out.stages=this.banks.stages
       out.shore??=new Uint8Array(SIZE*SIZE)
       updateShore(out,0)
@@ -504,6 +506,7 @@ class Sector {
     if(this.shutters)out.doors.push(...this.shutters)
     if(this.metroDoors)out.doors.push(...this.metroDoors)
     if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))
+    attachBoatSites(this,out)
     return out
   }
 }
@@ -542,6 +545,7 @@ export function transferList(d){
   if(d.riverDepth)result.push(d.riverDepth.buffer)
   if(d.riverFlow)result.push(d.riverFlow.buffer)
   if(d.bands)result.push(d.bands.buffer)
+  if(d.waterColumns)result.push(d.waterColumns.buffer)
   if(d.cover)result.push(d.cover.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result

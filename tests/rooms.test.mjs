@@ -86,7 +86,9 @@ test('a source rebuild withholds stale HTML while the room server remains availa
   assert.equal((await fetch(base+'/healthz')).status,200)
 })
 
-test('serve the game and both studios with HEAD, gzip, conditional requests and health checks',limit,async t=>{
+const studios=[['/motors','Motor Pool'],['/boats','Boat Yard'],['/wardrobe','Wardrobe']]
+
+test('serve the game and all three studios with HEAD, gzip, conditional requests and health checks',limit,async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const page=join(dir,'Elsewhere 3D.html'),html='<!doctype html>Elsewhere'
@@ -104,7 +106,7 @@ test('serve the game and both studios with HEAD, gzip, conditional requests and 
   assert.equal(head.headers.get('content-encoding'),null)
   assert.equal(head.headers.get('content-length'),String(html.length))
   assert.equal(await head.text(),'')
-  for(const [path,name] of [['/motors','Motor Pool'],['/wardrobe','Wardrobe']]){
+  for(const [path,name] of studios){
     const file=name+'.html',body='<!doctype html>'+name
     assert.equal((await get(path)).status,404)
     await writeFile(join(dir,file),body)
@@ -115,6 +117,9 @@ test('serve the game and both studios with HEAD, gzip, conditional requests and 
     assert.notEqual(studio.headers.get('etag'),res.headers.get('etag'))
     const gallery=await get('/'+encodeURIComponent(file),{headers:{'If-None-Match':studio.headers.get('etag')}})
     assert.equal(gallery.status,304)
+    const preview=await get('/'+encodeURIComponent(file)+'?capture=off',{method:'HEAD'})
+    assert.equal(preview.status,200)
+    assert.equal(await preview.text(),'')
     assert.equal((await get(path+'/')).status,404)
   }
   assert.equal((await get('/.git/config')).status,404)
@@ -179,7 +184,7 @@ test('private postcard photos require the same download cookie as the game',limi
   const access=await fetch(base+'/access',{method:'POST',headers:{origin,authorization:'Bearer '+hostKey}})
   const cookie=access.headers.get('set-cookie').split(';')[0]
   const html=await (await fetch(base,{headers:{cookie}})).text()
-  for(const [path,name] of [['/motors','Motor Pool'],['/wardrobe','Wardrobe']]){
+  for(const [path,name] of studios){
     const body='<!doctype html>Private '+name
     await writeFile(join(dir,name+'.html'),body)
     assert.match(await (await fetch(base+path)).text(),/Checking the invitation/)

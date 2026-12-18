@@ -1,5 +1,22 @@
 import {HALF,SIZE,clamp,hits} from './geo.js'
 import {sampleWaterscape,riverStage,waterCycle} from '../Elsewhere/src/waterscapes.js'
+import {boatWaterKind} from '../Elsewhere/src/boat-water.js'
+
+// Preserve the depth already measured at a permanent wet survey cell.
+// Two high bits identify sea, lake or river. Round down in 2.5 cm steps
+// so transmission can never turn a marginal shoal into a safe passage.
+const columnKinds=[null,'sea','lake','river']
+export function packColumn(sample){
+  const type=columnKinds.indexOf(boatWaterKind(sample.water))
+  return (type<<14)|clamp(Math.floor(sample.depth*40),0,16383)
+}
+export function surveyedColumn(d,p){
+  const data=d?.waterColumns
+  if(!data)return
+  const x=Math.floor(p[0]-d.origin[0]+HALF),z=Math.floor(p[1]-d.origin[1]+HALF)
+  const raw=data.length===1?data[0]:data[z*SIZE+x]
+  if(raw)return {kind:columnKinds[raw>>>14],depth:(raw&16383)/40,...(data.length===1?{estimated:true}:{})}
+}
 
 // One byte per metre. 0 leaves the original sector untouched, 1 is dry,
 // 2 permanently wet. Tidal and river bands carry a percentage threshold.
@@ -13,7 +30,7 @@ export function surveyBanks(tile){
   const bands=new Uint8Array(SIZE*SIZE),ink=new Uint8Array(bands.length*4)
   const stages=new Set()
   const [x0,z0]=tile.box
-  let touched=false
+  let touched=false,waterColumns
   for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++,i++){
     const s=sampleWaterscape(site,x0+x+.5,z0+z+.5)
     if(!s)continue
@@ -24,13 +41,17 @@ export function surveyBanks(tile){
       stages.add(band)
     }
     bands[i]=band
+    if(band===2&&s.depth>0){
+      waterColumns??=new Uint16Array(bands.length)
+      waterColumns[i]=packColumn(s)
+    }
     const k=i*4
     ink[k]=(surfaces[s.cover]??1)*8+4
     ink[k+1]=s.cover==='mud'?170:195
     ink[k+2]=128
     ink[k+3]=band>2?band:s.water?211+Math.round(43*clamp(Math.log1p(s.depth)/4)):255
   }
-  if(touched)return {bands,ink,stages:[...stages].sort((a,b)=>a-b)}
+  if(touched)return {bands,ink,waterColumns,stages:[...stages].sort((a,b)=>a-b)}
 }
 
 // Sample at pixel centres, including small masks used by distant sectors.

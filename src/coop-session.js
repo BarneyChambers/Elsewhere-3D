@@ -132,9 +132,11 @@ export class CoopSession{
         if(m.data.seq<=(this.replica.last||0))return
         try{
           this.monitor.receive(m,now,this.replica)
-          this.peers(m,now)
           this.replica.ack=m.seq;this.replica.held=m.held
-          if(applyFrame(this.game,m.data,this.replica))confirmLift(this.game,m.data)
+          if(applyFrame(this.game,m.data,this.replica)){
+            this.peers(m,now)
+            confirmLift(this.game,m.data)
+          }
         }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
       }else if(m.type==='destination'){
@@ -164,12 +166,23 @@ export class CoopSession{
   }
   peers(m,now){
     const next=new Map()
+    let seats
     const accept=(role,epoch,decode)=>{
       const prior=this.remotes.get(role)
       const motion=prior&&prior.epoch===epoch?prior:new PeerMotion()
       motion.epoch=epoch
       const sample=decode(motion.frames.at(-1)?.data)
       if(!sample)return
+      if(sample.helm){
+        const b=this.game.boats.get(sample.helm),seat=sample.helmSeat
+        const driver=this.game.boatDriver?.(sample.helm)
+        if(!driver||!b?.plan.seats[seat]||(seat===0)!==(role===driver)||seat===1&&b.crew||
+            b===this.game.helm&&seat===this.game.helmSeat)return
+        const key=sample.helm+'/'+seat
+        seats??=new Set()
+        if(seats.has(key))return
+        seats.add(key)
+      }
       motion.add(sample,now)
       next.set(role,motion)
     }
@@ -221,7 +234,7 @@ export class CoopSession{
   }
   input(input,paused,now){
     if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
-    const edge=!paused&&(input.tap||input.shove||input.jump&&!this.game.driving)
+    const edge=!paused&&(input.tap||input.shove||input.jump&&!this.game.driving&&!this.game.helm)
     if(!edge&&paused===this.paused&&now<this.nextControl)return
     if(this.ws.bufferedAmount>maxQueue&&!edge)return
     if(this.ws.bufferedAmount>262144)return this.ws.close(4000,'Input queue congested')
@@ -394,11 +407,13 @@ export class CoopSession{
       for(const motion of this.remotes.values()){
         const sample=motion.sample(now)
         if(!sample)continue
+        if(sample.helm)this.replica.fleet?.follow(g,sample,motion)
         if(g.passenger&&sample.car?.id===g.passenger&&this.replica.prediction.rider?.follow(g,sample,motion))driver=sample
         peers.push(sample)
       }
+      this.replica.fleet?.align(g,peers)
       g.peer=driver||peers[0]||null
-      g.ridePeer=rideCandidate(g,peers)
+      g.ridePeer=g.helm?null:rideCandidate(g,peers)
       return
     }
     if(!this.other)return

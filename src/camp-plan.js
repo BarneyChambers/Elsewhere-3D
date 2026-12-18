@@ -18,7 +18,7 @@ export function planCamp(g,type,turn=0){
   const plan={type,p,u,y,w,d,h,turn,reason:''}
   const deny=reason=>({...plan,reason})
   if(g.dead||g.health<=0||g.seat)return deny('Stand up to build')
-  if(g.driving||g.passenger||g.board||g.flight||g.pilot||g.trainTrip||g.swimming||g.support||g.air||
+  if(g.driving||g.passenger||g.board||g.flight||g.pilot||g.helm||g.trainTrip||g.swimming||g.support||g.air||
     g.vault||g.descent||g.interaction)return deny('Find solid ground')
   if(g.room?.stairs&&(inWell(g.room.stairs,g.p)||g.room.level&&type==='board'))return deny('Keep the stairs clear')
   if(type==='board'){

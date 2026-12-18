@@ -52,7 +52,7 @@ export function recordShots(g,frame,context,batch){
     context.shots={history:[],results:[],queue:[],last:0}
   }
   const s=g.shots=context.shots
-  if(g.dead||g.flight||g.passenger||g.pilot){
+  if(g.dead||g.flight||g.passenger||g.pilot||g.helm){
     for(const request of s.queue)reject(s,request,'unavailable')
     s.queue.length=0
   }
@@ -138,6 +138,7 @@ export function queueShot(g,m){
   const s=g.shots
   if(!s?.history||!Number.isSafeInteger(m.serial)||m.serial<=s.last)return false
   s.last=m.serial
+  if(g.helm)return reject(s,m,'unavailable')
   if(typeof m.id!=='string'||!Object.hasOwn(guns,m.id)||m.id!==g.equip.gun)return reject(s,m,'weapon')
   if(!Number.isFinite(m.view)||m.view<0||m.view>s.history.at(-1).seq)return reject(s,m,'view')
   if(!validRay(m))return reject(s,m,'camera')
@@ -157,7 +158,7 @@ export function processShots(g){
   if(expired)return reject(s,m,'cadence')
   if(g.equip.gun!==m.id)return reject(s,m,'weapon')
   if(g.handBusy>g.time)return reject(s,m,'gesture')
-  if(!fieldReady(g)||g.pilot||g.passenger)return reject(s,m,'unavailable')
+  if(!fieldReady(g)||g.pilot||g.passenger||g.helm)return reject(s,m,'unavailable')
   if(!g.loaded[m.id]||!g.bag.ammo)return reject(s,m,g.reload?'reload':'empty')
   // A click may interrupt a reload only while a round is still chambered.
   if(g.reload)g.reload=null

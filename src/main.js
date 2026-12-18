@@ -19,6 +19,8 @@ import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
+import {boatAction,boatInput} from './boats/book.js'
+import {hideBoatStage} from './boats/preview.js'
 import {typeFor,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
@@ -30,6 +32,8 @@ import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
+import {seaTrial,startTrial} from './boats/launch.js'
+import {helmKey} from './boats/controls.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {powerFridge} from './household.js'
@@ -172,6 +176,8 @@ class App{
     addEventListener('hashchange',linked)
     if(!params.has('benchmark')){
       linked()
+      const trial=!this.panelId&&!location.hash&&seaTrial(params.get('boat'))
+      if(trial){this.start(trial);return}
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
       if(visit){this.start(visit);return}
       const card=params.get('postcard')
@@ -261,6 +267,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     this.leaveRoom()
     this.releaseRun()
@@ -387,7 +394,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion,traffic)
   }
-  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
+  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
     // Never discard the prior session or a slot claim on a failed probe.
@@ -428,8 +435,17 @@ class App{
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
         if(Number.isFinite(facing))start.yaw=facing
+        if(boat&&mode==='explore'&&!saved&&!this.online){
+          start.p=point.slice();start.town='Claymoor'
+        }
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:this.dna
+        if(boat&&mode==='explore'&&!saved&&!this.online){
+          g.firstBoat=boat
+          // Late morning in a clear spell under the natural forecast.
+          // Keep normal clouds, rain and wind for the rest of the voyage.
+          g.clock=2130
+        }
         if(benchmark&&interior)g.requestedInterior=interior
         else if(visit&&!saved&&!this.online)g.firstVisit=visit
         this.online?.prepare(g)
@@ -495,7 +511,12 @@ class App{
     // A pinned new game needs the same precise floor as travel. It is
     // still a new arrival, so offer a choice before the first checkpoint.
     g.readyAtSpawn(resume,travel,initial)
-    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.firstVisit&&!g.requestedInterior&&
+    if(g.firstBoat){
+      const order=g.firstBoat
+      delete g.firstBoat
+      if(!startTrial(g,order))throw Error('The trial berth is blocked. Try a different boat.')
+    }
+    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.helm&&!g.firstVisit&&!g.requestedInterior&&
       !g.benchmark&&!this.online&&g.mode!=='horde'
     const landing=checkLanding&&landingIssue(g,start)
     if(g.requestedInterior)positionInterior(g,g.requestedInterior)
@@ -541,7 +562,7 @@ class App{
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Automatic sweep · Looking around marks this run as interactive',4)
     this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
-    g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
+    g.introAt=g.flight||g.pilot||g.helm||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true
@@ -738,6 +759,7 @@ class App{
     try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
+    hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
     if(id==='runtime')this.runtimeParent=this.panelId
@@ -827,6 +849,7 @@ class App{
     this.homeFocus=null
   }
   resume(lock=true){
+    hideBoatStage(this);this.boatBook=null
     if(!this.game)return
     this.panelTicket=null
     this.map?.dispose()
@@ -876,7 +899,7 @@ class App{
   }
   startPlacement(type){
     const g=this.game
-    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.passenger||g.driving)return false
+    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
     if(!this.playing)this.resume()
     if(!this.playing)return false
     releaseFocus(g);g.glasses=0
@@ -902,6 +925,14 @@ class App{
       return
     }
     if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
+    if(cmd==='boats'){
+      await boatAction(this,k,panel)
+      return
+    }
+    if(cmd==='startSkiff'&&this.panelId==='new'&&this.mode==='explore'&&!this.online){
+      await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
+      return
+    }
     if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -1429,6 +1460,7 @@ class App{
       if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
+      if(el.id.startsWith('boat'))boatInput(this,el)
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
@@ -1558,6 +1590,14 @@ class App{
           if(!e.repeat)this.close()
           return
         }
+        if(this.panelId==='journal'&&this.group==='Boats'){
+          if(key==='Enter'&&['boatCode','boatSearch'].includes(e.target.id)){
+            e.preventDefault()
+            if(!e.repeat)this.cmd(e.target.id==='boatCode'?'boats:apply':'boats:first')
+            return
+          }
+          if(key==='KeyV'&&e.shiftKey&&!e.target.matches('input,select')){if(!e.repeat)this.close();return}
+        }
         if(this.panelId==='journal'&&this.group==='Cars'){
           if(e.target.id==='motorCode'&&key==='Enter'){
             e.preventDefault()
@@ -1613,7 +1653,7 @@ class App{
         }
         return
       }
-      if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.ridePeer)){
+      if(g.serverReplica&&!g.helm&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.ridePeer)){
         this.online.command({cmd:'rideAlong',source:g.ridePeer?.car.id})
         return
       }
@@ -1640,7 +1680,7 @@ class App{
       }
       if(key==='Escape'&&cancelChoice(g))return
       this.input.effort.press(g,key,this.settings,raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
-      if(!g.driving&&!g.flight&&!g.pilot&&!g.board){
+      if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&!g.board){
         if(key==='Backquote'){
           e.preventDefault()
           const k=dodgeDirection(this.keys)
@@ -1655,7 +1695,7 @@ class App{
           return
         }
       }
-      if(!g.driving&&!g.pilot&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
+      if(!g.driving&&!g.pilot&&!g.helm&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
         return
       }
@@ -1664,8 +1704,18 @@ class App{
       if(risk){this.show('pack',{inspectItem:risk});return}
       const campItem=slot<0?null:g.actionBar?.[slot]
       if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
+      if(g.helm&&key==='KeyV'&&e.shiftKey){
+        this.show('journal',{group:'Boats'})
+        return
+      }
       const offer=key==='KeyE'?choiceIntent(g):undefined
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey,offer))
+      if(g.helm&&!['Escape','KeyM','KeyN','KeyK','KeyH','KeyP','Slash','Semicolon','Quote'].includes(key)){
+        if(!this.online?.dedicated)helmKey(g,key,e.shiftKey)
+        if(!g.helm){this.input=input();this.keys.clear();this.wheel.reset()}
+        if(key==='KeyV')this.lookAt=-Infinity
+        return
+      }
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
         if(!g.pilot)this.input=input()
@@ -1705,7 +1755,7 @@ class App{
       }
       if(key==='KeyE'){
         g.interact(e.shiftKey,offer)
-        if(g.pilot){this.input=input();this.lookAt=-Infinity}
+        if(g.pilot||g.helm){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){
         if(e.shiftKey&&g.mode==='explore'&&!g.driving&&!g.flight){
@@ -1772,7 +1822,7 @@ class App{
     addEventListener('keyup',e=>{
       const code=this.keys.release(e.code)
       if(code&&this.playing)this.input.effort.release(this.game,code,this.settings)
-      if(code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
+      if(code==='KeyY'&&this.playing&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'key',e.timeStamp)
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
@@ -1818,7 +1868,7 @@ class App{
         if(e.button===2)this.input.yoke.look=true
         return
       }
-      if(this.game.trainTrip)return
+      if(this.game.trainTrip||this.game.helm)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -1845,7 +1895,7 @@ class App{
       }
       if(e.button===2){
         this.input.yoke.look=false
-        if(this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+        if(this.playing&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'mouse',e.timeStamp)
       }
       reconcileMouse(this,e.buttons)
     })
@@ -1869,31 +1919,38 @@ class App{
   }
   controls(dt){
     const g=this.game,down=k=>this.keys.has(k),i=this.input
-    if(!g.pilot)holdFocus(g,performance.now())
+    if(!g.pilot&&!g.helm)holdFocus(g,performance.now())
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
     i.rise=down('Space')||!g.pilot&&down('KeyE')
     i.sink=down('KeyC')||!g.pilot&&down('KeyQ')
     const car=g.driving&&!g.board&&!g.flight&&!this.benchmark&&g.vehicles[g.driving]
-    const pad=i.pad=this.wheel.read(car&&document.hasFocus()&&car)
+    const pad=i.pad=this.wheel.read((car||g.helm)&&document.hasFocus()&&(car||g.helm))
     if(pad?.used){
       if(pad.pause){this.show('pause');return}
-      if(this.online?.dedicated){
-        if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})
-        if(pad.horn)this.online.command(keyAction('KeyQ'))
-        if(pad.lights)this.online.command(keyAction('KeyF'))
-        if(pad.signal)this.online.command(keyAction(pad.signal===2?'KeyG':pad.signal<0?'Comma':'Period'))
+      if(g.helm){
+        for(const key of [pad.view&&'KeyV',pad.horn&&'KeyQ',pad.lights&&'KeyF'])if(key){
+          if(this.online?.dedicated)this.online.command(keyAction(key))
+          if(!this.online?.dedicated)helmKey(g,key)
+        }
+      }else{
+        if(this.online?.dedicated){
+          if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})
+          if(pad.horn)this.online.command(keyAction('KeyQ'))
+          if(pad.lights)this.online.command(keyAction('KeyF'))
+          if(pad.signal)this.online.command(keyAction(pad.signal===2?'KeyG':pad.signal<0?'Comma':'Period'))
+        }
+        if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
+        if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
+        if(pad.horn)g.signal()
+        if(pad.lights)g.toggleLight()
+        if(pad.signal)indicate(car,pad.signal,g.time)
       }
       this.padUntil=g.time+3.7
-      if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
-      if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
-      if(pad.horn)g.signal()
-      if(pad.lights)g.toggleLight()
-      if(pad.signal)indicate(car,pad.signal,g.time)
     }
     g.padHints=!!(pad&&g.time<this.padUntil&&!this.keys.size)
-    if(g.driving){
+    if(g.driving||g.helm){
       i.jump=down('Space')
       g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
@@ -1964,7 +2021,7 @@ class App{
             g.update(dt/steps,this.input)
             history?.finish(g)
           }
-          if(!g.driving)this.input.jump=false
+          if(!g.driving&&!g.helm)this.input.jump=false
           this.input.tap=this.input.shove=false
         }
         if(g.dead)closeExpedition(g)
@@ -1980,7 +2037,7 @@ class App{
         if(g.shots?.reticle){
           const shot=g.shots.trace.at(-1)
           if(shot&&shot.drawMs==null)shot.drawMs=performance.now()-shot.triggerAt
-          if(!g.glasses&&!g.pilot&&!g.flight&&!g.trainTrip)drawReticle(g)
+          if(!g.glasses&&!g.pilot&&!g.helm&&!g.flight&&!g.trainTrip)drawReticle(g)
           if(shot?.predictedHit&&shot.hitMs==null)shot.hitMs=performance.now()-shot.triggerAt
           g.shots.reticle=false
         }
@@ -2002,7 +2059,7 @@ class App{
           drawHud(g,view,this.settings,this.metrics,this.input.effort.status(g))
         }
         const hud=record?performance.now():0
-        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
+        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.helm||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
         if(record&&this.playing)trace.record(g,view,this.tileStream,simulated-start,drawn-simulated,hud-drawn,
           performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null,graphics)
         if(this.benchmark&&this.playing)this.test(t)

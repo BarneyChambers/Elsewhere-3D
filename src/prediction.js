@@ -2,6 +2,7 @@ import {dist2,turn} from './geo.js'
 import {stride} from './pace.js'
 import {advanceDrive,applyDrive,driveBaseline,motorInput,replayDrive} from './vehicle-replay.js'
 import {PassengerMotion} from './passenger-motion.js'
+import {helmInput,replayHelm} from './boats/replay.js'
 
 // Each held command spans zero or more local substeps. The authoritative
 // acknowledgement includes the time actually integrated under that command.
@@ -13,10 +14,10 @@ export class MovementHistory{
   resets=0
   error=0
   record(g,input,dt,seq){
-    if(g.passenger)return
+    if(g.passenger||g.helmSeat>0)return
     if(this.steps.length>=240)this.steps.shift()
     this.current={seq,dt,jump:!!input.jump,low:g.crouch,seat:g.driving,
-      input:g.driving&&motorInput(input),at:g.time}
+      helm:g.helm?.id,input:g.helm?helmInput(input):g.driving&&motorInput(input),at:g.time}
     this.steps.push(this.current)
     g.motionHistory=this
   }
@@ -34,6 +35,18 @@ export class MovementHistory{
     const steps=this.steps
     while(steps.length&&(steps[0].seq<ack||steps[0].at<g.time-1))steps.shift()
     this.drive=null
+    if(g.helm){
+      this.base=this.rider=null
+      const from=g.p
+      this.authority=g.helm.p.slice()
+      replayHelm(g,f,steps,ack,seconds,reset)
+      this.target=g.p.slice()
+      this.error=Math.sqrt(dist2(from,this.target))
+      if(!reset&&this.error>.04)this.corrections++
+      if(!reset&&this.error>.16)this.visible++
+      if(reset||this.error>6)this.resets++
+      return
+    }
     this.base=driveBaseline(g,f,reset?null:this.base)
     if(g.passenger&&this.base){
       this.rider??=new PassengerMotion()
@@ -46,7 +59,7 @@ export class MovementHistory{
     let speed=f.speed,y=f.y
     if(reset||f.dead||g.passenger||g.flight||g.pilot)steps.length=0
     for(const step of steps){
-      if(step.seat!==g.driving)continue
+      if(step.helm||step.seat!==g.driving)continue
       const dt=step.dt-(step.seq===ack?Math.min(skip,step.dt):0)
       skip=Math.max(0,skip-step.dt)
       if(dt<=1e-6)continue

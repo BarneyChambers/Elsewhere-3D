@@ -54,7 +54,7 @@ export function captureCover(g,batch){
   const {space}=g,shapes=[],wrecks=[]
   for(let i=0;i<space.dynamic.length;i+=4){
     const s=space.dynamic[i]
-    shapes.push(box(s,space.dynamic[i+2],!!s.coach||space.decks.has(s.entity)))
+    shapes.push(box(s,space.dynamic[i+2],!!s.coach||space.decks.has(s.entity)||space.hulls?.has(s.entity)))
   }
   for(const d of space.sectors.values())if(d.wrecks.length)wrecks.push(parked(d))
   return {shapes,wrecks,openings:openings(g,batch)}

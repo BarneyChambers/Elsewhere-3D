@@ -60,6 +60,9 @@ import {showerLabel,useShower} from './garment-care.js'
 import {showerReach,showerRunning} from './shower.js'
 import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt,unitName} from './room-power.js'
 import {airframes} from './airframes.js'
+import {boardBoat,exitBoat,helmStep,driftBoats,resumeHelm,secureBoat} from './boats/gameplay.js'
+import {integrateBoats,parkedBoats,boatOffer,unloadBoats,releaseHelm} from './boats/berths.js'
+import {restoreBoats,boatSnapshot} from './boats/records.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {immersion} from './swim.js'
@@ -177,6 +180,7 @@ export class Game extends Survival{
     this.actionBar=restoreBar(this,saved?.actionBar)
     this.gunOptics=cleanOptics(saved?.gunOptics)
     restoreAircraft(this,saved)
+    restoreBoats(this,saved)
     this.sightings=restoreSightings(saved?.sightings)
     this.livestock=careHistory(this,saved?.livestock)
     this.deck=restoreDeck(saved?.deck)
@@ -227,6 +231,7 @@ export class Game extends Survival{
     }
     integrateCycles(this,d)
     integrateAircraft(this,d)
+    integrateBoats(this,d)
     integrateCaravans(this,d)
     for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
       settleCaravan(this.space,t,this.vehicles[t.puller])
@@ -248,6 +253,7 @@ export class Game extends Survival{
     this.traffic.detach(key)
     this.space.remove(key)
     unloadAircraft(this,key)
+    unloadBoats(this,key)
     for(const tap of this.leaks)if(tap.owner===key)this.leaks.delete(tap)
     for(const s of this.tipping)if(s.owner===key)this.tipping.delete(s)
     for(const prop of this.tossing)if(prop.fall.owner===key)this.tossing.delete(prop)
@@ -264,6 +270,7 @@ export class Game extends Survival{
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
     parkedPlanes(this,list)
+    parkedBoats(this,list)
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
   readyAtSpawn(resuming=false,travelling=false,initial=!resuming&&!travelling){
@@ -284,7 +291,7 @@ export class Game extends Survival{
       this.y=a.height(this.p,car.y)
     }
     let perch
-    if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.support){
+    if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.helm&&!this.support){
       // Reconstruct from regenerated props, even on legacy saves inside a
       // planter. Never carry a stale world height into an empty tile.
       const room=a.room(p,this.y),ground=a.ground(p,this.y)
@@ -364,6 +371,8 @@ export class Game extends Survival{
     if(this.flight){
       this.y=this.flight.y-eye;this.room=this.prompt=null
       this.flight.pending=false;this.flight.loaded=false;this.landingWait=0
+    }else if(this.helm){
+      resumeHelm(this)
     }else if(this.pilot){
       this.y=this.pilot.y;this.room=this.prompt=null
     }else{this.checkMission();this.updateContext()}
@@ -385,13 +394,14 @@ export class Game extends Survival{
     if(Object.keys(this.gunOptics).length)state.gunOptics={...this.gunOptics}
     state.actionBar=this.actionBar.slice()
     aircraftSnapshot(this,state)
+    boatSnapshot(this,state)
     if(this.kitRevision)state.kitRevision=this.kitRevision
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
     if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
     const home=this.space.room(this.p)
-    if(!this.flight&&!this.pilot&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
-    if(!this.flight&&!this.pilot){
+    if(!this.flight&&!this.pilot&&!this.helm&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
+    if(!this.flight&&!this.pilot&&!this.helm){
       const floor=this.space.publicFloor(this.p,this.y)
       if(floor)state.floor={id:floor.id,y:floor.y}
     }
@@ -422,6 +432,8 @@ export class Game extends Survival{
     // Settle every fall before discarding the source space and its floors.
     this.horde.prune(true)
     if(!shared)parkBeforeTravel(this)
+    releaseHelm(this)
+    if(!shared)unloadBoats(this)
     this.roadClock=null
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
@@ -534,7 +546,7 @@ export class Game extends Survival{
       return
     }
     if(this.passenger){this.room=this.prompt=null;this.vaultHint=false;return}
-    if(this.pilot){this.room=this.prompt=null;return}
+    if(this.pilot||this.helm){this.room=this.prompt=null;return}
     const a=this.space,p=this.p
     this.room=a.room(p,this.y)
     if(this.room?.company!=null)stampShop(this,this.room)
@@ -580,6 +592,10 @@ export class Game extends Survival{
     }
     for(const f of this.room?.pockets||[])if(dist2(p,f.p)<doorScan*doorScan)
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
+    for(const b of this.boats.values()){
+      const offer=boatOffer(this,b,view)
+      if(offer)choices.push(offer)
+    }
     for(const item of this.planes.values()){
       const d=airframes[item.type],rank=aircraftTarget(this,view,item,d)
       if(rank)choices.push({item,action:'pilot',label:'Pilot  ·  '+d.name,...rank})
@@ -647,6 +663,7 @@ export class Game extends Survival{
   // displayed prompt can still resolve the current context on demand.
   interact(kickstand=false,expected=this.pinnedChoice?choiceIntent(this):null){
     if(this.board?.pickup){cancelLift(this,true);this.updateContext();return}
+    if(this.helm){exitBoat(this);return}
     if(this.pilot){exitAircraft(this);return}
     if(this.vault||this.descent||this.interaction)return
     if(this.support){this.message('Walk off the edge to climb down',1.8);return}
@@ -662,6 +679,7 @@ export class Game extends Survival{
     }
     this.prompt=f;this.pinnedChoice=null
     const obj=f.item
+    if(f.action==='helm'){boardBoat(this,obj);return}
     if(f.action==='pilot'){boardAircraft(this,obj);return}
     if(f.action==='window')patchWindow(this,obj)
     if(f.action==='feed'){
@@ -750,7 +768,7 @@ export class Game extends Survival{
   }
   get carRestWarning(){
     const v=this.vehicles[this.driving]
-    if(!v||this.flight||this.pilot||this.board)return 'Get settled in the driver’s seat first'
+    if(!v||this.flight||this.pilot||this.helm||this.board)return 'Get settled in the driver’s seat first'
     if(isBike(v))return 'Dismount and find a place to rest'
     if(v.tumble)return 'Right the car before sleeping'
     const trailer=linked(this,v)
@@ -1056,6 +1074,7 @@ export class Game extends Survival{
   die(){
     if(this.dead)return
     cancelLift(this)
+    secureBoat(this)
     this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
     cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
   }
@@ -1099,7 +1118,8 @@ export class Game extends Survival{
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)
-    if(!this.pilot){
+    driftBoats(this,dt)
+    if(!this.pilot&&!this.helm){
       updateField(this,dt,input)
       this.melee.update(this,input,dt)
     }
@@ -1109,6 +1129,7 @@ export class Game extends Survival{
     }
     else{
       if(this.pilot)aircraftStep(this,input,dt)
+      else if(this.helm)helmStep(this,input,dt)
       else if(!this.board?.pickup)this.walk(input,dt)
       if(this.dead)return
       if(this.rolling.size&&!this.serverReplica){
@@ -1124,7 +1145,7 @@ export class Game extends Survival{
       this.updateGuidance()
       return
     }
-    if(this.partner&&!this.pilot?.crew)updatePartner(this,dt)
+    if(this.partner&&!this.pilot?.crew&&!this.helm?.crew)updatePartner(this,dt)
     this.horde.update(dt)
     if(this.driving||this.roadClock)trackDrive(this,this.vehicles[this.driving],dt)
     this.wildlife.update(this,dt)

@@ -1,0 +1,58 @@
+/* The Boat Yard shares the bound journal and its playback controls. */
+#panel .boatSheet{width:min(1160px,95vw)}
+.boatBook{display:grid;grid-template-columns:minmax(230px,1fr) minmax(320px,2fr) minmax(222px,1fr);gap:clamp(14px,1.7vw,24px);align-items:start}
+.boatBook>*{min-width:0}
+.boatBook .button{gap:6px;min-height:37px;padding:7px 9px;letter-spacing:.04em;font-size:15px}
+.boatFilter,.boatCode,.boatHeading,.boatFinish,.boatStops{display:flex;align-items:center;gap:7px}
+.boatFilter input,.boatFilter select,.boatCode input{background:#102530;border:1px solid #e7cba369;color:var(--paper);border-radius:2px;padding:8px;font:500 16px/1.1 Barlow,Arial,sans-serif;min-width:0}
+.boatFilter input,.boatCode input{flex:1;width:0}
+.boatFilter select{max-width:49%}
+.boatFilter input::placeholder{color:#c6cfc8}
+.boatHits{font:var(--mono);text-transform:uppercase;letter-spacing:.095em;color:#bfcac2;margin:12px 0 7px}
+.boatModels{max-height:clamp(226px,42vh,420px);overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+.boatRow{width:100%;display:block;font-weight:600;font-size:17px;text-align:left;color:var(--paper);padding:8px 11px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
+.boatRow span,.boatRow small{display:block}
+.boatRow small{font:var(--mono);letter-spacing:.01em;margin-left:17px;color:#c6cfc8}
+.boatRow:hover{background:#ffffff0d}
+.boatRow[aria-pressed=true]{border-left-color:var(--warm);background:#f1ce9317}
+.boatBook .tier{width:8px;height:8px;display:inline-block;margin-right:9px;background:#dae1d9;transform:rotate(45deg) translateY(-2px)}
+.boatBook .uncommon{background:#7edba7}
+.boatBook .rare{background:#80caff}
+.boatBook .epic{background:#d3a0ff}
+.boatBook .legendary{background:#ffc467;box-shadow:0 0 0 2px #141512,0 0 0 3px #ffc467aa}
+.boatHeading{justify-content:space-between;padding-bottom:10px;flex-wrap:wrap}
+.boatHeading h3{margin:0;font-size:clamp(20px,2vw,26px);text-transform:uppercase}
+.boatHeading strong,.boatDock small{font:var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.boatDock{position:relative;background:linear-gradient(180deg,#a8ccce,#e3dcca 75%,#b6c9bd);border:1px solid #ded3bf44;border-radius:2px}
+.boatDock:before{content:"";position:absolute;bottom:7%;left:13%;width:74%;height:13%;background:radial-gradient(ellipse,#193b4455,transparent 70%)}
+.boatDock small{pointer-events:none;position:absolute;bottom:6px;right:8px;color:#193435}
+#boatPreview{display:block;width:100%;height:clamp(210px,32vh,331px);cursor:grab;touch-action:none;transform:scaleY(-1)}
+#boatPreview:active{cursor:grabbing}
+.boatFinish,.boatCode{margin-top:9px;flex-wrap:wrap}
+.boatFinish a{margin-left:auto;color:var(--paper);font-size:16px;text-underline-offset:4px;text-decoration-color:var(--warm)}
+.boatCode input{font:500 13px/1.3 Mono,monospace;min-width:min(170px,100%)}
+.boatFeedback{font-size:16px;color:#ffc287;line-height:1.2;margin-top:5px}
+.boatRun dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 5px;padding-bottom:14px;border-bottom:1px solid var(--line);margin:0 0 12px}
+.boatRun dt,.boatStops strong{font:var(--mono);color:#bfcac2;text-transform:uppercase;letter-spacing:.05em}
+.boatRun dd{font-size:16px;margin:2px 0 0;overflow-wrap:anywhere;font-weight:600}
+.boatRun>.button{width:100%}
+.boatRun p.note{font-size:15px;line-height:1.24;margin:9px 0 13px}
+.boatStops{grid-column:1/-1;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.boatStops strong{margin-right:8px}
+.boatStops .button{font-size:14px;min-height:32px}
+@media(max-width:950px){
+ .boatBook{grid-template-columns:minmax(218px,1fr) minmax(0,1.75fr)}
+ .boatRun{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px 16px}
+ .boatRun dl{grid-row:span 2;min-width:0}
+ .boatRun p.note:first-of-type{grid-row:span 2;margin:0}
+ .boatRun p.note{margin:0}
+}
+@media(max-width:690px){
+ .boatBook,.boatRun{grid-template-columns:minmax(0,1fr)}
+ .boatRun dl,.boatRun p.note:first-of-type{grid-row:auto}
+ .boatRun p.note{margin:0 0 6px}
+ .boatModels{max-height:148px}
+ .boatFinish a{margin-left:0}
+ #boatPreview{height:clamp(173px,58vw,270px)}
+ .boatCode input{flex-basis:100%}
+}

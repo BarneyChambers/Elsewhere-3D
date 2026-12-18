@@ -5,6 +5,7 @@ import {isBike} from './cycles/catalogue.js'
 import {factoryOrder} from './coach/catalogue.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
+import {validPeerHelm} from './peer-wire.js'
 
 const round=n=>Math.round(n*1000)/1000
 const history=new WeakMap()
@@ -30,10 +31,14 @@ export function trackPeer(g){
   if(h.air&&!g.air)push('landing')
   if(g.damage>(h.damage||0))push('hurt')
   if(g.dead&&!h.dead)push('bodyFall')
+  if(g.helm&&!(g.helmSeat>0)&&g.nextBoatHorn>g.time&&g.nextBoatHorn!==h.horn)
+    push(g.helm.plan.length>9?'airhorn':'horn')
+  h.horn=g.nextBoatHorn
   const gun=g.equip?.gun||g.equip?.blade,car=g.driving||g.passenger
   const door=g.board&&!g.board.bike?g.board:g.rideBoard
   if(h.initialised){
     if(gun!==h.gun)push('equip',gun)
+    if(g.helm!==h.helm)push(g.helm||g.swimming?'splash':'carClose')
     if(door&&door!==h.door)push('carOpen')
     else if(!door&&h.door)push('carClose')
     else if(!door&&car!==h.car)push(car?'carOpen':'carClose')
@@ -47,6 +52,7 @@ export function trackPeer(g){
     h.blast=blasts.at(-1)
   }
   h.gun=gun;h.car=car;h.door=door;h.initialised=true;h.gesture=gesture;h.cut=cut;h.toss=g.effects?.toss
+  h.helm=g.helm
   h.air=g.air;h.damage=g.damage;h.dead=g.dead;h.fx=fx;h.reload=g.reload
   while(h.events.length>24||h.events.length&&time-h.events[0][1]>500)h.events.shift()
   return h.events
@@ -74,7 +80,7 @@ function movement(g,paused,v){
 // One optional visual sample rides the existing motion packet. Never
 // transfer inventory, ammunition, targets or gameplay events to this peer.
 function held(g){
-  if(g.dead||g.driving||g.passenger||g.board||g.rideBoard||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
+  if(g.dead||g.driving||g.passenger||g.helm||g.board||g.rideBoard||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
   const toss=g.effects?.toss,cut=g.melee?.active
   if(cut?.kind==='shove')return
   const id=toss?toss.id||'grenade':g.equip?.gun||g.equip?.blade
@@ -100,6 +106,7 @@ export function pose(g,paused,dedicated=false){
   const kit=held(g),appearance=peerAppearance(g)
   return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
     ...dedicated?{...movement(g,paused,v),...peerAction(g),appearance:appearance||null}:appearance&&{appearance},
+    ...dedicated&&g.helm&&!g.dead&&{helm:g.helm.id,helmSeat:g.helmSeat||0},
     speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
     immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
     car:v?{id:v.id,...board?{board:visualBoard(board),p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
@@ -131,7 +138,7 @@ export class PeerMotion{
   add(data,now){
     const last=this.frames.at(-1)
     if(last&&data.seq<=last.data.seq){this.skipped++;return}
-    if(Object.hasOwn(data,'wardrobe'))return
+    if(Object.hasOwn(data,'wardrobe')||!validPeerHelm(data))return
     const timed=Number.isFinite(data.stamp)
     if(timed&&!Object.hasOwn(data,'appearance'))data={...data,appearance:last?.data.appearance}
     if(data.appearance){
@@ -142,7 +149,8 @@ export class PeerMotion{
     }
     this.received++
     const reset=!last||now-last.receipt>450||dist2(last.data.p,data.p)>35**2||
-      last.data.car?.id!==data.car?.id||last.data.passenger!==data.passenger||Math.abs(last.data.y-data.y)>15
+      last.data.car?.id!==data.car?.id||last.data.passenger!==data.passenger||
+      last.data.helm!==data.helm||last.data.helmSeat!==data.helmSeat||Math.abs(last.data.y-data.y)>15
     if(reset){
       this.frames.length=this.pending.length=0
       this.playhead=-Infinity
@@ -212,7 +220,7 @@ export class PeerMotion{
     }else if(l.rideBoard||l.vault||l.seat){
       this.extrapolated=Math.min(90,age)
       sampleAction(s,l,null,0,this.extrapolated*.001)
-    }else if(l.velocity&&!l.passenger&&!l.dead){
+    }else if(l.velocity&&!l.passenger&&!l.helm&&!l.dead){
       this.extrapolated=Math.min(90,age)
       const seconds=this.extrapolated*.001
       s.p=[l.p[0]+l.velocity[0]*seconds,l.p[1]+l.velocity[1]*seconds]

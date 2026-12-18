@@ -93,7 +93,7 @@ function samples(){
     net.active++
     const g=c.g
     if(g.driving)grid.cabins.set(g.driving,driveState(g,inputs.get(c.role)?.input||{}))
-    for(const id of [g.driving,g.board?.pickup&&g.board.id,g.pilot?.id])if(id)grid.drivers.set(id,c.role)
+    for(const id of [g.driving,g.board?.pickup&&g.board.id,g.pilot?.id,!g.helmSeat&&g.helm?.id])if(id)grid.drivers.set(id,c.role)
     for(const z of g.enemies)if(z.hp>0)zombies.add(z.id)
     const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,
       role:c.role,epoch:c.epoch,name:c.profile.name,outfit:c.profile.outfit}
@@ -196,7 +196,8 @@ function simulate(){
     net.stepMs=+(performance.now()-start).toFixed(2)
     for(const [role,{input}] of inputs){
       input.tap=input.shove=false
-      if(!clients.get(role)?.g?.driving)input.jump=false
+      const g=clients.get(role)?.g
+      if(!g?.driving&&!g?.helm)input.jump=false
     }
   }
   if(render){
@@ -268,7 +269,7 @@ async function lifecycle(m){
       send({op:'idle'})
     }
   }else if(c?.g&&epoch===c.epoch&&m.op==='regroup'){
-    if(!c.active||!m.trip&&!m.point&&![...clients.values()].some(v=>v!==c&&v.active)||c.g.dead||c.g.driving||c.g.pilot){
+    if(!c.active||!m.trip&&!m.point&&![...clients.values()].some(v=>v!==c&&v.active)||c.g.dead||c.g.driving||c.g.pilot||c.g.helm){
       emit(c,{type:'destination',point:null})
       return
     }
@@ -314,7 +315,7 @@ parentPort.on('message',m=>{
       if(!data||m.seq<=c.seq)return
       const prev=inputs.get(c.role)?.input
       if(prev){
-        for(const key of ['tap','shove','jump'])if(prev[key]&&!(key==='jump'&&c.g.driving))data.input[key]=true
+        for(const key of ['tap','shove','jump'])if(prev[key]&&!(key==='jump'&&(c.g.driving||c.g.helm)))data.input[key]=true
       }
       c.seq=m.seq
       c.received=performance.now()

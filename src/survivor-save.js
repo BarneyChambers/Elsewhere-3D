@@ -18,6 +18,7 @@ import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
+import {validFleet} from './boats/records.js'
 import {airframes,liveries} from './airframes.js'
 import {validDNA} from './dna-format.mjs'
 import {outfits} from './survivor.js'
@@ -178,6 +179,7 @@ function checkTransport(s){
   for(const [key,v] of entries(s.wreckage||{},'wreckage'))check(pose(v)&&v.id===key,'wreck position')
   if(s.roadLife!==undefined)check(validRoadLife(s),'street traffic')
   if(s.driving!=null)check(id(s.driving)&&Object.hasOwn(vehicles,s.driving),'driven vehicle')
+  check(validFleet(s),'boats and helm')
   const planes=new Set()
   for(const v of list(s.planes??[],'aircraft')){
     check(record(v)&&id(v.id)&&!planes.has(v.id)&&typeof v.type==='string'&&Object.hasOwn(airframes,v.type)&&

@@ -186,7 +186,7 @@ function gather(chart,canvas,g,px,x,z){
 // A stair, platform and street can share a plan position. Match the actual
 // support polygon to the owner of the station, even across a sector seam.
 export function metroLocation(g){
-  if(g.flight||g.pilot||g.trainTrip)return null
+  if(g.flight||g.pilot||g.helm||g.trainTrip)return null
   const floor=g.space.metro?.(g.p,g.y)
   if(!floor)return null
   const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
@@ -424,7 +424,7 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
     chart.mapKey=shortcut
     canvas.setAttribute?.('aria-label','Minimap, north up.'+(shortcut?' Press '+shortcut+' for the local map.':''))
   }
-  const {c}=chart,wide=!!(g.driving||g.passenger||g.trainTrip||g.pilot||g.flight)
+  const {c}=chart,wide=!!(g.driving||g.passenger||g.trainTrip||g.pilot||g.helm||g.flight)
   const px=metro?metroPx:side/(wide?2*SIZE:SIZE)
   const x=Math.round(g.p[0]*px),z=Math.round(g.p[1]*px)
   const changed=metro?gatherPlan(chart,canvas,g,metro,x,z):gather(chart,canvas,g,px,x,z)

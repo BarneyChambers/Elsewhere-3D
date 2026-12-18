@@ -45,7 +45,7 @@ function blockers(g){
     const curb=!!t.puller&&t.puller!==g.driving&&!t.rolling
     list.push({p:t.p,u:t.u,y:t.y,curb,length:camper.x*2,width:camper.z*2})
   }
-  if(!g.driving&&!g.pilot)list.push({walk:true,p:g.p,y:g.y})
+  if(!g.driving&&!g.pilot&&!g.helm)list.push({walk:true,p:g.p,y:g.y})
   const a=g.partner
   if(a&&!a.ride&&a.p)list.push({walk:true,p:a.p,y:a.y})
   return list

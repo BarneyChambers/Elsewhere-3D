@@ -148,7 +148,7 @@ pnpm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173/) once the build finishes. If you already have a checkout, run `git submodule update --init --recursive` before installing.
 
-For **offline solo play**, keep `dist/Start here.html` beside `dist/Elsewhere 3D.html`. Open **Start here.html** for [first launch and recovery](docs/Play.md#offline-first-launch), a drag-controls launch button and limitations dated for this version. The game itself contains the atlas and Postcard images. To build without starting a server, run `pnpm build`. It also creates `dist/Motor Pool.html` and `dist/Wardrobe.html`.
+For **offline solo play**, keep `dist/Start here.html` beside `dist/Elsewhere 3D.html`. Open **Start here.html** for [first launch and recovery](docs/Play.md#offline-first-launch), a drag-controls launch button and limitations dated for this version. The game itself contains the atlas and Postcard images. To build without starting a server, run `pnpm build`. It also creates `dist/Motor Pool.html`, `dist/Boat Yard.html` and `dist/Wardrobe.html`. The [Boat Yard](docs/Boats.md) previews all 53 boat designs and exports codes for Explore.
 
 ## Your first game
 

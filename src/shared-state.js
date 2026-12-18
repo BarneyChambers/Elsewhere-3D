@@ -7,6 +7,8 @@ import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
 import {resetCar,parkLoose} from './car-impact.js'
 import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
+import {BoatParty,shorePoint,shoreCompanion} from './boats/crew.js'
+import {moor,restoreBoats} from './boats/records.js'
 import {exitPoint} from './boarding.js'
 import {passengerBoard} from './passenger.js'
 import {coachPlan} from './coach/plan.js'
@@ -25,7 +27,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 const refs=['cache','storedExpiry','killed','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
-  'shelter','livestock']
+  'shelter','livestock','boats']
 const allowed=new Set([...worldKeys,'version','seed','nonce','mode'])
 const legacy=new WeakMap()
 const loaded=new WeakSet()
@@ -124,6 +126,11 @@ function normalize(s){
     if(plane){parkPlane(plane);s.p=plane.p.slice()}
   }
   delete s.pilot
+  if(s.helm){
+    const boat=s.boats?.find(b=>b.id===s.helm)
+    if(boat)moor(boat)
+    delete s.helm
+  }
   s.driving=null
   if(s.partner)s.partner.ride=s.partner.approach=s.partner.board=null
   s.enemies=s.enemies.filter(z=>z.hp<=0||!Object.hasOwn(s.killed,z.id))
@@ -197,6 +204,17 @@ function migrate(world,old){
   for(const key of old.open)world.open.add(key)
   for(const key of old.closed||[])world.open.delete(key)
   for(const plane of old.planes||[])if(!world.planes.has(plane.id))world.planes.set(plane.id,plane)
+  if(old.boats?.length){
+    if(world.boats instanceof Map){
+      const restored={}
+      restoreBoats(restored,old)
+      for(const [id,b] of restored.boats)if(!world.boats.get(id)?.modified)world.boats.set(id,b)
+    }else{
+      world.boats??=[]
+      const ids=new Set(world.boats.map(b=>b.id))
+      for(const b of old.boats)if(!ids.has(b.id))world.boats.push(b)
+    }
+  }
 }
 
 // Version 1 is read-only in dedicated mode. The first committed tick upgrades
@@ -236,6 +254,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
+  check(!Object.hasOwn(personal,'helm')&&!Object.hasOwn(personal,'boats')&&!Object.hasOwn(personal,'helmSeat'))
   check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -289,6 +308,7 @@ export function applyState(g,shared){
   g.space.blocked.clear();g.space.patches.clear()
   g.indexBarricades()
   restoreAircraft(g,s)
+  restoreBoats(g,s)
   reserveStreets(g)
 }
 
@@ -315,12 +335,14 @@ export class SharedState{
     this.settings=identity(settings)
     this.initial=shared
     this.games=new Map()
+    this.boatParty=new BoatParty(this.games)
     this.indexes=new Map()
     this.pending=new Set()
   }
   driverOf(id){
     if(!id)return null
-    for(const [role,g] of this.games)if(g.driving===id||g.board?.pickup&&g.board.id===id||g.pilot?.id===id)return role
+    for(const [role,g] of this.games)if(g.driving===id||g.board?.pickup&&g.board.id===id||
+      g.pilot?.id===id||g.helm?.id===id&&!(g.helmSeat>0))return role
     return null
   }
   bind(role,g){
@@ -336,7 +358,7 @@ export class SharedState{
       }
       this.initial=null
       this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
-        patches:g.space.patches,planes:g.planes,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
+        patches:g.space.patches,planes:g.planes,boats:g.boats,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
         glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,
         shelter:g.mode==='survival'?g.shelter||[]:undefined}
       for(const key of refs)this.body[key]=g[key]||{}
@@ -363,6 +385,9 @@ export class SharedState{
     reserveStreets(g)
     Object.assign(g.space,{open:b.open,blocked:b.blocked,patches:b.patches})
     g.doorTimers=b.doorTimers;g.breaks=b.breaks;g.planes=b.planes;g.glassChanges=b.glassChanges
+    if(g.boats!==b.boats)for(const [id,boat] of g.boats)if(!boat.modified&&!b.boats.has(id))b.boats.set(id,boat)
+    g.boats=b.boats
+    this.boatParty.bind(g)
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
@@ -406,7 +431,7 @@ export class SharedState{
         disembark(g)
         return true
       }
-      if(g.dead||g.driving||g.flight||g.pilot||g.board||g.air||g.interaction||g.descent||g.trainTrip)return false
+      if(g.dead||g.driving||g.flight||g.pilot||g.helm||g.board||g.air||g.interaction||g.descent||g.trainTrip)return false
       for(const peer of this.games.values()){
         if(peer===g||peer.dead||!peer.driving||requested!==undefined&&peer.driving!==requested)continue
         const v=b.vehicles[peer.driving]
@@ -449,6 +474,7 @@ export class SharedState{
     }
     const integrate=g.integrate.bind(g)
     g.integrate=(d,rebuild)=>{
+      if(!g.space.boatContacts)this.boatParty.bind(g)
       // Native terrain arrival settles parked vehicles against the ground.
       // A passenger's new ring must not reset the other driver's suspension.
       const moving=[]
@@ -465,7 +491,8 @@ export class SharedState{
       // Eviction is local to a streaming ring. Keep the room objects alive
       // while another survivor's collision index still references them.
       g.vehicles={...b.vehicles};g.caravans={...b.caravans};g.planes=new Map(b.planes)
-      try{unload(key,false)}finally{g.vehicles=b.vehicles;g.caravans=b.caravans;g.planes=b.planes}
+      g.boats=new Map(b.boats)
+      try{unload(key,false)}finally{g.vehicles=b.vehicles;g.caravans=b.caravans;g.planes=b.planes;g.boats=b.boats}
       if(rebuild)g.reindex()
     }
     if(this.games.size>1){
@@ -526,9 +553,11 @@ export class SharedState{
       if(index.has(object.id)!==!!g.space.get(object.p)){this.indexes.get(g)();break}
       if(index.has(object.id))g.space.reposition(object)
     }
+    this.boatParty.sync(this.indexes)
   }
   release(g){
     cancelLift(g)
+    if(g.helm)this.boatParty.release(g)
     g.rideBoard=null
     if(g.passenger)disembark(g,true)
     if(g.driving&&g.vehicles[g.driving]){
@@ -562,6 +591,8 @@ export class SharedState{
     }
     for(const [id,v] of g.planes)if(!v.modified&&![...this.games.values()].some(other=>other.space.get(v.p)))
       g.planes.delete(id)
+    for(const [id,v] of g.boats)if(!v.modified&&![...this.games.values()].some(other=>other.space.get(v.p)))
+      g.boats.delete(id)
     this.reindex()
   }
   worldSnapshot(g,raw){
@@ -572,6 +603,7 @@ export class SharedState{
     shared.brokenPanes=g.brokenPanes
     shared.salvaged=g.salvaged||{}
     const copy=structuredClone(shared)
+    for(const boat of copy.boats||[])moor(boat)
     for(const v of [...Object.values(copy.vehicles),...Object.values(copy.wreckage)])if(v.rolling)
       parkLoose({rolling:new Map(),navVersion:0},v)
     for(const actor of this.games.values()){
@@ -631,7 +663,7 @@ export class SharedState{
     let personal=null
     if(!g.dead&&g.health>0){
       personal={...raw,worldFormat:2}
-      for(const key of [...worldKeys,'slot','prints','pilot','driving'])delete personal[key]
+      for(const key of [...worldKeys,'slot','prints','pilot','driving','helm'])delete personal[key]
       for(const key of ['cache','storedExpiry'])personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
       if(g.trainTrip)personal=structuredClone(personal)
       else{
@@ -643,6 +675,11 @@ export class SharedState{
       if(g.driving)personal.p=releasePosition(g,g.vehicles[g.driving])
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)
       if(g.pilot)personal.p=copy.planes.find(p=>p.id===g.pilot.id).p.slice()
+      if(g.helm){
+        const exit=shorePoint(g)
+        personal.p=exit.p.slice()
+        if(!g.helmSeat&&g.helm.crew&&personal.partner)shoreCompanion(g,exit,personal.partner)
+      }
     }
     return {personal,shared:copy}
   }

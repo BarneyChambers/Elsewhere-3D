@@ -124,7 +124,7 @@ export class FieldProps{
     const id=g.equip.gun,mode=guns[id]
     const toss=g.effects?.toss
     const extra=toss&&!toss.released?toss.id||'grenade':actor.blade?g.equip.blade:null
-    const prop=actor.root.visible&&(extra?this.get(extra):visibleProp(g)&&pose.show&&this.get(id,g.gunOptics?.[id]))
+    const prop=actor.root.visible&&!g.helm&&(extra?this.get(extra):visibleProp(g)&&pose.show&&this.get(id,g.gunOptics?.[id]))
     if(this.last&&this.last!==prop)this.last.visible=false
     this.last=prop
     this.flash.visible=this.smoke.visible=this.dust.visible=false

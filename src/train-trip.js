@@ -10,7 +10,7 @@ import {waterbusSchedule,waterbusPose} from './waterbus.js'
 export function startTrainTrip(g,station,ticket){
   if(departureProblem(g))return false
   const boat=ticket?.kind==='Waterbus'
-  if(g.trainTrip||g.mode!=='explore'||!boat&&!ticket?.ride&&ticket?.kind!=='Monorail'||g.driving||g.flight||g.pilot)return false
+  if(g.trainTrip||g.mode!=='explore'||!boat&&!ticket?.ride&&ticket?.kind!=='Monorail'||g.driving||g.flight||g.pilot||g.helm)return false
   let route
   for(const d of g.space.sectors.values()){
     route=d.lines?.find(f=>f.id===ticket.line)

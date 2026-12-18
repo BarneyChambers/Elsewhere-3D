@@ -12,6 +12,7 @@ import {visibleWear} from './facade-age.js'
 import {inWell,stairCamera} from './stairs.js'
 import {riverCamera} from './river-bridges.js'
 import {riverDatum} from './riverbed.js'
+import {mirrorCamera,reusableMirror} from './water-mirror.js'
 import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
@@ -44,6 +45,7 @@ import {Cockpit,atWheel,driverEye} from './cockpit.js'
 import {lampPower} from './vehicle-electrics.js'
 import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
+import {BoatView,helmCamera} from './boats/view.js'
 import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera} from './vehicle-surface.js'
 import {hasSidecar,isBike} from './cycles/catalogue.js'
@@ -68,6 +70,11 @@ import {Splinters,syncGlass} from './glazing.js'
 import {Plumes,blastKick} from './plumes.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
+import {Spray} from './spray.js'
+import {Wake,wakeUniforms} from './wake.js'
+import {joinWater,vertexColumns,waterTag,wetVertex} from './water-columns.js'
+import {Underwater} from './underwater.js'
+import {waveCount,writeWavePhases} from './waves.js'
 import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
 
 const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
@@ -97,7 +104,7 @@ export function placeSun(light,anchor,origin,sun,resolution){
 // and vehicle cameras independent of the walking camera preference.
 export function walkView(g){
   return !!(g.walkView&&g.mode==='explore'&&!g.benchmark&&!g.photo&&!g.glasses&&!g.flight&&
-    !g.dead&&!g.talking&&!g.driving&&!g.passenger&&!g.board&&!g.pilot&&!g.focus&&
+    !g.dead&&!g.talking&&!g.driving&&!g.passenger&&!g.board&&!g.pilot&&!g.helm&&!g.focus&&
     !g.equip.gun&&!g.equip.blade)
 }
 
@@ -226,7 +233,9 @@ const riverBearing=Uint16Array.from({length:256},(_,i)=>{
   const angle=i*Math.PI/128
   return Math.round(127.5+127.5*Math.cos(angle))*256+Math.round(127.5+127.5*Math.sin(angle))
 })
-export function ground({heights:a,cover:c,seafloor,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings,cutouts}){
+export function ground(d){
+  const {heights:a,cover:c,seafloor,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings,cutouts}=d
+  const columns=vertexColumns(d)
   grid??=template()
   const indices=portalIndices(grid.indices,openings)
   const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin,indices)
@@ -239,9 +248,13 @@ export function ground({heights:a,cover:c,seafloor,riverDepth:depth,riverFlow,ri
     data[off+3]=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
     data[off+5]=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
     if(c)data[off+9]=(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0)
-    // Keep the opaque surface at sea level. Log depth retains centimetre
+    // Encode the mean waterline. Log depth retains centimetre
     // precision near the bank and covers the abyss without another draw.
     if(seafloor?.[k]<0)data[off+8]=T.grass+Math.min(.99,Math.log2(1-seafloor[k])/16)
+    if(columns){
+      const column=wetVertex(columns,k)
+      if(column)data[off+8]=waterTag(column)
+    }
     // In the terrain-only vertex shader a fractional material tag carries
     // signed height above the river. Flag the underside of a bridge so the
     // road stripe does not appear again on the slope below.
@@ -275,7 +288,9 @@ export function ground({heights:a,cover:c,seafloor,riverDepth:depth,riverFlow,ri
     const x=data[k],y=data[k+1]-cy,z=data[k+2]
     radius2=Math.max(radius2,x*x+y*y+z*z)
   }
-  const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
+  // Include the largest possible crest when the sector grazes a frustum.
+  const reach=seafloor||columns?1.76:depth?.36:0
+  const sphere=[0,cy,0,Math.sqrt(radius2)+reach,HALF,(hi-lo)*.5+reach,HALF]
   return sectorGeometry(openStreet({data,indices:river?.indices||indices,sphere},origin,cutouts))
 }
 function disposeRoom({mesh}){
@@ -445,10 +460,16 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.fleet=new Fleet()
+    this.underwater=new Underwater()
+    this.wake=new Wake()
+    this.bowSpray=new Spray()
     this.stairShade=new StairShade()
     this.uniforms={
       ...this.stairShade.uniforms,
       ...weatherUniforms(),
+      ...wakeUniforms(),
+      immersion:U(new V4(0,0,0,0)),
+      trains:U(Array.from({length:waveCount},()=>new V4())),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.emptyShadow),
@@ -511,7 +532,9 @@ export class View {
     }
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
-    this.screen={quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
+    this.screen={immersion:this.uniforms.immersion,waterRay:U(new M4()),lensXZ:U(new V2()),sunDir:this.uniforms.sun,
+      solarPower:this.uniforms.directSun,waterSeconds:this.uniforms.time,lightNoise:this.uniforms.cloud,
+      quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
       pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0),lensPower:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
@@ -521,6 +544,7 @@ export class View {
     this.wildlife=new WildlifeView()
     this.peerView=new PeerPlayers()
     this.aircraft=new AircraftView()
+    this.boatView=new BoatView()
     this.gear=new Gear()
     this.scenery=new Scenery()
     this.props=new FieldProps(this)
@@ -785,6 +809,7 @@ export class View {
     this.scene.add(group)
     d.base=null;d.near=null;d.glass=null
     this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass})
+    joinWater(this.tiles,d,this.underwater)
     this.sectorBytes+=meshBytes(base)+meshBytes(near)+meshBytes(glass)
     this.maskBytes+=d.mask.byteLength
     return {labelMs:labelled-start,meshMs:performance.now()-labelled}
@@ -819,6 +844,7 @@ export class View {
   removeTile(key){
     const t=this.tiles.get(key)
     if(!t)return
+    this.underwater?.drop(t.d)
     t.grass?.dispose()
     this.sectorBytes-=meshBytes(t.base)+meshBytes(t.near)+meshBytes(t.glass)
     this.maskBytes-=t.texture.image.data.byteLength
@@ -860,11 +886,15 @@ export class View {
   }
   reset(){
     this.campPreview?.dispose();this.campPreview=null
+    this.underwater?.clear()
+    this.wake?.clear()
+    this.bowSpray?.clear()
     this.clearPanorama();this.backdrop.value=0
     this.sources.length=this.openLeaves.length=0
     this.traces.clear();this.roadEffects.clear(null)
     this.lamps=new LampPool()
     this.aircraft.clear()
+    this.boatView.clear()
     this.player?.reset()
     this.friend?.reset()
     this.peerView.reset()
@@ -1151,6 +1181,8 @@ export class View {
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
+    writeWavePhases(g,origin,u.trains.value)
+    this.wake.update(g,origin,u,q)
     const deck=!g.flight&&g.space.metro?.(g.p,g.y)
     const cover=deck?clamp((g.space.height(g.p)-g.y-.3)/3.8):0
     u.burial.value=cover
@@ -1179,15 +1211,18 @@ export class View {
         this.pos(state.p,h,root.position)
         actor.pose(state,g.time,dt)
       }
-      if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
+      if(n<10&&show&&!state.helm)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     const rides=this.peerView.sync(this,g,dt,u.soles.value)
     n+=this.peerView.shadows
     this.fleet.sync(this,g,rides)
     this.aircraft.sync(this,g,dt)
+    this.boatView.sync(this,g)
     const transfer=g.rideBoard,vehicle=g.passenger||transfer?.id
     const passenger=vehicle&&(rides.find(v=>v.source===vehicle)||g.vehicles[vehicle])
-    if(passenger&&(!isBike(passenger)||hasSidecar(passenger))){
+    if(g.helm){
+      body(this.player,g,g.y,!g.photo?.hide)
+    }else if(passenger&&(!isBike(passenger)||hasSidecar(passenger))){
       const state=Object.assign(Object.create(g),{driving:transfer?.exit?null:passenger.id,passenger:true,
         board:transfer?{...transfer,id:passenger.id}:null,vehicles:{[passenger.id]:passenger},
         p:passenger.p,y:passenger.y,yaw:passenger.yaw})
@@ -1200,13 +1235,14 @@ export class View {
       if(!near)this.friend.root.visible=false
       else{
         const state=companionPose(g,a)
+        if(g.helm?.crew){state.helm=g.helm;state.helmSeat=1}
         body(this.friend,state,a.y,!(g.photo?.hide&&g.photo.subject==='free'))
       }
     }
     this.drawTeammate(g,body)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
-      if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
+      if(shadow&&!g.helm&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
     }
     const keep=new Set()
     if(this.citizens)n=this.citizens.sync(this,g,n,this.peerView.distant)
@@ -1248,6 +1284,7 @@ export class View {
   }
   camera(g,dt){
     this.lensPower=0
+    if(g.helm&&!g.photo)return helmCamera(this,g)
     if(g.pilot)return aircraftCamera(this,g)
     if(g.flight||g.glasses||g.trainTrip){
       const cab=g.trainTrip?.camera
@@ -1464,7 +1501,7 @@ export class View {
   drawMirror(g){
     const {gl,cam,uniforms:u,origin}=this
     this.mirrorCalls=this.mirrorTriangles=0
-    const enabled=this.quality===2&&!g.room&&!g.flight&&!u.burial?.value
+    const enabled=this.quality===2&&!g.room&&!g.flight&&!u.burial?.value&&!u.immersion?.value.x
     if(!enabled||(!g.photo&&!mirrorInView(this.tiles,cam,u.wet.value))){
       u.mirrorOn.value=0
       this.mirrorPass=enabled?'culled':'off'
@@ -1472,15 +1509,16 @@ export class View {
     }
     // Refresh immediately on re-entry, resize or a coordinate rebase.
     // Photograph every frame, then discard the still camera's view.
+    const c=this.refCam,stats=gl.info.render
+    const level=g.helm?.waterY??riverDatum(g.space,g.p),sailing=!!g.helm
     if(!g.photo&&u.mirrorOn.value&&this.lastMirror===this.count-1&&
-      this.mirrorX===origin[0]&&this.mirrorZ===origin[1]){
+      this.mirrorX===origin[0]&&this.mirrorZ===origin[1]&&
+      this.mirrorSailing===sailing&&reusableMirror(c,cam,level)){
       this.mirrorPass='reused'
       return
     }
-    const c=this.refCam,stats=gl.info.render
-    c.position.copy(cam.position);c.position.y=2*(riverDatum(g.space,g.p)+.004)-cam.position.y
-    c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
-    c.aspect=cam.aspect;c.fov=cam.fov;c.updateProjectionMatrix();c.updateMatrixWorld()
+    this.mirrorSailing=sailing
+    mirrorCamera(c,cam,level,sailing)
     u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     const calls=stats.calls,triangles=stats.triangles
     gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
@@ -1498,6 +1536,8 @@ export class View {
     const room=this.sync(g,dt)
     this.stairShade.sync(room,this.interiors,this.origin,q)
     this.camera(g,dt)
+    this.underwater?.update(this,g)
+    this.bowSpray?.update(this,g)
     this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)
     this.cockpit.sync(this,g)

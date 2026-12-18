@@ -34,7 +34,7 @@ export function validShelter(list,state){
 }
 
 function near(g,s){
-  if(!s||g.flight||g.pilot||Math.abs(g.y-s.y)>1.45||dist2(g.p,s.p)>26**2)return false
+  if(!s||g.flight||g.pilot||g.helm||Math.abs(g.y-s.y)>1.45||dist2(g.p,s.p)>26**2)return false
   const room=g.space.room(g.p,g.y)
   return s.camp?!room&&dist2(g.p,s.p)<=4**2:room?.id===s.id
 }
@@ -45,7 +45,7 @@ function walls(g,s){
 }
 function site(g){
   if(g.shelter?.length>=limit||g.shelter?.some(s=>near(g,s))||
-    g.driving||g.flight||g.air||g.swimming||g.pilot||g.vault||g.board||g.trainTrip||g.support)return
+    g.driving||g.flight||g.air||g.swimming||g.pilot||g.helm||g.vault||g.board||g.trainTrip||g.support)return
   const room=g.space.room(g.p,g.y)
   const bed=room?g.space.nearby(g.p,'fixtures',22,room).find(b=>b.type==='bed'&&b.room===room.id):
     g.structures.find(b=>b.type==='bedroll'&&Math.abs(g.y-b.y)<1&&dist2(g.p,b.p)<3**2&&

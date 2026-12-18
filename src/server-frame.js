@@ -1,5 +1,7 @@
 import {dist2,facing} from './geo.js'
 import {MovementHistory} from './prediction.js'
+import {boatChannel,readBoatChannel} from './boats/channel.js'
+import {FleetReplica} from './boats/replica.js'
 import {driveState} from './vehicle-replay.js'
 import {makeAnimal,species} from './habitats.js'
 import {encodeHorde,decodeHorde} from './horde-wire.js'
@@ -179,9 +181,9 @@ function buildFrame(g,context,batch,channels){
   const frame={seq,p:point(g.p),y:round(g.y),yaw:round(g.yaw),speed:round(g.speed),velocity:point(g.velocity),
     time:round(g.time),clock:round(g.clock),dead:!!g.dead,actor:select(g,actorFields),
     pressure:[g.horde.count,g.horde.alerted,g.horde.nearest,g.horde.pressure,g.horde.tangle]}
-  const channel=(key,data,limit=12000)=>{
+  const channel=(key,data,limit=12000,always=false)=>{
     const value=JSON.stringify(data)
-    if(value===undefined||value.length>limit||!full&&previous[key]===value)return
+    if(value===undefined||value.length>limit||!full&&!always&&previous[key]===value)return
     const bytes=typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
     if(bytes>available)return
     available-=bytes
@@ -196,6 +198,9 @@ function buildFrame(g,context,batch,channels){
   // Only the tap and expiry cross the wire. A missing value also
   // cancels a predicted activation rejected by the host.
   if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
+  // Always correct occupied helms, including a rejected start at a pier.
+  // A stationary authoritative hull can still have pending local inputs.
+  if(g.boats.size||previous.fleet)channel('fleet',boatChannel(g,batch),60000,!!g.helm)
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
@@ -239,7 +244,7 @@ function buildFrame(g,context,batch,channels){
 function receiveTransport(g,t){
   let rebuild=false
   const drivers=t.drivers
-  g.driverOf=id=>drivers[id]||null
+  g.driverOf=id=>drivers[id]||g.boatDriver?.(id)||null
   if(!occupancy.has(g)){
     occupancy.add(g)
     const reachable=g.canReachCar.bind(g)
@@ -307,18 +312,24 @@ function receiveStock(g,rows){
 }
 export function applyFrame(g,f,context={}){
   if(!f||!Number.isSafeInteger(f.seq)||f.seq<=(context.last||0))return false
+  const fleet=readBoatChannel(g,f)
+  if(fleet===false)return false
   const first=!context.last
   context.last=f.seq
   let refresh=false,rebuild=false
-  const wasDriving=g.driving,wasPassenger=g.passenger
+  const wasDriving=g.driving,wasPassenger=g.passenger,wasHelm=g.helm,wasSeat=g.helmSeat
   if(f.transport)rebuild=receiveTransport(g,f.transport)
+  if(fleet){
+    const replica=context.fleet??=new FleetReplica(g)
+    rebuild=replica.receive(g,f,fleet,first)||rebuild
+  }
   if(f.traffic)rebuild=receiveStreets(g,f.traffic)||rebuild
-  const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger
+  const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger||wasHelm!==g.helm||wasSeat!==g.helmSeat
   const localCrouch=g.crouch
   Object.assign(g,f.actor)
-  if(context.pendingCrouch&&!f.dead&&!g.driving)g.crouch=localCrouch
+  if(context.pendingCrouch&&!f.dead&&!g.driving&&!g.helm)g.crouch=localCrouch
   const prediction=context.prediction??=new MovementHistory()
-  if(!g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
+  if(!g.driving&&!g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   g.clock=f.clock;g.time=f.time
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)
@@ -397,7 +408,7 @@ export function applyFrame(g,f,context={}){
   if(rebuild)g.reindex()
   // Replay only after the matching doors, cargo, vehicles and barriers
   // have replaced the previous collision scene.
-  if(g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
+  if(g.driving||g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)
   else if(refresh)context.refresh?.()

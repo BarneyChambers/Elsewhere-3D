@@ -46,7 +46,7 @@ export class Effort{
     this.on=new Set()
   }
   sync(g){
-    const context=g.pilot||g.trainTrip||g.flight||g.placement||g.passenger||g.glasses||g.dead||g.seat||g.board||
+    const context=g.pilot||g.helm||g.trainTrip||g.flight||g.placement||g.passenger||g.glasses||g.dead||g.seat||g.board||
       g.driving&&g.vehicles[g.driving]?.tumble?null:g.driving||'walk'
     if(!context||this.context!==context){
       this.on.clear()

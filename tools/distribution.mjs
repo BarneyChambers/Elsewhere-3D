@@ -17,7 +17,7 @@ export function distributionNotices(product){
     const path='node_modules/'+id+'/'
     return [id+' '+JSON.parse(read(path+'package.json')).version,read(path+'LICENSE')]
   })
-  entries.push(['Characters and motion',characters])
+  if(product!=='boats')entries.push(['Characters and motion',characters])
   if(product==='game'){
     entries.push(['Sound and music',read('assets/audio/credits.txt')],...atlasNotices(join(root,'Elsewhere')))
   }
@@ -32,7 +32,7 @@ export function studioNotices(product){
 export const licenceStyle='.licences pre{display:block;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;font:13px/1.5 monospace;margin:10px 0}.licences summary{cursor:pointer;padding:8px 0}#studio-notices{max-width:min(720px,92vw);max-height:90vh;overflow:auto}#studio-notices form{float:right}'
 
 const payloads='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster tailor worker atlas'.split(' ')
-const allowed=new Set('capture profile siege visit postcard survival formation motor motorSeed benchmark interior'.split(' '))
+const allowed=new Set('capture profile siege visit postcard survival formation motor motorSeed boat benchmark interior'.split(' '))
 
 export function checkEntrypoints(source){
   const seen=new Set()
@@ -58,7 +58,7 @@ export function checkBundle(html){
 
 export function verifyDistribution(){
   checkEntrypoints(read('src/main.js'))
-  for(const [product,file] of [['game','Elsewhere 3D'],['motors','Motor Pool'],['wardrobe','Wardrobe']]){
+  for(const [product,file] of [['game','Elsewhere 3D'],['motors','Motor Pool'],['boats','Boat Yard'],['wardrobe','Wardrobe']]){
     const html=readFileSync(join(root,'dist',file+'.html'))
     verifyNotices(html,distributionNotices(product))
     if(product==='game')checkBundle(html.toString('utf8'))

@@ -41,7 +41,7 @@ export function garageOccupied(g,v){
   const box={p:v.p,u:normal(out),out,width:2*width,d:2*length}
   const overlap=(o,w,d)=>dist2(v.p,o.p)<(length+width+w+d)**2&&
     inBay(box,o.p,o.u||facing(o.yaw||0),w,d)
-  if(!g.driving&&!g.flight&&!g.pilot&&overlap(g,.7,.7))return true
+  if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&overlap(g,.7,.7))return true
   for(const fleet of [g.vehicles,g.wreckage]){
     for(const b of Object.values(fleet)){
       if(dist2(v.p,b.p)>64)continue

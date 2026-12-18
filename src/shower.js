@@ -46,7 +46,7 @@ export const supplied=g=>g.clock<utilityCutoff(g,'water')
 export const showerRunning=g=>g.shower&&g.shower.until>g.time&&g.shower.room===g.room?.id&&supplied(g)
 
 export function washSource(g,item){
-  if(!g.room||!supplied(g)||g.support||g.descent||g.pilot||g.trainTrip)return
+  if(!g.room||!supplied(g)||g.support||g.descent||g.pilot||g.helm||g.trainTrip)return
   return g.space.nearby(g.p,'fixtures',showerReach,g.room).find(f=>
     f.type==='shower'&&(!item||item===f)&&reachesShower(g,f))
 }

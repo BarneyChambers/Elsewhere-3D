@@ -189,6 +189,7 @@ export class FieldMap{
     if(startLevel||endLevel)return {startLevel,endLevel}
   }
   routeControl(){
+    if(this.g.helm)return button('close','Return to boat','map','primary')
     if(this.g.pilot)return button('close','Resume flight','plane','primary')
     if(this.g.driving&&this.mode==='drive')return button('navigate','Drive route','car','primary')
     const modes=this.g.driving?ridingModes:fieldModes

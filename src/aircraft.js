@@ -84,7 +84,7 @@ function centerCamera(g,v){
 }
 
 export function boardAircraft(g,v){
-  if(g.pilot||g.flight||g.driving||g.board||g.air||g.dead||g.evading||g.vault)return
+  if(g.pilot||g.helm||g.flight||g.driving||g.board||g.air||g.dead||g.evading||g.vault)return
   v.crew=!!together(g)
   if(v.crew)g.partner.ride=g.partner.board=g.partner.approach=null
   cancelField(g);g.melee.reset(g)

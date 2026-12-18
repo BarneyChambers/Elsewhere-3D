@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {seatedPose} from './seating.js'
 import {Grip,fingerArcs} from './grip.js'
+import {sitAboard} from './boats/seating.js'
 import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {FightPose,fitSleeves} from './fight-pose.js'
@@ -301,8 +302,8 @@ export class Survivor{
         const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
         overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
       }
-    }else if(g.driving){
-      const name=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
+    }else if(g.driving||g.helm){
+      const name=g.passenger||g.helmSeat>0?'Sitting_Idle_Loop':'Driving_Loop'
       overlay(name,1,mod(t/this.clips[name].duration))
     }
     else if(g.dead){
@@ -326,9 +327,10 @@ export class Survivor{
     this.rootSample.copy(this.hips.position)
     for(const [bone,q] of this.restorable)q.copy(bone.quaternion)
     this.poseSaved=true
-    if(g.driving||g.board){
+    if(g.driving||g.board||g.helm){
       this.grip.enabled=false;this.gripWeight.value=0;this.fieldPose.reset()
       this.feet.reset()
+      if(g.helm){sitAboard(this,g);return}
       const release=g.board?.pickup&&this.balance.release
       if(release)release.startLift(this,g)
       this.driver.fit(this,g,dt)

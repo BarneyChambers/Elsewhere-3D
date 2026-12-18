@@ -37,7 +37,7 @@ export function validFamilies(rows){
 }
 
 function nearby(g){
-  if(g.flight||g.driving||g.pilot||g.trainTrip||g.board||g.swimming||g.air||g.dead||g.health<=0||g.benchmark)return []
+  if(g.flight||g.driving||g.pilot||g.helm||g.trainTrip||g.board||g.swimming||g.air||g.dead||g.health<=0||g.benchmark)return []
   return g.wildlife.animals.filter(a=>domestic(a.kind)&&!a.down&&!a.alert&&!juvenile(g,a)&&
     Math.abs(g.y-a.y)<3&&dist2(a.p,g.p)<=18**2&&g.space.get(a.p)&&
     g.space.cast(g.p,g.y+1.2,a.p,a.y+species[a.kind].focus*a.size,.02)>.98)
