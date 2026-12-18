@@ -10,6 +10,8 @@ Choose **New game** for a different starting point. **Exploration** lets you lea
 
 Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. Press **Esc** for the Field guide or Settings. Turn off **Capture mouse** if you prefer dragging to look.
 
+Switching windows, hiding the tab or losing graphics pauses local play. When you return, choose **Resume** and press the controls again. If you are in a shared world, other players and the server can keep playing while your menu is open.
+
 [Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)
 
 ## Keyboard controls and glossary

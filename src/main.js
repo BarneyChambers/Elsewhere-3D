@@ -9,7 +9,7 @@ import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
-import {closeExpedition,expeditionAction,stepExpedition} from './expedition.js'
+import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
@@ -26,7 +26,7 @@ import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
-import {FlightYoke} from './air-input.js'
+import {PlayClock,input,discardControls} from './play-clock.js'
 import {GamePointer,reconcileMouse} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
@@ -53,7 +53,7 @@ import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
-import {Effort,dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
+import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
@@ -83,7 +83,7 @@ import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
 import {atlasRoute,journeyChange,resumeJourney} from './itinerary.js'
-import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
+import {startTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
@@ -104,7 +104,6 @@ const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
-const input=()=>({yoke:new FlightYoke(),effort:new Effort(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
 
@@ -151,7 +150,8 @@ class App{
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new HeldKeys();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
-    this.metrics={fps:0};this.last=0;this.prev=0;this.frame=0
+    this.metrics={fps:0};this.prev=0;this.frame=0
+    this.clock=new PlayClock()
     this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
     this.events();this.home()
@@ -776,7 +776,7 @@ class App{
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
-      releaseFocus(this.game);this.game.glasses=0
+      this.game.glasses=0
       if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
     }
     this.playing=false;this.release()
@@ -862,25 +862,21 @@ class App{
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.clearControls()
-    releaseFocus(this.game)
     this.frameTimes.reset()
     this.metrics.terrainSince=null
     this.trace=null
-    this.last=performance.now()
+    this.clock.reset()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
     // Loading can finish in the background. Never focus a canvas or
     // restart a survival run while the player is in another window.
-    if(!this.pointer.foreground){
+    if(!this.clock.ready(this)){
       if(!this.game.benchmark)this.show('pause')
       return
     }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
   }
-  clearControls(){
-    this.input=input();this.keys.clear();this.wheel.reset()
-    this.dragging=false;this.dragDistance=0
-  }
+  clearControls(){discardControls(this)}
   release(){
     this.pointer.release()
   }
@@ -1381,11 +1377,10 @@ class App{
         await view.restorePrograms(current)
         if(!current()||this.game!==g||this.loading)return
         if(this.photo){this.photo.change();this.photo.render()}
-        else if(this.playing||this.panelId==='contact')view.draw(g,0)
+        else if(this.playing||['contact','pause','train'].includes(this.panelId))view.draw(g,0)
       })
       if(!resumed)return
-      this.last=performance.now();this.frameTimes.reset()
-      if(this.pointer.foreground)this.audio.active(true)
+      this.clock.wake(this);this.frameTimes.reset()
       $('graphicsPause').hidden=true
     }catch(error){
       $('graphicsPause').hidden=true
@@ -1398,20 +1393,16 @@ class App{
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
       this.graphics.suspend()
-      this.benchmark?.flag('Graphics context lost')
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
-      this.audio.active(false)
-      this.clearControls()
-      if(this.game)releaseFocus(this.game)
+      this.clock.interrupt(this,'Graphics context lost')
       $('graphicsPause').hidden=false
     })
     canvas.addEventListener('webglcontextrestored',()=>this.restoreGraphics())
     // A direct link, keyboard-only navigation and the first settings
     // change are all valid first gestures. Never start sound on page load.
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
-    addEventListener('focus',()=>this.audio.active(!document.hidden))
-    addEventListener('pageshow',()=>this.audio.active(!document.hidden))
+    this.clock.bind(this,document,window)
     document.addEventListener('change',e=>{
       if(this.panelId==='runtime'&&['reportIssue','reportSeed','reportMetrics'].includes(e.target.id)){
         this.previewReport()
@@ -1494,23 +1485,11 @@ class App{
     }
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>{
-      if(this.playing){
-        this.clearControls()
-        releaseFocus(this.game)
-        this.game.melee.queue=null
-      }
+      if(this.playing)this.clearControls()
       mainMenu(this.saved,this.settings)
     })
     for(const type of ['gamepadconnected','gamepaddisconnected'])
       addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
-    document.addEventListener('visibilitychange',()=>{
-      this.audio.active(!document.hidden)
-      if(document.hidden){
-        this.benchmark?.flag('Hidden tab')
-        this.release()
-        if(this.playing&&!this.game.benchmark)this.show('pause')
-      }
-    })
     document.addEventListener('pointerlockerror',()=>{
       this.pointer.cancel()
       if(this.playing&&this.settings.hints&&!this.pointer.locked)
@@ -1527,20 +1506,6 @@ class App{
         this.input.maybeTap=false
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
-    })
-    addEventListener('pagehide',e=>{
-      closeExpedition(this.game)
-      this.audio.active(false)
-      if(this.panelId!=='saving')this.save()
-      if(!e.persisted)this.online?.finish()
-    })
-    addEventListener('blur',()=>{
-      this.benchmark?.flag('Lost focus')
-      this.release()
-      if(this.playing&&!this.game.benchmark)this.show('pause')
-      this.audio.active(false)
-      this.clearControls()
-      if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
@@ -1989,47 +1954,25 @@ class App{
   }
   loop(t){
     if(this.graphicsLost){
-      this.last=t
+      this.clock.reset(t)
       requestAnimationFrame(t=>this.loop(t))
       return
     }
     try{
-      const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
-      this.last=t
+      const dt=this.clock.frame(t)
       const tapes=this.panelId==='journal'&&this.group==='Tapes'
       if(this.online)this.roomFrame(t,dt)
       this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
       if(tapes)turnDeck(this,panel)
-      if(this.playing){
+      if(this.playing&&dt>0){
         const g=this.game,view=this.view
         this.frame++
         if(!this.settings.fps)this.trace=null
         const trace=this.benchmark||(this.settings.fps&&(this.trace??=new PerformanceTrace(t)))
         const record=trace&&trace.begin(t,this.world)
-        this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
+        this.frameTimes.measure(this.clock.raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
         const start=record?performance.now():0
-        if(!g.dead&&!g.trainTrip)this.controls(dt)
-        if(this.online?.dedicated)this.online.input(this.input,!this.playing||g.dead,t)
-        const steps=Math.ceil(dt/(1/35))
-        for(let i=0;i<steps&&this.playing;i++){
-          if(g.trainTrip){
-            if(advanceTrainTrip(g,dt/steps))this.board()
-          }else{
-            const session=this.online?.dedicated?this.online:null
-            const history=session?.replica?.prediction
-            if(g.shots){
-              g.shots.triggerAt=this.input.tap?this.input.shotAt:undefined
-              g.shots.inspect=!!session?.monitor?.box
-            }
-            history?.record(g,this.input,dt/steps,session.controlSeq)
-            g.update(dt/steps,this.input)
-            history?.finish(g)
-          }
-          if(!g.driving&&!g.helm)this.input.jump=false
-          this.input.tap=this.input.shove=false
-        }
-        if(g.dead)closeExpedition(g)
-        else stepExpedition(g,dt)
+        this.clock.advance(this,t)
         if(g.placement)refreshCamp(g)
         const simulated=record?performance.now():0
         let graphics
