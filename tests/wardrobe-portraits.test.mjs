@@ -7,6 +7,7 @@ import {features,face} from '../src/wardrobe/portrait.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {leg} from '../src/wardrobe/patterns.js'
+import {hand} from '../src/wardrobe/equipment.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 
@@ -53,6 +54,60 @@ test('both appearance profiles retain seeded identity across occupations and dec
   }
   assert(sets[0].size>=10&&sets[1].size>=12)
   assert(bodies.every(set=>set.size===256))
+})
+
+test('newly infected have socketed eyes and bared teeth before blood or ageing',()=>{
+  for(const female of [false,true])for(const seed of [3,9,44,73,118]){
+    let open=0
+    for(let stage=0;stage<=5;stage++){
+      const state=dress(1,seed,stage),f=features(state,female)
+      assert(f.open>open&&f.open>10)
+      open=f.open
+      const b=new Tailor(tall,3,0,seed,false,f)
+      face(b,f,{})
+      const eyes=b.fit('Head',0,1640,0)
+      const both=new Set(),orbits=new Set()
+      let teeth=0
+      for(const [i,p] of b.points.entries()){
+        const r=b.color[3*i],g=b.color[3*i+1],dy=p.y-eyes.y
+        if(p.z<eyes.z+50)continue
+        if(dy< -40&&r>.86&&g>.75)teeth++
+        if(Math.abs(dy)>16||Math.abs(p.x-eyes.x)<10)continue
+        if(g>.94)both.add(Math.sign(p.x-eyes.x))
+        if(r<.13&&g<.13)orbits.add(Math.sign(p.x-eyes.x))
+      }
+      assert.equal(both.size,2)
+      assert.equal(orbits.size,2)
+      assert(teeth>=10)
+      inspect(b.finish())
+    }
+    const state=dress(1,seed,0)
+    const clean=outfitMesh(tall,3,state,{female,blood:false})
+    const stained=outfitMesh(tall,3,state,{female,blood:true})
+    const stains=geo=>geo.attributes.finish.array.some((v,i)=>i%4===2&&v>0)
+    assert(!stains(clean)&&stains(stained))
+    assert.notDeepEqual(clean.attributes.dye.array,stained.attributes.dye.array)
+    assert.equal(inspect(clean),inspect(stained))
+  }
+})
+
+test('bare infected hands have curled fingers and nails while gloves cover them',()=>{
+  for(const side of [-1,1]){
+    const render=(stage,glove)=>{
+      const person=features(dress(1,42,stage))
+      const b=new Tailor(tall,3,0,42,false,person)
+      hand(b,{color:person.skin,id:glove},side,!glove)
+      const low=Math.min(...b.points.map(p=>p.y))
+      const nails=b.color.filter((v,i)=>i%3===0&&Math.abs(v-194/255)<.00001).length
+      return {key:inspect(b.finish()),nails,low}
+    }
+    const civilian=render(-1),recent=render(0)
+    assert.equal(civilian.nails,0)
+    assert(recent.nails>=12)
+    assert(recent.low<civilian.low)
+    assert.equal(render(0,'workGloves').nails,0)
+    assert.notEqual(recent.key,render(5).key)
+  }
 })
 
 test('haircuts change the mesh independently of face shape, and tuck under protective equipment',()=>{

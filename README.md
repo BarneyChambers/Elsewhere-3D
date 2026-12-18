@@ -231,6 +231,14 @@ Survival has fewer drivers, more breakdowns and the usual roadside wrecks. Orang
 
 ## Infected in the sandbox
 
+![A paramedic at seven stages from civilian to long-term infection](docs/screens/wardrobe-infection.jpg)
+
+Clouded eyes, a slack jaw and curled fingers give away even a fresh infection. Watch the shoulders as a group approaches. Some stagger with one foot dragging, others pitch forward and reach. Fast runners veer around the pack, then straighten for the bite. A doorway can still funnel them. Give them room and they can come around both sides.
+
+**Lose a pack.** Break sight at a corner, crouch and change direction. The infected search around the last place they saw or heard you. Walls muffle footsteps. A gunshot, a crash or a running engine can bring them back.
+
+**Draw them away.** Press **Q** to call out or **Shift+G** to throw a lure when you have one. Wait for them to turn before crossing the opening. A lure can pull a visible pursuer away, but one already within 3.6 m can stay focused on you.
+
 Close impacts from the Grouse, Warden or Falcon can knock infected off their feet. A fallen infected can get back up. A lost arm changes its reach and gait, one remaining leg forces a hobble, and losing both legs forces it to pull itself along the ground. The head can be destroyed. Fallen bodies still yield their belongings once they settle. A save remembers injuries, health and loot, while airborne fragments and stains are temporary.
 
 **Settings → Blood effects** switches off blood spray, stains and loose fragments. The remaining silhouette, movement and hit areas still reflect the injuries.

@@ -5,7 +5,7 @@ import {Matrix4,Quaternion,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {bake,FRAMES,library,rows,slotStart,stanceKeys} from '../src/crowd.js'
 import {bodyGeometry} from '../src/infected-body.js'
-import {chaseBlend,gait,gaitSlot,strideRate,strides,transitionPose} from '../src/infected-motion.js'
+import {chaseBlend,gait,gaitSlot,motionTrack,reachPair,strideRate,strides,transitionPose} from '../src/infected-motion.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {TAU} from '../src/geo.js'
@@ -15,6 +15,17 @@ globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
 const keys=Array.from({length:FRAMES},(_,k)=>k)
 const sides=['Left','Right']
 const range=a=>Math.max(...a)-Math.min(...a)
+
+test('idles mix slow slumps and quick glances reproducibly per infected',()=>{
+  const rates=keys.map(k=>{
+    const id='platform/'+k
+    const rate=motionTrack({id}).idleRate
+    assert.equal(rate,motionTrack({id}).idleRate)
+    return rate
+  })
+  assert(Math.min(...rates)<.18&&Math.max(...rates)>.33)
+  assert(rates.every(r=>r>=.16&&r<=.38))
+})
 
 test('close-up motion matches distance through both gait boundaries in both directions',()=>{
   for(const style of [0,1,2])for(const descending of [false,true]){
@@ -77,6 +88,34 @@ function soles(geometry){
 }
 
 for(const [model,name] of library.entries()){
+  test(name+' keeps a crooked reach through the walk and one head drop per stride',async()=>{
+    const {frames}=await sample(model)
+    const chin=p=>new V(0,0,1).applyQuaternion(p.rotation('Head')).y
+    const idle=frames(0)
+    const hand=sides[model%2?0:1]+'Hand'
+    assert(Math.max(...idle.map(p=>p.position(hand).z))>.27,name+' idle never feels forward')
+    for(const style of [0,1,2]){
+      const walk=frames(gaitSlot(style,1))
+      const ahead=walk.map(p=>Math.max(p.position('LeftHand').z,p.position('RightHand').z))
+      assert(Math.min(...ahead)>.24,name+' arms both fell behind the shuffle')
+      for(const clip of [1,2,3]){
+        const stride=frames(gaitSlot(style,clip))
+        const dips=stride.map(chin)
+        assert(range(dips)>.28,name+' missing head recoil')
+        // One bad step, then one recovery. Never snap across the loop seam.
+        const next=i=>(i+1)%FRAMES
+        assert.equal(dips.filter((v,i)=>v<-.25&&dips[next(i)]>=-.25).length,1)
+        assert(stride.every((p,i)=>p.rotation('Head').angleTo(stride[next(i)].rotation('Head'))<.22))
+      }
+    }
+    for(const [i,side] of sides.entries()){
+      const reach=frames(reachPair+i),joint=side+'Hand'
+      const hit=reach[10].position(joint)
+      assert(hit.z-reach[10].position('Head').z>.37,name+' weak strike')
+      assert(hit.z-reach[5].position(joint).z>.28,name+' missing wind-up')
+    }
+  })
+
   test(name+' pursues with readable hands, stable contacts and bounded flight',async()=>{
     const {sk,frames}=await sample(model)
     const boots=soles(bodyGeometry(sk,model,0))

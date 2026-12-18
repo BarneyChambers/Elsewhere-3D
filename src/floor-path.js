@@ -130,7 +130,7 @@ function followFlight(s,z,delta){
   if(a.i>=points.length){delete z.flight;return null}
   return points[a.i]
 }
-export function floorDestination(g,z,base,here,aim){
+export function floorDestination(g,z,base,here,aim,aimY=g.y){
   const s=base.stairs
   // The outdoor flood cannot start inside a closed building. When a
   // noise draws a resident out, approach the threshold from the room,
@@ -142,7 +142,7 @@ export function floorDestination(g,z,base,here,aim){
   }
   if(!s)return steerInside(g,z,base,aim)
   const inside=onFlight(s,z.p,z.floorY)
-  const desired=base===here?g.y:s.y
+  const desired=(aim===g.p?base===here:inShape(aim,base))?aimY:s.y
   const delta=desired-z.floorY
   if(inside||z.flight){
     const q=followFlight(s,z,delta)

@@ -233,7 +233,7 @@ export class Effects{
       }else{
         if(e.source==='fw156')g.sound('shatter',e.p,.57,e.y)
         g.sound(style.kind==='fire'?'kindle':'airRelease',e.p,1,e.y)
-        g.horde.hear(e.p,13,1.2)
+        g.horde.hear(e.p,13,1.2,false,e.y)
       }
       return false
     }
@@ -367,7 +367,7 @@ export class Effects{
     const {ground}=vertical(g.space,p,y),wet=g.space.water(p,y)&&y-ground<.43
     if(this.blasts.length>=limit)this.blasts.shift()
     this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet,kind})
-    g.sound(!power?'flashPop':'boom',p,fast?1:.93,y);g.horde.hear(p,power?92:38,1.97)
+    g.sound(!power?'flashPop':'boom',p,fast?1:.93,y);g.horde.hear(p,power?92:38,1.97,false,ground)
     if(kind==='breach'&&!g.serverReplica)breached(g,e)
     const hits=[],probe=(q,h,ignore)=>{
       const d2=dist2(q,p)+(h-y)**2

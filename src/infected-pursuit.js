@@ -105,7 +105,7 @@ function footwork(body,style,clip,lead,key,beat,delay){
   const load=Math.cos(beat)
   const push=Math.sin(beat-.12)**2
   const weak=uneven?lead*load:0
-  hips.position.x=(heavy?.043:uneven?.054:.016)*load
+  hips.position.x=(heavy?.053:uneven?.066:.016)*load
   const neutral=(heavy?.812:uneven?.857:.865)+push*(fast?.087:.069)
   hips.position.y=height*(neutral-.034*weak)
   hips.position.z=-.057-.018*Math.sin(beat*2-.11)+weak*.019
@@ -119,7 +119,7 @@ function footwork(body,style,clip,lead,key,beat,delay){
     // opposite heel high to read as a recovery rather than a mirrored limp.
     const scuff=uneven&&side===lead
     const free=smooth((Math.min(t,36-t)-4)/7)
-    const flick=free*(scuff?-.33:fast?.067:-.135)
+    const flick=free*(scuff?-.41:fast?.067:-.135)
     const angle=pitch+flick
     rotation.copy(axis(Y,side*((heavy?.102:.044)+free*(scuff?.257:.07))))
       .multiply(axis(X,angle)).multiply(leg.neutral)
@@ -141,7 +141,7 @@ function footwork(body,style,clip,lead,key,beat,delay){
     // trailing leg would lift both feet too far for the apex of the run.
     const tuck=smooth((t-4)/4)*smooth((18-t)/6)
     const pass=smooth((t-12)/5)*smooth((26-t)/5)
-    const clearance=lift*(fast?1:.71)*(scuff?.54:heavy?.71:.83)
+    const clearance=lift*(fast?1:.71)*(scuff?.43:heavy?.71:.83)
       +pass*(scuff?0:heavy?.012:.061)
     goal.y=at(foot).y-floor+.003+clearance
     goal.x=side*(width+free*(scuff?.079:heavy?.036:.017))
@@ -165,7 +165,10 @@ function footwork(body,style,clip,lead,key,beat,delay){
 function grasp(arm,style,side,lead,beat,clip,accent){
   const {upper,elbow,hand,span}=arm
   const main=side===lead
-  const drive=beat+(side>0?Math.PI:0)
+  // The carried arm hangs on the catch, the other comes through late.
+  // Warp just the reach. The feet stay on the distance clock.
+  const swing=beat+(side>0?Math.PI:0)
+  const drive=swing+(main?.16:-.21)+.23*Math.sin(swing-.9)
   const wind=Math.sin(drive+.45)
   const sweep=Math.cos(drive+.43)
   const open=.5+.5*sweep
@@ -193,11 +196,18 @@ function grasp(arm,style,side,lead,beat,clip,accent){
     forward=(main?.846:.802)+.168*sweep
     droop=.604+.19*wind
   }
-  high+=accent+(clip===3?.022:-.046)
+  const hook=style===1?!main:main
+  high+=accent+(clip===3?.062:-.046)
   if(clip===1){
-    high=.72*high-.248
-    forward*=.831
-    droop+=.086
+    // Feel ahead with a bent wrist. Let the other hand hang by the
+    // thigh on the heavy walk. Keep both out in the grasping gait.
+    high=.69*high+(hook?.026:style===2?-.188:-.304)
+    if(hook)forward=.64+.38*forward
+    else forward*=.831
+    droop+=hook?.243:.086
+  }else if(hook){
+    forward+=.096
+    droop+=.125*recoil
   }
   const shoulder=at(upper)
   const offset=new V(side*spread,high,forward)
@@ -223,8 +233,12 @@ export function pursue(body,style,model,clip,key,delay){
   const drop=Math.cos(2*beat-.51)
   const catchUp=Math.sin(beat+.53)
   const strain=lead*Math.cos(beat-.34)
-  const pitch=[.452,.551,.755][style]+(fast?.089:clip===1?-.106:0)+.079*drop-.42*accent
-  const list=[.023,.237,-.059][style]*lead+.126*catchUp
+  // Buckle once per stride. The head pitches down *after* the chest,
+  // then fixes on the target while the shoulder is still recovering.
+  const buckle=Math.max(0,lead*Math.cos(beat-.2))**4
+  const chin=Math.max(0,lead*Math.cos(beat-.67))**4
+  const pitch=[.493,.581,.735][style]+(fast?.114:clip===1?-.026:0)+.058*drop-.42*accent+.136*buckle
+  const list=[.102,.258,-.096][style]*lead+.138*catchUp+lead*.09*buckle
   // Retain the source pelvis and thoracic twist. Distribute the hunch
   // instead of hinging the entire upper body forward at the waist.
   const axisNow=at(neck).sub(at(lower)).normalize()
@@ -233,22 +247,24 @@ export function pursue(body,style,model,clip,key,delay){
   const early=new Q().slerp(bend,.59)
   turnBone(lower,early)
   turnBone(back,bend.multiply(early.invert()))
-  turnBone(back,axis(Y,.175*Math.cos(beat+.7)+(style===1?.193:.066)*lead))
+  turnBone(back,axis(Y,.194*Math.cos(beat+.7)+(style===1?.193:.066)*lead))
   for(const [i,arm] of arms.entries()){
     const side=i?-1:1
     const pull=-side*Math.cos(beat+.81)
-    turnBone(arm.upper.parent,axis(Y,-side*(.184+.143*pull))
-      .multiply(axis(Z,side*(.088*drop+.144*pull+(style===1&&lead===side?-.23:0)))))
+    const hitch=lead===side?(style===1?-.31:.11)+.118*buckle:-.106*buckle
+    turnBone(arm.upper.parent,axis(Y,-side*(.231+.146*pull))
+      .multiply(axis(Z,side*(.088*drop+.144*pull+hitch))))
     grasp(arm,style,side,lead,beat,clip,side===lead?accent:-accent)
   }
   // The chin dips after the shoulder takes the load, then reacquires
   // the target. Roll around the actual sightline, not the rig's local Z.
-  const aim=new V(.108*Math.sin(beat-.64)+lead*.034,-.095-.09*Math.cos(2*beat-1.19)
-    -(style===1?.097*strain:0),1).normalize()
+  const aim=new V(.126*Math.sin(beat-.64)+lead*(.054-.19*chin),
+    -.08-.059*Math.cos(2*beat-1.19)-.23*chin-(style===1?.051*strain:0),1).normalize()
   followGaze(body,aim)
   const frame=head.matrixWorld.clone().multiply(body.inverse)
   const right=X.clone().transformDirection(frame)
   const level=new V().crossVectors(Y,aim).normalize()
   const roll=Math.atan2(right.y,right.dot(level))
-  turnBone(head,axis(aim,lead*([.138,-.189,.07][style]+.083*strain)+.055*drop-roll))
+  const loll=style===1?-1:1
+  turnBone(head,axis(aim,lead*loll*([.212,.28,.108][style]+.197*chin-.09*strain)+.06*drop-roll))
 }

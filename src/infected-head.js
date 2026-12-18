@@ -47,6 +47,23 @@ const near=planes.map((_,i)=>i)
 const medium=[0,2,5,7,10,13,15,17,19,21,23]
 const distant=[1,7,11,17,20,23]
 
+// Project the large facial marks onto the actual loft once at mesh creation.
+// The distant skull omits the whole eye ring, so using the close mesh's
+// eyelid coordinates would bury the eyes in the plane below the brow.
+function contour(b,start,end,x,y){
+  let z=-Infinity
+  for(let i=start;i<end;i+=3){
+    const a=b.points[b.triangles[i]],c=b.points[b.triangles[i+1]],d=b.points[b.triangles[i+2]]
+    if(y<Math.min(a.y,c.y,d.y)||y>Math.max(a.y,c.y,d.y))continue
+    const bx=c.x-a.x,by=c.y-a.y,dx=d.x-a.x,dy=d.y-a.y
+    const det=bx*dy-by*dx
+    if(Math.abs(det)<1e-6)continue
+    const s=((x-a.x)*dy-(y-a.y)*dx)/det,t=((y-a.y)*bx-(x-a.x)*by)/det
+    if(s>=0&&t>=0&&s+t<=1)z=Math.max(z,a.z+s*(c.z-a.z)+t*(d.z-a.z))
+  }
+  return z
+}
+
 export function portrait(b,relaxed=false,covered=false){
   const [x0,y0,z0,xs,ys,zs]=heads[b.model],bone=b.bone('Head')
   const point=(x,y,z)=>v(x0+x*xs,y0+y*ys,z0+z*zs)
@@ -68,9 +85,11 @@ export function portrait(b,relaxed=false,covered=false){
   const path=[...section,...section.slice(1,-1).reverse().map(i=>-i)]
   const female=infectedFemale(b.model)
   const jaw=[.976,.911,1.031,.893][b.model]
+  const torn=b.model%2?1:-1
   const rows=levels.map(i=>{
     const [y,w,back,...depth]=planes[i]
-    const width=w*(y<0?1+(jaw-1)*Math.min(1,-y/64):1)
+    const waste=relaxed?0:Math.max(0,1-Math.abs(y+53)/33)
+    const width=w*(y<0?1+(jaw-1)*Math.min(1,-y/64):1)-5.5*waste
     return path.map(j=>{
       const k=Math.abs(j),x=Math.sign(j)*xAt[k]*width
       const z=k<=6?depth[k]:depth[6]+(back-depth[6])*zAt[k-6]
@@ -79,10 +98,14 @@ export function portrait(b,relaxed=false,covered=false){
       const dy=(k===3||k===4)&&Math.abs(y)<31?Math.sign(j)*(b.model%2?-2.1:1.7):0
       const skew=(1-Math.min(1,Math.abs(y+34)/41))*Math.max(0,1-k/5)
       const shift=[-1.7,.84,2.4,-.7][b.model]
-      return pin(x+skew*shift,y+dy,z+skew*1.1,M.skin,value)
+      const cheek=k===4||k===5?waste*(Math.sign(j)===torn?1:.62):0
+      return pin(x+skew*shift,y+dy,z+skew*1.1-6*cheek,M.skin,Math.max(.46,value*(1-.38*cheek)))
     })
   })
+  const start=b.triangles.length
   b.loft(rows)
+  const end=b.triangles.length
+  const surface=(x,y,lift)=>[x,y,(contour(b,start,end,x0+x*xs,y0+y*ys)-z0)/zs+lift]
   // A skull cap enters the temple under the crown. All four recessions
   // and sideburns stay inside work caps, but read on bare heads.
   const hair=b.close?[
@@ -109,7 +132,26 @@ export function portrait(b,relaxed=false,covered=false){
     const side=s*cover*(85+Math.sin(1.781*k)*2.147+(female?10*(1-t)*(1-front):0))
     return pin(side+(b.model===1?-10:4)*lift,y,z,M.hair,shade*(k%2?.909:1))
   })),2)
-  if(b.far)return
+  // Only ten triangles remain in the distant body budget. Keep the
+  // asymmetrical sockets, pale corneas and a dark open jaw at that range.
+  if(b.far){
+    if(relaxed)return
+    for(const s of [-1,1]){
+      const sag=s===torn?-3:2
+      const layer=(part,shade,lift,points)=>draw(part,shade,
+        points.map(([x,y])=>surface(s*x,y+sag,lift)),v(s*.34,0,1),part===M.eye?'eye':'upper')
+      layer(M.line,.46,6,[[15,8],[47,15],[48,-12],[19,-16]])
+      layer(M.eye,1.15,12,[[20,0],[45,6],[37,-8]])
+    }
+    const lip=lower=>[-27,0,27].map(x=>{
+      const y=(lower?-92+Math.abs(x)*.65:-55-Math.abs(x)*.29)+torn*x*.14
+      const k=pin(...surface(x,y,4),M.line,.68,'upper')
+      b.normals[k].set(x*.021,0,1).normalize()
+      return k
+    })
+    b.join(lip(false),lip(true),true)
+    return
+  }
   if(b.close&&!covered){
     // Separate folded locks grow out of the crown and drape over one
     // temple. A work cap tucks them in as one group in both passes.
@@ -172,15 +214,29 @@ export function portrait(b,relaxed=false,covered=false){
     const sag=side*[1.48,-1.17,-2.2,1.96][b.model]
     const eye=(zone,q,xyz)=>draw(zone,q,xyz.map(([x,y,z])=>[x*side,y+sag,z]),v(.346*side,0,1),
       [M.line,M.eye,M.iris].includes(zone)?'eye':'upper')
-    eye(M.line,1.034,[[17,1,87],[26,6,89],[39,5,86],[52,-3,78],[41,-6,81],[28,-6,85]])
-    eye(M.eye,1,[[20,.3,89],[28,4.3,90],[38,3.5,88],[48,-2.1,81],[40,-4.5,84],[29,-4.7,88]])
+    if(!relaxed){
+      const hollow=[[14,3],[29,9],[46,11],[50,-4],[41,-13],[25,-15]]
+      draw(M.line,.62,hollow.map(([x,y])=>surface(side*x,y+sag,3.2)),v(side*.34,0,1),'upper')
+      if(side===torn){
+        // A ragged, tapering crease continues down one wasted cheek.
+        const seam=(d,part,q)=>[[32,-11,1],[36,-27,3],[34,-32,6],[34,-42,4],[28,-58,.7]].map(([x,y,w])=>{
+          const k=pin(...surface(side*(x+d*w),y,2.5),part,q,'upper')
+          b.normals[k].set(side*.42,0,1).normalize()
+          return k
+        })
+        b.join(seam(0,M.line,.73),seam(1,M.line,.9),true)
+        b.join(seam(1,M.skin,.46),seam(2,M.skin,.93),true)
+      }
+    }
+    eye(M.line,relaxed?1:.59,[[17,1,87],[26,6,89],[39,5,86],[52,-3,78],[41,-6,81],[28,-6,85]])
+    eye(M.eye,relaxed?1:1.15,[[20,.3,89],[28,4.3,90],[38,3.5,88],[48,-2.1,81],[40,-4.5,84],[29,-4.7,88]])
     if(!b.close)continue
     // The cloudy cornea, iris and pupil are lit geometry under an actual
     // upper lid. Never add light, regardless of time of day or weather.
     const eyeX=[33,35,31,32][b.model]+1.6*side
-    const iris=(r,q)=>eye(M.iris,1-q*.466,ring(7,(s,c)=>[eyeX+r*s,c*r*.773-.216,91.4-r*s*.222+q]))
-    iris(5.17,0)
-    iris(2.053,.693)
+    const iris=(r,q,shade)=>eye(M.iris,shade,ring(7,(s,c)=>[eyeX+r*s,c*r*.773-.216,91.4-r*s*.222+q]))
+    iris(5.17,0,relaxed?1:1.12)
+    iris(2.053,.693,.68)
     const ridge=(panel,shade,slope)=>slope.map(([x,y,z])=>{
       const j=pin(x*side,y+sag,z,panel,shade,'upper')
       b.normals[j].set(x*side*.012,.197,1).normalize()
@@ -232,7 +288,7 @@ export function portrait(b,relaxed=false,covered=false){
   // together even when viewed from below. Only the lower arc follows
   // the moving jaw. Teeth share the curve and root into the shadow.
   const curve=x=>101.5-x*x*.0149
-  const edge=(x,lower)=>lower?-75+6.8*(x/31)**2:-57.5-7.2*(x/31)**2
+  const edge=(x,lower)=>(lower?-75+6.8*(x/31)**2:-57.5-7.2*(x/31)**2)+torn*x*.14
   const row=(lower,pigment,shade,dy,dz)=>Array.from({length:b.close?9:5},(_,i)=>{
     const x=(i/(b.close?8:4)-.5)*58
     const k=pin(x,edge(x,lower)+dy,curve(x)+dz,pigment,shade,lower?'jaw':'upper')
@@ -240,11 +296,12 @@ export function portrait(b,relaxed=false,covered=false){
     return k
   })
   b.join(row(false,M.line,.86,0,-.7),row(true,M.line,.78,0,-.7),true)
-  if(!b.close)return
   for(const lower of [false,true]){
+    if(lower&&!b.close)break
     const color=lower?.779:.594
-    b.join(row(lower,M.lip,color,lower?-3.7:3.5,0),row(lower,M.lip,color,0,.53),true)
+    if(b.close)b.join(row(lower,M.lip,color,lower?-3.7:3.5,0),row(lower,M.lip,color,0,.53),true)
     for(let i=-3;i<4;i++){
+      if(i===torn*(b.model<2?1:2))continue
       const x=i*6.823+(lower?-.5:.45)
       const length=(lower?3.76:4.84)+.819*Math.sin(i*3.072+b.model+2)-(i===-2?.91:0)
       const tooth=[[-3.43,0],[3.43,0],[3.12,1],[-2.94,1]].map(([u,t])=>{

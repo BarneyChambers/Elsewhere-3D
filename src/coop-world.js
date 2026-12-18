@@ -387,7 +387,8 @@ export class CoopWorld{
       this.pursued.add(z)
       z.sight=Math.min(z.sight,.16)
       z.alert=5
-      z.memory=p.p.slice()
+      z.memory=p.p.slice();z.memoryY=p.y
+      z.search=z.searchUntil=undefined
     }else this.pursued.delete(z)
   }
   bite(id){

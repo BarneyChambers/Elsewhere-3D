@@ -30,7 +30,7 @@ function build(b,state,single,helmet){
   const bottom=full||at('trousers')||at('shorts')||at('underwear')
   const kilt=at('skirt')||at('dress')
   const person=b.person
-  const skin={color:person.skin,condition:state.stage>=2?{blood:.47}:{},fit:1,length:1,sleeve:1}
+  const skin={color:person.skin,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
   const emit=(item,draw,...args)=>{
     if(!item||single&&item.id!==single)return
     b.start(item)
@@ -40,8 +40,8 @@ function build(b,state,single,helmet){
     b.start(skin)
     const sealed=['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet']
     if(!costume&&helmet!=='closed'&&!sealed.includes(at('helmet')?.id)){
-      // Keep skin damage legible without covering the eyes and lips.
-      b.stain*=.25+.18*person.loss
+      // The wound and teeth are modelled separately from cloth stains.
+      b.stain=0
       face(b,person,{
         helmet:helmet||at('helmet')?.id,hat:at('headwear')?.id,mask:at('faceCovering')?.id,
         glasses:!!at('eyewear'),respirator:!!at('respirator'),collar:!!at('neckwear'),

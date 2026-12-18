@@ -308,7 +308,7 @@ You can preview all twenty in **Gallery → Rare costumes**. Importing a saved o
 
 ## From civilian to infected
 
-In the studio, choose **037 · Paramedic**, select **Face** and change **Infection**. The same face and jacket are shown below at each stage. The collar stains first, then the eyes cloud and the jaw drops. Choose **Civilian** to return to the original face.
+In the studio, choose **037 · Paramedic**, select **Face** and change **Infection**. The same face and jacket are shown below at each stage. Even the first infected stage has sunken eyes, clouded irises and a crooked jaw. Later stages expose more teeth, darken the wounds and weather the uniform. Choose **Civilian** to return to the original face.
 
 ![A single paramedic shown as a civilian, recently infected, bloodstained, with outbreak injuries, weathered, decomposing and long-term infected](screens/wardrobe-infection.jpg)
 

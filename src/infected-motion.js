@@ -29,7 +29,10 @@ export const alertTurn=15,shuffle=17,reachPair=19,lastCue=reachPair+1
 export const contact=.54
 export function motionTrack(z){
   const seed=hash(z.id)
-  return {style:seed%3,idleRate:.211+.102*((seed>>>11)&255)/255,seed:(seed>>>8)/16777216,clip:0,gait:0,
+  // A few restless bodies break up the longer slumps in a waiting crowd.
+  // Keep this clock independent of movement distance and network ticks.
+  const restlessness=((seed>>>11)&255)/255
+  return {style:seed%3,idleRate:.171+.196*restlessness**2,seed:(seed>>>8)/16777216,clip:0,gait:0,
     from:0,fromFraction:0,dominant:0,since:-1,seen:!!z.see,detailUntil:-1,
     turn:(seed>>>4)&1,step:(seed>>>5)&1,reach:(seed>>>6)&1,attacking:false,
     cue:0,started:0,length:0,turnAt:0,stepAt:0}

@@ -2,8 +2,8 @@ import {dist2,sub,unit} from './geo.js'
 
 // The street field is single-valued at each x,z. A station needs several
 // independent values at that address, including two halves of a stair.
-// Flood only the walkable component starting at the survivor. All enemies
-// chasing that seat share the result and the existing final capsule sweep.
+// Flood only the walkable component starting at a sound or sighting. All
+// enemies following that clue share the result and the final capsule sweep.
 const step=.6,extent=144,limit=16384
 const neighbours=[[1,0],[0,1],[-1,0],[0,-1]]
 const key=(x,z)=>x*512+z
@@ -28,19 +28,19 @@ export class UndergroundFlow{
     this.cells.set(k,cell)
     this.queue.push(cell)
   }
-  update(g){
+  update(g,p=g.p,y=g.y,budget=192){
     // The budget is per simulation step, not per pursuer. Reset the local
     // search when a link disappears, the target turns up a flight, or the
     // noise source moves several metres away.
     if(this.space!==g.space||this.version!==g.navVersion||
-       dist2(g.p,this.origin)>3.6**2||Math.abs(g.y-this.queue[0].y)>1.3){
-      this.space=g.space;this.version=g.navVersion;this.origin=g.p.slice()
-      const seed={p:this.origin,x:0,z:0,y:g.y}
+       dist2(p,this.origin)>3.6**2||Math.abs(y-this.queue[0].y)>1.3){
+      this.space=g.space;this.version=g.navVersion;this.origin=p.slice()
+      const seed={p:this.origin,x:0,z:0,y}
       this.cells.clear();this.cells.set(0,seed)
       this.queue.length=0;this.queue.push(seed)
       this.front=0
     }
-    const end=this.front+192
+    const end=this.front+budget
     while(this.front<this.queue.length&&this.front<end){
       const cell=this.queue[this.front++]
       for(const [dx,dz] of neighbours)this.add(cell.x+dx,cell.z+dz,cell)

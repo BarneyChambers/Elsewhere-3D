@@ -74,19 +74,43 @@ export const gloves={dinoClaws:[54,87,51],leatherGloves:[42,58,35],workGloves:[4
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
   const [w,h,d]=skin?[36,9,25]:gloves[id],big=id==='boxingGloves'
+  const loss=skin&&b.person?.loss
+  const tendon=loss?tint(c,1.12):c
+  const knuckle=loss?tint(c,.76-loss*.18):c
   if(!skin)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
-  b.loft(j,c,[[738,w*.73,d*.89,s*390,28],[773,w,d*1.2,s*381,31],[827,w*.94,d*1.1,s*366,26],[869,Math.min(w,46),40,s*362,20]],10)
+  b.loft(j,c,[[738,w*.73,d*.89,s*390,28,knuckle],[773,w,d*1.2,s*381,31,tendon],
+    [827,w*.94,d*1.1,s*366,26],[869,Math.min(w,46),40,s*362,20]],10)
+  if(loss&&b.close){
+    // Long ridges on the back of the palm end in a torn patch on one hand.
+    for(const k of [-1,0,1])b.patch(j,tendon,[[s*398,838,23+k*6],[s*419,775,31+k*12],
+      [s*417,750,32+k*13],[s*418,779,35+k*12]])
+    if(s===b.person.part)b.patch(j,b.blood?0x622927:0x3a3531,
+      [[s*404,818,29],[s*418,779,12],[s*417,784,26],[s*418,755,20],[s*416,783,42]])
+  }
   b.ball(j,c,s*346,789,62,w*.48,43,w*.61,7)
   if(big||id==='mittens')b.ball(j,c,s*390,751,35,w,79,d*1.18)
-  else if(b.close)for(let k=0;k<4;k++){
+  else if(b.close||loss&&!b.far)for(let k=0;k<4;k++){
     if(b.person?.loss>0){
       // A reaching hand leaves the index extended while the smaller
       // fingers hook in. Offset the grip on the two wrists independently.
       const flex=(s===b.person.part?1:.58)+b.person.loss*.24
       const curl=[9,19,28,31][k]*flex
       const tip=[675,672,685,700][k]+curl*.49
-      b.tube(j,c,[[s*388,763,55-k*17],[s*400,723+k*3,66-k*24],
-        [s*(399-curl*.4),tip+14,74-k*29],[s*(395-curl),tip,77-k*31]],skin?9:10)
+      const x=395-curl,z=77-k*31
+      if(!b.close){
+        // A pair of bent planes keeps the hooked silhouette at medium range.
+        const base=48-k*14
+        b.patch(j,c,[[s*387,755,base-9],[s*387,755,base+9],[s*x,tip,z+6],[s*x,tip,z-6]])
+        b.patch(j,knuckle,[[s*398,755,base],[s*405,726,base],[s*x,tip,z],[s*380,755,base]])
+        continue
+      }
+      b.tube(j,loss?tint(c,.88):c,[[s*388,763,55-k*17],[s*400,723+k*3,66-k*24],
+        [s*(399-curl*.4),tip+14,74-k*29],[s*x,tip,z]],skin?9:10)
+      if(loss){
+        const nail=k===b.person.broken?knuckle:0xc2b899
+        b.patch(j,nail,[[s*(x+9+curl*.45),tip+12,z-6],[s*(x+9+curl*.45),tip+12,z+5],
+          [s*(x+4),tip-6,z+5],[s*(x-6),tip-10-6*loss,z-3],[s*(x+2),tip-7,z-6]])
+      }
     }else b.tube(j,c,[[s*388,768,57-k*18],[s*396,724,58-k*18],[s*376,696+k*6,54-k*16]],11)
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }

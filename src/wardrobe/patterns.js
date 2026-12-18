@@ -232,6 +232,26 @@ function course(s,y,r,arm,color){
 function trimBand(b,j,c,s,y,r,arm,h){
   b.loft(j,c,[course(s,y,r,arm),course(s,y+h,r+2,arm)],12,.82,0)
 }
+// Pull exposed tissue towards the limb centre along an irregular seam.
+// Reuse the original skin rings and joint weights underneath torn clothing.
+function waste(b,rings,s,arm){
+  const {loss,part,broken}=b.person
+  const woundSide=s===part
+  for(let i=1;i<rings.length-1;i++){
+    const row=rings[i],n=row.length
+    const k=(n+(woundSide?broken:1)-1+(i%3===1?1:0))%n
+    const center=arm?4:5
+    const depth=Math.max(0,1-Math.abs(i-center+broken*.5)*.31)*loss
+    const index=row[k],opposite=row[(k+n/2)%n]
+    b.points[index].lerp(b.points[opposite],depth*(woundSide?.16:.07))
+    const c=index*3
+    const bruised=b.blood&&woundSide
+    b.color[c]*=1-depth*(bruised?.32:.65)
+    b.color[c+1]*=1-depth*(bruised?.92:.68)
+    b.color[c+2]*=1-depth*(bruised?.84:.55)
+  }
+}
+
 export function sleeveLength(g,s){
   if(/Sleeve/.test(g.zone)&&g.zone.startsWith(s===1?'left':'right')&&tattered(g)>.56)return 0
   return g.sleeve??garments[g.id]?.sleeve??1
@@ -250,8 +270,9 @@ export function sleeve(b,g,s,skin=false,covered=0){
   }
   const hole=!skin&&cutaway(b,g,'arm',s)
   const target=/Shoulder/.test(g.zone)?1390:1123
-  b.loft(j,c,rows.map((y,i)=>course(s,y,(width(y)+(i%2?2:-1))*(y>1440?.48:y>1410?.82:1),true)),
+  const rings=b.loft(j,c,rows.map((y,i)=>course(s,y,(width(y)+(i%2?2:-1))*(y>1440?.48:y>1410?.82:1),true)),
     12,.94,3,hole?(r,k,n)=>Math.abs(rows[r]-target)<65&&(k===0||k===n-1&&shot(g)>.58):null)
+  if(skin&&b.person?.loss)waste(b,rings,s,true)
   if(skin||b.far)return
   trimBand(b,j,tint(c,.77),s,hem,width(hem)+5,true,id==='rolledShirt'?54:23)
   if(g.pattern==='reflective'||id==='spaceSuit'||id==='jersey'){
@@ -309,8 +330,9 @@ export function leg(b,g,s,skin=false,underHem=0){
   const rows=[hem,...[hem+22,226,341,424,474,526,581,675,779,847,902].filter((y,i)=>
     y>hem+1&&y<top-12&&(i<1||y>hem+35)&&(b.close||![0,2,4,6,8,10].includes(i))),top]
   const hole=!skin&&cutaway(b,g,'leg',s)
-  b.loft(j,c,rows.map((y,i)=>course(s,y,easeAt(y)+(i%2?1.8:0),false)),12,trim==='pleats'?.64:.87,3,
+  const rings=b.loft(j,c,rows.map((y,i)=>course(s,y,easeAt(y)+(i%2?1.8:0),false)),12,trim==='pleats'?.64:.87,3,
     hole?(r,k,n)=>Math.abs(rows[r]-529)<55&&(k===0||k===n-1||k===1&&shot(g)>.84):null)
+  if(skin&&b.person?.loss)waste(b,rings,s,false)
   if(skin||b.far)return
   trimBand(b,j,tint(c,.78),s,sock?end-21:hem,easeAt(sock?end:hem)+4,false,21)
   if(stageBottoms[id])stageLegTrim(b,g,s,sock?end:hem,easeAt)

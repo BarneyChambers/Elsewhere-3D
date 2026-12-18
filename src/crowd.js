@@ -38,6 +38,7 @@ export const slotStart=slot=>slot>=alertTurn?cueStart+(slot-alertTurn)*(cueFrame
 const duration=slot=>slot>=alertTurn?cueFrames:slot===climb?climbFrames:slot===shove?pressFrames:FRAMES
 export const rows=slotStart(lastCue)+cueFrames+1
 const V=THREE.Vector3,Q=THREE.Quaternion
+const forwardFold=new V(1,0,0),vertical=new V(0,1,0)
 function reachOut(upper,end,want,weight){
   const current=end.getWorldPosition(new V()).sub(upper.getWorldPosition(new V())).normalize()
   const target=current.clone().lerp(want.normalize(),weight).normalize()
@@ -70,7 +71,7 @@ function walkStance({mesh,hips,legs},style,model,f){
   const weight=load(f)
   const heavy=style===0,uneven=style===1,lead=leadSide(style,model)
   const width=heavy?.17:uneven?.125:.083
-  const sway=heavy?.039:uneven?.049:.009
+  const sway=heavy?.055:uneven?.068:.012
   const drop=heavy?.05+.03*weight*weight:uneven?.034+.021*lead*weight:.017
   // Match the distance clock in horde.js. Widen the support interval
   // on the heavy beat and let the forward stride release early.
@@ -97,7 +98,11 @@ function walkStance({mesh,hips,legs},style,model,f){
       }
       goal.y+=(.007-low)*support
     }
-    goal.y+=swing*(uneven&&side===lead?.047:.088)
+    // Drag the weak boot. Fade the scuff out before the heel plants,
+    // so the loaded foot still travels at the full stride speed.
+    const drag=uneven&&side===lead
+    goal.y+=swing*(drag?.041:.088)
+    if(drag)goal.z-=.047*swing
     if(!heavy&&!uneven)goal.z-=.067*swing
   }
   hips.position.x=weight*sway
@@ -117,23 +122,28 @@ function restingGaze(body,model,slot,f){
   const beat=TAU*f
   let x=side*.077,y=-.213,tilt=side*.069
   if(slot===0){
-    // Lag one wrist behind the glance. Four different reach envelopes
-    // keep idle groups from settling into one repeated profile.
-    const scan=Math.sin(beat+model*1.427)
-    const lag=Math.sin(beat+model*1.427-.62)
-    const weight=smooth((lag+.67)/1.61)
+    // Let the torso sag through the idle, then break the stillness
+    // with a sharp glance. The hand follows after the head has turned.
+    const phase=beat+model*1.427
+    const scan=Math.sin(phase),lag=Math.sin(phase-.62)
+    const jolt=Math.max(0,scan)**8
+    const slump=.5-.5*Math.cos(phase+.41)
+    const weight=smooth((lag+.94)/1.94)
     body.back.rotateY(side*(.057+.114*weight))
+    body.lower.rotateX(.124*slump-.094*jolt)
+    body.back.rotateZ(side*(.086*slump-.081*lag))
     hips.updateWorldMatrix(true,true)
     const {upper,elbow,hand}=body.arms[model%2?0:1]
-    const height=[.984,1.171,1.238,.931][model]
-    const depth=[.37,.472,.282,.518][model]
+    const height=[1.136,1.196,1.302,1.02][model]
+    const depth=[.484,.526,.416,.572][model]
     if(weight>0){
-      const goal=hand.getWorldPosition(new V()).lerp(new V(-side*(.343+.039*lag),height,depth),weight*.74)
+      const goal=hand.getWorldPosition(new V()).lerp(new V(-side*(.39+.039*lag),height,depth),weight*.79)
       reach(upper,elbow,hand,goal,new V(-side*.413,-.351,-.189),weight*.79)
+      turnBone(hand,new Q().setFromAxisAngle(forwardFold,.41*weight))
     }
-    x+=.214*scan*(.86+.22*Math.cos(beat*2))
-    y+=.061*Math.sin(beat+.45)+.057*Math.cos(beat*2+model)
-    tilt+=.096*Math.sin(beat-.42+model)
+    x+=.181*scan*(.86+.22*Math.cos(beat*2))+.214*side*jolt
+    y+=.038*Math.sin(beat+.45)-.132*slump+.251*jolt
+    tilt+=side*(.205*slump-.227*jolt)+.089*Math.sin(beat-.42+model)
   }else if(slot===shove){
     x+=side*.094*Math.sin(beat)
     y+=.104*Math.cos(beat)
@@ -157,18 +167,23 @@ function swipePose(rig,model,f,lead,low=false){
   const drive=smooth((f-.317)/.223)*(1-smooth((f-.564)/.238))
   const active=smooth((f-.04)/.251)*(1-smooth((f-.638)/.326))
   const side=lead??(model%2?-1:1)
-  lower.rotateX((low?.436:.351)*drive-.132*wind)
-  back.rotateX(.147*drive)
+  lower.rotateX((low?.398:.323)*drive-.149*wind)
+  back.rotateX(.239*drive)
   back.rotateY(side*((low?.445:.539)*drive-.293*wind))
   if(low)back.rotateZ(-side*.212*active)
   lower.updateWorldMatrix(true,true)
-  followGaze(rig,new V(side*(.077-.16*wind)*(1-active),-.213+.126*active,1))
+  followGaze(rig,new V(side*(.077-.236*wind),-.213+.194*active-.149*drive,1))
+  rig.head.rotateZ(side*(.244*wind-.169*drive))
   for(const [i,{upper,elbow,hand}] of arms.entries()){
     const s=i?-1:1,leading=s!==side
-    const pose=leading?new V(s*(.537-.494*drive),(low?1.298:1.529)-.39*drive,.113+.81*drive):
-      new V(s*(.321+.124*drive),.921-.245*drive,.343-.388*drive)
+    if(leading)turnBone(upper.parent,new Q().setFromAxisAngle(vertical,s*(.092*wind-.295*drive)))
+    const pose=leading?new V(s*(.537-.494*drive),(low?1.298:1.529)-.329*drive,.113+.91*drive):
+      new V(s*(.321+.189*drive),1.089-.254*drive,.393-.41*drive)
     const goal=hand.getWorldPosition(new V()).lerp(pose,active)
     reach(upper,elbow,hand,goal,new V(s*.154,-.281,-.273),active)
+    // Curl over the target as the shoulder passes it. The hand begins
+    // the rake after contact, then hangs loose on recovery.
+    if(leading)turnBone(hand,new Q().setFromAxisAngle(forwardFold,.58*smooth((f-.52)/.174)*active-.14*wind))
   }
 }
 // A glance leads with the eyes and shoulders. A blocked step transfers
@@ -272,10 +287,9 @@ export function bake(rig,model,data,firstRow=model*rows){
   const body={head,neck:head.parent,hips,legs,mesh,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
     arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),
       elbow:root.getObjectByName(side+'ForeArm'),hand:root.getObjectByName(side+'Hand')}))}
-  const posed=[body.lower,spine,body.neck,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
+  const posed=[body.lower,spine,body.neck,head,...body.arms.flatMap(a=>[a.upper.parent,a.upper,a.elbow,a.hand])]
   preparePursuit(body,model)
-  const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot,l.toe]),
-    ...body.arms.flatMap(a=>[a.upper.parent,a.hand])]
+  const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot,l.toe])]
   for(let slot=0;slot<=lastCue;slot++){
     const i=slot<7||slot>=shove?slot:(slot-7)%3+1
     const samples=duration(i)

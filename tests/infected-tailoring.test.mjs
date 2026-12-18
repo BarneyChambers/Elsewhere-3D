@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {Triangle,Vector3} from 'three'
+import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Triangle,Vector3} from 'three'
 import {library} from '../src/crowd.js'
 import {panel} from '../src/infected-form.js'
+import {heads} from '../src/infected-head.js'
 import {trunk} from '../src/injury.js'
 import {bodyGeometry} from '../src/infected-body.js'
 import {seamLayout} from '../src/skin-seams.js'
@@ -133,6 +134,35 @@ test('a sculpted brow, recessed eyes, projected nose and chin land on the four h
       assert.ok(nose>socket+.024)
     }
   }
+})
+
+test('both cloudy eyes and the hollow jaw stay in front of the skull through both crowd transitions',()=>{
+  const ray=new Raycaster(),material=new MeshBasicMaterial({side:DoubleSide})
+  for(const [model,{mesh}] of rigs.entries())for(let lod=0;lod<3;lod++){
+    const [x0,y0,,xs,ys]=heads[model]
+    const geo=bodyGeometry(mesh.skeleton,model,lod),body=new Mesh(geo,material)
+    const label=library[model]+' LOD '+lod
+    assert.ok(geo.attributes.position.array.every(Number.isFinite),label)
+    const {dyed,rigJoints}=geo.attributes,head=mesh.skeleton.bones.findIndex(b=>b.name==='Head')
+    for(let i=0;i<dyed.count;i++)if(rigJoints.getX(i)===head){
+      const shade=dyed.getY(i)
+      assert.ok(shade>=.45&&shade<=1.15,label+' head panel '+dyed.getX(i)+' light '+shade)
+      if(dyed.getX(i)===panel.eye)assert.ok(shade>1,label+' cloudy cornea')
+    }
+    const visible=(x,y)=>{
+      ray.ray.origin.set((x0+x*xs)*.001,(y0+y*ys)*.001,.3)
+      const hit=ray.intersectObject(body,false)[0]
+      return hit&&geo.attributes.dyed.getX(hit.face.c)
+    }
+    for(const s of [-1,1]){
+      const eye=[-4,0,4].map(y=>visible(33*s,y))
+      assert.ok(eye.some(part=>part===panel.eye||part===panel.iris),label+' eye '+s)
+    }
+    assert.equal(visible(0,-76),panel.line,label+' mouth')
+    if(lod!==2)assert.ok([-2,0,2].some(x=>visible(x,-60)===panel.tooth),label+' teeth')
+    geo.dispose()
+  }
+  material.dispose()
 })
 
 test('the barista’s folded hat follows the actual eyes and skull on all four rigs',()=>{

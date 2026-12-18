@@ -1,4 +1,6 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
+import {Soundscape,listen,remember,searchNearby} from './infected-perception.js'
+import {steerPursuit} from './infected-steering.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
@@ -146,6 +148,7 @@ export class Flow{
     for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(a,N,1,this.ox,this.oz,s)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
     this.version=g.navVersion;this.support=g.support;this.target=-1
+    this.trails=[];this.nextTrail=0
   }
   crossesWater(p,q){
     if(!this.hasWater)return false
@@ -188,6 +191,26 @@ export class Flow{
       if(!a[k-N]&&d[k-N]===INF){d[k-N]=next;queue[tail++]=k-N}
     }
     this.reachable=tail
+  }
+  // Static clues may lead away from the player. Share the raster, water
+  // and scratch queue, but never take a gradient to a different destination.
+  // Allocate at most four cost sheets and refresh at most one per 100 ms.
+  trail(g,p){
+    const goal=this.index(p)
+    if(goal<0)return
+    if(goal===this.target)return this
+    let field=this.trails.find(f=>f.target===goal)
+    if(!field&&g.time>=this.nextTrail){
+      this.nextTrail=g.time+.1
+      if(this.trails.length<4){
+        field=Object.create(this)
+        field.cost=new Uint16Array(AREA)
+        this.trails.push(field)
+      }else field=this.trails.reduce((a,b)=>a.used<b.used?a:b)
+      field.update(g,true,p)
+    }
+    if(field)field.used=g.time
+    return field
   }
   toward(p,g,terrainY){
     let index=this.index(p)
@@ -236,7 +259,8 @@ export class Flow{
 // fields, so apply the same defaults on resume without re-rolling any state.
 export function infectedState(z){
   return {gear:undefined,attire:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
-    memory:undefined,reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
+    memory:undefined,memoryY:undefined,seenVelocity:undefined,rally:undefined,rallyY:undefined,search:undefined,searchUntil:undefined,
+    reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
 }
 // The atlas checks native snapshots before JSON encoding. Strip unused
 // slots on a copy so saving never changes the live actor's property layout.
@@ -293,10 +317,9 @@ export function prepareHorde(games,entries){
     h.owned??=[]
     h.owned.length=0
     g.simulatedCount=0
-    if(h.noise&&h.published!==h.noise&&h.noise.until>g.time){
-      h.published=h.noise
-      room.sounds.push(h.noise)
-    }
+    h.sounds.sample(g)
+    room.sounds.push(...h.sounds.events)
+    if(h.sounds.step)room.sounds.push(h.sounds.step)
   }
   for(const {a:z,owner,source} of entries){
     if(!owner){
@@ -308,17 +331,7 @@ export function prepareHorde(games,entries){
     owner.simulatedCount++
     room.actors.push(z)
     if(z.hp<=0)continue
-    let plan=schedules.get(z)
-    if(!plan){
-      plan={phase:hash(z.id)>>>0,elapsed:0,sound:null}
-      schedules.set(z,plan)
-    }
-    for(const noise of room.sounds){
-      if(dist2(z.p,noise.p)>=noise.radius**2)continue
-      if(plan.sound?.decoy&&plan.sound.until>owner.time&&!noise.decoy&&noise.radius<26)continue
-      plan.sound=noise
-      if(!z.see&&z.alert<=0||noise.decoy)z.sight=0
-    }
+    if(!schedules.has(z))schedules.set(z,{phase:hash(z.id)>>>0,elapsed:0})
   }
   games[0].horde.organize(room,room.actors,origin)
 }
@@ -351,12 +364,19 @@ export class Horde{
     this.contacts=new VehicleContacts()
     this.climbs=new Climbers()
     this.groups=new Map();this.tangle=0
+    this.sounds=new Soundscape()
     this.attackWait=0;this.groan=0;this.noise=null;this.cooldown=0;this.count=0
   }
-  hear(p,r,seconds=1,decoy=false){
-    if(this.noise&&this.noise.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
-    const metro=!!this.g.space.metro?.(this.g.p,this.g.y)
-    this.noise={p:p.slice(),radius:r,until:this.g.time+seconds,decoy,metro}
+  get noise(){return this.sounds.last}
+  set noise(event){
+    this.sounds.last=event
+    if(!event){this.sounds.events.length=0;this.sounds.step=null;this.sounds.nextStep=0}
+  }
+  hear(p,r,seconds=1,decoy=false,y=this.g.y){
+    const sound=this.sounds.emit(this.g,p,r,seconds,decoy,y)
+    // Wildlife and instrument panels still consume the last explicit cue.
+    if(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
+    this.noise=sound
   }
   // Killed IDs are permanent. These smaller, temporary footprints also
   // stop never-admitted occupants backfilling the fight when slots free up.
@@ -558,6 +578,8 @@ export class Horde{
       if(spawnExposed(g,p)||g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
       delete z.floorY;delete z.flight;clearClimb(z)
       z.p=p;z.home=p.slice();z.yaw=heading(sub(g.p,p))
+      z.rally=g.p.slice();z.rallyY=g.y
+      z.memory=z.memoryY=z.search=z.searchUntil=undefined
       z.sight=0;z.stuck=0;z.attack=0;z.see=false;z.reroute=false;z.decoy=false
       return true
     }
@@ -642,30 +664,58 @@ export class Horde{
     }
     return [x,y]
   }
-  sense(z,d,g,ground){
-    const shared=this.shared&&schedules.get(z)?.sound
-    const noise=shared&&shared.until>g.time?shared:this.noise
-    const noisy=noise&&!!noise.metro===!!z.metro&&g.time<noise.until&&dist2(z.p,noise.p)<noise.radius**2
+  sense(z,d,g,ground=z.floorY??g.space.height(z.p)){
     let check=d<6||z.force&&d<32
     if(!check){
       const arc=dot(unit(sub(g.p,z.p)),facing(z.yaw))
       const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
-      check=d<visibleRange*(arc>-.23?1:.52)
+      check=arc>-.23&&d<visibleRange
     }
-    const toward=check?g.space.cast(z.p,(ground??z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
+    const toward=check?g.space.cast(z.p,ground+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
-    if(fresh&&z.see&&!z.force&&!(noisy&&noise.decoy))this.warn(z)
-    if(z.see||noisy||d<g.volume){
-      z.alert=z.see?11:Math.max(z.alert,5.8)
-      z.memory=(noisy&&(noise.decoy&&d>3.6||shared&&!z.see)?noise.p:g.p).slice()
-      z.decoy=noisy&&noise.decoy&&d>3.6
-      if(z.see&&d<12&&g.time>this.groan){
+    const cue=listen(g,z,ground,this.shared?.sounds||this.sounds.events,!this.shared&&this.sounds.step)
+    if(!z.see)z.seenVelocity=undefined
+    if(cue?.decoy&&d>3.6){
+      remember(z,cue.p,cue.y,5.8,true)
+    }else if(z.see){
+      if(fresh&&!z.force)this.warn(z)
+      z.seenVelocity=g.velocity.slice()
+      z.alert=11
+      remember(z,g.p,g.y,11)
+      if(d<12&&g.time>this.groan){
         this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
       }
-    }else if(d<3){z.alert=3.6;z.memory=g.p.slice();z.decoy=false}
-    else if(z.decoy&&!noisy){z.decoy=false;z.alert=0;z.wander=0}
+    }else if(cue){
+      remember(z,cue.p,cue.y,cue.motion?4.2:Math.min(13,5+cue.radius*.09))
+    }else{
+      z.decoy=false
+      if(z.memory&&(z.alert>0||z.force)&&!z.flight)searchNearby(g,z,ground)
+    }
+  }
+  stationRoute(z,ground,p,y){
+    // Share stair floods by the heard location and deck. Never retarget a
+    // field in use by another group, even when both are at the same x,z.
+    const list=this.stationFields??=[]
+    let field=list.find(f=>Math.abs(f.queue[0].y-y)<1.3&&dist2(f.origin,p)<3.6**2)
+    if(!field){
+      if(list.length===3){
+        const oldest=list.reduce((a,b)=>a.used<b.used?a:b)
+        if(this.g.time-oldest.used<.45)return
+        list.splice(list.indexOf(oldest),1)
+      }
+      field=new UndergroundFlow()
+      list.push(field)
+    }
+    if(field.tick!==this.tick){
+      field.tick=this.tick;field.used=this.g.time
+      if(this.floodTick!==this.tick){this.floodTick=this.tick;this.floodBudget=192}
+      const allowance=Math.min(this.floodBudget,Math.floor(192/list.length))
+      field.update(this.g,p,y,allowance)
+      this.floodBudget-=allowance
+    }
+    return field.toward(z.p,ground)
   }
   warn(z){
     // A sighting can attract neighbours. The second group knows the last
@@ -679,7 +729,7 @@ export class Horde{
       for(const other of nearby){
         if(other===z||!!other.metro!==!!z.metro||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
         if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
-        other.alert=4.2;other.memory=g.p.slice();other.decoy=false
+        remember(other,g.p,g.y,4.2)
       }
     }
   }
@@ -854,13 +904,14 @@ export class Horde{
       this.windowQueue=new Set()
     }
     if(g.shots?.queue?.length)processShots(g)
+    if(!this.shared)this.sounds.sample(g)
     this.tick++
     if(g.attack>0)this.impact()
     if(g.coopWorld?.following)return
     const underground=!!g.space.metro?.(g.p,g.y)
     if(underground!==this.underground){
       this.underground=underground
-      if(!underground)this.metroFlow=null
+      if(!underground)this.stationFields=null
       this.cooldown=0
     }
     this.attackWait=Math.max(0,this.attackWait-dt)
@@ -877,7 +928,7 @@ export class Horde{
       if(this.shared)Object.assign(this,this.observed)
       return
     }
-    let flowPending=!!this.shared,stationPending=underground
+    let flowPending=!!this.shared
     if(!underground){
       if(flowPending)this.flow.prepare(g)
       else this.flow.update(g)
@@ -956,17 +1007,29 @@ export class Horde{
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
       near=Math.min(near,distance)
+      // A wave starts with one rally point, even outside sight range.
+      // Losing the player behind cover must not move that point with them.
+      if(z.force&&!z.rally){z.rally=g.p.slice();z.rallyY=g.y}
       z.sight-=dt
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g,ground)
+        // Once a wave has swept an upper storey, backtrack through its
+        // entrance. The survivor could be hiding on either side of it.
+        if(z.force&&!z.see&&!z.decoy&&!z.flight&&base?.stairs&&base.door&&z.alert<9&&
+           z.memoryY>base.y+.4&&Math.abs(z.floorY-z.memoryY)<.32){
+          const exit=g.space.nearby(base.door,'doors',.15).find(d=>d.id===base.id)
+          if(exit)remember(z,add(exit.p,exit.out,1.4),base.y,6)
+        }
         if(visitor)g.coopWorld.sense(z,ground,distance)
         const looking=!z.metro&&!low&&windowSense(g,z,distance)
         const opening=!z.metro&&seekWindow(g,z,distance)
-        if((looking||opening&&(z.alert>0||z.force||distance<5))&&!z.see&&!z.decoy){
-          z.alert=Math.max(3.8,z.alert)
-          z.memory=g.p.slice()
-        }
+        if(looking&&!z.see&&!z.decoy&&!g.effects.obscured(z.p,g.p,g.y))remember(z,g.p,g.y,3.8)
+        else if(opening&&(z.alert>0||z.force)&&!z.decoy)z.alert=Math.max(3.8,z.alert)
+      }
+      if(z.alert>0&&z.alert<=dt&&!z.force&&!z.flight){
+        z.search=z.searchUntil=z.memoryY=undefined
+        z.wander=0
       }
       z.alert=Math.max(0,z.alert-dt)
       z.wait-=dt;z.wander-=dt
@@ -984,7 +1047,10 @@ export class Horde{
         z.speed=0
         continue
       }
-      const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
+      const tracking=chase&&z.see&&!z.decoy
+      const aim=tracking&&(distance<3.6||!z.memory)?g.p:z.search||z.memory||z.rally||z.home
+      const aimY=z.memoryY??z.rallyY??ground
+      const live=aim[0]===g.p[0]&&aim[1]===g.p[1]&&Math.abs(aimY-g.y)<.36
       let u=unit(sub(aim,z.p)),speed=0
       const entry=chase&&!z.metro&&approachWindow(g,z)
       if(z.ingress)continue
@@ -996,32 +1062,32 @@ export class Horde{
         }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
-        const indoor=entry||(base&&(!z.decoy||z.resident)?floorDestination(g,z,base,building,aim):null)
+        const indoor=entry||(base?floorDestination(g,z,base,building,aim,aimY):null)
         // Use the open entrance directly when a higher floor is hiding
         // the survivor. The outdoor grid rounds door jambs to whole metres.
         // Keep the sight probe inside the .291 m movement capsule so that
         // brushing a door jamb never starts a cast inside the wall.
         if(indoor)u=unit(sub(indoor,z.p))
-        else if(z.metro&&!z.decoy&&(!z.see||z.stuck>.32||Math.abs(dz)>1)){
-          if(stationPending){
-            this.metroFlow??=new UndergroundFlow()
-            this.metroFlow.update(g)
-            stationPending=false
-          }
-          const toward=this.metroFlow?.toward(z.p,ground)
+        else if(z.metro&&!z.search&&(!tracking||z.stuck>.32||Math.abs(dz)>1)){
+          const toward=this.stationRoute(z,ground,aim,aimY)
           if(toward)u=toward
         }
-        else if(!base&&waypoint&&distance<18&&!z.decoy&&
+        else if(!base&&waypoint&&live&&distance<18&&!z.decoy&&
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
-        else if(!z.metro&&!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
-          // The shared field follows terrain, even underneath an upper floor.
-          if(flowPending){this.flow.update(g);flowPending=false}
-          const steer=this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined)
-          if(steer&&dist2(g.p,aim)<19**2)u=steer
+        else if(!z.metro&&!z.support&&!(g.support&&distance<5)&&!z.search&&(!tracking||z.reroute||z.stuck>.32)){
+          if(flowPending&&live){this.flow.update(g);flowPending=false}
+          const field=live?this.flow:this.flow.trail(g,aim)
+          const steer=field?.toward(z.p,g,z.floorY===undefined?ground:undefined)
+          if(steer)u=steer
+        }
+        else if(tracking&&!close&&!elevated&&!base&&!z.flight&&Math.abs(dz)<1){
+          u=steerPursuit(g,z,u,distance,ground,this.shared?.bins||this.bins,key)
         }
         // Investigation can slow down the chase. Darkness, searching and
         // pressure from neighbours cannot exceed this actor's own pace.
-        if(!z.decoy||dist2(z.p,aim)>.9)speed=aim===g.p?z.pursuit:Math.min(z.pursuit,z.pace*(g.dark?1.14:1))
+        if(tracking||Math.abs(ground-aimY)>.66||dist2(z.p,aim)>(z.decoy?.9:.21)){
+          speed=z.search?Math.min(1.45,z.pursuit):tracking||z.force&&!z.decoy?z.pursuit:Math.min(z.pursuit,z.pace*(g.dark?1.14:1))
+        }
         if(entry)speed=Math.min(z.pursuit,dist(z.p,entry)*3.8)
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
         if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
@@ -1143,4 +1209,3 @@ export class Horde{
     if(this.shared)Object.assign(this,this.observed)
   }
 }
-

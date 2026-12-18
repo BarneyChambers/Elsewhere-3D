@@ -7,7 +7,8 @@ import {limit,tint} from './tailor.js'
 const skinTones=[0xc88e69,0x9e6545,0xe2aa86,0x805039,0xbe855e,0xefbd9b,0xb37556,0xd19777]
 const hairTones=[0x39251b,0x221d1b,0x593726,0x996339,0x833e21,0x432b1e,0x272221,0xac814e]
 const irisTones=[0x513221,0x563422,0x6b482c,0x526451,0x364e5c,0x3b281b,0x65828d,0x75552f]
-const progression=[0,.038,.14,.28,.51,.76,1]
+const progression=[0,.29,.39,.53,.68,.84,1]
+const pallor=[0x8d9279,0x969987,0x8a918e,0xa59e80]
 const sides=[-1,1]
 // Shared cuts deliberately overlap. A hairstyle belongs to a person, not
 // their occupation, and remains stable under hats and through infection.
@@ -27,7 +28,7 @@ export function features({seed,stage,preset},female=false){
   const grey=limit((age-.58)*2.35)
   const hair=blend(hairTones[Math.floor(at(1)*8)],0xb5b0a7,grey)
   const base=skinTones[Math.abs(seed)%skinTones.length]
-  const skin=blend(base,0x797d66,.68*loss)
+  const skin=loss?blend(base,pallor[Math.floor(at(36)*4)],.42+.43*loss):base
   const cuts=female?femaleCuts:maleCuts
   const style=Math.floor(at(21)*cuts.length)
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
@@ -46,7 +47,8 @@ export function features({seed,stage,preset},female=false){
   }
   return {
     skin,loss,age,hair,female,physique,
-    eyes:blend(irisTones[Math.floor(at(2)*8)],0xb2b69b,loss*.84),
+    eyes:blend(irisTones[Math.floor(at(2)*8)],0xd0d9bf,loss?.46+.46*loss:0),
+    squint:range(37,1,4.7),wound:range(38,-4,4),broken:1+Math.floor(at(39)*3),
     width:shape(3,.955,1.056,.915,1.015),jaw:shape(4,.938,1.126,.795,.985),
     length:shape(5,.986,1.084,.896,.996),
     eyesApart:shape(6,30,34,29.8,33.1),eyeSpan:shape(7,12,14.7,12.9,15.4),
@@ -57,7 +59,7 @@ export function features({seed,stage,preset},female=false){
     mouth:range(16,20,26.5),smile:range(17,-.5,2.7),
     lip:shape(18,2.9,4.9,4.1,6.3),cheek:shape(19,-2.2,2.2,.2,4.7),
     chin:shape(20,-1.5,3.4,-4.5,1.6),style,hairstyle:cuts[style],part:at(22)>.5?-1:1,
-    open:loss*(5+loss*9),stubble:!female&&at(23)<.4,ear:shape(24,.89,1.1,.82,1.02),
+    open:loss?range(40,11,17)+loss*14:0,stubble:!female&&at(23)<.4,ear:shape(24,.89,1.1,.82,1.02),
     beard:!female&&at(23)<.17,cleft:shape(25,0,2.7,0,1.1),
     beardLength:range(31,8,29),strand:range(32,.83,1.16),volume:range(33,.87,1.13),
     cheekbone:shape(34,-1.9,1.7,.3,3.2),ridge:shape(35,.7,3.8,-1.4,1.1)
@@ -129,13 +131,16 @@ function skullMesh(b,f){
   const half=detail[b.lod],path=[...half,...half.slice(1,-1).reverse().map(i=>-i)]
   const curves=levels[b.lod].map(i=>contour(f,i))
   const points=curves.map(c=>path.map(c))
-  const rows=points.map(row=>row.map(([x,y,z],j)=>{
+  const rows=points.map((row,k)=>row.map(([x,y,z],j)=>{
     const side=Math.abs(path[j]),front=side<7
     const eye=front?bell(y+6,18)*bell(Math.abs(x)-32,24):0
     const cheek=front?bell(y+36,22)*bell(Math.abs(x)-47,26):0
     const beard=f.stubble&&side<8?limit((-y-52+Math.abs(x)*.37)/37):0
     const colour=blend(blend(skin,0xa44938,cheek*(1-loss)*(f.female?.165:.1)),f.hair,beard*(f.beard?.89:.33))
-    const shade=1-eye*(.061+f.age*.063+loss*.29)-loss*.21*cheek-.086*limit((-y-90)/14)
+    const socket=front?bell(y+5,28)*bell(Math.abs(x)-32,30):0
+    const jaw=front?bell(y+61,33)*bell(Math.abs(x)-47,28):0
+    const mottled=loss?(.5+loss*.5)*(.36*socket+.29*jaw+.12*roll(b.seed,8821+side*53+levels[b.lod][k])):0
+    const shade=1-eye*(.061+f.age*.063+loss*.29)-loss*.21*cheek-.086*limit((-y-90)/14)-mottled
     return b.add('Head',colour,x,1640+y,z,shade)
   }))
   // The crown belongs to the hair shell. Stop the skin once a whole
@@ -159,15 +164,115 @@ function skullMesh(b,f){
 }
 
 
+// Fit the socket, mouth and split cheek to the changing skull. Pin every
+// point on its own contour so the injuries wrap around a turned head.
+function snarl(b,f,pin){
+  const {loss,part,skin,eyesApart,eyeSpan,open,wound}=f
+  const ink=0x17171a,bruise=blend(skin,0x292433,.62)
+  const split=b.blood?blend(0x702926,0x382425,loss):bruise
+  const edge=blend(skin,0xdbcead,.32),hollow=0x1b1719
+  const band=(a,d)=>b.join(a,d,true)
+  const plane=(colour,z,points)=>b.fan(points.map(([x,y])=>pin(x,y,z,colour)))
+  if(b.far){
+    // Only distinctive costume silhouettes still use this mesh at range.
+    for(const s of sides){
+      const x=s*eyesApart
+      plane(hollow,3,[[x-19,11],[x+19,14],[x+16,-13],[x-17,-16]])
+      plane(0xe7e8cf,10,[[x-11,-1],[x,5],[x+11,0],[x,-6]])
+    }
+    const y=-60*f.length
+    plane(hollow,5,[[-29,y],[0,y+5],[29,y-4],[13,y-open],[-18,y-open]])
+    return
+  }
+  const steps=b.close?[-1,-.72,-.37,0,.35,.71,1]:[-1,-.5,0,.5,1]
+  for(const s of sides){
+    const damaged=part===s
+    const skew=(damaged?-1:1)*f.squint
+    const tilt=2.8+f.tilt+skew*.24
+    const radius=eyeSpan*(1.05+loss*.13)
+    const height=f.aperture*1.28+skew*.61+loss*1.8
+    const socket=(span,top,h,z,c)=>steps.map(t=>{
+      const arc=Math.sqrt(1-t*t)
+      return pin(s*(eyesApart+t*radius*span),skew+t*tilt+top+h*arc,z,c)
+    })
+    // Recessed, bruised orbits with a sharp supraorbital ridge. The upper
+    // lid slopes down towards the root of the nose, even at medium detail.
+    const brow=socket(1.53,2,13.5,2.8,ink)
+    const bottom=socket(1.53,1,-17,2.8,bruise)
+    const shadow=socket(1.53,0,0,2.1,hollow)
+    band(brow,shadow)
+    band(shadow,bottom)
+    band(brow,socket(1.63,4,18,1.5,tint(skin,.93)))
+    band(bottom,socket(1.49,-3,-23,1,skin))
+    const lower=socket(.95,-1,-height,6.4,0xc8c7ae)
+    const white=socket(.95,-1,0,8,0xf5f9dc)
+    band(socket(.95,-1,height*.78,6.6,0xfaf7da),white)
+    band(white,lower)
+    const x=eyesApart+skew*.62,y=skew-.6
+    const disc=(width,c,z)=>plane(c,z,Array.from({length:b.close?10:6},(_,i)=>{
+      const a=i*Math.PI/(b.close?5:3)
+      return [s*(x+Math.sin(a)*width),y+Math.cos(a)*width]
+    }))
+    disc(Math.min(height*.85,5.6),f.eyes,10)
+    if(b.close){
+      disc(1.6,blend(0x565244,f.eyes,loss*.65),10.5)
+      band(lower,socket(.95,-1,-height-2,5.3,ink))
+      const furrow=socket(1.38,2,12,4.6,0x211f20)
+      band(furrow,socket(1.29,4,15,4.2,blend(f.hair,skin,.36)))
+      plane(bruise,2.6,[[s*14,9],[s*19,13],[s*11,32]])
+      plane(ink,2.1,[[s*4,-42*f.length],[s*12,-39*f.length],[s*14,-45*f.length],[s*7,-45*f.length]])
+    }
+    const cheek=(d,c)=>[[16,-37],[25,-46],[32,-62],[35,-76]].map(([x,y],k)=>
+      pin(s*(x+d*[0,1,1,.3][k]),y*f.length,2.6,c))
+    band(cheek(0,bruise),cheek(4,skin))
+    if(damaged){
+      const cut=(d,c)=>[[31,-12],[36,-23],[32,-31],[41,-42],[39,-51],[45,-64]].map(([x,y],k)=>
+        pin(s*(x+d*[0,.59,.27,1,.58,.06][k]),y*f.length+wound,2.9,c))
+      band(cut(0,split),cut(6+loss*8,hollow))
+      if(b.close){
+        band(cut(6+loss*8,split),cut(8+loss*9,edge))
+        plane(bruise,3,[[s*44,-34+wound],[s*54,-26+wound],[s*46,-31+wound]])
+        if(loss>.5){
+          const notch=-40*f.length+wound
+          plane(0xb59c78,4,[[s*39,notch],[s*42,notch+4],[s*(43+6*loss),notch-4],[s*41,notch-2]])
+          plane(split,2.6,[[-s*36,15],[-s*27,31],[-s*32,28],[-s*(28+wound),52],[-s*39,23]])
+        }
+      }
+    }
+  }
+  // One corner of the mouth is pulled up, the opposite hangs loose.
+  // Teeth follow the upper and lower dental arcs, leaving a dark recess.
+  const width=f.mouth+4+loss*4+f.smile*1.22
+  const mouth=(t,lower)=>-59*f.length+part*t*(f.squint+loss*4)-(8-f.smile*2)*t*t+
+    (lower?-open*(1-t*t):3*bell(Math.abs(t)-.39,.53))
+  const lip=(lower,offset,z,c)=>steps.map(t=>pin(t*width,mouth(t,lower)+offset*(1-.67*t*t),z,c))
+  const up=lip(false,0,4.1,hollow),down=lip(true,0,4.3,hollow)
+  band(up,down)
+  band(lip(false,0,4.3,split),lip(false,4,1.9,bruise))
+  band(lip(true,0,4.4,split),lip(true,-5,1.9,skin))
+  for(const lower of [false,true]){
+    if(lower&&!b.close)break
+    for(let k=-3;k<=3;k++){
+      if(k===part*f.broken&&(lower||loss>.64)||k===-part&&loss>.77&&!lower)continue
+      const t=k*.23,h=(lower?-1:1)*(1-.7*t*t)
+      const length=(lower?4:6)+(k===0?1:0)-(k===-part*2?2:0)
+      const tooth=(d,depth,c)=>pin((t+d)*width,mouth(t+d,lower)-depth*h,6.6,c)
+      band([tooth(-.108,0,0x938069),tooth(.108,0,0x938069)],
+        [tooth(-.092,length,0xeee0bb),tooth(.084,length-(k%2)*1.3,0xe0cdab)])
+    }
+  }
+}
+
 // Curved ribbons keep the eyes and lip line continuous around the head.
 function expression(b,f,surface){
-  const {skin,loss,hair,eyes,eyesApart,eyeSpan:span,aperture,open}=f
-  const ink=blend(0x392420,0x332d29,loss)
+  const {skin,hair,eyes,eyesApart,eyeSpan:span,aperture}=f
+  const ink=0x392420
   function pin(x,y,h,c){
     const i=b.add('Head',c,x,1640+y,surface(Math.abs(x),y)+h)
     b.normals[i].set(x*.0085,0,1).normalize()
     return i
   }
+  if(f.loss)return snarl(b,f,pin)
   const strip=(a,d)=>b.join(a,d,true)
   const oval=(c,x,y,w,h,z,n=10)=>{
     const ids=[]
@@ -177,16 +282,15 @@ function expression(b,f,surface){
     }
     b.fan(ids)
   }
-  const sclera=blend(0xe5dccc,0xaaa993,loss)
-  const eyelid=blend(skin,ink,.21+.18*loss)
+  const sclera=0xe5dccc
+  const eyelid=blend(skin,ink,.21)
   for(const s of sides){
     const at=t=>s*(eyesApart+t*span)
-    const high=aperture*(1+loss*.17)
     const steps=b.close?[-1,-.74,-.39,0,.4,.76,1]:[-1,-.5,0,.5,1]
     function lid(h,height,z,c){
       return steps.map(t=>{
         const curve=(1-t*t)**.8
-        const y=f.tilt*t+h*high*curve+height*curve
+        const y=f.tilt*t+h*aperture*curve+height*curve
         return pin(at(t),y,z+curve*.65,c)
       })
     }
@@ -209,39 +313,33 @@ function expression(b,f,surface){
     }
     disc(eyes,0,0,5.36,h,0,b.close?12:6)
     if(b.close){
-      disc(blend(0x17151a,eyes,loss*.76),0,0,2.59,2.56,.28)
-      if(loss<.72)disc(0xf5efdf,-1.51,1.49,.92,.88,.56,6)
+      disc(0x17151a,0,0,2.59,2.56,.28)
+      disc(0xf5efdf,-1.51,1.49,.92,.88,.56,6)
       strip(lid(1,0,2.75,ink),lid(1,f.female?2.07:1.38,2.52,ink))
       if(f.female){
         b.fan([pin(at(.66),aperture*.6+f.tilt,3,ink),pin(at(1),f.tilt,3,ink),
           pin(at(1.28),f.tilt+3.7,2.8,ink)])
       }
       strip(lid(1,1.4,2.5,eyelid),lid(1,4.6,.4,tint(skin,.94)))
-      strip(lid(-.78,0,2.56,eyelid),lid(-.78,-3,.48,tint(skin,.96-loss*.23)))
+      strip(lid(-.78,0,2.56,eyelid),lid(-.78,-3,.48,tint(skin,.96)))
     }
     const brow=upper=>[-1,-.52,.05,.52,1].map((t,i)=>{
       const y=f.brow+f.arch*(1-t*t)-t*1.9+upper*f.thickness*[.65,1,.89,.63,.09][i]
-      const scowl=loss*(1-t)*(.5*s*f.part+3.6)
-      return pin(s*(eyesApart+t*span*1.48),y-scowl,1.51,blend(hair,ink,.41))
+      return pin(s*(eyesApart+t*span*1.48),y,1.51,blend(hair,ink,.41))
     })
     strip(brow(1),brow(0))
     if(b.close)oval(blend(skin,ink,.56),s*8.1*f.nose,-43.1*f.length,3.1,1.21,1.25,7)
   }
-  const lip=blend(skin,f.female?0x9d3c42:0x8f423e,(f.female?.59:.41)-loss*.13),shadow=blend(ink,lip,.22)
+  const lip=blend(skin,f.female?0x9d3c42:0x8f423e,f.female?.59:.41),shadow=blend(ink,lip,.22)
   const mouth=([c,h,z])=>[-1,-.72,-.36,0,.36,.72,1].map(t=>{
-    const y=-62*f.length+f.smile*t*t-loss*(Math.abs(t)*6+t*f.part*1.85)
+    const y=-62*f.length+f.smile*t*t
     const curve=1-t*t
     const dy=h*(h>0?1-.22*bell(t,.34):1)
     return pin(t*f.mouth,y+curve*dy,z*curve+1.4,c)
   })
   strip(mouth([lip,f.lip,1]),mouth([tint(lip,.83),.3,2.6]))
-  strip(mouth([shadow,.35,2.7]),mouth([shadow,-1.05-open,2.53]))
-  strip(mouth([tint(lip,1.08),-1.07-open,2.52]),mouth([lip,-f.lip-1.65-open,.2]))
-  if(open>5&&b.close)for(let i=-2;i<=2;i++){
-    const x=i*5.55,y=-62*f.length-.16
-    b.fan([[x-2.58,y],[x+2.58,y],[x+2.5,y-2.94],[x-2.5,y-3.29]].map(
-      ([x,y])=>pin(x,y,4.45,0xb8ae93)))
-  }
+  strip(mouth([shadow,.35,2.7]),mouth([shadow,-1.05,2.53]))
+  strip(mouth([tint(lip,1.08),-1.07,2.52]),mouth([lip,-f.lip-1.65,.2]))
 }
 // Heights along the scalp from temple to temple. Use the same mesh for
 // crown and fringe so the part can't open a gap during a head turn.
@@ -326,15 +424,15 @@ export function neck(b,skin){
 export function face(b,f,covered){
   const gear=covered===true?{helmet:true}:covered||{}
   const mesh=skullMesh(b,f)
+  if(!b.far||f.loss)expression(b,f,mesh.surface)
   if(!b.far){
-    expression(b,f,mesh.surface)
     for(const s of sides){
       const x=75*s*f.width
       if(b.close)ear(b,f,s)
       else b.ball('Head',f.skin,x,1628,4,9,23*f.ear,12,7)
     }
   }
-  if(f.beard&&!gear.mask&&!gear.respirator&&!b.far)facialHair(b,f,mesh)
+  if(f.beard&&!f.loss&&!gear.mask&&!gear.respirator&&!b.far)facialHair(b,f,mesh)
   hairline(b,f,mesh,gear)
 }
 
