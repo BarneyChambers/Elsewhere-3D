@@ -95,6 +95,6 @@ export async function compile({lightingCheck=false}={}){
   renameSync(target+'.new',target)
   if(!process.env.PREVIEW)recordArtifact(root,'game-manifest.json',release,html)
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
-  if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
+  if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe(),wardrobe(true)])
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile({lightingCheck:process.argv.includes('--lighting-check')})
