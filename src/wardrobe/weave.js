@@ -30,8 +30,8 @@ void tailor(inout vec3 p,float clock){
   clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
-  #ifndef STATIC_PORTRAIT
   if(finish.x< -3.5)surfaceFinish.z=-finish.z;
+  #ifndef STATIC_PORTRAIT
   else if(finish.x< -2.5&&finish.z<0.)surfaceFinish.z+=2.;
   float lid=faceMotion.x*.016;
   float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
@@ -51,9 +51,7 @@ void tailor(inout vec3 p,float clock){
 }
 `
 export const clothFragment=`
-#ifndef STATIC_PORTRAIT
 uniform sampler2D dermis;
-#endif
 varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
@@ -68,15 +66,54 @@ float fleck(vec2 t){
   return mix(mix(loom(p),loom(p+vec2(1,0)),f.x),mix(loom(p+vec2(0,1)),loom(p+1.),f.x),f.y);
 }
 vec3 printCloth(vec3 col){
-  #ifndef STATIC_PORTRAIT
+  if(surfaceFinish.x< -1.2&&surfaceFinish.x> -1.3){
+    vec2 neck=clothPoint.xy+vec2(.34,.73)*clothPoint.z;
+    return col*vec3(.92,.89,.91)*(.84+.22*fleck(neck*78.)+.1*fleck(neck*310.));
+  }
   if(surfaceFinish.x< -3.5){
     vec2 st=surfaceFinish.zw;
-    vec3 texel=texture2D(dermis,st).rgb;
+    bool infected=surfaceFinish.x< -11.75;
+    vec2 atlas=vec2(st.x,(clamp(st.y,.002,.998)+(infected?1.:0.))*.5);
+    vec3 texel=texture2D(dermis,atlas).rgb;
     bool female=st.x<.5;
     vec2 pixel=st*vec2(1774.,887.);
     float u=pixel.x-(female?450.:1342.);
     vec2 offset=vec2(u-(female?180.:181.)*sign(u),pixel.y-(female?254.:232.));
     float r=length(offset);
+    if(infected){
+      bool blood=surfaceFinish.x< -13.5;
+      float loss=clamp((-surfaceFinish.x-(blood?14.:12.))*1.25,0.,1.);
+      vec3 ratio=clamp(col/vec3(.64,.55,.47),.48,1.5);
+      vec3 skin=texel*mix(vec3(1.),ratio,.63);
+      // Carry skin colour and mottling through the outer mask transition.
+      vec2 surface=clothPoint.zy+clothPoint.xy*vec2(.32,.47);
+      float variation=fleck(surface*76.+clothPoint.w*81.);
+      // Rebuild fine skin variation above the photograph and around
+      // temples in three bind-space planes to avoid stretched pores.
+      vec3 p=clothPoint.xyz*1000.+clothPoint.w*97.;
+      float pores=(fleck(p.xy*1.35)+fleck(p.zy*1.35)+fleck(p.xz*1.35))/3.-.5;
+      float mottling=fleck(p.xy*.24+p.z*.13)-.5;
+      float lateral=smoothstep(286.,342.,abs(u));
+      float edge=max(1.-smoothstep(9.,93.,pixel.y),lateral);
+      vec3 temple=vec3(.64,.528,.448)*mix(vec3(1.),ratio,.63);
+      temple*=.998+.18*(variation-.5)+.125*mottling+.31*pores;
+      skin=mix(skin,temple,edge*.97);
+      float cloud=1.-smoothstep(19.,33.,r);
+      float glint=1.-smoothstep(1.,5.,length(offset+vec2(5.,9.)));
+      skin=mix(skin,texel*(1.+loss*.48)+glint*.29,cloud);
+      float side=clothPoint.w<.5?-1.:1.;
+      vec2 q=vec2(u*side,pixel.y)-vec2(257.,469.);
+      q.y+=62.*sin(91.*clothPoint.w);
+      float lesion=1.-smoothstep(.21,1.,length(q/vec2(74.,115.)));
+      float scatter=fleck(q*.038+clothPoint.w*54.)+.36*fleck(q*.12);
+      float sore=lesion*smoothstep(.51,1.,scatter)*loss;
+      skin=mix(skin,skin*(blood?vec3(.62,.22,.21):vec3(.38,.35,.33)),sore);
+      float fade=1.-smoothstep(1.2,5.,length(fwidth(pixel)));
+      vec2 stepUV=vec2(1./1774.,0.);
+      vec3 across=texture2D(dermis,atlas+stepUV).rgb+texture2D(dermis,atlas-stepUV).rgb;
+      skin+=fade*(1.-edge)*.26*(2.*texel-across);
+      return mix(temple,skin,surfaceFinish.y);
+    }
     float iris=1.-smoothstep(26.,34.,r);
     float white=(1.-smoothstep(.73,1.,length(offset/vec2(85.,36.))));
     vec3 base=female?vec3(.833,.627,.52):vec3(.76,.54,.42);
@@ -91,20 +128,12 @@ vec3 printCloth(vec3 col){
       palette<4.?vec3(.89,1.14,.84):palette<5.?vec3(.79,1.04,1.28):
       palette<6.?vec3(.77,.59,.42):palette<7.?vec3(.86,1.22,1.41):vec3(1.24,1.06,.65);
     face=mix(face,texel*mix(vec3(1.),tint,iris),eye);
-    if(palette>7.5){
-      face=mix(face,vec3(dot(texel/base,vec3(.3,.6,.1)))*col,.75);
-      float socket=1.-smoothstep(71.,130.,length(offset*vec2(.87,1.)));
-      vec3 bruised=vec3(dot(texel,vec3(.27,.55,.18)))*vec3(.68,.68,.61);
-      float cloud=1.-smoothstep(18.,31.,r);
-      bruised=mix(bruised,vec3(.69,.72,.64),cloud*.79);
-      face=mix(face,bruised*(.61+.42*col.g),socket);
-      glint*=.38;
-    }
     float bag=length((offset-vec2(0.,6.))*vec2(.58,1.));
     float crease=1.-smoothstep(1.,6.,abs(bag-49.+3.*sin(offset.x*.05)));
     face*=1.-age*.22*crease*smoothstep(18.,44.,offset.y);
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
+  #ifndef STATIC_PORTRAIT
   if(surfaceFinish.x< -2.5&&dot(surfaceFinish.zw,surfaceFinish.zw)>.8){
     float t=surfaceFinish.y;
     float a=atan(surfaceFinish.z,surfaceFinish.w);

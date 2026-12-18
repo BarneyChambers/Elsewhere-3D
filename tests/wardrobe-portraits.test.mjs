@@ -33,7 +33,7 @@ function inspect(geo){
   return result
 }
 
-test('portrait atlas stays within its assigned half and affects only near geometry',()=>{
+test('portrait atlas stays in its assigned column at every mapped distance',()=>{
   for(const female of [false,true])for(const value of [0,31,63])for(const stage of [-1,5]){
     const traits=Array(44).fill(value)
     for(const lod of [0,1,2]){
@@ -47,7 +47,7 @@ test('portrait atlas stays within its assigned half and affects only near geomet
         assert(female?u>0&&u<.5:u>.5&&u<1)
         if(a>.5)pixels++
       }
-      assert.equal(pixels>0,lod===0)
+      assert.equal(pixels>0,lod===0||stage>=0&&lod===1)
       inspect(geo)
     }
   }
@@ -104,19 +104,23 @@ test('newly infected have socketed eyes and bared teeth before blood or ageing',
       const b=new Tailor(tall,3,0,seed,false,f)
       face(b,f,{})
       const eyes=b.fit('Head',0,1640,0)
+      // Sample landmarks in the infected row of the atlas. The new
+      // surface carries teeth and eyes directly, without overlay fans.
       const both=new Set(),orbits=new Set()
       let teeth=0
       for(const [i,p] of b.points.entries()){
-        const r=b.color[3*i],g=b.color[3*i+1],dy=p.y-eyes.y
-        if(p.z<eyes.z+50)continue
-        if(dy< -40&&r>.86&&g>.75)teeth++
-        if(Math.abs(dy)>16||Math.abs(p.x-eyes.x)<10)continue
-        if(g>.94)both.add(Math.sign(p.x-eyes.x))
-        if(r<.13&&g<.13)orbits.add(Math.sign(p.x-eyes.x))
+        const j=i*4
+        if(b.finishData[j]>-12||b.finishData[j+1]<.8)continue
+        const x=-1774*b.finishData[j+2]-(female?450:1342)
+        const y=887*b.finishData[j+3]
+        const side=Math.sign(p.x-eyes.x)
+        if(Math.abs(Math.abs(x)-180)<30&&Math.abs(y-(female?254:232))<26&&Math.abs(p.y-eyes.y)<10)both.add(side)
+        if(Math.abs(Math.abs(x)-180)<70&&y>150&&y<208)orbits.add(side)
+        if(Math.abs(x)<99&&y>603&&y<668&&p.y<eyes.y-40)teeth++
       }
       assert.equal(both.size,2)
       assert.equal(orbits.size,2)
-      assert(teeth>=10)
+      assert(teeth>=6)
       inspect(b.finish())
     }
     const state=dress(1,seed,0)
@@ -124,7 +128,8 @@ test('newly infected have socketed eyes and bared teeth before blood or ageing',
     const stained=outfitMesh(tall,3,state,{female,blood:true})
     const stains=geo=>geo.attributes.finish.array.some((v,i)=>i%4===2&&v>0)
     assert(!stains(clean)&&stains(stained))
-    assert.notDeepEqual(clean.attributes.dye.array,stained.attributes.dye.array)
+    assert.equal(clean.attributes.finish.getX(0)>-13,true)
+    assert.equal(stained.attributes.finish.getX(0)<-14,true)
     assert.equal(inspect(clean),inspect(stained))
   }
 })

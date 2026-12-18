@@ -10,9 +10,9 @@
   },
   "generatedArtwork": [{
     "path": "assets/dermis.webp",
-    "sha256": "3a92cd79cfeeaa7b83001109909b714d2d007ace8da7aaed646fcad27ca8b0af",
+    "sha256": "798f25884e0f2b5e0a46369cdb18bf999de68a5f67558dc588ef774049034f32",
     "origin": "OpenAI image generation, original text prompt for fictional adult faces, 2026-12-18",
-    "conversion": "Sharp WebP quality 94",
+    "conversion": "Original healthy row and an OpenAI image generation edit of the supplied face sheet for the infected row. Packed vertically with Sharp at WebP quality 95, 1774 by 1774.",
     "review": "Local preview. Distribution review pending."
   }],
   "sources": [

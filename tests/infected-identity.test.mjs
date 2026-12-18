@@ -80,7 +80,7 @@ test('live horde fittings use the same sex, proportions and hair as the studio o
     const state=actorOutfit(game,actor,true),female=rig===1||rig===3
     const expected=outfitMesh(mesh.skeleton,rig,state,{female})
     const live=room.cache.get(id)
-    for(const attr of ['position','dye','rigJoints'])
+    for(const attr of ['position','dye','rigJoints','finish','faceMotion'])
       assert.deepEqual(live.mesh.geometry.attributes[attr].array,expected.attributes[attr].array)
     if(female)assert(!features(state,female).stubble)
     expected.dispose()

@@ -120,7 +120,7 @@ export class FittingRoom{
         // Preserve the public rig indices for close fits. The second
         // bank shares one static material between medium and far fits.
         const key=model+(lod>0?this.rigs.length:0)
-        const material=this.materials[key]??=this.view.material({dermis:lod?{value:null}:skinAtlas(),poses:band.material.uniforms.poses})
+        const material=this.materials[key]??=this.view.material({dermis:skinAtlas(),poses:band.material.uniforms.poses})
         if(lod>0)material.defines.STATIC_PORTRAIT=1
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1
