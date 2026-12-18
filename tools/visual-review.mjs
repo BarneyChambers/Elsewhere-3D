@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Compare rendered pixels against a reviewed, versioned in-game photograph.
 // All scenes run offline in fresh profiles. This tool never updates references.
 import {createRequire} from 'node:module'
@@ -38,7 +39,7 @@ const files=process.argv.slice(2)
 if(files.some(k=>!Object.hasOwn(scenes,k)))throw Error('Expected '+Object.keys(scenes).join(', '))
 const report={format:'elsewhere-visual/1',release,viewport,frames:[],errors:[]}
 await mkdir(dir,{recursive:true})
-const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
 report.browser=browser.version()
 try{

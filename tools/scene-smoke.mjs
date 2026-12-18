@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Use only a fresh, offline synthetic run. The location and seed in a
 // reproduction can be sensitive and never belong in an automatic report.
 import assert from 'node:assert/strict'
@@ -12,7 +13,7 @@ const dir=resolve(process.env.ELSEWHERE_REVIEW||join('dist','review','scene-'+Da
 await mkdir(dir,{recursive:true})
 const release=JSON.parse(await readFile('dist/game-manifest.json','utf8'))
 const result={build:release.build,source:release.source,atlas:release.atlas,generator:release.generator,passed:false,errors:[]}
-const browser=await chromium.launch({channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
+const browser=await launchReview(chromium, {channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
 const ctx=await browser.newContext({offline:true,acceptDownloads:true,reducedMotion:'reduce',viewport:{width:1440,height:900}})
 const url=file=>pathToFileURL(resolve(file)).href+'?capture=off'
 ctx.on('request',r=>{if(/^https?:/.test(r.url()))result.errors.push('Unexpected network request')})

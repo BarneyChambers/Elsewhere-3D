@@ -12,6 +12,14 @@ Search by number, occupation or garment. Select a worn piece to edit its finish,
 
 Drag to turn, scroll to zoom and right-drag to pan. Pin up to three looks beside the current figure. The gallery lays out the full catalogue in numbered order across twelve columns. Double-click a gallery or crowd member to inspect it. Crowd uses the same location weights as the game. Its four rig types share one clip each, sampled at staggered times. Choose **Save look** to copy the versioned JSON and **Import** to restore it. In the game use **J → Condition → Wardrobe** to apply a look. Issued equipment stays in your backpack and takes priority over cosmetic pieces where compatible. Appearance alone grants no protection, pocket space or items.
 
+## Compare body shapes
+
+Choose **Physique** in the studio and use **Compare builds** to place the current outfit and face on four figures. Change the clip or turn the camera to check the silhouette from the back and in motion. **From seed** restores the natural proportions. A pinned figure retains its preview build. **Save look** records the outfit. To keep a specific body in a saved game, choose a physique in the survivor editor's **Build** panel and export the character code.
+
+A full `pnpm build` also creates **dist/Bodies.html**. Open it offline for a five-person line-up or run `node tools/wardrobe.mjs --builds` to rebuild just that viewer. **Next five** cycles between two groups. **Match looks** uses the selected person's skeleton, face, outfit, infection and motion phase across the group. **Street sample** draws another population sample. Double-click to inspect one figure, drag to turn, scroll to zoom and press Space to pause. Use **Reset cast** to return to the starting ten.
+
+The inspection pose plants the boots and adjusts arm spacing for the hips and carried kit. The studio retains a small weight shift from the idle clip. Select pursuit to inspect movement from the game. The standing pose, floor shadows and photographic lighting are for inspection only.
+
 ## Faces and rare costumes
 
 Select **Face** to follow the head through a turn, walk or other motion. **Full body** restores the full figure. **Vary face** advances the seed while retaining the pieces, colours and cuts you have chosen. **Vary look** also regenerates the garment choices for the current preset. Use **Save look** to preserve manual changes. In **Gallery**, choose **Rare costumes** in the catalogue to see the twenty collectible sets together.
@@ -38,9 +46,13 @@ The game prepares a merged, skinned mesh using the active rig. The infected and 
 
 In **Crowd**, choose a location and conditions, then run the benchmark. The studio animates merged batches of up to 64 people per draw. It uses one animation texture per body rig, with varied starting phases. Its 10, 100, 500 and 1,000 character samples use near, medium, far and far detail. Each run allows 18 warm-up frames and records 60 browser frame intervals. Buffer memory adds the actual attribute, index, instance matrix and pose array lengths. The JavaScript heap figure, where available, covers the whole page. Neither measures total GPU memory. Frame pacing can limit the results. The studio excludes gameplay, terrain, traffic and world shadows.
 
+The [assembly pool](../src/wardrobe/assembly.js) runs one worker, or two when the browser reports at least six hardware threads. The street population and infected share that limit. A lane accepts one fit at a time in visibility order. It receives neutral joint names and inverse binds once per rig change, plus the current look. Geometry arrays transfer back without a second copy. The next visible frame checks the character, equipment, preferences, detail band and infection stage before using the result. A resident mesh or the instanced crowd draws while work is pending. A worker failure switches to the bounded synchronous path. Player edits and live co-op peer edits use that direct path.
+
+The shared infected bands carry a signed four-byte attribute for chest, waist, hips and height conversion. At close range, clothing and exposed skin use the same volume profile. The bare shoulder and wrist share boundary positions and weights. Fabric coordinates use two normalised unsigned shorts per vertex. Fitting computes dye and normals in floating point, applies corrective fields, then uploads RGB dye and XYZ normals in aligned four-component attributes. Dye occupies four unsigned bytes and the normal occupies four signed shorts. The spare components are opaque alpha and zero respectively. At the far band the material uses a simplified wear pattern and skips all atlas lookups. The 3072 × 2048 garment and skin sheet is common to all fitted bodies. Its nominal RGBA8 allocation including mipmaps is about 32 MiB per graphics context.
+
 ## Source and art
 
-See [data, inventory and saves](Wardrobe-data.md) and [population and the pinned atlas](Wardrobe-population.md). The code in `src/wardrobe` generates the new artwork from authored dimensions, cross sections, colour assignments and surface functions. The existing [character rig and motion licences](Art.md) apply. The studio embeds the same character files as the game, local three.js and existing licensed fonts. No external textures, logos or models were added.
+See [data, inventory and saves](Wardrobe-data.md) and [population and the pinned atlas](Wardrobe-population.md). The code in `src/wardrobe` generates the new artwork from authored dimensions, cross sections, colour assignments and surface functions. The existing [character rig and motion licences](Art.md) apply. The studio embeds the same character files as the game, local three.js and existing licensed fonts. The [garment sheet and provenance](Art.md#garment-panels) describe the packed material source. No downloads are required in play.
 
 ## Adding geometry
 

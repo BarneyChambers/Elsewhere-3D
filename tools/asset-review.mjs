@@ -55,6 +55,8 @@ function authorship(){
     if(path.startsWith('assets/guide/'))return art('Elsewhere 3D project','tools/field-guide.mjs','Guide illustration',[],'field guide')
     if(material.has(name))return art('Poly Haven',material.get(name),'Convert diffuse map to WebP')
     if(tools[id])return art('Elsewhere 3D project','tools/'+tools[id],'Render procedural sheet to WebP')
+    if(name==='fabric.webp')return art('OpenAI image generation',briefing+'#garment-panels','Pack four generated fabric, skin and effects sheets as WebP',[],'game and studios')
+    if(name==='dermis.webp')return art('OpenAI image generation',briefing+'#close-portrait-surface','Convert generated face atlas to WebP',[],'game and studios')
     if(id.startsWith('face-'))return art('Grab3D','tools/portraits.mjs','Bake bind-space facial texture',models([id.slice(5)+'.glb']))
     if(name==='sleeves.webp')return art('Unconfirmed','tests/recordings.test.mjs','Music sleeve sheet. Obtain original artwork record.')
     if(name.endsWith('.webp')&&text.includes('../assets/'+name))return art('See illustration record',briefing+'#illustration-and-texture-generation','Generated or edited illustration to WebP')

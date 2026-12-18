@@ -1,3 +1,4 @@
+import {generateDNA} from '../src/wardrobe/dna.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {on,once} from 'node:events'
@@ -50,6 +51,19 @@ async function pair(connect){
   return {a,b,hostInfo,guestInfo}
 }
 const limit={timeout:10000}
+
+test('room profiles carry validated traits independently of pose updates',limit,async t=>{
+  const {connect}=await fixture(t),a=await connect(),b=await connect()
+  const dna=generateDNA(192)
+  const room=await a.ask({...host,dna})
+  const welcome=await b.ask({...guest(room.room),dna:generateDNA(13)})
+  assert.equal(welcome.peer.dna,dna)
+  assert.equal((await a.next()).peer.dna,generateDNA(13))
+  a.send({...pose,seq:1})
+  assert.deepEqual(await b.next(),{...pose,seq:1})
+  const bad=await connect()
+  assert.equal((await bad.ask({...host,dna:dna+'!'})).type,'error')
+})
 
 test('private rooms relay compact outfit changes and cap their size',limit,async t=>{
   const {connect}=await fixture(t)

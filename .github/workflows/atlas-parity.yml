@@ -103,6 +103,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  atlas-tests:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: node tools/check-atlas.mjs
+      - run: node tools/build.mjs
+        working-directory: Elsewhere
+      - run: mkdir -p Elsewhere/dist
+      - name: Run the atlas suite on the exact pin
+        working-directory: Elsewhere
+        run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
+      - run: test -z "$(git -C Elsewhere status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-test-reports
+          path: Elsewhere/dist/atlas-tests.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   suites:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -126,9 +154,6 @@ jobs:
       - run: pnpm lint
       - name: Compare atlas coverage and replay sector seams in both orders
         run: pnpm atlas:survey
-      - name: Run the atlas suite on the exact pin
-        working-directory: Elsewhere
-        run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
       - name: Run the game and integration suites
         run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml tests/*.test.mjs
       - name: Check both checkouts are still clean
@@ -143,7 +168,6 @@ jobs:
           path: |
             dist/game-tests.xml
             dist/atlas-survey.json
-            Elsewhere/dist/atlas-tests.xml
           if-no-files-found: warn
           retention-days: 14
 
@@ -178,12 +202,13 @@ jobs:
   checks:
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    needs: [verify, suites, compare]
+    needs: [verify, atlas-tests, suites, compare]
     timeout-minutes: 5
     steps:
       - name: Require parity, all tests and independent packages
         env:
           PARITY: ${{ needs.verify.result }}
+          ATLAS: ${{ needs.atlas-tests.result }}
           SUITES: ${{ needs.suites.result }}
           PACKAGES: ${{ needs.compare.result }}
-        run: test "$PARITY $SUITES $PACKAGES" = 'success success success'
+        run: test "$PARITY $ATLAS $SUITES $PACKAGES" = 'success success success success'

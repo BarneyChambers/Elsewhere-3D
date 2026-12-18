@@ -62,7 +62,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Recover after interrupted input | [pointer and buttons](src/game-pointer.js) · [wheel and controller](src/drive-input.js) → [focus and screen changes](src/main.js) | [simulated permissions](tests/game-pointer.test.mjs) · [reconnection](tests/gearbox.test.mjs) · [offline camera checks](tools/input-review.mjs) |
 | Recover an interrupted frame | [context events](src/main.js) → [graphics recovery](src/graphics-recovery.js) → [restore programs](src/renderer.js) | [double interruption](tests/graphics-recovery.test.mjs) · [offline trip and photo](tools/recovery-smoke.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
-| Host or join a private room | [serve](tools/serve.mjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
+| Host or join a private room | [serve](tools/serve.mjs) · [Atlas · shared checks](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/check.cjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
 | Check competing claims | [loopback clients](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [barricades, car boots and passenger seats](tools/net-contention.mjs) → [online backup](tools/net-recovery.mjs) | [claim decisions](tests/net-contention.test.mjs) · [shared state](tests/shared-state.test.mjs) |
@@ -433,9 +433,17 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 
 The wardrobe takes sector metadata through weighted clothing selection and validated equipment slots to fitted geometry. The offline studio renders the same patterns.
 
+- **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
+- **Source** [DNA format](src/dna-format.mjs) · [editor](src/wardrobe/editor.js) · [traits](src/wardrobe/dna.js) · [identity](src/wardrobe/identity.js) · [morph fields](src/wardrobe/morph.js)
+- **Source** [physique profiles and fit](src/wardrobe/physique.js) · [panel seams and cut edges](src/wardrobe/panels.js) · [torso and neckline](src/wardrobe/bodice.js) · [limb sections](src/wardrobe/limbs.js) · [hands](src/wardrobe/hands.js) · [shoe lasts](src/wardrobe/footwear.js)
+- **Source** [garment atlas coordinates](src/wardrobe/fabric.js) · [sewn details](src/wardrobe/stitch.js) · [assembly pool](src/wardrobe/assembly.js) · [fitting worker](src/wardrobe/fit-worker.js) · [mesh transfer](src/wardrobe/mesh-packet.js)
+- **Tests** [proportions, seams and movement](tests/wardrobe-physique.test.mjs) · [asynchronous wardrobe assembly](tests/wardrobe-assembly.test.mjs)
+- **Tests** [DNA and deformation](tests/dna.test.mjs)
+- **Tools** [character validation](tools/check-characters.mjs)
 - **Source** [venue catchments](src/wardrobe/sites.js)
 - **Tests** [portrait and fit](tests/wardrobe-portraits.test.mjs)
-- **Tools** [physical poses](tools/wardrobe/physics.js)
+- **Tools** [physical poses](tools/wardrobe/physics.js) · [standing pose](tools/wardrobe/stance.js) · [fitting lights](tools/wardrobe/light.js)
+- **Tools** [body line-up](tools/wardrobe/cast.js) · [line-up layout](tools/wardrobe/cast.html) · [line-up styles](tools/wardrobe/cast.css)
 - **Tests** [physical poses](tests/wardrobe-physics.test.mjs)
 - **Source** [catalogue](src/wardrobe/catalogue.js) · [equipment state](src/wardrobe/wardrobe.js) · [ratings](src/wardrobe/ratings.js) · [gameplay](src/wardrobe/gameplay.js) · [journal](src/wardrobe/closet.js)
 - **Source** [encounters](src/wardrobe/encounters.js) · [distributions](src/wardrobe/distributions.js) · [regions](src/wardrobe/regions.js) · [population](src/wardrobe/population.js)

@@ -179,6 +179,7 @@ export class WoundView{
     a[3]=row;a[7]=0;a[11]=-(1+(63^bit)+((hash(e.id)>>>8)/16777216)*.99999)
     const b=crowd.bands[((e.model-1)%4)*3+1],i=b.count++
     b.geometry.attributes.crossPose.setXYZW(i,0,0,0,crowdRow(e,(e.model-1)%4,seed))
+    b.geometry.attributes.bodyFrame.setXYZW(i,0,0,0,0)
     b.geometry.attributes.facade.setXYZW(i,0,0,0,0)
     b.geometry.attributes.opening.setXYZW(i,0,0,0,0)
     b.setMatrixAt(i,m);b.setColorAt(i,crowd.tint[e.model-1])

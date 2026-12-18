@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Optional local browser checks use a fresh, offline profile and the packed
 // file. Review code and its synthetic events never ship in the game.
 import assert from 'node:assert/strict'
@@ -21,7 +22,7 @@ export async function reviewSession(name,run,{viewport={width:1280,height:720},i
   const target=join(dist,'review')
   await mkdir(target,{recursive:true})
   const dir=await mkdtemp(join(target,name+'-'))
-  const browser=await chromium.launch({channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
+  const browser=await launchReview(chromium, {channel:process.env.ELSEWHERE_BROWSER||'chrome',headless:true})
   const started=performance.now()
   const report={
     build:manifest.build,source:manifest.source,atlas:manifest.atlas,generator:manifest.generator,

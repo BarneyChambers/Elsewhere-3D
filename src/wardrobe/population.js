@@ -92,15 +92,32 @@ function assemble(code,key,stage){
       if(id===item.id||conflicts(state,id).some(k=>garments[k].slot!==garments[id].slot))continue
       state=equip(state,id,{color:item.color})
     }
-    if(!wet&&band==='mild'){
+    // Sleeker street cuts use ordinary stock and the same muted dyes.
+    // Keep the local uniform and rarity tables independent of body type.
+    const fitted=plain&&!wet&&band!=='cold'&&[1,4,7].includes(preset)&&roll(key,732)<.225
+    if(fitted){
+      const top=pick(['stringer','satinShirt','blouse','satinShirt'],key,733)
+      state=equip(remove(state,'midlayer'),top,roll(key,735)<.42?{length:.73}:undefined)
+      state=equip(state,pick(['skinnyJeans','tightPants','jeans'],key,734))
+    }
+    if(!wet&&band==='mild'&&!fitted&&preset!==15){
       add(pick(plain?['baseballCap','beanie']:['snapback','baseballCap','beanie','bandanna','fedora'],key,78),plain?.08:.31,79)
       add(pick(['fleece','hoodie','cardigan'],key,80),plain?.15:.21,81)
       if(!plain)add(pick(['fieldJacket','varsityJacket','designerJacket'],key,82),.14,83)
     }
+    if(preset===15){
+      const shirt=state.items.find(item=>item.id==='satinShirt')
+      if(shirt&&!wet&&band!=='cold'){
+        if(roll(key,735)<.44)shirt.length=.68
+        if(!rural&&roll(key,737)<.44)state=equip(state,'heels')
+      }
+      dyes.satinShirt=pick([0x842c38,0x4a5768,0x263c47,0xafa696,0x85243f,0x36333c],key,739)
+      dyes.tightPants=pick([0x27262b,0x302834,0x384458,0x463634],key,740)
+    }
     if(!plain)add(pick(['silverChain','pearls'],key,87),.115,88)
     add('belt',.22,89)
     add('socks',.32,90)
-    if(plain){
+    if(plain&&!fitted){
       const layer=basicLayer(key,band==='cold',wet)
       if(layer)add(layer)
     }

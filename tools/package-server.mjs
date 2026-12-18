@@ -6,11 +6,11 @@ import {build} from 'esbuild'
 
 const require=createRequire(import.meta.url)
 const root=fileURLToPath(new URL('..',import.meta.url)),out=join(root,'dist','server')
-for(const dir of ['dist','tools','node_modules','docs','deploy'])await mkdir(join(out,dir),{recursive:true})
+for(const dir of ['dist','tools','src','node_modules','docs','deploy'])await mkdir(join(out,dir),{recursive:true})
 // Include only the runtime, its licence and deployment instructions. In
 // particular never copy the pnpm store, .git, local settings or host links.
 for(const file of ['dist/Elsewhere 3D.html','dist/Motor Pool.html','dist/Wardrobe.html',
-  'tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs','tools/check-release.mjs',
+  'src/dna-format.mjs','tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs','tools/check-release.mjs',
   'deploy/release.sh','docs/Network-results.md','docs/Network-checklist.md',
   'Host-online.cmd','deploy/game.yaml','deploy/ingress.yaml','docs/Multiplayer.md','tools/backup-worlds.mjs']){
   await copyFile(join(root,file),join(out,file))

@@ -1,4 +1,4 @@
-import {clamp,hash,TAU} from './geo.js'
+import {clamp,hash,roll,TAU} from './geo.js'
 
 // Interpolate angular velocity between the captured walking, jogging and
 // sprinting speeds, then convert it to radians per metre. A change of gait
@@ -27,6 +27,16 @@ export const strideFrames=36
 
 export const alertTurn=15,shuffle=17,reachPair=19,lastCue=reachPair+1
 export const contact=.54
+// Pose families share the same normalized foot contacts. Reweight the
+// choice, never the authoritative phase, distance or attack clock.
+// The two build channels are the same as portrait.features (1001+26/27).
+export function pursuitStyle(key,stage){
+  const mass=roll(key,1027),muscle=roll(key,1028),loss=stage/5
+  const heavy=.16+.32*mass+.06*muscle-.10*loss
+  const uneven=.16+.35*loss+.08*(1-muscle)
+  const pick=roll(key,3305)
+  return pick<heavy?0:pick<heavy+uneven?1:2
+}
 export function motionTrack(z){
   const seed=hash(z.id)
   // A few restless bodies break up the longer slumps in a waiting crowd.

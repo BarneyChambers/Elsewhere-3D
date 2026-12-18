@@ -33,6 +33,19 @@ test('unreviewed worlds, codecs or migration behaviour block the build',()=>{
 
 const bytes=path=>readFileSync(new URL('../'+path,import.meta.url))
 
+test('the fitted character textures meet import limits and match their UV maps and art records',()=>{
+  const {generatedArtwork}=JSON.parse(bytes('docs/Character-provenance.json'))
+  const manifest=JSON.parse(bytes('tools/runtime-assets.json'))
+  for(const [name,w,h] of [['dermis',1774,1774],['fabric',3072,2048]]){
+    const path='assets/'+name+'.webp',data=bytes(path)
+    const {width,height}=inspectAsset(path,data)
+    assert.deepEqual([width,height],[w,h])
+    const digest=sha256(data)
+    assert.equal(manifest[path],digest)
+    assert.equal(generatedArtwork.find(item=>item.path===path)?.sha256,digest)
+  }
+})
+
 test('a missing, oversized or damaged input reports its processed path and failing contract',()=>{
   const pack='assets/gear/pack.glb',model=bytes(pack)
   assert.ok(inspectAsset(pack,model).triangles>0)
@@ -72,7 +85,7 @@ test('unreviewed launch options, capture hooks, diagnostic output and executable
   checkEntrypoints(source)
   assert.throws(()=>checkEntrypoints(source+"\nparams.get('new-debug-flag')"),/Unreviewed/)
   assert.throws(()=>checkEntrypoints(source+'\nparams.has(dynamic)'),/Unreviewed/)
-  const names='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster worker atlas'
+  const names='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster tailor worker atlas'
   const prefix=names.split(' ').map(n=>'<script type="application/json" data-payload="'+n+'">{}</script>').join('')
   const html=prefix+'<script>window.__THREE__=1</script>'
   checkBundle(html)

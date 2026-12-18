@@ -1,3 +1,4 @@
+import { launchReview } from '../Elsewhere/tools/check.cjs';
 // Run against a local built checkout only. Requires Playwright on NODE_PATH
 // (or installed locally) and Chrome. No hooks are shipped in the game.
 // node tools/net-browser.mjs [checkout] [report.json] [seconds per RTT] [players] [RTTs,ms] [Survival infected count]
@@ -236,7 +237,7 @@ async function open(room){
   return client
 }
 try{
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+  browser=await launchReview(chromium, {channel:'chrome',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
   results.browser=browser.version()
   const host=await open()
   console.log('Local room created')

@@ -36,7 +36,7 @@
     "review:timings": "node tools/benchmark-runs.mjs",
     "review:interiors": "node tools/production/interiors.mjs",
     "dev": "node tools/serve.mjs --watch",
-    "test": "node --test --test-concurrency=8 tests/*.test.mjs",
+    "test": "node Elsewhere/tools/check.cjs",
     "lint": "eslint src tests tools"
   },
   "engines": {

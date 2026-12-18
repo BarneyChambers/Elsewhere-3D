@@ -2,6 +2,13 @@
 
 Start with [the 3D code map](CODEMAP.md) and [the atlas map](Elsewhere/CODEMAP.md). Keep both current as files and feature routes change. Stage the intended paths and run `pnpm codemap:check` to validate coverage, imports and cross-links. Run `pnpm codemap` after committing to rebuild the offline explorer at the final revisions.
 
+## Working across chats
+
+- Fetch both main branches before editing. Compare HEAD, origin/main, the game gitlink and both working trees. Fast-forward clean local main branches only. If another chat owns a checkout, work separately from current origin/main. Keep each change in one checkout per repo and share the paths, base commits and files owned.
+- During iteration use `pnpm test tests/game-pointer.test.mjs` with the relevant paths. Never run bare Node test discovery locally. Use the shared runner even in worktrees. Reuse the result for unchanged inputs. Run independent lightweight checks alongside tests. Avoid watch servers, repeated builds and browser runs unless required. Use one background browser review and close all owned pages, browsers and servers in finally blocks.
+- One integrator owns the gitlink, final build, verification and delivery. Workers report commit, files and focused results. The full release steps below apply once per integrated candidate. For docs and tooling alone use focused checks, lint for changed code, both inventories and pin verification. Full suites remain required in CI. Game-only changes keep the matching pin.
+- Fetch again before landing. Integrate reviewed work into local main when in scope, preserve concurrent changes, and rerun affected checks after resolving drift. Never overwrite another chat's edits. For authorised publication use the paired publisher and verify both remote tips. Report local-only commits, pending checks and blockers explicitly.
+
 The atlas and 3D game ship together. This is a standing project requirement. Check `pnpm atlas:check` before and after work. Check `pnpm atlas:check --remote` against the published generator when online.
 
 - Make shared geography, elevation, address, topology or route changes in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). Use the same checkout for the world worker and embedded atlas. Never copy or fork generator code in the game.

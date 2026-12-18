@@ -1,3 +1,4 @@
+import {physique as proportions} from './physique.js'
 import {roll} from '../geo.js'
 import {Form,mix,v} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
@@ -14,6 +15,7 @@ const sides=[-1,1]
 // their occupation, and remains stable under hats and through infection.
 const maleCuts=['crop','part','pompadour','caesar','fade','curls','crop','quiff','topknot','waves','brush','fade']
 const femaleCuts=['bob','lob','braid','chignon','ponytail','waves','pixie','curls','coils','fringe','topknot','plaits']
+export const haircuts=female=>female?femaleCuts:maleCuts
 function blend(a,b,t){
   const channel=k=>Math.round(mix(a>>k&255,b>>k&255,t))<<k
   return channel(16)|channel(8)|channel(0)
@@ -21,32 +23,20 @@ function blend(a,b,t){
 
 // Infection modifies an existing person. Random choices never depend on
 // elapsed time, level of detail, draw order, coverage or the clothing ID.
-export function features({seed,stage,preset},female=false){
-  const at=i=>roll(seed,1001+i)
+export function features({seed,stage,preset},female=false,traits,build,bodySeed=seed){
+  const at=i=>traits&&i<36?(traits[i]+.5)/64:roll(seed,1001+i)
   const range=(i,a,b)=>mix(a,b,at(i))
-  const loss=progression[stage+1],age=preset===13?1:at(0)**2
+  const loss=progression[stage+1],age=!traits&&preset===13?1:at(0)**2
   const grey=limit((age-.58)*2.35)
   const hair=blend(hairTones[Math.floor(at(1)*8)],0xb5b0a7,grey)
-  const base=skinTones[Math.abs(seed)%skinTones.length]
+  const base=skinTones[traits?traits[36]>>3:Math.abs(seed)%skinTones.length]
   const skin=loss?blend(base,pallor[Math.floor(at(36)*4)],.42+.43*loss):base
-  const cuts=female?femaleCuts:maleCuts
+  const cuts=haircuts(female)
   const style=Math.floor(at(21)*cuts.length)
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
-  // Body variation is continuous with overlapping ranges. Torso fullness
-  // and upper-body muscle vary independently. All layers use this profile.
-  const mass=range(26,-1,1),muscle=range(27,-1,1)
-  const physique={
-    shoulder:(female?.925:1.035)+muscle*.038+mass*.022,
-    chest:(female?.967:1.033)+muscle*.036+mass*.041,
-    waist:(female?.865:1.007)+mass*.107+range(28,-.022,.029),
-    hip:(female?1.095:.979)+mass*.047+range(29,-.025,.025),
-    arm:(female?.913:1.039)+muscle*.072+mass*.048,
-    leg:(female?1.026:1.008)+mass*.054+muscle*.03,
-    neck:(female?.838:1.008)+muscle*.044+mass*.04,
-    bust:shape(30,1,10,23,43)+mass*3
-  }
+  const physique=proportions(bodySeed,female,traits,build)
   return {
-    skin,loss,age,hair,female,physique,
+    skin,loss,age,hair,female,physique,traits,
     eyes:blend(irisTones[Math.floor(at(2)*8)],0xd0d9bf,loss?.46+.46*loss:0),
     squint:range(37,1,4.7),wound:range(38,-4,4),broken:1+Math.floor(at(39)*3),
     width:shape(3,.955,1.056,.915,1.015),jaw:shape(4,.938,1.126,.795,.985),
@@ -105,16 +95,16 @@ const levels=[
   [1,4,8,12,15,18,20]
 ]
 const bell=(x,w)=>Math.max(0,1-(x/w)**2)**2
-function contour(f,index){
+function contour(f,index,mapped){
   const [y,breadth,back,centre,orbit,cheek,temple,edge]=skull[index]
   const {loss,nose,bridge,length,open}=f
   const jaw=limit((-y-31)/58),socket=bell(y+2,22),hollow=bell(y+46,34)
   const w=breadth*f.width*(1+jaw*(f.jaw-1))-(6.2*hollow+3*jaw)*loss+f.cheekbone*bell(y+22,32)
-  const yy=y<0?y*length-open*limit((-y-64)/22):y
+  const yy=y<0?y*length-(mapped?.22:1)*open*limit((-y-61)/21):y
   const depth=centre+bridge*bell(y+23,32)+f.tip*bell(y+38,11)+f.chin*jaw
   const ala=bell(y+40,11),ridge=bell(y+21,38)
-  const mid=orbit-5.5*loss*socket+f.chin*jaw*.65+f.ridge*bell(y-17,24)
-  const outer=cheek+f.cheek*bell(y+30,48)-10.2*loss*hollow
+  const mid=orbit-(mapped?2.8:5.5)*loss*socket+f.chin*jaw*.65+f.ridge*bell(y-17,24)
+  const outer=cheek+f.cheek*bell(y+30,48)-(mapped?5.6:10.2)*loss*hollow
   const z=[depth-f.cleft*bell(y+89,12),mix(depth,mid,.10+.19*ridge)-1,mix(depth,mid,.44+.38*ridge)+ala*4,
     mix(depth,mid,.79+.21*ridge)+ala*2,mid,outer,mix(outer,temple,.68),
     mix(temple,edge,.34),edge]
@@ -126,10 +116,139 @@ function contour(f,index){
   }
 }
 
+// Correspondence in millimetres, independent of model scale and skinning.
+// Place the landmarks before the bind-space modifiers so that creases and
+// pigment travel with the nose, cheek, eyelids and moving jaw.
+function complexion(b,f,i,x,y){
+  const {female,eyesApart,eyeSpan,aperture}=f
+  const a=Math.abs(x)
+  // Undo jaw displacement for pigment lookup. The lip and incisors
+  // follow the moving surface without stretching into the chin.
+  const drop=f.open*.22
+  const u=y<0?(y+drop*limit((-y-61*f.length)/(21*f.length+drop)))/f.length:y
+  const side=Math.sign(x),t=(a-eyesApart)/eyeSpan
+  const center=female?450:1342,eyeY=female?254:232
+  const eye=bell(u,35)*limit(a/14)*limit((65-a)/12)
+  const lip=bell(u+64,19)*limit((43-a)/15)
+  const nose=bell(u+39,17)*limit((28-a)/11)
+  const scale=female?5.84:5.66
+  let px=a*scale
+  px=mix(px,180+81*t,eye)
+  px=mix(px,a*6.05/f.nose,nose)
+  px=mix(px,a*(female?140:147)/f.mouth,lip)
+  let py=eyeY-u*(u<0?(female?6.21:6.39):5.55)
+  if(f.loss){
+    py-=bell(u+40,15)*9
+    py+=bell(u+63,22)*(female?-2:4)
+    // Compress the unbroken upper forehead strip into the hairline.
+    // Fold the lateral sample inward before reaching the source ears.
+    if(py<84)py=84*Math.exp((py-84)/111)
+    px=mix(px,291+(a-50)*3,limit((a-44)/13))
+  }
+  const seam=y-(f.tilt-(female?1.4:.7))*t
+  const brow=bell(y-16,12)
+  const browY=f.brow+f.arch*(1-t*t)
+  const shift=(browY-(female?16:13)-(female?5:2)*(1-t*t))
+  py+=eye*(seam*(5.66-30/aperture)+(y-seam)*5.6)
+  py+=brow*limit(a/11)*limit((64-a)/12)*(shift*4+(y-browY)*(f.thickness-(female?3.4:5.4))*1.35)
+  py+=lip*((f.smile+1.4)*(a/f.mouth)**2*5+(u+63)*(f.lip-(female?5:4))*.92)
+  py+=nose*f.tip*2.6
+  // The atlas only covers the central face. Fade on the temples, at
+  // the mandibular edge and above the brow, before reaching the crop.
+  const mask=f.loss?limit((378-px)/63)*limit((864-py)/63):
+    limit((355-px)/72)*limit((835-py)/87)*limit((py-14)/60)
+  const j=4*i
+  // Infection stage and blood setting are constant over each head.
+  // Keep the shader branch independent of interpolated UVs.
+  b.finishData[j]=f.loss?-(b.blood?14:12)-f.loss*.8:-4-irisTones.indexOf(f.eyes)-.5*f.age
+  b.finishData[j+1]=mask
+  // Positive Z is reserved for blood on all materials. Encode the
+  // portrait coordinate below zero and restore it in the vertex shader.
+  b.finishData[j+2]=-(center+side*Math.min(f.loss?336:390,px))/1774
+  b.finishData[j+3]=limit(py/887)
+  if(b.lids&&!f.loss)b.lids[i*2]=.001*seam*bell(seam,22)*bell(t,1.6)
+}
+
+// Interpolate the contour cage, retaining its original vertices for hair,
+// beard and equipment attachment. Subdivide just the close skin surface.
+function refineFace(b,f,points,rows){
+  const last=points.length-1,n=points[0].length
+  const cubic=(a,c,d,e,t)=>c+.5*t*(d-a+t*(2*a-5*c+4*d-e+t*(3*(c-d)+e-a)))
+  const sample=(r,k,j,t)=>{
+    const p=points[r]
+    return cubic(p[(k+n-1)%n][j],p[k][j],p[(k+1)%n][j],p[(k+2)%n][j],t)
+  }
+  const mesh=[]
+  for(let r=0;r<=last;r++){
+    const steps=r===last?1:r<16?2:1
+    for(let h=0;h<steps;h++){
+      const row=[]
+      for(let k=0;k<n;k++){
+        const front=k<7||k>=n-7
+        const width=front?3:1
+        for(let j=0;j<width;j++){
+          const coord=d=>cubic(sample(Math.max(0,r-1),k,d,j/width),sample(r,k,d,j/width),
+            sample(Math.min(last,r+1),k,d,j/width),sample(Math.min(last,r+2),k,d,j/width),h/steps)
+          const x=coord(0),y=coord(1),z=coord(2)
+          const a=Math.abs(x),u=y/f.length
+          const eye=bell(a-f.eyesApart,f.eyeSpan*1.33)
+          const tip=bell(a/f.nose,9)*bell(u+37,9)
+          const wing=bell(a/f.nose-12,6)*bell(u+40,6)
+          const lip=bell(a,f.mouth*1.21)
+          const relief=front?4.8*eye*bell(y,10)-1.7*eye*bell(y-9,5)+
+            tip*3.2+wing*3-2.3*bell(a/f.nose-8,4)*bell(u+43,3.8)+
+            lip*(2.6*bell(u+59,5)+3.2*bell(u+67,6)-1.9*bell(u+76,6))-
+            bell(a,3)*bell(u+51,6)+1.8*bell(a-43,18)*bell(y+20,16):0
+          const smoothForehead=limit((u-8)/18)*limit((78-u)/20)
+          const cavity=f.loss*bell(a,f.mouth)*bell(u+65,7)
+          const depth=z+relief-3.8*cavity+(.5*bell(a-10,12)+.4*bell(a-18,11))*smoothForehead
+          let i
+          if(!h&&!j){
+            i=rows[r][k]
+            b.points[i].copy(b.fit('Head',x,1640+y,depth))
+          }else i=b.add('Head',f.skin,x,1640+y,depth)
+          const beard=f.stubble&&!f.loss?limit((-y-51+a*.36)/38):0
+          const shade=1-.13*limit((-y-85)/19)-.12*bell(a-68,20)*bell(y,63)
+          const colour=blend(f.skin,f.hair,beard*(f.beard?.85:.25))
+          for(let c=0;c<3;c++)b.color[3*i+c]=shade*((colour>>(16-8*c))&255)/255
+          complexion(b,f,i,x,y)
+          b.finishData[i*4+1]*=f.loss?limit((z+5)/51):Number(z>=45)
+          row.push(i)
+        }
+      }
+      mesh.push(row)
+    }
+  }
+  // Smooth changes of curvature across the sparse cheek and forehead
+  // stations without flattening the smaller nasal and labial landmarks.
+  const width=mesh[0].length
+  const nextZ=new Float32Array(mesh.length*width)
+  for(let pass=0;pass<3;pass++){
+    for(let r=1;r<mesh.length-1;r++)for(let k=0;k<width;k++){
+      const p=b.points[mesh[r][k]]
+      const a=b.points[mesh[r-1][k]],d=b.points[mesh[r+1][k]]
+      const left=b.points[mesh[r][(k+width-1)%width]],right=b.points[mesh[r][(k+1)%width]]
+      const vertical=mix(a.z,d.z,(p.y-a.y)/(d.y-a.y))
+      const broad=(k>=7&&k<=width-7)||r>=27
+      nextZ[r*width+k]=mix(p.z,.6*vertical+.2*(left.z+right.z),broad?.86:.26)
+    }
+    for(let r=1;r<mesh.length-1;r++)for(let k=0;k<width;k++)b.points[mesh[r][k]].z=nextZ[r*width+k]
+  }
+  const crown=b.fit('Head',0,1727,0).y
+  Form.prototype.loft.call(b,mesh,1,r=>b.points[mesh[r-1][0]].y>crown)
+  // Blend the normals across the wider cheek stations.
+  for(let r=2;r<mesh.length-2;r++)for(let k=0;k<width;k++){
+    if(r<26&&(k<6||k>width-6))continue
+    const normal=b.normals[mesh[r][k]]
+    normal.addScaledVector(b.normals[mesh[r-1][k]],.48)
+      .addScaledVector(b.normals[mesh[r+1][k]],.48).normalize()
+  }
+}
+
 function skullMesh(b,f){
   const {skin,loss}=f
   const half=detail[b.lod],path=[...half,...half.slice(1,-1).reverse().map(i=>-i)]
-  const curves=levels[b.lod].map(i=>contour(f,i))
+  const curves=levels[b.lod].map(i=>contour(f,i,!b.far))
   const points=curves.map(c=>path.map(c))
   const rows=points.map((row,k)=>row.map(([x,y,z],j)=>{
     const side=Math.abs(path[j]),front=side<7
@@ -140,12 +259,24 @@ function skullMesh(b,f){
     const socket=front?bell(y+5,28)*bell(Math.abs(x)-32,30):0
     const jaw=front?bell(y+61,33)*bell(Math.abs(x)-47,28):0
     const mottled=loss?(.5+loss*.5)*(.36*socket+.29*jaw+.12*roll(b.seed,8821+side*53+levels[b.lod][k])):0
-    const shade=1-eye*(.061+f.age*.063+loss*.29)-loss*.21*cheek-.086*limit((-y-90)/14)-mottled
-    return b.add('Head',colour,x,1640+y,z,shade)
+    const nose=front?bell(y+46*f.length,9)*bell(x,21):0
+    const lowerLip=front?bell(y+72*f.length,10)*bell(x,29):0
+    const temple=bell(Math.abs(x)-67,21)*bell(y-4,62)
+    const shade=Math.max(.18,1-eye*(.154+f.age*.091+loss*.29)-loss*.21*cheek-
+      .15*limit((-y-84)/19)-mottled-.18*nose-.13*lowerLip-.09*temple)
+    const index=b.add('Head',colour,x,1640+y,z,shade)
+    b.finishData[index*4]=-2
+    if(!b.close&&!b.far&&loss){
+      complexion(b,f,index,x,y)
+      if(!front)b.finishData[index*4+1]=0
+      for(let c=0;c<3;c++)b.color[3*index+c]=((skin>>(16-8*c))&255)/255
+    }
+    return index
   }))
   // The crown belongs to the hair shell. Stop the skin once a whole
   // band lies above the highest possible hairline, including at LOD.
-  Form.prototype.loft.call(b,rows,1,r=>points[r-1][0][1]>87)
+  if(b.close)refineFace(b,f,points,rows)
+  else Form.prototype.loft.call(b,rows,1,r=>points[r-1][0][1]>87)
   // Surface samples let eyelids and lips follow changes in face width,
   // cheek mass and jaw height without leaving a floating flat decal.
   function surface(x,y){
@@ -164,103 +295,17 @@ function skullMesh(b,f){
 }
 
 
-// Fit the socket, mouth and split cheek to the changing skull. Pin every
-// point on its own contour so the injuries wrap around a turned head.
-function snarl(b,f,pin){
-  const {loss,part,skin,eyesApart,eyeSpan,open,wound}=f
-  const ink=0x17171a,bruise=blend(skin,0x292433,.62)
-  const split=b.blood?blend(0x702926,0x382425,loss):bruise
-  const edge=blend(skin,0xdbcead,.32),hollow=0x1b1719
-  const band=(a,d)=>b.join(a,d,true)
-  const plane=(colour,z,points)=>b.fan(points.map(([x,y])=>pin(x,y,z,colour)))
-  if(b.far){
-    // Only distinctive costume silhouettes still use this mesh at range.
-    for(const s of sides){
-      const x=s*eyesApart
-      plane(hollow,3,[[x-19,11],[x+19,14],[x+16,-13],[x-17,-16]])
-      plane(0xe7e8cf,10,[[x-11,-1],[x,5],[x+11,0],[x,-6]])
-    }
-    const y=-60*f.length
-    plane(hollow,5,[[-29,y],[0,y+5],[29,y-4],[13,y-open],[-18,y-open]])
-    return
-  }
-  const steps=b.close?[-1,-.72,-.37,0,.35,.71,1]:[-1,-.5,0,.5,1]
+// Small silhouettes retain high-contrast eyes and a mouth at distance.
+function snarl(b,f,surface){
+  const plane=(colour,z,points)=>b.fan(points.map(([x,y])=>
+    b.add('Head',colour,x,1640+y,surface(Math.abs(x),y)+z)))
   for(const s of sides){
-    const damaged=part===s
-    const skew=(damaged?-1:1)*f.squint
-    const tilt=2.8+f.tilt+skew*.24
-    const radius=eyeSpan*(1.05+loss*.13)
-    const height=f.aperture*1.28+skew*.61+loss*1.8
-    const socket=(span,top,h,z,c)=>steps.map(t=>{
-      const arc=Math.sqrt(1-t*t)
-      return pin(s*(eyesApart+t*radius*span),skew+t*tilt+top+h*arc,z,c)
-    })
-    // Recessed, bruised orbits with a sharp supraorbital ridge. The upper
-    // lid slopes down towards the root of the nose, even at medium detail.
-    const brow=socket(1.53,2,13.5,2.8,ink)
-    const bottom=socket(1.53,1,-17,2.8,bruise)
-    const shadow=socket(1.53,0,0,2.1,hollow)
-    band(brow,shadow)
-    band(shadow,bottom)
-    band(brow,socket(1.63,4,18,1.5,tint(skin,.93)))
-    band(bottom,socket(1.49,-3,-23,1,skin))
-    const lower=socket(.95,-1,-height,6.4,0xc8c7ae)
-    const white=socket(.95,-1,0,8,0xf5f9dc)
-    band(socket(.95,-1,height*.78,6.6,0xfaf7da),white)
-    band(white,lower)
-    const x=eyesApart+skew*.62,y=skew-.6
-    const disc=(width,c,z)=>plane(c,z,Array.from({length:b.close?10:6},(_,i)=>{
-      const a=i*Math.PI/(b.close?5:3)
-      return [s*(x+Math.sin(a)*width),y+Math.cos(a)*width]
-    }))
-    disc(Math.min(height*.85,5.6),f.eyes,10)
-    if(b.close){
-      disc(1.6,blend(0x565244,f.eyes,loss*.65),10.5)
-      band(lower,socket(.95,-1,-height-2,5.3,ink))
-      const furrow=socket(1.38,2,12,4.6,0x211f20)
-      band(furrow,socket(1.29,4,15,4.2,blend(f.hair,skin,.36)))
-      plane(bruise,2.6,[[s*14,9],[s*19,13],[s*11,32]])
-      plane(ink,2.1,[[s*4,-42*f.length],[s*12,-39*f.length],[s*14,-45*f.length],[s*7,-45*f.length]])
-    }
-    const cheek=(d,c)=>[[16,-37],[25,-46],[32,-62],[35,-76]].map(([x,y],k)=>
-      pin(s*(x+d*[0,1,1,.3][k]),y*f.length,2.6,c))
-    band(cheek(0,bruise),cheek(4,skin))
-    if(damaged){
-      const cut=(d,c)=>[[31,-12],[36,-23],[32,-31],[41,-42],[39,-51],[45,-64]].map(([x,y],k)=>
-        pin(s*(x+d*[0,.59,.27,1,.58,.06][k]),y*f.length+wound,2.9,c))
-      band(cut(0,split),cut(6+loss*8,hollow))
-      if(b.close){
-        band(cut(6+loss*8,split),cut(8+loss*9,edge))
-        plane(bruise,3,[[s*44,-34+wound],[s*54,-26+wound],[s*46,-31+wound]])
-        if(loss>.5){
-          const notch=-40*f.length+wound
-          plane(0xb59c78,4,[[s*39,notch],[s*42,notch+4],[s*(43+6*loss),notch-4],[s*41,notch-2]])
-          plane(split,2.6,[[-s*36,15],[-s*27,31],[-s*32,28],[-s*(28+wound),52],[-s*39,23]])
-        }
-      }
-    }
+    const x=s*f.eyesApart
+    plane(0x1b1719,3,[[x-19,11],[x+19,14],[x+16,-13],[x-17,-16]])
+    plane(0xe7e8cf,10,[[x-11,-1],[x,5],[x+11,0],[x,-6]])
   }
-  // One corner of the mouth is pulled up, the opposite hangs loose.
-  // Teeth follow the upper and lower dental arcs, leaving a dark recess.
-  const width=f.mouth+4+loss*4+f.smile*1.22
-  const mouth=(t,lower)=>-59*f.length+part*t*(f.squint+loss*4)-(8-f.smile*2)*t*t+
-    (lower?-open*(1-t*t):3*bell(Math.abs(t)-.39,.53))
-  const lip=(lower,offset,z,c)=>steps.map(t=>pin(t*width,mouth(t,lower)+offset*(1-.67*t*t),z,c))
-  const up=lip(false,0,4.1,hollow),down=lip(true,0,4.3,hollow)
-  band(up,down)
-  band(lip(false,0,4.3,split),lip(false,4,1.9,bruise))
-  band(lip(true,0,4.4,split),lip(true,-5,1.9,skin))
-  for(const lower of [false,true]){
-    if(lower&&!b.close)break
-    for(let k=-3;k<=3;k++){
-      if(k===part*f.broken&&(lower||loss>.64)||k===-part&&loss>.77&&!lower)continue
-      const t=k*.23,h=(lower?-1:1)*(1-.7*t*t)
-      const length=(lower?4:6)+(k===0?1:0)-(k===-part*2?2:0)
-      const tooth=(d,depth,c)=>pin((t+d)*width,mouth(t+d,lower)-depth*h,6.6,c)
-      band([tooth(-.108,0,0x938069),tooth(.108,0,0x938069)],
-        [tooth(-.092,length,0xeee0bb),tooth(.084,length-(k%2)*1.3,0xe0cdab)])
-    }
-  }
+  const y=-60*f.length
+  plane(0x1b1719,5,[[-29,y],[0,y+5],[29,y-4],[13,y-f.open],[-18,y-f.open]])
 }
 
 // Curved ribbons keep the eyes and lip line continuous around the head.
@@ -272,7 +317,6 @@ function expression(b,f,surface){
     b.normals[i].set(x*.0085,0,1).normalize()
     return i
   }
-  if(f.loss)return snarl(b,f,pin)
   const strip=(a,d)=>b.join(a,d,true)
   const oval=(c,x,y,w,h,z,n=10)=>{
     const ids=[]
@@ -294,6 +338,7 @@ function expression(b,f,surface){
         return pin(at(t),y,z+curve*.65,c)
       })
     }
+    const first=b.points.length
     const up=lid(1,0,2.05,sclera),down=lid(-.78,0,2,sclera)
     const middle=lid(.05,0,3.2,sclera)
     strip(up,middle)
@@ -322,6 +367,16 @@ function expression(b,f,surface){
       }
       strip(lid(1,1.4,2.5,eyelid),lid(1,4.6,.4,tint(skin,.94)))
       strip(lid(-.78,0,2.56,eyelid),lid(-.78,-3,.48,tint(skin,.96)))
+    }
+    // Signed distance to the tilted seam, in metres. Collapse the
+    // complete eye stack together, including highlights and lashes.
+    if(b.close&&b.lids){
+      const size=.57+.43*b.scale
+      for(let i=first;i<b.points.length;i++){
+        const p=b.points[i],local=(p.x-b.anchor.Head.x)/size
+        const tilt=f.tilt*(s*local-eyesApart)/span
+        b.lids[2*i]=(p.y-b.anchor.Head.y-size*(101+tilt))*.001
+      }
     }
     const brow=upper=>[-1,-.52,.05,.52,1].map((t,i)=>{
       const y=f.brow+f.arch*(1-t*t)-t*1.9+upper*f.thickness*[.65,1,.89,.63,.09][i]
@@ -393,7 +448,57 @@ function hairline(b,f,mesh,gear){
     const tone=style==='fade'&&!covered?blend(hair,f.skin,.56*limit(1-t*3)):hair
     return b.add('Head',tone,x-shift,1640+y+loft,z,(parted?.77:.92)+.11*t+.084*Math.sin(j*2+t*3)+curl)
   }))
-  Form.prototype.loft.call(b,bands,2)
+  // Catmull-Rom across the silhouette. Carry strand coordinates along
+  // scalp meridians, independent of the body and head orientation.
+  if(b.close){
+    const dense=bands.map((row,r)=>{
+      const n=row.length,t=r/(bands.length-1)
+      const ring=[]
+      for(let k=0;k<n;k++){
+        const i=row[k],next=row[(k+1)%n]
+        const m=b.add('Head',hair,0,1640,0)
+        b.points[m].copy(b.points[i]).add(b.points[next]).multiplyScalar(9/16)
+          .addScaledVector(b.points[row[(k+n-1)%n]],-1/16).addScaledVector(b.points[row[(k+2)%n]],-1/16)
+        for(let c=0;c<3;c++)b.color[3*m+c]=(b.color[3*i+c]+b.color[3*next+c])*.5
+        for(const j of [i,m]){
+          const angle=(k+(j===m?.5:0))*Math.PI*2/n
+          b.finishData[4*j+1]=t
+          b.finishData[4*j+2]=Math.sin(angle)-2
+          b.finishData[4*j+3]=Math.cos(angle)
+          ring.push(j)
+        }
+      }
+      return ring
+    })
+    Form.prototype.loft.call(b,dense,2)
+    if(!covered){
+      // Taper a fine, irregular fringe back into the hairline. Thin
+      // triangles share the opaque hair draw and require no alpha sorting.
+      const root=dense[0],crown=dense[1]
+      for(let k=0;k<root.length;k++){
+        const next=(k+1)%root.length
+        if(k>14&&k<root.length-14)continue
+        for(let q=0;q<5;q++){
+          const key=6000+41*k+q,t=(q+roll(b.seed,key)*.6)/5
+          const length=.42+roll(b.seed,key+11)*(line===6?5.1:2.45)
+          const a=b.points[root[k]],d=b.points[root[next]]
+          const tip=b.add('Head',hair,0,1640,0,.83)
+          b.points[tip].lerpVectors(a,d,t).addScaledVector(b.normals[root[k]],-.65)
+          b.points[tip].y-=length
+          b.points[tip].x+=part*length*.45
+          b.normals[tip].copy(b.normals[root[k]])
+          const edge=[]
+          for(const side of sides){
+            const i=b.add('Head',hair,0,1640,0,.89+roll(b.seed,key+18)*.27)
+            b.points[i].lerpVectors(a,d,t+side*.058).lerp(b.points[crown[k]],.31)
+            b.normals[i].copy(b.normals[root[k]])
+            edge.push(i)
+          }
+          b.triangles.push(edge[0],tip,edge[1])
+        }
+      }
+    }
+  }else Form.prototype.loft.call(b,bands,2)
   if(sealed||style==='crop'||style==='fade')return
   locks(b,f,gear,tucked,covered)
 }
@@ -403,28 +508,15 @@ function ear(b,f,s){
   const rows=[[.83,66,.91],[1,79,1.01],[.84,84,1.06],[.63,82,.93],[.38,80,.77]].map(
     ([radius,w,shade])=>rim.map(([y,z])=>b.add('Head',f.skin,
       s*(w*f.width+y*.098-z*.22),1626+(y+14)*radius*f.ear,4+z*radius,shade)))
+  if(b.close&&f.loss)for(const row of rows)for(const i of row)b.finishData[i*4]=-1.25
   Form.prototype.loft.call(b,rows,2)
-}
-
-// Anchor the nape inside the skull. A cylinder driven only by the torso
-// can project past a jaw when the head turns or the shoulders lean.
-export function neck(b,skin){
-  const rows=[[1402,65,64,0],[1450,55,54,.08],[1503,49,48,.55],[1551,48,50,.92],[1588,45,43,1]]
-  const n=b.count(14,10,6),size=b.person?.physique.neck??1
-  const bands=rows.map(([y,w,d,t])=>Array.from({length:n},(_,k)=>{
-    const a=2*Math.PI*k/n,x=w*Math.sin(a)*size,z=d*Math.cos(a)*size
-    const i=b.add('Spine02',skin,x,y,z,.94-.12*t)
-    b.points[i].lerp(b.fit('Head',x,y,z-22),t)
-    b.rig.splice(4*i,4,...b.bone('Spine','Head',t))
-    return i
-  }))
-  Form.prototype.loft.call(b,bands,0)
 }
 
 export function face(b,f,covered){
   const gear=covered===true?{helmet:true}:covered||{}
   const mesh=skullMesh(b,f)
-  if(!b.far||f.loss)expression(b,f,mesh.surface)
+  if(f.loss&&b.far)snarl(b,f,mesh.surface)
+  else if(!f.loss&&!b.far&&!b.close)expression(b,f,mesh.surface)
   if(!b.far){
     for(const s of sides){
       const x=75*s*f.width
@@ -432,8 +524,20 @@ export function face(b,f,covered){
       else b.ball('Head',f.skin,x,1628,4,9,23*f.ear,12,7)
     }
   }
-  if(f.beard&&!f.loss&&!gear.mask&&!gear.respirator&&!b.far)facialHair(b,f,mesh)
+  if(f.beard&&!f.loss&&!gear.mask&&!gear.respirator&&!b.far){
+    const beard=b.points.length
+    facialHair(b,f,mesh)
+    if(b.close)for(let i=beard;i<b.points.length;i++){
+      const a=b.points[i].x*.018
+      b.finishData[4*i]=-3
+      b.finishData[4*i+1]=limit((b.anchor.Head.y+58-b.points[i].y)/90)
+      b.finishData[4*i+2]=Math.sin(a)-2
+      b.finishData[4*i+3]=Math.cos(a)
+    }
+  }
+  const start=b.points.length
   hairline(b,f,mesh,gear)
+  for(let i=start;i<b.points.length;i++)b.finishData[i*4]=-3
 }
 
 // Lofts follow the head at the root. Long ends blend progressively toward
@@ -447,6 +551,12 @@ function locks(b,f,gear,tucked,covered){
   function lock(col,rows,n=9){
     const bands=b.loft('Head',col,rows.map(([y,w,d,x,z])=>[1640+y,w,d,x,z]),n,.91)
     bands.forEach((band,k)=>{
+      if(b.close)band.forEach((i,j)=>{
+        const a=j*2*Math.PI/band.length
+        b.finishData[4*i+1]=k/(bands.length-1)
+        b.finishData[4*i+2]=Math.sin(a)-2
+        b.finishData[4*i+3]=Math.cos(a)
+      })
       const w=limit((-rows[k][0]-73)/166)
       if(!w)return
       const weights=b.bone('Head','Spine',.64*w)
@@ -470,12 +580,14 @@ function locks(b,f,gear,tucked,covered){
     }
   }
   if(style==='brush'&&!covered){
-    lock(c,[[58,79,96,0,0],[108,69,81,0,0],[131,60,71,0,2]],12)
+    lock(c,[[58,78,96,0,0],[102,68,81,0,0],[123,54,65,1,1],[133,31,39,3,-4],[136,12,13,3,-8]],12)
     if(b.close)for(let i=-2;i<=2;i++)
       lock(i%2?highlight:c,[[69,15,12,i*22,83-i*i*2],[110,14,14,i*21,75-i*i*2],
-        [135+3*Math.cos(i),9,5,i*20,58-i*i*2]],6)
+        [124+5*Math.cos(i),8,5,i*20,51-i*i*3]],6)
   }
-  if((style==='caesar'||style==='fringe')&&!covered){
+  // Near bangs are part of the subdivided scalp with tapered flyaways.
+  // At lower detail a swept strip carries their silhouette instead.
+  if((style==='caesar'||style==='fringe')&&!covered&&!b.close){
     lock(c,[[33,58,17,0,81],[53,67,31,0,77],[91,64,33,0,62],[114,48,29,0,37]],12)
     if(!b.far)for(let i=-3;i<=3;i++){
       const x=i*16,z=103-i*i*1.34
@@ -500,7 +612,7 @@ function locks(b,f,gear,tucked,covered){
     const end=-Math.max(104,(tucked||shortNape?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
     // Hollow-backed bob. Each side falls in front of the ear, leaving
     // space at the temples for the stems of spectacles.
-    const width=tucked?82:style==='coils'?105:94
+    const width=tucked?82:style==='coils'?105:b.close?87:94
     lock(shadow,[[end+7,76,35,0,-74],[-55,width,46,0,-74],[0,width,51,0,-71],
       [tucked?23:55,tucked?72:85,42,0,-55],[tucked?29:92,55,26,0,-39]],12)
     for(const side of sides){
@@ -512,6 +624,15 @@ function locks(b,f,gear,tucked,covered){
       if(!b.far)lock(c,[[tip-4,4,7,x*.9,front+7],[tip+27,12,17,x*.98,front],
         [-41,15,27,x*.95,front-1],[-8,18,28,x*.84,front+11],
         [tucked?25:67,20,25,x*.71,front+15],[tucked?30:93,9,11,x*.55,front+10]],8)
+      if(b.close&&!tucked){
+        for(let j=0;j<9;j++){
+          const u=j/9,x0=x*(.74+.36*u),z=front+40-61*u
+          const fine=tip-14+roll(b.seed,302+j)*29
+          lock(j%3===0?highlight:c,[[fine,.7,.9,x0*.92,z-10],[fine+28,3,4,x0,z-2],
+            [-44,4,7,x0*1.02,z],[-8,5,8,x0,z+7],[36,6,10,x0*.91,z+9],
+            [69,4,9,x0*.78,z+5],[86,.6,1,x0*.68,z-6]],5)
+        }
+      }
       if(wave&&!tucked){
         for(let k=0;k<(b.close?3:1);k++){
           const z=front-37*k
@@ -581,7 +702,7 @@ function facialHair(b,f,{path,points,surface}){
       const a=Math.abs(x)
       const edge=(-74+u*u*47+3*bell(a,9))*f.length-f.open*bell(a,34)
       const tip=[x,1640+edge,surface(a,edge)+1.7]
-      return b.add('Head',f.hair,...tip,.89)
+      return b.add('Head',blend(f.hair,f.skin,.44),...tip,.89)
     }
     const depth=limit((i+u)*.55)
     return b.add('Head',f.hair,x*(1+depth*.091),1640+y-length+u*12-5*(1-depth)+u*u*along*6,

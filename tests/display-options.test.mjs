@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Scene,Vector3,Vector4} from 'three'
+import {PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
 import {applyDisplay,displayDefaults,flashesAllowed,loadDisplay} from '../src/display-options.js'
 import {settingsContent} from '../src/panels.js'
 import {LampPool} from '../src/local-lights.js'
@@ -115,17 +115,22 @@ test('reduced flashes remove bright bursts and reflected light while keeping vis
 })
 
 test('the still survivor preview settles each selected pose once and dragging leaves time fixed',()=>{
-  const deltas=[],rig=new Fitting()
-  Object.assign(rig,{rig:{root:{rotation:{}}},last:0,width:400,height:300,
+  const deltas=[],speech=[],rig=new Fitting()
+  Object.assign(rig,{rig:{root:{rotation:{}}},last:0,width:400,height:300,cam:new PerspectiveCamera(31,4/3,.06,16),
     gl:{render(){},domElement:{isConnected:true,parentElement:{clientWidth:400,clientHeight:300}}},
-    bend:{lerp(){}},face:{animate(){}},mixer:{update(dt){deltas.push(dt)}}})
-  for(const pose of [0,1,2]){
+    bend:{lerp(){}},face:{animate(time,dt,{talking}){speech.push(talking)}},mixer:{update(dt){deltas.push(dt)}}})
+  for(const pose of [0,1,2,3]){
     rig.pose=pose;rig.force=rig.poseChanged=true
     rig.draw(100,false)
     rig.draw(250,false)
     rig.force=true;rig.draw(300,false)
   }
-  assert.deepEqual(deltas,[.31,0,.31,0,.31,0])
+  assert.deepEqual(deltas,[.31,0,.31,0,.31,0,.31,0])
+  assert.deepEqual(speech,[false,false,false,false,false,false,true,true])
+  const distance=rig.cam.position.z
+  rig.zoom=2;rig.force=true;rig.draw(320,false)
+  assert.equal(rig.cam.position.z,distance/2)
+  assert.equal(deltas.at(-1),0)
   rig.draw(350,true)
   assert(deltas.at(-1)>0)
 })

@@ -31,7 +31,7 @@ export function studioNotices(product){
 
 export const licenceStyle='.licences pre{display:block;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;font:13px/1.5 monospace;margin:10px 0}.licences summary{cursor:pointer;padding:8px 0}#studio-notices{max-width:min(720px,92vw);max-height:90vh;overflow:auto}#studio-notices form{float:right}'
 
-const payloads='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster worker atlas'.split(' ')
+const payloads='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster tailor worker atlas'.split(' ')
 const allowed=new Set('capture profile siege visit postcard survival formation motor motorSeed benchmark interior'.split(' '))
 
 export function checkEntrypoints(source){
