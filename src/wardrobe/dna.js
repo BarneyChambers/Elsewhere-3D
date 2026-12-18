@@ -13,7 +13,7 @@ export const fields=[
   'Forehead slope','Chin height','Asymmetry','Abdomen','Shoulder slope','Neck width','Breast','Underwear'
 ]
 export const groups={
-  Look:[37,0,36,21,1,2,26,27],
+  Look:[37,36,21,1,2,0],
   Build:[breastField,28,29,...buildFields.filter(i=>i!==28&&i!==29)],
   Face:[3,4,5,38,34,19,20,39,25,24,40],
   Eyes:[2,6,7,8,9,10,11,12,35],
