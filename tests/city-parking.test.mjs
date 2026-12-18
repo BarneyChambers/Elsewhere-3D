@@ -139,6 +139,44 @@ test('busy Gables gains usable street parking without double parking or obstruct
   }
 })
 
+test('Gables parking varies both rows while keeping boot IDs, addresses and saved positions',()=>{
+  const d=street(),again=street()
+  const changed=d.vehicles.filter(v=>v.survey)
+  assert(changed.some(v=>v.kerb))
+  const source=changed.find(v=>v.former)
+  assert(source)
+  const {id,survey,p,yaw}=source
+  assert.deepEqual(again.vehicles,d.vehicles,'regenerating the block keeps its gaps')
+  for(const v of changed){
+    const metres=dist(v.p,v.survey.p)
+    assert(metres>.5&&metres<4)
+    assert.deepEqual(v.p.map(tile),v.survey.p.map(tile))
+    for(const b of [...d.vehicles,...d.wrecks])if(b.id!==v.id){
+      assert(dist(v.p,b.p)>5.63)
+      if(b.survey)assert(dist(v.p,b.survey.p)>5.63,'legacy position is still available')
+    }
+  }
+  const fresh=world({},d)
+  assert.deepEqual(fresh.vehicles[id].p,p)
+  assert(!('survey' in fresh.vehicles[id]))
+  assert.deepEqual(fresh.snapshot().vehicles,{})
+  const door=add(p,normal(facing(yaw)),1.75)
+  const g=world({saved:{p:door}},again)
+  assert.deepEqual(g.vehicles[id].p,p,'resuming beside the passenger door leaves the car there')
+  const restored=world({saved:{cache:{[id]:{coins:4}}}},street())
+  const shell=restored.space.decks.get(id)
+  assert(shell.wreck&&!restored.vehicles[id])
+  assert.deepEqual(shell.v.p,survey.p,'legacy boot is still at the surveyed address')
+  const next=street()
+  const boot=next.vehicles.find(v=>v.id===id)
+  const wagon={id:'old',u:[1,0],p:add(p,facing(yaw),Math.sign(dot(sub(p,survey.p),facing(yaw)))*4.7),
+    y:boot.y,model:0,modified:true,yaw:Math.PI/2,hp:99}
+  const loaded=world({saved:{vehicles:{old:wagon}}},next)
+  assert.deepEqual(loaded.vehicles[id].p,survey.p,'reserved address avoids the parked wagon')
+  assert.deepEqual(loaded.vehicles.old.p,wagon.p)
+  assert(dist(loaded.vehicles[id].p,wagon.p)>5.68)
+})
+
 test('an empty run between driveways gets a visible car even on a narrow residential street',()=>{
   const p=[3968279.491,-1348942.228],u=facing(5.689773)
   const d=town.generate(...p.map(tile),0,'coarse'),g=world({saved:{p}},d)

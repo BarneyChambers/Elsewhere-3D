@@ -2,7 +2,7 @@ import {reserveCycle} from './cycles/street.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
-import {parkedShell,roadworthy,streetBays} from './parking.js'
+import {parkedShell,parkingRoom,roadworthy,streetBays} from './parking.js'
 import {stoneRail,riverside} from './chinese-rivers.js'
 import {quayHeight} from './levels.js'
 import {signalHead} from './signals.js'
@@ -304,7 +304,12 @@ function parking(tile,f,u,q,len,k,each,record){
       if(record)record(ref,spot,r)
       else{
         sides[j]=side
-        placeCar(tile,spot,turn===d?ax:dir(angle+turn),ref,r,drive,wreckModel(id,j,tile.seed))
+        const facing=turn===d?ax:dir(angle+turn)
+        placeCar(tile,spot,facing,ref,r,drive,wreckModel(id,j,tile.seed))
+        // Oblique, displaced and kerb-hugging cars already occupy a
+        // specific clearance pocket. Keep those surveyed positions.
+        if(!drive&&!step&&Math.abs(d)<.104&&Math.abs(offset-w/2+1.16)<.18&&tile.roadworthy?.has(ref))
+          parkingRoom(tile,f,k,u,spot,x,len,ref,facing,clear)
         if(!drive&&(!tile.explore||tile.roadworthy?.has(ref)))travellers(tile,f,q,x+step,side,u,ref)
       }
       break
@@ -316,7 +321,7 @@ function parking(tile,f,u,q,len,k,each,record){
 // Classifieds replay only the private-car pitches of a segment. In a
 // streamed tile the same callback sequence also places the wrecks.
 export function parkedOn(tile,f,record){
-  if(!lane(f.tags)||f.tags.tunnel||f.tags.bridge)return
+  if(!lane(f.tags)||f.tags.tunnel||f.tags.bridge||f.rotary)return
   segments(f,pad(tile.box,width(f.tags)/2+5),(a,b,u,v,s,e,len,k)=>{
     parking(tile,f,u,basis(a,u),len,k,intervals(tile,f.id+'/'+k,s,e,len),record)
   })
@@ -463,6 +468,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   })
 }
 export function ways(tile,f){
+  // The terminal distributor owns its refuges, signs and unbroken paths.
+  if(f.rotary)return
   // No deck at this crossing. Rail meshes and their solids would cut
   // straight across the traffic lanes below the mapped span.
   if(f.atGrade){

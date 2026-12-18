@@ -89,3 +89,87 @@ export async function reviewSession(name,run,{viewport={width:1280,height:720},i
     console.log(dir,report.passed?'passed':'failed')
   }
 }
+
+// Intercept only the synthetic profile’s own messages and transactions.
+export function delayReplies(){
+  if(window!==top)return
+  const review=window.sessionReview={armed:null,held:null,respond:null,created:0,closed:0}
+  function hold(kind,respond){
+    if(!kind||review.armed!==kind)return false
+    review.armed=null
+    review.held=kind
+    review.respond=()=>{
+      review.held=review.respond=null
+      respond()
+    }
+    return true
+  }
+  const transaction=IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction=function(...args){
+    const tx=transaction.apply(this,args)
+    if(tx.mode==='readonly')tx.addEventListener('complete',event=>{
+      const next=tx.oncomplete
+      if(next&&hold('catalogue',()=>next.call(tx,event)))event.stopImmediatePropagation()
+    },true)
+    return tx
+  }
+  const text=File.prototype.text
+  File.prototype.text=async function(){
+    const data=await text.call(this)
+    if(review.armed==='file')await new Promise(resolve=>{
+      if(!hold('file',resolve))resolve()
+    })
+    return data
+  }
+  window.Worker=class extends Worker{
+    constructor(...args){
+      super(...args)
+      review.created++
+      this.pending=new Map()
+      this.addEventListener('message',event=>{
+        const data=event.data,kind=this.pending.get(data?.id)
+        if(!kind)return
+        this.pending.delete(data.id)
+        if(review.armed==='fail:'+kind){
+          review.armed=null
+          event.stopImmediatePropagation()
+          data.data?.sheet?.close()
+          this.dispatchEvent(new ErrorEvent('error',{message:'Interrupted '+kind,cancelable:true}))
+          return
+        }
+        if(hold(kind,()=>this.dispatchEvent(new MessageEvent('message',{data}))))
+          event.stopImmediatePropagation()
+      },true)
+    }
+    postMessage(request,...rest){
+      if(request?.op&&Number.isInteger(request.id))this.pending.set(request.id,request.op)
+      return super.postMessage(request,...rest)
+    }
+    terminate(){
+      this.pending.clear()
+      if(!this.retired){this.retired=true;review.closed++}
+      return super.terminate()
+    }
+  }
+}
+
+export function delayed(page){
+  const counts=()=>page.evaluate(()=>{
+    const {created,closed}=window.sessionReview
+    return {created,closed}
+  })
+  const hold=async(kind,invoke)=>{
+    await page.evaluate(kind=>{
+      const review=window.sessionReview
+      if(review.armed||review.held)throw Error('Another reply is already delayed')
+      review.armed=kind
+    },kind)
+    await invoke()
+    await page.waitForFunction(kind=>window.sessionReview.held===kind,kind,{timeout:35000})
+  }
+  const release=()=>page.evaluate(async()=>{
+    window.sessionReview.respond()
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+  return {counts,hold,release}
+}

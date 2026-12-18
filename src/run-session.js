@@ -1,6 +1,15 @@
 import {mapChanged,runId} from './saves.js'
 import {validateSurvivor} from './survivor-save.js'
 
+// A slow catalogue, file read or export may finish after the player has
+// left the menu and even returned to another instance of the same screen.
+// A later action owns the panel, including its failure and download paths.
+export function panelRequest(app){
+  const ticket=app.panelTicket={}
+  const {game,panelId}=app
+  return ()=>app.panelTicket===ticket&&app.game===game&&app.panelId===panelId&&!app.loading
+}
+
 // A portable file is a copy, never an instruction to overwrite a local slot.
 // Keep the gameplay nonce intact because it controls deterministic world events.
 export function importOptions({seed,camera,progress}){

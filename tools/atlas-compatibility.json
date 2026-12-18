@@ -1,8 +1,8 @@
 {
-  "generator": "b2524a54f21d7c087d165dd310b74c00bf0c45c3818c38a6563a12689bc48fa4",
+  "generator": "743adabc3b24c8caa1bfcdd19143469e08a7b5db482494e3ecfeaa6c492a33e8",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Some lakes now overflow across low passes. This can shift stream beds, valley slopes, roads and structures. On N-297 the tunnel exit moved about 166 m east. Check terrain and nearby routes before continuing a copied run. The save format is unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Two terminal forecourts use compact circulation roads and connected kerbs. Saved cars settle on the regenerated surface. In-flight session changes clear delayed route and save callbacks. The world format is unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }

@@ -93,7 +93,7 @@ const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,exportRun,backupNotice} from './saves.js'
-import {retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -207,8 +207,17 @@ class App{
     }catch{this.saveWarning=true}
   }
   async showSaves(notice=''){
+    const current=panelRequest(this)
+    let entries
+    try{entries=await this.records.list()}
+    catch(error){
+      if(!current())return
+      this.show('importFailed','Saved games unavailable. Check storage access and try again. '+error.message)
+      return
+    }
+    if(!current())return
     this.saveNotice=notice
-    this.show('saves',await this.records.list())
+    this.show('saves',entries)
   }
   async removeSurvivor(){
     const {entry}=this.data
@@ -235,7 +244,15 @@ class App{
     if(release)Promise.resolve(this.lastWrite).then(release,release)
   }
   async continueRun(id){
-    const {saved,release,degraded,changed,omittedTrail}=await openRun(this.records,id)
+    const current=panelRequest(this)
+    let result
+    try{result=await openRun(this.records,id)}
+    catch(error){
+      if(current())await this.showSaves('Could not open that survivor. '+error.message)
+      return
+    }
+    const {saved,release,degraded,changed,omittedTrail}=result
+    if(!current()){release?.();return}
     if(!release){
       this.show('runCopy',{saved,seed:saved.seed,locked:true,degraded,changed,omittedTrail})
       return
@@ -243,7 +260,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
-    this.startTicket=null
+    this.panelTicket=null
     this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
@@ -367,9 +384,9 @@ class App{
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
     // Never discard the prior session or a slot claim on a failed probe.
-    const starting=this.startTicket={},from=this.panelId
+    const current=panelRequest(this)
     const runtime=await this.checked
-    if(this.startTicket!==starting||from!==this.panelId||this.loading){release?.();return}
+    if(!current()){release?.();return}
     if(runtime.blocks.length||this.graphicsLost){
       release?.()
       this.show('runtime')
@@ -700,19 +717,20 @@ class App{
       this.show('saveFailed')
     }
   }
-  async export(selected){
+  async export(selected,current){
     const state=selected||this.game?.snapshot()||this.saved
     if(!state)return
     // Keep live snapshots off the UI thread. The saved-games list must also
     // work in browsers which cannot start a generation worker.
     const data=!selected&&this.game&&this.world?await this.world.ask('save',{progress:state}):await exportRun(state)
+    if(!current())return
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
     a.download='Elsewhere-3D-backup.json'
     try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
-    this.startTicket=null
+    this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
     if(id==='runtime')this.runtimeParent=this.panelId
     if(id==='pause'&&this.game?.trainTrip)id='train'
@@ -738,6 +756,7 @@ class App{
     if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
+    if(id==='map')this.map?.dispose()
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
@@ -767,7 +786,7 @@ class App{
   }
   close(){
     if(this.opening||this.panelId==='saving')return
-    this.startTicket=null
+    this.panelTicket=null
     if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
@@ -801,6 +820,8 @@ class App{
   }
   resume(lock=true){
     if(!this.game)return
+    this.panelTicket=null
+    this.map?.dispose()
     this.packReturn=null;this.pauseFocus=null
     clearTimeout(this.menuNotice)
     if(this.panelId==='pack'||this.panelId==='loot')this.audio.play('packClose')
@@ -929,9 +950,12 @@ class App{
     else if(cmd==='archive'){
       const list=this.data,entry=list?.[+k]
       if(this.panelId!=='saves'||!entry)return
-      try{await this.export(validateLocalRun(await this.records.get(entry),entry.seed))}
-      catch(error){
-        if(this.panelId==='saves'&&this.data===list){
+      const current=panelRequest(this)
+      try{
+        const state=await this.records.get(entry)
+        if(current())await this.export(validateLocalRun(state,entry.seed),current)
+      }catch(error){
+        if(current()&&this.data===list){
           this.saveNotice='Export failed · '+error.message
           panel(this)
           $('panel').querySelector('[data-do="archive:'+k+'"]')?.focus()
@@ -997,8 +1021,10 @@ class App{
     else if(cmd==='home')await this.saveAndQuit()
     else if(cmd==='quit')this.home()
     else if(cmd==='export'){
-      try{await this.export()}
+      const current=panelRequest(this)
+      try{await this.export(null,current)}
       catch(error){
+        if(!current())return
         if(!['saveFailed','pause'].includes(this.panelId))throw error
         this.saveStatus('Export failed · '+error.message)
       }
@@ -1414,11 +1440,15 @@ class App{
     $('file').onchange=async e=>{
       const file=e.target.files[0]
       if(!file)return
+      e.target.value=''
+      const current=panelRequest(this)
       try{
         if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
-        const data=await readWorldSave(await file.text())
-        this.show('runCopy',importOptions(data))
-      }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}
+        const text=await file.text()
+        if(!current())return
+        const data=await readWorldSave(text)
+        if(current())this.show('runCopy',importOptions(data))
+      }catch(e){if(current())this.show('importFailed',e.message)}
     }
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>{

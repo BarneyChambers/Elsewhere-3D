@@ -218,6 +218,21 @@ test('retained route errors explain how to retry, and a later pin wins over pend
   assert.equal(game.route.length,3)
 })
 
+test('closing the map while directions are pending leaves the marker and objective alone',async t=>{
+  const {map,app,game,nodes}=field(t,true)
+  let finish
+  app.world={ask:()=>new Promise(resolve=>{finish=resolve})}
+  map.pin([0,10])
+  const request=map.navigate()
+  const announcement=nodes.mapUpdates.textContent
+  app.panelId='journal'
+  finish({p:[[0,0],[0,10]],metres:10,seconds:30})
+  await request
+  assert.equal(game.route,null)
+  assert.deepEqual(game.marker,[0,10])
+  assert.equal(nodes.mapUpdates.textContent,announcement)
+})
+
 test('changing mode rejects outdated directions and announces the current route',async t=>{
   const {map,game,app,nodes}=field(t,true),answers=[]
   app.world={ask:(op,args)=>new Promise(resolve=>answers.push({args,resolve}))}

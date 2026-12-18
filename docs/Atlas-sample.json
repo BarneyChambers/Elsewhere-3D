@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "79a8d1556b8fdeb645d61230cb3f551437fdafa1",
-  "generator": "b2524a54f21d7c087d165dd310b74c00bf0c45c3818c38a6563a12689bc48fa4",
+  "source": "aba1b33fd3a960db411f9e301ededd58b0cb373e",
+  "generator": "743adabc3b24c8caa1bfcdd19143469e08a7b5db482494e3ecfeaa6c492a33e8",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -537,7 +537,7 @@
             0.423
           ]
         ],
-        "digest": "4afbf5ffe4a3aa4cc95bf2378a8f7ee9d0ddbb9afd8b7fb346e9fd0fe828738c"
+        "digest": "dad4dd0662b28841f7ed6031285d54c3161afaf166d4de19665a2935b5cdbbd7"
       },
       {
         "name": "suburb",
@@ -550,7 +550,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "196399b23d7ad90a2f992342c81710693241ac741c89ee98c87d8e35498ba10c"
+        "digest": "2ebf71ae2ef68b68f8f53c0f66f4ef77d232d981d827ea2f2c22e10fc75d00fa"
       },
       {
         "name": "stairs",
@@ -563,7 +563,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "8810f803eb7f15536bc2c23b77d25ea58132f5be54c99b7a4875797d52826dc9"
+        "digest": "8146c3b7cf33c8972af8f0945b7dcfd3d3a5786eef9bf673c489e557a3d2ccdb"
       },
       {
         "name": "village",
@@ -657,7 +657,7 @@
             0.776
           ]
         ],
-        "digest": "812176317b66faa5cc447c78beed16a3dbc9db22c6ef612bda33e7880aa171a5"
+        "digest": "2d54a5a40966563f5e3deb1486c13f7ec463ee38e14f73c0b6e64baec56752c2"
       },
       {
         "name": "coast",
@@ -670,7 +670,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "79192fb767276d2a9c02610f991a7051a7931cc9747417b290a6952ccace7f8c"
+        "digest": "ca3cfec6765ffafc815c570f07a66aab16478f6c0a5efda308bacacf73ca12c1"
       },
       {
         "name": "port",
@@ -683,7 +683,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "2149715a38ce5ba8d63bb6c07dee986c24cffd16523ff3ac8171fb8333b336b3"
+        "digest": "6758c7c3f6ceb2b0486809ed931f7d8313a335050ab9f8b5862dea29ec219f21"
       },
       {
         "name": "snow",
@@ -709,7 +709,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "1fd44ae5b56c350b46befc74c7195867ba36fce3bb636e277ab830868f007aac"
+        "digest": "fc12544d5f9c286aa66db9e67285579009e3b2a75aa1b5aeae195c36027db581"
       },
       {
         "name": "metro",
@@ -722,7 +722,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "cc72ead56e218d91e7e724b6d1980d18ab6780765ce53bbce664ba8b0cd0d9a3"
+        "digest": "44483ca96d0b4d22f4f7833b9c26a0c1dd9f067aeeba54108a85d3031d37001a"
       },
       {
         "name": "rail",
@@ -735,7 +735,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "2b70e7ad3f3984961a9cc7b0016f53289cc47e33f20e7f79771d936e0ca1bf3a"
+        "digest": "c5fa4237fa8837bb7e83a2c25b89951bc4dfff658fb94ff99b434484c6fad1ac"
       },
       {
         "name": "ocean",
@@ -761,7 +761,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "e1bfc1a4c6def862a55a81f88ed085eb0b5d3c0e5c5448c6d9be44d9ea54dfb7"
+        "digest": "8c42a89db85300acfca9b7d9931d22433d6cf9693d68d76e5a55052bd3a9dd18"
       },
       {
         "name": "airport",
@@ -787,7 +787,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "254f2bf91bf0b43906f8bdcfb9f9d5c483d2d67f9239d99dcaf549974b3b7e8c"
+        "digest": "8384caa6f8b7e8a8489db6900b85f4bd4eaccd7e82105635b774ad9ca857c105"
       },
       {
         "name": "sunset",
@@ -837,7 +837,7 @@
             1.114
           ]
         ],
-        "digest": "598a4b67294b27132eb64cd6579ffd233e6a7a91cca9e749ecadbf7592e6baa7"
+        "digest": "b232fc3a67f7b8018f08d7f339cf14de7231fc69139f29d98531b089d6a68748"
       },
       {
         "name": "far-city",
@@ -850,7 +850,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "c1ccfa26a88dbe57aca3efc5d4e9f1b5d8d7f334527a8bfa3a0f1f14fa8dab8e"
+        "digest": "d8a7e66ec0b1bc6daf4f571056515c7d4e5969345b6746252056c13e5e23236f"
       },
       {
         "name": "forest",
@@ -876,7 +876,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "1d9a636573c95a879ac5368211b55b3c9132521bdafba3b87a5b9f66cbbb7098"
+        "digest": "cc28e295cc03ec028c7728deeb0658ed46b8b78acde7df40646bd77d5b79b537"
       },
       {
         "name": "cirque",
@@ -954,7 +954,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "83e2e31fbd50d575e94c7e9e882311d17ba192109bce4b9c915ac4078b990790"
+        "digest": "1140de915527997f2dfc030dcd7477ee4ac6b636cf3ea903510c3a9cc9f6debb"
       },
       {
         "name": "skybridge",
@@ -1084,7 +1084,7 @@
             0.332
           ]
         ],
-        "digest": "f1c6dfca7b5b61e75c904e0ef616bea5ad75a04ab0d95df436c1aa627c01553d"
+        "digest": "673a911a52ff3ab40f979ca6337c8790695b364a71f687a6ec8e4841061bb8d0"
       },
       {
         "name": "viaduct",
@@ -1175,7 +1175,7 @@
             0.215
           ]
         ],
-        "digest": "a9b250d70954739d04c375790b02a285997f2b791fe7dd4df338d4d85d36135c"
+        "digest": "0c6060918d5f3c1bcf83575ebad30fb37c713ba897f770bd93afa09b30ffc257"
       },
       {
         "name": "rotating-1",
@@ -1188,7 +1188,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "9391e3427481d9887cb60498ea1c0ec49e872419671ac4467f39c3b3af093577"
+        "digest": "2155c0f83eb7fede0758e40873758dfc5c4a9c3af7518419f04c1b95942c567d"
       },
       {
         "name": "rotating-2",
@@ -1218,7 +1218,7 @@
             0.405
           ]
         ],
-        "digest": "7e8bf898598310bbc0c828fd658635e9b1da7eaa4f339ff97e3ffca3bdb160f9"
+        "digest": "facd979e88072145654fe2a88ebc09ccd4e51f5f9294f385de4dd42e999e9be7"
       },
       {
         "name": "rotating-3",
@@ -1231,7 +1231,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "20e10779cfa5e5fa05452a74a782c7409e1ca2875b084537e99967f10b9b32b6"
+        "digest": "5a578d6b991733dd455c0930d7c7af5c5ba86dd51dd3f673f40478fa061f9f00"
       }
     ],
     "inventory": {

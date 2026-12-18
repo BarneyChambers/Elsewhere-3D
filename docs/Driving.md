@@ -32,6 +32,14 @@ Start [in Loma Alta at the morning peak](http://127.0.0.1:4173/#seed=Briar-AFCQW
 
 Survival has fewer drivers, more breakdowns and the usual roadside wrecks. Orange markers identify stranded vehicles. Refuel an abandoned car or repair a broken one before driving it. A collision transfers the car to the normal vehicle physics. The game saves recovered vehicles along with nearby traffic and queues. Horde and the performance benchmark keep their existing populations.
 
+### Reading the road edge
+
+Look along Skolgatan in **Salt-1XQQGTC** near [2,239,973, 446,719]. Some drivers leave a short gap at one end of the car and a longer opening at the other. Both positions keep space for the original vehicle, boot and a player returning to an older save. The car in a classified ad stays where the ad puts it. Wrecks and their luggage keep their original locations.
+
+In **Halcyon**, look near [0, −165] for an unmarked residential street. The asphalt keeps its surveyed width. Loose stone gathers in irregular strips up to half a metre outside each edge, with bare ground between them. A tyre crossing one of these strips runs on gravel in dry weather and mud in rain. A mapped path still reaches the carriageway. Where the street has a built pavement, the kerb, the garden setback and distant colour map follow its outer edge.
+
+Run `node tools/street-edges.mjs` to compare both sides in the same twelve centres as the street continuity survey. Each sample covers the central 102 m square of one Survival sector. The check follows the Atlas centreline at half-metre intervals, inspects both tyres just inside the asphalt and compares dry and wet contact 13 cm outside. A zero row means that square contains no eligible asphalt road.
+
 ### Try a high-speed drive
 
 Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You start in an Acorn Mini facing the tunnel entrance in Meridian. Follow the blue stripe beneath Upper Avenue. Cross the chequered stripe at the west portal to start the clock. Stay on S1 for a 3.56 km loop with two sweeping coastal bends and a long straight past the airport. The junction below the park has exits to the terminal and the old town.

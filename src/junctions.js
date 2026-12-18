@@ -9,7 +9,7 @@ const eligible=(f,crossings)=>{
   const main=t.highway==='motorway'
   return f.kind==='line'&&ranks[t.highway]&&(!main||crossings)&&
     driveable(t)&&(f.atGrade||!t.bridge&&!+t.layer)&&!t.tunnel&&!t.junction&&
-    !f.stratum&&!f.isle&&!f.ghost&&!f.port&&!f.transit&&!f.hydro&&!f.abbey&&!f.polder&&
+    !f.stratum&&!f.isle&&!f.ghost&&!f.port&&!f.transit&&!f.hydro&&!f.abbey&&!f.polder&&!f.rotary&&
     width(t)>=4&&width(t)<=(main?20:15)&&!isLooseRoad(t,f.roadSurface)
 }
 

@@ -55,7 +55,8 @@ export function blocksWalk(f,p,margin,pathMargin=margin){
 // Mapped sidewalks are separate Elsewhere ways. Do not assume an urban
 // pavement on every residential street, pass and intercity link.
 export const pavedRoute=t=>lane(t)&&canStripe(t)
-export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
+export const linedRoute=t=>pavedRoute(t)&&t.lane_markings!=='no'&&
+  (t.lane_markings==='yes'||!['residential','living_street'].includes(t.highway))
 // A narrow paved route draws over a wide loose approach. Tyre contact
 // must choose the same top stroke, including ties resolved by draw order.
 export function roadLayer(f){
@@ -69,7 +70,7 @@ export function roadLayer(f){
 }
 // Full span between the outside edges of the two white shoulder lines.
 export const stripeSpan=(t,w)=>w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
-export const vergeWalk=(t,atGrade=false)=>lane(t)&&(!t.bridge||atGrade)&&!t.tunnel&&t.sidewalk!=='no'&&
+export const vergeWalk=(t,atGrade=false)=>lane(t)&&(!t.bridge||atGrade)&&!t.tunnel&&t.sidewalk!=='no'&&t.sidewalk!=='separate'&&
   (['yes','both','left','right'].includes(t.sidewalk)||linedRoute(t)&&+t.maxspeed<=50)
 export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall'&&t.waterway!=='dam')
 // Clip long intercity ways before placing individual objects at metre intervals.

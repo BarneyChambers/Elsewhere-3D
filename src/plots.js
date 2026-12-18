@@ -1,5 +1,6 @@
 import {metroAccess} from './roadside.js'
-import {add,sub,dot,dist2,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water,vergeWalk} from './geo.js'
+import {add,sub,dot,dist2,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water} from './geo.js'
+import {roadEdge} from './road-edge.js'
 
 export const domestic=new Set(['house','detached','semidetached_house','residential','bungalow','terrace','farm','apartments','cabin','dormitory'])
 const restricted=t=>t.building||t.aeroway||t.railway||t.amenity==='parking'||water(t)||t['area:highway']||t.leisure==='pitch'
@@ -11,10 +12,11 @@ function boundaryDistance(p,ps){
   }
   return best
 }
-function roadMargin(t){
+function roadMargin(f){
+  const t=f.tags
   if(t.barrier)return .48
   if(t.railway)return 2.65
-  return width(t)*.5+(vergeWalk(t)?2.15:lane(t)?.94:.12)
+  return width(t)*.5+(lane(t)?roadEdge(f).garden:.12)
 }
 
 // Infer the front garden from the generator's actual entrance and access
@@ -44,7 +46,7 @@ export function plot(tile,door){
     }else if(obj.kind==='point'){
       if(t.natural==='tree'||t.entrance||t.highway==='street_lamp'||t.barrier)points.push(obj.p[0])
     }else if(!t.tunnel&&(t.highway||t.railway||t.waterway||t.barrier||t.aeroway)){
-      const margin=roadMargin(t)
+      const margin=roadMargin(obj)
       segments(obj,bounds,(a,b,v,n,start,end)=>{
         const p=add(a,v,start),endPoint=add(a,v,end)
         lines.push({a:p,b:endPoint,w:margin,x0:Math.min(p[0],endPoint[0])-margin,x1:Math.max(p[0],endPoint[0])+margin,

@@ -1,4 +1,5 @@
-import {add,at,sub,dist,dist2,unit,normal,lerp,middle,clamp,hash,random,pad,hits,inShape,segDist2,segments,width,lane,vergeWalk,water} from './geo.js'
+import {add,at,sub,dist,dist2,unit,normal,lerp,middle,clamp,hash,random,pad,hits,inShape,segDist2,segments,width,lane,water} from './geo.js'
+import {roadEdge} from './road-edge.js'
 import {metroAccess} from './roadside.js'
 import {boundary} from './boundaries.js'
 import {bench} from './streets.js'
@@ -18,7 +19,7 @@ function allowance(tile,lot){
     }else if(f.kind==='area'){
       if(t.building||t.amenity==='parking'||water(t)||t['area:highway']||t.leisure==='pitch')areas.push(f)
     }else if(!t.tunnel&&(t.highway||t.railway||t.waterway||t.barrier)){
-      const r=t.barrier?.64:width(t)*.5+(vergeWalk(t)?2.48:lane(t)?1.07:.56)
+      const r=t.barrier?.64:width(t)*.5+(lane(t)?roadEdge(f).grounds:.56)
       segments(f,box,(a,b,u,v,s,e)=>lines.push([add(a,u,s),add(a,u,e),r]))
     }
   }

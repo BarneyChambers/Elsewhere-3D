@@ -1,5 +1,6 @@
 import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
+import {terminalRoundabout} from './terminal-roundabout.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
@@ -188,6 +189,7 @@ function sport(tile,f,p,u){
   }
 }
 export function siteFeature(tile,f){
+  if(f.rotary)return terminalRoundabout(tile,f)
   const t=f.tags,m=tile.base,id=f.id
   if(f.kind==='line'||f.p.length<3)return
   const p=centroid(f.p),u=unit(sub(f.p[1],f.p[0])),r=random(hash(id,tile.seed))

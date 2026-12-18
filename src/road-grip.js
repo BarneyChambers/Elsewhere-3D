@@ -1,7 +1,8 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {springDrop,tread} from './tyre-condition.js'
 import {portalLength,roadSurface} from './road-profile.js'
-import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,vergeWalk,surface as coverAt} from './geo.js'
+import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,surface as coverAt} from './geo.js'
+import {roadEdge,onGravel} from './road-edge.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
 // Cache a few metres of the underlying mapped ways at a time instead. A car
@@ -12,17 +13,17 @@ function patch(d,p){
   for(const f of d.roads){
     const t=f.tags
     if(t.tunnel&&!f.isle&&!f.pass||t.highway==='steps')continue
-    const half=width(t)*.5,verge=vergeWalk(t,f.atGrade)?2.05:0,layer=roadLayer(f)
+    const half=width(t)*.5,edge=roadEdge(f),verge=edge.walk||edge.gravel?edge.margin:0,layer=roadLayer(f)
     const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
       let a=f.p[i-1],b=f.p[i]
       const covered=t.tunnel&&f.structure
       const first=covered&&i===1&&f.pass?.entrance,last=covered&&i===f.p.length-1&&f.pass?.exit
-      const u=(first||last)&&unit(sub(b,a))
+      const u=(first||last||edge.gravel)&&unit(sub(b,a))
       if(first)a=add(a,u,-portalLength)
       if(last)b=add(b,u,portalLength)
       if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,layer,level:(f.isle||f.pass)&&f.structure,
-        covered:!!covered,entrance:first&&u,exit:last&&u})
+        covered:!!covered,entrance:first&&u,exit:last&&u,gravel:edge.gravel&&u})
     }
   }
   for(const f of d.features){
@@ -94,6 +95,8 @@ export function roadContact(space,p,winter,soaked,y){
         if(s.covered&&!(s.entrance&&dot(sub(p,s.a),s.entrance)<0||s.exit&&dot(sub(p,s.b),s.exit)>0))
           return sheltered.get(s.material)
         if(s.layer>=top){surface=s.material;top=s.layer}
+      }else if(s.gravel){
+        if(!surface&&onGravel(p,s.a,s.b,s.gravel,s.half,Math.sqrt(r)))surface=gravel
       }else surface||=setts
     }
   }

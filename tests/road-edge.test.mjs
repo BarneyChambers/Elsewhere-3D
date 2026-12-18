@@ -1,0 +1,195 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Batch} from '../src/mesh.js'
+import {add,basis,centerBox,line,linedRoute,normal,sub,unit,width} from '../src/geo.js'
+import {kerbs} from '../src/roadside.js'
+import {roadContact} from '../src/road-grip.js'
+import {groundInk,paint,resolveSurface} from '../src/ground.js'
+import {survey} from '../src/aerial.js'
+import {roadMaterials} from '../src/road-profile.js'
+import {roadEdge,gravelStrips} from '../src/road-edge.js'
+import {mapRecords} from '../src/tiles.js'
+
+const main=line('North Street',[[-120,0],[230,0]],{highway:'residential',surface:'asphalt',maxspeed:'30'})
+const paved={...main,tags:{...main.tags,sidewalk:'both'}}
+const home=centerBox([0,0],64)
+const next=centerBox([128,0],64)
+function edgeBlocks(f){
+  const tile={fs:[f],box:home,h:()=>0,seed:47,owns:()=>true,near:new Batch()}
+  kerbs(tile,f,[1,0],basis(f.p[0],[1,0]),60,174,350,1)
+  return tile.near.n
+}
+
+test('the minor shoulder, marked pavement and kerb reserve have one outer limit',()=>{
+  const ordinary=roadEdge(main),walk=roadEdge(paved)
+  assert.equal(width(main.tags),6.6)
+  assert.equal(ordinary.margin,.5)
+  assert.equal(ordinary.gravel,true)
+  assert.equal(ordinary.walk,false)
+  assert.equal(walk.margin,2.075)
+  assert.equal(walk.walk,true)
+  assert.equal(walk.gravel,false)
+  for(const profile of [walk,ordinary]){
+    assert.ok(profile.setback>=profile.margin)
+    assert.ok(profile.garden>=profile.setback)
+    assert.ok(profile.planting>profile.garden)
+    assert.ok(profile.grounds>profile.garden)
+  }
+  assert.equal(edgeBlocks(main),0)
+  assert.ok(edgeBlocks(paved)>0)
+  assert.equal(linedRoute(main.tags),false)
+  assert.equal(linedRoute({...main.tags,lane_markings:'yes'}),true)
+  assert.equal(linedRoute({highway:'unclassified',lane_markings:'no'}),false)
+  assert.equal(linedRoute({highway:'primary'}),true)
+  for(const tags of [{highway:'tertiary',maxspeed:'40'},{highway:'motorway'},
+    {...main.tags,bridge:'yes'},{...main.tags,tunnel:'yes'},{...main.tags,sidewalk:'separate'}]){
+    assert.equal(roadEdge({...main,tags}).gravel,false)
+  }
+  for(const roadSurface of ['gravel','cobblestone','dirt','paving_stones'])assert.equal(roadEdge({...main,roadSurface}).gravel,false)
+  assert.equal(roadEdge({...main,rotary:{kind:'arm'}}).gravel,false)
+})
+
+function strips(f,box){
+  const parts=[]
+  gravelStrips(f,box,(a,b,c,d)=>parts.push([a,b,c,d]))
+  return parts
+}
+test('gravel occurs in banks with bare stretches and keeps the same side of a worker seam',()=>{
+  const original=structuredClone(main)
+  const a=strips(main,home),b=strips(main,next)
+  assert.ok(a.length>14&&b.length>14)
+  for(const [p,q,r,s] of [...a,...b]){
+    for(const v of [p,q,r,s])assert.ok(Math.abs(v[1])>=3.3-1e-6&&Math.abs(v[1])<=3.8+1e-6)
+  }
+  const seam=part=>part[0][0]>=62&&part[0][0]<=65
+  assert.ok(a.some(seam))
+  assert.deepEqual(a.filter(seam),b.filter(seam))
+  assert.deepEqual(main,original)
+  const left=a.filter(part=>part[0][1]<0)
+  const right=a.filter(part=>part[0][1]>0)
+  assert.notDeepEqual(left.map(p=>p[0][0]),right.map(p=>p[0][0]))
+  const bare=parts=>parts.some(([p],i)=>i&&p[0]-parts[i-1][1][0]>2)
+  assert.ok(bare(left)&&bare(right))
+})
+
+test('an ambiguous texel cannot add a water texture to a dry road or remove a real water body',()=>{
+  const res=10,data=new Uint8Array(4*res*res)
+  for(let k=0;k<data.length;k+=4)data.set([groundInk(k/4%res<=4?5:19),188,128,255],k)
+  const wet={},dry={}
+  const shore=resolveSurface(data.slice(),res,wet)
+  const field=resolveSurface(data.slice(),res,dry,k=>k/4%res===4?groundInk(19):undefined)
+  assert.ok(wet.terrainMaterials&(1<<5))
+  assert.equal(dry.terrainMaterials,(1<<5)|(1<<19))
+  assert.deepEqual(shore,data)
+  for(let k=0;k<field.length;k++)assert.equal(field[k],k/4%res===4?groundInk(19):data[k])
+})
+
+function contact(f,box){
+  const sector={env:{biome:'grass'},roads:mapRecords([f],box),features:[]}
+  const space={get:()=>sector}
+  return (p,wet=false)=>roadContact(space,p,false,wet).name
+}
+test('diagonal gravel samples survive direction reversal, a survey split and the tile seam',()=>{
+  const a=[-20,-37],b=[119,18]
+  const u=unit(sub(b,a)),v=normal(u),q=add(a,u,89.7)
+  const runs=[[a,b],[b,a],[a,q,b],[b,q,a]].map((ps,i)=>line('split'+i,ps,main.tags))
+  const probes=runs.map(f=>[contact(f,home),contact(f,next)])
+  let count=0
+  for(let x=58;x<70;x+=.04)for(const side of [-1,1])for(const edge of [-.012,.1,.26,.41]){
+    const p=add(add(a,u,(x-a[0])/u[0]),v,(3.3+edge)*side)
+    const results=probes.map(probe=>probe[Number(p[0]>=64)](p))
+    assert.equal(new Set(results).size,1,p.toString())
+    if(edge<0)assert.equal(results[0],'asphalt')
+    if(results[0]==='gravel')count++
+  }
+  assert.ok(count>0)
+})
+test('tyres follow the painted gravel and retain every centimetre of the carriageway',()=>{
+  const road=contact(main,home),near=contact(paved,home)
+  let gravel=0,grass=0
+  for(const [a,b,c,d] of strips(main,home)){
+    const x=(a[0]+b[0])*.5
+    if(Math.abs(x)>64)continue
+    const outer=(c[1]+d[1])*.5,edge=(outer+a[1])*.5
+    if(Math.abs(outer-a[1])<.04)continue
+    assert.equal(road([x,edge]),'gravel')
+    assert.equal(road([x,edge],true),'mud')
+    assert.equal(road([x,a[1]*.9999]),'asphalt')
+    assert.equal(road([x,Math.sign(edge)*3.81]),'grass')
+    assert.equal(near([x,edge]),'asphalt')
+    gravel++
+  }
+  for(let x=-60;x<61;x+=.25)if(road([x,3.42])==='grass')grass++
+  assert.ok(gravel>20&&grass>20)
+  const other=contact(main,next)
+  for(const y of [-3.6,-3.35,3.35,3.62])
+    assert.equal(other([64,y]),road([64,y]))
+})
+
+// Record the worker's metre-space strokes at both resolutions. The path
+// must win over loose gravel all the way to the asphalt, even when it
+// reaches the junction along a diagonal.
+test('the map and terrain show a narrow gravel edge and retain the mapped crossing',t=>{
+  const commands=[]
+  globalThis.Path2D=class{
+    points=[]
+    moveTo(...p){this.points.push(p)}
+    lineTo(...p){this.points.push(p)}
+    closePath(){}
+  }
+  globalThis.OffscreenCanvas=class{
+    getContext(){return this}
+    save(){} restore(){} beginPath(){} setTransform(){} fillRect(){} clearRect(){} resetTransform(){}
+    transferToImageBitmap(){}
+    setLineDash(d){this.dash=d}
+    stroke(p){commands.push({points:p.points,ink:this.strokeStyle,width:this.lineWidth,dash:this.dash})}
+    fill(p){commands.push({points:p.points,ink:this.fillStyle})}
+    getImageData(x,z,w,h){
+      const data=new Uint8ClampedArray(4*w*h)
+      for(let i=0;i<data.length;i+=4)data.set([groundInk(1),195,128,255],i)
+      return {data}
+    }
+    isContextLost(){return true}
+  }
+  t.after(()=>{delete globalThis.OffscreenCanvas;delete globalThis.Path2D})
+  const path=line('walk',[[-1,-19],[0,0],[1,19]],{highway:'footway',footway:'crossing',width:'2.4'})
+  const draw=(f,far)=>{
+    commands.length=0
+    const fs=[path,f],origin=[0,0]
+    if(far)survey({},fs,origin,1024,[],[])
+    else paint({origin,box:home,fs,shadows:[],env:{biome:'grass'}},4)
+    return commands.slice()
+  }
+  const edge=roadEdge(main),full=width(main.tags)
+  for(const far of [false,true]){
+    const bare=draw(main,far),built=draw(paved,far)
+    assert.ok(bare.some(s=>s.width===full))
+    assert.ok(bare.every(s=>!s.dash?.length))
+    assert.ok(bare.every(s=>!s.width||s.width<=full+2*edge.margin+.001))
+    assert.ok(built.some(s=>Math.abs(s.width-full-2*roadEdge(paved).margin)<.001))
+    const foot=bare.findIndex(s=>s.width===2.4),lane=bare.findIndex(s=>s.width===full)
+    const patch=bare.findIndex(s=>s.width===full+2*edge.margin)
+    if(far)assert.ok(patch>=0&&foot>patch)
+    assert.ok(foot>=0&&lane>foot)
+    assert.deepEqual(sub(bare[foot].points[0],path.p[0]),[0,0])
+  }
+  const fs=[path,main],sector=contact(main,home)
+  for(const res of [256,512,1024]){
+    const tile={origin:[0,0],box:home,fs,shadows:[],env:{biome:'grass'}}
+    const mask=paint(tile,res),gravel=groundInk(roadMaterials.gravel)
+    assert.ok(tile.terrainMaterials&(1<<roadMaterials.gravel))
+    let chips=0
+    for(let y=0;y<res;y++){
+      const z=(y+.5)*128/res-64
+      if(Math.abs(z)>4)continue
+      for(let i=0;i<res;i++){
+        const x=(i+.5)*128/res-64
+        const sample=mask[(res*y+i)*4]
+        if(Math.abs(x)<.8)assert.notEqual(sample,gravel)
+        else if(Math.abs(x)>1.5)assert.equal(sample===gravel,sector([x,z])==='gravel')
+        if(sample===gravel)chips++
+      }
+    }
+    assert.ok(chips>12)
+  }
+})

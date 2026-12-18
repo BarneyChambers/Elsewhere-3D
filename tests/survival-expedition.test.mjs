@@ -163,6 +163,9 @@ function recruit(g){
   // Use the kerbside car, independent of passing traffic at the rendezvous.
   const car=Object.values(g.vehicles).find(v=>dist(v.p,at(6,-95))<3)
   assert(car,'no usable car near the rendezvous')
+  // Treat any wounds from the relay before the drive. A longer wait
+  // in traffic can otherwise leave the driver bleeding out at the door.
+  if(g.bleed||g.health<50)assert(g.use('bandage'))
   walk(g,car.p,2.94)
   advance(g,.09)
   interact(g,'car',car.p,car.y+.85)
@@ -190,7 +193,9 @@ function escort(g,car){
   const fuel=car.fuel,from=car.p.slice()
   // Reverse into the lane and brake before changing direction. A single
   // fast arc can circle the parked shelter car as residents move outside.
-  drive(g,car,3,-101,-14,1.56)
+  // The parking gap varies along the road. Measure the reverse lead
+  // from this car's actual starting position, then follow the same lane.
+  drive(g,car,sub(from,start.p)[0]-2.68,-101,-14,1.56)
   advance(g,.91,{jump:true},30)
   for(const leg of [[-14,-101,24],[-28,-109,32],[-38,-113,22,3.8],[-42,-109,15,3.7],
     [-50,-87,32],[-61,-53,48],[-68,-37,26],[-61,-34,20],[-45,-24,25]])drive(g,car,...leg)

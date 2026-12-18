@@ -1,4 +1,5 @@
 import {planting,leaves} from './planting.js'
+import {roadEdge} from './road-edge.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
@@ -94,7 +95,15 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
   let soft
   const structures=[]
   const roads=[],bridges=[]
+  // A chart texel is wider than a gravel patch. Reserve the same narrow
+  // envelope, with the underlying stone tone still below mapped paths.
+  const loose=ordered.filter(f=>f.kind==='line'&&lane(f.tags)&&roadEdge(f).gravel)
+  let painted=!loose.length
   for(const f of ordered){
+    if(!painted&&layer(f)>=6){
+      for(const way of loose)stroke(path(way,o),width(way.tags)+2*roadEdge(way).margin,'#817c70')
+      painted=true
+    }
     const t=f.tags
     if(f.isle&&(f.isle.role==='island'||f.tags.location==='underground'||+t.layer<0))continue
     if(f.port||f.hydro?.kind==='dam'||f.polder&&['waterbus','pipe','boat'].includes(f.polder.kind))continue
@@ -127,7 +136,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
         continue
       }
       const w=width(t),p=path(f,o)
-      if(t.bridge||lane(t))(t.bridge&&!f.atGrade?bridges:roads).push([p,w,col,t,f.roadSurface])
+      if(t.bridge||lane(t))(t.bridge&&!f.atGrade?bridges:roads).push([p,w,col,t,f.roadSurface,roadEdge(f)])
       else stroke(p,w,col)
     }
   }
@@ -138,7 +147,8 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
   }
   if(sites.length)aerialBanks(land,sites,ordered,o,c)
   for(const set of [roads,bridges]){
-    for(const [p,w] of set)stroke(p,w+4.1,'#9a9688')
+    for(const [p,w,,,,edge] of set)
+      if(!edge.gravel&&edge.margin)stroke(p,w+2*edge.margin,edge.walk?'#9a9688':'#846749')
     for(const [p,w,col,t,surface] of set){
       stroke(p,w,col)
       if(t.railway)stroke(p,w*.5,'#999281')

@@ -17,8 +17,36 @@ export function roadworthy(tile,p,id,lot){
   return hash(id+'/salvage',tile.seed)%100>=(lot||frontage(tile,p)?14:57)
 }
 
+// Keep the surveyed address and its loot stream. After all street props,
+// caravans, doors and shell positions are known, try a shorter gap near
+// one neighbour. The original spot stays reserved for old saves and for
+// sectors with no safe alternative. Advertised cars and wrecks never move.
+export function parkingRoom(tile,f,k,u,p,x,len,id,ax,clear){
+  const r=random(hash(id+'/spacing',tile.seed))
+  // On narrow roads an opposite car can already sit 5.91 m closer.
+  // Leave 14 m for a crossover even beyond the edge of this sector.
+  const step=(r()<.5?-1:1)*r(1.23,width(f.tags)<7.1?2.04:3.94)
+  const gap=roadSpace(tile)
+  const options=[]
+  for(const shift of [step,-step,step*.43]){
+    if(x+shift<5.3||x+shift>len-5.3)continue
+    const q=add(p,u,shift)
+    // Both positions belong to the same sector. Keep the approach clear
+    // of vehicles whose solids are owned by a different sector.
+    if(![-1,1].every(i=>[-1,1].every(j=>tile.owns([q[0]+i*5.8,q[1]+j*5.8]))))continue
+    if(!clear(tile,q)||![-1.55,0,1.55].every(d=>gap(add(q,ax,d),1.36,f.id,k)))continue
+    const y=tile.h(q)
+    if(!rect(q,ax,4.84,2.21).every(a=>clear(tile,a)&&Math.abs(y-tile.h(a))<.41))continue
+    options.push({p:q,y})
+  }
+  if(options.length){
+    const list=tile.parkingRoom??=new Map()
+    list.set(id,options)
+  }
+}
+
 // The original parking locations can shift up to 5.91 m to avoid a
-// junction. Reserve the middle of the 22 m gap on built streets only.
+// junction. Reserve the middle of the old gap on built streets only.
 // Select a side before clipping so neighbouring sectors agree on ownership.
 export function streetBays(tile,f,k,u,q,s,e,len,clear,sides){
   const t=f.tags,w=width(t)
@@ -51,6 +79,7 @@ export function streetBays(tile,f,k,u,q,s,e,len,clear,sides){
       if(corners.some(a=>Math.abs(y-tile.h(a))>.41))break
       const list=tile.kerbside??=[]
       list.push({id:ref,p,y,yaw:heading(ax),model:r.int(0,3),kerb:true})
+      parkingRoom(tile,f,k,u,p,x,len,ref,ax,clear)
       break
     }
   }
@@ -59,7 +88,7 @@ export function streetBays(tile,f,k,u,q,s,e,len,clear,sides){
 function free(tile,v,trailers){
   const {p}=v
   if(tile.doors.some(f=>dist2(p,f.p)<3.5**2)||tile.containers.some(f=>dist2(p,f.p)<2.65**2))return false
-  if(tile.vehicles.some(b=>dist2(p,b.p)<5.64**2)||tile.wrecks.some(b=>dist2(p,b.p)<5.64**2)||
+  if(tile.vehicles.some(b=>b.id!==v.id&&dist2(p,b.p)<5.64**2)||tile.wrecks.some(b=>dist2(p,b.p)<5.64**2)||
      trailers.some(b=>dist2(p,b.p)<5.77**2))return false
   const u=facing(v.yaw)
   for(const {a,b,r} of tile.solids){
@@ -68,6 +97,22 @@ function free(tile,v,trailers){
     for(const x of [-1.55,0,1.55])if(segDist2(add(p,u,x),a,b)<(1.28+r)**2)return false
   }
   return true
+}
+
+function varyParking(tile,trailers){
+  if(!tile.parkingRoom)return
+  const reserved=[]
+  for(const v of tile.vehicles){
+    const options=tile.parkingRoom.get(v.id)
+    if(!options)continue
+    for(const q of options){
+      if(!free(tile,{...v,...q},trailers)||reserved.some(p=>dist2(p,q.p)<5.64**2))continue
+      v.survey={p:v.p,y:v.y}
+      reserved.push(v.p)
+      Object.assign(v,q)
+      break
+    }
+  }
 }
 
 // The two source fleets put vans and pickups in the opposite order.
@@ -118,17 +163,31 @@ export function recoverParking(space,v){
 
 export function restoreParking(g,d){
   let placed
+  function occupied(p,yaw){
+    placed??=[...Object.values(g.vehicles).filter(b=>b.modified||!b.generated||g.driving===b.id),
+      ...Object.values(g.wreckage),...Object.values(g.caravans).filter(t=>t.modified||!t.generated||g.vehicles[t.puller]?.modified),
+      ...g.structures]
+    if(placed.some(b=>dist2(p,b.p)<5.68**2))return true
+    if(dist2(p,g.p)>=2.84**2)return false
+    if(yaw===undefined)return true
+    // Standing beside the door on reload should not move a car.
+    const [a,b]=facing(yaw),x=p[0]-g.p[0],z=p[1]-g.p[1]
+    return Math.abs(x*a+z*b)<2.73&&Math.abs(z*a-x*b)<1.42
+  }
   for(let i=d.vehicles.length-1;i>=0;i--){
-    const v=d.vehicles[i],{id,p,y,operator}=v
+    const v=d.vehicles[i],{id,operator}=v
+    const shellSaved=v.former&&(Object.hasOwn(g.cache,id)||g.salvaged?.[id]||g.mission?.cache===id)
+    if(v.survey){
+      if(shellSaved||occupied(v.p,v.yaw))Object.assign(v,v.survey)
+      delete v.survey
+    }
+    const {p,y}=v
     if(v.kerb){
       delete v.kerb
       if(g.vehicles[id])continue
       // New pitches may cover the saved position of a player, parked
       // vehicle or barricade. Never displace these to fill an extra bay.
-      placed??=[...Object.values(g.vehicles).filter(b=>b.modified||!b.generated||g.driving===b.id),
-        ...Object.values(g.wreckage),...Object.values(g.caravans).filter(t=>t.modified||!t.generated||g.vehicles[t.puller]?.modified),
-        ...g.structures]
-      if(dist2(p,g.p)<2.84**2||placed.some(b=>dist2(p,b.p)<5.68**2))d.vehicles.splice(i,1)
+      if(occupied(p))d.vehicles.splice(i,1)
       continue
     }
     if(!v.former)continue
@@ -137,7 +196,7 @@ export function restoreParking(g,d){
       d.vehicles.splice(i,1)
       continue
     }
-    if(g.vehicles[id]||!Object.hasOwn(g.cache,id)&&!g.salvaged?.[id]&&g.mission?.cache!==id)continue
+    if(g.vehicles[id]||!shellSaved)continue
     d.vehicles.splice(i,1)
     const shell={id,p,y,u:facing(v.yaw),model:exchange(v.model)}
     if(operator!=null)shell.operator=operator
@@ -152,7 +211,7 @@ export function openParking(tile,trailers){
     tile.vehicles.push(...vehicles)
   }
   const running=tile.roadworthy
-  if(!running&&!tile.explore)return
+  if(!running&&!tile.explore)return varyParking(tile,trailers)
   // Reserve identical kerb space in both modes until the final vehicle
   // survey. Exploration clears only the abandoned street shells.
   const cleared=tile.explore?new Set(running):running
@@ -170,4 +229,5 @@ export function openParking(tile,trailers){
   tile.wrecks=tile.wrecks.filter(v=>!cleared.has(v.id))
   tile.solids=tile.solids.filter(s=>!cleared.has(s.entity))
   tile.containers=tile.containers.filter(f=>!cleared.has(f.id))
+  varyParking(tile,trailers)
 }

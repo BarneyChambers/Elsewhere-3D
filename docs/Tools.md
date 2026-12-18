@@ -14,6 +14,11 @@ Distribute **dist/Start here.html** beside **dist/Elsewhere 3D.html**. The [play
 
 Run `node tools/input-review.mjs` after building with Playwright and Chrome available. A fresh offline profile uses `?capture=off` with the capture API unavailable. It compares exported camera positions and angles after a drag, missed release, pointer cancellation, simulated fullscreen and focus events, pause and resume. Check `dist/review/input-*/report.json` with the saved screenshot and synthetic backup. Permission changes and controller reconnects use the state models in `tests/game-pointer.test.mjs` and `tests/gearbox.test.mjs`. Physical input and window-manager behaviour still need review on each platform.
 
+The same isolated browser setup supports these additional checks.
+
+- `node tools/offline-review.mjs` denies fullscreen and clipboard access, checks the manual copy fallback and plays Exploration offline. It zooms and moves the embedded atlas, exports a portable HTML world, resumes the original survivor and validates a JSON download from the reopened standalone world. This covers the local file and its built-in atlas. Third-party online hosts require their own checks.
+- `node tools/session-review.mjs` holds one worker, storage or file result at a time. It changes the marker, mode, map, seed or panel before delivery. A stale reply must leave the new screen and target alone. It also checks that going home retires the old worker and that the original survivor still loads.
+
 Run `pnpm review:help` after building with Playwright available to Node. The [offline walkthrough](../tools/help-smoke.mjs) opens the sheet with scripts disabled, then uses clean browser profiles to try launch, reduced detail, remapping, the Field guide, both export paths and recovery at a moved file location. It uses an isolated synthetic run. Screenshots, downloads and the result go to a fresh directory under `dist/review`, or to `ELSEWHERE_REVIEW` when set.
 
 For a separate human check, give a new tester only the two packaged HTML files and a clean profile. Ask them to find the launch instructions, change a key and the graphics level, export from their first game and restore the file in a second clean profile. Have them find the matching limitations and the browser report. Record any point where they needed another explanation.

@@ -352,7 +352,8 @@ export class FieldMap{
       this.pin(goal)
     }
     const destination=g.marker,ticket=++this.routeTicket,mode=this.mode
-    const current=()=>this===app.map&&app.world===world&&app.game===g&&ticket===this.routeTicket&&destination===g.marker&&mode===this.mode
+    const current=()=>app.panelId==='map'&&this===app.map&&app.world===world&&app.game===g&&
+      ticket===this.routeTicket&&destination===g.marker&&mode===this.mode
     this.routeFeedback('Calculating route…')
     try{
       const floors=this.floorSelection()
@@ -415,7 +416,7 @@ export class FieldMap{
       this.fieldError='';this.rect=box;this.extent=features;this.draw()
     }).catch(e=>{
       this.pending=false
-      if(this.app.map!==this||!$('routestatus'))return
+      if(this.app.map!==this||this.app.panelId!=='map'||!$('routestatus'))return
       this.fieldError='Map details unavailable. Move or zoom to retry. '+e.message
       this.renderStatus()
       this.controls.announce(this.fieldError)

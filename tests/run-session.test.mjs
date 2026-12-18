@@ -2,12 +2,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
-import {retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
+import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
 import {localTrail} from '../src/trail-library.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {panel} from '../src/panels.js'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+
+test('superseding a menu read prevents a stale selection, including same-panel revisits',()=>{
+  const app={game:null,panelId:'saves'}
+  const previous=panelRequest(app),fresh=panelRequest(app)
+  assert(!previous())
+  assert(fresh())
+  app.panelId='new'
+  assert(!fresh())
+  app.panelTicket=null
+  app.panelId='saves'
+  assert(!fresh())
+  const another=panelRequest(app)
+  app.game={seed:'Halcyon'}
+  assert(!another())
+  const last=panelRequest(app)
+  app.loading=true
+  assert(!last())
+})
 
 function state(nonce=1,clock=500){
   const game=world({mode:'explore',nonce})

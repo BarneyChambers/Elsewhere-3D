@@ -1,4 +1,5 @@
-import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,vergeWalk,basis} from './geo.js'
+import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
+import {roadEdge,gravelPixels} from './road-edge.js'
 
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
@@ -121,19 +122,20 @@ function curve(ctx,f,p,stage,o){
     t.man_made==='breakwater'?rock:t.waterway?sea:roadInk(t,f.roadSurface)
   if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
   if(stage===0){
-    if(vergeWalk(t,f.atGrade)){
+    const edge=roadEdge(f)
+    if(edge.walk){
       // Keep the dark verge from looping across the pavement where
       // two lengths of the same mapped street join end to end.
       if(f.source)ctx.lineCap='butt'
-      stroke(ctx,p,soil,w+4.7,118)
+      stroke(ctx,p,soil,w+2*(edge.margin+.275),118)
       ctx.lineCap='round'
-      stroke(ctx,p,paving,w+4.15,202)
+      stroke(ctx,p,paving,w+2*edge.margin,202)
       // Light kerb lip and a narrow occlusion line against the carriageway.
       stroke(ctx,p,paving,w+.65,247)
       stroke(ctx,p,paving,w+.25,103)
-    }else if(lane(t)&&!t.bridge){
-      stroke(ctx,p,soil,w+1.57,169)
-      stroke(ctx,p,mud,w+.92,181)
+    }else if(lane(t)&&!t.bridge&&!edge.gravel&&edge.margin){
+      stroke(ctx,p,soil,w+2*(edge.margin+.285),169)
+      stroke(ctx,p,mud,w+2*(edge.margin-.04),181)
       stroke(ctx,p,mud,w+.26,117)
     }
     return
@@ -157,7 +159,7 @@ function curve(ctx,f,p,stage,o){
       stroke(ctx,p,m,gauge-.39,201)
     }else if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
-      if(w>5&&linedRoute(t)){
+      if(w>5&&linedRoute(t)&&f.rotary?.kind!=='ring'){
         const edge=stripeSpan(t,w)
         // The asphalt overlaps at joins. End both strokes of the edge
         // marking squarely so the white line never loops across the mouth.
@@ -322,7 +324,7 @@ function markCrossings(ctx,fs,o){
       ctx.fillStyle=groundColor(asphalt);ctx.beginPath();ctx.arc(...sub(p,o),+t.diameter/2||7.5,0,Math.PI*2);ctx.fill()
     } else if(t.highway==='crossing'){
       let best=1e5,a,w,m
-      for(const r of fs)if(r.kind==='line'&&lane(r.tags))segments(r,centerBox(p,9),(q,b,u)=>{
+      for(const r of fs)if(r.kind==='line'&&(lane(r.tags)||f.rotary&&r.id===f.rotary.host))segments(r,centerBox(p,9),(q,b,u)=>{
         const d=segDist2(p,q,b)
         if(d<best){best=d;a=Math.atan2(u[1],u[0]);w=width(r.tags);m=roadInk(r.tags,r.roadSurface)}
       })
@@ -338,10 +340,13 @@ function markCrossings(ctx,fs,o){
 // drive and a lawn is code 5 (water), even if neither was ever painted.
 // Snap edge texels to a locally present ink. Continuous AO and road paint
 // stay untouched. Run this once in the generation worker, never per frame.
-function repairTexel(data,k,v,row,stencil){
+function repairTexel(data,k,v,row,stencil,dryEdge){
   if(v%8===4&&
     (k+4<data.length&&v===data[k+4]||k>=4&&v===data[k-4])&&
-    (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row]))return
+    (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row])){
+    if(dryEdge&&v>>3===sea)data[k]=dryEdge(k)??v
+    return
+  }
   let best=256,next=v
   const x=k%row,edge=x===0||x===row-4
   for(let i=0;i<8;i++){
@@ -352,16 +357,16 @@ function repairTexel(data,k,v,row,stencil){
     const delta=Math.abs(v-r)
     if(delta<best){best=delta;next=r}
   }
-  data[k]=next
+  data[k]=next>>3===sea&&dryEdge?dryEdge(k)??next:next
 }
 
-export function resolveSurface(data,res,tile){
+export function resolveSurface(data,res,tile,dryEdge){
   const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
   const last=data.length-row
   let k=0,materials=0
   for(;k<last;k+=4){
     const v=data[k]
-    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil)
+    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil,dryEdge)
     // Four consecutive texels can pass together when each matches
     // its right and lower neighbours. AO and line paint may still vary.
     else if(k+16<=last&&v===data[k+8]&&v===data[k+12]&&v===data[k+16]&&
@@ -372,11 +377,43 @@ export function resolveSurface(data,res,tile){
   }
   // No row below the final scanline. Keep all hot-loop reads in range.
   for(;k<data.length;k+=4){
-    repairTexel(data,k,data[k],row,stencil)
+    repairTexel(data,k,data[k],row,stencil,dryEdge)
     materials|=1<<(data[k]>>3)
   }
   if(tile)tile.terrainMaterials=materials
   return data
+}
+
+// At low detail several neighbouring asphalt/soil samples can blend to
+// precisely the water ink. Repair only the immediate unmarked road edge,
+// testing mapped lakes and channels even when a bank crosses this sector.
+function dryRoadEdges(tile,res,base,roads,features){
+  if(base===sea||tile.canyonBeds?.length)return
+  const edges=[],streams=[],pools=[]
+  for(const [f] of roads)if(roadEdge(f).gravel){
+    const half=width(f.tags)*.5,ink=groundInk(roadInk(f.tags,f.roadSurface))
+    segments(f,pad(tile.box,half+1),(a,b)=>edges.push({a,b,half,ink}))
+  }
+  if(!edges.length)return
+  for(const f of features){
+    if(f.kind==='area'&&groundType(f.tags)===sea)pools.push(f)
+    if(f.kind==='line'&&f.tags.waterway){
+      const w=width(f.tags)*.5
+      segments(f,pad(tile.box,Math.max(w,64)),(a,b,u,v,s,e,len,i)=>{
+        const r=f.widths?Math.max(f.widths[i-1],f.widths[i],2*w)/2:w
+        streams.push({a,b,r})
+      })
+    }
+  }
+  return k=>{
+    const p=[tile.box[0]+(k/4%res+.5)*SIZE/res,tile.box[1]+(Math.floor(k/4/res)+.5)*SIZE/res]
+    for(const edge of edges){
+      const d=Math.sqrt(segDist2(p,edge.a,edge.b))-edge.half
+      if(Math.abs(d)>.6)continue
+      if(streams.some(e=>segDist2(p,e.a,e.b)<=e.r*e.r)||pools.some(f=>inShape(p,f)))return
+      return d<0?edge.ink:groundInk(base)
+    }
+  }
 }
 // Paint on the mapped estate, including the part of a loading bay that
 // spills into another sector. The road and footway passes run afterwards.
@@ -511,7 +548,8 @@ export function paint(tile,res=1024) {
   // are wet. Leave the adjacent bank and holes dry, even on this side.
   const shoreline=surface===sea&&fs.some(f=>f.kind==='area'&&water(f.tags))
   const base=shoreline?grass:surface
-  ctx.fillStyle=groundColor(tile.cover&&base!==sea?mats.blend:base)
+  const baseMaterial=tile.cover&&base!==sea?mats.blend:base
+  ctx.fillStyle=groundColor(baseMaterial)
   ctx.fillRect(-HALF-1,-HALF-1,SIZE+2,SIZE+2)
   ctx.lineCap='round';ctx.lineJoin='round'
   // Draw the sea below a structural freight deck. Port pavement, stacks
@@ -583,7 +621,7 @@ export function paint(tile,res=1024) {
         }
         ctx.restore()
       }
-    } else if(lane(t)||t.bridge) (t.bridge&&!f.atGrade?bridges:roads).push([f,p])
+    } else if(lane(t)||t.bridge||f.rotary?.kind==='feeder') (t.bridge&&!f.atGrade?bridges:roads).push([f,p])
     else if(f.cataract||tile.canyonBeds&&f.widths&&tile.canyons.some(s=>s.channel===f.id)){
       ctx.fillStyle=groundColor(sea,185)
       ctx.fill(brookPath(f,o))
@@ -651,7 +689,14 @@ export function paint(tile,res=1024) {
   }
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
-  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile)
+  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
+    dryRoadEdges(tile,res,baseMaterial,roads,sorted))
+  gravelPixels(tile,res,k=>{
+    if(mask[k]>>3===sea||mask[k+2]!==128)return
+    mask[k]=groundInk(roadMaterials.gravel)
+    mask[k+1]=Math.min(mask[k+1],177)
+    tile.terrainMaterials|=1<<roadMaterials.gravel
+  })
   if(tile.batter&&tile.terrainMaterials&(1<<field))trimCrops(mask,res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)
   if(tile.formations?.length)paintFormations(mask,res,tile,mats)

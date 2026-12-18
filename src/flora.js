@@ -8,7 +8,8 @@ import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
-import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import {roadEdge} from './road-edge.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -299,7 +300,7 @@ export function vegetation(tile,treesOnly=null){
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway&&!f.tags.tunnel||f.tags.aeroway)){
-    const gap=width(f.tags)/2+(f.abbey?4.6:vergeWalk(f.tags,f.atGrade)?2.31:street(f.tags)?1.26:.56)
+    const gap=width(f.tags)/2+(f.abbey?4.6:street(f.tags)?roadEdge(f).planting:.56)
     segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>{
       const p=add(a,u,s),q=add(a,u,e)
       paths.push({a:p,b:q,rr:gap*gap,x0:Math.min(p[0],q[0])-gap,x1:Math.max(p[0],q[0])+gap,

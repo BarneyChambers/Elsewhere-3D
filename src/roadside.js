@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
 import {isLooseRoad} from './road-profile.js'
+import {roadEdge} from './road-edge.js'
 import {touchesJunction} from './junctions.js'
 import {poster} from './frontage.js'
 import {walkConnection} from '../Elsewhere/src/topology.js'
@@ -183,7 +184,7 @@ function kerbCuts(tile,a,u){
 
 export function kerbs(tile,f,u,q,s,e,len,k){
   const t=f.tags,w=width(t),n=tile.near
-  if(t.bridge&&!f.atGrade||t.tunnel||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
+  if(!roadEdge(f).walk||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
   const valid=roadSpace(tile)
   const count=Math.max(1,Math.ceil(len/1.74)),pitch=len/count
   const start=Math.max(0,Math.floor(s/pitch)-1)
