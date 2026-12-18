@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,MeshBasicMaterial,Scene,Vector3} from 'three'
 import {View} from '../src/renderer.js'
 import {StairShade} from '../src/stair-shade.js'
+import {BoatView} from '../src/boats/view.js'
+import {boatPlan} from '../src/boats/plan.js'
+import {buildBoat} from '../src/boats/build.js'
 import {Traces} from '../src/traces.js'
 import {RoadEffects} from '../src/road-effects.js'
 import {SIZE} from '../src/geo.js'
@@ -150,7 +153,7 @@ test('returning to the menu releases the last world and draw lists while keeping
     origin:[0,0],scene:new Scene(),quality:2,backdrop:{},sources:[],openLeaves:[{}],resize(){},
     uniforms:{snow:{value:1},windVelocity:{value:{}},wakes:{value:[{set(){}},{}]}},
     tiles:new Map(),interiors:new Map(),people:new Map(),objects:new Map(),trains:new Map(),
-    aircraft:new Map(),peerView:{reset(){}},stairShade:new StairShade(),gl:{renderLists:{dispose(){drops++}}}
+    aircraft:new Map(),boatView:new BoatView(),peerView:{reset(){}},stairShade:new StairShade(),gl:{renderLists:{dispose(){drops++}}}
   })
   const traces=view.traces=new Traces(view),road=view.roadEffects=new RoadEffects(view)
   traces.draw(view,game)
@@ -159,8 +162,21 @@ test('returning to the menu releases the last world and draw lists while keeping
   assert.equal(road.scene,game)
   assert.equal(traces.ripples.length,1)
   const nodes=view.scene.children.slice()
+  const plan=boatPlan({key:'skiff',stamp:463,scheme:1}),root=buildBoat(plan)
+  let meshes=0,released=0
+  root.traverse(part=>{
+    if(!part.isMesh)return
+    meshes++
+    part.geometry.addEventListener('dispose',()=>released++)
+  })
+  view.scene.add(root)
+  view.boatView.boats.set('old',{root,plan,lod:0})
   view.stairShade.stair={id:'old'}
   view.reset()
+  assert.equal(view.boatView.boats.size,0)
+  assert.equal(root.parent,null)
+  assert.ok(meshes>0)
+  assert.equal(released,meshes)
   assert.equal(view.stairShade.stair,null)
   assert(!traces.last&&!road.scene)
   assert.equal(traces.ripples.length+view.openLeaves.length,0)
