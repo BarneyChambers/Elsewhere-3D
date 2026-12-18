@@ -63,17 +63,22 @@ export function pocketPull(f,open,side=1){
 }
 
 export function inPassage(f,p,y,r=.35){
-  return !!p&&Math.abs(f.y-y)<1.62&&segDist2(p,f.a,f.b)<(r+.055)**2
+  if(!p||!(Math.abs(f.y-y)<1.62))return false
+  const half=(f.w||0)*.5
+  const a=f.a||(f.u?add(f.p,f.u,-half):f.p)
+  const b=f.b||(f.u?add(f.p,f.u,half):f.p)
+  return segDist2(p,a,b)<(r+.055)**2
 }
 
-export function pocketObstructed(g,f){
+export function passageObstructed(g,f){
   if(inPassage(f,g.p,g.y))return true
   if(g.occupiedByPeer?.(f))return true
   const peer=g.coopWorld?.peer
   if(peer&&!peer.dead&&inPassage(f,peer.p,peer.y))return true
   const companion=g.partner
   if(companion?.health>0&&inPassage(f,companion.p,companion.y??companion.floorY))return true
-  for(const e of g.enemies||[])if(e.hp>0&&dist2(e.p,f.p)<1.2**2&&
+  const radius=Math.max(1.2,(f.w||0)*.5+.46)
+  for(const e of g.enemies||[])if(e.hp>0&&dist2(e.p,f.p)<radius**2&&
     inPassage(f,e.p,e.floorY??e.y??g.space.ground(e.p)))return true
   return false
 }

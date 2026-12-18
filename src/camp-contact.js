@@ -10,11 +10,13 @@ export function campContact(g,s,actor=g,effect='use'){
   const radius2=mat?1.7:blow?3.41:heat?25:2.75**2
   if(dist2(actor.p,s.p)>=radius2)return false
   if(actor===g&&(g.flight||g.pilot||g.helm||g.trainTrip||g.dead||g.driving||g.passenger||g.board))return false
-  if(actor!==g&&(actor.hp<=0||actor.dead))return false
-  const y=actor===g?g.y:actor.floorY??actor.y
+  if(actor!==g&&(!(actor.hp>0)||actor.dead))return false
+  if(!g.space.get(s.p)||!g.space.get(actor.p))return false
+  // Street pursuers carry no floor override until they take a stair,
+  // board a vehicle roof or enter a station. Use their own terrain.
+  const y=actor===g?g.y:actor.floorY??actor.y??g.space.height(actor.p)
   const ground=s.y??g.space.ground(s.p,y)
   if(!Number.isFinite(y)||!Number.isFinite(ground)||Math.abs(y-ground)>(mat?.42:1.22))return false
-  if(!g.space.get(s.p)||!g.space.get(actor.p))return false
   const door=s.door&&g.space.nearby(s.p,'doors',1).find(d=>d.id===s.door)
   const start=y+(mat?.16:blow?1:g.crouch?.88:1.17)
   const end=ground+(mat?.12:heat?.46:blow||s.door?1:Math.min(1,s.h??.5)*.8)

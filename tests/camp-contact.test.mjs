@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat,aimAt} from './fixture.mjs'
 import {infected} from '../src/horde.js'
+import {useDoor} from '../src/interaction.js'
+import {inPassage} from '../src/pocket-doors.js'
 import {SIZE} from '../src/geo.js'
 import {finishTrip} from '../src/transit.js'
 import {vicinity} from '../src/vicinity.js'
@@ -247,4 +249,94 @@ test('a fortified camp survives a crowd, recovery, two rail journeys, three days
   assert.ok(resumed.removeBuild(resumed.structures[0]))
   assert.ok(!resumed.space.solid(wall.p,0,.22))
   assert.notDeepEqual(costs(resumed),before)
+})
+
+test('street pursuers can wear down a boarded gate, force the door, then approach without clipping',()=>{
+  const d=flat(),id='yard',p=[0,-2],a=[-.86,-2],b=[.86,-2]
+  d.doors.push({id,p,a,b,y:0,out:[0,1],u:[1,0],w:1.72,name:'Hall'})
+  d.solids=[{a:[-120,-2],b:a},{a,b,door:id},{a:b,b:[120,-2]}].map(s=>({...s,h:3,r:.08,y:0}))
+  const g=world({},d),z=infected('street',[0,-6],g.seedInt,true)
+  g.bag={board:1};aimAt(g,p,1)
+  assert.ok(g.use('board'))
+  const board=g.structures[0],hp=board.hp
+  let hits=0,pressed=false,broke=false
+  const sounds=[]
+  g.sound=name=>sounds.push(name)
+  g.bite=()=>{hits++}
+  g.enemies=[z]
+  assert.equal(z.floorY,undefined)
+  for(let i=0;i<30*24&&!hits;i++){
+    g.time+=1/30;g.horde.update(1/30)
+    assert.ok(!g.space.solid(z.p,0,.289))
+    if(g.space.blocked.has(id)){
+      if(board.hp<hp)pressed=true
+      assert.equal(g.doorDamage[id],undefined)
+      assert.ok(!g.space.open.has(id))
+    }else broke=true
+    if(!g.space.open.has(id))assert.ok(z.p[1]<-2&&!hits)
+  }
+  assert.ok(pressed&&broke&&hits===1)
+  assert.equal(g.doorDamage[id],4)
+  assert.equal(sounds.filter(name=>name==='doorBreak').length,1)
+  assert.equal(sounds.filter(name=>name==='bash').length,Math.ceil(hp/17)+4)
+  assert.ok(!g.bag.board&&!g.structures.includes(board))
+})
+
+test('street contact uses the local surface rather than a different floor at the same point',()=>{
+  const d=flat()
+  d.heights.fill(9)
+  const g=world({},d),z=infected('street',[0,0],1,true)
+  g.enemies=[z]
+  const mat=placed(g,'snare')
+  mat.y=9;mat.h=.16;mat.p=[0,0];g.reindex()
+  triggerSnare(g,mat)
+  assert.equal(z.slowUntil,g.time+4)
+  assert.equal(z.floorY,undefined)
+  const board=placed(g,'wall')
+  g.bash(z)
+  assert.equal(board.hp,150)
+})
+
+test('neither an upper landing nor another wall admits a blow against a nearby door',()=>{
+  for(const upstairs of [false,true]){
+    const d=flat(),id='other',p=[0,-1.5],y=upstairs?3:0
+    d.doors.push({id,p,u:[1,0],out:[0,1],y,w:1.45})
+    d.solids.push({a:[-1,-1.5],b:[1,-1.5],r:.07,h:2.68,y,door:id})
+    if(!upstairs)d.solids.push({a:[-2,-.72],b:[2,-.72],r:.08,h:2.9,y:0})
+    const g=world({},d),z=infected('street',[0,0],1,true)
+    for(let i=0;i<4;i++)g.bash(z)
+    assert.equal(g.doorDamage[id],undefined)
+    assert.ok(!g.space.open.has(id))
+  }
+})
+
+for(const roller of [false,true])test('a '+(roller?'wide shutter':'swing door')+' keeps its leaf clear of living occupants on the same floor',()=>{
+  for(const kind of ['player','pursuer','partner','visitor','driver']){
+    const g=world(),id='lane',w=roller?6:1.6,point=[w/2-.22,-2]
+    const f={id,p:[0,-2],w,y:0,u:[1,0],out:[0,1],roller}
+    const actor=infected('fixture',point,1,true)
+    if(kind==='player')g.p=point
+    if(kind==='pursuer')g.enemies=[actor]
+    if(kind==='partner')g.partner={p:point,y:0,health:100,joined:true}
+    if(kind==='visitor')g.coopWorld={peer:{p:point,y:0},door(){}}
+    if(kind==='driver')g.occupiedByPeer=door=>inPassage(door,point,0)
+    assert.ok(useDoor(g,f))
+    const before=g.navVersion
+    assert.equal(useDoor(g,f),false)
+    assert.ok(g.space.open.has(id))
+    assert.equal(g.navVersion,before)
+    actor.floorY=3.2
+    if(kind==='player')g.y=3.2
+    if(kind==='partner')g.partner.y=3.2
+    if(kind==='visitor')g.coopWorld.peer.y=3.2
+    if(kind==='driver')g.occupiedByPeer=door=>inPassage(door,point,3.2)
+    assert.ok(useDoor(g,f))
+    assert.ok(!g.space.open.has(id))
+    assert.equal(g.navVersion,before+1)
+    if(kind==='pursuer'){
+      actor.floorY=0;actor.hp=0
+      assert.ok(useDoor(g,f))
+      assert.ok(useDoor(g,f))
+    }
+  }
 })

@@ -1068,15 +1068,19 @@ export class Game extends Survival{
     this.damage=1;this.stagger=.46;this.sound('hurt')
   }
   bash(z){
+    if(!(z.hp>0)||z.dead||!this.space.get(z.p))return
     const b=this.structures.find(o=>['board','wall'].includes(o.type)&&campContact(this,o,z,'blow'))
     if(b){
       b.hp-=17
       if(b.hp<=0){this.removeBuild(b,false);this.message('A barricade gave way')}
-      this.sound('bash',b.p);return
+      else this.sound('bash',b.p,1,(b.y??this.space.height(b.p))+1.16)
+      return
     }
-    for(const d of nearbyDoors(this.space,z,1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
-      if(d.pocket?!canReachPanel(this.space,z,d,false):Math.abs(d.y-z.floorY)>1.8)continue
-      this.doorDamage[d.id]=(this.doorDamage[d.id]||0)+1;this.sound('bash',d.p)
+    const y=z.floorY??z.y??this.space.height(z.p),actor={p:z.p,y}
+    for(const d of nearbyDoors(this.space,actor,1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
+      if(d.pocket?!canReachPanel(this.space,actor,d,false):Math.abs(d.y-y)>1.8||
+        this.space.cast(z.p,y+1,d.p,d.y+1,.022,d)<.995)continue
+      this.doorDamage[d.id]=(this.doorDamage[d.id]||0)+1;this.sound('bash',d.p,1,d.y+1.16)
       if(this.doorDamage[d.id]>=4){
         this.space.open.add(d.id);this.navVersion++
         this.doorTimers[d.id]={from:doorPhase(this,d.id,false),to:1,until:this.time+.255,length:.255}

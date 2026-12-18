@@ -1,5 +1,5 @@
 import {groundStep} from './ground-motion.js'
-import {pocketObstructed,pocketPull} from './pocket-doors.js'
+import {passageObstructed,pocketPull} from './pocket-doors.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
 import {add,sub,clamp,clip,dist,dist2,dot,facing,right,normal,unit,heading,turn,lerp} from './geo.js'
@@ -29,7 +29,7 @@ function rollerBlocked(g,f){
     return [dot(d,f.u),dot(d,f.out)]
   }
   const [x,z]=local(g.p),half=f.w*.5
-  if(Math.abs(x)<half+.34&&Math.abs(z)<.471){g.message('Step clear of the shutter');return true}
+  if(Math.abs((f.y??g.y)-g.y)<1.62&&Math.abs(x)<half+.34&&Math.abs(z)<.471){g.message('Step clear of the shutter');return true}
   const box=[-half-.14,-.19,half+.14,.19]
   if(g.space.each(f.p,half+.5,s=>(g.space.decks.has(s.entity)||s.coach)&&clip(local(s.a),local(s.b),box))){
     g.message('Move the vehicle clear of the shutter')
@@ -38,13 +38,19 @@ function rollerBlocked(g,f){
   return false
 }
 
+function obstructed(g,f){
+  if(f.roller&&rollerBlocked(g,f))return true
+  if(!f.roller&&!f.pocket&&Math.abs((f.y??g.y)-g.y)<1.62&&dist(g.p,f.p)<.81){g.message('Step clear of the door');return true}
+  if(passageObstructed(g,f)){g.message('Wait for the doorway to clear');return true}
+  return false
+}
+
 export function useDoor(g,f){
   const before=openAmount(g,f)
   const open=g.space.open.has(f.id)
   if(g.space.blocked.has(f.id))return false
   if(open){
-    if(f.roller&&rollerBlocked(g,f))return false
-    if(!f.roller&&(f.pocket?pocketObstructed(g,f):dist(g.p,f.p)<.81)){g.message('Step clear of the door');return false}
+    if(obstructed(g,f))return false
     g.space.open.delete(f.id)
   }else g.space.open.add(f.id)
   const length=f.roller?1.186:f.pocket?slideTime:g.speed>1?.185:.409
@@ -64,7 +70,7 @@ export function guardPassages(g){
   for(const [id,f] of g.closingPanels){
     const motion=g.doorTimers[id]
     if(!motion||motion.to||motion.until<=g.time||g.space.open.has(id))g.closingPanels.delete(id)
-    else if(pocketObstructed(g,f))useDoor(g,f)
+    else if(passageObstructed(g,f))useDoor(g,f)
   }
 }
 // Fractions of the authored clips. The state change, container sound and
@@ -122,7 +128,7 @@ export function startInteraction(g,obj,door){
     if(useDoor(g,obj)&&!g.swimming&&!g.attack)g.gesture={name:'Interact',length:.656}
     return
   }
-  if(wasOpen&&(obj.pocket?pocketObstructed(g,obj):dist(g.p,obj.p)<.81)){g.message('Step clear of the door');return}
+  if(wasOpen&&obstructed(g,obj))return
   const height=obj.y-g.y
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
   const markers=reachMarkers[name]
