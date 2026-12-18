@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
+import {Object3D,PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
 import {applyDisplay,displayDefaults,flashesAllowed,loadDisplay} from '../src/display-options.js'
 import {settingsContent} from '../src/panels.js'
 import {LampPool} from '../src/local-lights.js'
@@ -114,11 +114,64 @@ test('reduced flashes remove bright bursts and reflected light while keeping vis
   }
 })
 
+function survivorPreview(width=400,height=300){
+  const fitting=new Fitting(),head=new Object3D()
+  head.position.set(.08,1.68,.1)
+  const canvas={isConnected:true,clientHeight:height,setPointerCapture(){},parentElement:{clientWidth:width,clientHeight:height}}
+  Object.assign(fitting,{rig:{root:new Object3D(),head,focus:new Vector3()},force:true,
+    cam:new PerspectiveCamera(31,1,.06,16),
+    gl:{domElement:canvas,setSize(){},render(scene,cam){cam.updateMatrixWorld()}},
+    bend:{lerp(){}},face:{animate(){}},mixer:{update(){}}})
+  fitting.bindControls(canvas)
+  return fitting
+}
+
+test('scrolling out from a face close-up fits the whole survivor from crown to soles',()=>{
+  const fitting=survivorPreview(300,400)
+  fitting.setView(true)
+  fitting.draw(100,false)
+  const project=y=>new Vector3(0,y,.22).project(fitting.cam).y
+  assert(project(0)<-1)
+  for(let i=0;i<24;i++)fitting.gl.domElement.onwheel({deltaY:100,preventDefault(){}})
+  fitting.draw(200,false)
+  assert(Math.abs(project(0))<.9,'soles outside preview at '+project(0))
+  assert(Math.abs(project(1.95))<.9,'crown outside preview at '+project(1.95))
+})
+
+test('zooming out after a vertical drag and using Full body both frame wide and tall previews',()=>{
+  for(const [width,height,deltaMode,deltaY] of [[255,500,1,3],[400,255,2,1]]){
+    const fitting=survivorPreview(width,height)
+    const canvas=fitting.gl.domElement
+    const visible=()=>{
+      const sole=new Vector3(.25,0,.4).project(fitting.cam)
+      const crown=new Vector3(0,1.95,.22).project(fitting.cam)
+      const elbow=new Vector3(.68,1.25,.35).project(fitting.cam)
+      assert(sole.y>-.95&&sole.y<-.3)
+      assert(crown.y>.3&&crown.y<.95)
+      assert(Math.abs(elbow.x)<.95)
+    }
+    fitting.setView(true)
+    canvas.onpointerdown({pointerId:1,clientX:0,clientY:0})
+    canvas.onpointermove({clientX:50,clientY:-350})
+    canvas.onpointerup()
+    for(let i=0;i<12;i++)canvas.onwheel({deltaMode,deltaY,preventDefault(){}})
+    fitting.draw(100,false)
+    visible()
+    fitting.setView(true)
+    fitting.draw(200,false)
+    const face=fitting.rig.head.position.clone().project(fitting.cam)
+    assert(Math.hypot(face.x,face.y)<.01)
+    fitting.setView(false)
+    fitting.draw(300,false)
+    visible()
+  }
+})
+
 test('the still survivor preview settles each selected pose once and dragging leaves time fixed',()=>{
-  const deltas=[],speech=[],rig=new Fitting()
-  Object.assign(rig,{rig:{root:{rotation:{}}},last:0,width:400,height:300,cam:new PerspectiveCamera(31,4/3,.06,16),
-    gl:{render(){},domElement:{isConnected:true,parentElement:{clientWidth:400,clientHeight:300}}},
-    bend:{lerp(){}},face:{animate(time,dt,{talking}){speech.push(talking)}},mixer:{update(dt){deltas.push(dt)}}})
+  const deltas=[],speech=[],rig=survivorPreview()
+  rig.rig.head.position.z=0
+  rig.face.animate=(time,dt,{talking})=>speech.push(talking)
+  rig.mixer.update=dt=>deltas.push(dt)
   for(const pose of [0,1,2,3]){
     rig.pose=pose;rig.force=rig.poseChanged=true
     rig.draw(100,false)

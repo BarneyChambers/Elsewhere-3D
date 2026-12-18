@@ -86,23 +86,17 @@ export function mountEditor(fitting,app,stand){
     box.querySelector('[data-edit=undo]').disabled=!undo.length
     box.querySelector('[data-edit=redo]').disabled=!redo.length
   }
-  const view=close=>{
-    fitting.close=close
-    fitting.zoom=1
-    fitting.pan=0
-    fitting.yaw=close?-.12:-.43
-    fitting.force=true
-  }
+  const viewGroup=()=>fitting.setView(group!=='Look'&&group!=='Build')
   find('editBody').onclick=()=>{
     box.hidden=false
     if(!app.dna)change(initial)
-    view(true)
+    viewGroup()
     render()
   }
   body.onchange=()=>{
     const name=body.value
     change(changeBuild(current(),name,locks))
-    view(false)
+    fitting.setView(false)
     render()
     note.textContent=buildFields.some(i=>locks.has(i))?'Applied '+name+' to unlocked build controls.':'Applied '+name+'. Face and clothing kept.'
   }
@@ -115,8 +109,8 @@ export function mountEditor(fitting,app,stand){
   }
   stage.onchange=preview
   fitting.stage=-1
-  find('faceView').onclick=()=>view(true)
-  find('bodyView').onclick=()=>view(false)
+  find('faceView').onclick=()=>fitting.setView(true)
+  find('bodyView').onclick=()=>fitting.setView(false)
   find('studioLight').oninput=e=>{
     fitting.key.intensity=2.45*Number(e.target.value)
     fitting.force=true
@@ -140,7 +134,7 @@ export function mountEditor(fitting,app,stand){
     const action=e.target.closest('button')?.dataset.edit
     if(!action)return
     const i=Number(action.match(/\d+/)?.[0])
-    if(action==='done'){box.hidden=true;stage.selectedIndex=0;preview();view(false);return}
+    if(action==='done'){box.hidden=true;stage.selectedIndex=0;preview();fitting.setView(false);return}
     if(action==='export'){
       if(!app.dna){note.textContent='Create a survivor before exporting.';return}
       code.value=app.outfit+'.'+app.dna;code.select()
@@ -161,7 +155,7 @@ export function mountEditor(fitting,app,stand){
       }
     }else if(Object.hasOwn(groups,action)){
       group=action
-      view(!['Look','Build'].includes(group))
+      viewGroup()
     }else if(action.startsWith('lock')){
       if(locks.has(i))locks.delete(i)
       else locks.add(i)

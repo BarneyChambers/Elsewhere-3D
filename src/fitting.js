@@ -11,6 +11,8 @@ import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {esc,icon} from './icons.js'
 
+// Both view buttons select stops on the same continuous zoom range.
+const faceZoom=6.5,minZoom=.72
 const options=['Idle_Loop','walk','Sprint_Loop','Idle_Talking_Loop']
 const labels=['Idle','Walk','Sprint','Talk']
 const $=id=>document.getElementById(id)
@@ -25,7 +27,7 @@ export function fittingHTML(app){
       <button id="nextRig" aria-label="Next survivor">${icon('arrow')}</button>
     </div>
     <button id="editBody">Customise survivor</button>
-    <div class="dnaBar"><button id="bodyView">Body</button><button id="faceView">Face</button>
+    <div class="dnaBar"><button id="bodyView">Full body</button><button id="faceView">Face</button>
       <input type="range" id="studioLight" aria-label="Key light" min=".25" max="2" step=".05" value="1"></div>
   </aside>${editorHTML}`
 }
@@ -46,9 +48,14 @@ function discard(rig){
 // worker, vehicle textures and crowd poses are left unloaded until Start.
 export class Fitting{
   constructor(){
-    this.zoom=1;this.pan=0
-    this.yaw=-.43
+    this.setView(false)
     this.pose=0;this.ticket=0
+  }
+  setView(close){
+    this.zoom=close?faceZoom:1
+    this.pan=0
+    this.yaw=close?-.12:-.43
+    this.force=true
   }
   create(){
     const gl=this.gl=new THREE.WebGLRenderer({alpha:true,antialias:true})
@@ -70,7 +77,6 @@ export class Fitting{
     gl.domElement.setAttribute('aria-hidden','true')
     this.scene=new THREE.Scene()
     this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
-    this.cam.position.set(0,1.09,3.97);this.cam.lookAt(0,.874,0)
     this.sky=new THREE.HemisphereLight(0xe2eeff,0x855f46,1.81)
     this.fill=new THREE.DirectionalLight(0xfff1e1,0)
     this.fill.position.set(-1,1,4)
@@ -89,13 +95,19 @@ export class Fitting{
     }
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.42}))
     plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
+    this.bindControls(gl.domElement)
+  }
+  bindControls(c){
     let drag
-    const c=gl.domElement
     c.onpointerdown=e=>{drag=[this.yaw,e.clientX,this.pan,e.clientY];c.setPointerCapture(e.pointerId)}
     c.onpointermove=e=>{if(drag){this.yaw=drag[0]+(e.clientX-drag[1])*.014;this.pan=THREE.MathUtils.clamp(drag[2]+(e.clientY-drag[3])*.002/this.zoom,-1,1);this.force=true}}
     c.onwheel=e=>{
       e.preventDefault()
-      this.zoom=THREE.MathUtils.clamp(this.zoom*Math.exp(-e.deltaY*.001),.72,3)
+      const unit=e.deltaMode===1?32:e.deltaMode===2?c.clientHeight:1
+      const zoom=THREE.MathUtils.clamp(this.zoom*Math.exp(-e.deltaY*unit*.002),minZoom,faceZoom*3)
+      // Bring a vertically panned portrait back to centre as the frame widens.
+      if(e.deltaY>0)this.pan*=(zoom-minZoom)/(this.zoom-minZoom||1)
+      this.zoom=zoom
       this.force=true
     }
     c.onlostpointercapture=c.onpointerup=()=>{drag=null}
@@ -118,6 +130,7 @@ export class Fitting{
     }
     try{
       if(!this.gl)this.create()
+      this.setView(false)
       this.app=app
       stand.append(this.gl.domElement)
       mountEditor(this,app,stand)
@@ -249,7 +262,7 @@ export class Fitting{
     if(!w||!h)return
     if(this.width!==w||this.height!==h){
       this.gl.setSize(w,h,false);this.cam.aspect=w/h
-      this.cam.position.z=Math.max(3.97,3.19/this.cam.aspect);this.cam.updateProjectionMatrix()
+      this.cam.updateProjectionMatrix()
       this.width=w;this.height=h
     }
     if(this.dirty)this.sculpt()
@@ -262,11 +275,19 @@ export class Fitting{
     const bend=this.pose===2?.78:.34
     this.bend.lerp(new THREE.Vector2(bend,bend+.019),motion?1-Math.exp(-dt*14):1)
     if(this.rig.clock)this.rig.clock.value=this.mixer.time
-    const target=this.close?this.rig.head.localToWorld((this.headPoint??=new THREE.Vector3()).copy(this.rig.focus)):null
-    const cy=(target?target.y:.874)+this.pan
-    const distance=(this.close?Math.max(.66,.43/this.cam.aspect):Math.max(3.97,3.19/this.cam.aspect))/this.zoom
-    this.cam.position.set(target?.x||0,cy+(this.close?-.012:.216),(target?.z||0)+distance)
-    this.cam.lookAt(target?.x||0,cy,target?.z||0)
+    // Blend in camera distance so the head stays in shot through the transition.
+    const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
+    const target=(this.target??=new THREE.Vector3()).set(0,.94,0)
+    if(follow){
+      const head=this.rig.head.localToWorld((this.headPoint??=new THREE.Vector3()).copy(this.rig.focus))
+      target.lerp(head,follow)
+    }
+    target.y+=this.pan
+    const distance=Math.max(.66*faceZoom,3.19/this.cam.aspect)/this.zoom
+    this.cam.position.copy(target)
+    this.cam.position.y+=THREE.MathUtils.lerp(.216,-.012,follow)
+    this.cam.position.z+=distance
+    this.cam.lookAt(target)
     this.gl.render(this.scene,this.cam)
     this.last=t;this.force=false
   }
