@@ -90,22 +90,42 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   }:null
   const omit=skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
     (k<2&&b.armholes.includes(-1)||k>=n-2&&b.armholes.includes(1)):null
-  const grid=panels(b,ys,n,(row,u,back,r)=>{
+  // Turn several columns over the shoulder. Closing the armhole at
+  // a single vertex leaves two pointed flaps when the back rounds.
+  const strap=tank&&!cut?.rim?b.count(2,1,1):0
+  const span=1-2*strap/n
+  const grid=panels(b,ys,n,(row,u,back,r,k)=>{
     if(skin&&row>1466)return throat(b,g.color,row,u,back)
-    const taper=tank?limit((row-1288)/90)*limit((1466-row)/31):0
-    const angle=(u-.5)*Math.PI*(1-.47*taper)
-    const side=Math.sin(angle),across=Math.cos(angle)
+    const seamCol=Math.min(k,n-k)
+    const slope=strap&&seamCol<=strap?limit((row-1420)/46):0
+    const taper=tank?limit((row-1288)/90)*limit((1466-row)/35):0
+    const baseAngle=(u-.5)*Math.PI*(1-.51*taper)
+    const center=2*u-1
+    const coord=Math.min(Math.abs(center)/span,1)
+    const side0=Math.sin(baseAngle),across0=Math.cos(baseAngle)
     const front=back?-1:1
     // A different rim height per radial column makes a real neckline.
     // Use the same cross-sections down to the bottom of a low V.
-    const shape=deep?Math.max(0,1-Math.abs(side)*1.51):across**3
-    const bite=skin||cut?.rim?0:back?13*across*across:shape*low
+    const shape=strap?(deep?1-coord:(1-coord*coord)**1.6):
+      (deep?Math.max(0,1-Math.abs(side0)*1.51):across0**3)
+    const rearCut=strap?1-coord*coord:across0*across0
+    const bite=skin||cut?.rim?0:back?13*rearCut:shape*low
     const edge=limit((row-1250)/216)
     const high=cut?.rim
-    const curve=high?high+(back?-19*across:13*muscle(Math.abs(side)-.46,.46)-6*muscle(side,.24)):1466
+    const curve=high?high+(back?-19*across0:13*muscle(Math.abs(side0)-.46,.46)-6*muscle(side0,.24)):1466
     const courseHeight=high?hem+(curve-hem)*(row-hem)/(1466-hem):row
-    const height=courseHeight-bite*edge**1.23
+    const drop=slope?15*slope*(1-seamCol/strap):0
+    const height=courseHeight-bite*edge**1.23-drop
     const [radius,depth,offset]=section(height)
+    // A radial coordinate alone doubles back as the shoulder cross
+    // section shrinks. Place the V in chest space, away from the arm.
+    let angle=baseAngle
+    if(strap&&row>1361){
+      const turn=seamCol<=strap?Math.PI*.5:Math.asin(Math.min(1,74*coord/radius))
+      const t=seamCol<=strap?slope**2:limit((row-1361)/105)**1.4
+      angle=mix(baseAngle,Math.sign(center)*turn,t)
+    }
+    const side=angle===baseAngle?side0:Math.sin(angle),across=angle===baseAngle?across0:Math.cos(angle)
     const waist=muscle(height-1078,155)
     const hang=muscle(height-923,119)
     const tucked=skin||!b.tucked?0:limit((1050-height)/63)
@@ -131,10 +151,12 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       if(open)fold*=1-muscle(height-1264,85)
     }
     const local=skin||b.tucked?0:limit((1106-row)/145)*(Math.sin(3*angle+seed)*4-rear*6)
-    const y=height+local
+    const lift=strap?limit((height-1325)/90)*limit((strap+3-seamCol)/2):0
+    const y=height+local+6*lift
     const x=signed(side,.97)*(width+fold*(1-tucked))
     const rib=skin?.96:.92-.13*looseness
-    let z=offset+front*signed(across,rib)*(depth+slack+fold*(1-tucked)+pan*1.9)
+    const bridge=strap&&!back?12*muscle(height-1406,86):0
+    let z=offset+front*signed(across,rib)*(depth+slack+fold*(1-tucked)+pan*1.9+lift*7.4+bridge)
     if(!back&&skin){
       // Paired abdominal relief and the shallow channel down the linea alba.
       const abs=muscle(y-1110,110)*muscle(Math.abs(x)-39,50)
@@ -162,6 +184,14 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     }
     return index
   },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open?0:1})
+  if(strap){
+    const [a,d]=grid.map(rows=>rows.at(-1))
+    for(let k=1;k<=strap;k++)for(const i of [k,n-k]){
+      const upper=b.normals[a[i]],lower=b.normals[d[i]]
+      upper.add(lower).normalize()
+      lower.copy(upper)
+    }
+  }
   // Bound edges are cut from the actual garment rim. No separate collar
   // cylinder, so straps and the V follow the chest through a bending pose.
   if(!skin&&!b.far&&!cut?.open){

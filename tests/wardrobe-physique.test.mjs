@@ -8,7 +8,7 @@ import {features} from '../src/wardrobe/portrait.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {armPanels} from '../src/wardrobe/limbs.js'
 import {torso,sleeve} from '../src/wardrobe/patterns.js'
-import {hand} from '../src/wardrobe/equipment.js'
+import {accessories,hand} from '../src/wardrobe/equipment.js'
 import {dress,infect,edit,equip,remove,serialize} from '../src/wardrobe/wardrobe.js'
 import {actorOutfit,generateOutfit} from '../src/wardrobe/population.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
@@ -279,5 +279,53 @@ test('a torn knee cannot reveal an ankle sock inside a heeled boot',()=>{
     assert.deepEqual(worn.attributes.dye.array,plain.attributes.dye.array)
     plain.dispose()
     worn.dispose()
+  }
+})
+
+test('the two shoulder straps have width and a shared animated seam from front to back',()=>{
+  for(const [preset,item] of [[8,'stringer'],[15,'satinShirt']])for(const lod of [0,1,2]){
+    const state=dress(preset,28,2),g=state.items.find(g=>g.id===item)
+    assert(g)
+    const f=features(state,true,null,'Athletic')
+    const b=new Tailor(woman.sk,3,lod,state.seed,true,f)
+    b.start(g)
+    torso(b,g,f.skin)
+    const [front,back]=b.outer.grid.map(rows=>rows.at(-1))
+    const width=lod===0?2:1
+    for(const sign of [-1,1]){
+      const col=k=>sign===1?k:front.length-1-k
+      assert(b.points[front[col(0)]].distanceTo(b.points[front[col(width)]])>29)
+      if(item==='satinShirt')for(let k=1;k<=Math.floor((front.length-1)/2);k++){
+        const a=b.points[front[col(k-1)]],d=b.points[front[col(k)]]
+        assert(Math.abs(d.x)<Math.abs(a.x),'V-neck must narrow towards the sternum')
+      }
+      for(let k=0;k<=width;k++){
+        const a=front[col(k)],d=back[col(k)]
+        assert(b.points[a].distanceTo(b.points[d])<.001)
+        assert(b.normals[a].dot(b.normals[d])>.999)
+        assert.deepEqual(b.rig.slice(4*a,4*a+4),b.rig.slice(4*d,4*d+4))
+      }
+    }
+  }
+})
+
+test('chains, pearls and lanyards return behind the neck instead of ending in mid-air',()=>{
+  const state=dress(15,7,1)
+  for(const id of ['silverChain','pearls','lanyard','cross'])for(const name of ['Skinny','Powerful']){
+    const b=new Tailor(man.sk,0,0,state.seed,true,features(state,false,null,name))
+    const skin={color:b.person.skin,condition:{}}
+    b.start(skin)
+    b.base=torso(b,skin,null,true,1063)
+    const shirt=state.items.find(g=>g.id==='satinShirt')
+    b.start(shirt)
+    torso(b,shirt,skin.color)
+    const g={id,condition:{},color:0xeeeedd}
+    b.start(g)
+    let cord
+    b.tube=(joint,color,path)=>{cord=path}
+    accessories(b,g)
+    assert.deepEqual(cord[0],cord.at(-1))
+    assert(cord.some(([x,y,z])=>Math.abs(x)<1&&y>1466&&z<-65))
+    assert(cord.every((v,i)=>!i||new Vector3(...v).distanceTo(new Vector3(...cord[i-1]))<95))
   }
 })

@@ -249,7 +249,16 @@ function neck(b,g){
       const t=(i-10)/10
       return onChest(b,66*t,y+(1469-y)*Math.abs(t)**1.47,4)
     })
-    cord(id==='silverChain'?2.3:3,...line)
+    // The back of a chain is visible when the wearer lunges or turns.
+    // Return over the collar and keep the same cervical weights as the
+    // skin. Use the actual neck breadth for the two points by the ear.
+    const steps=b.close?10:6
+    const radius=74+9*(b.person.physique.neck-1)
+    for(let i=0;i<=steps;i++){
+      const a=(Math.PI+.44)*i/steps-.22
+      line.push([radius*Math.cos(a),1477-1.8*Math.sin(a),-7-66*Math.sin(a)])
+    }
+    cord(id==='silverChain'?2.3:3,...line,line[0])
     if(id==='cross'){
       b.box(chest,c,...onChest(b,0,y-29,6),7,61,7)
       b.box(chest,c,...onChest(b,0,y-22,6),33,7,7)
