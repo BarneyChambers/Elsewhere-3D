@@ -171,6 +171,8 @@ function survey(a,g){
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
     '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
+    (f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
+      button('markEntrance:'+i,'Mark '+f.arrival.label.toLowerCase(),'pin'):'')+
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+

@@ -1027,6 +1027,10 @@ class App{
         if(this.panelId==='inspect'&&this.data===request){request.error=e.message;panel(this)}
       }
     }else if(cmd==='showPlace')this.show('atlas',{p:this.data.p})
+    else if(cmd==='markEntrance'&&this.panelId==='inspect'){
+      const arrival=this.data?.features?.[k]?.arrival
+      if(arrival){g.marker=arrival.p.slice();g.route=null;this.show('map')}
+    }
     else if(cmd==='markPlace'){g.marker=this.data.p;g.route=null;this.show('map')}
     else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
