@@ -1,7 +1,7 @@
 import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
 import {bikeType,isBike,hasSidecar} from './cycles/catalogue.js'
 import {throughGlasses} from './observations.js'
-import {minimap} from './minimap.js'
+import {minimap,metroLocation} from './minimap.js'
 import {peerMarker} from './peer-view.js'
 import {teammate,rallyPoint} from './expedition.js'
 import {coastDisplay} from './coast-run.js'
@@ -250,11 +250,14 @@ export function drawHud(g,view,settings,metrics){
     {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective()
   const peer=teammate(g),rally=rallyPoint(g)
   const meeting=rally&&!rally.done&&(!g.marker||dist(rally.p,g.marker)>1)?rally.p:null
-  minimap(g,$('minimap'),chart,obj.p,peer?.p,meeting)
+  const metro=metroLocation(g)
+  minimap(g,$('minimap'),chart,obj.p,peer?.p,meeting,metro)
   compass(g)
   const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
-  update('directions',g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
+  update('directions',metro?
+    `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>Ⓜ</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:
+    g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
   const rate=g.mode==='explore'?g.climateControl?.rate:undefined
   const speed=rate===0?'Frozen':rate>1?rate+'×':''
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
@@ -327,9 +330,11 @@ export function drawHud(g,view,settings,metrics){
   if(peer)mark(peer.p,peer.y+2.28,'teammate','link',true,'Team · ')
   if(meeting)
     mark(rally.p,(rally.y??g.space.height(rally.p))+1.32,'rally','pin',true,'Rally · ')
-  if(!g.flight&&!g.pilot&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
-  else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
-  else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
+  if(!metro){
+    if(!g.flight&&!g.pilot&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
+    else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
+    else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
+  }
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
   if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&g.planes?.size){
     let nearest,range=115
@@ -363,6 +368,6 @@ export function drawHud(g,view,settings,metrics){
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
-  $('intro').style.opacity=g.time-(g.introAt||0)<3.5?'1':'0'
+  $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
 }
 

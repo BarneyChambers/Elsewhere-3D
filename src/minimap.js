@@ -191,8 +191,8 @@ export function metroLocation(g){
     const index=s.platforms.findIndex(p=>Math.abs(p.y+.3-y)<.65)
     let label='Stairs'
     if(index>=0){
-      const next=s.platforms[index+1]
-      label=s.platforms[index].line.ref+' · Platform '+(index+1)+(next?' · ↓ '+next.line.ref:'')
+      const up=s.platforms[index-1]?.line.ref||'Exit',down=s.platforms[index+1]?.line.ref
+      label=s.platforms[index].line.ref+' · Platform '+(index+1)+' · ↑ '+up+(down?' ↓ '+down:'')
     }else if(Math.abs(y-s.y-6.3)<.65)label='Ticket hall · ↓ '+s.platforms[0].line.ref
     return {y,depth,title:s.name,label}
   }
@@ -240,17 +240,17 @@ function printPlan(card,sectors,x,z,y){
   }
   c.beginPath()
   for(const d of sectors)for(const wall of d.solids){
-    if(!wall.metro||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
+    if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
     path(c,[wall.a,wall.b],o)
   }
   c.lineWidth=.61;c.strokeStyle='#e4eddc';c.stroke()
   for(const d of sectors)for(const s of d.metroStops||[])for(const deck of s.platforms){
     if(Math.abs(deck.y+.3-y)>1.6)continue
-    const q=basis(sub(s.centre,o),deck.u)
     for(const sign of [-1,1])if(deck.open[sign<0?0:1]){
-      c.beginPath();c.moveTo(...q(28*sign,0));c.lineTo(...q(32*sign,0))
+      const q=basis(sub(s.centre,o),[sign*deck.u[0],sign*deck.u[1]])
+      c.beginPath();c.moveTo(...q(28,0));c.lineTo(...q(32,0))
       c.strokeStyle=deck.line.colour;c.lineWidth=1.4;c.stroke()
-      chevron(c,basis(sub(s.centre,o),[sign*deck.u[0],sign*deck.u[1]]),28,2.3,paper)
+      chevron(c,q,30.5,2.3,paper)
     }
   }
 }
@@ -375,7 +375,7 @@ function expeditionMark(c,pixel,flag,colour='#93f3c4'){
   c.restore()
 }
 
-export function minimap(g,canvas,enabled=true,objective,partner,meeting){
+export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=metroLocation(g)){
   if(!enabled||g.glasses||g.photo||g.dead||g.driving&&g.telemetry&&!isBike(g.vehicles?.[g.driving])){
     if(!canvas.hidden){
       canvas.hidden=true
@@ -387,10 +387,11 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting){
   if(canvas.hidden)canvas.hidden=false
   const chart=sheets.get(canvas)||start(canvas)
   const {c}=chart,wide=!!(g.driving||g.passenger||g.trainTrip||g.pilot||g.flight)
-  const px=side/(wide?2*SIZE:SIZE)
+  const px=metro?metroPx:side/(wide?2*SIZE:SIZE)
   const x=Math.round(g.p[0]*px),z=Math.round(g.p[1]*px)
-  const changed=gather(chart,canvas,g,px,x,z)
-  const pin=!!g.marker,goal=g.marker||objective
+  const changed=metro?gatherPlan(chart,canvas,g,metro,x,z):gather(chart,canvas,g,px,x,z)
+  if(chart.metro!==!!metro){chart.metro=!!metro;chart.ready=false}
+  const pin=!metro&&!!g.marker,goal=!metro&&(g.marker||objective)
   const route=pin&&g.route,next=route&&g.directions?.next
   const index=route&&g.navigator?.path===route?Math.max(1,g.navigator.index):1
   const team=localPixel(partner,px,x,z),rally=localPixel(meeting,px,x,z)
@@ -411,7 +412,10 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting){
     chart.route===route&&chart.index===index&&chart.nextX===next?.[0]&&chart.nextZ===next?.[1]&&
     chart.pin===pin&&chart.goalX===goal?.[0]&&chart.goalZ===goal?.[1])return
   c.fillStyle=ink;c.fillRect(0,0,side,side)
-  for(const card of chart.active)c.drawImage(card.el,card.x,card.y,px*SIZE,px*SIZE)
+  if(metro){
+    const card=chart.plan,margin=(planSide-side)/2
+    c.drawImage(card.el,card.x-x-margin,card.z-z-margin,planSide,planSide)
+  }else for(const card of chart.active)c.drawImage(card.el,card.x,card.y,px*SIZE,px*SIZE)
   if(goal){
     const dx=goal[0]*px-x,dz=goal[1]*px-z
     const k=Math.max(1,Math.max(Math.abs(dx),Math.abs(dz))/(centre-17))
@@ -419,7 +423,7 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting){
     if(pin)course(c,route,index,x-centre,z-centre,px,next,mx,my)
     key(c,wide,mx,my)
     beacon(c,mx,my,pin?cyan:'#ff9a5b',k>1?Math.atan2(dx,-dz):null)
-  }else key(c,wide)
+  }else key(c,wide,undefined,undefined,metro)
   if(rally)expeditionMark(c,rally,true)
   if(team)expeditionMark(c,team,false)
   if(dots.length){

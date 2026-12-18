@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Underworld · Railway survey</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f0e6;color:#1d3030;font:15px/1.4 "Segoe UI",Arial,sans-serif}
+header,footer{background:#162d2b;color:#fff8e6;padding:16px 24px;display:flex;gap:20px;align-items:center}
+header b{font:700 24px/1.2 Georgia,serif}header i{color:#ffc865;font-style:normal}
+#summary{font-size:14px;margin-left:auto;text-align:right}
+main{display:grid;grid-template-columns:1fr 350px;height:calc(100dvh - 132px);min-height:580px}
+#field{position:relative;min-width:0;overflow:hidden;background-color:#e6e5d9;background-image:linear-gradient(#20362c09 1px,transparent 1px),linear-gradient(90deg,#20362c09 1px,transparent 1px);background-size:38px 38px}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+aside{border-left:1px solid #b7bfb2;overflow-y:auto;padding:22px 24px}
+h1{font:700 33px/1.1 Georgia,serif;letter-spacing:-.8px;margin:8px 0}h2,label,.overline{display:block;color:#586c61;font:700 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.13em;text-transform:uppercase;margin:0 0 8px}
+h2{margin-top:20px}hr{margin:18px 0;border:0;border-top:1px solid #b8bfaf}
+small,#condition{color:#516458;font-size:14px}select,input,button,a{font:inherit;color:inherit}
+input,select,button{border:1px solid #a1ae9f;background:#fcfaf1;border-radius:4px;padding:8px 10px}input,select{width:100%;min-width:0}
+button,a{cursor:pointer}button:hover,button:focus-visible{border-color:#19473a;background:#fdd582}
+nav{position:absolute;top:16px;left:16px;right:16px;display:flex;align-items:flex-start;gap:5px;pointer-events:none}nav>*{pointer-events:auto}nav select{max-width:255px;margin-right:auto}
+#legend{position:absolute;bottom:16px;left:16px;color:#344d44;background:#fffef1e8;padding:8px 12px;border-radius:3px;font-size:13px}
+#start{display:block;text-align:center;background:#255749;color:white;padding:10px;border-radius:4px;text-decoration:none;margin:14px 0 5px;font-weight:600}
+#start:hover{background:#163d33}#levels{border-left:2px solid #385c50;padding-left:13px;margin:0 0 0 6px}
+#levels button{display:block;text-align:left;width:100%;margin-top:6px;border-left-width:6px}#levels b{display:block}
+#route{font-size:14px;margin-top:8px}#route button{background:none;text-decoration:underline;padding:0;color:#1f5946;border:none;text-align:left}
+#route div{padding-left:10px;border-left:4px solid;margin:7px 0}#tools{display:flex;gap:6px}
+footer{font-size:14px;min-height:68px;flex-wrap:wrap;gap:10px 18px}footer strong{color:#ffcf76}footer a{text-decoration:underline;text-underline-offset:4px}
+footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#c7d1bf}
+@media(max-width:760px){header{padding:12px;gap:8px}header b{font-size:19px}#summary{font-size:12px}main{display:block;height:auto}#field{height:56dvh;min-height:345px}nav select{max-width:45%}aside{padding:16px}#legend{font-size:11px}footer{padding:16px}#build{margin:0}}
+</style></head><body>
+<header><b><i>◉</i> Underworld <span id="city"></span></b><span id="summary"></span></header>
+<main><section id="field" aria-label="Geographic railway map">
+<canvas id="map" aria-label="Select a station on the map or use the station search"></canvas>
+<nav><select id="line" aria-label="Show line"><option value="-1">All lines</option></select>
+<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav>
+<div id="legend">◎ Interchange &nbsp;·&nbsp; Drag to pan &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; N ↑</div>
+</section><aside>
+<label for="station">Station index</label><div id="tools"><input id="station" type="search" placeholder="Find a station" list="names"><button id="go">Find</button></div>
+<datalist id="names"></datalist><hr><small id="position"></small>
+<h1 id="name"></h1><div id="condition"></div>
+<a id="start" target="_blank" rel="noopener">Start near this station ↗</a>
+<small>Choose Survival in the game for infected and supplies. Look for the street entrance nearby.</small>
+<h2>Platform depths</h2><div id="levels"></div>
+<h2>Walking route from here</h2><select id="dest" aria-label="Destination station"></select><div id="route" aria-live="polite"></div>
+</aside></main>
+<footer><strong>Explore visits</strong><span>Halcyon</span>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-street">Street</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-hall">Hall</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-platform">Platform</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-train">Train</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-bore">Tunnel</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-transfer">Дубицы · deep transfer</a><span id="build"></span></footer>
+<script>
+'use strict'
+const survey=/*SURVEY*/
+const {stations:S,lines:L,edges:E}=survey
+const el=id=>document.getElementById(id), put=(id,text)=>el(id).textContent=text
+const canvas=el('map'), pen=canvas.getContext('2d')
+const all=S.map((s,i)=>i), links=S.map(()=>[])
+for(const e of E){links[e.a].push([e.b,e]);links[e.b].push([e.a,e])}
+put('city',' / '+survey.city)
+put('summary',S.length+' stations   ·   '+L.length+' lines   ·   '+S.filter(s=>s.decks.length>1).length+' interchanges   ·   '+Math.round(E.reduce((n,e)=>n+e.length,0)/1000)+' km between centres')
+put('build',survey.seed+'  /  v'+survey.version+'  /  '+survey.generator)
+let selected=Math.max(0,S.findIndex(s=>s.p[0]===0&&s.p[1]===0)),focused=-1
+let scale=1,X=0,Y=0,W,H,base=1,route=new Set()
+for(const [i,line] of L.entries())el('line').add(new Option(line.ref+'  ·  '+line.name,i))
+el('dest').add(new Option('Select a destination',-1))
+for(const i of [...all].sort((a,b)=>S[a].name.localeCompare(S[b].name))){
+  el('names').append(new Option(S[i].name,S[i].name))
+  el('dest').add(new Option(S[i].name,i))
+}
+function button(text,on){const b=document.createElement('button');b.textContent=text;b.onclick=on;return b}
+function shortest(a,b){
+  const unseen=new Set(all),d=S.map(()=>Infinity),prev=[];d[a]=0
+  while(unseen.size){
+    let i,best=Infinity
+    for(const j of unseen)if(d[j]<best){best=d[j];i=j}
+    if(i===undefined)return []
+    if(i===b)break
+    unseen.delete(i)
+    for(const [j,e] of links[i])if(d[i]+e.length<d[j]){d[j]=d[i]+e.length;prev[j]=[i,e]}
+  }
+  const steps=[]
+  while(b!==a){const [i,e]=prev[b];steps.unshift({i,b,e});b=i}
+  return steps
+}
+function plan(){
+  const pane=el('route'),to=+el('dest').value
+  pane.replaceChildren();route.clear()
+  if(to<0){draw();return}
+  const steps=shortest(selected,to),legs=[]
+  if(!steps.length){put('route',selected===to?'You are here.':'No rail connection.');draw();return}
+  let length=0
+  for(const {i,b,e} of steps){
+    length+=e.length;route.add(e)
+    if(legs.at(-1)?.line!==e.line)legs.push({i,line:e.line,count:0})
+    const leg=legs.at(-1);leg.count++;leg.b=b
+  }
+  put('route',(length/1000).toFixed(2)+' km along track · '+(legs.length-1)+' changes')
+  for(const {line,b,count} of legs){
+    const d=document.createElement('div')
+    d.style.borderColor=L[line].colour
+    d.append(L[line].ref+' · '+count+' stop'+(count===1?'':'s')+' to ',button(S[b].name,()=>choose(b,true)))
+    pane.append(d)
+  }
+  pane.append('Excludes stairs and detours.');draw()
+}
+function choose(i,centre=false){
+  selected=i;const s=S[i]
+  el('station').value=''
+  put('name',s.name)
+  put('position',s.p.join(' / ')+' m  ·  Opened '+s.year)
+  put('condition',s.style[0].toUpperCase()+s.style.slice(1)+' · '+s.history+' · design capacity '+s.capacity.toLocaleString('en-GB'))
+  el('start').href='Elsewhere%203D.html?capture=off#'+new URLSearchParams({seed:survey.seed,x:s.p[0],y:s.p[1],z:19})
+  const levels=el('levels')
+  levels.replaceChildren('Street level')
+  for(const {line,depth,cars} of s.decks){
+    const l=L[line],b=button('',()=>{el('line').value=line;filter()})
+    const title=document.createElement('b')
+    title.textContent='↓ '+depth+' m  ·  '+l.ref+'  ·  '+l.year
+    b.style.borderLeftColor=l.colour;b.append(title,l.name+'  ·  '+(cars?cars+' car'+(cars>1?'s':''):'empty track'))
+    levels.append(b)
+  }
+  if(centre){X=s.p[0];Y=s.p[1];scale=Math.max(scale,base*2)}
+  plan()
+}
+function fit(){
+  const ids=focused<0?all:L[focused].stops
+  const xs=ids.map(i=>S[i].p[0]),ys=ids.map(i=>S[i].p[1])
+  const a=Math.min(...xs),b=Math.min(...ys),c=Math.max(...xs),d=Math.max(...ys)
+  X=(a+c)/2;Y=(b+d)/2
+  scale=Math.min((W-80)/Math.max(c-a,1),(H-120)/Math.max(d-b,1))
+  if(focused<0)base=scale
+  draw()
+}
+function filter(){focused=+el('line').value;fit()}
+function pos([x,y]){return [W/2+(x-X)*scale,H/2+(y-Y)*scale]}
+function draw(){
+  if(!W)return
+  pen.clearRect(0,0,W,H)
+  pen.lineCap='round';pen.lineJoin='round'
+  const hot=e=>route.size?route.has(e):focused===-1||focused===e.line
+  const active=new Set()
+  for(const flag of [false,true])for(const e of E){
+    if(hot(e)!==flag)continue
+    if(flag){active.add(e.a);active.add(e.b)}
+    pen.globalAlpha=flag?1:.15
+    pen.strokeStyle=L[e.line].colour;pen.lineWidth=flag?(route.size||focused>=0?5:3.3):2
+    pen.beginPath();pen.moveTo(...pos(S[e.a].p))
+    for(const p of e.path)pen.lineTo(...pos(p))
+    pen.lineTo(...pos(S[e.b].p));pen.stroke()
+  }
+  pen.globalAlpha=1
+  const labels=[]
+  for(const i of all){
+    const s=S[i],[x,y]=pos(s.p)
+    if(x<-8||x>W+8||y<-8||y>H+8||!active.has(i)&&selected!==i)continue
+    const transfer=s.decks.length>1
+    pen.fillStyle='#fff9ea';pen.strokeStyle='#1a3735';pen.lineWidth=transfer?1.9:1
+    pen.beginPath();pen.arc(x,y,transfer?4.1:2.45,0,7);pen.fill();pen.stroke()
+    if(selected===i||transfer||scale>base*1.75||focused!==-1||route.size)labels.push({x,y,i,rank:i===selected?10:i===+el('dest').value?8:s.decks.length})
+  }
+  const taken=[]
+  for(const {x,y,i} of labels.sort((a,b)=>b.rank-a.rank)){
+    const name=S[i].name,here=selected===i
+    pen.font=(here?'bold 15px':'600 12px')+' Segoe UI, sans-serif'
+    const w=pen.measureText(name).width
+    const a=x+w+20<W?x+9:x-w-10
+    if(y<54||!here&&taken.some(([u,v,t])=>Math.abs(v-y)<19&&a<t+9&&a+w>u-9))continue
+    taken.push([a,y,a+w])
+    if(here){
+      pen.fillStyle='#173933';pen.fillRect(a-4,y-13,w+8,24)
+      pen.fillStyle='#ffc853';pen.strokeStyle='#173933';pen.lineWidth=2.6
+      pen.beginPath();pen.arc(x,y,6.3,0,7);pen.fill();pen.stroke()
+      pen.fillStyle='#fff9e8'
+    }else{
+      pen.strokeStyle='#e6e5d9';pen.lineWidth=3.5;pen.strokeText(name,a,y+4);pen.fillStyle='#1d3132'
+    }
+    pen.fillText(name,a,y+4)
+  }
+}
+function zoom(f,x=W/2,y=H/2){
+  const old=scale;scale=Math.min(base*60,Math.max(base*.58,scale*f))
+  X+=(x-W/2)*(1/old-1/scale);Y+=(y-H/2)*(1/old-1/scale);draw()
+}
+let drag
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0013),e.offsetX,e.offsetY)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,X,Y]}
+canvas.onpointermove=e=>{
+  if(!drag)return
+  X=drag[2]-(e.offsetX-drag[0])/scale;Y=drag[3]-(e.offsetY-drag[1])/scale;draw()
+}
+canvas.onpointercancel=()=>{drag=null}
+canvas.onpointerup=e=>{
+  if(drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<5){
+    let best=16,k
+    for(const i of all){
+      const [x,y]=pos(S[i].p),d=Math.hypot(x-e.offsetX,y-e.offsetY)
+      if(d<best){best=d;k=i}
+    }
+    if(k!=null)choose(k)
+  }
+  drag=null
+}
+el('line').onchange=filter;el('dest').onchange=plan
+el('plus').onclick=()=>zoom(1.5);el('minus').onclick=()=>zoom(1/1.5);el('fit').onclick=fit
+function find(){
+  const input=el('station'),q=input.value.trim().toLocaleLowerCase()
+  if(!q)return
+  const i=S.findIndex(s=>s.name.toLocaleLowerCase()===q)
+  const near=i<0?S.findIndex(s=>s.name.toLocaleLowerCase().includes(q)):i
+  if(near>=0){el('line').value=-1;focused=-1;choose(near,true)}
+  else{input.setCustomValidity('No station found');input.reportValidity()}
+}
+el('go').onclick=find
+el('station').oninput=e=>e.target.setCustomValidity('')
+el('station').onkeydown=e=>{if(e.key==='Enter')find()}
+choose(selected)
+new ResizeObserver(()=>{
+  const d=Math.min(2,devicePixelRatio||1)
+  W=canvas.clientWidth;H=canvas.clientHeight
+  canvas.width=W*d;canvas.height=H*d;pen.setTransform(d,0,0,d,0,0);fit()
+}).observe(el('field'))
+</script></body></html>
