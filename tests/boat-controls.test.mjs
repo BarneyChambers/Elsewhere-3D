@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {makeBoat} from '../src/boats/motion.js'
 import {boatTypes,boatOrder} from '../src/boats/catalogue.js'
-import {helmKey,helmHud} from '../src/boats/controls.js'
+import {helmKey,helmHud,padHelm} from '../src/boats/controls.js'
 import {playContext} from '../src/input-keys.js'
 import {bindings} from '../src/key-bindings.js'
 import {world} from './fixture.mjs'
@@ -72,4 +72,28 @@ test('a second helm view is personal and cannot change the pilot’s controls',(
   assert.equal(g.helm.first,false)
   assert.equal(g.helm.lights,false)
   assert.match(helmHud(g).hint,/Passenger/)
+})
+
+test('passengers see only their own controls in both hint modes',()=>{
+  const g=ready('skiff')
+  g.helmSeat=1
+  for(g.padHints of [true,false]){
+    const {hints}=helmHud(g)
+    assert.doesNotMatch(hints,/Throttle|Steer|Lights|Horn|Brake/)
+    assert.match(hints,/view|View/)
+    assert.match(hints,/Leave/)
+  }
+})
+
+test('shoulders request service and X leaves once, even in a passenger seat',()=>{
+  const g=ready('skiff'),calls=[],emit=(key,shift=false)=>calls.push([key,shift])
+  padHelm(g,{shift:-1},emit)
+  padHelm(g,{shift:1},emit)
+  padHelm(g,{view:true,horn:true,lights:true},emit)
+  assert.deepEqual(calls,[['KeyR',false],['KeyR',true],['KeyV',false],['KeyQ',false],['KeyF',false]])
+  calls.length=0
+  g.helmSeat=1
+  padHelm(g,{view:true,lights:true,horn:true,shift:-1},emit)
+  padHelm(g,{auto:true,view:true,shift:-1},emit)
+  assert.deepEqual(calls,[['KeyV',false],['KeyE',false]])
 })

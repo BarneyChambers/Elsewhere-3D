@@ -85,3 +85,11 @@ test('the offline wiki reuses the customer steps and links limitations back to a
   assert(issues.body[0].includes(limitations[version].reviewed))
   for(const item of limitations[version].issues)assert(issues.related.includes('help-'+item.topic))
 })
+
+test('the offline player guide explains solo launches, moorings, service and safe disembarkation',()=>{
+  const t=topics.get('boats')
+  assert.ok(t)
+  const body=topicBody(t)
+  for(const word of ['Boat Yard','sea trial','marina','Space','battery','ladder','Shift + V','passenger'])assert.ok(body.includes(word),word)
+  assert.ok(sheet.includes(body))
+})

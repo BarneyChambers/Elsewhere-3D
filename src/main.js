@@ -33,7 +33,7 @@ import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {seaTrial,startTrial} from './boats/launch.js'
-import {helmKey} from './boats/controls.js'
+import {helmKey,padHelm} from './boats/controls.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {powerFridge} from './household.js'
@@ -1932,10 +1932,12 @@ class App{
     if(pad?.used){
       if(pad.pause){this.show('pause');return}
       if(g.helm){
-        for(const key of [pad.view&&'KeyV',pad.horn&&'KeyQ',pad.lights&&'KeyF'])if(key){
-          if(this.online?.dedicated)this.online.command(keyAction(key))
-          if(!this.online?.dedicated)helmKey(g,key)
-        }
+        padHelm(g,pad,(key,shift)=>{
+          if(this.online?.dedicated)this.online.command(keyAction(key,shift))
+          else helmKey(g,key,shift)
+          if(key==='KeyV')this.lookAt=-Infinity
+        })
+        if(!g.helm){this.input=input();this.keys.clear();this.wheel.reset();return}
       }else{
         if(this.online?.dedicated){
           if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})

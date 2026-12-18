@@ -34,6 +34,18 @@ function service(g,b,repair){
   g.onSave()
 }
 
+// DriverInput reports button edges, including when a device reconnects.
+// Give leaving priority so a second command cannot reach a player ashore.
+export function padHelm(g,pad,emit){
+  if(!g.helm||g.dead)return
+  if(pad.auto){emit('KeyE');return}
+  if(pad.view)emit('KeyV')
+  if(g.helmSeat>0)return
+  if(pad.horn)emit('KeyQ')
+  if(pad.lights)emit('KeyF')
+  if(pad.shift)emit('KeyR',pad.shift>0)
+}
+
 export function helmKey(g,key,shift=false){
   const b=g.helm
   if(!b||g.dead)return
@@ -76,14 +88,15 @@ export function helmHud(g){
     powerBar(Math.abs(b.throttle))+'</section>'+
     '<div class="dashHealth"><span class="gauge">'+level(b)+'</span>'+
     '<span class="gauge">Hull '+Math.ceil(b.hp)+'%</span></div></div>'
-  const keys=g.padHints?[['Throttle','RT / LT'],['Steer','LS'],['Brake','A'],['Harbour','B'],
-    ['Look','RS'],['View','Y'],['Lights','D-pad ↑'],['Horn','LS press'],['Leave',keyName('leaveHelm')]]:
+  const keys=g.padHints?[...(crew?[]:[['Throttle','RT / LT'],['Steer','LS'],['Brake','A'],['Harbour','B'],
+    ['Lights','D-pad ↑'],['Horn','LS press'],[electric(b)?'Battery':'Fuel','LB'],['Repair','RB']]),
+    ['Look','RS'],['View','Y'],['Leave','X']]:
     [...(crew?[]:[['Ahead / astern',keyName('ahead')+' / '+keyName('astern')],
       ['Port / starboard',keyName('port')+' / '+keyName('starboard')],['Brake',keyName('boatBrake')],
       ['Harbour speed',keyName('harbour')],['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
       [electric(b)?'Battery':'Fuel',keyName('marineFuel')],['Repair',keyName('marineRepair')]]),
     [first?'Chase view':'Helm view',keyName('helmView')],['Boat Yard',keyName('motors')],['Leave',keyName('leaveHelm')]]
-  const leave=speed<.8&&!warning?'  ·  '+keyName('leaveHelm')+' Leave boat':''
+  const leave=speed<.8&&!warning?'  ·  '+(g.padHints?'X':keyName('leaveHelm'))+' Leave boat':''
   const hints=keys.map(([name,key])=>'<div>'+name+' <kbd>'+esc(key)+'</kbd></div>').join('')
   return {title:p.name+'  ·  '+p.tier,hint:hint+leave,gauge,hints,guide:''}
 }
