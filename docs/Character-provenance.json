@@ -16,9 +16,9 @@
     "review": "Local preview. Distribution review pending."
   },{
     "path": "assets/fabric.webp",
-    "sha256": "365d5d7e6a5b1c07e0deee69e9434fa5b535af6a8ade638e4daeb0d7916e3c40",
+    "sha256": "3d4827d6a9033325b9bb6f91f1e1de0e48efcd2a4142eedbc49cd711f7e5e483",
     "origin": "OpenAI image generation from four original text prompts for garment and skin surfaces, 2026-12-18",
-    "conversion": "Four 1536 by 1024 sheets packed in a 2 by 2 grid using Sharp, opaque WebP quality 94, effort 6. The runtime samples these materials on native rigged geometry.",
+    "conversion": "Four 1536 by 1024 sheets packed in a 2 by 2 grid using Sharp, opaque WebP quality 88, effort 6. The runtime samples these materials on native rigged geometry.",
     "sourceSha256": {
       "upperLeft": "a2b814a93b83614da2a31077fb3df13b0b370a4fb038bc4718eac401db49fa3e",
       "upperRight": "39b6edb98b2667cf5a227948f6a238c6e1ac04ab927766ac9ded6748bb76b625",
