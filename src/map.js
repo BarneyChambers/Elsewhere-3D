@@ -113,7 +113,14 @@ export class Atlas{
     el.hidden=false
     el.innerHTML=`<div class="atlasbar">${button('close','Back','back')}<div id="where3d">Loading atlas…</div><div id="atlasActions" class="row"></div></div><iframe title="Elsewhere world atlas"></iframe>`
     const frame=this.frame=el.querySelector('iframe')
-    viewerSource??=await unpack('atlas')
+    try{viewerSource??=await unpack('atlas')}
+    catch{
+      if(this.frame!==frame)return
+      frame.remove();this.frame=null
+      update('where3d','<span role="alert">Atlas unavailable. Retry or choose Back.</span>')
+      update('atlasActions',button('retryAtlas','Retry atlas','map','primary'))
+      return
+    }
     if(this.frame!==frame)return
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.

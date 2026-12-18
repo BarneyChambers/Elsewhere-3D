@@ -1,5 +1,6 @@
 import {mapChanged,runId,backupNotice,gameFormat,exportRun} from './saves.js'
 import {checkpointName} from './save-status.js'
+import {failureCode} from './runtime.js'
 import {validateSurvivor} from './survivor-save.js'
 
 // A slow catalogue, file read or export may finish after the player has
@@ -46,11 +47,28 @@ function priorCheckpoint(app,g){
   return app.saved&&runId(app.saved)===runId(g)?' Last confirmed on this device · '+checkpointName(app.saved)+'.':''
 }
 
+// Invalidate the damaged run before panel changes, blur or pagehide can
+// request another write. A menu change cannot make it playable again.
+export function stopRun(app,error){
+  const g=app.game,room=!!app.online
+  const details=failureCode(app,error)
+  app.failedRun=g
+  if(g)g.ready=false
+  app.panelTicket=null
+  app.playing=app.packChanged=false
+  let checkpoint=''
+  if(!room&&g&&app.saved){
+    try{if(runId(app.saved)===runId(g))checkpoint=checkpointName(app.saved)}catch{}
+  }
+  return {...details,room,checkpoint}
+}
+
 // Write the synchronous checkpoint in this call, including on pagehide.
 // Neither a validation failure nor a storage rejection owns the old save.
 // An older completion can never replace the latest status or release a
 // different survivor's selection.
 export function saveLocal(app,g){
+  if(app.failedRun===g||app.panelId==='error')return Promise.resolve(false)
   let state,problem=''
   app.saveProblem=''
   try{state=validateSurvivor(structuredClone(g.snapshot()))}
@@ -62,7 +80,7 @@ export function saveLocal(app,g){
   const write=Promise.resolve(request).catch(()=>null)
   app.lastWrite=write
   return write.then(result=>{
-    if(app.lastWrite!==write||app.game!==g||g.dead)return false
+    if(app.lastWrite!==write||app.game!==g||app.failedRun===g||g.dead)return false
     const saved=result?.saved===true
     app.saveWarning=!saved
     if(saved)app.saved=state

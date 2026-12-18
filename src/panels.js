@@ -675,10 +675,18 @@ export function panel(app){
         hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
         '<p class="note">Timings include benchmark seed, browser, platform, GPU, scene, settings and frame measurements.</p>'+exportStatus+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
-    case 'error':title='Could not continue';tag='Elsewhere 3D'
-      body='<p>'+esc(app.data)+'</p><p>Open Saved games from the main menu to recover the last confirmed checkpoint.</p>'+
-        '<label>Build details for support<input type="text" style="width:100%" readonly value="'+esc(globalThis.GAME_FILES?.release?.label||'Development build')+'"></label>'+
-        actions(button('quit','Main menu','back'));break
+    case 'error':{
+      title='Could not continue';tag='Elsewhere 3D'
+      const {problem,code,checkpoint,room}=app.data
+      body='<p role="alert">'+esc(problem)+'</p>'+
+        (room?'<p>Return to Multiplayer to reconnect. Check with the host if you need another invitation.</p>':
+          '<p>This session has stopped saving. Open Saved games to recover a confirmed checkpoint.</p>')+
+        (checkpoint?'<p>Last confirmed before the error · <bdi translate="no" dir="ltr">'+esc(checkpoint)+'</bdi></p>':'')+
+        '<label>Diagnostic code<input type="text" id="failureCode" dir="ltr" translate="no" spellcheck="false" style="width:100%" readonly value="'+esc(code)+'"></label>'+
+        '<p class="note" role="status" id="codeStatus">Only the code is copied. No report is sent.</p>'+
+        actions(button('copyCode','Copy code','link'),button('quit','Main menu','back'),room?'':button('recoverSaves','Saved games','save','primary'))
+      break
+    }
     default:return
   }
   const panel=$('panel'),restore=preparePanel(panel,id)

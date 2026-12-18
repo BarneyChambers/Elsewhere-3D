@@ -101,7 +101,7 @@ import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
-import {panelRequest,backupBody,exportProblem,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {checkpointName} from './save-status.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -272,6 +272,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    const stopped=this.panelId==='error'
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     this.leaveRoom()
@@ -280,7 +281,11 @@ class App{
     this.fitting.clear()
     this.playing=false;this.release()
     this.atlas.hide();this.tileStream?.close();this.world?.close();this.world=null;this.view?.reset()
-    this.game=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
+    this.game=this.failedRun=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
+    if(stopped){
+      this.clock.wake(this)
+      Promise.resolve(this.lastWrite).then(()=>this.prepareSaves(),()=>this.prepareSaves())
+    }
     this.trace=this.benchmark=this.result=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
@@ -704,8 +709,9 @@ class App{
   }
   save(){
     const g=this.game
+    if(this.panelId==='error'||g&&this.failedRun===g)return
     if(this.online)return this.online.save()
-    if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
+    if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip)return
     return saveLocal(this,g)
   }
   saveStatus(text){
@@ -715,7 +721,9 @@ class App{
   async saveAndQuit(){
     if(this.game?.benchmark){this.home();return}
     this.show('saving')
-    if(await this.save()){
+    const current=panelRequest(this),saved=await this.save()
+    if(!current())return
+    if(saved){
       const list=this.online?.durable&&this.online.host
       const notice=!this.online&&this.saved?'Saved on this device · '+checkpointName(this.saved):''
       this.home()
@@ -835,7 +843,7 @@ class App{
   }
   resume(lock=true){
     hideBoatStage(this);this.boatBook=null
-    if(!this.game)return
+    if(!this.game||this.failedRun===this.game)return
     this.panelTicket=null
     this.map?.dispose()
     this.packReturn=null;this.pauseFocus=null
@@ -869,15 +877,14 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
-    if(this.loading&&this.progress.stop(e))return
-    if(this.online)this.online.finish()
-    if(this.loading){
-      this.endSurvey()
-      // A partial arrival must never replace the last playable checkpoint.
-      if(this.game)this.game.ready=false
-    }
-    console.error(e)
-    this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
+    if(this.panelId==='error'||this.loading&&this.progress.stop(e))return
+    const details=stopRun(this,e)
+    if(this.online)this.leaveRoom()
+    if(this.loading)this.endSurvey()
+    this.atlas.hide()
+    this.audio.active(false)
+    console.error('Elsewhere 3D stopped',details.code)
+    this.loading=false;$('loading').hidden=true;this.show('error',details)
   }
   startPlacement(type){
     const g=this.game
@@ -898,6 +905,16 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(this.panelId==='error'){
+      if(cmd==='copyCode')await copyText($('failureCode'),$('codeStatus'),'Diagnostic code copied.')
+      else if(cmd==='recoverSaves'&&!this.data.room){this.home();await this.showSaves()}
+      else if(cmd==='close'||cmd==='quit')this.home()
+      return
+    }
+    if(cmd==='retryAtlas'){
+      if(this.panelId==='atlas')this.show('atlas',this.data)
+      return
+    }
     if(cmd==='retrySound'){
       if(this.panelId==='settings')await this.audio.retry()
       return
@@ -1938,7 +1955,7 @@ class App{
     }
   }
   loop(t){
-    if(this.graphicsLost){
+    if(this.graphicsLost||this.panelId==='error'){
       this.clock.reset(t)
       requestAnimationFrame(t=>this.loop(t))
       return

@@ -79,6 +79,26 @@ export async function checkRuntime(env,canvas,records,result=inspectRuntime(env,
   return result
 }
 
+// Support codes describe the stage and a broad class of failure. They are
+// safe to copy without exposing exception text, links, paths or save data.
+export function failureCode(app,error,manifest=globalThis.GAME_FILES?.release){
+  const stage=app.loading?'LOAD':app.playing?'PLAY':app.panelId?'MENU':'START'
+  const message=typeof error?.message==='string'?error.message:''
+  let kind='OTHER',problem='The game stopped after an unexpected error.'
+  if(/webgl|graphics|shader|drawing buffer|renderer/i.test(message)){
+    kind='GFX';problem='The graphics system could not continue. Close other busy tabs and try a lower graphics setting.'
+  }else if(/generator|worker|terrain|map sector/i.test(message)){
+    kind='MAP';problem='The game could not load part of the map. Reopen the matching game file.'
+  }else if(error?.name==='QuotaExceededError'||/storage|indexeddb/i.test(message)){
+    kind='SAVE';problem='The browser could not access local storage. Check free space and browser permissions.'
+  }else if(app.online){
+    kind='ROOM';problem='The multiplayer session ended unexpectedly.'
+  }
+  const ref=manifest?.build
+  const build=typeof ref==='string'&&/^[a-f0-9]{40,64}(?:-modified)?$/.test(ref)?ref.slice(0,12):'dev'
+  return {code:'E3D-'+stage+'-'+kind+'-'+build,problem}
+}
+
 export const symptoms=['Startup','Graphics','Saved games','Controls','Audio','Performance','Travel','Other']
 export function diagnosticReport({manifest={},agent='',quality,runtime,category,seed,timings}){
   // Explicit allowlist. No spread of settings, exceptions, URLs or saves.
