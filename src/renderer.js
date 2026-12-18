@@ -1,3 +1,4 @@
+import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
@@ -221,7 +222,7 @@ const riverBearing=Uint16Array.from({length:256},(_,i)=>{
   const angle=i*Math.PI/128
   return Math.round(127.5+127.5*Math.cos(angle))*256+Math.round(127.5+127.5*Math.sin(angle))
 })
-export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings}){
+export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings,cutouts}){
   grid??=template()
   const indices=portalIndices(grid.indices,openings)
   const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin,indices)
@@ -267,7 +268,7 @@ export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,c
     radius2=Math.max(radius2,x*x+y*y+z*z)
   }
   const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
-  return sectorGeometry({data,indices:river?.indices||indices,sphere})
+  return sectorGeometry(openStreet({data,indices:river?.indices||indices,sphere},origin,cutouts))
 }
 function disposeRoom({mesh}){
   mesh.removeFromParent()
@@ -419,7 +420,7 @@ export class View {
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.emptyShadow),
       lightMatrix:U(new M4()),shadowDepth:U(this.emptyShadow),shadowStep:U(new V2(1/2048,1/2048)),
       rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
-      lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
+      lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),burial:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(null),actorColor:U(null),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),
@@ -1094,6 +1095,15 @@ export class View {
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
+    const deck=!g.flight&&g.space.metro?.(g.p,g.y)
+    const cover=deck?clamp((g.space.height(g.p)-g.y-.3)/3.8):0
+    u.burial.value=cover
+    if(cover){
+      u.directSun.value*=1-cover
+      u.rain.value*=1-cover
+      u.snow.value*=1-cover
+      u.powder.value*=1-cover
+    }
     this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
@@ -1377,7 +1387,7 @@ export class View {
         vehicle.p[1]-this.origin[1]+reach*vehicle.u[1],vehicle.headlights?(vehicle.highBeam?2:1):0)
       this.uniforms.beamDirection.value.set(vehicle.u[0],Math.tan(vehicle.pitch)-(vehicle.highBeam?.018:.057),vehicle.u[1]).normalize()
     }
-    this.particles.visible=!room||this.uniforms.rain.value-this.uniforms.snow.value>.033
+    this.particles.visible=(this.uniforms.burial?.value??0)<.36&&(!room||this.uniforms.rain.value-this.uniforms.snow.value>.033)
   }
   atmosphere(g){
     const u=this.uniforms
@@ -1394,7 +1404,7 @@ export class View {
   drawMirror(g){
     const {gl,cam,uniforms:u,origin}=this
     this.mirrorCalls=this.mirrorTriangles=0
-    const enabled=this.quality===2&&!g.room&&!g.flight
+    const enabled=this.quality===2&&!g.room&&!g.flight&&!u.burial?.value
     if(!enabled||(!g.photo&&!mirrorInView(this.tiles,cam,u.wet.value))){
       u.mirrorOn.value=0
       this.mirrorPass=enabled?'culled':'off'

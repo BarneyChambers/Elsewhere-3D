@@ -31,7 +31,7 @@ export function lensCoverage(dx,dz,height,scale,ax,az,reach){
 // A cone around the entire screen diagonal covers rolled driver cameras,
 // shoulder views and ultrawide windows. Include the height of the head and
 // a little room to pan while a streamed sector is being admitted.
-export function spawnExposed(g,p){
+export function spawnExposed(g,p,floor){
   const d2=dist2(p,g.p)
   if(d2>(lastVisible+6)**2)return false
   const aim=g.aim
@@ -50,7 +50,7 @@ export function spawnExposed(g,p){
   }
   const from=aim?.p||g.p
   const dx=p[0]-from[0],dz=p[1]-from[1]
-  const dy=g.space.height(p)+1-(aim?.y??g.y+1.5)
+  const dy=(floor??g.space.height(p))+1-(aim?.y??g.y+1.5)
   const [fx,fz]=facing(g.camYaw)
   const [x,y,z]=aim?.axis||[fx,0,fz]
   const tangent=Math.tan((aim?.fov||76)*Math.PI/360)*Math.hypot(1,aim?.aspect||2.5)

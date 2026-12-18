@@ -44,7 +44,7 @@ export function reportLayers(s,g,plan,rel,amp){
   const gun=guns[plan.event]
   if(!gun)return
   const [,level,latch,pitch,tail]=voices[gun.family]
-  const t=s.ctx.currentTime,inside=!!g?.room
+  const t=s.ctx.currentTime,inside=!!g?.room,metro=g?.space?.metro?.(g.p,g.y)
   if(gun.number>=188){
     if(gun.number===188&&s.due('jet',t,.37))s.layer('kindle',.341*amp,1.38,.027,'effects',5,rel,plan.room)
     if(gun.number===189)for(const delay of [.038,.077,.129])s.layer('switch',.192*amp,1.77,delay,'effects',4,rel,plan.room)
@@ -65,11 +65,13 @@ export function reportLayers(s,g,plan,rel,amp){
   // A running burst shares one diffuse return. A visible nearby surface
   // gives an earlier, brighter slap than the distant open countryside.
   if(gun.number!==60&&gun.number!==78&&s.due('gunEcho',t,.24)){
-    const delay=smallRoom?.029:inside?.067:nearWall?.041+d*.004:s.randomBetween(.142,.231)
-    const cutoff=smallRoom?4900:inside?3260:nearWall?2540:1340
+    const delay=metro?.076:smallRoom?.029:inside?.067:nearWall?.041+d*.004:s.randomBetween(.142,.231)
+    const cutoff=metro?3100:smallRoom?4900:inside?3260:nearWall?2540:1340
     const bounce={...rel,cutoff:Math.min(rel.cutoff,cutoff),pan:-side*s.randomBetween(.26,.63)}
     s.layer(plan.family,tail*amp*(inside?1.16:1),plan.rate*s.randomBetween(.79,.91),
       delay,'effects',2,bounce,plan.room*.57)
+    if(metro)s.layer(plan.family,tail*amp*.69,plan.rate*.73,.217,'effects',2,
+      {...bounce,pan:-bounce.pan,cutoff:1340},.74)
   }
   if(!fast||s.due('gunLatch',t,.106)){
     const delay=Math.min(.119,gun.period*.41)

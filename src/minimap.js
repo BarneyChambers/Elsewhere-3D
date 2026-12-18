@@ -1,5 +1,5 @@
 import {isBike} from './cycles/catalogue.js'
-import {SIZE,HALF,GRID,TAU,tile,street,width,water} from './geo.js'
+import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle} from './geo.js'
 
 // The chart is north up like the field map. One sector across on foot,
 // two behind the wheel. CSS can resize it without repainting the sectors.
@@ -16,9 +16,9 @@ function start(canvas){
 // Reuse a 3 × 3 ring even when a trip crosses thousands of sectors.
 // An identity stamp avoids retaining old sector data after it streams out.
 const slot=n=>(n%3+3)%3
-function paperTile(chart,canvas){
+function paperTile(chart,canvas,size=side){
   const el=canvas.ownerDocument.createElement('canvas')
-  el.width=el.height=side
+  el.width=el.height=size
   const card={el,c:el.getContext('2d',{alpha:false}),stamp:0}
   el.addEventListener('contextrestored',()=>{card.stamp=0;chart.ready=false})
   return card
@@ -179,7 +179,109 @@ function gather(chart,canvas,g,px,x,z){
   return changed
 }
 
-function key(c,wide,x,y){
+// A stair, platform and street can share a plan position. Match the actual
+// support polygon to the owner of the station, even across a sector seam.
+export function metroLocation(g){
+  if(g.flight||g.pilot||g.trainTrip)return null
+  const floor=g.space.metro?.(g.p,g.y)
+  if(!floor)return null
+  const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
+  for(const d of g.space.metroSectors)for(const s of d.metroStops||[]){
+    if(!id.startsWith(s.id+'/floor'))continue
+    const index=s.platforms.findIndex(p=>Math.abs(p.y+.3-y)<.65)
+    let label='Stairs'
+    if(index>=0){
+      const next=s.platforms[index+1]
+      label=s.platforms[index].line.ref+' · Platform '+(index+1)+(next?' · ↓ '+next.line.ref:'')
+    }else if(Math.abs(y-s.y-6.3)<.65)label='Ticket hall · ↓ '+s.platforms[0].line.ref
+    return {y,depth,title:s.name,label}
+  }
+  const tunnel=g.space.get(g.p)?.features.find(f=>f.id===id)?.underworld
+  return {y,depth,title:tunnel?'Metro tunnel':'Underground',label:tunnel?.ref||''}
+}
+
+// All distances on a station plan are in metres. The arrow points uphill
+// on the switchbacks and out of the station at an open platform end.
+function chevron(c,q,x,r,colour){
+  c.beginPath();c.moveTo(...q(x-r,-r));c.lineTo(...q(x,0));c.lineTo(...q(x-r,r))
+  c.lineWidth=r*.95;c.strokeStyle=ink;c.stroke()
+  c.lineWidth=r*.55;c.strokeStyle=colour;c.stroke()
+}
+const metroPx=5,planSide=480
+function printPlan(card,sectors,x,z,y){
+  const {c}=card,o=[x/metroPx,z/metroPx],lines=new Map(),stairs=[]
+  c.setTransform(1,0,0,1,0,0)
+  c.fillStyle='#0c1922';c.fillRect(0,0,planSide,planSide)
+  c.setTransform(metroPx,0,0,metroPx,planSide/2,planSide/2)
+  c.lineCap='round';c.lineJoin='round'
+  for(const d of sectors)for(const f of d.features)if(f.underworld)lines.set(f.id,f.underworld)
+  for(const d of sectors)for(const s of d.underground){
+    const {a,b,start,end=start}=s.structure
+    if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
+    const line=lines.get(s.id)
+    if(!line&&a&&Math.abs(start-end)>.24*dist(a,b)){
+      stairs.push(s)
+      continue
+    }
+    // The raised island, carriage floors and the lower track bed occupy
+    // complementary polygons. Honour cut-outs for trains and stairwells.
+    fill(c,s,o,line||s.holes?.length>1?'#365462':'#78989d')
+    if(line&&a){
+      c.beginPath();path(c,[a,b],o)
+      c.lineWidth=1.6;c.strokeStyle=ink;c.stroke()
+      c.lineWidth=.92;c.strokeStyle=line.colour;c.stroke()
+    }
+  }
+  for(const s of stairs){
+    const {a,b,start,end}=s.structure
+    fill(c,s,o,ochre)
+    const q=basis(sub(middle(a,b),o),unit(start>end?sub(a,b):sub(b,a)))
+    for(const x of [-1.3,.4,2.1])chevron(c,q,x,.75,paper)
+  }
+  c.beginPath()
+  for(const d of sectors)for(const wall of d.solids){
+    if(!wall.metro||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
+    path(c,[wall.a,wall.b],o)
+  }
+  c.lineWidth=.61;c.strokeStyle='#e4eddc';c.stroke()
+  for(const d of sectors)for(const s of d.metroStops||[])for(const deck of s.platforms){
+    if(Math.abs(deck.y+.3-y)>1.6)continue
+    const q=basis(sub(s.centre,o),deck.u)
+    for(const sign of [-1,1])if(deck.open[sign<0?0:1]){
+      c.beginPath();c.moveTo(...q(28*sign,0));c.lineTo(...q(32*sign,0))
+      c.strokeStyle=deck.line.colour;c.lineWidth=1.4;c.stroke()
+      chevron(c,basis(sub(s.centre,o),[sign*deck.u[0],sign*deck.u[1]]),28,2.3,paper)
+    }
+  }
+}
+
+// A single overscanned sheet keeps stair flights and centre-owned walls
+// intact at a seam. Pan the raster until the player uses up its 16 m margin.
+function gatherPlan(chart,canvas,g,metro,x,z){
+  const card=chart.plan??=paperTile(chart,canvas,planSide)
+  const y=Math.round(metro.y*2)/2,margin=(planSide-side)/2
+  let changed=!card.stamp||card.y!==y||Math.abs(card.x-x)>margin||Math.abs(card.z-z)>margin
+  if(!changed){
+    let count=0
+    for(const d of g.space.metroSectors){
+      if(!card.sectors.has(d)){changed=true;break}
+      count++
+    }
+    if(count!==card.count)changed=true
+  }
+  if(changed){
+    const sectors=[],extent=HALF+planSide/(2*metroPx)+36
+    for(const d of g.space.metroSectors)
+      if(Math.abs(d.origin[0]-x/metroPx)<extent&&Math.abs(d.origin[1]-z/metroPx)<extent)sectors.push(d)
+    printPlan(card,sectors,x,z,y)
+    card.sectors=new WeakSet(g.space.metroSectors)
+    card.count=g.space.metroSectors.size
+    card.x=x;card.z=z;card.y=y;card.stamp=++chart.stamp
+  }
+  return changed
+}
+
+function key(c,wide,x,y,metro){
   const n=x<65&&y<83?side-42:0,bar=x<166&&y>side-64?side-146:0
   c.fillStyle=ink
   c.fillRect(n,0,42,66)
@@ -189,11 +291,11 @@ function key(c,wide,x,y){
   c.fillStyle=paper
   c.font='700 26px Barlow,sans-serif'
   c.fillText('N',n+13,57)
-  const length=25*side/SIZE
+  const length=metro?10*metroPx:25*side/SIZE
   c.fillRect(bar+10,side-16,length,3)
   c.fillRect(bar+10,side-23,3,8);c.fillRect(bar+7+length,side-23,3,8)
   c.font='600 24px Barlow,sans-serif'
-  c.fillText(wide?'50 m':'25 m',bar+81,side-13)
+  c.fillText(metro?'10 m':wide?'50 m':'25 m',bar+81,side-13)
 }
 
 function beacon(c,x,y,tint,angle){

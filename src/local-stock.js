@@ -2,6 +2,7 @@ import {addRecording} from './recordings.js'
 import {standStock} from './yard-stock.js'
 import {hash,random} from './geo.js'
 import {deliveryStock} from './delivery.js'
+import {armory} from './armory.js'
 import {companies} from './companies.js'
 import {placeKind,homeStory} from './places.js'
 
@@ -125,6 +126,12 @@ export function addStock(f,base,seed){
   if(f.stock==='reels')stock('wire',r.int(2,4))
   if(f.stock==='lumber')stock('wood',r.int(2,4))
   if(f.stock==='skids')stock(r.pick(['parts','tape','cloth','scrap','gloves']))
+  if(f.stock==='civilDefence'){
+    const reserve=random(hash(f.id+'/reserve',seed))
+    stock(reserve.pick(Object.keys(armory)))
+    stock('ammo',reserve.int(16,28))
+    stock(reserve.pick(['vest','ruck','kit','serum']))
+  }
   // An independent roll leaves the original shelf and delivery draws intact.
   const motor=f.company===0||place==='auto',car=f.kind==='car'
   if(motor||car||place==='hardware'){

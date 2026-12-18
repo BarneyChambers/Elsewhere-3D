@@ -1,3 +1,4 @@
+import {metroFloor,castMetro} from './underworld-space.js'
 import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
@@ -102,6 +103,7 @@ export class Space{
     this.dynamic=[]
     this.decks=new Map()
     this.rockSectors=new Set()
+    this.metroSectors=new Set()
     this.dynamicDecks=[]
     this.coaches=new Map()
     this.floors=new WeakMap()
@@ -114,6 +116,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    if(d.underground?.length)this.metroSectors.add(d)
     if(d.formations?.length&&indexVault(d))this.rockSectors.add(d)
     this.slots.set(key(tile(d.origin[0]),tile(d.origin[1])),d)
     this.buildings.clear()
@@ -253,14 +256,18 @@ export class Space{
     for(const v of old.wrecks)this.decks.delete(v.id)
     this.wetlands.delete(old)
     this.rockSectors.delete(old)
+    this.metroSectors.delete(old)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
   }
+  metro(p,ref){
+    if(this.metroSectors.size)return metroFloor(this.get(p),p,ref)
+  }
   height(p,ref){
     const d=this.get(p)
     if(d&&ref!=null){
-      const lane=publicFloor(d.surfaces,p,ref,true)
+      const lane=metroFloor(d,p,ref)??publicFloor(d.surfaces,p,ref,true)
       if(lane)return lane.y
     }
     // The terrain triangles under a ledge are deliberately cut low.
@@ -275,6 +282,8 @@ export class Space{
     return this.rockSectors.has(d)?rockHeight(d,p,ref,floor):floor
   }
   ceiling(p,ref,r=0){
+    const floor=this.metro(p,ref)
+    if(floor)return floor.y+floor.clearance
     return this.rockSectors.size?rockCeiling(this.get(p),p,ref,r):Infinity
   }
   // An explicit map visit can name a road far below the player's last
@@ -297,7 +306,7 @@ export class Space{
   }
   publicFloor(p,ref){
     const d=this.get(p)
-    return publicFloor(d?.surfaces,p,ref)??(this.rockSectors.has(d)?passageFloor(d,p,ref):undefined)
+    return metroFloor(d,p,ref)??publicFloor(d?.surfaces,p,ref)??(this.rockSectors.has(d)?passageFloor(d,p,ref):undefined)
   }
   level(base,index){
     if(!base?.stairs||!index||index>=base.stairs.levels||index<0)return index===0?base:null
@@ -311,6 +320,7 @@ export class Space{
     return floors[index]
   }
   room(p,ref){
+    if(this.metro(p,ref))return null
     // Sample the surrounding sectors once per occupied grid cell. Keep the
     // original sector and floor order at shared walls and tile boundaries.
     const a=Math.floor(p[0]/cellSize),b=Math.floor(p[1]/cellSize),k=key(a,b)
@@ -360,7 +370,7 @@ export class Space{
   }
   water(p,ref){
     const d=this.get(p)
-    if(!d?.shore)return false
+    if(!d?.shore||metroFloor(d,p,ref))return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
     if((d.isles||d.pass)&&ref!=null){
       const floor=publicFloor(d.surfaces,p,ref)
@@ -560,6 +570,9 @@ export class Space{
         },bounds)
         if(!changed)break
       }
+      // Never fall out of an unloaded passage or snap through the ground
+      // if a wall correction pushes a foot into the rock at a joint.
+      if(this.metroSectors.size&&this.metro(old,y)&&!this.metro(q,y)&&this.height(q)>y+.8)return old
       // A wall along a sector seam can push the corrected position over
       // the edge even when the requested movement stayed on known ground.
       if(q!==proposed&&!this.get(q)){
@@ -578,6 +591,7 @@ export class Space{
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
+    if(this.metroSectors.size)slab=castMetro(this.metroSectors,p,y,q,z,r,slab)
     if(Math.abs(y-z)>1.36||r<.2){
       const room=this.room(p)||this.room(q)
       const s=room?.stairs
@@ -656,7 +670,7 @@ export class Space{
     for(let i=0;i<450;i++){
       const q=add(p,dir(i*2.39996),i===0?0:max*i/450)
       if(!this.get(q)||dry&&this.water(q,ref))continue
-      const room=this.room(q)
+      const room=this.room(q,ref)
       // A parked car may be inches from an exterior wall. Never eject
       // the driver through it by accepting an outdoor point first.
       if(parking?room!==parking||!inGarage(room,q):room)continue

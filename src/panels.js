@@ -1,3 +1,4 @@
+import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
 import {fieldLog} from './field-log.js'
@@ -438,6 +439,12 @@ export function panel(app){
       title=app.data.name||fixture.ref||fixture.service
       tag=[kind||fixture.service,ref,'Departures'].filter(Boolean).join('  /  ')
       if(app.data.loading){body='<p>Checking connections…</p>';break}
+      if(app.data.diagram){
+        const {diagram,id}=app.data
+        tag='UNDERGROUND   /   '+diagram.lines.length+' lines   /   '+diagram.stations.length+' stops'
+        body=metroMap(diagram,id)+actions(close,button('atlas','World atlas','globe'))
+        break
+      }
       const lift=fixture.levels&&!selected
       const liftPanel=lift?
         '<div class="split"><b>Lift '+esc(fixture.code)+'</b><span class="tiny muted">'+landingName(fixture.level)+'</span></div>'+

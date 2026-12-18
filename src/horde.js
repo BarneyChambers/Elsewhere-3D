@@ -8,6 +8,8 @@ import {processShots,sendShot} from './shot-network.js'
 import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
+import {metroVolume} from './underworld-space.js'
+import {UndergroundFlow} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
 import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
@@ -51,7 +53,7 @@ function stamp(a,n,border,ox,oz,s,space){
 // The shared field can cross a fence. The local controller still requires
 // physical clearance along the actual climbing route.
 function blocksRoute(s){
-  if(s.fence||s.h<.57)return false
+  if(s.metro||s.fence||s.h<.57)return false
   return s.door||s.entity||s.shape||!(s.h<=1.215&&s.r<=.26)
 }
 
@@ -353,31 +355,40 @@ export class Horde{
   }
   hear(p,r,seconds=1,decoy=false){
     if(this.noise&&this.noise.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
-    this.noise={p:p.slice(),radius:r,until:this.g.time+seconds,decoy}
+    const metro=!!this.g.space.metro?.(this.g.p,this.g.y)
+    this.noise={p:p.slice(),radius:r,until:this.g.time+seconds,decoy,metro}
   }
   seedArea(d){
     const g=this.g
     if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
     const spawned=d.spawned??=new Set()
+    const underground=!!g.space.metro?.(g.p,g.y)
     const addOne=(f,group)=>{
       if(g.enemies.length>=MAX_INFECTED||spawned.has(f.id))return
+      if(!!f.metro!==underground)return
       if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
       }
       const distance=dist2(f.p,g.p)
-      if(distance>populateAt**2||!g.space.get(f.p))return
+      if(distance>(f.metro?108:populateAt)**2||!g.space.get(f.p))return
       if(d.deferred?.get(f.id)>g.time)return
       if(Object.hasOwn(g.killed,f.id)||f.wreck&&g.wreckage[f.wreck]||
-        g.enemies.some(z=>z.id===f.id)||distance<(group?26:16)**2){
+        g.enemies.some(z=>z.id===f.id)||!f.metro&&distance<(group?26:16)**2){
         spawned.add(f.id)
         return
       }
       const clear=q=>{
+        if(f.metro){
+          const floor=g.space.metro(q,f.y)
+          if(!floor||Math.abs(floor.y-f.y)>.16||floor.clearance<1.8)return false
+          return !g.space.solid(q,floor.y,.315,1.8)&&
+            !g.enemies.some(z=>z.hp>0&&z.metro&&Math.abs(z.floorY-f.y)<1.5&&dist2(q,z.p)<.88)
+        }
         if(!g.space.get(q)||g.space.water(q))return false
         const room=g.space.room(q)
         if(f.room?room?.id!==f.room:room)return false
-        return !g.space.solid(q,room?.y??g.space.height(q),.34,1.8)&&!g.enemies.some(z=>z.hp>0&&dist2(q,z.p)<.88)
+        return !g.space.solid(q,room?.y??g.space.height(q),.34,1.8)&&!g.enemies.some(z=>z.hp>0&&!z.metro&&dist2(q,z.p)<.88)
       }
       let q=f.p
       if(!clear(q)){
@@ -391,7 +402,9 @@ export class Horde{
       }
       // Check the final offset too. Retry a watched spot after the player
       // looks away instead of deleting an entire gathering or popping it in.
-      if(spawnExposed(g,q)){
+      const visible=f.metro?(distance+(f.y-g.y)**2<4**2||
+        g.aim&&g.space.cast(g.p,g.y+1.4,q,f.y+1.25,.08)>.99&&spawnExposed(g,q,f.y)):spawnExposed(g,q)
+      if(visible){
         d.deferred??=new Map()
         d.deferred.set(f.id,g.time+1.15)
         return
@@ -402,6 +415,11 @@ export class Horde{
       z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
       z.outfit=dutyRole(z.outfit,z.attire)
       if(group)z.group=group.id
+      if(f.metro){
+        z.metro=f.metro
+        z.floorY=f.y
+        z.dormant=f.dormant
+      }
       if(f.room){
         z.resident={id:f.room,out:f.out}
         z.floorY=g.space.ground(q)
@@ -575,7 +593,7 @@ export class Horde{
         const v=b[k],p=v.p
         const dx=px-p[0],dy=py-p[1],d2=dx*dx+dy*dy
         if(d2>=1.04||d2<.000001||v===z||v.i!==i||v.j!==j||v.vault||v.descent)continue
-        if(floor!==undefined&&v.floorY!==undefined&&Math.abs(floor-v.floorY)>1.44)continue
+        if(!!z.metro!==!!v.metro||floor!==undefined&&v.floorY!==undefined&&Math.abs(floor-v.floorY)>1.44)continue
         if((support||v.support)&&support!==v.support)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
         x+=dx*w;y+=dy*w
@@ -586,7 +604,7 @@ export class Horde{
   sense(z,d,g,ground){
     const shared=this.shared&&schedules.get(z)?.sound
     const noise=shared&&shared.until>g.time?shared:this.noise
-    const noisy=noise&&g.time<noise.until&&dist2(z.p,noise.p)<noise.radius**2
+    const noisy=noise&&!!noise.metro===!!z.metro&&g.time<noise.until&&dist2(z.p,noise.p)<noise.radius**2
     let check=d<6||z.force&&d<32
     if(!check){
       const arc=dot(unit(sub(g.p,z.p)),facing(z.yaw))
@@ -596,7 +614,7 @@ export class Horde{
     const toward=check?g.space.cast(z.p,(ground??z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
-    z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
+    z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
     if(fresh&&z.see&&!z.force&&!(noisy&&noise.decoy))this.warn(z)
     if(z.see||noisy||d<g.volume){
       z.alert=z.see?11:Math.max(z.alert,5.8)
@@ -618,7 +636,7 @@ export class Horde{
       const nearby=bins[key(x,y)]
       if(!nearby)continue
       for(const other of nearby){
-        if(other===z||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
+        if(other===z||!!other.metro!==!!z.metro||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
         if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
         other.alert=4.2;other.memory=g.p.slice();other.decoy=false
       }
@@ -688,21 +706,25 @@ export class Horde{
     let depth=horizon
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
+    // A ray can pass well above the walking-height tolerance inside a
+    // station. Sample the full clearance before testing the ground above.
+    const groundAt=(p,y)=>world.metroSectors?.size?
+      metroVolume(world.get(p),p,y)?.y??world.height(p):world.height(p)
     depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026)
     fx.surface=depth<horizon?'wall':'air'
     // Refine the ground crossing so dust doesn't sit half a stride below
     // the surface. Only a confirmed crossing pays for the extra samples.
     for(let d=.48;d<depth+.48;d+=.48){
       let end=Math.min(depth,d)
-      if(world.height(at(end))<=aim.y+end*ay)continue
+      if(groundAt(at(end),aim.y+end*ay)<=aim.y+end*ay)continue
       let start=d-.48
       for(let k=0;k<6;k++){
         const m=(start+end)*.5
-        if(world.height(at(m))>aim.y+m*ay)end=m
+        if(groundAt(at(m),aim.y+m*ay)>aim.y+m*ay)end=m
         else start=m
       }
       depth=start
-      fx.surface=world.water(at(depth))?'water':'ground'
+      fx.surface=world.water(at(depth),aim.y+depth*ay)?'water':'ground'
       break
     }
     // Extend the candidate search for a magnified sight. Only an actual
@@ -715,7 +737,8 @@ export class Horde{
       if((1-world.project(from.p,from.y,to.p,to.y,.031))*span>.025)return false
       for(let m=.5;m<span-.12;m+=.5){
         const q=lerp(from.p,to.p,m/span)
-        if(!world.get(q)||world.height(q)>from.y+(to.y-from.y)*m/span+.02)return false
+        const y=from.y+(to.y-from.y)*m/span
+        if(!world.get(q)||groundAt(q,y)>y+.02)return false
       }
       return true
     }
@@ -791,6 +814,12 @@ export class Horde{
     this.tick++
     if(g.attack>0)this.impact()
     if(g.coopWorld?.following)return
+    const underground=!!g.space.metro?.(g.p,g.y)
+    if(underground!==this.underground){
+      this.underground=underground
+      if(!underground)this.metroFlow=null
+      this.cooldown=0
+    }
     this.attackWait=Math.max(0,this.attackWait-dt)
     this.cooldown-=dt
     if(this.cooldown<=0||g.driving&&this.lastCheck&&dist2(this.lastCheck,g.p)>10**2){
@@ -804,9 +833,11 @@ export class Horde{
       if(this.shared)Object.assign(this,this.observed)
       return
     }
-    let flowPending=!!this.shared
-    if(flowPending)this.flow.prepare(g)
-    else this.flow.update(g)
+    let flowPending=!!this.shared,stationPending=underground
+    if(!underground){
+      if(flowPending)this.flow.prepare(g)
+      else this.flow.update(g)
+    }
     this.contacts.begin(g,dt)
     if(!this.shared)this.organize()
     else if(vehicle){
@@ -824,6 +855,13 @@ export class Horde{
     for(const z of this.shared?this.owned:g.enemies){
       if(!this.shared&&g.otherSimulation?.has(z))continue
       if(!this.shared&&g.seatId)assignTarget(z,g.seatId)
+      // Keep an unseen floor's occupants intact. A streamed station is
+      // often directly under a busy junction with its own surface crowd.
+      if(z.hp>0&&!!z.metro!==underground&&!z.ragdoll){
+        if(g.mode==='horde')count++
+        z.see=false;z.attack=0;z.speed=0
+        continue
+      }
       const dt=this.shared?distantStep(g,z,tickDt):tickDt
       if(!dt)continue
       const tumbling=this.shared&&swept.get(z)===g.time||this.contacts.update(this,z,dt)
@@ -848,7 +886,10 @@ export class Horde{
           const delta=recoilDistance(r,g.time,dt)*.49
           if(delta>0){
             const next=g.space.move(z.p,z.push.map(x=>x*delta),z.floorY??g.space.height(z.p),.291,1.31)
-            if(!g.space.water(next))z.p=next
+            if(z.metro){
+              const floor=g.space.metro(next,z.floorY)
+              if(floor){z.p=next;z.floorY=floor.y}
+            }else if(!g.space.water(next))z.p=next
           }
           if(g.time>r.at+r.pause+r.length)z.reaction=null
         }
@@ -859,10 +900,10 @@ export class Horde{
       }
       count++
       if(tumbling)continue
-      const base=!z.support&&(building||z.floorY!==undefined)?visitBuilding(g,z,building):null
+      const base=!z.metro&&!z.support&&(building||z.floorY!==undefined)?visitBuilding(g,z,building):null
       const elevated=g.support||z.support||g.vault
       const ground=z.floorY??g.space.height(z.p)
-      const dz=base||building||elevated?g.y-ground:0
+      const dz=z.metro||base||building||elevated?g.y-ground:0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       const low=crawling(z),close=disarmed(z)||low
       const contactRange=close?1.056:1.247
@@ -876,8 +917,8 @@ export class Horde{
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g,ground)
         if(visitor)g.coopWorld.sense(z,ground,distance)
-        const looking=!low&&windowSense(g,z,distance)
-        const opening=seekWindow(g,z,distance)
+        const looking=!z.metro&&!low&&windowSense(g,z,distance)
+        const opening=!z.metro&&seekWindow(g,z,distance)
         if((looking||opening&&(z.alert>0||z.force||distance<5))&&!z.see&&!z.decoy){
           z.alert=Math.max(3.8,z.alert)
           z.memory=g.p.slice()
@@ -895,13 +936,13 @@ export class Horde{
       if(chase)alerted++
       // Quiet residents idle by the furniture they used in life. Outside
       // noise or a sighting wakes them, an open door alone does not.
-      if(z.resident&&!chase&&!z.stagger&&!z.attack){
+      if((z.resident||z.dormant)&&!chase&&!z.stagger&&!z.attack){
         z.speed=0
         continue
       }
       const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
       let u=unit(sub(aim,z.p)),speed=0
-      const entry=chase&&approachWindow(g,z)
+      const entry=chase&&!z.metro&&approachWindow(g,z)
       if(z.ingress)continue
       if(!chase){
         if(z.wander<=0){
@@ -917,9 +958,18 @@ export class Horde{
         // Keep the sight probe inside the .291 m movement capsule so that
         // brushing a door jamb never starts a cast inside the wall.
         if(indoor)u=unit(sub(indoor,z.p))
+        else if(z.metro&&!z.decoy&&(!z.see||z.stuck>.32||Math.abs(dz)>1)){
+          if(stationPending){
+            this.metroFlow??=new UndergroundFlow()
+            this.metroFlow.update(g)
+            stationPending=false
+          }
+          const toward=this.metroFlow?.toward(z.p,ground)
+          if(toward)u=toward
+        }
         else if(!base&&waypoint&&distance<18&&!z.decoy&&
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
-        else if(!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
+        else if(!z.metro&&!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
           // The shared field follows terrain, even underneath an upper floor.
           if(flowPending){this.flow.update(g);flowPending=false}
           const steer=this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined)
@@ -963,7 +1013,7 @@ export class Horde{
           g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
-      const brace=!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)
+      const brace=!z.metro&&!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
@@ -1019,12 +1069,16 @@ export class Horde{
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
         g.space.move(z.p,delta,ground,.291,1.6,g.speed>.21?g.driving:null)
-      if(!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
+      if(!z.metro&&!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
         if(actual<expected*.66&&this.climbs.try(g,z,u,aim))continue
       }
-      if(this.flow.hasWater&&g.space.water(p)){
+      if(z.metro){
+        const floor=g.space.metro(p,ground)
+        if(floor&&Math.abs(floor.y-ground)<.73)z.floorY=floor.y
+        else p=z.p
+      }else if(this.flow.hasWater&&g.space.water(p)){
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
       }
@@ -1035,7 +1089,7 @@ export class Horde{
       advanceStride(z,Math.min(metres,actual*dt),low)
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
-        if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
+        if(!z.metro&&z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
       }else z.stuck=Math.max(0,z.stuck-2*dt)
       z.p=p
       if(z.support)z.floorY=deckFloor(g.space,z)

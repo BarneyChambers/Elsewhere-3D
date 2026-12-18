@@ -189,7 +189,8 @@ export class Game extends Survival{
     this.traffic.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
-    for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)obj.y=this.space.ground(obj.p)
+    for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)
+      obj.y=this.space.metro(obj.p,obj.y)?.y??this.space.ground(obj.p)
     for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(tileAt(v.p)===d.key){
       const ground=this.space.height(v.p,v.y)
       if(v.id===this.driving&&Number.isFinite(v.springY)&&Math.abs(v.y-ground)<.6){
@@ -216,7 +217,7 @@ export class Game extends Survival{
     if(this.tossing.size)landProps(this)
     for(const drop of this.drops)if(tileAt(drop.p)===d.key&&!drop.story){
       if(drop.support)placeCargo(this,drop,drop.support)
-      else drop.y=this.space.ground(drop.p)+(drop.kind==='crate'?.4:.12)
+      else drop.y=(this.space.metro(drop.p,drop.y)?.y??this.space.ground(drop.p))+(drop.kind==='crate'?.4:.12)
     }
     if(this.ready&&!this.flight&&!this.serverReplica)this.horde.seedArea(d)
   }
@@ -882,6 +883,7 @@ export class Game extends Survival{
   }
   footfall(p,side=1,tread){
     if(this.support){this.sound('roof',p,this.crouch?(this.sprint?.68:.42):this.speed>4?1.03:.77,this.y);return}
+    if(this.space.metro(this.p,this.y)){this.sound('step',p,this.crouch?.43:.94,this.y);return}
     const road=this.room||tread?null:this.space.road(p)
     const pavement=tread==='step'||road&&road.d<6.2
     const type=this.room||tread==='floor'?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'

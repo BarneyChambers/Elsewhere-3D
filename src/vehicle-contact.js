@@ -152,7 +152,7 @@ export class VehicleContacts{
     const floor=z.floorY??g.space.height(z.p)
     if(z.ragdoll)return false
     const deck=z.support||z.vault?.support
-    const indoor=!deck&&!!g.space.room(z.p,floor)?.stairs
+    const indoor=!deck&&(!!z.metro||!!g.space.room(z.p,floor)?.stairs)
     const body=new Ragdoll(z,floor,this.palette?.capture(z),null,{wave,speed,side})
     body.indoor=indoor
     if(deck)body.carId=deck

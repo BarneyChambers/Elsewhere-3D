@@ -301,7 +301,7 @@ export class Footing{
     const vertex=new Vector3()
     const stair=g.room?.stairs&&inWell(g.room.stairs,g.p,.931)?g.room.stairs:null
     const doorstep=stair||g.room?.level?null:g.space.stepAt(g.p,.83)
-    const platform=!g.room&&g.space.get(g.p)?.surfaces?.length
+    const platform=!g.room&&(g.space.get(g.p)?.surfaces?.length||g.space.metro?.(g.p,g.y))
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}

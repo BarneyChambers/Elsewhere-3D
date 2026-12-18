@@ -1,3 +1,6 @@
+import {buildStation} from './underworld-station.js'
+import {buildTunnel} from './underworld-tunnel.js'
+import {populateUnderground} from './underworld-encounters.js'
 import {parkCycles} from './cycles/street.js'
 import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
@@ -56,7 +59,7 @@ import {vegetation} from './flora.js'
 import {courtyards} from './courtyards.js'
 import {furnishCourts} from './market.js'
 import {gardens} from './gardens.js'
-import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
+import {SIZE,HALF,GRID,unit,sub,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
 
 function representation(f) {
   const t=f.tags
@@ -107,9 +110,13 @@ export function mapRecords(fs,box,canyons=[]){
     const clip=f.kind==='line'&&f.tags.highway?pad(box,width(f.tags)/2+2.1):
       surveyed?pad(box,Math.max(...f.widths)/2):
       f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
-    if(f.localDrive||!hits(clip,f.box))continue
+    if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.underworld?.kind==='tunnel'){
+      const {line,lining,from,to}=f.underworld
+      entry.underworld={colour:line.colour,ref:line.ref,lining,from,to}
+    }
     if(f.isle){
       entry.isle=f.isle
       if(f.stratum)entry.stratum=f.stratum
@@ -321,6 +328,7 @@ class Sector {
     }
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
+    this.buildMetro(mode)
     furnishCourts(this)
     buildCityLevels(this)
     buildPort(this,crop)
@@ -338,7 +346,7 @@ class Sector {
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.canyon||f.yard||f.waterscape||f.formation)continue
+      if(f.canyon||f.yard||f.waterscape||f.formation||f.underworld)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
@@ -379,11 +387,47 @@ class Sector {
     }
     this.banks=surveyBanks(this)
     streetPopulation(this)
+    if(this.metroSites?.length)populateUnderground(this)
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
+  buildMetro(mode){
+    const fs=this.fs.filter(f=>f.underworld&&hits(f.box,pad(this.box,8)))
+    if(!fs.length)return
+    this.underground=[]
+    this.metroSites=[]
+    this.cutouts=[]
+    for(const f of fs){
+      const s=f.underworld,first=this.solids.length
+      if(s.version!==1)throw Error('Incompatible metro survey '+s.version)
+      if(s.kind==='station'){
+        buildStation(this,s)
+        if(this.owns(s.centre)){
+          ;(this.metroStops??=[]).push(s)
+          this.fixtures.push({id:s.id+'/board',type:'transit',service:'Metro',name:'Read network map · '+s.name,
+            metro:s.id,town:s.town,ref:s.lines[0].ref,p:add(s.centre,unit(sub(s.centre,s.entry)),11.39),y:s.y+7.76})
+        }
+      }
+      if(s.kind==='tunnel')buildTunnel(this,f)
+      // Preserve the existing rail tour in Explore. There are no working
+      // metro trains or fast travel points in the outbreak simulation.
+      if(s.kind==='entrance'&&this.owns(f.p[0])){
+        const p=f.p[0],tour=(this.explore||mode==null)&&f.id.includes('/metro/')
+        this.fixtures.push({id:f.id,p,y:this.h(p)+1.34,type:'transit',service:'Metro',town:s.station.town,
+          metro:tour?undefined:s.station.id,ref:f.tags.ref,
+          name:(tour?'Metro departures · ':'Read network map · ')+s.station.name})
+      }
+      for(let i=first;i<this.solids.length;i++){
+        const wall=this.solids[i]
+        if(s.kind==='tunnel'||wall.y+wall.h<s.ground-1)wall.metro=true
+      }
+    }
+  }
   finish(mask){
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
+    if(this.underground?.length)out.underground=this.underground
+    if(this.metroStops)out.metroStops=this.metroStops
+    if(this.cutouts?.length)out.cutouts=this.cutouts
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
     if(this.formations.length)out.formations=this.formations
@@ -435,6 +479,7 @@ class Sector {
     }
     // A second door is not a second address for outdoor encounters.
     if(this.shutters)out.doors.push(...this.shutters)
+    if(this.metroDoors)out.doors.push(...this.metroDoors)
     if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))
     return out
   }

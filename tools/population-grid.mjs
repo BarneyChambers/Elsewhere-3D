@@ -43,6 +43,7 @@ function distribute(games,animals){
   }
   for(const g of games){
     const view=[]
+    const underground=!animals&&!!g.space.metro?.(g.p,g.y)
     let count=0,pressure=0,alerted=0,nearest=Infinity
     field.near(g.p,radius,entry=>{
       const a=entry.a,d=dist2(g.p,a.p)
@@ -50,9 +51,16 @@ function distribute(games,animals){
       view.push(a)
       let rank=d
       if(!animals&&a.hp>0){
+        // A closer seat on the road overhead cannot take the pursuit from
+        // the player in the station. Keep both views for shaft sight lines.
+        if(!!a.metro!==underground){
+          if(g.mode==='horde')count++
+          return
+        }
         const elevated=g.room||g.support||g.vault||g.pilot
         const dy=a.floorY!=null?a.floorY-g.y:elevated?(entry.ground??=g.space.height(a.p))-g.y:0
         rank+=dy*dy
+        if(a.metro&&Math.abs(dy)>2.4)rank+=28**2
         count++
         if(rank<nearest)nearest=rank
         if(rank<25)pressure++

@@ -263,7 +263,7 @@ export class PeerView{
     s.rain=g.rain;s.dark=g.dark;s.degrees=g.degrees??16;s.space=g.space
     // Space.level registers collision and loot. Use the camera's read-only
     // floor cache instead, even if the peer is standing upstairs.
-    const room=car||chair?null:g.space.room(a.p)
+    const room=car||chair||g.space.metro?.(a.p,a.y)?null:g.space.room(a.p)
     s.room=room?.stairs?view.flightLevel(room,storey(room.stairs,a.y)):room
     const id=this.held(view.props&&d<distanceLimit[view.quality]?a.kit:null)
     s.pitch=a.pitch??s.pitch;s.focus=a.focus??s.focus

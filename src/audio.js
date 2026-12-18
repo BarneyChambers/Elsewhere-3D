@@ -112,7 +112,7 @@ export class Sound{
     const plan=planCue(event,g,rel,amp,this.random,follow)
     if(!plan||t<(this.cool.get(plan.key)??0))return false
     this.cool.set(plan.key,t+plan.spacing)
-    const room=g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving&&!isBike(g.vehicles?.[g.driving])?.146:.031
+    const room=g?.space?.metro?.(g.p,g.y)?.924:g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving&&!isBike(g.vehicles?.[g.driving])?.146:.031
     plan.room=room
     if(event==='bodyFall')plan.delay=.209
     const ok=this.mixer.play(plan,rel,follow)
@@ -236,7 +236,16 @@ export class Sound{
     m.finish()
   }
   environment(g,t,air){
-    const m=this.mixer,indoor=!!g.room,cab=!!g.driving&&!isBike(g.vehicles?.[g.driving])
+    const m=this.mixer
+    if(g.space?.metro?.(g.p,g.y)&&!g.flight){
+      this.field.active=false
+      this.field.gap=null
+      m.loop('west','wind',.045,.58,535,Math.sin(t*.38)*.35)
+      if(this.due('railDrip',t,2.4,9.6))this.play('drip',g,this.field.point(g,4),.96,g.y)
+      if(this.due('railTick',t,14,32))this.play('yard',g,this.field.point(g,9),.78,g.y)
+      return
+    }
+    const indoor=!!g.room,cab=!!g.driving&&!isBike(g.vehicles?.[g.driving])
     const elevation=g.flight?g.flight.y-air.elevation:0,low=elevation<73
     if(low&&this.due('local',t,.496)){
       this.shore=shore(g);this.fire=hearth(g)

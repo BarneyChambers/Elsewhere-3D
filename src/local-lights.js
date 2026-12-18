@@ -24,6 +24,11 @@ export function fixtureLights(lights,g,room){
 const count=6
 const same=(a,b)=>a&&b&&a.p[0]===b.p[0]&&a.p[1]===b.p[1]&&a.y===b.y&&a.kind===b.kind
 function power(l,day,time){
+  if(l.metro){
+    const age=time+Math.abs(l.p[0]+l.p[1])%13
+    const brownout=l.flicker&&(age%5.7<.18||age%5.7>.87&&age%5.7<.99)
+    return brownout?.105:1.09
+  }
   if(l.primary)return .12
   switch(l.kind){
     case 'fitting':return .319-.104*day

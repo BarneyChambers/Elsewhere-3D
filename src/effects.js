@@ -1,4 +1,5 @@
 import {crawling,trunk} from './injury.js'
+import {metroVolume} from './underworld-space.js'
 import {animalBody,animalDepth,animalTime} from './cattle.js'
 import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.js'
@@ -54,6 +55,8 @@ function breached(g,e){
 // heuristic sends a rising throw upstairs halfway to the ceiling. Select
 // the last slab *under* it, including the opening above a stair flight.
 function vertical(space,p,y){
+  const volume=space.metroSectors?.size&&metroVolume(space.get(p),p,y)
+  if(volume)return {ground:volume.y,ceiling:volume.y+volume.clearance}
   const room=space.room(p),s=room?.stairs
   if(!room)return {ground:space.ground(p),ceiling:Infinity}
   if(!s)return {ground:room.y,ceiling:room.y+2.827}
@@ -179,7 +182,7 @@ export class Effects{
       if(style.kind==='smoke')return false
       if(before>0&&Math.floor(before/.32)===Math.floor(e.age/.32))return false
       const burning=style.kind==='fire'
-      if(burning&&g.space.water(e.p))return true
+      if(burning&&g.space.water(e.p,e.y))return true
       const radius=style.radius
       for(const z of g.enemies){
         if(z.hp<=0||dist2(z.p,e.p)>radius*radius)continue
@@ -361,7 +364,7 @@ export class Effects{
     const power=style?.power??(fast?guns[launcher(e.source)].power:161)
     const size=style?style.radius/6.36:fast?clamp(Math.sqrt(power/guns.comet.power),.69,1.12):.8
     const radius=6.36*size
-    const {ground}=vertical(g.space,p,y),wet=g.space.water(p)&&y-ground<.43
+    const {ground}=vertical(g.space,p,y),wet=g.space.water(p,y)&&y-ground<.43
     if(this.blasts.length>=limit)this.blasts.shift()
     this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet,kind})
     g.sound(!power?'flashPop':'boom',p,fast?1:.93,y);g.horde.hear(p,power?92:38,1.97)

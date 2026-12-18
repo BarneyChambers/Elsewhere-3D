@@ -30,7 +30,7 @@ const globals=`
 ${bedPalette}
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, dialTime, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight, inPack;
+uniform float time, dialTime, day, rain, snow, wet, fog, lightOn, burial, drawLimit, powder, flight, inPack;
 uniform vec2 waterStage;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
@@ -2757,6 +2757,11 @@ void main(){
  col+=vec3(.162,.058,.018)*smoothstep(.44,.8,grazing)*day;
  #endif
  #endif
+ // Fade the surface sky and reflections down the entry flight. Keep signs,
+ // emergency pools, muzzle flashes and the player's torch independent.
+ if(burial>.0&&emissive<=.0){
+   col=mix(col,albedo*ao*vec3(.094,.124,.155)*(.46+.54*hemi),burial);
+ }
  if(beams.w>.5&&d<99.){
    vec3 ahead=vp-beams.xyz;
    float range=dot(ahead,beamDirection);
@@ -2854,7 +2859,8 @@ void main(){
  float depthFog=1.-worldVisibility(horizontal,d);
  vec3 air=airColor(ray);
  float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
- col=mix(col,air,max(depthFog,haze));
+ col=mix(col,air,max(depthFog,haze)*(1.-burial));
+ if(burial>.0)col=mix(col,vec3(.038,.055,.066),burial*smoothstep(9.,79.,d));
  col=aerialClouds(col,vp);
  #ifdef TERRAIN
  if(inWater>.5&&m==5&&d<18.){

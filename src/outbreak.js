@@ -56,7 +56,7 @@ export function gathering(d){
     score=weight;site=f
   }
   const rng=random(hash('group/'+d.key,d.seed))
-  const corner=!site&&d.doors.length>6&&d.spawns.find(s=>!s.room&&!s.wreck)
+  const corner=!site&&d.doors.length>6&&d.spawns.find(s=>!s.metro&&!s.room&&!s.wreck)
   if(corner)score=2
   let anchor=site?.p[0]||corner?.p
   if(score){
@@ -81,7 +81,7 @@ export function gathering(d){
   }
   let best=site?.kind==='area'?0:32**2,p=anchor
   for(const s of d.spawns){
-    if(s.room||s.wreck)continue
+    if(s.metro||s.room||s.wreck)continue
     const q=dist2(anchor,s.p)
     if(q<best){best=q;p=s.p}
   }

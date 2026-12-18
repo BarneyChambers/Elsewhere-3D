@@ -73,6 +73,13 @@ function longDistance(w,st,result){
 }
 
 export function departures(w,fixture){
+  if(fixture.metro){
+    const town=fixture.town===w.home.id?w.home:findSites(w,centerBox(fixture.p,55000),2).find(t=>t.id===fixture.town)
+    const diagram=town&&w.undergroundDiagram(town)
+    const stop=diagram?.stations.find(s=>s.id===fixture.metro)
+    if(!stop)return {trips:[],error:'Network map unavailable'}
+    return {diagram,id:stop.id,name:stop.name,kind:'Metro',trips:[]}
+  }
   const fs=w.query(centerBox(fixture.p,192),19)
   const entry=fs.find(f=>f.id===fixture.id)
   if(!entry)return {trips:[]}

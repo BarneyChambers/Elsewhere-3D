@@ -1,0 +1,125 @@
+import {add,at,clip,dist,dot,hash,lerp,mix,normal,pad,bounds,roll,scale,sub,unit} from './geo.js'
+import {T} from './mesh.js'
+
+// The track bed is the zero of every section. At a bend both adjoining
+// runs end on the same bisector, including the rails and cable racks.
+function joint(path,i,v){
+  if(!i||i===path.length-1)return v
+  const left=normal(unit(sub(path[i],path[i-1])))
+  const right=normal(unit(sub(path[i+1],path[i])))
+  const n=unit(add(left,right)),d=Math.max(.6,dot(n,v))
+  return [n[0]/d,n[1]/d]
+}
+function crossSection(lining,seed){
+  if(lining==='box')return [[-5,0],[-5,4.86],[5,4.86],[5,0]]
+  if(lining==='rock')return [[-5,0],[-5.3,2.3],[-4.6,4],[-2,5.2+roll(seed,4)],
+    [1,5.7],[3.6,5.1],[5.2,3.7],[5,0]]
+  const profile=[[-5,0]],brick=lining==='brick'
+  for(let i=0;i<=12;i++){
+    const a=i*Math.PI/12
+    profile.push([-5*Math.cos(a),(brick?2.8:1.94)+Math.sin(a)*(brick?2.3:3.43)])
+  }
+  profile.push([5,0])
+  return profile
+}
+const materials={brick:[0x985943,T.brick],rock:[0x76716b,T.stone],bored:[0x676968,T.precast],
+  concrete:[0x918e83,T.concrete],box:[0xa79b87,T.slab]}
+
+function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
+  const {base:m,near:n}=tile,len=dist(a,b)
+  const start=(x,h)=>at(add(a,va,x),y+h),end=(x,h)=>at(add(b,vb,x),z+h)
+  const [colour,material]=materials[t.lining]??materials.bored
+  const grime=.82+.14*roll(seed,index)+.06*Math.sin(index*.421)
+  const stripe=parseInt(t.line.colour.slice(1),16),bay=index%5
+  const bed=t.lining==='brick'||t.lining==='rock'?T.gravel:T.slab
+  m.quad(start(5,0),end(5,0),end(-5,0),start(-5,0),0x605850,bed,len/2,5,[0,1,0])
+  for(let k=1;k<profile.length;k++){
+    const from=profile[k-1],to=profile[k]
+    m.quad(start(...from),start(...to),end(...to),end(...from),scale(colour,grime),material,dist(from,to)/2,len/2)
+    if(t.lining!=='rock'||!bay)n.beam(start(...from),start(...to),t.lining==='box'?.18:.076,0x554d47,T.metal,5)
+  }
+  const point=(offset,f=.5)=>lerp(add(a,va,offset),add(b,vb,offset),f)
+  const altitude=f=>mix(y,z,f)
+  for(const s of [-1,1]){
+    const track=2.8*s
+    for(const rail of [track-.718,track+.718]){
+      m.beam(start(rail,.132),end(rail,.132),.063,0x928676,T.metal,5)
+      n.beam(start(rail,.083),end(rail,.083),.072,0x61493a,T.rust,4)
+    }
+    // Far views keep the running rails. Sleepers belong to the near batch.
+    const count=Math.ceil(len/.76)
+    for(let i=0;i<count;i++){
+      const f=(i+.5)/count
+      n.flat(point(track,f),u,altitude(f)+.048,.225,2.45,bed===T.gravel?0x493c32:0x8b8272,bed===T.gravel?T.wood:T.concrete)
+    }
+    m.quad(start(4.14*s,.085),end(4.14*s,.085),end(4.97*s,.085),start(4.97*s,.085),0x82796b,T.treadPlate,len,1,[0,1,0])
+    n.beam(start(4.08*s,.018),end(4.08*s,.018),.085,0x272627,T.drain,4)
+    for(const h of [.61,.77,1.83])n.beam(start(4.82*s,h),end(4.82*s,h),h>1?.094:.041,
+      h>1?0x8a604a:0x292e34,h>1?T.rust:T.metal,6)
+    n.box(point(4.86*s,.14),altitude(.14)+.49,.11,1.52,.18,0x64625f,T.metal,u)
+  }
+  const p=point(4.53),h=altitude(.5)
+  if(!(index%2)){
+    const off=roll(seed,index+351)<.19
+    m.box(p,h+2.31,1.61,.138,.22,0x423e3c,T.metal,u,true)
+    m.box(point(4.46),h+2.26,1.35,.099,.144,off?0x504d49:0xffde9f,off?T.grime:T.light,u,true)
+    if(!off)tile.lights.push({p:point(4.18),y:h+2.28,kind:'strip',metro:true,flicker:bay===2,ink:0xffc383})
+  }
+  if(index%9===3){
+    const label=t.line.ref+'   /   '+String(index).padStart(3,'0')
+    m.box(point(-4.71),h+1.06,2.42,.61,.08,stripe,T.enamel,u)
+    tile.label(point(-4.65),u,h+1.14,2.16,.39,label,stripe,1,{glow:true,ink:0xfff3b4})
+  }
+  if(index%17===1){
+    const signal=point(-3.98)
+    m.pole(signal,h,1.75,.054,0x4c5351,T.metal)
+    m.box(signal,h+1.51,.24,.94,.39,0x222726,T.metal,u)
+    for(const s of [-1,1])for(let k=0;k<3;k++){
+      n.beam(at(signal,h+1.68+k*.277),at(add(signal,u,s*.151),h+1.68+k*.277),
+        .114,k===2?0xe14524:0x343533,k===2?T.light:T.dark,8,.102,true)
+    }
+  }
+  // Drainage failures run across several bays. Loose material stays
+  // against one wall, leaving the middle service path open in both directions.
+  if(roll(seed,Math.floor(index/4)+392)<.16){
+    m.quad(start(3.86,.058),end(3.86,.058),end(-4,.058),start(-4,.058),0x466063,T.pool,len/3,3,[0,1,0])
+    for(let i=0;i<6;i++){
+      const f=roll(seed,index*11+i)
+      n.box(point(-4.15+f*.56,f),altitude(f)+.04,.42,.11+.4*f,.49,0x706258,T.stone,normal(u))
+    }
+  }
+  if(index%13===6){
+    const id=t.id+'/bay'+index
+    tile.metroSites.push({station:{id,history:'disused',capacity:12,name:t.line.name,platforms:[]},
+      spots:[{kind:'tunnel',p:point(-1.3),y:h}]})
+  }
+}
+
+export function buildTunnel(tile,f){
+  const path=f.p,t=f.underworld,seed=hash(t.id),profile=crossSection(t.lining,seed)
+  const box=pad(tile.box,7)
+  let serial=0
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],len=dist(a,b)
+    if(len<.001)continue
+    const count=Math.ceil(len/8),offset=serial
+    serial+=count
+    const visible=clip(a,b,box)
+    if(!visible)continue
+    const u=unit(sub(b,a)),v=normal(u),va=joint(path,i-1,v),vb=joint(path,i,v)
+    const y=t.heights[i-1],z=t.heights[i]
+    const front=add(a,u,-.015),back=add(b,u,.015)
+    const floor=[add(front,va,-5.05),add(back,vb,-5.05),add(back,vb,5.05),add(front,va,5.05)]
+    tile.underground.push({id:t.id,kind:'metro',p:floor,box:bounds(floor),
+      stacked:true,structure:{a,b,start:y,end:z},clearance:t.lining==='box'?4.84:5})
+    for(let j=Math.floor(visible[0]*count);j<Math.ceil(visible[1]*count);j++){
+      const lo=j/count,hi=(j+1)/count
+      const p=lerp(a,b,lo),q=lerp(a,b,hi),start=mix(y,z,lo),end=mix(y,z,hi)
+      const left=j?v:va,right=j===count-1?vb:v
+      // Small overlap in the collision index makes seams safe even if
+      // the neighbouring worker packet has not been received yet.
+      for(const s of [-5,5])tile.solid(add(p,left,s),add(q,right,s),Math.min(start,end)-.2,5.45)
+      if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u)
+    }
+  }
+}
