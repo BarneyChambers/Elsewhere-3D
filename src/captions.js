@@ -12,6 +12,8 @@ import {closestThreats,drivingMix,spatial} from './audio-space.js'
 const alert={
   warning:['Infected lunge',4,'infected'],hurt:['Hurt',4],parry:['Parried',4],
   groan:['Infected growl',3,'infected'],bash:['Pounding',3,'wall'],
+  investigate:['Infected investigating',3,'infected'],spotted:['Infected spot a survivor',3,'infected'],
+  packCall:['Infected alert the pack',3,'infected'],
   windowKnock:['Window rattles',3,'wall'],boardKnock:['Boards shake',3,'wall'],
   doorBreak:['Door breaks',4,'wall'],shatter:['Glass breaks',4,'wall'],
   boom:['Explosion',4],flashPop:['Flash burst',4],crash:['Crash',4],

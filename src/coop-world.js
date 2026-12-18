@@ -5,6 +5,7 @@ import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED} from './horde.js'
 import {observeCondition,withInjury} from './population.js'
+import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
@@ -155,6 +156,8 @@ export class CoopWorld{
       if(full||next[name]!==this.previous[name]||name==='stock'&&packet.receipts)packet[name]=data
     }
     const crowd=nearby&&g.mode==='survival'?actors(g,peer.p):null
+    const call=crowd&&currentCall(g,peer.p,this.lastCall)
+    if(call)packet.call=call.row.slice()
     channel('actors',crowd)
     channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
@@ -162,6 +165,7 @@ export class CoopWorld{
     if(this.bitten)packet.bite=this.bitten
     if(Object.keys(packet).length===2||this.send(packet)===false)return
     this.sent++
+    if(call)this.lastCall=call
     this.previous=next
     this.shared=new Set(crowd?.map(row=>row[0]))
     this.requests=[]
@@ -200,6 +204,7 @@ export class CoopWorld{
       if(list(packet.stock,16))refresh=this.applyStock(packet.stock)||refresh
       if(g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor))this.follow(packet.actors)
       if(packet.actors===null)this.release()
+      if(packet.call&&this.following)hearCall(g,packet.call)
       if(key(packet.bite)&&this.following&&!g.dead&&!g.driving){
         const z=this.targets.get(packet.bite)?.actor
         if(z?.hp>0&&dist2(z.p,g.p)<2.4**2&&g.time>=this.lastBite){g.bite(z);this.lastBite=g.time+.4}
@@ -385,6 +390,7 @@ export class CoopWorld{
     const p=this.peer,g=this.g
     if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,p.crouch?7:17)**2&&Math.abs(ground-p.y)<1.08&&
       g.space.cast(z.p,ground+1,p.p,p.y+1,.065)>.99){
+      if(!this.pursued.has(z))signalPursuit(g.horde,z,'spotted',ground)
       this.pursued.add(z)
       z.sight=Math.min(z.sight,.16)
       z.alert=5

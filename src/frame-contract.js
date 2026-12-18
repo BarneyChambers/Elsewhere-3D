@@ -2,6 +2,7 @@ import {validSeat} from './shared-state.js'
 import {validBar} from './action-bar.js'
 import {airframes,liveries} from './airframes.js'
 import {cars} from './car-models.js'
+import {validCall} from './pursuit-cues.js'
 
 // These two channels directly update a Game. Keep the sender and receiver
 // on the same field lists so optional future metadata cannot change seats,
@@ -118,6 +119,7 @@ export function validateFrame(f,g){
   const health=f.actor.health
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
+  if(f.call!==undefined)check(validCall(f.call))
   if(f.transport!==undefined)vehicleTransition(f.transport,f.dead)
   if(f.flight!=null){
     const t=f.transport??g

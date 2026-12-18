@@ -5,6 +5,7 @@ import {FleetReplica} from './boats/replica.js'
 import {driveState} from './vehicle-replay.js'
 import {makeAnimal,species} from './habitats.js'
 import {encodeHorde,readHorde,decodeHorde} from './horde-wire.js'
+import {currentCall,hearCall} from './pursuit-cues.js'
 import {actorFields,packFields,optionalPack,validateFrame,applyFields} from './frame-contract.js'
 import {openSource,pendingPanel} from './server-actions.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
@@ -243,6 +244,8 @@ function buildFrame(g,context,batch,channels){
   channel('drops',drops,21000)
   if(channel('stock',stock(g,source,drops),22000)===false)channel('stock',stock(g,source),22000)
   encodeHorde(g,frame,context)
+  const call=currentCall(g,g.p,context.call)
+  if(call){frame.call=call.row.slice();context.call=call}
   channel('weather',[g.weatherFlow,g.climateControl??null])
   if(full||seq%2===0){
     channel('wildlife',wildlife(g),26000)
@@ -440,6 +443,7 @@ export function applyFrame(g,f,context={}){
   // Replay only after the matching doors, cargo, vehicles and barriers
   // have replaced the previous collision scene.
   if(g.driving||g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
+  if(f.call)hearCall(g,f.call)
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)
   else if(refresh)context.refresh?.()

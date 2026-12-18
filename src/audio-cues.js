@@ -17,6 +17,8 @@ const effects={
   heavy:['heavy',.78,8,.061,.947,.051],shove:['shove',.644,8,.067,1,.061],
   guard:['guard',.527,8,.083,.979,.073],parry:['guard',.679,9,.105,1.114,.051],
   groan:['groan',.412,3,.186,.924,.119],warning:['warning',.542,9,.211,.936,.091],
+  investigate:['groan',.384,3,.44,.753,.037],spotted:['groan',.506,5,.4,1.19,.034],
+  packCall:['warning',.523,5,.48,.718,.03],
   hit:['hit',.498,6,.064,.947,.069],hurt:['hurt',.541,10,.116,1,.029],
   bodyFall:['fall',.429,4,.102,1,.074],bash:['boards',.526,6,.127,.878,.056],
   windowKnock:['knock',.451,6,.079,1,.065],shatter:['glass',.598,8,.123,1,.047],

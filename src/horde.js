@@ -1,5 +1,6 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
 import {Soundscape,listen,remember,searchNearby} from './infected-perception.js'
+import {signalPursuit} from './pursuit-cues.js'
 import {steerPursuit} from './infected-steering.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
@@ -358,6 +359,7 @@ export function prepareHorde(games,entries){
   const room=games[0].horde.shared||{bins:new Array(binsPerAxis**2).fill(null),
     pool:[],used:[],actors:[],climbs:new Climbers(),windowQueue:new Set(),sounds:[]}
   room.actors.length=room.sounds.length=0
+  room.listeners=games
   for(const g of games){
     const h=g.horde
     h.shared=room
@@ -732,15 +734,17 @@ export class Horde{
       check=arc>-.23&&d<visibleRange
     }
     const toward=check?g.space.cast(z.p,ground+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
-    const fresh=!z.see&&z.alert<=0
+    const fresh=!z.see&&z.alert<=0,acquired=!z.see||z.decoy
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
     const cue=listen(g,z,ground,this.shared?.sounds||this.sounds.events,!this.shared&&this.sounds.step)
     if(!z.see)z.seenVelocity=undefined
     if(cue?.decoy&&d>3.6){
+      if(!z.decoy&&d<=24)signalPursuit(this,z,'investigate',ground)
       remember(z,cue.p,cue.y,5.8,true)
     }else if(z.see){
-      if(fresh&&!z.force)this.warn(z)
+      const answered=fresh&&!z.force&&this.warn(z)
+      if(acquired&&d<=24)signalPursuit(this,z,answered?'packCall':'spotted',ground)
       z.seenVelocity=g.velocity.slice()
       z.alert=11
       remember(z,g.p,g.y,11)
@@ -748,6 +752,7 @@ export class Horde{
         this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
       }
     }else if(cue){
+      if(fresh&&!z.force&&d<=24)signalPursuit(this,z,'investigate',ground)
       remember(z,cue.p,cue.y,cue.motion?4.2:Math.min(13,5+cue.radius*.09))
     }else{
       z.decoy=false
@@ -783,6 +788,7 @@ export class Horde{
     const g=this.g
     const reach=z.group?11:7.7,steps=Math.ceil(reach/CELL)
     const bins=this.shared?.bins||this.bins
+    let answered=false
     for(let x=z.i-steps;x<=z.i+steps;x++)for(let y=z.j-steps;y<=z.j+steps;y++){
       const nearby=bins[key(x,y)]
       if(!nearby)continue
@@ -790,8 +796,10 @@ export class Horde{
         if(other===z||!!other.metro!==!!z.metro||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
         if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
         remember(other,g.p,g.y,4.2)
+        answered=true
       }
     }
+    return answered
   }
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
@@ -1181,8 +1189,8 @@ export class Horde{
       }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<(close?1.18:1.46)&&Math.abs(dz)<heightLimit&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){
         z.onFriend=!!(other&&distance>dist(z.p,friend.p))
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
-        if(!z.onFriend&&z.see&&g.time>=(this.nextWarning||0)){
-          g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
+        if((z.onFriend?friend===visitor:z.see)&&g.time>=(this.nextWarning||0)){
+          signalPursuit(this,z,'warning',ground);this.nextWarning=g.time+.381
         }
       }
       const brace=!z.metro&&!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)

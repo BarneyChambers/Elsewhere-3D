@@ -1,5 +1,13 @@
 # Reproducing a blocked pursuit
 
+## Listening for a change in pursuit
+
+Nearby infected murmur when they begin investigating a sound or turn towards a lure. Break sight and move quietly away from that point. A sharper call means a survivor was seen, including after a search. A lower pack call means another infected took up the alert. A single report gives neighbours the reported location. Each needs its own sighting to spread it further. A threatened lunge takes priority over these sounds.
+
+Warning captions describe the change and use the direction the call came from. The calls use the normal wall and distance attenuation. Direct co-op snapshots and dedicated updates can carry one recent call from the simulation seat. It expires in 350 ms and is never part of a checkpoint.
+
+## Gate fixture
+
 Run these commands at the game root with the paired Atlas checkout. The tools run a local simulation and need no browser. Use a new filename for each recording. Existing files are protected.
 
 ```sh
