@@ -36,7 +36,7 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction} from './action-bar.js'
+import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
@@ -700,7 +700,7 @@ class App{
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
-    this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
+    this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.editMark=undefined;this.recipeSearch=''
     $('hud').hidden=true
     if(id==='photo'){
@@ -1474,6 +1474,8 @@ class App{
         }
       }
       const slot=actionKeys.indexOf(key)
+      const risk=slot<0?null:riskyShortcut(g,slot,e.shiftKey)
+      if(risk){this.show('pack',{inspectItem:risk});return}
       const campItem=slot<0?null:g.actionBar?.[slot]
       if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey))

@@ -1,3 +1,4 @@
+import {campIntegrity,healing} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
@@ -25,7 +26,7 @@ import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad
 import {items,skills,recipeFor,level,weight,change,contents} from './items.js'
 import {craftPlan} from './craft-plan.js'
 
-const illnessRecovery=.12,infectionGrowth=.031
+import {illnessRecovery,infectionGrowth,sickLimit,feverLimit,healingLimit,recoveryFood,recoveryWater} from './condition-guide.js'
 const untilEmpty=(amount,rate)=>amount<=0?0:rate>0?amount/rate:Infinity
 
 // Needs change at fixed rates within one weather slice. Only charge damage
@@ -35,10 +36,10 @@ function advanceHealth(g,minutes,food,water,warmth){
   if(g.mode==='explore'||g.benchmark)return minutes
   const hunger=untilEmpty(g.food,food),thirst=untilEmpty(g.water,water)
   const cold=warmth>0?Infinity:untilEmpty(g.warmth,-warmth)
-  const recovery=(g.illness-45)/illnessRecovery
-  const fever=g.infection?(99.9-g.infection)/infectionGrowth:Infinity
-  const healing=Math.min(untilEmpty(g.food-49,food),untilEmpty(g.water-42,water),
-    g.infection?(55-g.infection)/infectionGrowth:Infinity)
+  const recovery=(g.illness-sickLimit)/illnessRecovery
+  const fever=g.infection?(feverLimit-g.infection)/infectionGrowth:Infinity
+  const healing=Math.min(untilEmpty(g.food-recoveryFood,food),untilEmpty(g.water-recoveryWater,water),
+    g.infection?(healingLimit-g.infection)/infectionGrowth:Infinity)
   // The common case needs no list of damage transitions per frame.
   if(!g.bleed&&recovery<=0&&Math.min(hunger,thirst,cold,fever)>=minutes){
     if(healing>0)g.health=Math.min(100,g.health+.023*Math.min(minutes,healing))
@@ -181,7 +182,7 @@ export class Survival {
       this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
     }else if(it.group==='Care'){
       if(it.bleed&&!dress(this,id,source?.area))return false
-      this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
+      this.health=clamp(this.health+(it.heal||0)*healing(this.skill('care')),0,100)
       this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))
       this.bleed=Math.max(0,this.bleed-(it.bleed||0));this.illness=Math.max(0,this.illness-(it.illness||0))
       this.train('care',2);this.sound('bandage')
@@ -445,7 +446,7 @@ export class Survival {
       return false
     }
     const {p,u,y,w,d,h,door,story}=plan
-    const obj={id:'camp/'+ ++this.serial,type:id,p,u,y,name:items[id].name,created:this.clock,hp:145+5*this.skill('craft')}
+    const obj={id:'camp/'+ ++this.serial,type:id,p,u,y,name:items[id].name,created:this.clock,hp:campIntegrity(this.skill('craft'))}
     if(door){
       obj.door=door
       this.space.blocked.add(door)
@@ -510,7 +511,7 @@ export class Survival {
     if(this.mode==='explore'||this.benchmark)return ''
     // A small reserve leaves time to find supplies after waking. A full
     // slice at rest cannot cross from this reserve into damaging exposure.
-    if(this.illness>45)return 'Severe illness · Find electrolyte salts'
+    if(this.illness>sickLimit)return 'Severe illness · Find electrolyte salts'
     if(this.infection>=99)return 'Severe infection · Use salve or an inhibitor'
     if(this.water<=12)return 'Thirsty · Drink water'
     if(this.food<=12)return 'Hungry · Eat something'

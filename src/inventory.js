@@ -1,3 +1,4 @@
+import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
 import {sip} from './food-props.js'
 import {packAction} from './server-actions.js'
@@ -98,6 +99,7 @@ function detail(g,id,valueOf){
   const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
   const care=garmentNote(g,id)
+  const warning=consumptionWarning(g,i)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
@@ -106,7 +108,8 @@ function detail(g,id,valueOf){
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · J → Condition':''}</p>${benefitLine(i)}
-    <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
+    ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
+    <div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable(g.loan===id?'Return':'Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
@@ -262,7 +265,7 @@ export function inventory(app){
     const slot=e.target.closest('[data-key]')
     if(slot){editAction(app,Number(slot.dataset.key),null);return}
     const id=e.target.closest('[data-held]')?.dataset.held
-    if(id)perform('use:'+id)
+    if(id)perform((items[id]?.risk?'pick:':'use:')+id)
   }
   // Explicit pointer capture also works in the embedded browser, where
   // dragging an HTML element can be intercepted by the application shell.

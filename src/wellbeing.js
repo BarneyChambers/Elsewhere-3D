@@ -1,3 +1,4 @@
+import {mealBonus} from './skills.js'
 import {skills,recipes} from './items.js'
 import {clamp,dist2} from './geo.js'
 
@@ -29,7 +30,7 @@ for(const r of recipes)if(r.skill==='cook'){
 }
 export function nourish(g,id){
   for(const group of groups[id]||[])g.wellbeing[group]=g.clock+720
-  if(prepared.has(id))g.mood=Math.min(100,g.mood+g.skill('cook'))
+  if(prepared.has(id))g.mood=Math.min(100,g.mood+mealBonus(g.skill('cook')))
 }
 export const freshCondition=()=>({
   background:'',trait:'',focus:'',until:0,stress:0,strain:0,

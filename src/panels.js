@@ -1,3 +1,4 @@
+import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
@@ -14,7 +15,7 @@ import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
 import {lobby,roomPause} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
-import {conditionPanel,practicePanel} from './wellbeing-panel.js'
+import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
 import {jobPanel} from './unfinished.js'
 import {fieldRows} from '../Elsewhere/app/field-survey.js'
 import {fishingStock} from './fieldwork.js'
@@ -37,7 +38,7 @@ import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc} from './icons.js'
 import {$,square} from './hud.js'
-import {items,skills,weight,level} from './items.js'
+import {items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
@@ -112,10 +113,7 @@ function journal(app,g){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
     html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
     html+=conditionPanel(g)+closetPanel(g)+garmentPanel(g)
-  }else if(group==='Skills')html='<div class="statGrid">'+Object.keys(skills).map(k=>{
-    const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
-    return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
-  }).join('')+'</div>'+practicePanel(g,app.selected)
+  }else if(group==='Skills')html=skillPanel(g)+practicePanel(g,app.selected)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
@@ -457,7 +455,7 @@ export function panel(app){
           '<p class="note">Bring a battery in your backpack for 12 hours of cooling.</p>':''):''
       const action=(id,label,ico,amount)=>{
         if(id==='wrench')return g.bag.wrench&&amount<65?
-          '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14+g.skill('drive'),Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
+          '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(wrenchGain(g.skill('drive')),Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
         const enough=g.bag[id]||a[id]
         const info=id==='cell'?'Requires a battery':id==='service'?'Requires a repair kit':'Requires a fuel can'
         return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='cell'?'Battery full':id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`

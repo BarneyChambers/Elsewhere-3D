@@ -1,3 +1,4 @@
+import {strikeBonus} from './skills.js'
 import {strikeWindow} from './window-repair.js'
 import {crawling} from './injury.js'
 import {blades,weaponMove} from './melee-kit.js'
@@ -193,7 +194,7 @@ export class Melee{
     const z=targets[0].z
     a.point=mark(g,z);a.pause=move.hold;a.age=move.hit;a.foe=z
     g.attack=1-a.age/move.end
-    const damage=(move.damage+g.skill('fight')*(shove?.4:1.87))*(g.equip.hands?1.17:1)
+    const damage=(move.damage+strikeBonus(g.skill('fight'),shove))*(g.equip.hands?1.17:1)
     const hits=Math.min(targets.length,move.limit??(shove?4:blade?kind==='turn'?4:3:sweep?2:1))
     for(let i=0;i<hits;i++){
       const target=targets[i].z

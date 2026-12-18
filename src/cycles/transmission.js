@@ -1,3 +1,4 @@
+import {endurance} from '../skills.js'
 import {clamp,decay} from '../geo.js'
 import {coachPlan} from '../coach/plan.js'
 import {staminaRecovery} from '../wellbeing.js'
@@ -74,7 +75,7 @@ export function pedalForce(g,v,p,gas,sprint,kg,grade,dt){
   if(g.stamina<2)g.exhausted=true
   if(g.stamina>21)g.exhausted=false
   const recover=(gas?g.exhausted?2.1:1.4:9.4)*(g.wellbeing?staminaRecovery(g):1)
-  g.stamina=clamp(g.stamina+dt*(cost?-(cost/(1+.035*g.skill('fitness'))):recover),0,g.staminaLimit)
+  g.stamina=clamp(g.stamina+dt*(cost?-(cost/endurance(g.skill('fitness'))):recover),0,g.staminaLimit)
   return effort*drive/kg
 }
 

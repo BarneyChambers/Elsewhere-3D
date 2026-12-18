@@ -1,3 +1,4 @@
+import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {gameFormat} from './saves.js'
@@ -761,7 +762,7 @@ export class Game extends Survival{
     else{this.message(charge?'Requires a battery':patch?'One scrap required':repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
     if(tyre>=0)restoreTyre(car,tyre)
     car.modified=true
-    car[key]=charge?100:patch?Math.min(65,car.hp+14+this.skill('drive')):Math.min(100,car[key]+(repair?45:44))
+    car[key]=charge?100:patch?Math.min(65,car.hp+wrenchGain(this.skill('drive'))):Math.min(100,car[key]+(repair?45:44))
     if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-(patch?.115:.416)))
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
@@ -950,7 +951,7 @@ export class Game extends Survival{
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
     this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(issued[this.equip.feet]?.audibility??1)
-    if(this.crouch&&this.speed>=.36)this.volume*=1-this.skill('stealth')*.025
+    if(this.crouch&&this.speed>=.36)this.volume*=crouchNoise(this.skill('stealth'))
     const ground=this.support?deckFloor(this.space,this):this.footing(dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('jump')

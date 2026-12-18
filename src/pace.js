@@ -1,3 +1,4 @@
+import {endurance} from './skills.js'
 import {clamp,hash,decay} from './geo.js'
 import {garmentFit} from './garment-care.js'
 import {issued} from './wardrobe/ratings.js'
@@ -29,6 +30,6 @@ export function mobility(g){
 }
 export function exert(g,dt){
   const cost=.839-(issued[g.equip.feet]?.staminaSaving??0)*garmentFit(g,g.equip.feet)
-  g.stamina=Math.max(0,g.stamina-dt*cost/(1+.035*g.skill('fitness')))
+  g.stamina=Math.max(0,g.stamina-dt*cost/endurance(g.skill('fitness')))
   g.train('fitness',dt*.49)
 }

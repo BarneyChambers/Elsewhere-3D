@@ -1,3 +1,4 @@
+import {extraDraw} from './skills.js'
 import {guns,gunIds,starterIds} from './field-kit.js'
 import {armory} from './armory.js'
 import {blades} from './melee-kit.js'
@@ -205,7 +206,7 @@ const pools={
 export function contents(id,kind,seed,skill=0){
   if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
   const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
-  const n=kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<skill*.048?1:0)
+  const n=kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<extraDraw(skill)?1:0)
   for(let i=0;i<n;i++){
     const k=r.pick(pool)
     if(k!=='coins')change(bag,k,1)
