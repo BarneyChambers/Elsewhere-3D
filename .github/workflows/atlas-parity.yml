@@ -82,6 +82,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm atlas:check
       - run: pnpm codemap:check
+      - run: pnpm lint
+        if: runner.os == 'Linux'
       - run: pnpm build
       - run: pnpm verify:release
       - run: pnpm review:assets
@@ -138,11 +140,13 @@ jobs:
 
   survey:
     if: github.event_name != 'schedule'
+    needs: suites
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -154,23 +158,27 @@ jobs:
       - name: Install the locked toolchain
         run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm atlas:check
-      - run: pnpm codemap:check
-      - run: pnpm lint
-      - name: Compare atlas coverage and replay sector seams in both orders
-        run: pnpm atlas:survey
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: survey-part-*
+          path: dist
+          merge-multiple: true
+      - name: Require all survey parts and verify coverage against the exact pin
+        run: pnpm atlas:survey --merge=${{ needs.suites.outputs.parts }}
       - name: Check both checkouts are still clean
         run: |
           test -z "$(git status --porcelain)"
           test -z "$(git -C Elsewhere status --porcelain)"
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: atlas-survey
           path: dist/atlas-survey.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
 
   suites:
+    outputs:
+      parts: ${{ steps.replay.outputs.parts }}
     if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
@@ -181,6 +189,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -193,8 +202,23 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm atlas:check
       - run: pnpm build
-      - name: Run the game and integration suites
-        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml tests/*.test.mjs
+      - name: Run game tests and replay this share of the atlas
+        id: replay
+        shell: bash
+        run: |
+          echo "parts=${{ strategy.job-total }}" >> "$GITHUB_OUTPUT"
+          node tools/atlas-survey.mjs --part=${{ matrix.shard }}/${{ strategy.job-total }} &
+          survey_pid=$!
+          status=0
+          node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml tests/*.test.mjs || status=$?
+          wait "$survey_pid"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: survey-part-${{ matrix.shard }}
+          path: dist/survey-part-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Check both checkouts are still clean
         shell: bash
         run: |

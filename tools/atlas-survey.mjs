@@ -1,11 +1,14 @@
 // Follow the real region builder and two independent streams of features.
 // Keep the upstream archive intact so the change of denominator is visible.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
-import {surveyInventory} from '../Elsewhere/tools/feature-inventory.mjs'
-import {geometrySurvey,tolerance} from './atlas-geometry.mjs'
+import {createHash} from 'node:crypto'
+import {Worker,parentPort,workerData} from 'node:worker_threads'
+import {reserve} from '../Elsewhere/tools/check.cjs'
+import {cameraInventory,cameraRuns,mergeInventories,surveySites} from '../Elsewhere/tools/feature-inventory.mjs'
+import {rotating,surveyRows,tolerance} from './atlas-geometry.mjs'
 
 const root=new URL('../',import.meta.url)
 const read=file=>JSON.parse(readFileSync(new URL(file,root),'utf8'))
@@ -52,33 +55,120 @@ export function buildReport(source,review,geometry,archive,policy){
   return {format:'atlas-survey/1',source,generator:GENERATOR_ID,tolerance,coverage,
     archive:archive.source,delta:changes(archive,review),review,geometry:{...geometry,samples}}
 }
+// Each part owns whole camera runs and whole five-sector crosses. No World
+// state crosses a boundary, including between the two orders for a site.
+export function planSurvey(input,total){
+  const {sites,cameras,round,archiveRound}=input
+  if(!Number.isSafeInteger(total)||total<1||total>sites.length)throw Error('Invalid survey part count')
+  const signature=createHash('sha256').update(JSON.stringify({input,total})).digest('hex')
+  const plan=Array.from({length:total},(_,i)=>({
+    id:i+1,signature,round,archiveRound,rows:sites.filter((_,j)=>j%total===i),runs:[]
+  }))
+  // Give the longest runs first to the part with the fewest windows so far.
+  const loads=plan.map(()=>0)
+  for(const run of cameraRuns(cameras).sort((a,b)=>b.length-a.length)){
+    const i=loads.indexOf(Math.min(...loads))
+    plan[i].runs.push(run)
+    loads[i]+=run.length
+  }
+  return plan
+}
+
+async function measure({id,signature,round,rows,runs}){
+  const geometry=surveyRows(rows,round)
+  const counts=[]
+  for(const run of runs)counts.push(await cameraInventory(run))
+  const cameras=runs.flat()
+  const review=mergeInventories(counts,cameras.length,cameras.map(c=>c.seed))
+  console.log('Part',id,rows.length,'crosses in both orders and',review.windows,'camera windows')
+  return {id,signature,geometry,review}
+}
+
+export function combineSurvey(plan,parts){
+  if(parts.length!==plan.length)throw Error('Incomplete survey')
+  const byId=new Map(parts.map(p=>[p.id,p]))
+  const samples=[],sites=plan.flatMap(p=>p.rows),cameras=plan.flatMap(p=>p.runs.flat())
+  for(const {id,signature,rows,runs} of plan){
+    const part=byId.get(id)
+    if(!part||part.signature!==signature||part.review.windows!==runs.flat().length||
+      part.geometry.inventory.windows!==5*rows.length||part.geometry.samples.length!==rows.length)
+      throw Error('Survey part mismatch at '+id)
+    for(const [j,row] of rows.entries()){
+      const sample=part.geometry.samples[j]
+      if(sample.name!==row.name)throw Error('Survey site mismatch at '+row.name)
+      samples[j*plan.length+id-1]=sample
+    }
+  }
+  const {round,archiveRound}=plan[0]
+  const inventory=mergeInventories(parts.map(p=>p.geometry.inventory),5*sites.length,sites.map(r=>r.seed))
+  const review=mergeInventories(parts.map(p=>p.review),cameras.length,cameras.map(c=>c.seed))
+  return {review:{round:archiveRound,...review},geometry:{round,samples,inventory}}
+}
+
+async function localSurvey(plan){
+  const lease=await reserve(43895,'atlas survey'),pool=[]
+  try{
+    return await Promise.all(plan.map(part=>new Promise((resolve,reject)=>{
+      const worker=new Worker(new URL(import.meta.url),{workerData:{atlasPart:part}})
+      pool.push(worker)
+      worker.once('message',resolve)
+      worker.once('error',reject)
+      worker.once('exit',code=>reject(Error('Survey worker exited before reporting: '+code)))
+    })))
+  }finally{
+    await Promise.all(pool.map(worker=>worker.terminate()))
+    lease.close()
+  }
+}
+
 async function run(){
   const args=process.argv.slice(2),record=args.includes('--record')
+  const shard=args[0]?.match(/^--part=(\d+)\/(\d+)$/),merge=args[0]?.match(/^--merge=(\d+)$/)
   const options=args.filter(v=>v.startsWith('--round='))
-  if(options.length>1||args.some(v=>!['--refresh','--record',...options].includes(v)))throw Error('Use --refresh, --record or --round=1')
+  if(shard||merge){
+    if(args.length!==1)throw Error('CI parts require the default survey')
+  }else if(options.length>1||args.some(v=>!['--refresh','--record',...options].includes(v))){
+    throw Error('Use --refresh, --record or --round=1')
+  }
   const round=Number(options[0]?.slice(8)??1)
+  if(record&&round!==1)throw Error('Keep the fixed comparison on round 1')
   const cwd=fileURLToPath(root)
   const atlas=fileURLToPath(new URL('Elsewhere/',root))
   const git=(...args)=>execFileSync('git',args,{cwd:atlas,encoding:'utf8'}).trim()
   const source=git('rev-parse','HEAD')
-  if(git('status','--porcelain'))throw Error('Use a clean atlas checkout')
+  const clean=()=>{
+    if(git('rev-parse','HEAD')!==source||git('status','--porcelain'))throw Error('Atlas changed during survey')
+  }
+  clean()
   const policy=read('docs/Atlas-coverage.json'),rows=read('docs/Atlas-corpus.json')
   const previous=read('docs/Atlas-sample.json'),archive=read('Elsewhere/docs/feature-inventory.json')
   const current=source===previous.source&&GENERATOR_ID===previous.generator
-  const refresh=!current||args.includes('--refresh')||record
-  console.log(refresh?'Resampling upstream cameras':'Reusing camera counts at identical atlas commit',source)
-  // CI has a dedicated runner. Let the game geometry use the main thread
-  // while the independent atlas camera workers replay the complete archive.
-  const ci=process.env.GITHUB_ACTIONS==='true'
-  const replay=refresh?surveyInventory(archive.round,ci?3:2):previous.review
-  const survey=()=>geometrySurvey(rows,round,s=>console.log(s.name,s.counts.lines,'segments',s.refits.length,'adjustments'))
-  const [review,geometry]=ci?await Promise.all([replay,Promise.resolve().then(survey)]):[await replay,survey()]
-  const result=buildReport(source,review,geometry,archive,policy)
-  if(git('rev-parse','HEAD')!==source||git('status','--porcelain'))throw Error('Atlas changed during survey')
-  if(record&&round!==1)throw Error('Keep the fixed comparison on round 1')
+  // A newly recorded archive can match the pin in the same commit. Verify it
+  // independently on a pin change. Missing history also requires fresh data.
+  const pinChanged=(shard||merge)&&spawnSync('git',['diff','--quiet','HEAD^','HEAD','--','Elsewhere'],{cwd}).status!==0
+  const refresh=!current||pinChanged||args.includes('--refresh')||record
+  const game=execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim()
+  const total=Number(shard?.[2]??merge?.[1]??2)
+  const plan=planSurvey({sites:rows.concat(rotating(round)),cameras:refresh?surveySites(archive.round):[],
+    source,game,round,archiveRound:archive.round},total)
   mkdirSync(new URL('dist/',root),{recursive:true})
+  const path=id=>'dist/survey-part-'+id+'.json'
+  if(shard){
+    const part=plan[Number(shard[1])-1]
+    if(!part)throw Error('Invalid survey part')
+    const result=await measure(part)
+    clean()
+    writeFileSync(new URL(path(part.id),root),JSON.stringify(result))
+    return
+  }
+  const parts=merge?plan.map(p=>read(path(p.id))):await localSurvey(plan)
+  const combined=combineSurvey(plan,parts)
+  const review=refresh?combined.review:previous.review,geometry=combined.geometry
+  console.log(refresh?'Replayed upstream cameras':'Reusing camera counts at identical atlas commit',source)
+  const result=buildReport(source,review,geometry,archive,policy)
+  clean()
   const json=JSON.stringify(result,null,2)+'\n'
-  writeFileSync(new URL('dist/atlas-survey.json',root),json)
+
   verifyCoverage(policy,[review],[previous.review])
   if(round===1){
     verifyCoverage(policy,[geometry.inventory],[previous.geometry.inventory])
@@ -87,8 +177,10 @@ async function run(){
       if(!record&&(!old||JSON.stringify(old.refits)!==JSON.stringify(row.refits)))throw Error('Review changed road fitting at '+row.name)
     }
   }
+  writeFileSync(new URL('dist/atlas-survey.json',root),json)
   console.log('Camera changes since last survey',changes(previous.review,review))
   if(record)writeFileSync(new URL('docs/Atlas-sample.json',root),json)
   console.log('Coverage',result.coverage,'Report',cwd+'dist/atlas-survey.json')
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await run()
+if(parentPort&&workerData?.atlasPart)parentPort.postMessage(await measure(workerData.atlasPart))
+else if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await run()

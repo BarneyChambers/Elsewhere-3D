@@ -184,7 +184,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 ## Build and verify
 
-Four atlas shards and six game shards run independently of the coverage survey. Each shard reports its own JUnit results. The final workflow check requires all shards, the survey, production checks and both package comparisons. Local `--focus` selection uses direct file references and the routes above.
+Four shards check the pinned atlas. Six game shards each replay a share of the coverage survey alongside their tests. The survey job validates and combines the six reports. Each shard reports its own JUnit results. The final workflow check requires all shards, the survey, production checks and both package comparisons. Local `--focus` selection uses direct file references and the routes above.
 
 1. Use `git submodule update --init --recursive` in a fresh checkout, `pnpm install --frozen-lockfile` and `pnpm atlas:check`. Follow the [paired instructions](AGENTS.md) for an existing working pair. Never update this checkout to an arbitrary generator revision.
 2. Make geography changes in the independent atlas checkout. Build and test it, commit its generator identity and run `node tools/pair.mjs --stage` there. Check the staged gitlink here. The [build guard](tools/pin.mjs) accepts a clean submodule at that candidate.

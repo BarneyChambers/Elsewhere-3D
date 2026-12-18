@@ -80,3 +80,29 @@ test('normalised road re-entry, holes and multiple cuts detect actual movement, 
   right.heights[65*32]=1
   assert.ok(seam(d,right)>tolerance.seam)
 })
+
+test('survey parts cover every original camera and sector exactly once and reject mismatched reports',async()=>{
+  const {planSurvey,combineSurvey}=await import('../tools/atlas-survey.mjs')
+  const sites=rows.concat(rotating(1))
+  const cameras=['a','a','b','a','c','d','e','e','f','g'].map(seed=>({seed}))
+  const plan=planSurvey({sites,cameras,round:1,archiveRound:7,game:'game',source:'atlas'},6)
+  assert.deepEqual(plan.flatMap(p=>p.runs.flat()).map(c=>c.seed).sort(),cameras.map(c=>c.seed).sort())
+  assert.equal(plan.flatMap(p=>p.runs).length,8)
+  const inv=windows=>({windows,keys:{place:windows},values:{}})
+  const parts=plan.map(({id,signature,rows,runs})=>({id,signature,review:inv(runs.flat().length),
+    geometry:{samples:rows.map(({name})=>({name})),inventory:inv(rows.length*5)}}))
+  const result=combineSurvey(plan,parts.slice().reverse())
+  assert.deepEqual(result.geometry.samples.map(r=>r.name),sites.map(r=>r.name))
+  assert.equal(result.geometry.inventory.windows,210)
+  assert.equal(result.review.seeds,7)
+  assert.equal(result.review.keys.place,10)
+  assert.throws(()=>combineSurvey(plan,parts.slice(1)),/Incomplete/)
+  assert.throws(()=>combineSurvey(plan,[parts[1],...parts.slice(1)]),/mismatch/)
+  for(const alter of [
+    p=>{p.signature='stale'},p=>{p.geometry.samples.pop()},p=>{p.review.windows--},p=>{p.geometry.inventory.windows--}
+  ]){
+    const broken=structuredClone(parts)
+    alter(broken[0])
+    assert.throws(()=>combineSurvey(plan,broken))
+  }
+})
