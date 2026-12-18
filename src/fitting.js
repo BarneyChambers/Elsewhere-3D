@@ -1,4 +1,4 @@
-import {editorHTML,mountEditor} from './wardrobe/editor.js'
+import {mountEditor} from './wardrobe/editor.js'
 import {identity} from './wardrobe/identity.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
@@ -9,28 +9,13 @@ import {fitWorkwear,workcloth} from './workwear.js'
 import {fingerArcs} from './grip.js'
 import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
-import {esc,icon} from './icons.js'
+import {studioHTML} from './wardrobe/studio-view.js'
 
 // Both view buttons select stops on the same continuous zoom range.
 const faceZoom=6.5,minZoom=.72
 const options=['Idle_Loop','walk','Sprint_Loop','Idle_Talking_Loop']
-const labels=['Idle','Walk','Sprint','Talk']
 const $=id=>document.getElementById(id)
-export function fittingHTML(app){
-  return `<aside class="fitting">
-    <div id="stand" role="img" aria-label="Draggable 3D survivor preview">
-      <span class="turnHint">${icon('rotate',15)} Drag to turn · Scroll to zoom</span><span id="stageStatus"></span>
-    </div>
-    <nav class="poses" aria-label="Preview animation">${labels.map((name,i)=>`<button data-pose="${i}">${name}</button>`).join('')}</nav>
-    <div class="changeOutfit"><button id="previousRig" aria-label="Previous survivor">${icon('back')}</button>
-      <select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${esc(v)}</option>`).join('')}</select>
-      <button id="nextRig" aria-label="Next survivor">${icon('arrow')}</button>
-    </div>
-    <button id="editBody">Customise survivor</button>
-    <div class="dnaBar"><button id="bodyView">Full body</button><button id="faceView">Face</button>
-      <input type="range" id="studioLight" aria-label="Key light" min=".25" max="2" step=".05" value="1"></div>
-  </aside>${editorHTML}`
-}
+export const fittingHTML=app=>studioHTML(app,outfits)
 function discard(rig){
   if(!rig)return
   rig.custom?.geometry.dispose()
@@ -146,27 +131,13 @@ export class Fitting{
   }
   mount(app){
     const stand=$('stand')
-    const choose=i=>{
-      const names=Object.keys(outfits)
-      app.outfit=names[(names.indexOf(app.outfit)+names.length+i)%names.length]
-      $('outfit').value=app.outfit
-      this.load(app.outfit)
-    }
-    $('previousRig').onclick=()=>choose(-1)
-    $('nextRig').onclick=()=>choose(1)
-    for(const b of stand.parentElement.querySelectorAll('[data-pose]')){
-      b.onclick=()=>{
-        this.pose=Number(b.dataset.pose)
-        this.transition()
-      }
-    }
+    this.unmountEditor?.()
     try{
       if(!this.gl)this.create()
       this.setView(false)
       this.app=app
       stand.append(this.gl.domElement)
-      mountEditor(this,app,stand)
-      $('studioLight').value=this.key.intensity/2.45
+      this.unmountEditor=mountEditor(this,app,stand)
       this.dirty=true
       this.load(app.outfit);this.refresh()
     }catch{
@@ -180,7 +151,6 @@ export class Fitting{
     this.force=true
   }
   async load(name){
-    this.refreshEditor?.()
     if(this.rig?.name===name&&this.pending===name){this.refresh();return}
     const ticket=++this.ticket
     this.pending=name
@@ -238,7 +208,7 @@ export class Fitting{
   sculpt(){
     const rig=this.rig,{mesh,name}=rig
     this.dirty=false
-    const code=this.app.dna
+    const code=(this.draft?.profile||this.app).dna
     this.sky.intensity=code?1.32:1.81
     this.fill.intensity=code?.89:0
     mesh.visible=!code
@@ -327,7 +297,8 @@ export class Fitting{
   }
   clear(){
     this.ticket++
-    this.refreshEditor=null
+    this.unmountEditor?.()
+    this.unmountEditor=null
     this.mixer?.stopAllAction()
     discard(this.rig)
     this.gl?.domElement.remove()

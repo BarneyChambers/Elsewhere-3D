@@ -84,14 +84,13 @@
 .sheet h3,.photoTitle b{font:400 26px/1.12 var(--credit);letter-spacing:.038em}
 .sheet p,#loading p{color:#e5dbc7}
 .sheet .note{color:#c5c4b5}
-.button,.tabs button,.poses button{border-radius:0;font:400 20px/1.08 var(--credit);letter-spacing:.052em}
+.button,.tabs button{border-radius:0;font:400 20px/1.08 var(--credit);letter-spacing:.052em}
 .button.primary{color:#321918;border-color:#ffc359;background:linear-gradient(#ffcf69,#ec932c);box-shadow:inset 0 0 0 2px #fac55b,0 3px 0 #8c2f20}
 .button.primary:not(:disabled):hover{background:#ffdc76}
-.tabs button.active,.poses button.active{color:var(--warm);border-color:#f19a46}
+.tabs button.active{color:var(--warm);border-color:#f19a46}
 .rule{border-top-color:#efbc6b4d}
 label input[type=text],select{border-color:#d2ada16e}
 option{background:var(--ink)}
-#stand{background:radial-gradient(ellipse at 49% 40%,#db8839a1 4%,#622d2a7a 46%,#101e2a 80%),repeating-conic-gradient(from -12deg at 50% 48%,#db8b488a 0deg 6deg,#ceb1703a 6deg 12deg)}
 #hud{color:var(--paper);text-shadow:0 2px 2px #03111bdd,0 0 6px #06151e88}
 #objective{border-color:#ffb132;background:linear-gradient(97deg,#061722ca,transparent 94%);padding:6px 20px 7px 14px;border-left-width:3px}
 #objective b,#time{font:400 clamp(20px,1.69vw,36px)/1 var(--credit);letter-spacing:.041em}

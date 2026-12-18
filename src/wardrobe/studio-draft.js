@@ -44,6 +44,7 @@ export class SurvivorDraft{
   }
   choose(outfit){this.replace(this.profile.dna,outfit)}
   original(){this.replace(undefined)}
+  custom(){this.replace(this.past.findLast(row=>row.dna)?.dna||this.initial.dna)}
   import(text,rigs){
     const value=parseSurvivor(text,this.profile.outfit,rigs)
     if(!value)return false

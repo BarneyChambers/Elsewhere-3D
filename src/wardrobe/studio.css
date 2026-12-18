@@ -1,0 +1,436 @@
+.creation{
+  --studio-bg:#0b202b;--studio-raised:#132f3c;--studio-line:#a8c4cb35;--studio-text:#f5f1e7;
+  --studio-muted:#b5c8ca;--studio-accent:#ffcb69;--studio-focus:#ffde96;
+  --studio-small:500 12px/1.4 Mono,monospace
+}
+#panel:has(.creation.isEditing){padding:0;overflow:hidden;grid-template-columns:minmax(0,1fr)}
+#panel>.creation.isEditing{
+  container:sheet / size;overflow:hidden;isolation:isolate;
+  width:calc(100vw / var(--menu-scale));height:calc(100dvh / var(--menu-scale));
+  padding:0;max-width:none;max-height:none;border:0;box-shadow:none;
+  background:var(--studio-bg);color:var(--studio-text)
+}
+.creation.isEditing:after{display:none}
+.sheet.isEditing .createGrid{
+  --gutter:clamp(20px,2.4cqw,48px);
+  height:100%;width:100%;gap:0;
+  grid-template-columns:minmax(0,1fr) clamp(426px,43cqw,680px);
+  grid-template-rows:auto minmax(0,1fr)
+}
+.creation :is(.studioHeader,.fitting,.dnaPanel) button{
+  display:inline-flex;justify-content:center;align-items:center;gap:8px;
+  min-height:40px;letter-spacing:.01em;text-align:center;font:600 17px/1.1 Barlow,sans-serif;
+  color:var(--studio-muted);padding:0 13px
+}
+.creation :is(.studioHeader,.fitting,.dnaPanel) button:disabled{opacity:.35}
+.creation :is(.studioHeader,.fitting,.dnaPanel) button:not(:disabled):hover{
+  color:var(--studio-accent);background:#ffffff0c
+}
+.creation :is(.studioHeader,.fitting,.dnaPanel) :is(button,input,select,textarea,#stand):focus-visible{
+  outline:2px solid var(--studio-focus);outline-offset:-2px;z-index:2
+}
+.creation .createGrid :is(.studioHeader,.fitting,.dnaPanel) .iconOnly{
+  width:38px;padding:0;flex-shrink:0
+}
+.creation .createGrid .iconOnly span{display:none}
+.creation .createGrid .secondary{
+  background:#26424d60;border:1px solid #89a3a968;
+  border-radius:4px;color:var(--studio-text);padding:0 16px
+}
+.creation .createGrid :is(.studioPrimary,#editBody){
+  font:400 22px/1 var(--credit);text-transform:uppercase;letter-spacing:.055em;
+  color:#10222a;background:var(--studio-accent);border:1px solid #ffda8d;
+  box-shadow:0 2px #a66330;padding:0 26px;min-height:44px;border-radius:3px
+}
+.creation .createGrid :is(.studioPrimary,#editBody):not(:disabled):hover{background:#ffdc94;color:#081923}
+.creation .createGrid :is(.studioPrimary,#editBody):focus-visible{outline-color:var(--ink);outline-offset:-4px}
+.studioHeader,.studioActions,.stageTop,.cameraBar,.viewStops,.zoomSteps,.changeOutfit,.turnHint,
+.dnaHeading,.dnaLayers,.traitOptions,.traitChoice,.dnaFooter,.toolButtons,.studioRange,.poses{
+  display:flex;align-items:center
+}
+.studioHeader{
+  grid-column:1/-1;min-height:clamp(66px,8.6cqh,88px);padding:10px var(--gutter);
+  background:#081a24;border-bottom:1px solid var(--studio-line)
+}
+.creation .studioHeader [data-edit=cancel]{padding-left:0}
+.sheet .studioHeader #studioTitle{
+  display:flex;align-items:center;gap:13px;min-width:0;
+  font:400 clamp(24px,2.25cqw,35px)/1 var(--credit);letter-spacing:.05em;
+  margin:0 0 0 12px;padding-left:24px;color:var(--studio-text);text-shadow:none;border-left:1px solid var(--studio-line)
+}
+#studioTitle:before{
+  content:"";height:.8em;width:.54em;transform:skew(-14deg);
+  background:linear-gradient(90deg,#c95235 27%,transparent 27% 36%,#ee8c3a 36% 63%,transparent 63% 73%,var(--studio-accent) 73%)
+}
+.studioActions{margin-left:auto;gap:4px}
+.studioActions [data-edit=code]{margin:0 13px 0 5px;border-left:1px solid var(--studio-line)}
+.studioActions .studioPrimary{flex-direction:row-reverse;gap:12px}
+
+.fitting{
+  position:relative;isolation:isolate;display:grid;grid-template-rows:auto minmax(270px,1fr) auto;
+  min-width:0;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse 68% 26% at 50% 84%,#8a9d9d77,transparent 92%),
+  radial-gradient(ellipse 80% 82% at 40% 40%,#95a8a9,#516f7a 50%,#213e4d 78%,#0b202c)
+}
+.fitting:before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(116deg,#ffce951a,transparent 55%),
+  linear-gradient(0deg,#081c29be,transparent 17% 82%,#071e2a75),
+  radial-gradient(#07192224 .65px,transparent .85px) 0 0 / 3px 3px
+}
+#stand{position:relative;min-width:0;min-height:0;overflow:hidden;outline-offset:-3px;touch-action:none}
+#stand canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#stand canvas:active{cursor:grabbing}
+.fitting:has(#bodyView[aria-pressed=true]) #stand:before{
+  content:"";position:absolute;bottom:6.2%;left:50%;width:62%;height:10.5%;
+  transform:translateX(-50%);border-radius:50%;border:1px solid #fff3d448;
+  background:radial-gradient(ellipse,#03172050,transparent 66%);
+  box-shadow:inset 0 -1px 1px #fff3d424,0 6px 28px #06212a16;pointer-events:none
+}
+#stageStatus{
+  position:absolute;inset:auto 0 12%;z-index:1;width:max-content;max-width:100%;
+  margin:auto;color:var(--studio-text);font:var(--studio-small);
+  background:#081a24d9;padding:9px 16px;border-radius:3px;pointer-events:none
+}
+#stageStatus:empty{display:none}
+.stageTop{justify-content:space-between;z-index:1;gap:6px;pointer-events:none}
+.stageTop>*{pointer-events:auto}
+.creation .fitting .changeOutfit{
+  background:#0a212cee;border:1px solid #bdd3d351;border-radius:4px;min-width:0
+}
+.creation .fitting .changeOutfit select{
+  flex:1;min-width:0;padding:8px 5px;border:0;background:transparent;
+  font:400 20px/1.2 var(--credit);text-align:center;text-transform:uppercase;letter-spacing:.055em;
+  color:var(--studio-text);cursor:pointer
+}
+.creation .fitting .changeOutfit button{width:43px;flex:none;padding:0}
+.creation .fitting .stagePreview{
+  padding:0 16px;background:#0a212cd9;color:var(--studio-text);border:1px solid #bdd3d351;
+  border-radius:4px;min-height:42px
+}
+.creation .fitting .stagePreview[aria-expanded=true],.creation .fitting .stagePreview.infected{
+  border-color:var(--studio-accent);color:var(--studio-accent)
+}
+.creation .fitting .stagePreview:not(:disabled):hover{background:#0a212c}
+.creation:not(.isEditing) .fitting{border:1px solid var(--line)}
+.creation:not(.isEditing) .changeOutfit{width:100%;border-radius:0;border-width:0 0 1px}
+.creation:not(.isEditing) .fitting :is(.stagePreview,.cameraBar,.turns){display:none}
+.creation .createGrid #editBody{border-radius:0;box-shadow:none;gap:12px;padding:8px 14px;font-size:19px}
+.creation .createGrid #editBody svg:last-child{margin-left:auto}
+.isEditing .fitting{grid-template-rows:minmax(0,1fr) auto}
+.isEditing .stageTop{position:absolute;inset:clamp(14px,2.4cqh,26px) var(--gutter) auto}
+.isEditing .changeOutfit{width:min(222px,48%)}
+.turns{
+  position:absolute;left:var(--gutter);right:var(--gutter);top:46%;
+  display:flex;justify-content:space-between;pointer-events:none
+}
+.creation.isEditing .fitting .turns .iconOnly{
+  pointer-events:auto;height:46px;width:46px;border-radius:50%;
+  background:#071f2d55;border:1px solid #fff8e548;color:white
+}
+.creation.isEditing .fitting .turns .iconOnly:hover{border-color:var(--studio-accent);background:#0e2637}
+.cameraBar{
+  height:clamp(58px,8.6cqh,82px);justify-content:space-between;gap:10px;
+  border-top:1px solid var(--studio-line);background:#071b26b8;padding:6px var(--gutter)
+}
+.viewStops,.zoomSteps{border:1px solid #bdd3d351;border-radius:4px;gap:1px;background:#0a1d29aa}
+.creation .fitting .cameraBar button{min-height:36px;color:var(--studio-text)}
+.creation .fitting .viewStops button[aria-pressed=true]{
+  color:var(--studio-accent);background:#ffbc5c18;box-shadow:inset 0 -2px var(--studio-accent)
+}
+.turnHint{gap:8px;font:var(--studio-small);color:#d0dede}
+.zoomSteps button+button{border-left:1px solid var(--studio-line)}
+.dnaPanel{
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  min-width:0;min-height:0;background:var(--studio-bg);color:var(--studio-text);
+  border-left:1px solid var(--studio-line);box-shadow:-9px 0 36px #08213133;
+  font:500 18px/1.23 Barlow,sans-serif;--trait-label:clamp(104px,9.6cqw,146px)
+}
+.dnaTabs{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+  background:#091b26;border-bottom:1px solid var(--studio-line)
+}
+.creation .dnaPanel .dnaTabs button{
+  height:clamp(65px,9cqh,88px);padding:4px 0;gap:6px;
+  flex-direction:column;position:relative;color:var(--studio-muted);font:600 16px/1.1 Barlow,sans-serif
+}
+.creation .dnaPanel .dnaTabs button[aria-selected=true]{
+  color:var(--studio-accent);background:linear-gradient(#ffbb4106,#ffbb4117);
+  box-shadow:inset 0 -3px var(--studio-accent)
+}
+.dnaPanel :is(#dnaPage,.studioTools,#originalPage){
+  min-height:0;overscroll-behavior:contain;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
+  padding:clamp(16px,2.8cqh,32px) var(--gutter);scroll-padding-block:12px;
+  scrollbar-width:thin;scrollbar-color:#79939659 transparent
+}
+#dnaPage:focus-visible{outline:2px solid var(--studio-focus);outline-offset:-3px}
+.dnaHeading{gap:2px;margin-bottom:clamp(12px,2.3cqh,24px)}
+.sheet .dnaPanel h3{
+  font:400 clamp(28px,2.6cqw,41px)/1 var(--credit);
+  text-transform:uppercase;letter-spacing:.035em;color:var(--studio-text)
+}
+.dnaHeading h3{margin-right:auto}
+.creation .dnaHeading [data-edit=shuffle]{padding:0 10px}
+.dnaHeading [data-edit=reset]{border-left:1px solid var(--studio-line)}
+.dnaLayers,.poses{
+  gap:3px;border-radius:4px;border:1px solid var(--studio-line);
+  background:#061821;padding:4px;margin-bottom:10px
+}
+.creation .dnaPanel :is(.dnaLayers,.poses) button{
+  flex:1;padding:0 5px;min-width:0;border-radius:2px;min-height:39px
+}
+.creation .dnaPanel :is(.dnaLayers,.poses) button[aria-pressed=true]{
+  background:#304854;color:var(--studio-accent);box-shadow:inset 0 0 0 1px #789ca450
+}
+.creation .dnaPanel :is(.dnaLayers,.poses) button[aria-pressed=true] svg{color:var(--studio-accent)}
+.sheet .dnaPanel h4,.presetLabel{
+  color:var(--studio-muted);font:var(--studio-small);letter-spacing:.105em;text-transform:uppercase;
+  margin:24px 0 8px
+}
+.presetLabel,.swatchLabel{display:flex;justify-content:space-between;align-items:center}
+.presetLabel output{font:var(--studio-small);text-transform:none;letter-spacing:0;color:var(--studio-accent)}
+.buildGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:14px}
+.creation .dnaPanel .buildGrid button{
+  padding:6px 2px 8px;gap:4px;border:1px solid var(--studio-line);border-radius:3px;
+  font:500 15px/1 Barlow,sans-serif;flex-direction:column;background:#162f3b
+}
+.buildGrid svg{height:clamp(29px,4cqh,43px);color:#89a2aa}
+.creation .dnaPanel .buildGrid button[aria-pressed=true]{
+  color:var(--studio-accent);background:#e1ac5319;border-color:var(--studio-accent)
+}
+.buildGrid :is(button[aria-pressed=true],button:hover) svg{color:var(--studio-accent)}
+.trait{border-bottom:1px solid var(--studio-line)}
+.trait:last-child{border-bottom:0}
+.dnaRow{
+  display:grid;align-items:center;grid-template-columns:var(--trait-label) minmax(0,1fr) 46px 36px;
+  min-height:clamp(53px,6.6cqh,70px);column-gap:10px;padding:6px 0
+}
+.choiceRow{grid-template-columns:var(--trait-label) minmax(0,1fr) 36px;min-height:clamp(62px,7.8cqh,80px)}
+.toneRow{grid-template-columns:minmax(0,1fr) 36px;padding:clamp(10px,1.65cqh,20px) 0}
+.swatchLabel span:last-child{font:var(--studio-small);color:var(--studio-muted)}
+.swatches{
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;
+  align-items:center;justify-items:center;margin:8px -2px 0
+}
+.creation .dnaPanel .swatches button{
+  width:100%;max-width:52px;min-height:0;height:clamp(36px,5.3cqh,50px);position:relative;
+  padding:1px;color:white;border-radius:4px
+}
+.swatches button:before{
+  content:"";position:absolute;aspect-ratio:1;height:min(76%,3cqw);max-width:78%;
+  background:var(--tone);border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff40
+}
+.swatches button[aria-checked=true]:before{outline:2px solid var(--studio-accent);outline-offset:3px}
+.swatches svg{position:relative;stroke-width:2.5;filter:drop-shadow(0 1px 2px #000)}
+.creation .dnaPanel .traitMore{color:#a5bec5}
+.creation .dnaPanel .traitMore:is(.locked,[aria-expanded=true]){color:var(--studio-accent)}
+.traitOptions{
+  justify-content:flex-end;gap:6px;padding:2px 0 10px;scroll-margin-block:5px
+}
+.creation .traitOptions button{gap:7px;padding:0 14px;border-radius:3px;background:var(--studio-raised);font-size:16px}
+.traitChoice,.dnaPanel input[type=number],.dnaPanel textarea,.studioTools select{
+  background:#071a24;border:1px solid #99bac351;border-radius:4px;color:var(--studio-text)
+}
+.dnaPanel .buildCompact{display:none}
+.creation .dnaPanel .traitChoice button{min-height:38px;width:36px}
+.traitChoice select,.studioTools select{
+  cursor:pointer;flex:1;min-width:0;width:100%;letter-spacing:.01em;font:500 17px/1.15 Barlow,sans-serif
+}
+.traitChoice select{
+  appearance:none;background:none;border:0;height:40px;padding:0 3px;text-align:center;text-align-last:center;
+  color:var(--studio-text);text-overflow:ellipsis
+}
+.traitChoice option{color:var(--studio-text)}
+.dnaPanel input[type=number]{
+  appearance:textfield;width:100%;height:34px;min-width:0;padding:2px;
+  text-align:center;font:500 14px/1.2 Mono,monospace;font-variant-numeric:tabular-nums;
+  color:var(--studio-accent);user-select:text
+}
+.dnaPanel input[type=number]::-webkit-inner-spin-button,.dnaPanel input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0
+}
+.dnaPanel input[type=range]{
+  appearance:none;cursor:pointer;width:100%;margin:0;min-width:0;height:38px;
+  background:linear-gradient(to right,var(--studio-accent) 0 var(--progress),#486270 var(--progress) 100%) center / 100% 4px no-repeat;
+  border:0;touch-action:pan-y
+}
+.dnaPanel input[type=range]::-webkit-slider-thumb{
+  appearance:none;background:var(--studio-accent);width:15px;height:15px;border-radius:50%;
+  border:2px solid #ffdf9e;box-shadow:0 1px 4px #011d28b0
+}
+.dnaPanel input[type=range]::-moz-range-thumb{
+  background:var(--studio-accent);width:12px;height:12px;border-radius:50%;border:2px solid #ffdf9e
+}
+.dnaPanel input[type=range]:active::-webkit-slider-thumb{background:white;border-color:var(--studio-accent)}
+.dnaFooter{
+  flex-wrap:wrap;gap:6px;padding:10px var(--gutter);min-height:clamp(64px,8.6cqh,82px);
+  background:#0a1c27;border-top:1px solid var(--studio-line)
+}
+.creation .dnaFooter [data-edit=original]{margin-left:auto;padding-right:0}
+#dnaNote:not(:empty){
+  position:absolute;inset:auto 12px 90px;margin:auto;max-width:calc(100% - 24px);width:max-content;
+  padding:10px 18px;background:#051825;box-shadow:0 5px 20px #0005;color:var(--studio-text);
+  border-left:3px solid var(--studio-accent);font:500 17px/1.25 Barlow,sans-serif;pointer-events:none
+}
+.dnaPanel :is(.studioTools,#originalPage){grid-row:1/-1}
+.creation .dnaPanel .toolBack{padding-left:0;margin-bottom:clamp(16px,5cqh,54px)}
+.sheet .dnaPanel :is(.studioTools,#originalPage) p{
+  color:var(--studio-muted);max-width:44ch;font-size:18px;margin:16px 0 24px
+}
+.studioRange{gap:14px;border-block:1px solid var(--studio-line);padding:11px 0;margin:20px 0}
+.studioRange input{flex:1}
+.studioRange output{width:4ch;text-align:right;font:var(--studio-small);color:var(--studio-accent)}
+.stackLabel{display:block;margin:26px 0 10px}
+.studioTools select{height:46px;padding:8px 11px}
+.studioTools textarea{
+  width:100%;resize:vertical;user-select:text;font:500 15px/1.6 Mono,monospace;overflow-wrap:anywhere;
+  padding:14px;display:block;margin-bottom:16px
+}
+.toolButtons{gap:12px;flex-wrap:wrap}
+#codeStatus{margin-top:18px;color:var(--studio-accent)}
+@media(max-width:830px){
+  .creation:not(.isEditing) .fitting{grid-template-rows:auto 255px auto}
+}
+@container sheet (max-width:695px){
+  .creation:not(.isEditing) .fitting{grid-template-rows:auto 215px auto}
+}
+@container sheet (max-width:1100px){
+  .sheet.isEditing .createGrid{--gutter:18px}
+  .turnHint{display:none}
+  .studioActions :is([data-edit=undo],[data-edit=redo]) span{display:none}
+  .studioHeader .studioActions button.subtle{padding:0 10px}
+  .swatches button[role=radio]:before{height:27px}
+  .creation .dnaPanel .buildGrid button{font-size:14px}
+  .dnaPanel .dnaRow{column-gap:6px}
+  .creation .fitting .changeOutfit button{width:34px}
+}
+@container sheet (max-height:770px) or (max-width:925px){
+  .dnaPanel .buildGrid{display:none}
+  .dnaPanel .buildCompact{display:flex}
+  .dnaPanel .presetLabel{margin:15px 0 6px}
+  .dnaPanel .presetLabel output{display:none}
+  .dnaRow{min-height:48px;padding:4px 0}
+  .toneRow{padding:8px 0}
+  .choiceRow{min-height:56px}
+  .swatches{margin-top:4px}
+  .dnaPanel .dnaHeading{margin-bottom:11px}
+  .dnaPanel #dnaPage{padding-block:12px}
+  .isEditing .dnaFooter{padding-block:8px;min-height:56px}
+}
+@container sheet (max-width:925px){
+  .studioHeader .subtle span,.studioActions [data-edit=code] span{display:none}
+  .isEditing .studioActions [data-edit=code]{margin-inline:2px 8px}
+  .isEditing .stageTop{inset:12px 12px auto}
+  .creation .stageTop .stagePreview{padding:0 10px}
+  .creation .fitting .viewStops button{padding:0 7px;font-size:16px}
+  .creation .stageTop .changeOutfit{width:auto;max-width:56%}
+  .creation .fitting .changeOutfit select{font-size:17px}
+  .creation .stageTop .changeOutfit button{width:28px}
+  .sheet.isEditing .createGrid{grid-template-columns:minmax(0,1fr) 405px;--gutter:15px}
+  .dnaPanel{--trait-label:102px;font-size:17px}
+}
+@container sheet ((max-width:780px) and (min-height:551px)) or (max-width:600px){
+  .sheet.isEditing .createGrid{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(174px,35cqh,425px) minmax(0,1fr)
+  }
+  .creation .studioHeader{min-height:54px;padding-block:6px;gap:4px}
+  .sheet .studioHeader #studioTitle{padding-left:10px;margin:0;font-size:21px}
+  .studioHeader #studioTitle:before{display:none}
+  .creation .studioHeader [data-edit=cancel]{min-width:30px;padding:0}
+  .studioActions{gap:0}
+  .creation .studioHeader .studioActions .studioPrimary{padding:0 13px;min-height:37px;gap:5px;font-size:18px}
+  .creation .studioHeader .studioActions .subtle{padding:0 9px}
+  .isEditing .fitting{grid-template-rows:minmax(0,1fr) 43px}
+  .isEditing .fitting .stageTop{inset:9px 10px auto}
+  .creation.isEditing .stageTop .changeOutfit button{display:none}
+  .creation.isEditing .stageTop .changeOutfit select{padding:5px 6px;font-size:16px;min-height:34px}
+  .creation.isEditing .stageTop .stagePreview{min-height:36px;font-size:15px;gap:6px}
+  .creation.isEditing .fitting .turns{top:35%}
+  .creation.isEditing .fitting .turns .iconOnly{width:38px;height:38px;min-height:0}
+  .cameraBar{padding:3px 12px;height:43px;gap:5px}
+  .creation .fitting .cameraBar button{min-height:32px}
+  .creation .fitting .viewStops button{padding:0 12px}
+  .dnaPanel{border-left:0;min-height:0}
+  .creation .dnaPanel .dnaTabs button{height:52px;gap:3px;font-size:14px}
+  .dnaTabs svg{width:19px;height:19px}
+  .sheet .dnaPanel h3{font-size:25px}
+  .creation .dnaPanel .dnaHeading{margin-bottom:7px}
+  .dnaHeading button.subtle{font-size:16px}
+  .dnaPanel #dnaPage{padding:5px var(--gutter) 15px}
+  .dnaPanel .dnaLayers{padding:3px;margin-bottom:5px}
+  .creation .dnaPanel .dnaLayers button{font-size:16px;min-height:35px}
+  .creation .dnaPanel .dnaRow{min-height:46px;padding-block:3px}
+  .creation .dnaPanel .toneRow{padding-block:9px}
+  .dnaPanel .presetLabel{margin-top:10px}
+  .dnaPanel .traitChoice select{font-size:16px}
+  .creation .dnaPanel .swatches button:before{height:min(7cqw,31px)}
+  .creation .dnaPanel .dnaFooter{min-height:52px;padding-block:5px}
+  .creation .dnaPanel .toolBack{margin-bottom:9px}
+  .creation .dnaPanel .studioTools{padding-block:8px 14px}
+}
+@container sheet (max-width:470px){
+  .sheet.isEditing .createGrid{--gutter:12px}
+  .creation .studioHeader .studioActions .studioPrimary svg{display:none}
+  .creation .dnaPanel .dnaFooter button{padding-inline:10px;font-size:16px}
+  .creation .dnaPanel .dnaFooter button:last-child{padding-right:0}
+  .creation .traitOptions button{padding-inline:10px}
+  .dnaPanel .dnaRow{grid-template-columns:97px minmax(0,1fr) 42px 32px;column-gap:4px}
+  .dnaPanel .toneRow{grid-template-columns:minmax(0,1fr) 32px}
+  .dnaPanel .choiceRow{grid-template-columns:97px minmax(0,1fr) 32px}
+  .creation .dnaPanel .traitChoice button{width:29px;min-height:38px}
+  .creation .dnaPanel .traitMore{width:32px}
+}
+@container sheet (max-width:400px){
+  .sheet .studioHeader #studioTitle{font-size:18px;max-width:80px;line-height:.98;border-left:0;padding-left:4px}
+  .creation .studioHeader .studioActions [data-edit=code]{margin-right:5px}
+  .isEditing .dnaPanel .dnaLayers button svg,.isEditing .dnaFooter [data-edit=original] svg{display:none}
+}
+@container sheet (max-width:350px){
+  .sheet.isEditing .createGrid{--gutter:8px}
+  .creation .studioHeader .studioActions .subtle{padding-inline:7px}
+  .creation .studioHeader .studioActions .studioPrimary{padding-inline:9px}
+  .creation .dnaPanel .dnaTabs button{font-size:13px}
+  .isEditing .dnaPanel .choiceRow{grid-template-columns:minmax(0,1fr) 32px;row-gap:5px;padding-block:8px}
+  .choiceRow label{grid-column:1/-1}
+  .creation .dnaPanel .dnaFooter button{padding-inline:7px;font-size:15px}
+  .creation .dnaPanel .traitOptions button{padding-inline:7px;gap:3px;font-size:15px}
+}
+@container sheet (max-height:550px) and (min-width:601px){
+  .sheet.isEditing .createGrid{grid-template-columns:minmax(0,1fr) max(342px,49%);--gutter:12px}
+  .creation .studioHeader{min-height:48px;padding-block:4px}
+  .creation .studioHeader .studioActions .studioPrimary{min-height:36px;font-size:18px}
+  .creation .stageTop .changeOutfit button,.creation .stageTop .stagePreview span,.viewStops svg{display:none}
+  .creation .dnaPanel .dnaTabs button{height:42px;font-size:15px}
+  .dnaTabs svg{display:none}
+  .creation .fitting .cameraBar{height:46px;padding:2px 9px}
+  .isEditing .dnaPanel .dnaFooter{min-height:48px;padding-block:4px}
+  .creation .dnaPanel .dnaFooter button{font-size:16px}
+}
+@container sheet ((max-height:550px) and (max-width:600px)) or (max-width:305px){
+  .sheet.isEditing .createGrid{overflow:auto;grid-template-rows:auto 175px minmax(315px,1fr)}
+  .creation .studioHeader{position:sticky;top:0;z-index:5}
+}
+@container sheet (max-width:305px){
+  .sheet .studioHeader #studioTitle,.creation .dnaPanel .dnaFooter button svg,.viewStops svg,
+  .stageTop .stagePreview span,.dnaHeading .subtle svg,.traitOptions svg{display:none}
+  .creation .dnaPanel .dnaFooter [data-edit=random] svg{display:block}
+  .creation .dnaPanel .dnaTabs{grid-template-columns:repeat(3,1fr)}
+  .creation .dnaPanel .dnaTabs button{height:32px}
+  .dnaTabs svg{display:none}
+  .creation .fitting .viewStops button{padding:0 6px}
+  .creation .fitting .zoomSteps button{width:28px}
+  .dnaPanel .rangeRow{grid-template-columns:minmax(0,1fr) 38px 30px}
+  .rangeRow label{grid-column:1/-1}
+  .dnaPanel .dnaFooter{flex-wrap:wrap}
+  .creation .traitOptions button{font-size:14px;padding-inline:4px}
+  .creation .dnaPanel .dnaLayers button{font-size:14px}
+}
+:root[data-contrast=high] .creation{
+  --studio-accent:var(--warm);--studio-bg:#020d14;--studio-line:white;--studio-muted:white;--studio-text:white
+}
+:root[data-contrast=high] .dnaPanel input[type=range]{outline:1px solid white}
+@media(forced-colors:active){
+  .dnaPanel input[type=range]{appearance:auto}
+  .swatches button:before{forced-color-adjust:none}
+  .dnaPanel button:is([aria-selected=true],[aria-pressed=true],[aria-checked=true]){outline:2px solid Highlight}
+}

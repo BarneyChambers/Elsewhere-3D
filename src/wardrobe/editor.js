@@ -1,203 +1,401 @@
 import {bodyTypes,buildFields,underwearField} from './physique.js'
-import {fields,groups,profiles,changeBuild,generateDNA,encodeDNA,decodeDNA,varyDNA,cuts,pickIndex} from './dna.js'
-import {presets} from './catalogue.js'
-import {parseSurvivor} from './identity.js'
-import {haircuts} from './portrait.js'
+import {fields,groups,limitByte} from './dna.js'
+import {SurvivorDraft} from './studio-draft.js'
+import {buildChoices,sectionTitles,traitRows} from './studio-view.js'
 
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 const all=fields.map((_,i)=>i)
-const options=names=>names.map(n=>'<option>'+n+'</option>').join('')
-const button=(id,name,title=name)=>'<button type="button" data-edit="'+id+'" title="'+title+'" aria-label="'+title+'">'+name+'</button>'
-export const editorHTML=`
-<section class="dnaPanel" hidden>
-  <div class="dnaBar"><strong>Survivor studio</strong>${button('undo','↶','Undo')}${button('redo','↷','Redo')}${button('done','Done')}</div>
-  <div class="dnaBar"><select aria-label="Build preset" id="dnaPreset">${options(Object.keys(profiles))}</select>
-    ${button('roll','New survivor')}${button('original','Original rig')}</div>
-  <div class="dnaBar">Variation <input type="range" aria-label="Variation" id="dnaAmount" min="0" max="100" value="100">
-    <output id="dnaPercent">100%</output></div>
-  <div class="dnaBar dnaViews">
-    <div class="dnaTabs">${Object.keys(groups).map(k=>button(k,k)).join('')}</div>
-    <div class="dnaLayers" role="group" aria-label="Clothing layer">
-      ${button('outfit','Outfit')}${button('underwear','Bra + G-string')}
-    </div>
-  </div>
-  <label class="dnaBar" id="buildRow" hidden>Physique
-    <select id="dnaBuild" aria-label="Physique"><option value="" disabled>Custom</option>${options(Object.keys(bodyTypes))}</select>
-  </label>
-  <div id="dnaRows"></div>
-  <div class="dnaBar"><select id="dnaStage" aria-label="Infection preview">${options(['Healthy','Infected I','Infected II','Infected III','Infected IV','Infected V','Infected VI'])}</select>${button('shuffle','Shuffle group')}${button('reset','Reset group')}</div>
-  <div class="dnaBar"><input id="dnaCode" aria-label="Survivor code" placeholder="Paste a survivor code">
-    ${button('import','Import')}${button('export','Export')}</div>
-  <div id="dnaNote" role="status"></div>
-</section>`
+const closeView=name=>name!=='Look'&&name!=='Build'
+const progress=el=>el.style.setProperty('--progress',100*(el.value-el.min)/(el.max-el.min)+'%')
+const step=(select,dir)=>{
+  const choices=[...select.options].filter(o=>!o.disabled)
+  const index=choices.findIndex(o=>o.selected)
+  select.value=choices[index<0?(dir<0?choices.length-1:0):(index+dir+choices.length)%choices.length].value
+  select.dispatchEvent(new Event('change',{bubbles:true}))
+}
 
-// Keep undo at gesture granularity. The preview consumes at most one new
-// definition per animation frame, even on high-frequency pointer devices.
 export function mountEditor(fitting,app,stand){
-  const box=stand.parentElement.nextElementSibling
-  const find=id=>document.getElementById(id)
-  const panel=box.querySelector('#dnaRows')
-  const code=find('dnaCode'),note=find('dnaNote')
-  const undo=[],redo=[],locks=new Set()
-  let group='Look',gesture=false
-  const initial=app.dna||generateDNA(seed())
-  const current=()=>app.dna||initial
-  const push=(stack,value)=>{stack.push(value);if(stack.length>48)stack.shift()}
-  const change=(dna,record=true,outfit=app.outfit)=>{
-    if(record&&(app.dna!==dna||outfit!==app.outfit)){
-      push(undo,{dna:app.dna,outfit:app.outfit});redo.length=0
-    }
-    chooseRig(outfit)
-    app.dna=dna
-    fitting.dirty=true
-    fitting.force=true
-    note.textContent=dna?'Changes apply to this new survivor.':'Original rig selected.'
-    code.value=''
+  const root=stand.closest('.createGrid'),sheet=root.closest('.sheet')
+  const one=selector=>root.querySelector(selector)
+  const by=id=>one('#'+id)
+  const action=id=>one('[data-edit="'+id+'"]')
+  const heading=one('.studioHeader'),box=one('.dnaPanel'),tabs=one('.dnaTabs')
+  const page=by('dnaPage'),rows=by('dnaRows'),build=by('buildRow'),layers=one('.dnaLayers')
+  const rig=by('outfit'),stage=by('dnaStage'),light=by('studioLight'),amount=by('dnaAmount')
+  const tools=one('.studioTools'),code=by('dnaCode'),note=by('dnaNote')
+  let draft,group='Look',tool='',returnTo,timer,expanded,scroll=0
+  const report=text=>{
+    clearTimeout(timer)
+    note.textContent=text
+    if(text)timer=setTimeout(()=>{note.textContent=''},2600)
   }
-  const chooseRig=rig=>{
-    if(rig===app.outfit)return
-    find('outfit').value=app.outfit=rig
-    fitting.load(rig)
-  }
-  const body=find('dnaBuild')
-  const showType=values=>{
-    body.value=Object.keys(bodyTypes).find(name=>buildFields.every((i,j)=>values[i]===bodyTypes[name][j]))||''
-  }
-  const showLayer=values=>{
-    const underwear=!!app.dna&&values[underwearField]===1
-    box.querySelector('[data-edit=outfit]').setAttribute('aria-pressed',String(!underwear))
-    box.querySelector('[data-edit=underwear]').setAttribute('aria-pressed',String(underwear))
-  }
-  const render=()=>{
-    const {values}=decodeDNA(current())
-    find('buildRow').hidden=group!=='Build'
-    showType(values)
-    showLayer(values)
-    for(const b of box.querySelectorAll('.dnaTabs button'))b.setAttribute('aria-pressed',String(b.dataset.edit===group))
-    const female=app.outfit==='female-mechanic'
-    const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
-    const choices={37:cuts.map(n=>presets[n-1].name),21:styles,22:['Left','Right'],
-      1:['Chestnut','Black','Walnut','Honey','Auburn','Mocha','Charcoal','Blond'],
-      2:['Brown','Umber','Hazel','Olive','Slate','Espresso','Blue','Grey'],
-      36:['Copper','Sienna','Peach','Umber','Bronze','Sand','Amber','Rose']}
-    panel.innerHTML=groups[group].filter(i=>{
-      if(i===31)return !female&&values[23]<11
-      if(i===23)return !female
-      if(i===32)return ['bob','lob','waves','fringe','coils','ponytail','braid','plaits'].includes(style)
-      return true
-    }).map(i=>{
-      const label=fields[i]
-      const list=choices[i]
-      const input=list?'<select aria-label="'+label+'" data-trait="'+i+'">'+list.map((name,j)=>
-        '<option value="'+Math.floor((j+.5)*64/list.length)+'" '+(pickIndex(values[i],list.length)===j?'selected':'')+'>'+name+'</option>').join('')+'</select>':
-        '<input aria-label="'+label+'" data-trait="'+i+'" type="range" min="0" max="63" value="'+values[i]+'">'
-      const number=group==='Build'?'<output aria-hidden="true">'+values[i]+'</output>':''
-      return '<div class="dnaRow"><span>'+label+'</span>'+input+number+
-        button('lock'+i,locks.has(i)?'◆':'◇','Toggle lock for '+label)+button('vary'+i,'⤨','Randomize '+label)+button('zero'+i,'↺','Reset '+label)+'</div>'
-    }).join('')
-    box.querySelector('[data-edit=undo]').disabled=!undo.length
-    box.querySelector('[data-edit=redo]').disabled=!redo.length
-  }
-  const viewGroup=()=>fitting.setView(group!=='Look'&&group!=='Build')
-  find('editBody').onclick=()=>{
-    box.hidden=false
-    if(!app.dna)change(initial)
-    viewGroup()
-    render()
-  }
-  body.onchange=()=>{
-    const name=body.value
-    change(changeBuild(current(),name,locks))
-    fitting.setView(false)
-    render()
-    note.textContent=buildFields.some(i=>locks.has(i))?'Applied '+name+' to unlocked build controls.':'Applied '+name+'. Face and clothing kept.'
-  }
-  fitting.refreshEditor=render
-  const stage=find('dnaStage')
-  const preview=()=>{
-    fitting.stage=stage.selectedIndex-1
+  const refreshPreview=()=>{
+    const profile=draft?.profile||app
+    rig.value=profile.outfit
+    if(fitting.pending!==profile.outfit)fitting.load(profile.outfit)
     fitting.force=fitting.dirty=true
-    note.textContent=fitting.stage<0?'Healthy preview.':'Preview only. Your survivor starts healthy.'
   }
-  stage.onchange=preview
-  fitting.stage=-1
-  find('faceView').onclick=()=>fitting.setView(true)
-  find('bodyView').onclick=()=>fitting.setView(false)
-  find('studioLight').oninput=e=>{
-    fitting.key.intensity=2.45*Number(e.target.value)
+  const history=()=>{
+    action('undo').disabled=!draft.canUndo
+    action('redo').disabled=!draft.canRedo
+  }
+  const showBuild=values=>{
+    if(build.hidden)return
+    const selected=Object.keys(bodyTypes).find(name=>buildFields.every((i,j)=>values[i]===bodyTypes[name][j]))
+    by('dnaBuild').value=selected||''
+    by('buildName').value=selected||'Custom'
+    for(const b of build.querySelectorAll('[data-build]'))b.setAttribute('aria-pressed',String(b.dataset.build===selected))
+  }
+  const showOptions=i=>{
+    if(expanded!==undefined){
+      by('options'+expanded).hidden=true
+      action('more'+expanded).setAttribute('aria-expanded','false')
+    }
+    expanded=i
+    if(i===undefined)return
+    const options=by('options'+i)
+    options.hidden=false
+    action('more'+i).setAttribute('aria-expanded','true')
+    options.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+  function render(){
+    const values=draft.values,original=!draft.profile.dna
+    const active=!tool&&!original
+    box.classList.toggle('usingTool',!!tool)
+    tools.hidden=!tool
+    for(const section of tools.querySelectorAll('[data-tool]'))section.hidden=section.dataset.tool!==tool
+    action('preview').setAttribute('aria-expanded',String(tool==='preview'))
+    action('code').setAttribute('aria-expanded',String(tool==='code'))
+    tabs.hidden=page.hidden=one('.dnaFooter').hidden=!active
+    by('originalPage').hidden=!!tool||!original
+    history()
+    if(!active)return
+    for(const b of tabs.querySelectorAll('button')){
+      b.setAttribute('aria-selected',String(b.dataset.edit===group))
+      b.tabIndex=b.dataset.edit===group?0:-1
+    }
+    by('sectionTitle').textContent=sectionTitles[group]
+    page.setAttribute('aria-labelledby','tab'+group)
+    layers.hidden=closeView(group)
+    const underwear=values[underwearField]===1
+    action('outfit').setAttribute('aria-pressed',String(!underwear))
+    action('underwear').setAttribute('aria-pressed',String(underwear))
+    build.hidden=group!=='Build'
+    if(!build.hidden){
+      const female=rig.value==='female-mechanic'
+      if(build.dataset.female!==String(female)){
+        build.dataset.female=String(female)
+        build.innerHTML=buildChoices(female)
+      }
+      showBuild(values)
+    }
+    expanded=undefined
+    rows.innerHTML=traitRows(draft,group)
+    const count=draft.locks.size
+    const footer=one('.dnaFooter [data-edit=roll]')
+    footer.title=count?'Randomise all except '+count+' locked traits':'Randomise all'
+  }
+  const refresh=()=>{
+    draft.end()
+    refreshPreview()
+    render()
+  }
+  const showGroup=name=>{
+    const changeCamera=closeView(name)!==closeView(group)||group===name
+    group=name
+    render()
+    if(changeCamera)fitting.setView(closeView(name))
+    page.scrollTop=0
+    action(group).focus({preventScroll:true})
+  }
+  const focusTool=()=>{
+    if(tool==='code'){code.focus();code.select()}
+    else if(tool==='discard')one('[data-tool="discard"] [data-edit=back]').focus()
+    else one('.toolBack').focus()
+  }
+  function showTool(name){
+    if(!tool)returnTo=document.activeElement
+    const top=page.scrollTop
+    tool=name
+    render()
+    tools.scrollTop=0
+    report('')
+    if(tool==='code'){
+      const {outfit,dna}=draft.profile
+      code.value=dna?outfit+'.'+dna:''
+      action('export').disabled=!dna
+      by('codeStatus').textContent=dna?'':'The original character has no survivor code.'
+    }
+    if(tool){
+      tools.dataset.position=top
+      focusTool()
+    }else{
+      page.scrollTop=Number(tools.dataset.position)||0
+      const target=returnTo?.isConnected&&returnTo.getClientRects().length?returnTo:action(group)
+      target.focus({preventScroll:true})
+    }
+  }
+  function setStage(){
+    fitting.stage=stage.selectedIndex-1
+    action('preview').querySelector('span').textContent=fitting.stage<0?'Preview':stage.value
+    action('preview').classList.toggle('infected',fitting.stage>=0)
+    fitting.force=fitting.dirty=true
+  }
+  function setLight(){
+    progress(light)
+    light.nextElementSibling.value=Math.round(100*Number(light.value))+'%'
+    fitting.key.intensity=2.45*Number(light.value)
     fitting.force=true
   }
-  find('dnaAmount').oninput=e=>find('dnaPercent').textContent=e.target.value+'%'
-  panel.oninput=e=>{
-    const i=Number(e.target.dataset.trait),data=decodeDNA(current())
-    data.values[i]=Number(e.target.value)
-    if(i===37)data.values[underwearField]=0
-    change(encodeDNA(data),!gesture)
-    if(i===37)showLayer(data.values)
-    if(group==='Build'){
-      e.target.nextElementSibling.value=e.target.value
-      showType(data.values)
+  function resetPreview(){
+    stage.selectedIndex=0
+    light.value='1'
+    setLight()
+    setStage()
+    fitting.pose=0
+    fitting.transition()
+  }
+  function editing(open){
+    sheet.classList.toggle('isEditing',open)
+    sheet.setAttribute('aria-labelledby',open?'studioTitle':'panelTitle')
+    sheet.querySelector(':scope > header').hidden=one('.worldPick').hidden=open
+    heading.hidden=box.hidden=!open
+    by('editBody').hidden=open
+    sheet.scrollTop=open?0:scroll
+  }
+  by('editBody').onclick=()=>{
+    scroll=sheet.scrollTop
+    fitting.draft=draft=new SurvivorDraft(app,seed())
+    tool=''
+    editing(true)
+    refresh()
+    page.scrollTop=0
+    fitting.setView(closeView(group))
+    action(group).focus({preventScroll:true})
+  }
+  function finish(apply){
+    if(apply)Object.assign(app,draft.profile)
+    fitting.draft=draft=null
+    tool=''
+    report('')
+    editing(false)
+    resetPreview()
+    refreshPreview()
+    fitting.setView(false)
+    by('editBody').focus()
+  }
+  function cancel(){
+    if(draft.edited)showTool('discard')
+    else finish(false)
+  }
+  fitting.back=()=>{
+    if(!draft)return false
+    if(tool)showTool('')
+    else if(expanded!==undefined){
+      action('more'+expanded).focus()
+      showOptions()
+    }else cancel()
+    return true
+  }
+  fitting.cameraChanged=()=>{
+    for(const key of ['body','face'])by(key+'View').setAttribute('aria-pressed',String(fitting.framing===key))
+  }
+  fitting.cameraChanged()
+  by('faceView').onclick=()=>fitting.setView(true)
+  by('bodyView').onclick=()=>fitting.setView(false)
+  by('previousRig').onclick=()=>step(rig,-1)
+  by('nextRig').onclick=()=>step(rig,1)
+  rig.onchange=()=>{
+    if(!draft){app.outfit=rig.value;refreshPreview();return}
+    draft.choose(rig.value)
+    if(tool==='code')showTool('')
+    refresh()
+  }
+  stage.onchange=setStage
+  light.oninput=setLight
+  amount.oninput=()=>{
+    by('dnaPercent').value=amount.value+'%'
+    progress(amount)
+  }
+  progress(amount)
+  resetPreview()
+// A live drag updates the linked values without removing the focused control.
+  function adjust(el,commit=false){
+    const i=Number(el.dataset.number??el.dataset.trait)
+    const number=one('[data-number="'+i+'"]'),range=by('trait'+i)
+    if(!commit&&!el.validity.valid)return
+    const value=el.value===''?draft.values[i]:limitByte(el.valueAsNumber)
+    if(el.value===''&&!commit)return
+    if(draft.values[i]!==value){
+      draft.trait(i,value)
+      history()
+      refreshPreview()
+      if(group==='Build')showBuild(draft.values)
     }
-    gesture=true
-    box.querySelector('[data-edit=undo]').disabled=false
-    box.querySelector('[data-edit=redo]').disabled=true
+    range.value=value
+    if(number!==el||commit)number.value=value
+    progress(range)
+    if(commit){
+      draft.end()
+      if(i===23){
+        const hadFocus=document.activeElement===el
+        render()
+        if(hadFocus)one(el.type==='number'?'[data-number="23"]':'#trait23').focus({preventScroll:true})
+      }
+    }
   }
-  panel.onfocusout=()=>{gesture=false}
-  panel.onchange=e=>{
-    gesture=false
-    if(['21','23'].includes(e.target.dataset.trait))render()
+  rows.oninput=e=>{
+    if(e.target.tagName==='INPUT')adjust(e.target)
   }
-  box.onclick=e=>{
-    const action=e.target.closest('button')?.dataset.edit
-    if(!action)return
-    const i=Number(action.match(/\d+/)?.[0])
-    if(action==='done'){box.hidden=true;stage.selectedIndex=0;preview();fitting.setView(false);return}
-    if(action==='export'){
-      if(!app.dna){note.textContent='Create a survivor before exporting.';return}
-      code.value=app.outfit+'.'+app.dna;code.select()
-      note.textContent='Copy this code to keep the rig, traits and clothing.'
+  rows.onchange=e=>{
+    const el=e.target
+    if(el.tagName==='INPUT')adjust(el,true)
+    if(el.tagName==='SELECT'){
+      draft.trait(Number(el.dataset.trait),Number(el.value))
+      const focus=document.activeElement
+      refresh()
+      const next=focus?.dataset.edit?action(focus.dataset.edit):by(el.id)
+      next?.focus({preventScroll:true})
+    }
+  }
+  rows.onfocusout=()=>draft?.end()
+  function preset(name){
+    draft.physique(name)
+    refresh()
+    if(draft.locks.size&&buildFields.some(i=>draft.locks.has(i)))report('Locked proportions kept.')
+  }
+  build.onchange=e=>preset(e.target.value)
+
+  const copyCode=async()=>{
+    const text=code.value.trim()
+    code.focus()
+    code.select()
+    try{
+      await navigator.clipboard.writeText(text)
+      by('codeStatus').textContent='Survivor code copied.'
+    }catch{
+      by('codeStatus').textContent='Code selected. Use your device’s Copy command.'
+    }
+  }
+  const changeHistory=key=>{
+    if(!draft||tool==='discard')return
+    if(tool)showTool('')
+    draft[key]()
+    refresh()
+    if(document.activeElement===document.body)action(draft.profile.dna?group:'custom').focus({preventScroll:true})
+  }
+  const random=indices=>draft.random(seed(),by('dnaPreset').value,indices,Number(amount.value)/100)
+  const cameras={
+    turnLeft:()=>fitting.turn(-Math.PI/8),turnRight:()=>fitting.turn(Math.PI/8),
+    zoomOut:()=>fitting.zoomBy(1/1.36),zoomIn:()=>fitting.zoomBy(1.36)
+  }
+  root.onclick=e=>{
+    const b=e.target.closest('button')
+    const key=b?.dataset.edit
+    if(!b||!draft)return
+    if(Object.hasOwn(cameras,key)){cameras[key]();return}
+    if(b.dataset.pose!==undefined){
+      fitting.pose=Number(b.dataset.pose)
+      fitting.transition()
       return
     }
-    if(action==='import'){
-      const data=parseSurvivor(code.value,app.outfit,[...find('outfit').options].map(o=>o.value))
-      if(!data){note.textContent='Invalid survivor code.';return}
-      change(data.dna,true,data.outfit)
-    }else if(action==='outfit'||action==='underwear'){
-      const data=decodeDNA(current()),underwear=action==='underwear'
-      if(underwear||app.dna&&data.values[underwearField]){
-        data.values[underwearField]=Number(underwear)
-        change(encodeDNA(data))
-        note.textContent=underwear?'Choose Outfit to put your clothes back on.':'Outfit restored.'
+    if(b.dataset.build){preset(b.dataset.build);return}
+    if(!key)return
+    if(key==='done'){finish(true);return}
+    if(key==='cancel'){cancel();return}
+    if(key==='discard'){finish(false);return}
+    if(key==='back'){showTool('');return}
+    if(['preview','code','random'].includes(key)){showTool(tool===key?'':key);return}
+    if(key==='resetPreview'){resetPreview();return}
+    if(key==='export'){copyCode();return}
+    if(key==='import'){
+      if(!draft.import(code.value,[...rig.options].map(o=>o.value))){
+        by('codeStatus').textContent='Invalid survivor code. Check the whole code and try again.'
+        code.focus()
+        code.select()
+        return
       }
-      if(underwear&&group!=='Build'){
-        group='Build'
-        fitting.setView(false)
-      }
-    }else if(action==='original')change(undefined)
-    else if(action==='undo'||action==='redo'){
-      const backwards=action==='undo',stack=backwards?undo:redo
-      if(stack.length){
-        push(backwards?redo:undo,{dna:app.dna,outfit:app.outfit})
-        const {dna,outfit}=stack.pop()
-        change(dna,false,outfit)
-      }
-    }else if(Object.hasOwn(groups,action)){
-      group=action
-      viewGroup()
-    }else if(action.startsWith('lock')){
-      if(locks.has(i))locks.delete(i)
-      else locks.add(i)
-    }else if(action==='reset'||action.startsWith('zero')){
-      const data=decodeDNA(current()),base=decodeDNA(initial)
-      for(const j of action==='reset'?groups[group]:[i]){
-        data.values[j]=base.values[j]
-        if(j===37)data.seed=base.seed
-      }
-      change(encodeDNA(data))
-    }else{
-      const indices=action==='roll'?all:action==='shuffle'?groups[group]:[i]
-      change(varyDNA(current(),seed(),find('dnaPreset').value,indices,locks,Number(find('dnaAmount').value)/100))
+      showTool('')
+      refresh()
+      report('Survivor imported.')
+      return
     }
-    render()
+    if(key==='undo'||key==='redo'){changeHistory(key);return}
+    if(Object.hasOwn(groups,key)){showGroup(key);return}
+    if(key==='outfit'||key==='underwear'){
+      draft.layer(key==='underwear')
+      if(key==='underwear'&&group!=='Build')showGroup('Build')
+      refresh()
+      return
+    }
+    if(key==='original'||key==='custom'){
+      draft[key]()
+      refresh()
+      fitting.setView(key==='custom'&&closeView(group))
+      action(key==='original'?'custom':group).focus()
+      return
+    }
+    if(key==='tone'){
+      const i=Number(b.dataset.trait)
+      draft.trait(i,Number(b.value))
+      refresh()
+      one('[data-trait="'+i+'"][aria-checked=true]').focus({preventScroll:true})
+      return
+    }
+    if(key==='roll'||key==='shuffle'||key==='reset'){
+      if(key==='reset')draft.reset(groups[group])
+      else random(key==='roll'?all:groups[group])
+      if(tool)showTool('')
+      refresh()
+      if(key==='reset')report('Section reset. Locked traits kept.')
+      else if(!Number(amount.value))report('Increase variation in Randomise settings.')
+      return
+    }
+    const i=Number(key.match(/\d+/)?.[0])
+    if(key.startsWith('prev')||key.startsWith('next')){
+      step(key.endsWith('Build')?by('dnaBuild'):by('trait'+i),key.startsWith('prev')?-1:1)
+    }else if(key.startsWith('more'))showOptions(expanded===i?undefined:i)
+    else if(key.startsWith('lock')||key.startsWith('zero')||key.startsWith('vary')){
+      if(key.startsWith('lock'))draft.lock(i)
+      else if(key.startsWith('zero'))draft.reset([i])
+      else random([i])
+      refresh()
+      action('more'+i)?.focus({preventScroll:true})
+      if(key.startsWith('lock'))report(fields[i]+(draft.locks.has(i)?' locked for randomisation.':' unlocked.'))
+    }
+  }
+
+  root.onkeydown=e=>{
+    if(e.isComposing||e.altKey)return
+    const target=e.target
+    if(e.ctrlKey||e.metaKey){
+      if(!draft||target.matches('input[type=number],textarea')||!['KeyZ','KeyY'].includes(e.code))return
+      e.preventDefault()
+      changeHistory(e.shiftKey||e.code==='KeyY'?'redo':'undo')
+      return
+    }
+    if(target===stand){
+      const key={ArrowLeft:'turnLeft',ArrowRight:'turnRight','+':'zoomIn','=':'zoomIn','-':'zoomOut'}[e.key]
+      if(key){e.preventDefault();cameras[key]()}
+      return
+    }
+    if(!draft)return
+    if(target.matches('[role=tab],[role=radio]')){
+      const options=[...target.parentElement.querySelectorAll('button')]
+      const dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key]
+      const at=e.key==='Home'?0:e.key==='End'?options.length-1:
+        dir?(options.indexOf(target)+dir+options.length)%options.length:-1
+      if(at<0)return
+      e.preventDefault()
+      options[at].click()
+    }else if(e.key==='Enter'&&target.type==='number'){
+      e.preventDefault()
+      adjust(target,true)
+      target.select()
+    }
+  }
+  return ()=>{
+    clearTimeout(timer)
+    fitting.draft=fitting.back=fitting.cameraChanged=null
   }
 }
