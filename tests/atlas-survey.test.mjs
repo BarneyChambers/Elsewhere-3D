@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {point,line,polygon,rect,centerBox,HALF} from '../src/geo.js'
+import {mapRecords} from '../src/tiles.js'
+import {compareGeometry,surveyPoint,tolerance,refits,rotating,seam} from '../tools/atlas-geometry.mjs'
+import {buildReport,changes,verifyCoverage} from '../tools/atlas-survey.mjs'
+
+const url=f=>new URL('../'+f,import.meta.url)
+const read=f=>JSON.parse(readFileSync(url(f)))
+const archive=read('Elsewhere/docs/feature-inventory.json'),policy=read('docs/Atlas-coverage.json')
+const baseline=read('docs/Atlas-sample.json'),rows=read('docs/Atlas-corpus.json')
+
+test('both camera and game surveys require explicit tag decisions with live source paths',()=>{
+  assert.ok(rows.length>=32)
+  assert.equal(new Set(rows.map(s=>s.name)).size,rows.length)
+  for(const kind of ['city','suburb','village','dairy','forest','desert','cirque','coast','flats','gorge','metro','rail'])
+    assert.ok(rows.find(r=>r.name===kind)?.source)
+  assert.deepEqual(baseline.geometry.samples.map(s=>s.name),rows.concat(rotating(1)).map(s=>s.name))
+  assert.notDeepEqual(rotating(1),rotating(2))
+  assert.throws(()=>rotating(NaN))
+  for(const g of policy.groups)assert.ok(existsSync(url(g.source)),g.source)
+  assert.equal(baseline.archive,archive.source)
+  assert.deepEqual(baseline.delta,changes(archive,baseline.review))
+  assert.deepEqual(baseline.tolerance,tolerance)
+  const surveys=[baseline.review,baseline.geometry.inventory]
+  assert.deepEqual(verifyCoverage(policy,surveys,[archive]),baseline.coverage)
+  const fake={keys:{unplanned:2},values:{'highway=unplanned':1}}
+  assert.throws(()=>verifyCoverage(policy,[...surveys,fake]),/unplanned/)
+  const modified=structuredClone(surveys)
+  for(const s of modified)delete s.values['building=house']
+  assert.throws(()=>verifyCoverage(policy,modified,surveys),/Lost physical class/)
+  assert.throws(()=>buildReport('x',{...baseline.review,windows:0},baseline.geometry,archive,policy),/cameras differ/)
+})
+
+test('a fresh cross of five tower sectors preserves the public lift, both orders and all four edges',()=>{
+  const windows=[],row=rows.find(r=>r.name==='tower')
+  const result=surveyPoint(row,windows)
+  assert.equal(windows.length,5)
+  assert.ok(result.counts.lines>0&&result.counts.area>0&&result.counts.point>0)
+  assert.ok(result.heightError<=tolerance.seam)
+  verifyCoverage(policy,windows.map(w=>({keys:Object.fromEntries(w.features.flatMap(f=>Object.entries(f.tags))),values:{}})))
+})
+
+test('normalised road re-entry, holes and multiple cuts detect actual movement, omission and duplication',()=>{
+  const origin=[19741568,-6197760],box=centerBox(origin,HALF)
+  const at=(x,z)=>[x+origin[0],z+origin[1]]
+  const ring=(x,w)=>rect(at(x,0),[1,0],w,32)
+  const structure={start:33}
+  const fs=[point('p',at(5,0),{name:'shop'}),
+    line('road',[at(-90,0),at(0,0),at(100,0),at(100,45),at(22,52)],{highway:'primary'},{structure}),
+    polygon('court',ring(0,60),{building:'yes'},{holes:[ring(0,15).map(p=>[p[0],origin[1]+(p[1]-origin[1])*.44])]}),
+    polygon('field',ring(58,30),{landuse:'meadow'})]
+  const features=mapRecords(fs,box)
+  assert.equal(features.filter(f=>f.id==='road').length,2)
+  const issues=items=>compareGeometry(fs,{origin,features:items}).issues
+  assert.deepEqual(issues(features),[])
+  for(const f of features){
+    assert.ok(issues(features.filter(a=>a!==f)).length,f.id)
+    assert.ok(issues([...features,f]).length,f.id)
+  }
+  for(const [id,change] of [['p',f=>f.p[0][0]+=.1],['road',f=>f.p[1][1]+=2],['court',f=>f.holes=[]],
+    ['field',f=>f.p[0][0]+=3],['road',f=>f.structure.start++],['p',f=>f.p[0][0]=NaN]]){
+    const sample=structuredClone(features)
+    change(sample.find(f=>f.id===id))
+    assert.ok(issues(sample).length,id)
+  }
+  assert.throws(()=>refits(fs,fs.slice(1),box),/Omitted/)
+  assert.throws(()=>refits(fs,[point('p',at(6,0),{}),...fs.slice(1)],box),/Unclassified/)
+  const d={origin,heights:new Float32Array(65*65)}
+  const right={origin:at(128,0),heights:new Float32Array(65*65)}
+  right.heights[65*32]=1
+  assert.ok(seam(d,right)>tolerance.seam)
+})

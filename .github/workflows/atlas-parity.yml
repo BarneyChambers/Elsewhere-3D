@@ -124,6 +124,8 @@ jobs:
       - run: pnpm codemap:check
       - run: pnpm build
       - run: pnpm lint
+      - name: Compare atlas coverage and replay sector seams in both orders
+        run: pnpm atlas:survey
       - name: Run the atlas suite on the exact pin
         working-directory: Elsewhere
         run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
@@ -140,6 +142,7 @@ jobs:
           name: test-reports
           path: |
             dist/game-tests.xml
+            dist/atlas-survey.json
             Elsewhere/dist/atlas-tests.xml
           if-no-files-found: warn
           retention-days: 14

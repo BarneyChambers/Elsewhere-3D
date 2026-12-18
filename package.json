@@ -15,6 +15,7 @@
     "codemap": "node tools/codemap.mjs",
     "codemap:check": "node tools/codemap.mjs --check",
     "atlas:check": "node tools/check-atlas.mjs",
+    "atlas:survey": "node tools/atlas-survey.mjs",
     "start": "node tools/serve.mjs",
     "host": "node tools/online.mjs",
     "pack:server": "pnpm build && node tools/package-server.mjs",
