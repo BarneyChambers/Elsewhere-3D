@@ -372,6 +372,20 @@ export function panel(app){
         '<p>No progress was replaced. Retry the same start or return to the main menu.</p>'+
         actions(button('quit','Main menu','back'),button('retryStart','Try again','play','primary'))
       break
+    case 'travelFailed':{
+      const {storage,message,request}=app.data,ride=g.trainTrip
+      title=message?'Could not travel':'Travel cancelled'
+      const stay=ride?'Your ride is paused. Your departure checkpoint is unchanged.':'Your survivor is still here. No journey time or supplies were spent.'
+      body=(message?'<p role="alert">'+esc(message)+'</p>':'')+'<p>'+stay+'</p>'+
+        '<p class="note" role="status" id="saveStatus"></p>'+
+        actions(!ride||ride.phase<ride.end?button('resume',ride?'Continue ride':'Resume here','play'):'',
+          ride&&!request.platform?button('platform','Return to platform','back'):'',
+          request.platform?button('quit','Main menu','back'):'',
+          storage||ride?button('export',ride?'Export checkpoint':'Export save','load'):'',
+          storage?button('retryTravel:proceed','Travel without saving','arrow','danger'):'',
+          button('retryTravel',request.platform?'Retry return':'Try travel again','compass','primary'))
+      break
+    }
     case 'saveFailed':
       title='Progress not saved'
       body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export your seed, location, notes and progress before leaving or retry the save.</p>'+

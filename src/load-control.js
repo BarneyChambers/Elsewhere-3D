@@ -46,12 +46,12 @@ export async function prepareView(app,setup){
   try{await init}finally{if(app.viewInit===init)app.viewInit=null}
 }
 
-export function loadProblem(error){
+export function loadProblem(error,alternative='starting point'){
   const message=error?.message||''
   if(/generator mismatch/i.test(message))return 'The map and game versions differ. Reopen the matching game file.'
   if(/took too long|timed out/i.test(message))return 'The location took too long to load. Close other busy tabs and try again.'
   if(/graphics|webgl|shader/i.test(message))return 'Graphics could not present the location. Check browser support or try a lower quality setting.'
   if(/No public platform|No streets|No safe|No starting/i.test(message))return message
-  if(/decode|texture|image|rig|asset/i.test(message))return 'A scene asset could not be read. Retry, or reopen a fresh copy of the game.'
-  return 'The map generator stopped before the location was ready. Try again or choose a different starting point.'
+  if(/decode|texture|image|\brig\b|asset/i.test(message))return 'A scene asset could not be read. Retry, or reopen a fresh copy of the game.'
+  return 'The map generator stopped before the location was ready. Try again or choose a different '+alternative+'.'
 }

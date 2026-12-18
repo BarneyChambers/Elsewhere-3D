@@ -65,6 +65,12 @@ export class SectorStream{
     this.detailRange=nearRange[2]+24
     this.requested=0;this.deferred=0;this.promoted=0;this.discarded=0
   }
+  close(){
+    for(const {data} of this.ready)data?.sheet?.close()
+    this.ready.length=0
+    this.detailReady=null
+    this.space=null
+  }
   measure(start){
     // Include worker queueing and delivery. Size the prefetch window
     // against the slow samples rather than a single fast open field.
@@ -140,12 +146,13 @@ export class SectorStream{
     if(coarse)this.deferred++
     this.world.ask('tile',{i:x,j:z,detail,coarse,mode:g.mode}).then(data=>{
       this.pending=false
-      if(this.space!==g.space)return
+      if(this.space!==g.space){data?.sheet?.close();return}
       this.measure(start)
       this.ready.push({pair,data})
       if(!predict)this.fill()
     },error=>{
       this.pending=false
+      if(this.space!==g.space)return
       if(predict)this.skip=tileKey(...pair)
       else this.error=error
     })

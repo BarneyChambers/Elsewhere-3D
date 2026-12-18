@@ -12,6 +12,8 @@ Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. 
 
 During a local start, press **Esc** or choose **Cancel loading** to go back to the title screen. The game keeps the last confirmed save. If the map or graphics fail, choose **Try again** to reopen the same start. Mouse capture stays off the loading screen. Click the scene after arrival for mouse look if enabled.
 
+During local travel, choose **Cancel travel** while the destination loads. If a map request fails, **Resume here** keeps the current location and **Try travel again** uses the same destination. Check the save status before leaving. If local storage is unavailable, export a backup first.
+
 Switching windows, hiding the tab or losing graphics pauses local play. When you return, choose **Resume** and press the controls again. If you are in a shared world, other players and the server can keep playing while your menu is open.
 
 [Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)

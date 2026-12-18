@@ -82,9 +82,10 @@ import {readLocation} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
-import {finishTrip,canTravel,changeLevel} from './transit.js'
-import {atlasRoute,journeyChange,resumeJourney} from './itinerary.js'
-import {startTrainTrip,leaveTrainTrip} from './train-trip.js'
+import {canTravel,changeLevel} from './transit.js'
+import {atlasRoute,journeyChange} from './itinerary.js'
+import {startTrainTrip} from './train-trip.js'
+import {moveTo,returnTicket,startingSectors} from './travel-load.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
@@ -93,7 +94,7 @@ import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positio
 import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
-import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
+import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
@@ -281,7 +282,7 @@ class App{
     this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.release()
-    this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
+    this.atlas.hide();this.tileStream?.close();this.world?.close();this.world=null;this.view?.reset()
     this.game=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
     this.trace=this.benchmark=this.result=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
@@ -444,6 +445,7 @@ class App{
       const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       if(signal?.aborted){if(claimed)claimed();return}
       this.releaseSlot=claimed
+      this.tileStream?.close()
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
@@ -504,10 +506,10 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0,signal}={}){
+  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0,signal,prepared}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
-    const tiles=this.order(g,1)
+    const tiles=prepared||startingSectors(g.p)
     let lighting
     const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d,true)
@@ -515,13 +517,23 @@ class App{
         const epoch=this.graphics.epoch
         lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g).then(()=>null,error=>error)
       }
-      loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
+      const fraction=(n+1)/tiles.length
+      loading(start.town,prepared ? .72+.13*fraction : .21+.64*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     const capacity=sectorWorkers(navigator)
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
     // Keep the existing worker cap even on a warm restart.
     const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
-    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal)
+    if(prepared){
+      // Spread a staged transfer across paints and release packets as
+      // ownership moves to the destination scene.
+      for(let i=0;i<prepared.length;i++){
+        if(i&&i%3===0)await new Promise(r=>requestAnimationFrame(r))
+        if(this.game!==g||!this.loading)return
+        arrived(prepared[i],i)
+        prepared[i]=null
+      }
+    }else await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal)
     signal?.throwIfAborted()
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
@@ -620,12 +632,6 @@ class App{
       await this.populate(g,start,{attempt:attempt+1,signal})
     }catch(e){if(!signal?.aborted)this.error(e)}
   }
-  order(g,r){
-    const i=tile(g.p[0]),j=tile(g.p[1]),list=[]
-    for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++)list.push([x,z])
-    list.sort(([a,b],[x,z])=>dist2([a*SIZE,b*SIZE],g.p)-dist2([x*SIZE,z*SIZE],g.p))
-    return list
-  }
   endSurvey(){
     this.survey?.close()
     this.survey=null
@@ -653,7 +659,7 @@ class App{
         if(this.game===g&&space===g.space&&!this.survey?.last)this.view.setPanorama(d)
         else d.sheet?.close()
       }).catch(err=>{
-        if(space!==g.space||world!==this.world)return
+        if(space!==g.space||world!==this.world||err.name==='AbortError')return
         this.skippedHorizon=here.join(',')
         console.warn('Distant scenery unavailable',err.message)
       }).finally(()=>{this.panoramaTask=null})
@@ -683,28 +689,7 @@ class App{
     if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
     const change=journeyChange(g,this.data?.fixture,to)
     if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change)
-    this.endSurvey()
-    if(ride)leaveTrainTrip(g)
-    else this.save()
-    this.lock()
-    this.loading=true;this.playing=false;this.panelId=''
-    $('hud').hidden=$('panel').hidden=true
-    loading(to.name,.12,to.kind+' · '+to.minutes+' min')
-    try{
-      const start=await this.world.ask('board',{nonce:g.nonce,trip:to})
-      if(!finishTrip(g,to)){
-        this.loading=false;$('loading').hidden=true
-        this.resume(false);$('hud').hidden=true
-        return
-      }
-      const marker=g.marker
-      this.point=start.p.slice()
-      this.view.reset();g.relocate(start);g.marker=marker
-      resumeJourney(g,change)
-      g.town=start.town||to.name
-      this.data=null
-      await this.populate(g,start,{travel:true})
-    }catch(e){this.error(e)}
+    return moveTo(this,{to,change})
   }
   async travel(q=this.atlas.view,change){
     const g=this.game
@@ -722,20 +707,7 @@ class App{
     }
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
-    if(!this.online?.dedicated)this.save()
-    this.endSurvey()
-    this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
-    $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
-    try{
-      const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
-      this.view.reset();g.relocate(s)
-      resumeJourney(g,change)
-      if(q.airfield){
-        s.airfield=q.airfield
-        g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
-      }
-      await this.populate(g,s,{travel:true})
-    }catch(e){this.error(e)}
+    return moveTo(this,{q,change})
   }
   save(){
     const g=this.game
@@ -847,6 +819,7 @@ class App{
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
     if(this.panelId==='landing'){this.home();return}
+    if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -1094,7 +1067,7 @@ class App{
       try{await this.export(null,current)}
       catch(error){
         if(!current())return
-        if(!['saveFailed','pause'].includes(this.panelId))throw error
+        if(!['saveFailed','pause','travelFailed'].includes(this.panelId))throw error
         this.saveStatus('Export failed · '+error.message)
       }
     }
@@ -1308,6 +1281,9 @@ class App{
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
+      await moveTo(this,{...this.data.request,proceed:k==='proceed'&&this.data.storage})
+    }else if(cmd==='platform'&&this.panelId==='travelFailed'&&g.trainTrip)await moveTo(this,returnTicket(g))
     else if(cmd==='lift'&&this.panelId==='departures'){
       if(changeLevel(g,this.data.fixture,Number(k))){
         this.view.lastHeight=undefined;this.view.camDistance=.45
