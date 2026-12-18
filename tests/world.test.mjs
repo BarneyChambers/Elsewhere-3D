@@ -15,6 +15,38 @@ import {sit} from '../src/seating.js'
 import {withinReach} from '../src/vicinity.js'
 import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,normal,segDist2,inside,inShape} from '../src/geo.js'
 
+test('a mainline turnout retains all three destinations in the sector and inspector',()=>{
+  const w=new World('Survey-f1e9cef3'),p=[11142601.1846,3132610.4105]
+  const d=new Land(w).generate(...p.map(tile),0)
+  const at=d.features.filter(f=>f.tags.railway==='switch'&&dist(f.p[0],p)<.01)
+  assert.equal(at.length,1)
+  assert.equal(new Set(at[0].mainline).size,3)
+  const branches=d.features.filter(f=>f.tags.railway==='rail'&&f.p.some(q=>dist(q,p)<.01))
+  assert.equal(branches.length,4)
+  const info=inspect(w,p).features.find(f=>f.id===at[0].id)
+  assert.equal(info.name,'Railway switch · 3 routes')
+  assert.ok(d.near.data.every(Number.isFinite))
+})
+
+test('surveyed motorway pairs and village approaches keep their local refs through sector crops',()=>{
+  for(const [seed,locations] of [
+    ['Survey-30e5e8e6',[
+      [-13612.879,-200141.670,'A360'],[79762.526,-103545.073,'A82'],
+      [-134248.183,-193568.501,'A56'],[8493.615,-139009.134,'A369']
+    ]],
+    ['Survey-d0b1ae84',[
+      [-2264873.28,-18080684.92,'MDR 317'],[-2265374.13,-18080943.42,'MDR 741'],
+      [-2264255.35,-18079624.89,'MDR 749'],[-2263425.20,-18081497.31,'NH 2']
+    ]]
+  ]){
+    const w=new World(seed)
+    for(const [x,y,ref] of locations){
+      const p=[x,y],fs=w.query(centerBox(p,140),18,{roadsOnly:true})
+      assert.ok(mapRecords(fs,centerBox(p,32)).some(f=>f.tags.ref===ref),ref)
+    }
+  }
+})
+
 test('survey clearings and glacial coasts survive both the map crop and the playable sector',()=>{
   for(const [seed,p,r,z,key,value,conflict] of [
     ['Survey-eb6e8bb1',[419319.264,18169192.703],860,14,'landuse','meadow','wood'],

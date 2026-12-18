@@ -332,7 +332,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
         tile.obstacle(p,ax,.84,.67,tile.h(p),.65)
         loose(tile,tile.scenery.at(-1),tile.containers.at(-1))
       }
-      else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.name)
+      else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.ref?t.ref+' · '+t.name:t.name)
       else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
       else bush(tile,p,r,r(.44,1.23))
     })

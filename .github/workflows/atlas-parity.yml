@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: atlas-check-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  # Preserve the active main run and keep only the latest queued push.
+  # Pull requests can still supersede expensive work on their own branch.
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   verify:

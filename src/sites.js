@@ -1,4 +1,4 @@
-import {vergeLamp} from './streetlights.js'
+import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
 import {fountain} from './fountains.js'
@@ -49,6 +49,32 @@ function beacon(tile,f,u){
   tile.solid(p,p,y,h,null,3.41)
   tile.lights.push({p,y:y+h,kind:'lamp'})
 }
+// Only the sector of the first legal verge can build this sign. A bench,
+// bin or parked car can still occupy the space once the street is dressed.
+// Keep any alternative within that same sector to avoid a duplicate.
+export function placeSign(tile,f){
+  let first=true
+  for(const {p,u} of signPositions(f,tile.fs,tile.junctions)){
+    if(!tile.owns(p)){
+      if(first)return
+      continue
+    }
+    first=false
+    const v=normal(u),y=tile.h(p),m=tile.base,t=f.tags
+    const blocked=tile.solids.some(o=>{
+      if(o.y>y+2.9||o.y+o.h<y)return false
+      if(segDist2(p,o.a,o.b)<(.43+o.r)**2)return true
+      return o.y+o.h>y+2&&[-1.4,-.7,.7,1.4].some(d=>segDist2(add(p,u,d),o.a,o.b)<(.45+o.r)**2)
+    })
+    if(blocked||tile.vehicles.some(car=>dist2(car.p,p)<3.2**2))continue
+    m.pole(p,y,2.97,.053,0x4f5450,T.metal)
+    m.box(p,y+2.08,2.79,.78,.15,0x3d5042,T.metal,u,true)
+    for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+2.12,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)
+    tile.solid(p,p,y,2.97,null,.063)
+    tile.solids.at(-1).sign=f.id
+    return
+  }
+}
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
   if(t.waterway==='waterfall'){
@@ -72,8 +98,26 @@ export function pointFeature(tile,f) {
     }
     return
   }
+  if(t.highway==='motorway_junction'||t.highway==='stop'||t.place&&t.place!=='country'){
+    ;(tile.signs??=[]).push(f)
+    return
+  }
   if(!tile.owns(p))return
   const m=tile.base,y=tile.h(p),r=random(hash(id,tile.seed))
+  if(t.railway==='switch'&&f.approach){
+    // These blades converge along the surveyed lead. The actuating rod
+    // stays below the wheels and the motor lies outside the running rail.
+    const axis=f.approach,q=basis(p,axis)
+    for(const side of [-1,1]){
+      const a=q(.1,.47*side),b=q(3.6,.68*side)
+      tile.near.beam(at(a,tile.h(a)+.084),at(b,tile.h(b)+.084),.046,0x777671,T.metal,4,.019)
+    }
+    const rod=q(2.77,.37),motor=q(2.77,1.36)
+    tile.near.box(rod,tile.h(rod)+.03,.094,.05,2.15,0x474640,T.metal,axis)
+    tile.near.box(motor,tile.h(motor),.65,.19,.42,0x504e41,T.metal,axis)
+    tile.near.box(motor,tile.h(motor)+.19,.57,.034,.38,0xd6aa45,T.metal,axis)
+    return
+  }
   if(t.natural==='tree'){
     tree(tile,p,id,parseFloat(t.height)||r(6,11),t.leaf_type==='needleleaved'?'pine':'broad')
     return
@@ -97,7 +141,7 @@ export function pointFeature(tile,f) {
     const d=(+t.width||3)*.5
     for(const s of [-1,1])m.box(add(p,u,s*d),y,.5,2.36,.5,0x898376,T.brick,u)
   }
-  else if(t.highway==='motorway_junction'||t.highway==='stop'||t.natural==='peak'||t.place&&t.place!=='country'){
+  else if(t.natural==='peak'){
     m.pole(p,y,2.71,.053,0x4f5450,T.metal)
     m.box(p,y+1.89,2.79,.78,.15,0x3d5042,T.metal,u,true)
     for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+1.93,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)

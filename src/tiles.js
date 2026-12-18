@@ -54,7 +54,7 @@ import {ways} from './streets.js'
 import {planJunctions} from './junctions.js'
 import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
-import {pointFeature,siteFeature} from './sites.js'
+import {placeSign,pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
 import {courtyards} from './courtyards.js'
 import {furnishCourts} from './market.js'
@@ -121,6 +121,7 @@ export function mapRecords(fs,box,canyons=[]){
       entry.isle=f.isle
       if(f.stratum)entry.stratum=f.stratum
     }
+    if(f.mainline)entry.mainline=f.mainline
     if(f.pass)entry.pass=f.pass
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
@@ -386,6 +387,7 @@ class Sector {
       else buildBankCover(this,site)
     }
     this.banks=surveyBanks(this)
+    if(this.signs)for(const sign of this.signs)placeSign(this,sign)
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
     if(pass==='near')return this.near.bake()

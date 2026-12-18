@@ -173,7 +173,7 @@ export function inspect(world,p){
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     const point=f.arrival||entries.get(f.underworld?.id||f.id)
     const arrival=point&&{p:point.slice(),label:f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
-    features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
+    features.push({id:f.id,name:f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
       ...(arrival&&{arrival})})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)

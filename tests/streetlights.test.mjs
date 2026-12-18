@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {point,line,polygon,segDist2,dist2,width} from '../src/geo.js'
-import {vergeLamp,clearLamp} from '../src/streetlights.js'
+import {point,line,polygon,add,tileAt,segDist2,centerBox,dist2,width} from '../src/geo.js'
+import {placeSign} from '../src/sites.js'
+import {vergeLamp,clearLamp,signPositions} from '../src/streetlights.js'
 import {Land} from '../src/tiles.js'
 import {World} from '../Elsewhere/src/world.js'
 
@@ -32,4 +33,50 @@ test('a mapped lantern in a real city sits off every road in its home and neighb
     for(const f of roads)for(let i=1;i<f.p.length;i++)
       assert.ok(segDist2(s.a,f.p[i-1],f.p[i])>=(width(f.tags)*.5+.58)**2,f.id)
   }
+})
+
+test('a village sign may cross a sector seam but is never built twice or inside a pedestrian path',()=>{
+  const road=line('road',[[63,-40],[63,40]],{highway:'tertiary',width:'8'})
+  const path=line('path',[[68,-40],[68,40]],{highway:'footway',width:'2'})
+  const wall=polygon('houses',[[45,-30],[59,-30],[59,30],[45,30]],{building:'yes'})
+  const sign=point('place',[63,0],{place:'village',name:'Glen'})
+  const fs=[road,wall,sign,path],copy=structuredClone(fs)
+  const first=signPositions(sign,fs).next().value
+  assert.ok(first.p[0]>69)
+  assert.deepEqual(signPositions(sign,[...fs].reverse()).next().value,first)
+  const origin=tileAt(sign.p[0]),owner=tileAt(first.p)
+  assert.notEqual(origin,owner)
+  const build=(key,obstacles=[])=>{
+    const tile={fs,owns:p=>tileAt(p)===key,h:()=>4,vehicles:[],solids:[...obstacles],
+      base:{pole(){},box(){}},label(){},solid(a){this.solids.push({a})}}
+    placeSign(tile,sign)
+    return tile.solids.filter(o=>o.sign)
+  }
+  assert.deepEqual(build(origin),[])
+  assert.deepEqual(build(owner),[{a:first.p,sign:'place'}])
+  const blocker={a:first.p,b:first.p,r:.7,y:4,h:2}
+  assert.deepEqual(build(owner,[{...blocker,y:-6}]),build(owner))
+  const [other]=build(owner,[blocker])
+  assert.ok(dist2(first.p,other.a)>1.13**2)
+  assert.deepEqual(fs,copy)
+})
+
+test('a Northwick street sign clears all five carriageways at the real game start',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  const d=land.generate(0,0,0)
+  const signs=d.solids.filter(s=>s.sign==='p0/0/0')
+  assert.equal(signs.length,1)
+  const p=signs[0].a
+  const fs=w.query(centerBox([0,0],100),19)
+  const node=fs.find(f=>f.id==='p0/0/0')
+  assert.deepEqual(node.p,[[0,0]])
+  assert.deepEqual(d.features.find(f=>f.id===node.id).p,node.p)
+  const {u}=signPositions(node,fs).next().value
+  assert.ok(dist2(p,[0,0])>30)
+  for(const f of fs){
+    if(f.kind!=='line'||!f.tags.highway||f.tags.tunnel)continue
+    for(let i=1;i<f.p.length;i++)for(let x=-1.4;x<=1.401;x+=.2)
+      assert.ok(segDist2(add(p,u,x),f.p[i-1],f.p[i])>(width(f.tags)/2+.13)**2,f.id)
+  }
+  assert.ok(d.labels.some(l=>l.text==='Northwick'&&l.c===0x2d453e))
 })

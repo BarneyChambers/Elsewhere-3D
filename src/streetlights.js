@@ -55,3 +55,49 @@ export function vergeLamp(node,features,junctions){
     }
   }
 }
+
+// A place is often labelled at the exact centre of a crossroads. Plan the
+// full board in world space before either sector decides it owns the post.
+export function* signPositions(node,features,junctions=[]){
+  const origin=node.p[0],near=centerBox(origin,44)
+  const nearby=features.filter(f=>hits(near,f.box)&&f.id!==node.id)
+  const paths=nearby.filter(f=>f.kind==='line'&&!f.tags.tunnel&&f.tags.highway&&!road(f.tags))
+  function fits(p,u){
+    for(const d of [0,-1.4,1.4,-.7,.7]){
+      const at=add(p,u,d)
+      if(touchesJunction(junctions,at,.58)||!clearLamp(at,nearby,node.id))return false
+      for(const f of paths){
+        const gap=width(f.tags)*.5+.28
+        for(let i=1;i<f.p.length;i++)if(segDist2(at,f.p[i-1],f.p[i])<gap*gap)return false
+      }
+    }
+    return true
+  }
+  const options=[]
+  for(const f of nearby){
+    if(f.kind!=='line'||!street(f.tags)||f.tags.tunnel||f.tags.bridge)continue
+    const w=width(f.tags)*.5
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],d=segDist2(origin,a,b)
+      if(d>18**2||dist2(a,b)<.01)continue
+      const u=unit(sub(b,a)),n=normal(u),s=dot(sub(origin,a),u),length=Math.sqrt(dist2(a,b))
+      options.push({a,u,n,s,length,w,d,id:f.id,i})
+    }
+  }
+  options.sort((a,b)=>a.d-b.d||(a.id<b.id?-1:a.id>b.id?1:a.i-b.i))
+  const axis=options[0]?.u||[1,0]
+  if(fits(origin,axis))yield {p:origin,u:axis}
+  for(const step of [0,2,4,6,8,10,12,14,16]){
+    for(const {a,u,n,s,length,w} of options){
+      const side=dot(sub(origin,a),n)<0?-1:1
+      for(const offset of step?[step,-step]:[0]){
+        if(s+offset<0||s+offset>length)continue
+        const base=add(a,u,s+offset)
+        for(const gap of [.93,1.75,3.25,4.3])for(const sign of [side,-side]){
+          const p=add(base,n,sign*(w+gap))
+          if(dist2(p,origin)<=20**2&&fits(p,u))yield {p,u}
+        }
+      }
+    }
+  }
+}
