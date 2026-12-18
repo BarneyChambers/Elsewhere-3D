@@ -39,6 +39,7 @@ import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
+import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
@@ -695,6 +696,12 @@ class App{
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.game?.placement)delete this.game.placement
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
+    if(!this.game&&!this.panelId)this.homeFocus=rememberPanel($('home'))
+    if(this.panelId==='pack'&&['craft','journal'].includes(id)){
+      this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
+    }else if(!['craft','journal'].includes(id))this.packReturn=null
+    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))
+      this.pauseFocus=rememberPanel($('panel'))
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
@@ -752,12 +759,26 @@ class App{
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
-    if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){this.show('pause');return}
+    if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){
+      this.show('pause')
+      restorePanel($('panel'),this.pauseFocus,false)
+      this.pauseFocus=null
+      return
+    }
+    if(this.packReturn&&this.game&&['craft','journal'].includes(this.panelId)){
+      const {selected,focus}=this.packReturn
+      this.show('pack',{inspectItem:selected})
+      restorePanel($('panel'),focus,false)
+      return
+    }
     if(this.game&&!this.game.dead){this.resume();return}
     this.panelId='';$('home').inert=false;$('panel').hidden=true;mainMenu(this.saved,this.settings)
+    restorePanel($('home'),this.homeFocus)
+    this.homeFocus=null
   }
   resume(lock=true){
     if(!this.game)return
+    this.packReturn=null;this.pauseFocus=null
     clearTimeout(this.menuNotice)
     if(this.panelId==='pack'||this.panelId==='loot')this.audio.play('packClose')
     else if(['map','atlas','journal','inspect','craft'].includes(this.panelId))this.audio.play('page')
@@ -1392,6 +1413,7 @@ class App{
       if(!e.repeat&&this.playing&&this.online?.dedicated&&['KeyW','KeyS','KeyA','KeyD','Space'].includes(key))
         this.online.monitor.moveAt=e.timeStamp
       if(this.loading||this.opening||this.panelId==='saving')return
+      if(!this.playing&&cyclePanel($('panel'),e))return
       if(g&&!e.repeat&&!g.dead&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
         (this.playing&&!g.flight||this.panelId==='journal'&&this.group==='Tapes')&&
         ['Slash','Semicolon','Quote'].includes(key)){
@@ -1442,7 +1464,7 @@ class App{
           if(index>=0){e.preventDefault();editAction(this,index,e.shiftKey?null:this.selected);return}
           if(key==='KeyX'){this.online?.command(keyAction(key));switchGun(g,key);this.packChanged=true;panel(this);return}
         }
-        if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
+        if(this.panelId==='loot'&&key==='KeyI'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyT'&&this.panelId==='garage'){this.close();return}
         if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){
           if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
@@ -1451,7 +1473,7 @@ class App{
           return
         }
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
-        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
+        if(this.panelId&&({KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
       if(!g||g.dead||e.ctrlKey||e.metaKey||e.altKey)return

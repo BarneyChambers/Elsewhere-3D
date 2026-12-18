@@ -1,3 +1,4 @@
+import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
 import {metroMap} from './underworld-map.js'
@@ -472,7 +473,7 @@ export function panel(app){
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
-        actions(close,f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
+        actions(close,button('pack','Backpack','pack','','<kbd>I</kbd>'),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }
     case 'pack':return inventory(app)
@@ -594,29 +595,20 @@ export function panel(app){
         actions(button('quit','Main menu','back'));break
     default:return
   }
-  const panel=$('panel')
+  const panel=$('panel'),restore=preparePanel(panel,id)
   panel.hidden=false
   const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
-  const focus=keepFocus?.contains(document.activeElement)?document.activeElement:null
-  const y=keepFocus?.closest('.sheet')?.scrollTop
-  const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
-  if(keepFocus){
-    const key=focus?.dataset?.do
-    const next=key?panel.querySelector('[data-do="'+key+'"]'):focus?.id&&$(focus.id)
-    if(next)next.focus({preventScroll:true})
-    panel.querySelector('.sheet').scrollTop=y||0
-  }
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='runtime')app.previewReport()
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='new')app.fitting.mount(app)
-  panel.querySelectorAll('.list').forEach((o,i)=>{o.scrollTop=scroll[i]||0})
+  restore()
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
     if(active)list.scrollTop=Math.max(0,active.offsetTop-list.clientHeight/2+active.offsetHeight/2)

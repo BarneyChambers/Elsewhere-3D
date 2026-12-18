@@ -169,7 +169,7 @@ A solo save lives in your browser and ends when your survivor dies. Use the same
 | **E** · **F** | Interact or board a vehicle, toggle the torch. |
 | **Left mouse** · **R** | Attack, reload. |
 | **Right mouse** or **Y** | With a gun, tap to switch between third and first person. Hold to aim over the shoulder. |
-| **Tab** · **B** · **J** | Inventory, crafting and building, journal. |
+| **Tab** or **I** · **B** · **J** | Open inventory, crafting and building, or journal. In a menu, use **Tab** and **Shift + Tab** to move between controls, **Enter** to choose and **Esc** to go back. **I** switches from loot to inventory or closes the inventory. |
 | **M** · **N** · **L** | Local map, world atlas, location details. |
 
 [All controls](docs/Play.md#controls) · [Bike controls](docs/Driving.md#riding-motorbikes-and-bicycles) · [Multiplayer setup](docs/Multiplayer.md) · [Troubleshooting saves](docs/Play.md#worlds-and-saves)

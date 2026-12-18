@@ -1,0 +1,75 @@
+// Keep a logical control across replacement of the sheet. No DOM nodes
+// survive the render, and no menu history belongs in a survivor save.
+const selector='button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex]'
+const panes='.sheet,.list,.invScroll,.locker,.recipeDetails,.motorList,.tabs'
+const controls=host=>Array.from(host.querySelectorAll(selector)).filter(el=>
+  el.tabIndex>=0&&!el.closest('[inert],[hidden]')&&el.getClientRects().length)
+const fields=['do','inv','option','key','slot','cell','map','back','id']
+
+export function controlId(el){
+  const data=el.dataset
+  const zone=el.closest?.('[data-source-id]')?.dataset.sourceId
+  const label=[el.id||'',el.tagName,zone||'']
+  for(const k of fields)if(data[k]!==undefined){
+    // Vicinity rows sort by distance or price. Removing a drop can change
+    // every later numeric index. Keep the real source identity instead.
+    const value=zone&&k==='inv'?data[k].replace(/^(take|wear|deposit|amount|storeAmount):\d+/,'$1'):data[k]
+    label.push(k,value)
+  }
+  if(label.length===3&&!el.id)label.push(el.getAttribute('aria-label')||el.name||el.textContent.trim().slice(0,70))
+  return JSON.stringify(label)
+}
+
+export function rememberPanel(host){
+  const el=document.activeElement
+  if(!host?.contains?.(el))return null
+  const items=controls(host)
+  const caret=typeof el.selectionStart==='number'?[el.selectionStart,el.selectionEnd]:null
+  return {key:controlId(el),index:Math.max(0,items.indexOf(el)),caret,
+    scroll:[...host.querySelectorAll(panes)].map(p=>[p.scrollLeft,p.scrollTop])}
+}
+export function restorePanel(host,state,first=true){
+  if(!host?.querySelectorAll||host.hidden)return
+  if(!state&&!first)return
+  const items=controls(host)
+  const exact=state&&items.find(el=>controlId(el)===state.key)
+  const next=exact||items[Math.min(state?.index||0,items.length-1)]
+  if(!next)return
+  next.focus({preventScroll:true})
+  if(exact&&state.caret&&typeof next.selectionStart==='number')next.setSelectionRange(...state.caret)
+  if(state?.scroll){
+    host.querySelectorAll(panes).forEach((p,i)=>{
+      const pair=state.scroll[i]
+      if(pair){p.scrollLeft=pair[0];p.scrollTop=pair[1]}
+    })
+  }
+  // A deleted row or narrower viewport can put the nearest control offscreen.
+  const r=next.getBoundingClientRect()
+  for(let p=next.parentElement;p&&p!==host;p=p.parentElement){
+    const box=p.getBoundingClientRect()
+    if(p.scrollHeight>p.clientHeight&&(r.top<box.top-1||r.bottom>box.bottom+1)||
+       p.scrollWidth>p.clientWidth&&(r.left<box.left-1||r.right>box.right+1)){
+      next.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+      break
+    }
+  }
+}
+export function preparePanel(host,id,returnTo){
+  const same=host.dataset?.panelKind===id&&!host.hidden
+  const saved=returnTo||(same?rememberPanel(host):null)
+  if(host.dataset)host.dataset.panelKind=id
+  return ()=>restorePanel(host,saved,!same)
+}
+
+// Tab remains native except at the edge of an open modal. Escape and
+// the visible close action always remain available to leave the sheet.
+export function cyclePanel(host,e){
+  if(e.code!=='Tab'||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||!host||host.hidden)return false
+  const items=controls(host)
+  const index=items.indexOf(document.activeElement)
+  if(index===-1||(e.shiftKey?index===0:index===items.length-1)){
+    e.preventDefault()
+    items.at(e.shiftKey?-1:0)?.focus()
+  }
+  return true
+}

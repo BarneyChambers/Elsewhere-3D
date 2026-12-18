@@ -1,3 +1,4 @@
+import {preparePanel} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
 import {sip} from './food-props.js'
@@ -59,7 +60,7 @@ function nearby(g,sources,valueOf,sort){
         ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name,'smallGold'):''}
       </div>`
     }).join('')
-    return `<section class="vicSource" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
+    return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
       ${rows}
       ${f.storage?`<button class="deposit" data-inv="deposit:${index}">${icon('pack',15)} Stow selected item</button>`:''}
@@ -129,7 +130,7 @@ function inventoryHTML(g,state,near,selected,sort){
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
     <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
       <nav><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting <kbd>B</kbd></button><button data-do="journal">${icon('book',16)} Journal <kbd>J</kbd></button>
-      <button data-do="close" aria-label="Close inventory">Close <kbd>Tab</kbd> ${icon('x',19)}</button></nav></div>
+      <button data-do="close" aria-label="Close inventory">Close <kbd>Esc</kbd> ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
         <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
@@ -186,10 +187,9 @@ export function editAction(app,index,id,source,one){
 
 export function inventory(app){
   const host=document.getElementById('panel'),g=app.game
+  const restore=preparePanel(host,'pack')
   host.hidden=false
   const old=host.querySelector('.locker')
-  const scroll=['nearList','pocketList'].map(id=>old?.querySelector('#'+id)?.scrollTop||0)
-  const focus=document.activeElement?.dataset.inv
   const sources=vicinity(g),layout=packing(g)
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
@@ -201,8 +201,7 @@ export function inventory(app){
     root.querySelector('#packActor').dataset.gear=stampKey
     showPackStage(app)
   }
-  for(const [i,id] of ['nearList','pocketList'].entries())document.getElementById(id).scrollTop=scroll[i]
-  if(focus)Array.from(root.querySelectorAll('[data-inv]')).find(el=>el.dataset.inv===focus)?.focus({preventScroll:true})
+  restore()
   const notify=message=>{document.getElementById('packNote').textContent=message}
   const perform=(key,one=false,cell,count)=>{
     g.order=layout.order
