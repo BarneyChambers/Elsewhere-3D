@@ -1,7 +1,8 @@
 import {islandSample,islandsIn} from '../Elsewhere/src/isles.js'
+import {boatShelfSea as sea} from '../Elsewhere/src/boat-water.js'
 import {HALF,SIZE,add,clamp,hash,heading,hits,normal,pad,street} from './geo.js'
 import {supportPoint,walkSurface} from './levels.js'
-import {paintBanks} from './waterscapes.js'
+import {paintBanks,packColumn} from './waterscapes.js'
 import {T} from './mesh.js'
 import {range} from './range.js'
 import {paintRoll,schemes} from './paint-range.js'
@@ -16,7 +17,6 @@ import {islandRail} from './isle-transit.js'
 const material={...mats,grassland:1,water:5,bare_rock:6,basalt:6,scree:27,gravel:27,sinter:6,glacier:8,
   tundra:0,farmland:10,dirt:29,clay:30,meadow:1,stone:6,ice:8}
 const rockInk={basalt:1,sinter:2,glacier:3,tundra:4}
-const sea={water:'sea',cover:'water',depth:95}
 const underground=f=>f.tags.location==='underground'||+f.tags.layer<0
 
 // Sample the same one-metre land and tide bands as the other water surveys.
@@ -25,12 +25,18 @@ const underground=f=>f.tags.location==='underground'||+f.tags.layer<0
 export function islandMask(tile,res){
   const [a,b]=tile.origin,bands=new Uint8Array(SIZE*SIZE),ink=new Uint8Array(bands.length*4)
   const stages=new Set(),w=tile.world,empty=!islandsIn(w,tile.box).length
+  // Survey-free stretches of the same shelf have a uniform sea column.
+  let waterColumns=empty?new Uint16Array([packColumn(sea)]):undefined
   const surfaces=tile.islandFloors??[]
   for(let z=0,i=0;z<SIZE;z++)for(let x=0;x<SIZE;x++,i++){
     const t=empty?sea:islandSample(w,a+x+.5-HALF,b+z+.5-HALF)??sea
     const band=t.inundation!=null?3+Math.round(100*t.inundation):t.water?2:1
     if(band>2)stages.add(band)
     bands[i]=band
+    if(!empty&&band===2&&t.depth>0){
+      waterColumns??=new Uint16Array(bands.length)
+      waterColumns[i]=packColumn(t)
+    }
     const k=i*4
     ink[k]=(t.water?5:material[t.cover]??1)*8+4
     ink[k+1]=t.cover==='glacier'?161:t.cover==='basalt'?107:t.cover==='sinter'?246:t.cover==='tundra'?159:195
@@ -54,7 +60,7 @@ export function islandMask(tile,res){
       }
     }
   }
-  tile.banks={bands,ink,stages:[...stages].sort((a,b)=>a-b)}
+  tile.banks={bands,ink,waterColumns,stages:[...stages].sort((a,b)=>a-b)}
   if(!res)return null
   const mask=new Uint8Array(res*res*4)
   paintBanks(mask,res,tile.banks)

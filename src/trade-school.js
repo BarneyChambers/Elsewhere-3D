@@ -14,7 +14,7 @@ export function validStudy(s){
     Array.isArray(s.squares)&&s.squares.length<=144&&new Set(s.squares).size===s.squares.length&&
     s.squares.every(k=>typeof k==='string'&&/^-?\d{1,10}:-?\d{1,10}$/.test(k))
 }
-const occupied=g=>g.driving||g.flight||g.pilot||g.swimming||g.air||g.board||g.trainTrip||g.vault||g.evading||g.descent
+const occupied=g=>g.driving||g.flight||g.pilot||g.helm||g.swimming||g.air||g.board||g.trainTrip||g.vault||g.evading||g.descent
 function lesson(g){
   const room=g.space.room(g.p,g.y)
   const near=room?.fittings?.some(f=>f.type==='television'&&dist2(g.p,f.p)<=4**2)

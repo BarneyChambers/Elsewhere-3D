@@ -33,7 +33,7 @@ export function advanceGarments(g,start,activity){
   if(minutes<=0||g.mode!=='survival'||g.benchmark)return
   const sheltered=g.room||g.driving||g.pilot||g.flight||g.trainTrip
   const rain=sheltered?0:g.rain+.45*g.snow
-  const walking=activity==='awake'&&!g.driving&&!g.pilot&&!g.flight&&!g.trainTrip&&!g.swimming&&g.speed>.36
+  const walking=activity==='awake'&&!g.driving&&!g.pilot&&!g.helm&&!g.flight&&!g.trainTrip&&!g.swimming&&g.speed>.36
   const effort=walking?(g.speed>3||g.sprint?2:1):0
   let drying
   if(g.wardrobe){
@@ -97,7 +97,7 @@ export function garmentAction(g,command,fixture){
   if(command!==action+'/'+id||!types.includes(id)||!g.bag[id])return false
   const row=g.garments[id],shower=action==='shower',wash=shower||action==='wash'
   if(!row||(wash?!row.dirt:!row.wear||!['cloth','linen'].includes(action)))return false
-  if(g.swimming||g.air||g.flight||g.driving||g.pilot||g.attack||g.horde.nearest<2.16){
+  if(g.swimming||g.air||g.flight||g.driving||g.pilot||g.helm||g.attack||g.horde.nearest<2.16){
     g.message('Find a safe place on foot first')
     return false
   }

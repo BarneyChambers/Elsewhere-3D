@@ -1,6 +1,7 @@
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {workcloth} from './workwear.js'
 import {stairFinishes} from './stair-finishes.js'
+import {shadeFinish} from './window-dressing.js'
 import {stairOcclusion} from './stair-shade.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
@@ -13,6 +14,9 @@ import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
 import {cityFinish,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
+import {wakeShader,causticLight} from './wake.js'
+import {belowSurface,underwaterColour,underwaterLight} from './underwater.js'
+import {waveVertex,moveWater,waterFragment,distantWater} from './water-surface.js'
 import {frostField} from './frost.js'
 import {furrowFrequency} from './ground-cover.js'
 import {atmosphere,dome} from './sky.js'
@@ -84,6 +88,7 @@ float fbm(vec2 p){
 }
 ${frostField}
 ${atmosphere}
+${distantWater}
 // Near and distant geometry share an extinction curve. If the foreground
 // reaches sky colour before the ridge, the ridge appears to float above it.
 float worldVisibility(float horizontal,float distance3D){
@@ -345,6 +350,8 @@ void main(){
     float stage=mod(floor(tone.b*255.+.5),2.)>.5?waterStage.y:waterStage.x;
     k=step(k-80.,100.*stage);
     coverage=vec2(k,-k);
+  }else if(k==73.||k==74.){
+    coverage=vec2(-1.,k==73.?7.:3.);
   }else if(k>=8.){
     int kind=int(k)-8,corner=kind&3;
     // Nine metres per signed byte step. Test all four corners at the
@@ -441,6 +448,10 @@ void main(){
    float side=dot(normalize(vec3(-ray.z,.001,ray.x)),sun);
    brightness=sat(.068+light*.47+.24*sun.y+side*(treeUV.x-.5)*.85);
    if(powder>.023)base=mix(base,vec3(.719,.774,.824)*(.48+.67*light),settled(powder,snowDrift(p),0.)*foliage*sat(.47+.57*leaf.b));
+ }else if(coverage.y>6.5){
+   // Match the lighthouse lens after tone compression.
+   mirror=vec3(.970,.930,.731);
+   base=vec3(0.);
  }else if(roof){
    base*=.82+.34*noise2(p*.38);
    if(powder>.023)base=mix(base,vec3(.8,.83,.85),settled(powder,snowDrift(p),0.)*.93);
@@ -578,16 +589,25 @@ void main(){
    col=mix(col,min(lit,vec3(.74))+over/(1.+3.85*over),smoothstep(.04,.79,treeUV.w)*smoothstep(.0,.56,driftSurvey.z));
  }
  if(water>.32&&!built&&!canopy){
-   float shimmer=lakeSurvey.w*(noise2(p*vec2(.114,.282)+time*vec2(.035,.071))-.5);
-   vec3 rd=reflect(ray,normalize(vec3(.052*shimmer,1.,-.081*shimmer)));
-   float glitter=pow(sat(dot(rd,sun)),97.);
-   col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
+   float seam=smoothstep(.61,.93,water)*(1.-smoothstep(.03,.24,lakeSurvey.w))*grazingWater(ray);
+   if(seam<1.){
+     float shimmer=noise2(p*vec2(.25,.5)+time*vec2(.035,.071))-.5;
+     shimmer*=mix(.43,1.,lakeSurvey.w)*(1.-smoothstep(436.,1140.,range));
+     vec3 rd=reflect(ray,normalize(vec3(.052*shimmer,1.,-.081*shimmer)));
+     float glitter=pow(sat(dot(rd,sun)),97.);
+     col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
+   }
+   if(seam>.0)col=mix(col,farSea(ray,p,d),seam);
  }
  float visibility=ridgeVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
  // Let distant roofs reveal the hillside behind them instead of
  // turning opaque sky-coloured rectangles in front of it.
  if(built&&range>958.&&hash2(gl_FragCoord.xy)<smoothstep(958.,1435.,range))discard;
- col=mix(air,col,visibility*backdrop);
+ // The detailed beacon starts handing pixels to the chart as soon
+ // as it arrives. Keep its complement opaque through the handover.
+ float appear=coverage.x<-.5?mix(1.,backdrop,smoothstep(drawLimit*.97,drawLimit*1.31,range)):backdrop;
+ if(coverage.y>6.5)visibility=pow(sat(visibility),mix(.61,1.,day));
+ col=mix(air,col,visibility*appear);
  gl_FragColor=vec4(aerialClouds(col,worldPos),1.);
 }
 `
@@ -656,6 +676,7 @@ varying vec2 st;
 flat varying int matID;
 #ifdef TERRAIN
  varying vec3 riverBank;
+ ${waveVertex}
 #endif
 uniform float time;
 uniform vec2 windVelocity;
@@ -1025,6 +1046,9 @@ void main(){
    matID=37;
  #endif
  vn=mat3(modelMatrix)*objectNormal;
+ #ifdef TERRAIN
+   ${moveWater}
+ #endif
  if(matID==109)p.xyz+=rotorOffset(st,vec2(vn.z,-vn.x),time);
  if(matID==105){
    // Packet UVs hold the launch bearing and the apex above the pool.
@@ -1201,6 +1225,7 @@ uniform sampler2D signs;
  uniform int pavement;
  uniform vec3 reveal;
  uniform float inWater;
+ uniform vec4 immersion;
  uniform sampler2D mirror;
  uniform mat4 mirrorPV;
  uniform float mirrorOn;
@@ -1251,6 +1276,13 @@ float bulbLight(vec3 n){
 ${motorFragment}
 ${windshieldFunctions}
 vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
+#if defined(STAIR_SHADE) && !defined(TERRAIN)
+ ${causticLight}
+#endif
+#ifdef TERRAIN
+ ${waterFragment}
+ ${wakeShader}
+#endif
 float lightCone(vec3 n,vec3 dv,float d){
  float k=smoothstep(.829,.968,dot(lampAxis,-dv));
  return lightOn*k*(.25+.75*sat(dot(n,dv)))*min(1.8,21./(2.+d*d*.42));
@@ -1276,6 +1308,8 @@ void main(){
  vec3 reflections=vec3(0.);
  float reflectivity=0.;
 #ifdef TERRAIN
+ float waterFootprint=length(fwidth(vp.xz));
+ float bubbles=0.;
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
@@ -1284,7 +1318,7 @@ void main(){
  int m=int(floor(inkCell.r*255./8.));
  float band=floor(surveyInk.a*255.+.5);
  bool shallows=band>=3.&&band<=210.;
- if(m==5&&band>=211.&&band<255.&&abs(inkCell.b-129./255.)<.001&&vp.y>.12)m=6;
+ if(m==5&&band>=211.&&band<255.&&abs(inkCell.b-129./255.)<.001&&vp.y-breaker.x>.12)m=6;
  if(shallows&&band<=(band>=110.?110.+100.*waterStage.y:3.+100.*waterStage.x))m=5;
  // A river's free surface carries its own interpolated sounding. Under it,
  // the sloped terrain is gravel even if the flat map painted a blue pixel.
@@ -1425,9 +1459,10 @@ void main(){
      float glint=(1.-smoothstep(.0,.074,abs(depth-.059-.122*run.x)))*close;
      albedo+=vec3(.068,.077,.074)*glint;
    }else{
-     vec2 drift=uv*vec2(.5,1.25)+vec2(time*.12,-time*.39);
-     w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
-     n=normalize(n+vec3(sin(w*3.14)*.047,0.,cos(w*4.1)*.058));
+     bool surveyed=band>=211.&&band<255.;
+     bool inland=riverBank.z<.0||(surveyed&&riverBank.z==.0&&inkCell.b<128.5/255.);
+     vec3 ripples=smallWaves(n,uv,d,waterFootprint,(river||inland?.54:.87)+.27*rain+.38*storm);
+     w=ripples.x+ripples.y;
      albedo=vec3(.095,.191,.198)*(.84+w*.14);
      if(river){
        float depth=max(.0,vc.r*8.25-1.5);
@@ -1436,16 +1471,14 @@ void main(){
        vec3 margin=tex(4,uv*.39+n.xz*.29)*vec3(.614,.654,.596);
        albedo=mix(margin,lake,smoothstep(-.07,.93,depth))*(.87+w*.13);
      }else if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
-     else if(band>=211.&&band<255.){
-       vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
-       albedo=sounding*(.84+w*.14);
-     }else if(riverBank.z>0.){
-       float depth=riverBank.z;
-       float transparency=1.-smoothstep(.05,1.15,depth);
-       vec3 shelf=mix(vec3(.122,.312,.295),vec3(.045,.164,.204),smoothstep(.48,16.,depth));
-       vec3 water=mix(shelf,vec3(.031,.095,.151),smoothstep(18.,240.,depth));
-       vec3 sand=tex(13,uv*.45+n.xz*.21)*vec3(.71,.78,.706);
-       albedo=mix(water,sand,transparency)*(.87+w*.13);
+     else if(surveyed||riverBank.z!=.0){
+       float depth=abs(riverBank.z);
+       // The wet cells can be narrower than a grid square. In the final
+       // metre use the local sounding where the anchored grid reaches zero.
+       if(surveyed&&depth<1.)depth=mix(exp((band-211.)*(4./43.))-1.,depth,smoothstep(.0,1.,depth));
+       albedo=oceanBed(depth,uv,n,ray,ripples,d);
+       if(inland)albedo=mix(albedo,vec3(.047,.171,.149),.41);
+       else bubbles=surfFoam(depth,ripples,d,uv,waterFootprint);
        edge=1.-smoothstep(.012,.41,depth);
      }
    }
@@ -1467,9 +1500,17 @@ void main(){
      n=normalize(n+vec3(ripple.x,0.,ripple.y));
      albedo=mix(albedo,vec3(.75,.87,.89),wake);
    }
-   float fres=pow(1.-sat(dot(-ray,n)),2.73);
-   reflectivity=(river?(.116+.766*fres)*(1.-edge*.758):.21+.75*fres)*(1.-wake);
-   spec=.72;
+   if(d<98.){
+     float churn=hullWater(vp,uv,n,albedo);
+     float trail=propWash(vp,uv,n,albedo);
+     bubbles=max(bubbles,max(churn,trail)*(1.-smoothstep(71.,98.,d)));
+     n=normalize(n);
+   }
+   albedo=mix(albedo,vec3(.81,.897,.896),bubbles);
+   bubbles=max(bubbles,wake);
+   float fres=pow(1.-sat(dot(-ray,n)),3.8);
+   reflectivity=(.063+.88*fres)*(1.-edge*.67)*(1.-bubbles);
+   spec=.139*(1.-bubbles);
  }else if(m==19){
    // Cover follows world coordinates across sectors. Existing fine noise
    // breaks up the transition without changing either end of the gradient.
@@ -1690,25 +1731,31 @@ void main(){
    // Impact rings only disturb puddles and open water. The field is
    // world-locked, even when the renderer origin moves by a sector.
    if(quality>0&&d<32.&&rain>snow+.028){
-     vec2 cell=uv*3.;
-     float id=hash2(floor(cell));
-     float phase=fract(time*1.53+id);
-     vec2 local=fract(cell)-.5;
+     vec2 cell=mat2(2.75,1.,-1.,2.75)*uv;
+     vec3 id=waterNoise(floor(cell));
+     float phase=fract(time*(1.9+.84*id.z)+id.x);
+     vec2 local=fract(cell)-(.238+.524*id.yz);
      float radius=length(local);
-     float ring=1.-smoothstep(.0,.104,abs(radius-.457*phase));
-     float amplitude=ring*(1.-phase)*(rain-snow)*(1.-smoothstep(17.,32.,d))*step(.156,id);
-     n=normalize(n+vec3(local.x,.0,local.y)*amplitude*.389);
-     albedo+=vec3(.136,.178,.194)*amplitude;
+     float ring=1.-smoothstep(.0,.053,abs(radius-.195*phase));
+     float amplitude=ring*(1.-phase)*(rain-snow)*(1.-smoothstep(6.,24.,d))*step(.417,id.x);
+     n=normalize(n+vec3(local.x,.0,local.y)*amplitude*.69);
+     albedo+=vec3(.087,.123,.129)*amplitude;
    }
    vec3 rr=reflect(ray,n);
    reflections=skyBase(rr)*.84;
    if(mirrorOn>.5){
-     vec4 p=mirrorPV*vec4(vp,1.);
-     // Keep the contact of a pier and its reflection close at long range.
-     float rippleDist=river?mix(.388,.135,smoothstep(9.,52.,d)):m==5?.377:.82;
-     vec2 ru=p.xy/p.w*.5+.5+n.xz*rippleDist;
-     float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
-     reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
+     // Project a short distance along the reflected ray. A ripple then
+     // moves the reflected image in camera space even when sailing west.
+     // Cap the reach so piers stay attached to their feet at distance.
+     float reach=m==5?min(d*(river?.29:.193),9.):.0;
+     vec4 p=mirrorPV*vec4(vp+rr*reach,1.);
+     if(p.w>.064){
+       vec2 ru=p.xy/p.w*.5+.5;
+       if(m!=5)ru+=n.xz*.82;
+       float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
+       vec3 reflectedScene=texture(mirror,clamp(ru,0.,1.)).rgb;
+       reflections=mix(reflections,reflectedScene,inImage*.92);
+     }
    }
  }
  // The grid contains only nearby vehicle footprints. Reject other levels
@@ -2175,11 +2222,18 @@ void main(){
  #endif
  #ifndef RIGID_TRIM
  // Both ordinary and damaged panes use the transparent window pass.
+ vec2 paneUV=st;
+ float dress=-1.;
+ if((m==15||m==38||m==61)&&st.x<-.5&&st.y<-.5){
+   vec2 tag=floor(-st*.5-.25);
+   dress=dot(tag,vec2(1.,16.));
+   paneUV+=2.*(tag+1.);
+ }
  if(m==61){
    // Thin triangular splinters cling to the edges of the damaged sash.
-   vec2 nearEdge=min(st,1.-st);
+   vec2 nearEdge=min(paneUV,1.-paneUV);
    float slot=min(nearEdge.x,nearEdge.y);
-   float edge=nearEdge.x<nearEdge.y?st.y:st.x;
+   float edge=nearEdge.x<nearEdge.y?paneUV.y:paneUV.x;
    float n0=edge*17.+vc.b*11.;
    float jag=(.04+.15*hash2(vec2(floor(n0),vc.b)))*abs(fract(n0)-.63);
    float depth=.009+jag;
@@ -2193,33 +2247,35 @@ void main(){
    if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
    bool shop=m==23||m==39;
-   float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+   float edge=min(min(paneUV.x,1.-paneUV.x),min(paneUV.y,1.-paneUV.y));
    // Each frame has a constant tint. A second layer slides behind the
    // glazing, so the curtains and reflections move at different depths.
    float seed=hash2(floor(vc.xy*255.+.5))+vc.b*3.239;
    seed=fract(seed);
    vec2 quadrant=vec2(step(.44,seed),shop?0.:1.);
-   vec3 old=tex(15,clamp(st,.013,.987)*.5+quadrant*.5);
+   vec3 old=tex(15,clamp(paneUV,.013,.987)*.5+quadrant*.5);
    vec3 rr=reflect(ray,n);
    vec2 away=vec2(dot(rr,vec3(n.z,0.,-n.x)),rr.y);
    // Project the view through the reveal, then a little further onto
    // the curtains. Both depths stay attached to the sash in motion.
    float facing=sat(-dot(n,ray));
    vec2 stepIn=away/max(.32,facing);
-   vec2 recess=st+stepIn*(shop?.027:.071);
+   vec2 recess=paneUV+stepIn*(shop?.027:.071);
    vec2 roomUV=recess+stepIn*(.034+.057*seed);
-   float dirt=tex(2,st*vec2(1.86,.4)+seed).r;
-   float aa=min(.031,.5*max(fwidth(st.x),fwidth(st.y)));
+   float dirt=tex(2,paneUV*vec2(1.86,.4)+seed).r;
+   float aa=min(.031,.5*max(fwidth(paneUV.x),fwidth(paneUV.y)));
    float frame=1.-smoothstep(.02-aa,.032+aa,edge);
    float sash=shop?.008:.013;
-   float crossbar=min(abs(st.x-.5),abs(st.y-.61));
-   if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(st.x-.5)-.25)*1.64);
+   float crossbar=min(abs(paneUV.x-.5),abs(paneUV.y-.61));
+   if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(paneUV.x-.5)-.25)*1.64);
    float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
    float value=roomUV.y;
    float type=fract(seed*8.91);
    vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
    room*=.37+.68*smoothstep(.01,.73,1.-value);
-   if(!shop&&seed>.276&&seed<.71){
+   if(dress>=0.){
+     ${shadeFinish}
+   }else if(!shop&&seed>.276&&seed<.71){
      float w=.13+type*.27+.31*abs(value-.41);
      float x=min(roomUV.x,1.-roomUV.x)+(.5-seed)*.198*(roomUV.x-.5);
      float fold=.73+.214*sin(53.*roomUV.x+seed*9.+value*.94);
@@ -2239,7 +2295,7 @@ void main(){
    vec3 lining=mix(vec3(.109,.093,.078),vec3(.461,.429,.364),1.-smoothstep(-.012,.031,recess.y));
    vec3 glass=mix(lining,mix(room,old,shop?.29:.116),jamb)*(.51+.49*contact);
    float glancing=1.-facing;
-   float tint=clamp(.061+glancing*glancing*.663+st.y*.079+wet*.047+.079*type,.08,.79);
+   float tint=clamp(.061+glancing*glancing*.663+paneUV.y*.079+wet*.047+.079*type,.08,.79);
    float reflectedEdge=noise2(away*vec2(9.,2.))+(.5-type)*.15;
    vec3 groundTint=vec3(.147,.154,.153)*(.4+.6*day);
    vec3 glow=mix(groundTint,skyBase(rr),smoothstep(.025,.37,rr.y+reflectedEdge*.22));
@@ -2260,7 +2316,7 @@ void main(){
      albedo=mix(vec3(.126,.159,.164),vec3(.099,.28,.324)*(.81+seed*.24),clear);
      reflectivity=clear*(.595+tint*.30);reflections*=vec3(.64,.81,.915);
    }
-   spec=.49*clear;shine=(.05+st.y*.093)*clear;
+   spec=.49*clear;shine=(.05+paneUV.y*.093)*clear;
    if(seed>(vc.r>.917?.69:.882)&&clear>.01){
      float lamp=(1.-day)*fade*clear;
      reflectivity+=lamp*.422;
@@ -2313,7 +2369,7 @@ void main(){
    spec=.6;shine=.22;
    albedo*=.56+tex(2,st*.65).r;
  }
- if(m==27)emissive=1.15;
+ if(m==27||m==${T.harbourLamp})emissive=1.15;
  // Electronics have vertex-painted displays. Neon advertisements sample
  // the sign atlas and architectural screens use cut-out geometry.
  if(m==${T.display})emissive=.984+.187*(1.-day);
@@ -2828,6 +2884,12 @@ void main(){
  col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
  col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
  col=mix(col,reflections,clamp(reflectivity,.0,.94));
+ #ifdef TERRAIN
+ if(m==5)col+=seaGlint(reflected,waterFootprint,bubbles,shadow);
+ #endif
+ #if defined(STAIR_SHADE) && !defined(TERRAIN)
+ if(d<37.&&hullSize[0].x>.0)waterBounce(vp,worldXZ,n,col);
+ #endif
  if(emissive>0.)col=albedo*emissive;
  #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
  // A cloth normal map can face away from the camera inside a fold.
@@ -2970,14 +3032,27 @@ void main(){
  // Keep the brightest sunlit surfaces separable before the byte target.
  vec3 over=max(vec3(0.),col-.74);
  col=min(col,vec3(.74))+over/(1.+3.85*over);
+ #ifdef TERRAIN
+ if(m==5){
+   // The opaque colour target has an unused alpha channel. Flag water
+   // so the screen pass skips its solid-surface occlusion estimator.
+   opacity=0.;
+   if(riverBank.z>.0&&detailFade>.0&&d>drawLimit*.475){
+     float seam=smoothstep(drawLimit*.475,drawLimit*.673,d)*grazingWater(ray);
+     if(seam>.0)col=mix(col,farSea(ray,worldXZ,d),seam);
+   }
+ }
+ #endif
  float horizontal=length(vp.xz-cameraPosition.xz);
  float depthFog=1.-worldVisibility(horizontal,d);
+ if(m==${T.harbourLamp})depthFog=1.-pow(sat(1.-depthFog),mix(.61,1.,day));
  vec3 air=airColor(ray);
  float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze)*(1.-burial));
  if(burial>.0)col=mix(col,vec3(.038,.055,.066),burial*smoothstep(9.,79.,d));
  col=aerialClouds(col,vp);
  #ifdef TERRAIN
+ ${belowSurface}
  if(inWater>.5&&m==5&&d<18.){
    vec2 xy=gl_FragCoord.xy*reveal.xy;
    float surface=.065/(1.0000079-gl_FragCoord.z);
@@ -3033,8 +3108,10 @@ uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
 uniform vec2 sunScreen,portraitLens;
+uniform vec4 immersion;
 uniform float sunFacing,boost,damage,lowLife,wetLens,focus,lensPower;
 uniform int quality;
+${underwaterLight}
 varying vec2 st;
 float hash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -3136,11 +3213,12 @@ vec3 sightGlass(vec3 c,float grain){
  return mix(glass,rim,smoothstep(.99,1.003,r));
 }
 void main(){
- vec3 c=texture(frame,st).rgb;
+ vec4 sampleFrame=texture(frame,st);
+ vec3 c=sampleFrame.rgb;
  if(quality>0)c=smoothEdge(c);
  float center=z(st);
  float j=hash(gl_FragCoord.xy);
- if(quality>0&&center<48.){
+ if(quality>0&&center<48.&&sampleFrame.a>.9){
    // Compare opposite samples at each radius. Subtract the local slope
    // so that a sloping sleeve or paved street does not shadow itself.
    float occlusion=0.;
@@ -3169,6 +3247,7 @@ void main(){
  vec2 offset=st-.5;
  float vignette=dot(offset,offset);
  if(portraitLens.y>.001)c=lens(c,center,j);
+ ${underwaterColour}
  float mono=luma(c);
  // A cool toe and restrained warm sun. Keep material detail anchored
  // to the world and let the scene's own edges describe its facets.

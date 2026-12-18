@@ -1,3 +1,4 @@
+import {louvres} from './window-dressing.js'
 import {T} from './mesh.js'
 import {architecture,cityAt} from './regions.js'
 import {sweptEave} from './chinese-roofs.js'
@@ -53,7 +54,7 @@ function windowGarden(m,q,u,x,y,seed){
 
 // Flat slats are resolved in the material, with full-depth projecting
 // boards at close range. A separate random stream preserves all openings.
-export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid){
+export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade){
   const {paint,stain,r}=o,n=tile.near,m=tile.base
   const clearance=(dx-w)/2-.124
   if(level<4&&o.shutters&&clearance>.258){
@@ -63,7 +64,7 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
       if(front&&!level&&Math.abs(cx-mid)<1.109+board*.5)continue
       const lost=r()<.048
       if(lost)continue
-      m.panel(q(cx,.082),u,base,board,h,scale(stain,r(.873,1.177)),T.louver)
+      louvres(m,q(cx,.082),u,base,board,h,scale(stain,r(.873,1.177)),s,shade)
       if(!level){
         n.wall(q(edge,.004),q(edge,.082),base,h,scale(stain,.64),T.wood)
         n.wall(q(edge+s*board,.082),q(edge+s*board,.009),base,h,scale(stain,.91),T.wood)

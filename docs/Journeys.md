@@ -8,6 +8,14 @@ The step-free option avoids stairs, high kerbs and steep paths. The estimates us
 
 Blue signs carry the shared cycle track number in both directions. Yellow tactile strips mark the lowered edge of a pavement. Follow the zebra stripes across the carriageway.
 
+## If a trip is interrupted
+
+**Cancel travel** or **Esc** stops local travel while the destination is being prepared. The original area stays open until all nine arrival sectors are ready. The game then removes Cancel and opens the destination. A failed or cancelled request leaves you at the departure point with no travel time charged. Choose **Resume here** or **Try travel again**.
+
+If you are riding a train or boat, you can **Continue ride** before the last stop. A failed arrival also offers **Return to platform**. That loads the original boarding point. **Export checkpoint** keeps a file of your survivor there.
+
+If your departure could not be saved, free storage and retry. You can also export a backup before choosing **Travel without saving**. The game still attempts to save the arrival. Online moves depend on the host and cannot be cancelled once approved.
+
 ## Public lifts
 
 On foot, choose **Walk** or **Step-free** on the field map. The route starts on your actual floor. Choose **To −1 Arcade**, **To G Street** or **To +1 Platform / deck**, pick a point within 4 m of the passage and choose **Route**. You can also follow a [World atlas route](../Elsewhere/docs/Journeys.md) from the indicated starting floor.

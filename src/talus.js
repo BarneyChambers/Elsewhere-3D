@@ -45,9 +45,12 @@ export function slab(m,p,y,r,axis,s,h,c,small,bed){
     triangle(rings[2][i],crest,rings[2][j])
   }
 }
+export function stoneProfile(r,size){
+  const c=r.pick([0x6c6663,0x514f4d,0x776e60,0x656669,0x615d55])
+  return {c,h:size*r(.37,1.08),axis:dir(r()*TAU)}
+}
 export function rock(tile,p,r,size){
-  const y=tile.h(p),c=r.pick([0x6c6663,0x514f4d,0x776e60,0x656669,0x615d55])
-  const h=size*r(.37,1.08),axis=dir(r()*TAU)
+  const y=tile.h(p),{c,h,axis}=stoneProfile(r,size)
   // Keep additional variation independent of the distribution of objects
   // around a breakwater and of the shape of neighbouring boulders.
   const rand=random(hash(p.join('/'),tile.seed))

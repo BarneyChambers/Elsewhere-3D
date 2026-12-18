@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142a31">
+<title>Boat Yard · Elsewhere 3D</title>
+<style>/*printing*/</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <button class="brand" data-page="studio" aria-label="Elsewhere 3D Boat Yard">
+      <svg width="53" viewBox="0 0 54 40" fill="#ff6038" aria-hidden="true">
+        <path d="M2 14 25 7v20l-13-2zm50 0L29 7v20l13-2zM14 7l3-5h20l3 5-13-4z"/>
+        <path d="M2 30q6-4 12 0t12 0 12 0 14 0v5q-7-4-14 0t-12 0-12 0-12 0z"/>
+      </svg>
+      <span>Elsewhere<sup>3D</sup></span><b>Boat Yard</b>
+    </button>
+    <nav aria-label="Workspace">
+      <button data-page="studio"><i data-icon="cube"></i>Studio</button>
+      <button data-page="catalogue"><i data-icon="grid"></i>Catalogue</button>
+      <button data-page="saved"><i data-icon="bookmark"></i>Saved <small id="count">0</small></button>
+    </nav>
+    <div class="export">
+      <button class="solid pale" id="export" aria-expanded="false" aria-controls="downloads"><i data-icon="download"></i>Export<i data-icon="down"></i></button>
+      <div id="downloads" hidden>
+        <button id="picture"><i data-icon="photo"></i>Transparent PNG</button>
+        <button id="model"><i data-icon="cube"></i>3D model · GLB</button>
+        <button id="poster"><i data-icon="poster"></i>Catalogue poster</button>
+        <button id="lineup"><i data-icon="grid"></i>Saved line-up · PNG</button>
+        <button id="saveFile"><i data-icon="archive"></i>Saved builds · JSON</button>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="studio" aria-label="Boat studio">
+    <div class="bench">
+      <article id="stage" aria-label="3D boat preview">
+        <div class="sectionHead">
+          <div>
+            <div class="eyebrow"><span class="tier" id="rarity"></span><span id="family"></span><span id="drive"></span></div>
+            <h1 id="name">Boat Yard</h1>
+          </div>
+          <div class="actions">
+            <button id="night" class="square" title="Night lighting" aria-label="Night lighting" aria-pressed="false"><i data-icon="moon"></i></button>
+            <button id="expand" class="square" title="Expand preview (F)" aria-label="Expand preview" aria-pressed="false"><i data-icon="expand"></i></button>
+            <button id="pin" class="square" title="Save build (S)" aria-label="Save build" aria-pressed="false"><i data-icon="bookmark"></i></button>
+          </div>
+        </div>
+        <div id="viewport">
+          <canvas id="boat" tabindex="0" aria-label="3D model. Drag or use arrow keys to orbit. Scroll or press plus and minus to zoom."></canvas>
+          <p id="fallback" role="alert" hidden></p>
+        </div>
+        <div class="stageFoot">
+          <dl class="readout">
+            <div><dt>Length</dt><dd id="length"></dd></div>
+            <div><dt>Beam</dt><dd id="beam"></dd></div>
+            <div><dt>Draught</dt><dd id="draft"></dd></div>
+            <div><dt>Top speed</dt><dd id="speed"></dd></div>
+          </dl>
+          <div class="hint"><i data-icon="orbit"></i>Drag to orbit · Scroll to zoom</div>
+        </div>
+        <div class="viewBar" role="group" aria-label="Camera controls">
+          <button id="turn" aria-pressed="false" title="Auto rotate (Space)"><i data-icon="play"></i><span>Rotate</span></button>
+          <div class="camera">
+            <button data-angle="angle" aria-label="Three quarter view">3/4</button>
+            <button data-angle="bow">Bow</button>
+            <button data-angle="side">Side</button>
+            <button data-angle="stern">Stern</button>
+            <button data-angle="top">Top</button>
+            <button data-angle="helm">Helm</button>
+            <button data-angle="drive">Drive</button>
+          </div>
+          <div class="zoom">
+            <button id="out" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+            <button id="in" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+            <button id="home" aria-label="Reset camera" title="Reset camera (R)"><i data-icon="reset"></i></button>
+          </div>
+        </div>
+      </article>
+      <aside aria-label="Build a boat">
+        <div class="row">
+          <h2>Build</h2>
+          <button id="random" class="solid accent" title="Draw a weighted random boat (N)"><i data-icon="shuffle"></i>Random boat</button>
+        </div>
+        <div>
+          <label for="type">Boat design</label>
+          <div class="inline typeLine">
+            <button id="prev" class="square" aria-label="Previous boat" title="Previous boat"><i data-icon="prev"></i></button>
+            <select id="type"></select>
+            <button id="next" class="square" aria-label="Next boat" title="Next boat"><i data-icon="next"></i></button>
+          </div>
+        </div>
+        <div>
+          <div class="row"><label for="seed">Hull seed</label><button class="link" id="reroll" title="Reroll the hull, keep the paint (D)"><i data-icon="dice"></i>Reroll</button></div>
+          <form class="inline" id="seedForm">
+            <input id="seed" maxlength="10" inputmode="numeric" spellcheck="false" autocomplete="off" required>
+            <button class="outline" type="submit" id="apply">Apply</button>
+          </form>
+        </div>
+        <div>
+          <label for="outfit">Deck outfit</label>
+          <select id="outfit" title="Switch to a seed with this outfit"></select>
+        </div>
+        <div>
+          <div class="row"><label id="paintLabel">Paint scheme</label><span id="paintName"></span></div>
+          <div id="paint" role="group" aria-labelledby="paintLabel"></div>
+        </div>
+        <div class="inspect" role="group" aria-label="Inspect moving parts">
+          <button data-opt="lights" aria-pressed="false"><i data-icon="lamp"></i>Lights</button>
+          <button data-opt="steer" aria-pressed="false"><i data-icon="wheel"></i>Steer</button>
+          <button data-opt="run" aria-pressed="false"><i data-icon="spin"></i>Engine</button>
+          <button data-opt="water" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M2 9q2-2 5 0t5 0 5 0 5 0M2 14q2-2 5 0t5 0 5 0 5 0M2 19q2-2 5 0t5 0 5 0 5 0M12 2v4"/>
+            </svg>Waterline
+          </button>
+        </div>
+        <form id="codeForm">
+          <div class="row"><label for="code">Boat code</label><button id="how" class="link" type="button">Drive in Explore<i data-icon="help"></i></button></div>
+          <div class="inline">
+            <input id="code" maxlength="40" placeholder="Paste an EW1 code" spellcheck="false" autocomplete="off" required>
+            <button class="solid" id="copy" type="submit"><i data-icon="copy"></i>Copy</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+    <section id="shelf" aria-label="Browse boats">
+      <div class="row">
+        <div class="inline"><h2>More boats</h2><button class="link" data-page="catalogue">View all <span id="total"></span><i data-icon="arrow"></i></button></div>
+        <div class="inline">
+          <button class="square" id="back" title="Previous boats" aria-label="Previous boats"><i data-icon="prev"></i></button>
+          <button class="square" id="forward" title="Next boats" aria-label="Next boats"><i data-icon="next"></i></button>
+        </div>
+      </div>
+      <div class="cards" id="strip"></div>
+    </section>
+    <section id="details" aria-label="Specification">
+      <h2>Specification</h2>
+      <dl class="readout">
+        <div><dt>Rated power</dt><dd id="kw"></dd></div>
+        <div><dt>Mass</dt><dd id="mass"></dd></div>
+        <div><dt id="fuelLabel">Tank</dt><dd id="tank"></dd></div>
+        <div><dt>Seats</dt><dd id="seats"></dd></div>
+        <div><dt>Typical waters</dt><dd id="waters"></dd></div>
+        <div><dt>Typical berths</dt><dd id="sites"></dd></div>
+      </dl>
+    </section>
+  </section>
+  <section id="library" hidden aria-label="Boat catalogue">
+    <div class="sectionHead">
+      <div><div class="eyebrow">Elsewhere 3D &nbsp; / &nbsp; Boat Yard</div><h1 id="heading">Catalogue</h1></div>
+      <button class="outline" id="import" hidden><i data-icon="upload"></i>Import JSON</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="filters">
+      <div class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search boats, hulls, outfits…" aria-label="Search boats" autocomplete="off"></div>
+      <select id="tierFilter" aria-label="Filter by rarity"><option value="">All rarities</option></select>
+      <select id="driveFilter" aria-label="Filter by drive"><option value="">All drives</option></select>
+      <select id="waterFilter" aria-label="Filter by water"><option value="">All waters</option></select>
+      <select id="sort" aria-label="Sort boats">
+        <option value="">Default order</option><option value="name">Name A–Z</option>
+        <option value="speed">Fastest first</option><option value="length">Shortest first</option>
+      </select>
+    </div>
+    <div class="row results"><span id="results" role="status"></span><button id="clear" class="link">Clear filters</button></div>
+    <div class="cards" id="cards"></div>
+    <div id="empty" hidden><h2>No saved boats</h2><p>Use the bookmark to save a build here or import a Boat Yard JSON file.</p><button class="solid" data-page="catalogue">Browse catalogue<i data-icon="arrow"></i></button></div>
+  </section>
+  <footer><span>Elsewhere 3D &nbsp; / &nbsp; Boat Yard</span><span id="storage"></span>
+    <button id="show-notices">Credits and licences</button><button id="help">Keyboard shortcuts<i data-icon="keyboard"></i></button>
+  </footer>
+</main>
+<dialog id="guide" aria-labelledby="topic">
+  <form method="dialog"><button class="square" aria-label="Close"><i data-icon="close"></i></button></form>
+  <h2 id="topic">Drive in Explore</h2>
+  <div id="launch">
+    <a id="sail" class="solid" target="_blank" rel="noopener">Start a sea trial ↗</a>
+    <p>Open this design in a new solo trip off Claymoor. Keep <b>Boat Yard.html</b> beside <b>Elsewhere 3D.html</b> to sail offline.</p>
+    <p>To use this design in an existing journey, copy the boat code. In Elsewhere 3D, resume Exploration and open the Motor book with <kbd>Shift</kbd> + <kbd>V</kbd> by default. Choose <b>Boats</b> and paste your code. Select <b>Load</b> and face open water to launch.</p>
+    <p>To start a trip at sea, add the following to the game address before any <kbd>#</kbd>. Use <kbd>&amp;</kbd> instead of <kbd>?</kbd> if the address already has a query.</p>
+    <code id="query"></code>
+    <p>Paste another boat code into the studio code field to load that build. Changing the deck outfit selects a new hull seed. Paint changes keep the existing seed.</p>
+  </div>
+  <dl id="keys" hidden>
+    <dt>← ↑ ↓ →</dt><dd>Orbit or look around when the model has focus</dd>
+    <dt>+ / −</dt><dd>Zoom the focused model</dd>
+    <dt>Space</dt><dd>Rotate the boat or stop</dd>
+    <dt>R / F</dt><dd>Reset camera / expand preview</dd>
+    <dt>N / D</dt><dd>Random boat / reroll current design</dd>
+    <dt>S</dt><dd>Save or remove this build</dd>
+    <dt>Esc</dt><dd>Close the current panel</dd>
+  </dl>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<!--licenses-->
+<script>/*bundle*/</script>
+</body>
+</html>

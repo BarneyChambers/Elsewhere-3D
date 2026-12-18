@@ -28,6 +28,7 @@ import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {fieldPlan} from './airfield-plan.js'
 import {airportSkyline} from './airfield-skyline.js'
+import {harbourSkyline} from './harbour-light.js'
 import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
@@ -324,6 +325,7 @@ export function panorama(land,origin,res=0,moved){
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
+  harbourSkyline(fs,land.w.s,origin,centerBox(origin,1640),p=>elevation(p)+(res?0:.65),vertex,indices)
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)

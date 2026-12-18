@@ -1,8 +1,11 @@
 import {dist2,facing} from './geo.js'
 import {MovementHistory} from './prediction.js'
+import {boatChannel,readBoatChannel} from './boats/channel.js'
+import {FleetReplica} from './boats/replica.js'
 import {driveState} from './vehicle-replay.js'
 import {makeAnimal,species} from './habitats.js'
-import {encodeHorde,decodeHorde} from './horde-wire.js'
+import {encodeHorde,readHorde,decodeHorde} from './horde-wire.js'
+import {actorFields,packFields,optionalPack,validateFrame,applyFields} from './frame-contract.js'
 import {openSource,pendingPanel} from './server-actions.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
 import {showerRunning} from './shower.js'
@@ -15,12 +18,6 @@ import {recordShots,reconcileShots} from './shot-network.js'
 // Refresh all channels periodically to correct failed client predictions.
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
-// Include the current breath cycle with every energy sample, even on
-// release and exhaustion. Replace prediction with these absolute values.
-const actorFields=('health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial '+
-  'holdingBreath breathLeft breathRecover breathPhase breathAmount breathLock').split(' ')
-const optionalPack=['loan','loanCount','lastGun']
-const packFields='bag equip loaded actionBar perishable prepared order testKit'.split(' ').concat(optionalPack)
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
 const encode=new TextEncoder()
@@ -130,12 +127,18 @@ function transport(g,batch){
     fleets?.set(g.vehicles,fleet)
   }
   const cars=[],trailers=[],planes=[],drivers={}
+  // An exit pose needs its physical car even after the seat is free.
+  // A new mode can interrupt that pose before the next animation tick.
+  const board=g.board&&g.vehicles[g.board.id]?g.board:null
+  const rideBoard=!board&&!g.driving&&!g.pilot&&!g.helm&&!g.flight&&!g.dead&&
+    g.rideBoard&&g.vehicles[g.rideBoard.id]?g.rideBoard:null
+  const active=g.driving||g.passenger||board?.id||rideBoard?.id
   for(const v of fleet){
     const distance=dist2(g.p,v.p)
-    if(distance>235**2&&v.id!==g.driving&&v.id!==g.passenger)continue
+    if(distance>235**2&&v.id!==active)continue
     const seat=driversByVehicle?driversByVehicle.get(v.id):g.driverOf?.(v.id)
     if(seat)drivers[v.id]=seat
-    if(!seat&&v.id!==g.driving&&v.id!==g.passenger&&(!v.modified&&v.generated&&distance>6**2||distance>215**2&&!g.space.sectors.has(v.owner)))continue
+    if(!seat&&v.id!==active&&(!v.modified&&v.generated&&distance>6**2||distance>215**2&&!g.space.sectors.has(v.owner)))continue
     // Time trials contain historical position traces unrelated to live motion.
     const {runs,...state}=v
     cars.push(state)
@@ -143,16 +146,16 @@ function transport(g,batch){
   const tow=g.vehicles[g.driving||g.passenger]?.tow
   const linked=tow&&g.caravans[tow]
   for(const t of Object.values(g.caravans))if(t!==linked&&(t.modified||t.puller||!t.generated))trailers.push(t)
-  for(const p of g.planes.values())if(p.modified||p===g.pilot)planes.push(p)
-  const occupied=cars.filter(v=>drivers[v.id]||v.id===g.driving||v.id===g.passenger)
-  const parked=cars.filter(v=>!drivers[v.id]&&v.id!==g.driving&&v.id!==g.passenger)
+  for(const p of g.planes.values())if(p.modified&&p!==g.pilot)planes.push(p)
+  const occupied=cars.filter(v=>drivers[v.id]||v.id===active)
+  const parked=cars.filter(v=>!drivers[v.id]&&v.id!==active)
   const cabin=batch?.cabins?.get(g.driving||g.passenger)
   const motion=g.driving?(cabin?{...cabin,input:undefined}:driveState(g)):cabin
   return {cars:occupied.concat(nearest(g.p,parked,Math.max(0,48-occupied.length))),
     trailers:linked?[linked,...nearest(g.p,trailers,15)]:nearest(g.p,trailers,16),
-    planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
+    planes:g.pilot?[g.pilot,...nearest(g.p,planes,7)]:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
     motion,
-    driving:g.driving,passenger:g.passenger??null,board:g.board??null,...g.rideBoard&&{rideBoard:g.rideBoard}}
+    driving:g.driving,passenger:g.passenger??null,board,...rideBoard&&{rideBoard}}
 }
 
 // Reserve headroom for the WebSocket envelope and the peer's motion sample.
@@ -179,11 +182,12 @@ function buildFrame(g,context,batch,channels){
   const frame={seq,p:point(g.p),y:round(g.y),yaw:round(g.yaw),speed:round(g.speed),velocity:point(g.velocity),
     time:round(g.time),clock:round(g.clock),dead:!!g.dead,actor:select(g,actorFields),
     pressure:[g.horde.count,g.horde.alerted,g.horde.nearest,g.horde.pressure,g.horde.tangle]}
-  const channel=(key,data,limit=12000)=>{
+  const channel=(key,data,limit=12000,always=false)=>{
     const value=JSON.stringify(data)
-    if(value===undefined||value.length>limit||!full&&previous[key]===value)return
+    if(value===undefined||!full&&!always&&previous[key]===value)return
+    if(value.length>limit)return false
     const bytes=typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
-    if(bytes>available)return
+    if(bytes>available)return false
     available-=bytes
     previous[key]=value
     // The worker serializes the payload before the next step. Isolated
@@ -196,6 +200,26 @@ function buildFrame(g,context,batch,channels){
   // Only the tap and expiry cross the wire. A missing value also
   // cancels a predicted activation rejected by the host.
   if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
+  // Always correct occupied helms, including a rejected start at a pier.
+  // A stationary authoritative hull can still have pending local inputs.
+  if(g.boats.size||previous.fleet)channel('fleet',boatChannel(g,batch),60000,!!g.helm)
+  // Reserve mode changes before the journal or the scenery. Nearby
+  // traffic can exceed the transport allowance on a crowded street.
+  // Keep a correction for the local car, its trailer or the aircraft.
+  channel('flight',g.flight??null)
+  const vehicles=transport(g,batch)
+  if(channel('transport',vehicles,75000)===false){
+    const id=vehicles.driving||vehicles.passenger||vehicles.board?.id||vehicles.rideBoard?.id
+    const near=nearest(g.p,vehicles.cars.filter(v=>v.id!==id),16)
+    const planes=vehicles.planes.filter(p=>p.id===vehicles.pilot)
+    const local=vehicles.cars.filter(v=>v.id===id)
+    for(const cars of [local.concat(near),local]){
+      const drivers={}
+      for(const v of cars)if(vehicles.drivers[v.id])drivers[v.id]=vehicles.drivers[v.id]
+      const trailers=vehicles.trailers.filter(t=>cars.some(v=>v.tow===t.id))
+      if(channel('transport',{...vehicles,cars,drivers,trailers,planes,partial:true},75000)!==false)break
+    }
+  }
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
@@ -205,7 +229,6 @@ function buildFrame(g,context,batch,channels){
   for(const key of journalFields)channel(key,g[key]??null,36000)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
-  channel('transport',transport(g,batch),75000)
   if(full||!batch?.dense||seq%2===0)channel('traffic',streets(g,batch),24000)
   channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{
     const row=[d.id,g.space.open.has(d.id)],timer=g.doorTimers[d.id]
@@ -224,7 +247,6 @@ function buildFrame(g,context,batch,channels){
   }
   if(full||seq%5===0){
     for(const k of characterFields)channel(k,g[k]??null)
-    channel('flight',g.flight??null)
     channel('effects',g.effects.snapshot())
   }
   const message=g.messages.at(-1)
@@ -239,7 +261,7 @@ function buildFrame(g,context,batch,channels){
 function receiveTransport(g,t){
   let rebuild=false
   const drivers=t.drivers
-  g.driverOf=id=>drivers[id]||null
+  g.driverOf=id=>drivers[id]||g.boatDriver?.(id)||null
   if(!occupancy.has(g)){
     occupancy.add(g)
     const reachable=g.canReachCar.bind(g)
@@ -247,7 +269,7 @@ function receiveTransport(g,t){
     g.canReachCar=v=>!!v&&(!g.driverOf(v.id)||v.id===g.driving)&&reachable(v)
   }
   const seen=new Set(t.cars.map(v=>v.id))
-  for(const v of Object.values(g.vehicles)){
+  if(!t.partial)for(const v of Object.values(g.vehicles)){
     if(v.id.startsWith('explore/car/')&&!seen.has(v.id)&&dist2(g.p,v.p)<195**2){
       delete g.vehicles[v.id];rebuild=true
     }
@@ -307,18 +329,28 @@ function receiveStock(g,rows){
 }
 export function applyFrame(g,f,context={}){
   if(!f||!Number.isSafeInteger(f.seq)||f.seq<=(context.last||0))return false
+  const fleet=readBoatChannel(g,f)
+  if(fleet===false)return false
+  validateFrame(f,g)
+  const crowd=f.hordeDelta!==undefined&&readHorde(f,context)
+  const changed=Object.hasOwn(f,'appearance')&&f.appearance!==appearanceCode(g.wardrobe)
+  const wardrobe=changed&&readAppearance(f.appearance,true)
   const first=!context.last
   context.last=f.seq
   let refresh=false,rebuild=false
-  const wasDriving=g.driving,wasPassenger=g.passenger
+  const wasDriving=g.driving,wasPassenger=g.passenger,wasHelm=g.helm,wasSeat=g.helmSeat
   if(f.transport)rebuild=receiveTransport(g,f.transport)
+  if(fleet){
+    const replica=context.fleet??=new FleetReplica(g)
+    rebuild=replica.receive(g,f,fleet,first)||rebuild
+  }
   if(f.traffic)rebuild=receiveStreets(g,f.traffic)||rebuild
-  const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger
+  const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger||wasHelm!==g.helm||wasSeat!==g.helmSeat
   const localCrouch=g.crouch
-  Object.assign(g,f.actor)
-  if(context.pendingCrouch&&!f.dead&&!g.driving)g.crouch=localCrouch
+  applyFields(g,f.actor,actorFields)
+  if(context.pendingCrouch&&!f.dead&&!g.driving&&!g.helm)g.crouch=localCrouch
   const prediction=context.prediction??=new MovementHistory()
-  if(!g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
+  if(!g.driving&&!g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   g.clock=f.clock;g.time=f.time
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)
@@ -331,7 +363,7 @@ export function applyFrame(g,f,context={}){
     // Authoritative pack channels replace predicted rack assignments. A
     // missing optional key means the server has no active loan or last item.
     for(const key of optionalPack)if(!Object.hasOwn(f.pack,key))delete g[key]
-    Object.assign(g,f.pack)
+    applyFields(g,f.pack,packFields)
   }
   if(f.gunOptics){
     const optics=cleanOptics(f.gunOptics)
@@ -341,8 +373,8 @@ export function applyFrame(g,f,context={}){
       refresh=true
     }
   }
-  if(Object.hasOwn(f,'appearance')&&f.appearance!==appearanceCode(g.wardrobe)){
-    if(f.appearance)g.wardrobe=readAppearance(f.appearance,true)
+  if(changed){
+    if(wardrobe)g.wardrobe=wardrobe
     else delete g.wardrobe
     refresh=true
   }
@@ -382,7 +414,7 @@ export function applyFrame(g,f,context={}){
     else delete g.climateControl
     g.localWeather=null
   }
-  if(f.hordeDelta)decodeHorde(g,f,context)
+  if(crowd)decodeHorde(g,f,context,crowd)
   if(f.wildlife)animals(g,f.wildlife)
   const [count,alerted,nearest,pressure,tangle]=f.pressure
   Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
@@ -397,7 +429,7 @@ export function applyFrame(g,f,context={}){
   if(rebuild)g.reindex()
   // Replay only after the matching doors, cargo, vehicles and barriers
   // have replaced the previous collision scene.
-  if(g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
+  if(g.driving||g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)
   else if(refresh)context.refresh?.()

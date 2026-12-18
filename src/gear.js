@@ -74,7 +74,7 @@ export class Gear{
   }
   sync(view,g){
     const actor=view.player
-    const visible=actor.root.visible&&!g.driving&&!g.board
+    const visible=actor.root.visible&&!g.driving&&!g.board&&!g.helm
     const grip=actor.grip
     for(const m of this.rations.values())m.visible=false
     if(visible&&grip.enabled&&grip.scale>.001){

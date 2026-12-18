@@ -46,6 +46,30 @@ test('a timeout keeps the old checkpoint available and a late restore releases n
   assert.equal(state.waiters.size,0)
 })
 
+test('cancelling an arrival during restoration removes only its waiter and cannot replace a checkpoint',async()=>{
+  const state=new GraphicsRecovery(frame),abort=new AbortController(),draws=[]
+  state.suspend()
+  const cancelled=state.present(()=>draws.push('cancelled'),abort.signal)
+  const current=state.present(()=>draws.push('current'))
+  assert.equal(state.waiters.size,2)
+  abort.abort()
+  await assert.rejects(cancelled,{name:'AbortError'})
+  assert.equal(state.waiters.size,1)
+  await state.restore(()=>{})
+  await current
+  assert.deepEqual(draws,['current'])
+  assert.equal(state.waiters.size,0)
+  await assert.rejects(state.present(assert.fail,abort.signal),{name:'AbortError'})
+})
+
+test('cancelling after draw and before presentation still suppresses the checkpoint',async()=>{
+  const abort=new AbortController(),state=new GraphicsRecovery(async()=>abort.abort())
+  let draws=0
+  await assert.rejects(state.present(()=>draws++,abort.signal),{name:'AbortError'})
+  assert.equal(draws,1)
+  assert.equal(state.waiters.size,0)
+})
+
 test('a superseded graphics program is never polled against a replacement context',async()=>{
   let ready=false,reads=0,paints=0
   const gl={info:{programs:[{isReady(){reads++;return ready}}]}}

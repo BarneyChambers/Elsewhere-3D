@@ -12,7 +12,7 @@ const styles=['walk','crouch','swim','travel']
 const stopped=()=>{}
 const radians=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const locationCode=g=>'#'+new URLSearchParams({seed:g.seed,x:g.p[0].toFixed(2),y:g.p[1].toFixed(2),z:'17'})
-const style=g=>g.flight||g.pilot||g.driving||g.trainTrip?'travel':g.swimming?'swim':g.crouch?'crouch':'walk'
+const style=g=>g.flight||g.pilot||g.helm||g.driving||g.trainTrip?'travel':g.swimming?'swim':g.crouch?'crouch':'walk'
 const height=y=>Number.isFinite(y)&&y>= -20000&&y<=40000
 const arrived=(goal,p,y,mode)=>(mode==='walk'||mode==='crouch')&&dist2(p,goal.p)<=8**2&&
   (goal.y===null||Math.abs(goal.y-y)<=2.6)

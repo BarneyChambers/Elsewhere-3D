@@ -183,6 +183,29 @@ test('a denied or failed helper retries on the primary once and stays disabled',
   }
 })
 
+test('stopping a load closes its helpers and any unpresented sector bitmaps',async()=>{
+  const abort=new AbortController()
+  let finish,closed=0,bitmaps=0
+  const bitmap=()=>({sheet:{close(){bitmaps++}}})
+  const world={ask:()=>new Promise(resolve=>{finish=resolve})}
+  let warm
+  const ready=new Promise(resolve=>{warm=resolve})
+  const create=()=>({
+    async init(){},
+    async ask(){warm();return bitmap()},
+    close(){closed++}
+  })
+  const load=loadRing(world,'Oak',tiles,512,assert.fail,2,create,'explore',abort.signal)
+  await ready
+  abort.abort()
+  await assert.rejects(load,{name:'AbortError'})
+  assert.equal(closed,1)
+  finish(bitmap())
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(bitmaps,2)
+  await assert.rejects(loadRing(world,'Elm',tiles,512,assert.fail,2,assert.fail,'explore',abort.signal),{name:'AbortError'})
+})
+
 test('primary failure stops the job without resubmitting cancelled requests',async()=>{
   let count=0,closed=0
   const primary={ask(){count++;throw Error('Primary failed')}}

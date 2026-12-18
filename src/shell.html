@@ -52,8 +52,14 @@
 <section id="photo" hidden aria-label="Photo mode"></section>
 <section id="panel" hidden aria-label="Game menu"></section>
 <section id="atlas" hidden></section>
-<section id="loading" hidden></section>
-<div id="graphicsPause" role="status" hidden>Restoring graphics…<span>Game paused · Esc for menu</span></div>
+<section id="loading" hidden aria-labelledby="loadName">
+  <div class="eyebrow">Generating world</div>
+  <h2 id="loadName" dir="auto"></h2>
+  <p id="loadDetail" role="status"></p>
+  <span class="track" id="loadTrack" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100"><i></i></span>
+  <button type="button" class="button" id="cancelLoad" data-do="cancelLoad" hidden>Cancel loading</button>
+</section>
+<div id="graphicsPause" role="status" hidden>Restoring graphics…<span>Local play is paused</span></div>
 <div id="messages" role="status"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <noscript>Please enable JavaScript to play Elsewhere 3D.</noscript>

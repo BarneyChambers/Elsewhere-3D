@@ -18,11 +18,15 @@ import {centerBox,dist,pad} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
+import {validWorldRequest} from './worker-contract.js'
+import {gameFormat,mapChanged} from './saves.js'
 let land,world
 self.onmessage=async ({data:q})=>{
-  const {id,op}=q,start=performance.now()
+  const id=q?.id,start=performance.now()
   let generated
   try{
+    if(!validWorldRequest(q))throw Error('Invalid world request.')
+    const {op}=q
     let data,files=[]
     if(!world&&q.seed!==undefined&&op!=='start'&&op!=='survey'&&op!=='tile'){
       world=createWorld(q.seed,{cacheScale:.42})
@@ -94,6 +98,8 @@ self.onmessage=async ({data:q})=>{
         data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160})
       }
     }else if(op==='save'){
+      if(q.progress.seed!==world.seed||q.progress.format!==gameFormat)throw Error('The survivor belongs to a different world.')
+      if(mapChanged(q.progress))throw Error('Open a copy on the current map before exporting.')
       data=await saveWorld(world,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress,compact:true})
     }else if(op==='open'){
       data=await readWorldSave(q.text)

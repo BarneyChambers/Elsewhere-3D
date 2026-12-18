@@ -103,6 +103,8 @@ export class Space{
     this.cells=new Map()
     this.tops=new Map()
     this.dynamic=[]
+    this.hulls=new Map()
+    this.hullRange=0
     this.decks=new Map()
     this.rockSectors=new Set()
     this.seas=new Set()
@@ -538,10 +540,14 @@ export class Space{
     if(this.insideObstacle(p,y,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
-    const search=this.coaches.size?Math.max(1.06,r):this.decks.size?Math.max(1,r):r
+    const search=Math.max(this.hullRange||0,r,this.coaches.size?1.06:this.decks.size?1:0)
     return this.each(p,search,s=>{
       if(ignore&&(s.entity===ignore||s.shape===ignore||ignore===routePastPanels&&s.pocket)||s.y>=y+h||s.y+s.h<=y+.02)return false
       if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
+      if(s.hull){
+        const {p:q,u,w,d}=s.hull,x=p[0]-q[0],z=p[1]-q[1]
+        return Math.abs(x*u[0]+z*u[1])<w*.5&&Math.abs(z*u[0]-x*u[1])<d*.5
+      }
       if(s.coach)return insideCaravan(s.coach,p)
       const deck=s.entity&&this.decks.get(s.entity)
       if(!deck)return false
@@ -721,17 +727,19 @@ export class Space{
   // Only the four bounds that actually moved need rewriting. A parked
   // fleet, base walls and the relay are untouched by the physics substeps.
   reposition(v){
-    const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)
+    const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)??this.hulls?.get(v.id)
     if(deck?.start===undefined)return
     if(deck.plan?.cycle){
       const bounds=bikeBounds(deck.plan,v.tip,v.crank)
       deck.d=bounds.d;deck.h=bounds.h;deck.offset=bounds.offset
     }
     const ps=rect(deck.offset?add(v.p,normal(v.u),deck.offset):v.p,v.u,deck.w,v.tumble?v.tumble.width*2:deck.d)
+    const y=deck.hull?v.waterY-v.plan.draft-.35:v.y
+    if(deck.hull){deck.p=v.p;deck.u=v.u}
     for(let j=0;j<4;j++){
       const wall=this.dynamic[deck.start+j]
       if(deck.h)wall.h=v.tumble?.height||deck.h
-      updateWall(wall,ps[j],ps[(j+1)%4],v.y)
+      updateWall(wall,ps[j],ps[(j+1)%4],y)
       // Isolated vehicle replays sweep their private wall array directly.
       if(this.vehicleCells)cacheVehicleWall(this.vehicleCells,wall,true)
     }
@@ -744,8 +752,18 @@ export class Space{
     this.dynamicDecks.length=0
     this.wreckBoots.length=0
     this.coaches.clear()
+    this.hulls.clear()
+    this.hullRange=0
+    const hulls=this.boatContacts?.()
+    if(hulls?.length)list=list.concat(hulls)
     for(const item of list){
       const {p,u,w,d,y,h,id}=item
+      let hull
+      if(item.hull){
+        hull={p,u,w,d,hull:true,start:this.dynamic.length}
+        this.hullRange=Math.max(this.hullRange,d*.5)
+        if(item.underway)this.hulls.set(id,hull)
+      }
       if(item.coach)this.coaches.set(id,{w,d,start:this.dynamic.length})
       if(item.vehicle){
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
@@ -762,6 +780,7 @@ export class Space{
       const ps=rect(item.offset?add(p,normal(u),item.offset):p,u,w,roll?roll.width*2:d)
       for(let j=0;j<4;j++){
         const s={r:.05,h:roll?.height||h,entity:id}
+        if(hull)s.hull=hull
         if(item.coach)s.coach=item.coach
         updateWall(s,ps[j],ps[(j+1)%4],y)
         s.order=this.dynamic.length

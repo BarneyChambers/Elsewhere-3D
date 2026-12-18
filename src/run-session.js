@@ -1,4 +1,5 @@
-import {mapChanged,runId} from './saves.js'
+import {mapChanged,runId,backupNotice} from './saves.js'
+import {checkpointName} from './save-status.js'
 import {validateSurvivor} from './survivor-save.js'
 
 // A slow catalogue, file read or export may finish after the player has
@@ -8,6 +9,44 @@ export function panelRequest(app){
   const ticket=app.panelTicket={}
   const {game,panelId}=app
   return ()=>app.panelTicket===ticket&&app.game===game&&app.panelId===panelId&&!app.loading
+}
+
+function priorCheckpoint(app,g){
+  return app.saved&&runId(app.saved)===runId(g)?' Last confirmed on this device · '+checkpointName(app.saved)+'.':''
+}
+
+// Write the synchronous checkpoint in this call, including on pagehide.
+// Neither a validation failure nor a storage rejection owns the old save.
+// An older completion can never replace the latest status or release a
+// different survivor's selection.
+export function saveLocal(app,g){
+  let state,problem=''
+  app.saveProblem=''
+  try{state=validateSurvivor(structuredClone(g.snapshot()))}
+  catch{problem='This survivor could not be validated. Keep your previous save.'}
+  let request
+  if(state){
+    try{request=app.records.put(state)}catch{}
+  }
+  const write=Promise.resolve(request).catch(()=>null)
+  app.lastWrite=write
+  return write.then(result=>{
+    if(app.lastWrite!==write||app.game!==g||g.dead)return false
+    const saved=result?.saved===true
+    app.saveWarning=!saved
+    if(saved)app.saved=state
+    else{
+      app.saveProblem=(problem||'Local storage is full or unavailable.')+priorCheckpoint(app,g)
+      g.message('Could not save. Pause and export a backup before leaving.',8)
+    }
+    if(app.panelId==='pause'){
+      const status=saved?'Saved on this device · '+checkpointName(state):
+        'Save failed · '+app.saveProblem+' Export a backup before leaving.'
+      const copies=saved&&(!result.checkpoint||!result.catalogue)?'Only one local copy. Export a backup.':''
+      app.saveStatus([status,copies,backupNotice(state)].filter(Boolean).join(' · '))
+    }
+    return saved
+  })
 }
 
 // A portable file is a copy, never an instruction to overwrite a local slot.

@@ -38,7 +38,7 @@ export function nextSector(g,i,j,r,skip){
     if(Math.abs(x-i)<=r&&Math.abs(z-j)<=r&&!sectors.has(tileKey(x,z))&&
       (!skip||x!==skip[0]||z!==skip[1]))return [x,z]
   }
-  const ahead=(g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
+  const ahead=(g.flight||g.driving||g.pilot||g.helm||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
     if(sectors.has(tileKey(x,z))||skip&&x===skip[0]&&z===skip[1])continue
@@ -64,6 +64,12 @@ export class SectorStream{
     this.latencies=[];this.lead=.45;this.detailReady=null;this.pendingDetail=false
     this.detailRange=nearRange[2]+24
     this.requested=0;this.deferred=0;this.promoted=0;this.discarded=0
+  }
+  close(){
+    for(const {data} of this.ready)data?.sheet?.close()
+    this.ready.length=0
+    this.detailReady=null
+    this.space=null
   }
   measure(start){
     // Include worker queueing and delivery. Size the prefetch window
@@ -125,7 +131,7 @@ export class SectorStream{
     let pair=nextSector(g,i,j,r,this.ready[0]?.pair)
     const predict=!pair
     if(predict){
-      if(this.ready.length||!(g.driving||g.flight||g.pilot||g.trainTrip)||g.speed<8)return
+      if(this.ready.length||!(g.driving||g.flight||g.pilot||g.helm||g.trainTrip)||g.speed<8)return
       const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
       const x=tile(ahead[0]),z=tile(ahead[1])
       if(x===i&&z===j)return
@@ -140,12 +146,13 @@ export class SectorStream{
     if(coarse)this.deferred++
     this.world.ask('tile',{i:x,j:z,detail,coarse,mode:g.mode}).then(data=>{
       this.pending=false
-      if(this.space!==g.space)return
+      if(this.space!==g.space){data?.sheet?.close();return}
       this.measure(start)
       this.ready.push({pair,data})
       if(!predict)this.fill()
     },error=>{
       this.pending=false
+      if(this.space!==g.space)return
       if(predict)this.skip=tileKey(...pair)
       else this.error=error
     })
@@ -192,7 +199,13 @@ export function sectorWorkers({hardwareConcurrency:cores=1,deviceMemory:memory=4
   return cores<6||memory<6?1:cores<12?2:3
 }
 
-export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode){
+export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode,signal){
+  signal?.throwIfAborted()
+  let stop
+  const interrupted=signal&&new Promise(resolve=>{
+    stop=()=>resolve({error:signal.reason})
+    signal.addEventListener('abort',stop,{once:true})
+  })
   const helpers=[],lanes=Math.min(tiles.length,Math.max(1,limit)),queue=[]
   let active=true
   // A failed auxiliary worker should be indistinguishable from a browser
@@ -225,7 +238,8 @@ export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>ne
   try{
     for(let i=0;i<lanes;i++)submit(i)
     for(let i=0;i<tiles.length;i++){
-      const result=await queue[i]
+      const result=await (interrupted?Promise.race([queue[i],interrupted]):queue[i])
+      signal?.throwIfAborted()
       queue[i]=null
       if(result.error)throw result.error
       if(i+lanes<tiles.length)submit(i+lanes)
@@ -233,6 +247,10 @@ export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>ne
     }
   }finally{
     active=false
+    signal?.removeEventListener('abort',stop)
     for(const helper of helpers)helper?.close()
+    // An auxiliary sector can already be queued when an earlier one fails
+    // or the player stops loading. The renderer never receives its bitmap.
+    for(const pending of queue)pending?.then(result=>result.data?.sheet?.close())
   }
 }

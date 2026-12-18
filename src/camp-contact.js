@@ -9,7 +9,7 @@ export function campContact(g,s,actor=g,effect='use'){
   const mat=effect==='mat',blow=effect==='blow',heat=effect==='heat'
   const radius2=mat?1.7:blow?3.41:heat?25:2.75**2
   if(dist2(actor.p,s.p)>=radius2)return false
-  if(actor===g&&(g.flight||g.pilot||g.trainTrip||g.dead||g.driving||g.passenger||g.board))return false
+  if(actor===g&&(g.flight||g.pilot||g.helm||g.trainTrip||g.dead||g.driving||g.passenger||g.board))return false
   if(actor!==g&&(actor.hp<=0||actor.dead))return false
   const y=actor===g?g.y:actor.floorY??actor.y
   const ground=s.y??g.space.ground(s.p,y)

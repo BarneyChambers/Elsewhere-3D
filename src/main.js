@@ -1,5 +1,6 @@
 import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
+import {LoadControl,prepareView,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor} from './wardrobe/identity.js'
 import {landingIssue} from './arrival.js'
@@ -9,7 +10,7 @@ import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
-import {closeExpedition,expeditionAction,stepExpedition} from './expedition.js'
+import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
@@ -19,17 +20,21 @@ import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
+import {boatAction,boatInput} from './boats/book.js'
+import {hideBoatStage} from './boats/preview.js'
 import {typeFor,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
-import {FlightYoke} from './air-input.js'
+import {PlayClock,input,discardControls} from './play-clock.js'
 import {GamePointer,reconcileMouse} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
+import {seaTrial,startTrial} from './boats/launch.js'
+import {helmKey,padHelm} from './boats/controls.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {powerFridge} from './household.js'
@@ -49,7 +54,7 @@ import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
-import {Effort,dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
+import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
@@ -77,9 +82,10 @@ import {readLocation} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
-import {finishTrip,canTravel,changeLevel} from './transit.js'
-import {atlasRoute,journeyChange,resumeJourney} from './itinerary.js'
-import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
+import {canTravel,changeLevel} from './transit.js'
+import {atlasRoute,journeyChange} from './itinerary.js'
+import {startTrainTrip} from './train-trip.js'
+import {moveTo,returnTicket,startingSectors} from './travel-load.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
@@ -88,19 +94,18 @@ import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positio
 import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
-import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
+import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId,exportRun,backupNotice} from './saves.js'
-import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
-import {validateSurvivor} from './survivor-save.js'
+import {Records,runId,exportRun} from './saves.js'
+import {panelRequest,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {checkpointName} from './save-status.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
-const input=()=>({yoke:new FlightYoke(),effort:new Effort(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
 
@@ -115,6 +120,7 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     this.graphics=new GraphicsRecovery()
+    this.progress=new LoadControl($('cancelLoad'))
     const params=new URLSearchParams(location.search)
     try{sessionStorage.removeItem('elsewhere-load')}catch{}
     this.wheel=new DriverInput()
@@ -147,7 +153,8 @@ class App{
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new HeldKeys();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
-    this.metrics={fps:0};this.last=0;this.prev=0;this.frame=0
+    this.metrics={fps:0};this.prev=0;this.frame=0
+    this.clock=new PlayClock()
     this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
     this.events();this.home()
@@ -172,6 +179,8 @@ class App{
     addEventListener('hashchange',linked)
     if(!params.has('benchmark')){
       linked()
+      const trial=!this.panelId&&!location.hash&&seaTrial(params.get('boat'))
+      if(trial){this.start(trial);return}
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
       if(visit){this.start(visit);return}
       const card=params.get('postcard')
@@ -244,6 +253,11 @@ class App{
     this.releaseSlot=null
     if(release)Promise.resolve(this.lastWrite).then(release,release)
   }
+  async openSelection(id){
+    const opening=this.opening={}
+    try{await this.continueRun(id)}
+    finally{if(this.opening===opening)this.opening=false}
+  }
   async continueRun(id){
     const current=panelRequest(this)
     let result
@@ -261,13 +275,14 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.release()
-    this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
+    this.atlas.hide();this.tileStream?.close();this.world?.close();this.world=null;this.view?.reset()
     this.game=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
     this.trace=this.benchmark=this.result=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
@@ -384,10 +399,13 @@ class App{
     }
   }
   async initView(outfit,companion,traffic){
-    this.view??=new View(canvas,this.settings)
-    await this.view.init(outfit,companion,traffic)
+    await prepareView(this,()=>{
+      this.view??=new View(canvas,this.settings)
+      return this.view.init(outfit,companion,traffic)
+    })
   }
-  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
+  async start(options){
+    const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}=options
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
     // Never discard the prior session or a slot claim on a failed probe.
@@ -414,9 +432,20 @@ class App{
     this.playing=false;this.loading=true;this.atlas.hide()
     this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
     update('messages','');loading(seed,.06,'Finding a settlement…')
-    if(!benchmark)this.lock()
+    this.release()
+    let retry={options}
+    const signal=this.online||benchmark?null:this.progress.begin('Cancel loading',this.pointer.foreground,error=>{
+      this.opening=false
+      this.home()
+      if(error)this.show('startFailed',{retry,problem:loadProblem(error)})
+      else if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved?'continue':'new')+'"]')?.focus()
+    })
     try{
-      this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      if(signal)retry=startAgain(options)
+      const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      if(signal?.aborted){if(claimed)claimed();return}
+      this.releaseSlot=claimed
+      this.tileStream?.close()
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
@@ -427,9 +456,19 @@ class App{
       // flight worker first. Only the upload waits for setup, never vice versa.
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
+        signal?.throwIfAborted()
         if(Number.isFinite(facing))start.yaw=facing
+        if(boat&&mode==='explore'&&!saved&&!this.online){
+          start.p=point.slice();start.town='Claymoor'
+        }
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:this.dna
+        if(boat&&mode==='explore'&&!saved&&!this.online){
+          g.firstBoat=boat
+          // Late morning in a clear spell under the natural forecast.
+          // Keep normal clouds, rain and wind for the rest of the voyage.
+          g.clock=2130
+        }
         if(benchmark&&interior)g.requestedInterior=interior
         else if(visit&&!saved&&!this.online)g.firstVisit=visit
         this.online?.prepare(g)
@@ -446,9 +485,10 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       this.game=g
       this.configure(g)
-      this.link=null
-      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo})
-    }catch(e){this.error(e)}
+      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo,signal})
+      if(!signal?.aborted)this.link=null
+    }catch(e){if(!signal?.aborted)this.error(e)}
+    finally{this.progress.finish(signal)}
   }
   configure(g){
     g.onPanel=(id,obj)=>id==='departures'?this.connections(obj):this.show(id,obj)
@@ -466,28 +506,41 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0}={}){
+  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0,signal,prepared}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
-    const tiles=this.order(g,1)
+    const tiles=prepared||startingSectors(g.p)
     let lighting
     const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d,true)
       if(!n&&!this.graphicsLost){
         const epoch=this.graphics.epoch
-        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch).then(()=>null,error=>error)
+        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g).then(()=>null,error=>error)
       }
-      loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
+      const fraction=(n+1)/tiles.length
+      loading(start.town,prepared ? .72+.13*fraction : .21+.64*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     const capacity=sectorWorkers(navigator)
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
     // Keep the existing worker cap even on a warm restart.
     const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
-    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode)
+    if(prepared){
+      // Spread a staged transfer across paints and release packets as
+      // ownership moves to the destination scene.
+      for(let i=0;i<prepared.length;i++){
+        if(i&&i%3===0)await new Promise(r=>requestAnimationFrame(r))
+        if(this.game!==g||!this.loading)return
+        arrived(prepared[i],i)
+        prepared[i]=null
+      }
+    }else await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode,signal)
+    signal?.throwIfAborted()
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
+    signal?.throwIfAborted()
     if(error)throw error
-    if(this.graphicsLost)await this.graphics.wait()
+    if(this.graphicsLost)await this.graphics.wait(undefined,signal)
+    signal?.throwIfAborted()
     if(this.online?.dedicated&&!this.online.simReady){
       loading(start.town,.91,'Joining the dedicated world…')
       await this.online.waitReady()
@@ -495,7 +548,12 @@ class App{
     // A pinned new game needs the same precise floor as travel. It is
     // still a new arrival, so offer a choice before the first checkpoint.
     g.readyAtSpawn(resume,travel,initial)
-    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.firstVisit&&!g.requestedInterior&&
+    if(g.firstBoat){
+      const order=g.firstBoat
+      delete g.firstBoat
+      if(!startTrial(g,order))throw Error('The trial berth is blocked. Try a different boat.')
+    }
+    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.helm&&!g.firstVisit&&!g.requestedInterior&&
       !g.benchmark&&!this.online&&g.mode!=='horde'
     const landing=checkLanding&&landingIssue(g,start)
     if(g.requestedInterior)positionInterior(g,g.requestedInterior)
@@ -518,7 +576,7 @@ class App{
     }
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
-      return this.rally(g,attempt)
+      return this.rally(g,attempt,signal)
     }
     if(attempt)g.message('The horde needed more space · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
@@ -527,13 +585,16 @@ class App{
     // only after applying the view, without advancing the simulation clock.
     if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
+    signal?.throwIfAborted()
     const first=performance.now()
     await this.graphics.present(()=>{
       if(this.sampleGraphics){
         this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
         this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
       }else this.view.draw(g,.035)
-    })
+    },signal)
+    signal?.throwIfAborted()
+    this.progress.finish(signal)
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
     this.benchmark=g.benchmark?new PerformanceTrace(this.started+(g.interiorTest?4700:2600),true):null
@@ -541,7 +602,7 @@ class App{
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Automatic sweep · Looking around marks this run as interactive',4)
     this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
-    g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
+    g.introAt=g.flight||g.pilot||g.helm||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true
@@ -558,23 +619,18 @@ class App{
       if(this.playing)this.show('journal',{group:'Cars',motors:{catalog:true,...this.lastCar}})
     }
   }
-  async rally(g,attempt=0){
+  async rally(g,attempt=0,signal){
     this.loading=true;this.playing=false;this.panelId=''
     $('hud').hidden=$('panel').hidden=true
     loading(g.seed,.09,'Finding a connected street for the horde…')
     try{
       const start=await this.world.ask('rally',{point:g.p,nonce:g.nonce,attempt})
+      signal?.throwIfAborted()
       this.view.reset();g.relocate(start)
       g.yaw=g.camYaw=start.yaw
       g.street=start.street||''
-      await this.populate(g,start,{attempt:attempt+1})
-    }catch(e){this.error(e)}
-  }
-  order(g,r){
-    const i=tile(g.p[0]),j=tile(g.p[1]),list=[]
-    for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++)list.push([x,z])
-    list.sort(([a,b],[x,z])=>dist2([a*SIZE,b*SIZE],g.p)-dist2([x*SIZE,z*SIZE],g.p))
-    return list
+      await this.populate(g,start,{attempt:attempt+1,signal})
+    }catch(e){if(!signal?.aborted)this.error(e)}
   }
   endSurvey(){
     this.survey?.close()
@@ -603,7 +659,7 @@ class App{
         if(this.game===g&&space===g.space&&!this.survey?.last)this.view.setPanorama(d)
         else d.sheet?.close()
       }).catch(err=>{
-        if(space!==g.space||world!==this.world)return
+        if(space!==g.space||world!==this.world||err.name==='AbortError')return
         this.skippedHorizon=here.join(',')
         console.warn('Distant scenery unavailable',err.message)
       }).finally(()=>{this.panoramaTask=null})
@@ -633,28 +689,7 @@ class App{
     if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
     const change=journeyChange(g,this.data?.fixture,to)
     if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change)
-    this.endSurvey()
-    if(ride)leaveTrainTrip(g)
-    else this.save()
-    this.lock()
-    this.loading=true;this.playing=false;this.panelId=''
-    $('hud').hidden=$('panel').hidden=true
-    loading(to.name,.12,to.kind+' · '+to.minutes+' min')
-    try{
-      const start=await this.world.ask('board',{nonce:g.nonce,trip:to})
-      if(!finishTrip(g,to)){
-        this.loading=false;$('loading').hidden=true
-        this.resume(false);$('hud').hidden=true
-        return
-      }
-      const marker=g.marker
-      this.point=start.p.slice()
-      this.view.reset();g.relocate(start);g.marker=marker
-      resumeJourney(g,change)
-      g.town=start.town||to.name
-      this.data=null
-      await this.populate(g,start,{travel:true})
-    }catch(e){this.error(e)}
+    return moveTo(this,{to,change})
   }
   async travel(q=this.atlas.view,change){
     const g=this.game
@@ -672,42 +707,13 @@ class App{
     }
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
-    if(!this.online?.dedicated)this.save()
-    this.endSurvey()
-    this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
-    $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
-    try{
-      const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
-      this.view.reset();g.relocate(s)
-      resumeJourney(g,change)
-      if(q.airfield){
-        s.airfield=q.airfield
-        g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
-      }
-      await this.populate(g,s,{travel:true})
-    }catch(e){this.error(e)}
+    return moveTo(this,{q,change})
   }
   save(){
     const g=this.game
     if(this.online)return this.online.save()
     if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
-    let state
-    this.saveProblem=''
-    try{state=validateSurvivor(structuredClone(g.snapshot()))}
-    catch(error){this.saveProblem=error.message}
-    const write=state?this.records.put(state):Promise.resolve({saved:false})
-    this.lastWrite=write
-    return write.then(result=>{
-      if(this.lastWrite!==write||this.game!==g||g.dead)return false
-      this.saveWarning=!result.saved
-      if(result.saved)this.saved=state
-      else g.message('Could not save. Pause and export a backup before leaving.',8)
-      if(this.panelId==='pause'){
-        const status=result.saved?'Saved on this device':'Save failed · export a backup'
-        this.saveStatus([status,backupNotice(state)].filter(Boolean).join(' · '))
-      }
-      return result.saved
-    })
+    return saveLocal(this,g)
   }
   saveStatus(text){
     const status=$('saveStatus')
@@ -718,7 +724,13 @@ class App{
     this.show('saving')
     if(await this.save()){
       const list=this.online?.durable&&this.online.host
+      const notice=!this.online&&this.saved?'Saved on this device · '+checkpointName(this.saved):''
       this.home()
+      if(notice){
+        clearTimeout(this.menuNotice)
+        update('messages','<span>'+esc(notice)+'</span>')
+        this.menuNotice=setTimeout(()=>{if(!this.game&&!this.panelId)update('messages','')},5500)
+      }
       if(list)this.lobby()
     }else{
       if(this.online)this.saveProblem=this.online.saveProblem||'The world server did not confirm the save.'
@@ -738,6 +750,7 @@ class App{
     try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
+    hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
     if(id==='runtime')this.runtimeParent=this.panelId
@@ -754,7 +767,7 @@ class App{
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
-      releaseFocus(this.game);this.game.glasses=0
+      this.game.glasses=0
       if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
     }
     this.playing=false;this.release()
@@ -797,6 +810,7 @@ class App{
     this.panelTicket=null
     if(this.panelId==='new'&&this.fitting.back?.())return
     if(this.panelId==='landing'){this.home();return}
+    if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -807,7 +821,7 @@ class App{
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
-    if(['results','death','error'].includes(this.panelId)){this.home();return}
+    if(['results','death','error','startFailed'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){
@@ -828,6 +842,7 @@ class App{
     this.homeFocus=null
   }
   resume(lock=true){
+    hideBoatStage(this);this.boatBook=null
     if(!this.game)return
     this.panelTicket=null
     this.map?.dispose()
@@ -840,25 +855,21 @@ class App{
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.clearControls()
-    releaseFocus(this.game)
     this.frameTimes.reset()
     this.metrics.terrainSince=null
     this.trace=null
-    this.last=performance.now()
+    this.clock.reset()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
     // Loading can finish in the background. Never focus a canvas or
     // restart a survival run while the player is in another window.
-    if(!this.pointer.foreground){
+    if(!this.clock.ready(this)){
       if(!this.game.benchmark)this.show('pause')
       return
     }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
   }
-  clearControls(){
-    this.input=input();this.keys.clear();this.wheel.reset()
-    this.dragging=false;this.dragDistance=0
-  }
+  clearControls(){discardControls(this)}
   release(){
     this.pointer.release()
   }
@@ -866,6 +877,7 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
+    if(this.loading&&this.progress.stop(e))return
     if(this.online)this.online.finish()
     if(this.loading){
       this.endSurvey()
@@ -877,7 +889,7 @@ class App{
   }
   startPlacement(type){
     const g=this.game
-    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.passenger||g.driving)return false
+    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
     if(!this.playing)this.resume()
     if(!this.playing)return false
     releaseFocus(g);g.glasses=0
@@ -891,7 +903,8 @@ class App{
     if(confirmCamp(this.game,this.online))this.save()
   }
   async cmd(raw,amount){
-    if(this.opening||this.panelId==='saving')return
+    if(raw==='cancelLoad'){this.progress.stop();return}
+    if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     if(cmd==='takeAmount'||cmd==='stowAmount'){
       if(this.panelId!=='loot')return
@@ -903,6 +916,14 @@ class App{
       return
     }
     if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
+    if(cmd==='boats'){
+      await boatAction(this,k,panel)
+      return
+    }
+    if(cmd==='startSkiff'&&this.panelId==='new'&&this.mode==='explore'&&!this.online){
+      await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
+      return
+    }
     if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -971,10 +992,13 @@ class App{
         }
       }
     }
+    else if(cmd==='retryStart'&&this.panelId==='startFailed'){
+      const {id,options}=this.data.retry
+      if(options)await this.start(options)
+      else await this.openSelection(id)
+    }
     else if(cmd==='continue'||cmd==='loadRun'){
-      this.opening=true
-      try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
-      finally{this.opening=false}
+      await this.openSelection(cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
       const saved=copyRun(this.data.saved)
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
@@ -1034,7 +1058,7 @@ class App{
       try{await this.export(null,current)}
       catch(error){
         if(!current())return
-        if(!['saveFailed','pause'].includes(this.panelId))throw error
+        if(!['saveFailed','pause','travelFailed'].includes(this.panelId))throw error
         this.saveStatus('Export failed · '+error.message)
       }
     }
@@ -1248,6 +1272,9 @@ class App{
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
+      await moveTo(this,{...this.data.request,proceed:k==='proceed'&&this.data.storage})
+    }else if(cmd==='platform'&&this.panelId==='travelFailed'&&g.trainTrip)await moveTo(this,returnTicket(g))
     else if(cmd==='lift'&&this.panelId==='departures'){
       if(changeLevel(g,this.data.fixture,Number(k))){
         this.view.lastHeight=undefined;this.view.camDistance=.45
@@ -1298,6 +1325,8 @@ class App{
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
+    else if(cmd==='findBoat'&&this.panelId==='map')this.map.findBoat()
+    else if(cmd==='boatPage'&&this.panelId==='map')this.show('journal',{group:'Boats'})
     else if((cmd==='findAirport'||cmd==='findTerminal')&&this.panelId==='map')await this.map.findAirport(cmd==='findTerminal')
     else if(cmd==='flyFromStand'&&this.panelId==='map'&&g.mode==='explore'){
       const place=this.map.source?.airfield
@@ -1349,11 +1378,10 @@ class App{
         await view.restorePrograms(current)
         if(!current()||this.game!==g||this.loading)return
         if(this.photo){this.photo.change();this.photo.render()}
-        else if(this.playing||this.panelId==='contact')view.draw(g,0)
+        else if(this.playing||['contact','pause','train'].includes(this.panelId))view.draw(g,0)
       })
       if(!resumed)return
-      this.last=performance.now();this.frameTimes.reset()
-      if(this.pointer.foreground)this.audio.active(true)
+      this.clock.wake(this);this.frameTimes.reset()
       $('graphicsPause').hidden=true
     }catch(error){
       $('graphicsPause').hidden=true
@@ -1366,20 +1394,16 @@ class App{
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
       this.graphics.suspend()
-      this.benchmark?.flag('Graphics context lost')
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
-      this.audio.active(false)
-      this.clearControls()
-      if(this.game)releaseFocus(this.game)
+      this.clock.interrupt(this,'Graphics context lost')
       $('graphicsPause').hidden=false
     })
     canvas.addEventListener('webglcontextrestored',()=>this.restoreGraphics())
     // A direct link, keyboard-only navigation and the first settings
     // change are all valid first gestures. Never start sound on page load.
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
-    addEventListener('focus',()=>this.audio.active(!document.hidden))
-    addEventListener('pageshow',()=>this.audio.active(!document.hidden))
+    this.clock.bind(this,document,window)
     document.addEventListener('change',e=>{
       if(this.panelId==='runtime'&&['reportIssue','reportSeed','reportMetrics'].includes(e.target.id)){
         this.previewReport()
@@ -1430,6 +1454,7 @@ class App{
       if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
+      if(el.id.startsWith('boat'))boatInput(this,el)
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
@@ -1460,23 +1485,11 @@ class App{
     }
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>{
-      if(this.playing){
-        this.clearControls()
-        releaseFocus(this.game)
-        this.game.melee.queue=null
-      }
+      if(this.playing)this.clearControls()
       mainMenu(this.saved,this.settings)
     })
     for(const type of ['gamepadconnected','gamepaddisconnected'])
       addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
-    document.addEventListener('visibilitychange',()=>{
-      this.audio.active(!document.hidden)
-      if(document.hidden){
-        this.benchmark?.flag('Hidden tab')
-        this.release()
-        if(this.playing&&!this.game.benchmark)this.show('pause')
-      }
-    })
     document.addEventListener('pointerlockerror',()=>{
       this.pointer.cancel()
       if(this.playing&&this.settings.hints&&!this.pointer.locked)
@@ -1494,23 +1507,14 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',e=>{
-      closeExpedition(this.game)
-      this.audio.active(false)
-      if(this.panelId!=='saving')this.save()
-      if(!e.persisted)this.online?.finish()
-    })
-    addEventListener('blur',()=>{
-      this.benchmark?.flag('Lost focus')
-      this.release()
-      if(this.playing&&!this.game.benchmark)this.show('pause')
-      this.audio.active(false)
-      this.clearControls()
-      if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
-    })
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
       if(!raw.repeat)this.audio.unlock()
+      if(this.loading&&this.progress.task&&raw.code==='Escape'&&!raw.repeat){
+        raw.preventDefault()
+        this.progress.stop()
+        return
+      }
       if(this.loading||this.opening||this.panelId==='saving')return
       const g=this.game
       let action
@@ -1557,6 +1561,14 @@ class App{
         if(key==='KeyJ'&&this.panelId==='journal'&&this.group==='Tapes'){
           if(!e.repeat)this.close()
           return
+        }
+        if(this.panelId==='journal'&&this.group==='Boats'){
+          if(key==='Enter'&&['boatCode','boatSearch'].includes(e.target.id)){
+            e.preventDefault()
+            if(!e.repeat)this.cmd(e.target.id==='boatCode'?'boats:apply':'boats:first')
+            return
+          }
+          if(key==='KeyV'&&e.shiftKey&&!e.target.matches('input,select')){if(!e.repeat)this.close();return}
         }
         if(this.panelId==='journal'&&this.group==='Cars'){
           if(e.target.id==='motorCode'&&key==='Enter'){
@@ -1613,7 +1625,7 @@ class App{
         }
         return
       }
-      if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.ridePeer)){
+      if(g.serverReplica&&!g.helm&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.ridePeer)){
         this.online.command({cmd:'rideAlong',source:g.ridePeer?.car.id})
         return
       }
@@ -1640,7 +1652,7 @@ class App{
       }
       if(key==='Escape'&&cancelChoice(g))return
       this.input.effort.press(g,key,this.settings,raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
-      if(!g.driving&&!g.flight&&!g.pilot&&!g.board){
+      if(!g.driving&&!g.flight&&!g.pilot&&!g.helm&&!g.board){
         if(key==='Backquote'){
           e.preventDefault()
           const k=dodgeDirection(this.keys)
@@ -1655,7 +1667,7 @@ class App{
           return
         }
       }
-      if(!g.driving&&!g.pilot&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
+      if(!g.driving&&!g.pilot&&!g.helm&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
         return
       }
@@ -1664,8 +1676,18 @@ class App{
       if(risk){this.show('pack',{inspectItem:risk});return}
       const campItem=slot<0?null:g.actionBar?.[slot]
       if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
+      if(g.helm&&key==='KeyV'&&e.shiftKey){
+        this.show('journal',{group:'Boats'})
+        return
+      }
       const offer=key==='KeyE'?choiceIntent(g):undefined
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey,offer))
+      if(g.helm&&!['Escape','KeyM','KeyN','KeyK','KeyH','KeyP','Slash','Semicolon','Quote'].includes(key)){
+        if(!this.online?.dedicated)helmKey(g,key,e.shiftKey)
+        if(!g.helm){this.input=input();this.keys.clear();this.wheel.reset()}
+        if(key==='KeyV')this.lookAt=-Infinity
+        return
+      }
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
         if(!g.pilot)this.input=input()
@@ -1705,7 +1727,7 @@ class App{
       }
       if(key==='KeyE'){
         g.interact(e.shiftKey,offer)
-        if(g.pilot){this.input=input();this.lookAt=-Infinity}
+        if(g.pilot||g.helm){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){
         if(e.shiftKey&&g.mode==='explore'&&!g.driving&&!g.flight){
@@ -1772,7 +1794,7 @@ class App{
     addEventListener('keyup',e=>{
       const code=this.keys.release(e.code)
       if(code&&this.playing)this.input.effort.release(this.game,code,this.settings)
-      if(code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
+      if(code==='KeyY'&&this.playing&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'key',e.timeStamp)
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
@@ -1818,7 +1840,7 @@ class App{
         if(e.button===2)this.input.yoke.look=true
         return
       }
-      if(this.game.trainTrip)return
+      if(this.game.trainTrip||this.game.helm)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -1845,7 +1867,7 @@ class App{
       }
       if(e.button===2){
         this.input.yoke.look=false
-        if(this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+        if(this.playing&&!this.game.pilot&&!this.game.helm)liftFocus(this.game,'mouse',e.timeStamp)
       }
       reconcileMouse(this,e.buttons)
     })
@@ -1869,31 +1891,40 @@ class App{
   }
   controls(dt){
     const g=this.game,down=k=>this.keys.has(k),i=this.input
-    if(!g.pilot)holdFocus(g,performance.now())
+    if(!g.pilot&&!g.helm)holdFocus(g,performance.now())
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
     i.rise=down('Space')||!g.pilot&&down('KeyE')
     i.sink=down('KeyC')||!g.pilot&&down('KeyQ')
     const car=g.driving&&!g.board&&!g.flight&&!this.benchmark&&g.vehicles[g.driving]
-    const pad=i.pad=this.wheel.read(car&&document.hasFocus()&&car)
+    const pad=i.pad=this.wheel.read((car||g.helm)&&document.hasFocus()&&(car||g.helm))
     if(pad?.used){
       if(pad.pause){this.show('pause');return}
-      if(this.online?.dedicated){
-        if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})
-        if(pad.horn)this.online.command(keyAction('KeyQ'))
-        if(pad.lights)this.online.command(keyAction('KeyF'))
-        if(pad.signal)this.online.command(keyAction(pad.signal===2?'KeyG':pad.signal<0?'Comma':'Period'))
+      if(g.helm){
+        padHelm(g,pad,(key,shift)=>{
+          if(this.online?.dedicated)this.online.command(keyAction(key,shift))
+          else helmKey(g,key,shift)
+          if(key==='KeyV')this.lookAt=-Infinity
+        })
+        if(!g.helm){this.input=input();this.keys.clear();this.wheel.reset();return}
+      }else{
+        if(this.online?.dedicated){
+          if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})
+          if(pad.horn)this.online.command(keyAction('KeyQ'))
+          if(pad.lights)this.online.command(keyAction('KeyF'))
+          if(pad.signal)this.online.command(keyAction(pad.signal===2?'KeyG':pad.signal<0?'Comma':'Period'))
+        }
+        if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
+        if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
+        if(pad.horn)g.signal()
+        if(pad.lights)g.toggleLight()
+        if(pad.signal)indicate(car,pad.signal,g.time)
       }
       this.padUntil=g.time+3.7
-      if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
-      if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
-      if(pad.horn)g.signal()
-      if(pad.lights)g.toggleLight()
-      if(pad.signal)indicate(car,pad.signal,g.time)
     }
     g.padHints=!!(pad&&g.time<this.padUntil&&!this.keys.size)
-    if(g.driving){
+    if(g.driving||g.helm){
       i.jump=down('Space')
       g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
@@ -1928,47 +1959,25 @@ class App{
   }
   loop(t){
     if(this.graphicsLost){
-      this.last=t
+      this.clock.reset(t)
       requestAnimationFrame(t=>this.loop(t))
       return
     }
     try{
-      const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
-      this.last=t
+      const dt=this.clock.frame(t)
       const tapes=this.panelId==='journal'&&this.group==='Tapes'
       if(this.online)this.roomFrame(t,dt)
       this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
       if(tapes)turnDeck(this,panel)
-      if(this.playing){
+      if(this.playing&&dt>0){
         const g=this.game,view=this.view
         this.frame++
         if(!this.settings.fps)this.trace=null
         const trace=this.benchmark||(this.settings.fps&&(this.trace??=new PerformanceTrace(t)))
         const record=trace&&trace.begin(t,this.world)
-        this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
+        this.frameTimes.measure(this.clock.raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
         const start=record?performance.now():0
-        if(!g.dead&&!g.trainTrip)this.controls(dt)
-        if(this.online?.dedicated)this.online.input(this.input,!this.playing||g.dead,t)
-        const steps=Math.ceil(dt/(1/35))
-        for(let i=0;i<steps&&this.playing;i++){
-          if(g.trainTrip){
-            if(advanceTrainTrip(g,dt/steps))this.board()
-          }else{
-            const session=this.online?.dedicated?this.online:null
-            const history=session?.replica?.prediction
-            if(g.shots){
-              g.shots.triggerAt=this.input.tap?this.input.shotAt:undefined
-              g.shots.inspect=!!session?.monitor?.box
-            }
-            history?.record(g,this.input,dt/steps,session.controlSeq)
-            g.update(dt/steps,this.input)
-            history?.finish(g)
-          }
-          if(!g.driving)this.input.jump=false
-          this.input.tap=this.input.shove=false
-        }
-        if(g.dead)closeExpedition(g)
-        else stepExpedition(g,dt)
+        this.clock.advance(this,t)
         if(g.placement)refreshCamp(g)
         const simulated=record?performance.now():0
         let graphics
@@ -1980,7 +1989,7 @@ class App{
         if(g.shots?.reticle){
           const shot=g.shots.trace.at(-1)
           if(shot&&shot.drawMs==null)shot.drawMs=performance.now()-shot.triggerAt
-          if(!g.glasses&&!g.pilot&&!g.flight&&!g.trainTrip)drawReticle(g)
+          if(!g.glasses&&!g.pilot&&!g.helm&&!g.flight&&!g.trainTrip)drawReticle(g)
           if(shot?.predictedHit&&shot.hitMs==null)shot.hitMs=performance.now()-shot.triggerAt
           g.shots.reticle=false
         }
@@ -2002,7 +2011,7 @@ class App{
           drawHud(g,view,this.settings,this.metrics,this.input.effort.status(g))
         }
         const hud=record?performance.now():0
-        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
+        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.helm||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
         if(record&&this.playing)trace.record(g,view,this.tileStream,simulated-start,drawn-simulated,hud-drawn,
           performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null,graphics)
         if(this.benchmark&&this.playing)this.test(t)

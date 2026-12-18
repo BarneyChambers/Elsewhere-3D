@@ -9,15 +9,18 @@ import {validGarments} from './garment-care.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
-import {gameFormat} from './game.js'
+import {gameFormat} from './saves.js'
+import {freeOfSessionState} from './session-state.js'
 import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
 import {usedSlots} from './packing.js'
 import {guns,weapons,loanSize} from './field-kit.js'
 import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
+import {validInfectedState,validTraveller} from './infected-save.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
+import {validFleet} from './boats/records.js'
 import {airframes,liveries} from './airframes.js'
 import {validDNA} from './dna-format.mjs'
 import {outfits} from './survivor.js'
@@ -178,6 +181,7 @@ function checkTransport(s){
   for(const [key,v] of entries(s.wreckage||{},'wreckage'))check(pose(v)&&v.id===key,'wreck position')
   if(s.roadLife!==undefined)check(validRoadLife(s),'street traffic')
   if(s.driving!=null)check(id(s.driving)&&Object.hasOwn(vehicles,s.driving),'driven vehicle')
+  check(validFleet(s),'boats and helm')
   const planes=new Set()
   for(const v of list(s.planes??[],'aircraft')){
     check(record(v)&&id(v.id)&&!planes.has(v.id)&&typeof v.type==='string'&&Object.hasOwn(airframes,v.type)&&
@@ -208,7 +212,7 @@ function checkActors(s,checked){
   for(const z of enemies){
     if(!checked?.has(z)){
       check(record(z)&&id(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-        integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
+        integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&validInfectedState(z,point,id)&&
         (z.attire===undefined||validAttire(z.attire)),'infected')
       checked?.add(z)
     }
@@ -226,7 +230,7 @@ function checkActors(s,checked){
     if(r.travellers!==undefined){
       check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
       for(const z of r.travellers){
-        check(record(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
+        check(record(z)&&validTraveller(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
           (z.missing===undefined||integer(z.missing,0,15))&&
           (z.attire===undefined||validAttire(z.attire)),'travelling infected')
         ids.add(z.id)
@@ -318,6 +322,7 @@ export function validateSurvivors(states,seed){
 function validate(state,seed,cache){
   check(record(state),'the save file')
   if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
+  check(freeOfSessionState(state),'session state')
   checkTree(state,undefined,cache?.depths)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')

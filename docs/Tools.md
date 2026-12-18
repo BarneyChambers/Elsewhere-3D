@@ -17,6 +17,7 @@ Run `node tools/input-review.mjs` after building with Playwright and Chrome avai
 The same isolated browser setup supports these additional checks.
 
 - `node tools/offline-review.mjs` denies fullscreen and clipboard access, checks the manual copy fallback and plays Exploration offline. It zooms and moves the embedded atlas, exports a portable HTML world, resumes the original survivor and validates a JSON download from the reopened standalone world. This covers the local file and its built-in atlas. Third-party online hosts require their own checks.
+- `node tools/loading-review.mjs` stops a new seed and an existing survivor’s sector batch. It verifies the local slot is available again, cancels a planned trip in place and retries an interrupted destination. The last checkpoint must resume at the new location.
 - `node tools/session-review.mjs` holds one worker, storage or file result at a time. It changes the marker, mode, map, seed or panel before delivery. A stale reply must leave the new screen and target alone. It also checks that going home retires the old worker and that the original survivor still loads.
 
 Run `pnpm review:help` after building with Playwright available to Node. The [offline walkthrough](../tools/help-smoke.mjs) opens the sheet with scripts disabled, then uses clean browser profiles to try launch, reduced detail, remapping, the Field guide, both export paths and recovery at a moved file location. It uses an isolated synthetic run. Screenshots, downloads and the result go to a fresh directory under `dist/review`, or to `ELSEWHERE_REVIEW` when set.
@@ -42,6 +43,8 @@ For a searchable offline map of both projects run `pnpm codemap` after installin
 **[Motor Pool](Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
 
 Open `dist/Bodies.html` after a full build to see ten body types in motion. Run `node tools/wardrobe.mjs --builds` to update just this offline viewer.
+
+**[Boat Yard](Boats.md)** covers all 53 boat designs. Run `pnpm boats` and open `dist/Boat Yard.html`, or visit [/boats](http://127.0.0.1:4173/boats) on the local game server. Choose a deck outfit and paint scheme, inspect the helm and drive, or export a GLB. Copy a build code into the Explore Motor book to pilot the same design.
 
 Run `pnpm wardrobe` to refresh the offline [Wardrobe](Wardrobe.md) in `dist/Wardrobe.html`. The local game server also serves [the studio](http://127.0.0.1:4173/wardrobe).
 

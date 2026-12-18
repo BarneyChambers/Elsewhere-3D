@@ -11,6 +11,7 @@ import {attachRooms} from './rooms.mjs'
 const builtPage=fileURLToPath(new URL(process.env.PREVIEW?'../dist/preview.html':'../dist/Elsewhere 3D.html',import.meta.url))
 const studios=new Map([
   ['/motors','Motor Pool.html'],['/Motor%20Pool.html','Motor Pool.html'],
+  ['/boats','Boat Yard.html'],['/Boat%20Yard.html','Boat Yard.html'],
   ['/wardrobe','Wardrobe.html'],['/Wardrobe.html','Wardrobe.html']
 ])
 const studioPage=(page,file)=>join(dirname(page instanceof URL?fileURLToPath(page):page),file)
@@ -207,7 +208,7 @@ async function start(){
         }).catch(console.error)
       },200)
     }
-    if(dev)for(const dir of ['src','tools/motor-pool','tools/wardrobe','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
+    if(dev)for(const dir of ['src','tools/motor-pool','tools/boat-studio','tools/wardrobe','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
       watchers.push(watch(new URL('../'+dir+'/',import.meta.url),{recursive:true},changed))
   }
   web=await browserPage(builtPage)

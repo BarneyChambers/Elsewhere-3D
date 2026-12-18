@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {LoadControl,startAgain,loadProblem,prepareView} from '../src/load-control.js'
+import {loading} from '../src/hud.js'
+import {panel} from '../src/panels.js'
+import {runId} from '../src/saves.js'
+
+test('status updates keep a single focused cancel button and expose the true progress',t=>{
+  const source=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8')
+  assert.match(source,/id="loadDetail" role="status"/)
+  assert.match(source,/id="loadTrack" role="progressbar"[^>]+aria-valuemax="100"/)
+  assert.match(source,/id="cancelLoad" data-do="cancelLoad" hidden/)
+  const title={},status={},track={setAttribute(k,v){this[k]=v},firstElementChild:{style:{}}}
+  let focus=0
+  const button={hidden:true,focus(){focus++}},screen={hidden:true}
+  const ui={loading:screen,loadName:title,loadDetail:status,loadTrack:track,cancelLoad:button}
+  globalThis.document={getElementById:id=>ui[id]}
+  t.after(()=>{delete globalThis.document})
+  const control=new LoadControl(button)
+  const changes=[]
+  loading('Ridge',.06,'Finding the village')
+  const first=control.begin('Cancel loading',true,error=>changes.push(error))
+  for(const progress of [.21,.423,.866,.945])loading('صباح <Lake>',progress,'Loading terrain')
+  assert.equal(title.textContent,'صباح <Lake>')
+  assert.equal(status.textContent,'Loading terrain')
+  assert.equal(screen.hidden,false)
+  assert.equal(track['aria-valuenow'],95)
+  assert.equal(track.firstElementChild.style.width,'95%')
+  assert.equal(focus,1)
+  assert.equal(control.stop(),true)
+  assert.equal(control.stop(),false)
+  assert.deepEqual(changes,[undefined])
+  assert.equal(first.aborted,true)
+  assert.equal(button.hidden,true)
+  const second=control.begin('Cancel travel',false,assert.fail)
+  control.finish(first)
+  assert.equal(focus,1)
+  assert.equal(button.textContent,'Cancel travel')
+  assert.equal(button.hidden,false)
+  control.finish(second)
+  assert.equal(control.stop(),false)
+  assert.equal(second.aborted,false)
+  assert.equal(button.hidden,true)
+})
+
+test('a generation failure offers retry and main menu, keeping internal error details off screen',t=>{
+  const host={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>host}
+  t.after(()=>{delete globalThis.document})
+  const control=new LoadControl({})
+  const first=control.begin('Cancel loading',false,error=>panel({panelId:'startFailed',data:{problem:loadProblem(error)}}))
+  assert.equal(control.stop(Error('file:///synthetic/corrupt/worker.js')),true)
+  assert.equal(first.aborted,true)
+  assert.match(host.innerHTML,/role="alert">The map generator/)
+  assert.doesNotMatch(host.innerHTML,/synthetic/)
+  assert.match(host.innerHTML,/data-do="retryStart"/)
+  assert.match(host.innerHTML,/data-do="quit"/)
+  assert.match(loadProblem(Error('World generator mismatch')),/matching game/)
+  assert.match(loadProblem(Error('Preparing the world took too long')),/busy tabs/)
+  assert.match(loadProblem(Error('WebGL context')),/quality/)
+  assert.match(loadProblem(Error('Image decoding')),/scene asset/)
+})
+
+test('storage retries reacquire by identity and file retries retain their own clean mutable payload',()=>{
+  const original={seed:'Ακτή',mode:'survival',nonce:82,slot:'local',p:[50,-13],bag:{water:2}}
+  const start={seed:original.seed,saved:original}
+  const local=startAgain({...start,release:assert.fail})
+  assert.deepEqual(local,{id:runId(original)})
+  const copy=startAgain(start)
+  original.bag.water--
+  original.p[0]=412
+  assert.equal(copy.options.saved.bag.water,2)
+  assert.deepEqual(copy.options.saved.p,[50,-13])
+  assert.equal(copy.options.saved.nonce,82)
+})
+
+test('a late rig failure and one superseded start cannot replace the newest outfit',async()=>{
+  const app={world:{}},seen=[]
+  let finish
+  const first=prepareView(app,()=>new Promise((_,reject)=>{finish=reject;seen.push('old')}))
+  app.world={}
+  const middle=prepareView(app,assert.fail)
+  app.world={}
+  const last=prepareView(app,async()=>seen.push('new'))
+  assert.deepEqual(seen,['old'])
+  finish(Error('decode failed'))
+  await Promise.all([assert.rejects(first,/decode failed/),middle,last])
+  assert.deepEqual(seen,['old','new'])
+  assert.equal(app.viewInit,null)
+})

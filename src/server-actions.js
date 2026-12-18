@@ -3,6 +3,7 @@ import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
 import {actionKeys,bindable,bindAction,useAction} from './action-bar.js'
 import {aircraftKey} from './aircraft.js'
+import {helmKey} from './boats/controls.js'
 import {FlightYoke} from './air-input.js'
 import {campSource} from './caravan.js'
 import {canTalk,speak} from './company.js'
@@ -50,14 +51,14 @@ const rounded=n=>Math.round(n*10000)/10000
 // energy cost and sight motion, including the release after exhaustion.
 export function controls(g,i,paused){
   const input={}
-  if(!paused&&!g.passenger){
+  if(!paused&&!g.passenger&&!(g.helmSeat>0)){
     for(const k of flags)if(k==='focus'||k==='firstPerson'?g[k]:i[k])input[k]=true
     // Firearms use one reliable request per locally executed shot. A held
     // bit cannot keep spending ammunition after a connection stalls.
     if(g.shots&&g.equip.gun){
       delete input.hit;delete input.tap;delete input.primary
     }
-    if(i.pad&&g.driving){
+    if(i.pad&&(g.driving||g.helm)){
       const {gas,steer,opposed,lock,slow}=i.pad
       input.pad={gas:rounded(gas||0),steer:rounded(steer||0),opposed:!!opposed,lock:!!lock,slow:!!slow}
     }
@@ -267,6 +268,12 @@ export function action(g,m){
     if(cmd!=='shot'){g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch}
   }
   if(cmd==='shot')return queueShot(g,m)
+  if(g.helm){
+    const key=cmd==='interact'?'KeyE':cmd==='key'?k:null
+    if(key!=='KeyE'&&key!=='KeyV'&&(g.helmSeat>0||!['KeyF','KeyQ','KeyR'].includes(key)))return false
+    helmKey(g,key,shift)
+    return true
+  }
   interactions(g)
   // The server resolves the nearby seat. A passenger can look around but
   // cannot steer, use storage, place a structure or interact through doors.

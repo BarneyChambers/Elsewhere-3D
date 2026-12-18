@@ -38,6 +38,8 @@ import {findsPanel,album,alarmPanel} from './journal-panel.js'
 import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
+import {boatBook} from './boats/book.js'
+import {showBoatStage,hideBoatStage} from './boats/preview.js'
 import {counterPanel} from './trade-panel.js'
 import {relayNote,remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
@@ -56,6 +58,7 @@ import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
+import {checkpointName} from './save-status.js'
 export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
@@ -124,7 +127,7 @@ export function settingsContent(s){
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
   const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
-    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
+    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'])
   if(group==='Trades')return tabs+tradePanel(g)
   if(group==='Add-ons')return tabs+trailPanel(g)
   if(group==='Shelter')return tabs+shelterPanel(g)
@@ -134,6 +137,7 @@ function journal(app,g){
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Cars')return tabs+motorPanel(app,g)
+  if(group==='Boats')return tabs+boatBook(app,g)
   if(group==='Tapes')return tabs+deckPanel(app,g)
   if(group==='Wildlife')return tabs+wildlifePanel(app,g)
   if(group==='Album')return tabs+album(g,app.selected)
@@ -318,12 +322,12 @@ function survivorHeading(e){
   return (trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
 function survivorDetails(e){
-  const date=e.at?new Date(e.at).toLocaleString():'Legacy save'
   return '<strong>'+survivorHeading(e)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+esc(e.seed)+' / '+esc(date)+'</small>'
+    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small><bdi translate="no">'+esc(e.seed)+'</bdi> / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
 }
 
 export function panel(app){
+  hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
   let title,tag=loc,body,size=''
@@ -362,6 +366,26 @@ export function panel(app){
       title='Saving…'
       body='<p role="status">'+(app.online?.durable?'Waiting for the world server to confirm your progress.':'Waiting for local storage to confirm your progress.')+'</p>'
       break
+    case 'startFailed':
+      title='Could not open the world'
+      body='<p role="alert">'+esc(app.data.problem)+'</p>'+
+        '<p>No progress was replaced. Retry the same start or return to the main menu.</p>'+
+        actions(button('quit','Main menu','back'),button('retryStart','Try again','play','primary'))
+      break
+    case 'travelFailed':{
+      const {storage,message,request}=app.data,ride=g.trainTrip
+      title=message?'Could not travel':'Travel cancelled'
+      const stay=ride?'Your ride is paused. Your departure checkpoint is unchanged.':'Your survivor is still here. No journey time or supplies were spent.'
+      body=(message?'<p role="alert">'+esc(message)+'</p>':'')+'<p>'+stay+'</p>'+
+        '<p class="note" role="status" id="saveStatus"></p>'+
+        actions(!ride||ride.phase<ride.end?button('resume',ride?'Continue ride':'Resume here','play'):'',
+          ride&&!request.platform?button('platform','Return to platform','back'):'',
+          request.platform?button('quit','Main menu','back'):'',
+          storage||ride?button('export',ride?'Export checkpoint':'Export save','load'):'',
+          storage?button('retryTravel:proceed','Travel without saving','arrow','danger'):'',
+          button('retryTravel',request.platform?'Retry return':'Try travel again','compass','primary'))
+      break
+    }
     case 'saveFailed':
       title='Progress not saved'
       body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export your seed, location, notes and progress before leaving or retry the save.</p>'+
@@ -379,7 +403,7 @@ export function panel(app){
     case 'saves':{
       title='Saved games';tag='Local survivors';size='medium'
       const entries=app.data.map((e,k)=>{
-        const name='save '+(k+1)+' · '+survivorHeading(e)
+        const name='save '+(k+1)+' · '+survivorHeading(e)+' · '+esc(checkpointName(e))
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
           '<div>'+survivorDetails(e)+'</div></button>'+
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
@@ -395,6 +419,7 @@ export function panel(app){
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick"><div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
@@ -528,6 +553,10 @@ export function panel(app){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
         size='wide wildSheet'
       }
+      if(app.group==='Boats'){
+        title='Boat Yard';tag='Survivor journal   /   Coastal and inland craft'
+        size='wide motorSheet boatSheet'
+      }
       if(app.group==='Cars'){
         title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' chassis driven · '+app.riddenCount+' of 90 bikes ridden'
         size='wide motorSheet'
@@ -651,7 +680,7 @@ export function panel(app){
   }
   const panel=$('panel'),restore=preparePanel(panel,id)
   panel.hidden=false
-  const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
+  const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook',Boats:'.boatBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
@@ -662,6 +691,7 @@ export function panel(app){
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
+  if(id==='journal'&&app.group==='Boats')showBoatStage(app)
   if(id==='new')app.fitting.mount(app)
   restore()
   if(focusGroup==='.motorBook'&&!keepFocus){

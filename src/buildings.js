@@ -10,6 +10,8 @@ import {districtFinish,districtBays} from './aat-styles.js'
 import {entrancePlan} from '../Elsewhere/src/entrance.js'
 import {entranceDetail} from './aat-entrance.js'
 import {rainDetail} from './aat-rain.js'
+import {wallPipe} from './wall-rain.js'
+import {recess,shadeCode,shadeSalt,shadeUV} from './window-dressing.js'
 import {enclosedCourt} from './aat-courts.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
@@ -538,6 +540,7 @@ export function building(tile,f){
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
+        const household=home?shadeSalt(f.id,level,tile.seed):0
         for(let k=0;k<cols;k++){
           if(dock&&!level&&k>=dock.first&&k<dock.last)continue
           const dx=len/cols
@@ -553,17 +556,20 @@ export function building(tile,f){
           if(cuts)cuts.push({x,w,h,base,level,k,retail})
           const glassColor=localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
+          const shade=home?shadeCode(household,i,x,tier):0
+          const [sx,sy]=home?shadeUV(shade):[0,0]
+          const depth=cut&&home&&!level?recess(m,q,u,x,w,h,base,frame,household):.056
           if(interior&&level===0){
             interior.holes.push(cut)
             // The glass faces out. From inside, look through the real opening.
-            tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
+            tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass,1,1,sx,sy)
           }else if(stairs){
             const windows=stairs.windows[level]
             glazing.levels[level]=windows[i]??=[]
             windows[i].push(cut)
             // Opaque from the street until occupied. Look out from the inside.
-            tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane)
-          }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
+            tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane,1,1,sx,sy)
+          }else m.panel(q(x,depth),u,base,w,h,glassColor,retail?T.store:T.pane,1,1,sx,sy)
           if(level===0){
             const casing=retail&&!local?(shop?.ink||storeColor):frame
             for(const s of [-1,1]){
@@ -587,7 +593,7 @@ export function building(tile,f){
             }
             if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
             if(home&&!local&&!fabric){
-              dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
+              dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade)
               houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
             }
             if(level===0&&r()<(retail?.31:.19)){
@@ -652,10 +658,7 @@ export function building(tile,f){
         },ceiling)
       }
       if(!round&&len>3.4&&r()<.73&&!fabric){
-        n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
-        for(let j=0;j<Math.min(levels,7);j++)n.pole(q(.24,.119),y+j*dy+.336,.077,.084,0x313532,T.metal,7)
-        n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
-        n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
+        wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
       if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)

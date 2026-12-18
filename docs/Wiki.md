@@ -10,6 +10,12 @@ Choose **New game** for a different starting point. **Exploration** lets you lea
 
 Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. Press **Esc** for the Field guide or Settings. Turn off **Capture mouse** if you prefer dragging to look.
 
+During a local start, press **Esc** or choose **Cancel loading** to go back to the title screen. The game keeps the last confirmed save. If the map or graphics fail, choose **Try again** to reopen the same start. Mouse capture stays off the loading screen. Click the scene after arrival for mouse look if enabled.
+
+During local travel, choose **Cancel travel** while the destination loads. If a map request fails, **Resume here** keeps the current location and **Try travel again** uses the same destination. Check the save status before leaving. If local storage is unavailable, export a backup first.
+
+Switching windows, hiding the tab or losing graphics pauses local play. When you return, choose **Resume** and press the controls again. If you are in a shared world, other players and the server can keep playing while your menu is open.
+
 [Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)
 
 ## Keyboard controls and glossary
@@ -283,6 +289,8 @@ Use **S** to slow down and **C** to descend. Level the wings and ease the nose u
 Use **Esc** and check the save status before leaving. Local saves belong to the browser and location where you played. Changing the hostname, port or local file can show a different set of saves.
 
 Choose **Export save** in the pause menu to keep a backup. Open **Saved games → Load file** or **New game → Load file** to import it. Choose **Open as a copy** to restore your survivor when the file contains valid 3D progress. An atlas save without that progress gives you a location for a new start.
+
+A local save confirmation shows a **Run** number or **Copy** identifier followed by the checkpoint date and 24-hour time on your device. Match it against **Saved games** to distinguish survivors sharing a seed. A save with only one local copy is worth exporting. When a later write fails, the pause menu shows the previous confirmed time for that survivor when available.
 
 Use **Saved games** to choose an existing survivor. Death ends the current local Survival or Horde run.
 

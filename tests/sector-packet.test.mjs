@@ -63,6 +63,19 @@ test('sparse and unmodified packets need no additional transfer',()=>{
   }
 })
 
+test('truncated, miscounted and partially transferred obstacle groups fail before integration',()=>{
+  const packet=packObstacles(batch(),[])
+  const cases=[
+    {boxes:new Uint8Array(200)},{boxes:new Float64Array(199)},
+    {boxes:new Float64Array(190)},{rows:[...packet.rows.slice(1),{}]},
+    {rows:[...packet.rows,null]},{rows:[...packet.rows,9]},
+    {levels:[[null]]},{panes:new Float64Array(5)},{levels:null,panes:null},
+    {levels:[[null]],panes:new Float64Array(4)},
+    {levels:[null],panes:new Float64Array(5)}
+  ]
+  for(const patch of cases)assert.throws(()=>unpackObstacles({...packet,...patch}),/sector/)
+})
+
 test('anonymous low props pack without turning adjoining walls into obstacles',()=>{
   const props=Array.from({length:16},(_,i)=>block(i,.52)).flat()
   const walls=block(17,2),garden=block(18,1)

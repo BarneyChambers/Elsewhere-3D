@@ -200,6 +200,29 @@ test('reflection reuse survives snow, turns, world rebasing, photos and room cha
   assert.equal(draw(),'sky screen')
 })
 
+test('the helm mirror follows mean water elevation, abandons stale frames on view jumps and switches off below water',()=>{
+  const {view,game,d,draw}=mirrorScene()
+  d.terrainMaterials=1<<5
+  game.helm={waterY:0}
+  game.space.height=()=>13
+  assert.equal(draw(),'mirror reflected screen')
+  assert.ok(Math.abs(view.refCam.position.y+1.592)<1e-7)
+  assert.equal(draw(),'reflected screen')
+  assert.equal(draw(),'mirror reflected screen')
+  view.cam.position.z-=5.8
+  assert.equal(draw(),'mirror reflected screen')
+  view.cam.rotation.y+=.21
+  assert.equal(draw(),'mirror reflected screen')
+  game.helm.waterY=.72
+  assert.equal(draw(),'mirror reflected screen')
+  view.uniforms.immersion={value:{x:.32}}
+  assert.equal(draw(),'sky screen')
+  view.uniforms.immersion.value.x=0
+  assert.equal(draw(),'mirror reflected screen')
+  game.helm=null
+  assert.equal(draw(),'mirror reflected screen')
+})
+
 test('a resize keeps the previous survivor mask out of early reflections until its next draw',()=>{
   const {view,game,d,draw}=mirrorScene()
   d.terrainMaterials=1<<4

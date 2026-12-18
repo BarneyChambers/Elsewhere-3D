@@ -118,7 +118,7 @@ export class PerformanceTrace{
     if(graphics)f.graphics=graphics
     else if(f.graphics)delete f.graphics
     f.atMs=ms(this.previous-this.t0)
-    f.activity=g.pilot?(g.pilot.airborne?'flying':'taxi'):g.driving?'driving':g.flight?'noclip':g.trainTrip?'train':'foot'
+    f.activity=g.helm?'boating':g.pilot?(g.pilot.airborne?'flying':'taxi'):g.driving?'driving':g.flight?'noclip':g.trainTrip?'train':'foot'
     f.simulationMs=ms(simulation)
     f.drawMs=ms(draw)
     f.hudMs=ms(hud)
@@ -128,7 +128,7 @@ export class PerformanceTrace{
     f.quality=quality[view.quality]
     f.sectors=g.space.sectors.size
     f.generating=!!stream.pending
-    f.waitingForGround=!!(g.waitingTerrain||g.pilot?.waiting||g.flight?.pending||g.trainTrip?.waiting)
+    f.waitingForGround=!!(g.waitingTerrain||g.pilot?.waiting||g.helm?.waiting||g.flight?.pending||g.trainTrip?.waiting)
     f.queued=stream.ready.length
     f.living=g.horde.count
     f.pursuing=g.horde.alerted||0

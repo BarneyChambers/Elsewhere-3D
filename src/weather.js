@@ -158,18 +158,28 @@ export class LampHalos extends Points{
   constructor(uniforms){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new BufferAttribute(new Float32Array(64*3),3).setUsage(DynamicDrawUsage))
+    geometry.setAttribute('marine',new BufferAttribute(new Uint8Array(64),1).setUsage(DynamicDrawUsage))
     super(geometry,new ShaderMaterial({uniforms,transparent:true,blending:AdditiveBlending,depthWrite:false,
       vertexShader:`
       uniform float day,screenHeight,mistLevel,rain,fog;
+      attribute float marine;
       varying float intensity;
       void main(){
         vec4 p=viewMatrix*vec4(position,1.);
         float d=length(p.xyz);
         float damp=.54*rain+.72*mistLevel;
         float fade=1.-smoothstep(88.,138.,d);
-        intensity=fade*(1.-smoothstep(.14,.69,day))*exp(-d*fog*.39)*(.67+damp);
+        float spread=1.67+damp;
+        if(marine>.5){
+          // Place the scattering just in front of the lantern housing.
+          // Depth testing still hides it behind headlands and buildings.
+          fade=1.-smoothstep(203.,267.,d);
+          spread=7.37+2.7*damp;
+          p.xyz*=1.-min(.71,1.84/max(.1,d));
+        }
+        intensity=fade*(1.-smoothstep(.14,.69,day))*exp(-d*fog*mix(.39,.18,marine))*(.67+damp);
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(screenHeight*projectionMatrix[1][1]*(1.67+damp)/max(1.,-p.z),9.,192.);
+        gl_PointSize=clamp(screenHeight*projectionMatrix[1][1]*spread/max(1.,-p.z),9.,192.);
       }`,
       fragmentShader:`
       varying float intensity;
@@ -184,21 +194,28 @@ export class LampHalos extends Points{
     this.layers.enable(2)
   }
   sync(tiles,p,origin){
-    const pos=this.geometry.attributes.position
-    let count=0
+    const {position:pos,marine}=this.geometry.attributes
+    let count=0,tail=pos.count-1
     if(this.material.uniforms.day.value<.69){
       for(const {d,group} of tiles.values()){
         if(!group.visible)continue
         for(const l of d.lights){
-          if(l.kind!=='lamp'||dist2(l.p,p)>138**2)continue
-          pos.setXYZ(count++,l.p[0]-origin[0],l.y-.046,l.p[1]-origin[1])
-          if(count===pos.count)break
+          if(count===pos.count&&!l.marine)continue
+          if(l.kind!=='lamp'||dist2(l.p,p)>(l.marine?267:138)**2)continue
+          // A busy road may fill the batch before the harbour sector
+          // arrives. Replace street slots before hiding a watch.
+          if(count===pos.count){
+            while(tail>=0&&marine.getX(tail))tail--
+            if(tail<0)break
+          }
+          const i=count<pos.count?count++:tail--
+          pos.setXYZ(i,l.p[0]-origin[0],l.y-.046,l.p[1]-origin[1])
+          marine.setX(i,l.marine?1:0)
         }
-        if(count===pos.count)break
       }
     }
     this.visible=count>0
-    if(this.visible)pos.needsUpdate=true
+    if(this.visible){pos.needsUpdate=true;marine.needsUpdate=true}
     this.geometry.setDrawRange(0,count)
   }
 }

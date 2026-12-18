@@ -16,10 +16,9 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 #game{cursor:crosshair;touch-action:none}
 #graphicsPause{position:absolute;inset:0;z-index:12;display:grid;place-content:center;gap:8px;background:#111c1c;color:var(--paper);text-align:center;font:400 30px Anton}
 #graphicsPause span{color:var(--warm);font:600 18px Barlow}
-#hud[hidden]~#graphicsPause{display:none}
-#loading:not([hidden])~#graphicsPause{display:grid}
-#loading:not([hidden])~#graphicsPause span{display:none}
-#loading:not([hidden])~#graphicsPause::after{content:'Waiting to finish the trip safely';font:600 18px Barlow;color:var(--warm)}
+#hud[hidden]~#graphicsPause{inset:0 0 auto;display:block;pointer-events:none;padding:5px;font:600 18px Barlow;color:var(--warm)}
+#hud[hidden]~#graphicsPause span{display:none}
+#home:not([hidden])~#graphicsPause{display:none}
 #graphicsPause::before{content:'';margin:auto;margin-bottom:14px;width:34px;height:34px;border:3px solid #ffffff33;border-top-color:var(--warm);border-radius:100%}
 :root[data-motion=full] #graphicsPause::before{animation:gpuReady .95s linear infinite}
 @keyframes gpuReady{to{transform:rotate(360deg)}}
@@ -53,6 +52,10 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 #loading{z-index:8;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;background:linear-gradient(0deg,#080d0cfa,#07111625 92%),var(--picture) center/cover;padding:var(--margin)}
 #loading h2{font-size:clamp(45px,6vw,114px);text-transform:uppercase;margin:15px 0 4px}
 #loading p{color:#c5c8c1;font-size:21px}
+#loading{overflow:auto;justify-content:safe flex-end}
+#loading h2,#loading p{max-width:100%;overflow-wrap:anywhere}
+#loading .track{flex-shrink:0;max-width:100%}
+#cancelLoad{margin-top:10px;flex-shrink:0}
 .track{margin:26px 0 13px;display:block;width:min(430px,88vw);height:3px;background:#d6cfbb30}
 .track i{display:block;background:var(--warm);height:100%;width:5%;transition:width .45s}
 #photo{position:absolute;inset:0;z-index:5;touch-action:none;cursor:grab;user-select:none;background:transparent}
@@ -185,6 +188,8 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .save-row{display:flex;align-items:center;gap:10px}
 .save-row .choice{flex:1;min-width:0;overflow-wrap:anywhere}
 .save-row small{margin-top:4px}
+.save-row .choice>div,.save-review,#saveStatus,#messages span{min-width:0;overflow-wrap:anywhere}
+#saveStatus{font-variant-numeric:tabular-nums}
 .save-review{overflow-wrap:anywhere}
 .save-review small{display:block;margin-top:5px}
 .button.danger,.save-row [data-do^="removeRun:"]:hover{color:#ffb7a0;border-color:#c47561}

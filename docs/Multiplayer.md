@@ -12,10 +12,22 @@
 
 - In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Anyone in the world can interact with them.
 - In Exploration use **Shift + V** to spawn a car, motorbike or bicycle on open ground. Press **E** to take the driver's seat or lift and mount a fallen bike. Press **Shift + E** when getting off a bike to leave it upright. Each world allows 36 custom vehicles. Nearby players share parked vehicles, fuel, damage, cargo and trailers.
-- Visit **/motors** or **/wardrobe** on the same host to browse the vehicle and clothing studios. Private hosts apply the game's invitation check to both pages.
+- Visit **/motors**, **/boats** or **/wardrobe** on the same host to browse Motor Pool, [Boat Yard](Boats.md) and Wardrobe. Private hosts apply the game's invitation check to all three studios.
 - Have the driver stop. Stand by the vehicle, check the driver's name in the ride prompt and press **Shift + E**. Press **E** to leave when stopped. A single-seater has no passenger place. A companion or another player can occupy the passenger seat. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
 - **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
 - Shelter maintenance and livestock care are shared. Garments, trade progress and trail packs are personal. The separate **Team** option in the solo journal starts a direct expedition.
+
+### Take friends out on the water
+
+Walk to a clear gap beside a stopped boat, or swim to its ladder. With the default bindings, press **E** to board. The first player takes the helm. Each further player gets a free passenger seat. The pilot’s companion can occupy the first passenger seat. A single-seat craft can carry only its pilot.
+
+- **W / S** control thrust and reverse. Steer with **A / D**, hold **Space** to brake or **Z** for harbour speed. Use **F** for navigation lights and **Q** for the horn. At a stop, the pilot can press **R** to refuel or charge and **Shift + R** to repair.
+- Each person can press **V** to change their own view. Only the pilot controls the boat. Stop beside a clear bank or over water deep enough to swim, then press **E** to leave.
+- When the pilot leaves, the boat stops and passengers disembark. A passenger can take over by boarding again. Departing as a passenger leaves the pilot in control.
+
+The server saves a stopped boat with its position, condition, fuel and lights. Each character resumes outside the hull, on the bank or beside the ladder. If the local terrain has no safe exit during a disconnect, the fallback is that character’s embarkation point.
+
+**Export save** makes a separate solo copy. If you’re piloting, you keep the helm and your view. As a passenger you resume beside the boat, or at your boarding point if the landing area is still loading. Other boats in the local snapshot resume at rest. Exporting leaves the online crew and voyage unchanged.
 
 ## How the world runs
 
@@ -52,6 +64,8 @@ Drivers replay up to one second of keyboard and controller input from the last c
 
 Passenger cameras, chassis and trailers follow the matching driver’s playback clock. Between snapshots the hitch follows the interpolated car. Beyond the most recent sample, the passenger replays up to 90 ms of the driver’s last motor input against the local road and obstacles. Cabin samples include the physical load of the driver, luggage, trailer and sidecar. They omit inventory contents and camera angles. Steering and braking remain with the driver.
 
+Modified boats travel as a separate channel. The server sends the nearest 48 within 235 metres, with the local hull first, subject to a 42,000-character row budget. Up to 128 nearby empty berths identify departed boats without broadcasting their distant positions. Untouched hulls come from each client’s atlas. Occupants receive a complete local motion sample on every frame, even at rest. Pilots replay at most one second of outstanding inputs against the latest shoreline and other hulls. Passengers and observers share the pilot’s playback clock and hold at the last checked sounding between delayed updates.
+
 ### Protocol and convergence
 
 The gateway accepts ordered JSON over secure WebSockets on /ws. Protocol 2 retains the old envelope. The packaged SHA-256 build prevents older clients joining. The client sends the pinned atlas contract with the handshake. The dedicated welcome echoes its identity including seed, mode, nonce, 128 m sector size, east and south axes and generator digest. Sector coordinates use centre rounding on both sides. The existing atlas generator and save identity did not change in this networking patch. Browser builds and the worker must be deployed together.
@@ -66,7 +80,11 @@ The gateway accepts ordered JSON over secure WebSockets on /ws. Protocol 2 retai
 - Ordinary state channels compare serialized values and periodically refresh. Infected and peer dictionaries depend on ordered delivery until a new connection or area baseline. A slow socket above 1 MiB is disconnected for recovery. Inputs coalesce above 32 KiB. Reliable WebSocket traffic still experiences TCP head-of-line blocking. A datagram migration would require independent baselines, retransmission for transactions and changes to the TLS edge. No production QUIC or WebRTC comparison was performed.
 - Private invitations are bearer credentials. Keep them off shared screens and out of logs. The first guest retains the original world link. Further guests have distinct random links in the additive world_members table. SQLite WAL commits the world and active characters together at one checked revision. Empty worlds unload. Commits run on request, on departure, roughly every 12 seconds and after dirty actions. One crash can lose uncommitted changes. There is no account service or public PvP trust profile.
 
+The optional Survivor studio code belongs to a player's profile and personal checkpoint. Nearby players receive it with the first pose and every 16th snapshot after that. Movement between updates reuses the same appearance across boarding, seat changes and disembarkation. A reconnect starts a new profile history. Earlier survivors without a code keep their original rig.
+
 ### Diagnostics and reproduction
+
+Run `pnpm test tests/boat-party.test.mjs tests/boat-network.test.mjs tests/boat-room.test.mjs` to exercise the generated Claymoor pier. The room test uses two simulated socket endpoints, real simulation and terrain workers, and a temporary SQLite world. It saves while moving, checks both character codes, disconnects the pilot, boards the surviving passenger and reloads the guest first. It measures neither internet latency nor browser rendering.
 
 Press **F8** in a dedicated game to toggle timing, queue, actor and shot diagnostics. White and gold dots compare the local and server positions, blue marks peers, red marks infected. Fire while open to inspect sampled impact and hit capsules. Report the shot number, outcome and rewind together with build and RTT. Browser event-to-draw and audio dispatch measurements end at submission. They cannot measure monitor scan-out, speaker output or TCP packet loss. Frame sequence gaps are a separate diagnostic.
 

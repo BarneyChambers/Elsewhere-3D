@@ -2,7 +2,7 @@
 // Its shortcuts are local to the player and apply in the listed contexts.
 // Two actions may share a key when they can never be active together.
 export const contextNames={
-  foot:'On foot',armed:'Carrying a gun',aim:'Aiming',car:'Driving',plane:'Aircraft',flight:'Noclip',
+  foot:'On foot',armed:'Carrying a gun',aim:'Aiming',car:'Driving',boat:'At the helm',plane:'Aircraft',flight:'Noclip',
   train:'Train',passenger:'Passenger',place:'Placing camp gear',glass:'Field glasses',
   menu:'Menus',pack:'Backpack',model:'Backpack model',loot:'Supplies',garage:'Workshop',
   garageModel:'Workshop model',craft:'Crafting',journal:'Journal',cars:'Motor book',carModel:'Motor book model',
@@ -10,7 +10,7 @@ export const contextNames={
   armoury:'Armoury',weaponModel:'Armoury model',optics:'Optics',photo:'Photo mode'
 }
 const foot='foot armed aim',ground=foot+' car',ordinary=ground+' flight'
-const free=ordinary+' plane',play=free+' glass train passenger place'
+const free=ordinary+' plane boat',play=free+' glass train passenger place'
 const pack='pack model',garage='garage garageModel',cars='cars carModel',journal='journal tapes '+cars
 const menus=Object.keys(contextNames).filter(k=>!play.split(' ').includes(k)).join(' ')
 export const menuContexts=new Set(menus.split(' '))
@@ -62,8 +62,8 @@ group('Field actions',ground,[
   ['inspect','Inspect location','KeyL',ordinary+' inspect'],
   ['map','Local map','KeyM',free+' passenger glass map mapFocus'],
   ['atlas','World atlas','KeyN',free+' passenger atlas'],
-  ['photo','Photo mode','KeyK',ordinary+' glass photo'],
-  ['motors','Motor book','Shift+KeyV',ordinary+' '+cars],
+  ['photo','Photo mode','KeyK',ordinary+' boat glass photo'],
+  ['motors','Motor book and Boat Yard','Shift+KeyV',ordinary+' boat '+cars],
   ['tapes','Road tapes','Shift+KeyJ',ground+' tapes'],
   ['music','Play or pause tape','Slash',play.replace('flight ','')+' tapes'],
   ['previousTape','Previous tape','Semicolon',play.replace('flight ','')+' tapes'],
@@ -99,6 +99,15 @@ group('Co-op and trains','train',[
   ['ride','Pack camp gear or ride with a driver','Shift+KeyE',foot],['leave','Leave passenger seat','KeyE','passenger'],
   ['monitor','Connection monitor','F8',all],
   ['finish','Finish trip','Space'],['tripView','Change train view','KeyV'],['tripRate','Change journey speed','KeyR']
+])
+group('Boats','boat',[
+  ['ahead','Ahead','KeyW'],['astern','Slow and go astern','KeyS'],
+  ['port','Steer to port','KeyA'],['starboard','Steer to starboard','KeyD'],
+  ['boatBrake','Brake to a stop','Space'],['harbour','Harbour speed','KeyZ'],
+  ['boatRear','Look astern','KeyC'],['navLights','Navigation lights','KeyF'],
+  ['boatHorn','Sound horn','KeyQ'],['helmView','Helm or chase view','KeyV'],
+  ['marineFuel','Refuel or fit a battery','KeyR'],['marineRepair','Repair boat','Shift+KeyR'],
+  ['leaveHelm','Leave boat at rest','KeyE']
 ])
 group('Aircraft','plane',[
   ['thrust','Full power','KeyW'],['brake','Brake or slow down','KeyS'],['taxiReverse','Reverse on the ground','KeyZ'],

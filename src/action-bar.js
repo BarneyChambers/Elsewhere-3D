@@ -52,12 +52,12 @@ export function offerAction(g,id){
 // Always show the consequences before a risky shortcut is sent to the
 // authority. The ordinary inventory Use button is the deliberate choice.
 export function riskyShortcut(g,index,shift=false){
-  if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.trainTrip||shift&&actionKeys[index]==='KeyG')return
+  if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.helm||g.trainTrip||shift&&actionKeys[index]==='KeyG')return
   const id=g.actionBar?.[index]
   if(items[id]?.risk&&g.bag[id])return id
 }
 export function useAction(g,index){
-  if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.trainTrip)return false
+  if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.helm||g.trainTrip)return false
   const id=g.actionBar[index]
   if(!id){g.message('Empty slot · assign an item in your backpack',1.5);return false}
   if(id==='torch'){g.toggleLight();return true}

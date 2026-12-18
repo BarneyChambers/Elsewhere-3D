@@ -1,0 +1,25 @@
+const pair=n=>String(n).padStart(2,'0')
+
+// Browser-local wall time belongs to the checkpoint. The survivor's day
+// and time describe the simulated world and can differ by many days.
+export function localStamp(at){
+  if(!Number.isSafeInteger(at)||at<=0||at>8.64e15)return 'Undated save'
+  const date=new Date(at)
+  const day=[date.getFullYear(),pair(date.getMonth()+1),pair(date.getDate())].join('-')
+  const time=[date.getHours(),date.getMinutes(),date.getSeconds()].map(pair).join(':')
+  return day+' '+time+' local'
+}
+
+export function saveReference(record){
+  // Older catalogue rows store the copy identifier only in the key.
+  let slot=record.slot
+  if(!slot&&typeof record.id==='string'){
+    try{slot=JSON.parse(record.id)?.[3]}catch{}
+  }
+  if(typeof slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(slot))return 'Copy '+slot
+  return Number.isSafeInteger(record.nonce)?'Run '+record.nonce:''
+}
+
+export function checkpointName(record){
+  return [saveReference(record),localStamp(record.savedAt??record.at)].filter(Boolean).join(' · ')
+}

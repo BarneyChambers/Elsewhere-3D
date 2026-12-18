@@ -73,6 +73,14 @@ async function graphics(selector,kind,delay=250){
   }),{delay,kind})
   if(selector==='#game')assert.ok(report.covered&&report.paints>0,kind+' recovery overlay')
   await page.waitForTimeout(350)
+  if(kind==='explore'||kind==='horde'){
+    // Restoring graphics must never drop the player straight into danger.
+    assert.equal(await page.locator('#hud').isHidden(),true)
+    await visible('[data-do="resume"]').waitFor()
+    await cmd('resume')
+    await ready()
+    await page.waitForTimeout(350)
+  }
   await shot(kind)
   step(kind+' context in '+report.event+' ms · ready in '+report.ready+' ms · '+report.paints+' recovery frames')
 }

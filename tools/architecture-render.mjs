@@ -1,6 +1,7 @@
 // Deterministic orthographic preview of the worker's interleaved triangles.
 // Uses two depth passes (sun, eye) and no native image library or WebGL state.
 import {STRIDE,T} from '../src/mesh.js'
+import {shadeSample} from '../src/window-dressing.js'
 
 function projection(batches,size,yaw,pitch){
   // Fix the camera basis to Float32 so last-bit differences between JS
@@ -83,13 +84,19 @@ function raster(view,sun){
 
 const fract=x=>x-Math.floor(x)
 const mul=(c,k)=>(Math.min(255,(c>>16)*k)<<16)|(Math.min(255,((c>>8)&255)*k)<<8)|Math.min(255,(c&255)*k)
-// The game stores window state in colour channels. Interpret it as glazing
-// here, with UV-scaled joints for the common claddings at review distances.
+// Home glass carries its treatment in whole UV offsets. Read it before
+// sampling reflection noise, keeping other material coordinates intact.
 function surface(tex,c,u,v){
   switch(tex){
     case T.pane:case T.store:case T.glass:case T.homeGlass:case T.marketGlass:case T.curtain:{
       const s=fract(u),h=fract(v)
       if(s<.041||s>.959||h<.04||h>.96||Math.abs(s-.5)<.018||Math.abs(h-.68)<.022)return 0x443f39
+      if((tex===T.pane||tex===T.homeGlass)&&u<-.5&&v<-.5){
+        const cloth=shadeSample(u,v)
+        if(cloth!=null)return cloth
+        u=s
+        v=h
+      }
       return mul(0x466271,.73+h*.51+(fract(u+v*.51)<.39?.16:0))
     }
     case T.brick:case T.ashlar:case T.clay:case T.roof:{

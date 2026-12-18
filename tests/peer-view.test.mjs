@@ -9,6 +9,10 @@ import {tickBoard,tickPassengerBoard} from '../src/boarding.js'
 import {passengerBoard} from '../src/passenger.js'
 import {planVault,travelFrame} from '../src/traversal.js'
 import {Survivor,outfits} from '../src/survivor.js'
+import {generateDNA} from '../src/wardrobe/dna.js'
+import {boatOrder} from '../src/boats/catalogue.js'
+import {boatPoint,makeBoat} from '../src/boats/motion.js'
+import {boatRider} from '../src/boats/rig.js'
 import {propMesh} from '../src/field-props.js'
 import {weaponMaterial} from '../src/weapon-finish.js'
 import {View} from '../src/renderer.js'
@@ -205,6 +209,27 @@ for(const outfit of Object.keys(outfits))test('remote '+outfit+' walks, jumps, s
   root.updateMatrixWorld(true)
   assert(mesh.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
   g.peers=[]
+  const boat=makeBoat({id:'boat/crew',order:boatOrder(93,{key:'skiff'}),p:[2,0],y:.6,yaw:1.8})
+  boat.pitch=.12;boat.roll=-.21
+  g.boats.set(boat.id,boat)
+  const dna=generateDNA(574,'Athlete')
+  let clothes
+  for(const seat of [1,0]){
+    g.peer={...peer(),outfit,dna,helm:boat.id,helmSeat:seat}
+    remote.sync(v,g,dt,shadow)
+    root.updateMatrixWorld(true)
+    const target=boatPoint(boat,boatRider(boat.plan,seat,boat.steer).p)
+    assert.ok(actor.hips.getWorldPosition(root.position.clone()).distanceTo(root.position.clone().fromArray(target))<.001)
+    assert.equal(actor.dna,dna)
+    assert.ok(!mesh.visible&&actor.clothes?.visible)
+    if(clothes)assert.equal(actor.clothes,clothes)
+    clothes=actor.clothes
+  }
+  g.peer={...peer(),outfit}
+  remote.sync(v,g,dt,shadow)
+  assert.ok(!actor.dna&&mesh.visible&&!actor.clothes)
+  assert.equal(clothes.parent,null)
+  g.boats.delete(boat.id)
   for(const state of [{},{air:true,y:.53},{crouch:true},{immersion:1,y:-.81},{car},{dead:true}]){
     g.peer={...peer(),outfit,...state}
     for(let i=0;i<30;i++){

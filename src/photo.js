@@ -21,9 +21,9 @@ export class Photo{
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
     const partner=game.partner
-    const close=!fixed&&partner&&!partner.ride&&dist(partner.p,game.p)<18
+    const close=!fixed&&!game.helm&&partner&&!partner.ride&&dist(partner.p,game.p)<18
     const frames=[['free','Free orbit']]
-    if(!fixed&&!game.driving&&!game.board)frames.push(['portrait','My portrait'])
+    if(!fixed&&!game.driving&&!game.helm&&!game.board)frames.push(['portrait','My portrait'])
     if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
@@ -103,6 +103,11 @@ export class Photo{
     this.scene.camYaw=this.game.camYaw;this.scene.pitch=this.game.pitch
     this.fov=Math.round(this.previous.fov);this.lift=this.game.driving?1.6:1.16
     this.distance=this.game.driving?7.3:this.game.room?2.3:3.85
+    if(this.game.helm){
+      const {length,height}=this.game.helm.plan
+      this.lift=clamp(height*.48,1.21,3.5)
+      this.distance=clamp(length*1.29,6.1,18)
+    }
     this.hide=false
     this.update()
   }

@@ -103,7 +103,7 @@ export function recover(g,minutes,activity){
 }
 
 export function exerciseWarning(g){
-  if(g.driving||g.flight||g.pilot||g.air||g.vault||g.seat||g.swimming||g.board||g.trainTrip||g.evading||g.descent)
+  if(g.driving||g.flight||g.pilot||g.helm||g.air||g.vault||g.seat||g.swimming||g.board||g.trainTrip||g.evading||g.descent)
     return 'Stand on solid ground'
   if(g.enemies.some(z=>z.hp>0&&dist2(z.p,g.p)<15**2))return 'Move away from the infected'
   if(g.restWarning)return g.restWarning

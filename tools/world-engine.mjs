@@ -1,9 +1,12 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
+import {validDNA} from '../src/dna-format.mjs'
 import {validSeat} from '../src/shared-state.js'
 import {partition} from './population-grid.mjs'
 import {SIZE,dist2,tile} from '../src/geo.js'
 import {unpackObstacles} from '../src/sector-packet.js'
+import {validWorldReply,validWorldResult} from '../src/worker-contract.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {SectorStream,loadRing} from '../src/sector-stream.js'
 import {canTravel,finishTrip} from '../src/transit.js'
 import {TerrainCache} from './terrain-cache.mjs'
@@ -12,18 +15,25 @@ import {TerrainCache} from './terrain-cache.mjs'
 // from stalling an already active player in this room.
 class Terrain{
   constructor({seed,nonce,mode}){
+    this.seed=seed
     this.id=0
     this.pending=new Map()
     this.tiles=new TerrainCache((op,args)=>this.request(op,args))
     const worker=this.worker=new Worker(new URL('./terrain-worker.mjs',import.meta.url),{
       workerData:{seed,nonce,mode},resourceLimits:{maxOldGenerationSizeMb:512}})
-    worker.on('message',({id,data,error})=>{
+    worker.on('message',reply=>{
+      if(!validWorldReply(reply))return this.close(Error('Invalid reply from the terrain worker.'))
+      const {id,data,error}=reply
       const request=this.pending.get(id)
       if(!request)return
       this.pending.delete(id)
       if(error)return request.reject(Error(error))
-      if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
-      request.resolve(data)
+      try{
+        if(reply.generator!==GENERATOR_ID||!validWorldResult(request,data,true))
+          throw Error('The terrain worker returned unexpected data.')
+        if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
+        request.resolve(data)
+      }catch(error){request.reject(error)}
     })
     worker.on('error',error=>this.close(error))
     worker.on('exit',()=>this.close(Error('Terrain generator stopped.')))
@@ -33,8 +43,9 @@ class Terrain{
     if(this.error)return Promise.reject(this.error)
     return new Promise((resolve,reject)=>{
       const id=++this.id
-      this.pending.set(id,{resolve,reject})
-      this.worker.postMessage({id,op,...args})
+      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,seed:this.seed})
+      try{this.worker.postMessage({...args,id,op})}
+      catch(error){this.pending.delete(id);reject(error)}
     })
   }
   close(error=Error('World closed.')){
@@ -49,7 +60,7 @@ class Terrain{
 
 const view={addTile(){},removeTile(){}}
 const neutral={w:false,a:false,s:false,d:false,jump:false,run:false,slow:false,looking:false,hit:false}
-const available=g=>g?.ready&&!g.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.swimming&&!g.trainTrip
+const available=g=>g?.ready&&!g.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.helm&&!g.swimming&&!g.trainTrip
 const otherRole=role=>role==='host'?'guest':'host'
 const coordinate=n=>Number.isFinite(n)&&Math.abs(n)<=2**39
 function ring(p){
@@ -60,17 +71,17 @@ function ring(p){
 
 function update(g,controls,dt){
   const {paused,camYaw,pitch,input}=controls
-  const state=paused||g.passenger?{...neutral}:{...neutral,...input}
+  const state=paused||g.passenger||g.helmSeat>0?{...neutral,jump:!!g.helm}:{...neutral,...input}
   if(Number.isFinite(camYaw))g.camYaw=camYaw
   if(Number.isFinite(pitch))g.pitch=pitch
-  g.focus=!!(state.focus&&!g.driving&&!g.pilot&&!g.seat)
+  g.focus=!!(state.focus&&!g.driving&&!g.pilot&&!g.helm&&!g.seat)
   g.firstPerson=!!(g.focus&&state.firstPerson&&g.equip.gun)
   g.update(dt,state)
   // Edge commands survive until one tick consumes them, never until the
   // next network packet. Driving uses jump as a held parking brake.
   if(input){
     input.tap=input.shove=false
-    if(paused||!g.driving)input.jump=false
+    if(paused||!g.driving&&!g.helm)input.jump=false
   }
 }
 
@@ -171,7 +182,7 @@ export class WorldEngine{
       const start=await this.terrain.ask('start',{point:saved?.p})
       const {mode,nonce}=this.settings
       const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,testKit:true})
-      g.dna=profile.dna
+      if(validDNA(profile.dna))g.dna=profile.dna
       // Resolve all async terrain work before binding the new player. A
       // cancelled load must never mutate live world references.
       const tiles=[]
@@ -244,7 +255,7 @@ export class WorldEngine{
   }
   async move(role,start,check=()=>true){
     const g=this.games.get(role)
-    if(!g?.ready||g.dead||g.driving||g.passenger||g.pilot||g.trainTrip||this.loading.has(role))return null
+    if(!g?.ready||g.dead||g.driving||g.passenger||g.pilot||g.helm||g.trainTrip||this.loading.has(role))return null
     const ticket={}
     this.loading.set(role,ticket)
     try{
@@ -260,7 +271,7 @@ export class WorldEngine{
         if(this.terrain.error)throw error
         return null
       }
-      if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot)return null
+      if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot||g.helm)return null
       if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip)))return null
       const peer=this.games.get(otherRole(role))
       if(peer?.streetOwner===g){

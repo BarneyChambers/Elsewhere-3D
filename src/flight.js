@@ -52,7 +52,7 @@ function resetMovement(g){
   g.room=g.prompt=g.directions=null
 }
 export function toggleFlight(g){
-  if(!g?.ready||g.dead||g.benchmark||g.pilot)return
+  if(!g?.ready||g.dead||g.benchmark||g.pilot||g.helm)return
   g.landingWait=0
   if(g.flight){
     if(g.flight.pending){g.flight.pending=false;return}

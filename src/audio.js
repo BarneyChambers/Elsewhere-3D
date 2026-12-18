@@ -240,6 +240,7 @@ export class Sound{
       this.threat(g,t,dt)
       this.vehicle(g,t,this.lastDrive==null?dt:clamp(t-this.lastDrive,.003,.33))
       if(g.pilot)this.aircraft(g.pilot)
+      if(g.helm)this.watercraft(g)
       this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
@@ -337,6 +338,26 @@ export class Sound{
         2150+mix.slide*2040,mix.pan,'effects',0,.042)
       if(mix.skid&&!this.sliding)this.play('skid',g,null,.369*mix.slide)
       this.sliding=mix.skid
+    }
+  }
+  watercraft(g){
+    const b=g.helm,p=b.plan,m=this.mixer
+    const pace=clamp(Math.hypot(b.v,b.drift)/p.speed)
+    const power=Math.abs(b.throttle),look=(g.helmView??b.first)?.77:1
+    const loud=look*(.75+.25*clamp(p.kw/148))
+    if(b.hp>0&&b.fuel>0&&m.banks.has('engines')){
+      const rate=.53+Math.sqrt(power)*.459+pace*.32
+      if(p.drive==='electric')m.loop('marineMotor','whine',loud*(.008+.078*power),.74+rate*.61,2280,0,'effects',0,.11)
+      else{
+        const pitch=rate*(p.drive==='jet'?1.31:p.length>10?.87:1)
+        m.loop('marineMotor','exhaust',loud*(.085+power*.148),pitch,940+power*1360,0,'effects',4,.13)
+        if(p.engines>1)m.loop('marineTwin','exhaust',loud*(.036+power*.073),pitch*1.021,1230+power*936,.27,'effects',4,.11)
+      }
+    }
+    if(pace>.01){
+      const wash=Math.sqrt(pace)*(.11+Math.abs(b.spin)*.075)
+      m.loop('washPort','shore',wash*(1-b.steer*.31),1.12+pace*.3,2420+pace*4160,-.62,'effects',0,.123)
+      m.loop('washStarboard','shore',wash*(1+b.steer*.31),.928+pace*.4,2640+pace*3280,.62,'effects',1,.131)
     }
   }
   aircraft(v){

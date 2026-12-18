@@ -5,6 +5,8 @@ import {Land} from '../src/tiles.js'
 import {packSectorObstacles} from '../src/sector-packet.js'
 import {departures,arrival} from '../src/transit.js'
 import {centerBox} from '../src/geo.js'
+import {validWorldRequest} from '../src/worker-contract.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 // One atlas per active room. The simulation never waits synchronously for a
 // zoom-19 query. Reuse generated sectors when both survivors visit the same
@@ -42,11 +44,13 @@ function destination({fixture,ticket}){
 }
 
 parentPort.on('message',request=>{
-  const {id,op,point,i,j}=request
+  const id=request?.id
   try{
+    if(!validWorldRequest(request,true))throw Error('Invalid terrain request.')
+    const {op,point,i,j}=request
     const data=op==='start'?{...chooseSpawn(atlas,nonce,point),seed}:op==='board'?destination(request):sector(i,j)
     // postMessage clones even on the first visit so later requests always
     // receive an untouched sector, never a transferred, detached buffer.
-    parentPort.postMessage({id,data})
+    parentPort.postMessage({id,data,generator:GENERATOR_ID})
   }catch(error){parentPort.postMessage({id,error:error.message})}
 })

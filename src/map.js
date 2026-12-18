@@ -8,6 +8,7 @@ import {applyRoute,currentJourney,publicLevel} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
+import {locateBoats,boatMarker} from './boats/locations.js'
 import {movedPlanes} from './aircraft.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
@@ -189,6 +190,7 @@ export class FieldMap{
     if(startLevel||endLevel)return {startLevel,endLevel}
   }
   routeControl(){
+    if(this.g.helm)return button('close','Return to boat','map','primary')
     if(this.g.pilot)return button('close','Resume flight','plane','primary')
     if(this.g.driving&&this.mode==='drive')return button('navigate','Drive route','car','primary')
     const modes=this.g.driving?ridingModes:fieldModes
@@ -219,7 +221,7 @@ export class FieldMap{
   html(){
     const v=this.source?.motor,ad=this.source?.ad
     return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       ${mapControls()}
       <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
   }
@@ -386,6 +388,19 @@ export class FieldMap{
       update('mapNote',esc(site.name)+' · '+esc(site.plane)+' · Stand '+esc(site.stand)+'<div class="tools">'+go+hub+'</div>')
     }catch(e){if(this.app.map===this&&this.searching===request&&$('mapNote'))update('mapNote',esc(e.message))}
     finally{if(this.searching===request)this.searching=null}
+  }
+  findBoat(){
+    if(this.searching)return
+    const b=locateBoats(this.g)[0]
+    if(!b){
+      update('mapNote','No known moorings nearby. Look for marina piers or fishing spots. '+button('boatPage','Boat Yard','boat'))
+      return
+    }
+    const p=boatMarker(this.g,b)
+    this.center=p.slice()
+    this.pin(p,b.plan.name)
+    const gate=b.boarding&&!this.g.swimming&&!this.g.helm?'Dry landing':'Boat'
+    update('mapNote',esc(b.plan.name)+' · '+esc(b.plan.tier)+' · '+gate+' · '+relativePlace(this.g.p,p))
   }
   async findFuel(){
     if(this.searching)return
@@ -887,6 +902,11 @@ export class FieldMap{
       c.beginPath();c.arc(x,y,Math.max(9,Math.sqrt(report.size)*k*1.94),0,TAU)
       c.fillStyle='#a3373363';c.fill();c.strokeStyle='#d58375';c.lineWidth=1;c.stroke()
       label(report.p,report.size+' infected','#ffa18f',true)
+    }
+    for(const b of g.boats?.values()??[]){
+      if(b===g.helm)continue
+      dot(b.p,'#87dddf',4)
+      label(b.p,b.plan.name+' · '+b.plan.tier,'#aef6f4',3)
     }
     mapAircraft(c,g,point,k,label)
     for(const b of g.structures)dot(b.p,'#bbe1b4')

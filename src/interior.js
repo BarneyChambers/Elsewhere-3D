@@ -4,6 +4,7 @@ import {doorTrack,pocketLeaf} from './pocket-panels.js'
 import {unitAt,unitName} from './room-power.js'
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
+import {hangShade,shadeCode} from './window-dressing.js'
 import {livingSpace,inBay} from './garage-space.js'
 import {hallPlan,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
@@ -257,7 +258,15 @@ function lining(m,room,r,style,brokenPanes){
         for(const t of mullions)m.box(p(x+t*w,.046),y+b,.04,h,.061,trim,frame,u)
         if(rail)m.box(p(x,.042),y+b+h*rail,w,.044,.061,trim,frame,u,true)
       }
-      if(!room.store&&!room.hall&&!room.office&&!room.workplace&&r()<.64){
+      if(room.store||room.hall||room.office||room.workplace)continue
+      const draped=r()<.64
+      if(room.tier!=null){
+        // The previous fitting drew a width and a hem for either side.
+        // Keep every later fitting on its original random stream.
+        if(draped)for(let j=0;j<4;j++)r()
+        const code=shadeCode(room.salt,index,x,room.tier)
+        hangShade(m,p,u,cut,y,code,broken,(x,w)=>furnishingHeight(room,p(x,.231),u,w,.18))
+      }else if(draped){
         const bar=y+b+h+.131
         const rod=m.n
         m.beam(at(p(L-.18,.28),bar),at(p(R+.18,.28),bar),.021,0x534334,T.metal,6)

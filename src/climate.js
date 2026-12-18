@@ -1,4 +1,4 @@
-import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey} from './geo.js'
+import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey,prevailingWind} from './geo.js'
 import {garmentFit} from './garment-care.js'
 import {issued} from './wardrobe/ratings.js'
 
@@ -43,7 +43,7 @@ function front(seed,index,x,z,humidity){
   const cover=1-smooth(.38+humidity*.19,.83+humidity*.14,pressure)
   const clouds=mix(.127+roll(seed+3,index)*.118,.666+rain*.214+charge*.101,cover)
   const speed=1.62+roll(seed+761,index)*3.97+rain*3.44+charge*6.31-haze*1.45
-  const angle=TAU*roll(seed,6371)+(roll(seed+96,index)-.5)*2.07
+  const angle=prevailingWind(seed)+(roll(seed+96,index)-.5)*2.07
   return {clouds,haze,rain,charge,east:speed*Math.cos(angle),south:speed*Math.sin(angle)}
 }
 export function forecast(seed,clock,p,env={}){

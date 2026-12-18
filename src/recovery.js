@@ -76,7 +76,7 @@ function candidate(g,origin,y,room,kind){
 export function recoveryPlan(g){
   const fail=reason=>({reason})
   if(!g?.ready||g.dead||g.health<=0||g.benchmark)return fail('Recovery is unavailable during this run.')
-  if(g.flight||g.pilot||g.passenger||g.trainTrip||g.board||g.vault||g.descent||g.evading||g.seat||g.interaction||g.support)
+  if(g.flight||g.pilot||g.helm||g.passenger||g.trainTrip||g.board||g.vault||g.descent||g.evading||g.seat||g.interaction||g.support)
     return fail('Finish the current action or leave the seat first.')
   const s=g.space,v=g.vehicles[g.driving],p=v?.p??g.p,y=v?.y??g.y
   if(g.driving&&!v)return fail('Wait for the vehicle to load, then try again.')

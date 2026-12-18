@@ -106,7 +106,9 @@ test('native Horde saves retain corpse loot and the remaining pursuers through a
   advance(g,1.6)
   assert.ok(fallen.dropped)
   const saved=await roundTrip(g.snapshot())
-  assert.deepEqual(saved.enemies,JSON.parse(JSON.stringify(g.enemies)))
+  // Spatial bins are rebuilt for the new sector ring on the next tick.
+  const durable=g.enemies.map(z=>{const copy={...z};delete copy.i;delete copy.j;return copy})
+  assert.deepEqual(saved.enemies,JSON.parse(JSON.stringify(durable)))
   const h=world({saved})
   h.readyAtSpawn(true)
   assert.deepEqual(h.snapshot().enemies,saved.enemies)

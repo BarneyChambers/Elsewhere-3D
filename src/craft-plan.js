@@ -4,7 +4,7 @@ import {roomFor} from './packing.js'
 import {withinReach,reachRadius} from './vicinity.js'
 
 export function atBench(g){
-  if(!g.space?.nearby||g.driving||g.flight||g.pilot||g.board)return false
+  if(!g.space?.nearby||g.driving||g.flight||g.pilot||g.helm||g.board)return false
   const room=g.space.room(g.p,g.y)
   return g.space.nearby(g.p,'containers',reachRadius,room).some(f=>f.fitting==='bench'&&withinReach(g,f,room))
 }

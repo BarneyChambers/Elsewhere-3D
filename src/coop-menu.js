@@ -76,7 +76,7 @@ export function lobby(app){
 }
 
 export function roomPause(session,g){
-  const regroup=g.peer&&!g.peer.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.peer.car&&!g.swimming
+  const regroup=g.peer&&!g.peer.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.helm&&!g.peer.car&&!g.swimming
   const guest=!session.host
   return roomInfo(session)+
     `<p class="note" role="status" id="saveStatus">${session.durable?esc(session.saveStatus):'Co-op doesn’t autosave. Export a solo copy before leaving.'}</p>

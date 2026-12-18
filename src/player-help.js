@@ -11,6 +11,15 @@ export const helpTopics=[
       'Choose **Start game**. Wait while streets and scenery load. If asked to choose a starting point, pick **Start here** or **Try another street**.',
       'With the default US keys, use **W A S D** to move, the arrow keys to look and **E** to interact. **M** opens the local map. Use **Escape** to close it, then **Escape** again to pause.'
     ],note:'To carry on later, choose **Save and quit**. Wait for the main menu. Use **Continue** for the last survivor or **Saved games** to choose a run. A new game with the same seed creates a separate survivor.'},
+  {id:'boats',title:'Take a boat to sea',
+    intro:'Choose **New game → Exploration → Start a sea trial** to leave Claymoor in a Reed Skiff. This starts a separate trip. You can also find boats during ordinary journeys.',
+    steps:[
+      'At a marina, fishing spot or pier, open **M** and choose **Find a boat nearby**. Approach the marked landing and face the boat. A swimmer can use the stern ladder. Press **E** to board. In a shared room, a passenger can join a stopped boat with a free seat.',
+      'Use **W** for power, **S** to slow and reverse, and **A** or **D** to steer. Hold **Z** in a harbour. Watch the clearance under the keel. The speed display uses knots. Press **V** to switch views or hold **C** to look back.',
+      'Hold **Space** to brake. At rest, press **E** to step out. The game looks for dry land before putting you in the water. For fuel or a battery use **R**. Use a repair kit with **Shift + R**. Service requires supplies in Survival.',
+      'Press **Shift + V** at the helm or open **Journal → Boats** on foot. In the **Boat Yard**, roll a design or paste an **EW1** code and select **Load**. Choose **New sea trial** to try it in open water.',
+      'In solo Exploration, **Launch here** places a boat within reach of a clear bank or a swimmer. **Swap at rest** replaces a stopped trial boat. A boat discovered in the world stays where you left it.'
+    ],note:'These are the default keys. The controls guide shows your current bindings. In a shared room the pilot steers and each person controls their own view. If the pilot leaves, everyone disembarks. Board the stopped boat first to take over.'},
   {id:'controls',title:'Change the keys or play without mouse capture',
     intro:'Open **Settings** from the main menu or Pause. **Tab** moves to the next control, **Shift + Tab** goes back, **Enter** activates a button and **Escape** closes the current screen.',
     steps:[

@@ -1,3 +1,4 @@
+import {harbourLight} from './harbour-light.js'
 import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
 import {terminalRoundabout} from './terminal-roundabout.js'
@@ -42,15 +43,6 @@ export function tower(m,p,y,h,u=[1,0],radio=false){
     m.pole(add(p,u,1.2),y,2,.044,0x42453b)
     m.pole(add(p,u,1.2),y+2,.34,.124,0xf0a251,T.light)
   }
-}
-function beacon(tile,f,u){
-  const p=f.p[0],y=tile.h(p),h=+f.tags.height||22,m=tile.base
-  for(let i=0;i<5;i++)m.pole(p,y+h*.18*i,h*.18,3.5-i*.31,i%2?0xa74c3a:0xd0c9b6,T.plaster,14,3.5-(i+1)*.31)
-  m.pole(p,y+h*.9,.62,3.2,0x31393b,T.metal,14)
-  m.pole(p,y+h*.9+.62,h*.1,1.58,0xfce0a1,T.light,14)
-  m.pole(p,y+h+.62,1.56,2.23,0x434742,T.metal,14,.14)
-  tile.solid(p,p,y,h,null,3.41)
-  tile.lights.push({p,y:y+h,kind:'lamp'})
 }
 // Only the sector of the first legal verge can build this sign. A bench,
 // bin or parked car can still occupy the space once the street is dressed.
@@ -135,7 +127,7 @@ export function pointFeature(tile,f) {
   if(t.highway==='bus_stop')stop(tile,p,u,f)
   else if(t.amenity==='bench')bench(tile,p,u,id)
   else if(t.amenity==='fountain')fountain(tile,p,f)
-  else if(t.man_made==='lighthouse')beacon(tile,f,u)
+  else if(t.man_made==='lighthouse')harbourLight(tile,f)
   else if(t.man_made==='tower')tower(m,p,y,+t.height||60,u)
   else if(t.man_made==='crane'){
     const h=+t.height||31

@@ -144,7 +144,7 @@ export const landingName=(n,fixture)=>fixture?.viewing?
   n===1?'Viewing deck · '+fixture.viewing+' m':'Plaza':
   n===1?'S1 platform':n===-1?'Underground arcade':'Street'
 export function changeLevel(g,fixture,level){
-  if(!fixture?.levels||g.driving||g.flight||g.pilot||g.vault||g.air||g.seat||g.support)return false
+  if(!fixture?.levels||g.driving||g.flight||g.pilot||g.helm||g.vault||g.air||g.seat||g.support)return false
   if(dist2(g.p,fixture.p)>3.5**2||Math.abs(g.y+1.29-fixture.y)>1.15)return false
   const to=fixture.levels.find(l=>l.level===level)
   if(!to||to.level===fixture.level||!g.space.get(to.p))return false

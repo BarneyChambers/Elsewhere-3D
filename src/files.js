@@ -1,4 +1,5 @@
 import {unpackObstacles} from './sector-packet.js'
+import {validWorldReply,validWorldResult} from './worker-contract.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 // A native decode avoids constructing a second, full-size binary string
@@ -25,6 +26,10 @@ const tasks={start:'Preparing the world',rally:'Finding a horde arena',tile:'Loa
 function timeout(op){
   return Error((tasks[op]||'Loading the world')+' took too long. Try again or return to the main menu.')
 }
+function discard(reply){
+  const sheet=reply?.data?.sheet
+  if(typeof sheet?.close==='function')sheet.close()
+}
 export class Generator {
   constructor({prepare=prepareWorker,create=url=>new Worker(url),deadline=30000}={}){
     this.waiting=new Map();this.next=0;this.stopped=false
@@ -43,12 +48,18 @@ export class Generator {
   connect(){
     const w=this.worker=this.create(this.url)
     w.onmessage=({data:q})=>{
+      if(this.worker!==w)return discard(q)
+      if(!validWorldReply(q)){
+        discard(q)
+        this.disconnect(Error('Invalid reply from the world generator.'))
+        return
+      }
       const promise=this.waiting.get(q.id)
-      if(this.worker!==w||!promise){q.data?.sheet?.close();return}
+      if(!promise)return discard(q)
       // A helper or a restarted worker can begin with a tile or a survey.
       // Reject incompatible data before decoding or integrating any part.
       if(!q.error&&(q.generator!==GENERATOR_ID||promise.op==='start'&&q.data?.generator!==GENERATOR_ID)){
-        q.data?.sheet?.close()
+        discard(q)
         this.disconnect(Error('World generator mismatch. Reopen a matching Elsewhere 3D build.'))
         return
       }
@@ -56,6 +67,10 @@ export class Generator {
       this.waiting.delete(q.id)
       if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
       else try{
+        if(!validWorldResult(promise,q.data)){
+          discard(q)
+          throw Error('The world generator returned unexpected data.')
+        }
         const arrived=performance.now()
         if(q.data?.solids?.boxes)q.data.solids=unpackObstacles(q.data.solids)
         // Bounded scalar data only. Never retain a message payload or
@@ -82,7 +97,7 @@ export class Generator {
       if(op==='start')this.seed=params.seed
       const id=++this.next
       const timer=setTimeout(()=>this.disconnect(timeout(op)),this.deadline)
-      this.waiting.set(id,{resolve,reject,timer,op,sent:performance.now()})
+      this.waiting.set(id,{resolve,reject,timer,op,i:params.i,j:params.j,seed:params.seed,sent:performance.now()})
       try{this.worker.postMessage({...(restarting&&{seed:this.seed}),...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })
