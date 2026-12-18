@@ -137,6 +137,11 @@ export function surveyPoint(row,windows=[]){
   const offsets=[[0,0],[1,0],[0,1],[-1,0],[0,-1]]
   const [x,z]=row.p.map(tile),hashes=new Map(),loaded=new Map(),changes=new Map()
   const counts={},report=note=>{throw Error([row.name,row.seed,row.p,note].join(' · '))}
+  // Keep a fixed camera when a portal moves into the next tile. Both the
+  // clipped line and its playable surface must still exist in that tile.
+  for(const [dx,dz] of row.surfaces||[]){
+    if(!offsets.some(([a,b])=>a===dx&&b===dz))report('Unsurveyed offset '+[dx,dz])
+  }
   for(const reverse of [false,true]){
     const land=new Land(new World(row.seed))
     for(const [dx,dz] of reverse?offsets.slice().reverse():offsets){
@@ -145,6 +150,11 @@ export function surveyPoint(row,windows=[]){
       if(reverse){
         if(hashes.get(d.key)!==stamp)report('Load order changed '+d.key)
         continue
+      }
+      for(const [a,b,kind,id] of row.surfaces||[]){
+        if(a!==dx||b!==dz)continue
+        if(!d.features.some(f=>f.id===id&&f.kind==='line')||!d.surfaces.some(f=>f.id===id&&f.kind===kind))
+          report('Missing '+kind+' '+id+' at '+d.key)
       }
       if(!dx&&!dz){
         if(row.biome&&row.biome!==d.env.biome)report('Expected '+row.biome)

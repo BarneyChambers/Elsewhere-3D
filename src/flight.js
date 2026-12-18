@@ -12,6 +12,20 @@ import {immersion} from './swim.js'
 import {together} from './company.js'
 import {seedClimate,setWeather} from './climate.js'
 
+// A landing request may be retried. It must never outlive the player's
+// decision to keep flying, even when a worker replies much later.
+const landingLimit=6
+export function flightObjective(g){
+  const f=g.flight,terrain=g.space.get(g.p)
+  if(f.pending||!terrain&&g.landingWait>=landingLimit){
+    const action=f.pending?'cancel':'retry'
+    return {title:f.pending?'Loading landing area…':'Flight resumed',
+      hint:keyName('flight')+' '+action+' · '+keyName('return')+' return to takeoff'}
+  }
+  const h=terrain?Math.round(f.y-g.space.height(g.p))+' m AGL':'Loading ground…'
+  return {title:f.level?'Noclip  /  Level':'Noclip',hint:Math.round(f.rate||38*f.scale)+' m/s  ·  '+h}
+}
+
 export const eye=1.59
 export const speedFor=(f,i)=>i.slow?5:i.run?192*f.scale:38*f.scale
 export function changeFlightSpeed(g,direction){
@@ -20,6 +34,7 @@ export function changeFlightSpeed(g,direction){
 export function recall(g){
   const f=g.flight
   if(!f||!f.origin)return
+  g.landingWait=0
   f.pending=false;f.loaded=false
   g.p=f.origin.slice();f.y=f.takeoff??f.y;g.y=f.y-eye
   g.pitch=0;g.yaw=g.camYaw=f.heading??g.camYaw
@@ -38,6 +53,7 @@ function resetMovement(g){
 }
 export function toggleFlight(g){
   if(!g?.ready||g.dead||g.benchmark||g.pilot)return
+  g.landingWait=0
   if(g.flight){
     if(g.flight.pending){g.flight.pending=false;return}
     return land(g)
@@ -167,7 +183,19 @@ function land(g){
 }
 export function fly(g,dt,i){
   const f=g.flight
-  if(f.pending){if(g.space.get(g.p))land(g);return}
+  if(f.pending){
+    if(g.space.get(g.p)){
+      g.landingWait=0
+      land(g)
+    }else{
+      g.landingWait=(g.landingWait||0)+dt
+      if(g.landingWait>=landingLimit-1e-9){
+        g.landingWait=landingLimit
+        f.pending=false
+      }
+    }
+    return
+  }
   // A true free camera. No capsule sweeps, ground following, gravity,
   // aim assist or activation of containers while passing through a wall.
   const forward=+!!i.w-+!!i.s,strafe=+!!i.d-+!!i.a
@@ -186,6 +214,7 @@ export function fly(g,dt,i){
   const cell=tileAt(g.p)
   if(cell!==f.cell||g.space.get(g.p)&&!f.loaded){
     f.cell=cell;f.loaded=!!g.space.get(g.p)
+    if(f.loaded)g.landingWait=0
     g.street=f.loaded?g.space.road(g.p)?.name||'':''
   }
   if(f.clock>12){f.clock=0;g.onSave()}

@@ -299,7 +299,10 @@ test('Morning rush starts on dry pavement with moving cars and pedestrians',()=>
 
 test('Through the pass drives onto the actual N-297 tunnel floor from the viaduct',()=>{
   const g=visitStreet('viaduct'),car=g.vehicles[g.driving]
-  assert.equal(g.space.publicFloor(g.p,g.y)?.kind,'viaduct')
+  const floor=g.space.publicFloor(g.p,g.y)
+  assert.equal(floor?.kind,'viaduct')
+  assert.equal(floor.id,files.viaduct.start.floor.id)
+  assert.ok(Math.abs(floor.y-files.viaduct.start.floor.y)<.05)
   const start=car.p.slice()
   for(let i=0;i<300&&g.space.publicFloor(g.p,g.y)?.kind!=='tunnel';i++)advance(g,1/30,{w:true},30)
   assert(dist(car.p,start)>50)

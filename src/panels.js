@@ -92,6 +92,7 @@ export function settingsContent(s){
     row('adaptive',check('adaptive',s.adaptive))+row('fov',range('fov',44,86,1,s.fov))+
     row('brightness',range('brightness',.72,1.6,.02,s.brightness))+row('sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('captureMouse',check('captureMouse',s.captureMouse!==false))+
+    `<p class="note" id="dragHint">If the pointer stays free, drag on the scene to look around. Use ${keyText('lookLeft')} ${keyText('lookRight')} to turn without a mouse.</p>`+
     '<details class="audioMix effort"><summary>Hold and toggle controls</summary>'+
     row('aimMode',select('aimMode','Tap or hold','Toggle shoulder','Toggle first person','Hold for shoulder'))+
     row('aimTiming',select('aimTiming','192 ms','350 ms','600 ms'))+
@@ -213,6 +214,8 @@ function survey(a,g){
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number((a.earthwork?.height??a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (water?.drainage?fact('Lake survey',water.drainage.replaceAll('-',' '))+
+      fact('Outlet reach',water.drainsTo)+(water.sillDistance==null?'':fact('To the sill',readableDistance(water.sillDistance))):'')+
     depthSurvey(a.seafloor,fact)+
     (a.earthwork?fact('Road section',a.earthwork.part)+fact('From road axis',a.earthwork.distance.toFixed(1)+' m')+
       fact('Original ground',a.earthwork.ground.toFixed(2)+' m')+fact(a.earthwork.depth<0?'Fill':'Cut',Math.abs(a.earthwork.depth).toFixed(2)+' m'):'')+

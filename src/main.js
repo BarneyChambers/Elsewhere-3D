@@ -24,7 +24,7 @@ import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {FlightYoke} from './air-input.js'
-import {GamePointer} from './game-pointer.js'
+import {GamePointer,reconcileMouse} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
@@ -734,7 +734,7 @@ class App{
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
-    this.input=input();this.keys.clear();this.wheel.reset()
+    this.clearControls()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
@@ -809,7 +809,7 @@ class App{
     wakeControls(this.game)
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
-    this.input=input();this.keys.clear();this.wheel.reset()
+    this.clearControls()
     releaseFocus(this.game)
     this.frameTimes.reset()
     this.metrics.terrainSince=null
@@ -824,6 +824,10 @@ class App{
     }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
+  }
+  clearControls(){
+    this.input=input();this.keys.clear();this.wheel.reset()
+    this.dragging=false;this.dragDistance=0
   }
   release(){
     this.pointer.release()
@@ -848,7 +852,7 @@ class App{
     if(!this.playing)return false
     releaseFocus(g);g.glasses=0
     $('hud').hidden=false
-    this.input=input();this.keys.clear()
+    this.clearControls()
     g.placement={type,turn:0}
     refreshCamp(g)
     return true
@@ -1331,7 +1335,7 @@ class App{
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
       this.audio.active(false)
-      this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
+      this.clearControls()
       if(this.game)releaseFocus(this.game)
       $('graphicsPause').hidden=false
     })
@@ -1417,7 +1421,16 @@ class App{
       }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}
     }
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
-    document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
+    document.addEventListener('fullscreenchange',()=>{
+      if(this.playing){
+        this.clearControls()
+        releaseFocus(this.game)
+        this.game.melee.queue=null
+      }
+      mainMenu(this.saved,this.settings)
+    })
+    for(const type of ['gamepadconnected','gamepaddisconnected'])
+      addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
       if(document.hidden){
@@ -1426,10 +1439,17 @@ class App{
         if(this.playing&&!this.game.benchmark)this.show('pause')
       }
     })
+    document.addEventListener('pointerlockerror',()=>{
+      this.pointer.cancel()
+      if(this.playing&&this.settings.hints&&!this.pointer.locked)
+        this.game.message('Mouse capture unavailable. Drag on the scene to look around.',5)
+    })
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
       const accepted=this.pointer.accept()
+      this.dragging=false
+      if(!accepted)reconcileMouse(this)
       if(this.playing&&accepted&&this.input.maybeTap&&this.dragDistance<6){
         this.input.primary=this.input.tap=true
         this.input.maybeTap=false
@@ -1447,7 +1467,7 @@ class App{
       this.release()
       if(this.playing&&!this.game.benchmark)this.show('pause')
       this.audio.active(false)
-      this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
+      this.clearControls()
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
     addEventListener('keydown',raw=>{
@@ -1615,7 +1635,7 @@ class App{
         return
       }
       if(key==='KeyB'&&e.shiftKey){
-        if(lookThrough(g)){this.input=input();this.keys.clear();this.wheel.reset()}
+        if(lookThrough(g)){this.clearControls()}
         return
       }
       if(key==='KeyU'&&!g.benchmark){
@@ -1789,9 +1809,16 @@ class App{
         this.input.yoke.look=false
         if(this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
       }
+      reconcileMouse(this,e.buttons)
+    })
+    canvas.addEventListener('pointercancel',()=>reconcileMouse(this))
+    addEventListener('mouseout',e=>{
+      if(!e.relatedTarget&&!this.pointer.locked)reconcileMouse(this)
     })
     addEventListener('mousemove',e=>{
-      if(this.graphicsLost||!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
+      if(this.graphicsLost||!this.playing||(!this.dragging&&!this.pointer.locked))return
+      reconcileMouse(this,e.buttons)
+      if(!this.dragging&&!this.pointer.locked)return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.settings.fps||this.benchmark||this.online?.dedicated)this.input.mouseAt=e.timeStamp

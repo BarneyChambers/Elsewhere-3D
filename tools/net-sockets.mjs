@@ -6,6 +6,7 @@
 // --restore copies an online backup into a clean gateway process and checks all saved seats.
 // --defend alternates short steps on the same street instead of spiralling away from the group.
 // --replicas replays pending inputs and passenger motion on independent client maps during a drive.
+// --contend 20 races for one structure, one boot item and one passenger seat.
 // --drive 4000 follows a generated road with a passenger and optional roadside observers.
 // --mixed rotates a sidearm, SMG and rifle through the active seats.
 // --conserve slows fire after 20 seconds to stretch the starting ammunition over a longer soak.
@@ -23,11 +24,16 @@ import {parseArgs} from 'node:util'
 import {WebSocket} from 'ws'
 import {stressHorde} from './net-horde.mjs'
 
-const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0,drive:0}
+const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0,drive:0,contend:0}
 const options=Object.fromEntries(Object.keys(defaults).map(k=>[k,{type:'string'}]))
 for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed','conserve','trailer','replicas'])
   options[key]={type:'boolean'}
 const {values}=parseArgs({options})
+if(Number(values.contend)){
+  values.players??=4
+  values.together??=true
+  values.seconds??=60+8*Number(values.contend)
+}
 if(values.drive&&values.seconds===undefined)values.seconds=Math.ceil(60+Number(values.drive)/8)
 for(const [k,v] of Object.entries(defaults)){
   values[k]=Number(values[k]??v)
@@ -41,6 +47,8 @@ assert(loss<=100&&duplicate<=100&&jitter<=2000&&rtt<=5000)
 assert(!values.survival||!values.travel,'Travel requires Exploration')
 assert(!values.restore||!legacy,'Recovery exercise requires the dedicated gateway')
 assert(!values.mixed||!legacy,'Mixed weapons require individual shot acknowledgements')
+assert(!values.contend||!legacy&&players>=3&&!values.drive&&!values.survival&&!values.travel&&
+  !values.defend&&!values.mixed&&!values.conserve,'Contention requires at least three dedicated Exploration seats')
 assert(!values.replicas||values.drive,'Client vehicle replay requires --drive')
 assert(!values.trailer||values.drive,'The caravan requires --drive')
 assert(!values.drive||!legacy&&!values.survival&&!values.travel&&!values.defend&&!values.mixed&&!values.conserve,
@@ -281,9 +289,18 @@ function aimAtNearest(state,yaw){
   }
   return {camYaw:yaw,pitch,ray:[0,1.37,0,Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)]}
 }
+async function scenario(){
+  if(values.drive){
+    const {prepareRoad,runRoad}=await import('./net-road.mjs')
+    return {plan:await prepareRoad(worldDir,game,players,values.drive,values.trailer),run:runRoad}
+  }
+  if(values.contend){
+    const {prepareContention,runContention}=await import('./net-contention.mjs')
+    return {plan:await prepareContention(worldDir,game,players),run:runContention}
+  }
+}
 async function exercise(){
-  const route=values.drive?await import('./net-road.mjs'):null
-  const plan=route&&await route.prepareRoad(worldDir,game,players,values.drive,values.trailer)
+  const route=await scenario(),plan=route?.plan
   await start()
   const host=await connect(0,{type:'host',hostKey,...game,...plan&&{room:plan.room},name:'Player 0',outfit:'hiker'})
   const keys=host.welcome.invites||[host.welcome.room]
@@ -292,12 +309,13 @@ async function exercise(){
   await Promise.all(group.map(c=>c.play(values.together&&group)))
   if(!legacy)await wait(()=>group.every(c=>(c.peer||c.welcome).online===players),'presence')
   if(route){
-    await wait(()=>group.slice(0,2).every(c=>c.maxPeers),'driver and passenger visibility')
+    if(values.drive)await wait(()=>group.slice(0,2).every(c=>c.maxPeers),'driver and passenger visibility')
+    else await wait(()=>group.every(c=>c.maxPeers>=players-1),'peer visibility')
     const replay=values.replicas?await (await import('./net-road-replicas.mjs')).roadReplicas(group,plan,report):null
     const began=now()
     measuring=true
     try{
-      await route.runRoad({plan,group,wait,report,seconds,rtt,worldDir,replay})
+      await route.run({plan,group,wait,report,kills,seconds,rtt,worldDir,replay})
     }finally{
       measuring=false
       const end=now()
@@ -416,12 +434,16 @@ async function verifySave(group,joinSeat,guest){
   const recovery=values.restore?await import('./net-recovery.mjs'):null
   const snapshot=recovery&&await recovery.captureRecovery(worldDir,group,kills)
   const i=guest.i,ammo=guest.state.pack.bag.ammo
-  if(!values.drive)assert(ammo<360,'Guest ammo unchanged')
+  if(!values.drive&&!values.contend)assert(ammo<360,'Guest ammo unchanged')
   guest.close()
   const began=now()
   const again=await connect(i,{type:'resume',room:guest.welcome.room,token:guest.welcome.token})
   await again.play()
   assert.equal(again.state.pack.bag.ammo,ammo)
+  if(values.contend){
+    assert(!again.state.transport.passenger)
+    for(const k of ['diary','wall'])assert.equal(again.state.pack.bag[k],guest.state.pack.bag[k])
+  }
   assert.equal(again.welcome.profile.name,'Player '+i)
   assert(again.welcome.revision>=host.saved.revision)
   report.resumedMs=Math.round(now()-began)

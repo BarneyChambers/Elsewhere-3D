@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {GamePointer} from '../src/game-pointer.js'
+import {GamePointer,reconcileMouse} from '../src/game-pointer.js'
 
 // Pure state model. These tests never touch a real browser, cursor or window.
 function fixture(){
@@ -68,4 +68,66 @@ test('the drag fallback remains available when the API is absent or refused',()=
   canvas.requestPointerLock=()=>{throw Error('blocked')}
   pointer.request()
   assert.equal(pointer.requested,false)
+})
+
+test('a delayed rejection cannot revoke a newer foreground permission',async()=>{
+  const {canvas,pointer}=fixture()
+  let deny
+  canvas.requestPointerLock=()=>new Promise((_,reject)=>{deny=reject})
+  pointer.request()
+  assert.equal(pointer.requested,true)
+  deny(Error('denied'))
+  await Promise.resolve()
+  assert.equal(pointer.requested,false)
+  pointer.request()
+  const stale=deny
+  pointer.release()
+  pointer.request()
+  stale(Error('cancelled first request'))
+  await Promise.resolve()
+  assert.equal(pointer.requested,true)
+  pointer.cancel()
+  assert.equal(pointer.requested,false)
+})
+
+function gesture(){
+  return {
+    dragging:true,
+    input:{placeTap:true,maybeTap:true,primary:true,yoke:{look:true},tap:false},
+    game:{focus:true,firstPerson:true,aimPress:{source:'mouse'},holdingBreath:true}
+  }
+}
+
+test('a missed window release cancels placement and shooting without triggering a tap',()=>{
+  const app=gesture()
+  reconcileMouse(app,0)
+  assert.equal(app.dragging,false)
+  const {input,game}=app
+  assert.deepEqual(input,{placeTap:false,maybeTap:false,primary:false,yoke:{look:false},tap:false})
+  assert.equal(game.focus,false)
+  assert.equal(game.aimPress,null)
+  assert.equal(game.holdingBreath,false)
+  reconcileMouse(app,0)
+  assert.equal(input.tap,false)
+})
+
+test('chord releases respect the physical mouse mask and keyboard aim ownership',()=>{
+  const app=gesture()
+  reconcileMouse(app,2)
+  assert.equal(app.dragging,true)
+  assert.equal(app.input.primary,false)
+  assert.equal(app.input.yoke.look,true)
+  assert.equal(app.game.focus,true)
+  app.game.aimPress.source='keyboard'
+  reconcileMouse(app,0)
+  assert.equal(app.dragging,false)
+  assert.equal(app.input.yoke.look,false)
+  assert.equal(app.game.focus,true)
+  assert.equal(app.game.aimPress.source,'keyboard')
+  const other=gesture()
+  other.game={focus:true,guardPress:'mouse'}
+  reconcileMouse(other,1)
+  assert.equal(other.game.focus,false)
+  assert.equal(other.dragging,true)
+  assert.equal(other.input.primary,true)
 })

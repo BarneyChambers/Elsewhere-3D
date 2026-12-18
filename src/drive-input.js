@@ -23,6 +23,11 @@ export class DriverInput{
   reset(){
     this.held=-1;this.index=null;this.lastKey=null;this.wheel=0;this.lastAt=this.lastDelta=-1e6
   }
+  // A replacement may arrive in the same gamepad slot between frames.
+  // Do not interpret buttons held at connection as fresh commands.
+  deviceChanged(index){
+    if(index===this.index){this.index=null;this.held=-1}
+  }
   // Trackpad deltas can be fractions of a pixel. Accumulate a notch and
   // reject inertia from the same gesture. Ordinary wheels issue one notch.
   notch(event){
@@ -70,7 +75,7 @@ export class DriverInput{
       return null
     }
     try{return this.poll(navigator.getGamepads(),car)}
-    catch{return null}
+    catch{this.deviceChanged(this.index);return null}
   }
 }
 export function driveControls(i){

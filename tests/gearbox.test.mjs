@@ -122,6 +122,20 @@ test('held buttons cannot cycle a view or gear on reconnect, change of car or re
   second.buttons[7].value=.88
   assert(driver.poll([p,null,second],2).gas>.85)
 })
+test('a controller replaced at the same index between polls needs a fresh press',()=>{
+  const p=pad(),driver=new DriverInput()
+  const poll=()=>driver.poll([p],1)
+  poll()
+  p.buttons[5].pressed=true
+  driver.deviceChanged(0)
+  assert(!poll().shift)
+  p.buttons[5].pressed=false
+  poll()
+  p.buttons[5].pressed=true
+  driver.deviceChanged(1)
+  assert.equal(poll().shift,1)
+  assert(!poll().shift)
+})
 test('wheel input builds a notch from small trackpad deltas and ignores momentum and zoom shortcuts',()=>{
   const d=new DriverInput()
   const wheel=(timeStamp,deltaY,mods)=>d.notch({deltaY,timeStamp,...mods})

@@ -32,7 +32,13 @@
   {"name":"switchback","seed":"Halcyon","p":[-1979338,-816940],"source":"isles/vine/visit/switchback","biome":"upland","interaction":["surfaces","isles/vine/spiral/0"]},
   {"name":"waterbus","seed":"Halcyon","p":[8309.008650509417,131606.94173391516],"source":"polder/-7/-1/landing/0","biome":"grass","interaction":["fixtures","polder/-7/-1/landing/0"]},
   {"name":"arcades","seed":"Salt-1XQQGTC","p":[10.348199007958826,135.59859704339453],"source":"p0/0/0/ward/2t~bbaaaba/use","biome":"grass","interaction":["rooms","p0/0/0/ward/2t~bbaaaba/lot3-1"]},
-  {"name":"viaduct","seed":"Survey-76b9edeb","p":[-499126.9347313309,198645.2238252242],"source":"p0/-8/3~p1/-32/13:502","biome":"alpine","interaction":["surfaces","p0/-8/3~p1/-32/13:502"]},
+  {"name":"viaduct","seed":"Survey-76b9edeb","p":[-499126.9347313309,198645.2238252242],"source":"p0/-8/3~p1/-32/13:502/grade/2","biome":"alpine","interaction":["surfaces","p0/-8/3~p1/-32/13:502/grade/2"],
+    "surfaces":[
+      [0,0,"viaduct","p0/-8/3~p1/-32/13:502/grade/2"],
+      [1,0,"viaduct","p0/-8/3~p1/-32/13:502/grade/2"],
+      [1,0,"mountain","p0/-8/3~p1/-32/13:502/grade/1"],
+      [1,0,"tunnel","p0/-8/3~p1/-32/13:502"]
+    ]},
   {"name":"gatehouse","seed":"Halcyon","p":[-1978998,-814776],"source":"isles/meridian/visit/gatehouse","biome":"grass","interaction":["surfaces","isles/meridian/market-link"]},
   {"name":"solar","seed":"Halcyon","p":[-55778.67158784153,-31616.72087400067],"source":"utilities/-2/-1/solar/lot","biome":"grass"},
   {"name":"desert","seed":"Halcyon","p":[4467150,1749893],"source":"p0/84/33/airstrip/runway/0","biome":"desert"},

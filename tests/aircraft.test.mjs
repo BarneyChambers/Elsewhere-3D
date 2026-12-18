@@ -332,6 +332,88 @@ test('missing terrain cannot consume waypoints or send a plane down to sea level
   assert.ok(!plane.waiting&&plane.p[1]<-64)
 })
 
+function edgePlane(type,p){
+  const spec=airframes[type],sector=flat()
+  sector.planes=[{id:'edge',type,paint:0,p,u:[0,-1],yaw:0}]
+  const g=world({mode:'explore'},sector)
+  g.p=add(p,[-1,0],spec.body*.5+1.7)
+  aimAt(g,p,spec.axis)
+  g.interact()
+  assert.ok(g.pilot)
+  return g
+}
+
+test('the nose and a reversing tail wait for their own sector before crossing at taxi speed',()=>{
+  for(const type of Object.keys(airframes))for(const direction of [1,-1]){
+    const spec=airframes[type],z=-direction*(64-spec.length*.478-.06)
+    const g=edgePlane(type,[0,z]),v=g.pilot,p=v.p.slice()
+    v.v=direction*3
+    const keys=direction===1?{w:true}:{slow:true}
+    aircraftStep(g,keys,.05)
+    assert.equal(v.waiting,true,type)
+    assert.deepEqual(g.waitingTerrain.map(tile),[0,-direction])
+    assert.deepEqual(v.p,p)
+    assert.equal(v.v,3*direction)
+    g.integrate(flat(0,-direction))
+    aircraftStep(g,keys,.05)
+    assert.equal(v.waiting,false)
+    assert.ok((p[1]-v.p[1])*direction>0)
+  }
+})
+
+test('a wing waits for streamed obstacles even when the fuselage remains over known terrain',()=>{
+  const g=edgePlane('solstice',[48,0]),v=g.pilot
+  aircraftStep(g,{},.05)
+  assert.ok(!v.waiting,'stationary aircraft should not trigger a streaming notice')
+  v.v=6
+  v.taxi=[[48,-.02],[48,-36]]
+  const taxi=structuredClone(v.taxi)
+  aircraftStep(g,{},.05)
+  assert.equal(v.waiting,true)
+  assert.deepEqual(g.waitingTerrain.map(tile),[1,0])
+  assert.deepEqual(v.p,[48,0])
+  assert.deepEqual(v.taxi,taxi)
+  g.integrate(flat(1,0,[{a:[64.15,-2],b:[64.15,2],h:6,y:0,r:.1}]))
+  aircraftStep(g,{},.05)
+  assert.ok(!v.waiting)
+  assert.deepEqual(v.p,[48,0],'a streamed wall stops the wing')
+  assert.equal(v.v,0)
+})
+
+test('an empty corner of the swept bounds cannot stall a taxiing aircraft',()=>{
+  const g=edgePlane('solstice',[55,-54]),v=g.pilot
+  g.integrate(flat(0,-1))
+  g.integrate(flat(1,0))
+  v.v=6
+  aircraftStep(g,{w:true},.05)
+  assert.ok(!v.waiting&&v.p[1]<-54,'both contact paths have support')
+  assert.ok(!g.space.get([65,-65]),'the diagonal sector stays unloaded')
+})
+
+test('high overflight keeps moving without low-altitude wing and runway contact',()=>{
+  const g=edgePlane('solstice',[55,0]),v=g.pilot
+  Object.assign(v,{airborne:true,v:120,y:900,agl:900})
+  aircraftStep(g,{w:true},.05)
+  assert.ok(!v.waiting&&v.p[1]<-5)
+  assert.equal(v.airborne,true)
+})
+
+test('on short final the ground and landing state are held until a wing has clearance',()=>{
+  const g=edgePlane('tern',[55,0]),v=g.pilot
+  Object.assign(v,{v:32,y:.07,agl:.07,climb:-2,airborne:true})
+  aircraftStep(g,{sink:true,s:true},.05)
+  assert.equal(v.waiting,true)
+  assert.equal(v.airborne,true)
+  assert.equal(v.y,.07)
+  assert.equal(v.climb,-2)
+  assert.deepEqual(v.p,[55,0])
+  assert.ok(!g.messages.some(m=>m.text.startsWith('Touchdown')))
+  g.integrate(flat(1,0))
+  aircraftStep(g,{sink:true,s:true},.05)
+  assert.equal(v.airborne,false)
+  assert.ok(g.messages.some(m=>m.text.startsWith('Touchdown')))
+})
+
 test('all four frames taxi, bank in the air and shed lift below their own stall speeds',()=>{
   for(const type of Object.keys(airframes)){
     const spec=airframes[type],p=[0,0],u=[0,-1]

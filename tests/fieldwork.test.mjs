@@ -230,8 +230,8 @@ test('field inspection offers the public street while retaining the residence lo
 })
 
 test('the player map keeps the church walk and the distinct names of neighbouring churches',()=>{
-  const w=new World('Survey-92ebb5fd'),box=centerBox([7410.732,350807.088],50)
-  const walk=mapRecords(w.query(box,19),box).find(f=>f.id==='bay/ward/du~bbaaaab/parking-walk')
+  const w=new World('Survey-92ebb5fd'),box=centerBox([7392.003,349957.284],120)
+  const walk=mapRecords(w.query(box,19),box).find(f=>f.id==='bay/ward/c2~aabbbaaba/parking-walk')
   assert.equal(walk.tags.highway,'footway')
   assert.ok(walk.p.length>=2)
   const coast=new World('Survey-adca1a3a')

@@ -1,5 +1,5 @@
 import {airframes,liveries} from './airframes.js'
-import {add,clamp,decay,dist,dist2,facing,heading,lerp,normal,sub,tileAt,turn} from './geo.js'
+import {add,centerBox,clamp,clip,decay,dist,dist2,facing,HALF,heading,lerp,normal,SIZE,sub,tile,tileAt,turn} from './geo.js'
 import {cancelField} from './field-state.js'
 import {together} from './company.js'
 
@@ -218,16 +218,36 @@ function assistedTaxi(v,d,dt){
   }
   return {p,speed:used===count?0:reverse?-pace:pace,yaw,used}
 }
-function bodyBlocked(space,v,d,p,u,y,speed){
-  // Sweep the leading end of the fuselage as well as the centre. Test the
-  // whole wing at its own height, so a low runway lamp is safe under it.
-  const reverse=speed<0,fore=d.length*(reverse?-.478:.477)
-  const a=add(v.p,v.u,fore),b=add(p,u,fore),side=normal(u)
-  const h=Math.min(d.axis,1.41),r=Math.min(.79,d.body*.49)
-  if(space.cast(a,v.y+h,b,y+h,r,v.id)<.998||
+// The same nose, tail and wing extents drive both streaming and contact.
+// On a turn the tips may reach a neighbouring sector before the pilot.
+const wingRadius=.18
+function bodySweep(v,d,p,u,speed){
+  const fore=d.length*(speed<0?-.478:.477),arm=d.span*.49,side=normal(u)
+  return {front:add(v.p,v.u,fore),next:add(p,u,fore),r:Math.min(.79,d.body*.49),
+    left:add(p,side,-arm),right:add(p,side,arm),roll:Math.sin(v.bank)*arm}
+}
+
+function missingContact(space,from,p,s){
+  const {front,next,r,left,right}=s
+  const lo=k=>tile(Math.min(Math.min(from[k],p[k],front[k],next[k])-r,Math.min(left[k],right[k])-wingRadius))
+  const hi=k=>tile(Math.max(Math.max(from[k],p[k],front[k],next[k])+r,Math.max(left[k],right[k])+wingRadius))
+  const x0=lo(0),x1=hi(0),z0=lo(1),z1=hi(1)
+  if(x0===x1&&z0===z1)return
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+    const centre=[x*SIZE,z*SIZE]
+    if(space.get(centre))continue
+    // A corner of the bounding box can be outside the swept paths.
+    const hull=centerBox(centre,HALF+r)
+    if(clip(from,p,hull)||clip(front,next,hull)||clip(left,right,centerBox(centre,HALF+wingRadius)))return centre
+  }
+}
+
+function bodyBlocked(space,v,d,p,y,sweep){
+  // A low runway lamp is safe under the raised wing.
+  const {front,next,r,left,right,roll}=sweep,h=Math.min(d.axis,1.41)
+  if(space.cast(front,v.y+h,next,y+h,r,v.id)<.998||
     space.cast(v.p,v.y+h,p,y+h,r,v.id)<.998)return true
-  const arm=d.span*.49,roll=Math.sin(v.bank)*arm
-  return space.cast(add(p,side,-arm),y+d.wing+roll,add(p,side,arm),y+d.wing-roll,.18,v.id)<.998
+  return space.cast(left,y+d.wing+roll,right,y+d.wing-roll,wingRadius,v.id)<.998
 }
 
 function shock(g,v,severity){
@@ -292,22 +312,28 @@ export function aircraftStep(g,i,dt){
     v.waiting=true
     return
   }
-  v.waiting=false
   const ground=g.space.ground(p),liftOff=!v.airborne&&speed>=d.rotate&&elevator>.12&&!taxi
-  if(liftOff){
-    v.takeoff={p:v.p.slice(),y:v.y,yaw:v.yaw,u:v.u}
-    climb=2.1
-  }
+  if(liftOff)climb=2.1
   let y=v.airborne||liftOff?Math.min(4200,v.y+climb*dt):ground
+  const sweep=y<ground+550&&bodySweep(v,d,p,u,speed)
+  if(sweep&&(dist2(v.p,p)>1e-14||dist2(v.u,u)>1e-14)){
+    const missing=missingContact(g.space,v.p,p,sweep)
+    if(missing){
+      g.waitingTerrain=missing
+      v.waiting=true
+      return
+    }
+  }
+  v.waiting=false
+  if(liftOff)v.takeoff={p:v.p.slice(),y:v.y,yaw:v.yaw,u:v.u}
   let airborne=(v.airborne||liftOff)&&y>ground+.002
   if(v.airborne&&!airborne){
     if(climb<-5.9||Math.abs(bank)>.43){shock(g,v,Math.min(1.6,Math.abs(climb)*.103));g.message('Hard landing')}
     else g.message('Touchdown  ·  Hold the brake')
     bank=pitch=climb=0;y=ground
   }
-  const near=y<ground+550
   const wet=!airborne&&g.space.water(p)
-  const blocked=near&&bodyBlocked(g.space,v,d,p,u,y,speed)
+  const blocked=sweep&&bodyBlocked(g.space,v,d,p,y,sweep)
   if(blocked||wet&&!v.floats){
     if(speed>5.6)shock(g,v,Math.min(1.81,speed/28))
     v.taxi=null;v.v=v.throttle=0

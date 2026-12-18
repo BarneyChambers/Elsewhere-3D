@@ -99,9 +99,9 @@ async function run(){
       // including short-lived routes replaced during the session.
       for(const h of [a.horde,b.horde]){
         const fields=h.stationFields||[]
-        assert.ok(fields.length<=3&&fields.every(f=>f.queue.length<=stationRouteLimit))
+        assert.ok(fields.length<=3&&fields.every(f=>f.count<=stationRouteLimit))
         routeFields=Math.max(routeFields,fields.length)
-        navCells=Math.max(navCells,fields.reduce((n,f)=>n+f.queue.length,0))
+        navCells=Math.max(navCells,fields.reduce((n,f)=>n+f.count,0))
         if(h.floodTick===h.tick){
           assert.ok(h.floodBudget>=0&&h.floodBudget<=stationRouteBudget)
           peakAllowance=Math.max(peakAllowance,stationRouteBudget-h.floodBudget)

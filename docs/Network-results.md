@@ -144,6 +144,18 @@ node tools/net-sockets.mjs --defend --mixed --conserve --rtt 100 --jitter 10 --l
 node tools/net-sockets.mjs --defend --mixed --conserve --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart --players 50 --tls --survival --horde 250 --together --sustain --seconds 90 --heap 3072
 ```
 
+### Competing for one barricade, item and passenger seat
+
+Five scripted Exploration seats started beside the same parked car on a disposable loopback gateway. Each had a barricade kit. Clients rotated the first sender and competed to build on one patch, recover the structure, take a single diary from the boot and put it back. The host then drove and the four guests competed for one passenger seat. The final round kept the barricade, diary and occupied car in play through the checkpoint.
+
+```sh
+node tools/net-sockets.mjs --players 5 --tls --together --rtt 100 --seconds 330 --heap 1536 --contend 30 --sustain --restore --jitter 10 --duplicate 5 --loss 3
+```
+
+An earlier trial exposed a successful recovery acknowledgement even when the winner's pack was full. After the fix in `b5d575e`, each of 30 placements, 29 recoveries, 30 claims, 29 deposits, 30 passenger entries and 29 exits produced exactly one successful decision. All five seats won at least one build and one claim. All four guests rode. Across 200.43 seconds the server delivered 10,020 frames at 10.00 Hz per seat. The simulator recorded 354 stalls, 261 reordered messages and 34 duplicates. Other jobs were active on this computer, so these timings are useful only for the scenario.
+
+The stored checkpoint matched the inventories from all five clients, with one wall, four remaining kits and one diary. Loading the backup guest-first on an independent local gateway advanced revision 133 to 135. Saved players return on foot even when the checkpoint was taken while driving. Physical host loss and live rollback remain separate exercises.
+
 ## Earlier network results
 
 Unless specified, local tests used Windows, Node 24.22.3, Ryzen 9 5950X (32 logical processors) and 64 GiB RAM. The dedicated server uses 30 Hz simulation and 10 Hz snapshots unless labelled. Triples give p50, p95 and p99 in milliseconds. A completed run measures that workload only. Local tests shared one PC between clients, server and load generator. The Vultr trials are identified separately.

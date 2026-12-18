@@ -1,3 +1,18 @@
+import {releaseFocus} from './field-state.js'
+
+// A mouse can be released outside the window without a corresponding mouseup.
+// Use the browser's current button mask to cancel the missing edges. Only a
+// real release can count as a tap, place an object or toggle a weapon sight.
+export function reconcileMouse(app,buttons=0){
+  const {game,input}=app
+  if(!buttons)app.dragging=false
+  if(!(buttons&1))input.maybeTap=input.placeTap=input.primary=false
+  if(!(buttons&2)){
+    input.yoke.look=false
+    if(game?.aimPress?.source==='mouse'||game?.guardPress==='mouse')releaseFocus(game)
+  }
+}
+
 // A permission result may arrive after the player switches apps, opens a
 // menu, or returns to the tab. Only the requesting play session may use it.
 export class GamePointer{
@@ -21,21 +36,28 @@ export class GamePointer{
     if(browser?.webdriver)return
     const activation=browser?.userActivation
     if(activation&&!activation.isActive)return
+    const pending=this.pending={}
     this.requested=true
     this.requestedAt=performance.now()
     try{
-      this.canvas.requestPointerLock()?.catch(()=>{})
+      this.canvas.requestPointerLock()?.catch(()=>{
+        if(this.pending===pending)this.cancel()
+      })
     }catch{
       // Dragging the canvas still works if the browser refuses capture.
-      this.requested=false
+      this.cancel()
     }
   }
-  release(){
+  cancel(){
+    this.pending=null
     this.requested=false
+  }
+  release(){
+    this.cancel()
     if(this.locked)this.page.exitPointerLock()
   }
   accept(){
-    if(!this.locked)return false
+    if(!this.locked){this.cancel();return false}
     if(this.requested&&this.foreground)return true
     this.release()
     return false

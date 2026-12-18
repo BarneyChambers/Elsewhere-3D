@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {flat,world} from './fixture.mjs'
 import {Batch} from '../src/mesh.js'
 import {hash,bounds,rect,dist} from '../src/geo.js'
+import {UndergroundFlow} from '../src/underworld-navigation.js'
 import {populateUnderground} from '../src/underworld-encounters.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {standardRules} from '../src/world-rules.js'
@@ -328,9 +329,41 @@ test('a crowded station shares one route budget across stacked decks and overlap
     assert.equal(h.stationFields.length,3)
     const advanced=h.stationFields.reduce((n,f)=>n+f.front-(before.get(f)??0),0)
     assert.ok(advanced>0&&advanced<=192)
-    assert.ok(h.stationFields.every(f=>f.front<=f.queue.length&&f.queue.length<=16384))
+    assert.ok(h.stationFields.every(f=>f.front<=f.queue.length&&f.count<=16384))
   }
   assert.equal(routed.size,3)
+})
+
+test('a blocked waist ray does not reverse an actor on a surveyed link',()=>{
+  const flow=new UndergroundFlow()
+  const space={metro:()=>({id:'platform',y:-8,clearance:3}),solid:()=>false,cast:()=>0}
+  flow.update({space,p:[0,0],y:-8})
+  assert.equal(flow.toward([1.07,0],-8)[0],-1)
+  assert(flow.toward([.95,.065],-8)[0]<0,'A small sideways slide on the way to the next cell still advances')
+  const [x,z]=flow.toward([1.07,.13],-8)
+  assert(x>0&&z<0,'A sideways approach still returns to the clear centre')
+  assert.equal(flow.toward([0,.6*512],-8),undefined)
+})
+
+test('a remote tunnel waits for the other platform but keeps its place and budget',()=>{
+  const flow=new UndergroundFlow()
+  const space={metro:([x,z])=>Math.abs(z)<.1&&{
+    id:x>1.5?'east':'platform',tunnel:x>1.5,y:-8,clearance:3
+  },solid:()=>false,cast:()=>1}
+  const g={space,p:[0,0],y:-8}
+  flow.update(g,g.p,g.y,110)
+  assert.equal(flow.front,110)
+  assert.equal(flow.later.length,1)
+  assert.equal(flow.toward([-36,0],-8)[0],1)
+  assert.equal(flow.toward([36,0],-8),undefined)
+  flow.update(g)
+  assert.equal(flow.later.length,0)
+  assert.equal(flow.toward([36,0],-8)[0],-1)
+  // A target inside the bore gives the bore itself equal priority.
+  flow.update(g,[40,0],-8,120)
+  assert.equal(flow.later.length,0)
+  assert.equal(flow.toward([72,0],-8)[0],-1)
+  assert.equal(flow.toward([8,0],-8)[0],1)
 })
 
 test('a call draws a platform pursuer around a partition, without crossing the wall or changing decks',()=>{

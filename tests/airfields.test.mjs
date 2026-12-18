@@ -76,7 +76,8 @@ test('multi-terminal airport shares a departure graph and streams gate and check
   let reversed=false,stopped=false
   while(g.time<25){
     if(!g.space.get(pilot.p)||pilot.waiting){
-      const p=pilot.taxi[0]
+      const p=g.waitingTerrain??pilot.p
+      assert.ok(!g.space.get(p),'streams the missing contact sector, including the wingtips')
       g.space.add(land.generate(...p.map(tile),64))
     }
     const list=[]

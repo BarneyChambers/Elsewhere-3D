@@ -11,6 +11,14 @@ const read=f=>JSON.parse(readFileSync(url(f)))
 const archive=read('Elsewhere/docs/feature-inventory.json'),policy=read('docs/Atlas-coverage.json')
 const baseline=read('docs/Atlas-sample.json'),rows=read('docs/Atlas-corpus.json')
 
+test('the N-297 survey still requires the mapped bore east of the deck and its physical surface',()=>{
+  const row=rows.find(r=>r.name==='viaduct')
+  const bore=row.surfaces.find(([,,kind])=>kind==='tunnel')
+  assert.deepEqual(bore,[1,0,'tunnel','p0/-8/3~p1/-32/13:502'])
+  assert.throws(()=>surveyPoint({...row,surfaces:[[0,0,bore[2],bore[3]]]}),/Missing tunnel/)
+  assert.throws(()=>surveyPoint({...row,surfaces:[[0,0,'tunnel',row.source]]}),/Missing tunnel/)
+})
+
 test('both camera and game surveys require explicit tag decisions with live source paths',()=>{
   assert.ok(rows.length>=32)
   assert.equal(new Set(rows.map(s=>s.name)).size,rows.length)

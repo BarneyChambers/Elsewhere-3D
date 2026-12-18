@@ -12,12 +12,15 @@ const key=(x,z)=>x*512+z
 export class UndergroundFlow{
   cells=new Map()
   queue=[]
+  later=[]
+  get count(){return this.queue.length+this.later.length}
   find(x,z,y){
+    if(Math.abs(x)>extent||Math.abs(z)>extent)return
     for(let cell=this.cells.get(key(x,z));cell;cell=cell.below)
       if(Math.abs(y-cell.y)<.56)return cell
   }
   add(x,z,from){
-    if(Math.abs(x)>extent||Math.abs(z)>extent||this.queue.length>=stationRouteLimit)return
+    if(Math.abs(x)>extent||Math.abs(z)>extent||this.count>=stationRouteLimit)return
     const {space,origin}=this
     if(this.find(x,z,from.y))return
     const p=[origin[0]+x*step,origin[1]+z*step]
@@ -27,7 +30,14 @@ export class UndergroundFlow{
     const k=key(x,z)
     const cell={p,x,z,y:floor.y,next:from,below:this.cells.get(k)}
     this.cells.set(k,cell)
-    this.queue.push(cell)
+    // A long approach tunnel can consume most of a field before a stair
+    // reaches the next deck. Visit its mouth, but queue the distant part
+    // behind the interchange. A target in that tunnel keeps priority.
+    const depth=floor.tunnel?(from.depth||0)+1:0
+    if(depth)cell.depth=depth
+    if(!this.draining&&depth>4&&floor.id!==this.seedFloor&&
+        (dist2(p,this.origin)>24**2||Math.abs(floor.y-this.queue[0].y)>4))this.later.push(cell)
+    else this.queue.push(cell)
   }
   update(g,p=g.p,y=g.y,budget=stationRouteBudget){
     // The budget is per simulation step, not per pursuer. Reset the local
@@ -39,12 +49,16 @@ export class UndergroundFlow{
       const seed={p:this.origin,x:0,z:0,y}
       this.cells.clear();this.cells.set(0,seed)
       this.queue.length=0;this.queue.push(seed)
-      this.front=0
+      this.front=0;this.later.length=0;this.draining=false
+      this.seedFloor=g.space.metro(p,y)?.id
     }
     const end=this.front+budget
     while(this.front<this.queue.length&&this.front<end){
       const cell=this.queue[this.front++]
       for(const [dx,dz] of neighbours)this.add(cell.x+dx,cell.z+dz,cell)
+      if(this.front===this.queue.length&&this.later.length){
+        this.draining=true;this.queue.push(...this.later);this.later.length=0
+      }
     }
   }
   toward(p,y){
@@ -65,7 +79,15 @@ export class UndergroundFlow{
     }
     if(!cell?.next)return
     const next=cell.next
-    const target=dist2(p,cell.p)<.01||
+    const dx=next.x-cell.x,dz=next.z-cell.z
+    const x0=p[0]-cell.p[0],z0=p[1]-cell.p[1]
+    // A stair edge can graze the waist ray. At a jamb the capsule sweep
+    // can also slide a few centimetres sideways. If the actor has made
+    // more forward than sideways progress along this link, don't turn
+    // back to its start. The final sweep still resolves every step.
+    const along=dx*x0+dz*z0,across=Math.abs(dz*x0-dx*z0)
+    const forward=along>=0&&across<Math.max(.05,along*.8)
+    const target=forward||dist2(p,cell.p)<.01||
       this.space.cast(p,y+.78,next.p,next.y+.78,.28)>.99?next:cell
     return unit(sub(target.p,p))
   }

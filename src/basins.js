@@ -42,7 +42,7 @@ function profile(relief,f){
       a=b
     }
   }
-  return {id:f.id,box:f.box,area:pad(f.box,reach+bankWidth),level,edges,reach,holes:f.holes||[]}
+  return {id:f.id,box:f.box,area:pad(f.box,reach+bankWidth),level,edges,reach,holes:f.holes||[],overflow:!!f.spill}
 }
 
 export function waterProfiles(relief,fs){
@@ -96,6 +96,12 @@ function shore(plan,x,z){
     if(d<nearest)nearest=d
   }
   return inside?0:Math.sqrt(nearest)
+}
+
+// A mapped channel runs across its lake centre so both charts can trace
+// it. Its raised banks and gravel bed must stop at the shoreline.
+export function onPool(plans,x,z){
+  return plans.some(plan=>plan.overflow&&shore(plan,x,z)<=bankWidth)
 }
 
 function fallBed({fall,span},{along,level}){

@@ -44,7 +44,7 @@ import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cleanOptics} from './weapon-design.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
 import {resetBreath} from './field-motion.js'
-import {fly,eye} from './flight.js'
+import {fly,eye,flightObjective} from './flight.js'
 import {Melee} from './combat.js'
 import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
@@ -362,7 +362,7 @@ export class Game extends Survival{
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
     if(this.flight){
       this.y=this.flight.y-eye;this.room=this.prompt=null
-      this.flight.pending=false;this.flight.loaded=false
+      this.flight.pending=false;this.flight.loaded=false;this.landingWait=0
     }else if(this.pilot){
       this.y=this.pilot.y;this.room=this.prompt=null
     }else{this.checkMission();this.updateContext()}
@@ -487,11 +487,7 @@ export class Game extends Survival{
     this.sound('radio');this.onSave()
   }
   objective(){
-    if(this.flight){
-      const f=this.flight,terrain=this.space.get(this.p),rate=Math.round(f.rate||38*f.scale)
-      const h=terrain?Math.round(f.y-this.space.height(this.p))+' m AGL':'Loading ground…'
-      return {title:f.pending?'Landing…':f.level?'Noclip  /  Level':'Noclip',hint:rate+' m/s  ·  '+h}
-    }
+    if(this.flight)return flightObjective(this)
     if(this.benchmark)return {title:this.interiorTest?this.interiorTest.label+' test':'Horde test',
       hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}

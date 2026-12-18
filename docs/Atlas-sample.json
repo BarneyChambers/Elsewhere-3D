@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "88b7a8fc5f2307c8a36142c63a97ede9dd16a5ed",
-  "generator": "63209f2b30f8b92f021a1fa2b80e427ebfcc07be8fe69647e73beff08d435ac0",
+  "source": "79a8d1556b8fdeb645d61230cb3f551437fdafa1",
+  "generator": "b2524a54f21d7c087d165dd310b74c00bf0c45c3818c38a6563a12689bc48fa4",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -61,7 +61,7 @@
         "vehicle"
       ],
       "lost": [],
-      "changed": 61
+      "changed": 62
     },
     "values": {
       "added": [
@@ -108,7 +108,7 @@
       "lost": [
         "surface=hard"
       ],
-      "changed": 111
+      "changed": 112
     }
   },
   "review": {
@@ -266,10 +266,10 @@
       "usage": 69,
       "vehicle": 143,
       "water": 146,
-      "waterway": 78,
+      "waterway": 79,
       "wetland": 20,
       "wheelchair": 78,
-      "width": 183
+      "width": 184
     },
     "values": {
       "access=agricultural": 23,
@@ -494,12 +494,12 @@
       "tourism=information": 54,
       "tourism=museum": 5,
       "tunnel=yes": 52,
-      "water=lake": 27,
+      "water=lake": 26,
       "water=pond": 11,
       "water=reservoir": 1,
       "water=river": 66,
       "water=sea": 77,
-      "waterway=river": 58,
+      "waterway=river": 59,
       "waterway=stream": 28,
       "wetland=marsh": 7,
       "wetland=reedbed": 1,
@@ -1090,14 +1090,14 @@
         "name": "viaduct",
         "counts": {
           "point": 0,
-          "line": 7,
+          "line": 6,
           "area": 11,
           "holes": 15,
           "lines": 22
         },
         "heightError": 0,
         "refits": [],
-        "digest": "25da2ac3eb98751fee50dc8102f013e51690a376f4a92e98a507c9fe9f9dd392"
+        "digest": "760eaea50fed7268b3d24dbb8b5ceff955e76a0f6b6b905f308a9410fe4865b0"
       },
       {
         "name": "gatehouse",
@@ -1255,7 +1255,7 @@
         "bicycle_parking": 6,
         "boarding:point": 1,
         "boat": 3,
-        "bridge": 46,
+        "bridge": 47,
         "building": 122,
         "building:levels": 117,
         "building:material": 91,
@@ -1387,7 +1387,7 @@
         "tracks": 9,
         "train": 1,
         "transformer": 1,
-        "tunnel": 58,
+        "tunnel": 56,
         "usage": 11,
         "utility": 4,
         "vehicle": 12,
@@ -1445,7 +1445,7 @@
         "barrier=retaining_wall": 4,
         "bicycle=designated": 15,
         "bicycle=yes": 3,
-        "bridge=yes": 46,
+        "bridge=yes": 47,
         "building=apartments": 36,
         "building=commercial": 52,
         "building=detached": 38,
@@ -1629,7 +1629,7 @@
         "tourism=hotel": 11,
         "tourism=information": 3,
         "tourism=viewpoint": 21,
-        "tunnel=yes": 58,
+        "tunnel=yes": 56,
         "water=pond": 5,
         "water=river": 52,
         "water=sea": 35,

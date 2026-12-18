@@ -11,16 +11,21 @@ import {routeLine,steer} from './net-road-control.mjs'
 
 const cargo={water:8,wood:5}
 
-// A generated motorway crosses forest, grassland and forest again. Load
-// each observer on the verge before admission. They leave only after the
-// moving car has entered and exited their normal area of interest.
-export async function prepareRoad(worldDir,game,players,metres,towing){
+// A generated motorway crosses forest, grassland and forest again.
+export function motorway(game){
   const world=createWorld(game.seed)
   const features=world.query(centerBox([-18951,17361],3600),13,{roadsOnly:true})
   const road=features.find(f=>f.id==='p0/0/0~p0/0/1:18')
   assert.equal(road?.tags.highway,'motorway')
   const path=routeLine(road.p)
-  const lane=-1.4,start=24,end=start+metres+7
+  return {world,road,path,lane:-1.4,start:24}
+}
+
+// Load each observer on the verge before admission. They leave only after
+// the moving car has entered and exited their normal area of interest.
+export async function prepareRoad(worldDir,game,players,metres,towing){
+  const {world,road,path,lane,start}=motorway(game)
+  const end=start+metres+7
   assert(end<path.length,'Requested journey exceeds the generated road')
   const position=i=>{
     if(i<2)return path.at(start,lane)

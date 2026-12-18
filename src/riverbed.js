@@ -1,3 +1,4 @@
+import {onPool} from './basins.js'
 import {damsIn} from '../Elsewhere/src/hydropower.js'
 import {lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {gradeEase as ease} from '../Elsewhere/src/grade.js'
@@ -6,6 +7,21 @@ import {GRID,SIZE,TAU,clamp,hits,inside,mix,noise,pad,surface} from './geo.js'
 const step=SIZE/GRID,bank=18
 const regular=f=>f.kind==='line'&&f.widths&&!f.tags.tunnel&&!f.tags.covered&&!f.cataract&&!f.karst&&!f.delta&&!f.waterscape&&
   (f.id.startsWith('river/')||f.id.startsWith('brook/'))
+
+function gradedDatum(relief,q){
+  const h=relief.height(...q.p)
+  return Math.max(0,clamp(q.elevation,h-3.36,h-Math.min(2.08,h*.72)))
+}
+
+// An inlet must lose height all the way into the pool. Fit the full
+// upstream drop once, keeping its original relative grades. A short blend
+// at the bank could raise the water in the direction of travel.
+function inletGrade(relief,section){
+  const level=section.receivingLake.elevation,head=section.points[0]
+  const fall=head.elevation-level
+  const factor=section.spill?1:fall>0?clamp((gradedDatum(relief,head)-level)/fall):0
+  return q=>level+Math.max(0,q.elevation-level)*factor
+}
 
 // The atlas supplies original metre stations, both widths and the longitudinal
 // water survey. A town grades streets on a much wider spline, sometimes tens
@@ -17,7 +33,7 @@ export function riverSections(relief,fs,box){
     if(!regular(f))continue
     const max=Math.max(...f.widths)*.5+bank
     if(!hits(pad(box,max),f.box))continue
-    let section,prev
+    let section,prev,inlet
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i],dx=b[0]-a[0],dz=b[1]-a[1]
       const r=Math.max(f.widths[i-1],f.widths[i])*.5+bank
@@ -26,10 +42,17 @@ export function riverSections(relief,fs,box){
       section??=relief.w.riverProfile(f.id)
       if(!section||section.points.length!==f.p.length)break
       const point=k=>{
-        const q=section.points[k],h=relief.height(...q.p)
+        const q=section.points[k]
         // Taper the incision towards a coast. Both sides of a confluence
         // share a datum even when a small stream flows into a wide reach.
-        const datum=Math.max(0,clamp(q.elevation,h-3.36,h-Math.min(2.08,h*.72)))
+        if(section.receivingLake)inlet??=inletGrade(relief,section)
+        let datum=inlet?inlet(q):gradedDatum(relief,q)
+        // Carry the measured level through the sill. Blend the normal
+        // incision back in only once the channel has cleared the pool.
+        if(section.spill&&!inlet){
+          const m=q.metres-section.points[section.spill.index].metres
+          datum=mix(q.elevation,datum,ease(clamp((m-180)/720)))
+        }
         return {index:k,datum,width:q.width}
       }
       const left=prev?.index===i-1?prev:point(i-1),right=point(i)
@@ -89,12 +112,13 @@ export function carveRiver(tile,heights,fixed,roads){
   const protectedBoxes=[...damsIn(world,guard),...tile.canyons,...tile.waterscapes]
   if(frame&&hits(guard,frame.box))protectedBoxes.push(frame)
   const skip=protectedBoxes.map(f=>f.box)
+  const pools=tile.profiles?.filter(p=>p.overflow)
   const depth=new Float32Array(heights.length),flow=new Uint8Array(heights.length)
   let changed=false,wet=false
   for(let j=0,k=0;j<=GRID;j++)for(let i=0;i<=GRID;i++,k++){
     const x=box[0]+i*step,z=box[1]+j*step
     const s=riverSample(riverRows,x,z)
-    if(!s)continue
+    if(!s||pools?.length&&onPool(pools,x,z))continue
     if(skip.length&&skip.some(b=>inside([x,z],b)))continue
     const {level,width}=s
     // Once a reach joins the sea, its rounded end would otherwise raise

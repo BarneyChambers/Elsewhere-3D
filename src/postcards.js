@@ -418,7 +418,7 @@ export const postcards=[
     body:'The shutter is up in Wrenwall. A car is parked between the workbench and the driveway, with fuel in the tank.',
     get hint(){return `Walk up to the car and press ${keyName('use')}. Take it out through the open shutter.`}},
   {id:'viaduct',shelf:0,title:'Through the pass',
-    body:'The N-297 climbs out of the valley on a long viaduct. Follow the lit tunnel for 15.5 km through the mountain and slow down for the tight bends.',
+    body:'The N-297 climbs out of the valley on a long viaduct. Follow the lit tunnel for 2.4 km through the mountain and slow down for the tight bends.',
     get hint(){return `Drive uphill in the Acorn Mini. Press ${keyName('lights')} for lights and ${keyName('cockpit')} for the view from the wheel.`}},
   {id:'rushhour',shelf:1,title:'Morning rush',
     body:'It’s eight in Loma Alta. Cars are pulling away from the kerb as pedestrians head for the crossings.',

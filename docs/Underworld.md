@@ -56,7 +56,7 @@ The Halcyon station survey found **27,614 potential occupants** across 348 stati
 
 A wall or shut door limits animated reaches as well as blocking attacks. Each nearby body uses up to two contact planes from the collision grid to keep its arms inside adjoining walls. Door jambs affect only their own ends of an open passage.
 
-The street flow field cannot disambiguate stacked decks. [Underground pursuit](../src/underworld-navigation.js) follows the deck where a sound or sighting happened. Up to three groups can follow different clues. They share 192 search steps per update, spaced 0.6 m apart, with at most 16,384 cells per route. Walls and height differences reduce hearing range. Sound uses a direct obstruction test, so it does not trace the entire corridor network. A group that loses you searches near its last clue. A clear platform gives fast runners space to pass slower ones.
+The street flow field cannot disambiguate stacked decks. [Underground pursuit](../src/underworld-navigation.js) follows the deck where a sound or sighting happened. Up to three groups can follow different clues. They share 192 search steps per update, spaced 0.6 m apart, with at most 16,384 cells per route. When a clue lies in a station, the search visits its stairs and platforms before the distant stretches of connecting tunnels. A clue inside the tunnel keeps its own track at the front of the search. Walls and height differences reduce hearing range. Sound uses a direct obstruction test, so it does not trace the entire corridor network. A group that loses you searches near its last clue. A clear platform gives fast runners space to pass slower ones.
 
 Some ticket halls have an [off-limits refuge](../src/underworld-annex.js). Look for a shutter, numbered red sign and service door. A bent passage conceals a dormitory with nine dormant guard positions, an armoury case and a second rescue case. The closed section is hidden on the minimap until entered or opened. Its supplies use existing items and [stock rules](../src/local-stock.js). Normal luggage and regional train supplies are separate. The 40 m station reservation contains the annex.
 
@@ -91,6 +91,8 @@ node tools/underworld-atlas.mjs Halcyon
 node --expose-gc tools/underworld-walk.mjs --json
 node tools/underworld-walk.mjs Halcyon -4160.938 9150.33
 node tools/underworld-journey.mjs
+node tools/underworld-flow.mjs
+node tools/underworld-flow.mjs Survey-5e84131d 5278.35 303.41
 node tools/underworld-session.mjs Halcyon -25.3297 2276.0085 130
 node tools/underworld-session.mjs Survey-5e84131d 5278.35 303.41 130
 node tools/underworld-coop.mjs
@@ -99,6 +101,8 @@ node tools/underworld-coop.mjs
 The [station audit](../tools/underworld-walk.mjs) starts at the surveyed public street or footway, follows the entire paved approach, visits every deck and open portal, then walks back to the same point. It reports a missing street link as a failure and checks standing positions for bags and occupants. A station with no safe site for the stair keeps the platform connections, a sealed ticket hall and a no-access sign. It does not advance the AI during traversal. The [two-player walk](../tools/underworld-journey.mjs) drives fixed ticks and native input with an in-process server and a mid-route checkpoint. The [Survival replay](../tools/underworld-session.mjs) measures two simulation seats, an infected encounter, a shared item and reopening a checkpoint. For the inventory check it moves directly to each bag. The [socket replay](../tools/underworld-coop.mjs) uses two loopback clients, isolated SQLite state and a real server. These checks exercise separate layers. They do not measure Internet latency or GPU performance.
 
 The Survival replay reports the peak number of retained pursuit cells (`navCells`) and simultaneous fields (`routeFields`) for one survivor. Each field holds up to 16,384 cells. Up to three target areas share an allowance of 192 expansions per simulation tick. `routeUpdates` counts survivor ticks with a search request, and `peakAllowance` records the largest allocation. Reusing a finished field can leave part of the allowance unused.
+
+The [interchange check](../tools/underworld-flow.mjs) sweeps an infected capsule from the entrance stairs, train doors, aisle ends and lowest landing to five separate goals. On 18 December all five routes covered the 612 sampled points in Stonview and 611 in Липинск. Each station passed 55 start and goal pairs, including five starts already at their goal. In the earlier Stonview check the lowest landing only reached 522 of 612 points. The check uses static geometry and excludes crowd pressure.
 
 In the 130-step Stonview replay on 18 December, the two seats shared 225 underground actors with the active player 51.372 m below the surface. The first shot hit an actor 18.936 m away. A single field reached the 16,384-cell limit. The check visited 23 containers and verified the last collected item was still absent after restoring the checkpoint.
 

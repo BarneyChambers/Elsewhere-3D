@@ -78,6 +78,51 @@ test('landing waits for the sector, supports cancellation and avoids solids',()=
   assert.ok(g.health>99)
 })
 
+test('slow ground cannot leave the pilot locked in a landing or drop them on a late reply',()=>{
+  for(const fps of [24,60,144]){
+    const g=start()
+    advance(g,2,{run:true,d:true},fps)
+    const p=g.p.slice(),life=[g.tick,g.clock,g.health,g.food]
+    toggleFlight(g)
+    assert.match(g.objective().title,/Loading/i)
+    assert.match(g.objective().hint,/cancel.*return/i)
+    advance(g,5.5,{w:true},fps)
+    assert.ok(g.flight.pending)
+    assert.deepEqual(g.p,p)
+    advance(g,.5,{},fps)
+    assert.equal(g.flight.pending,false)
+    assert.match(g.objective().hint,/retry.*return/i)
+    assert.deepEqual([g.tick,g.clock,g.health,g.food],life,'life simulation remains paused in flight')
+    const d=flat(...p.map(tile))
+    d.heights.fill(19)
+    g.integrate(d)
+    advance(g,.25,{d:true},fps)
+    assert.ok(g.flight&&dist(g.p,p)>5)
+    assert.doesNotMatch(g.objective().hint,/retry/i)
+    toggleFlight(g)
+    assert.equal(g.flight,null)
+    close(g.y,19)
+  }
+})
+
+test('a second landing request has a new wait and recall cancels all waiting',()=>{
+  const g=start()
+  advance(g,2,{run:true,d:true})
+  toggleFlight(g)
+  advance(g,5)
+  toggleFlight(g)
+  toggleFlight(g)
+  advance(g,3)
+  assert.equal(g.flight.pending,true)
+  recall(g)
+  assert.equal(g.flight.pending,false)
+  assert.doesNotMatch(g.objective().hint,/cancel|retry/i)
+  advance(g,4)
+  assert.ok(g.flight)
+  toggleFlight(g)
+  assert.equal(g.flight,null)
+})
+
 test('save and reload preserves flight, perspective, speed and return point',()=>{
   const g=start()
   changeFlightSpeed(g,-1);g.pitch=-.7
