@@ -30,21 +30,21 @@ function throat(b,c,y,u,back){
   // neck that a single spine-to-skull interpolation makes in pursuit.
   const t=limit((y-1466)/111),base=(1-t)**3
   const a=(u-.5)*Math.PI,lateral=Math.sin(a),front=Math.cos(a)
-  const breadth=.24+.76*f.physique.neck
+  const breadth=.33+.67*f.physique.neck
   // The upper nape tucks under the occiput. Keep its last section
   // inside even a narrow skull with a broad, muscular neck.
-  const inset=limit((y-1538)/52)**2
-  const w=mix(mix(breadth*(50+5*t*t),74,base),39*f.width,inset)
-  const d=mix(mix((back?61:52)*breadth,61,base),back?40:43,inset)
+  const inset=limit((y-1505)/85)
+  const w=mix(mix(breadth*47,74,base),38*f.width,inset**1.8)
+  const d=mix(mix((back?53:47)*breadth,61,base),back?33:44,inset)
   const x=w*lateral
   const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.21)*muscle(t-.46,.59)
   const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.8:5.8)
-  const z=-7+front*(back?-d-5*t:d+ridge*5+larynx)
-  const shade=1-.18*t-.21*front*muscle(y-1549,56)+ridge*.071
+  const z=-7+inset*11+front*(back?-d:d+ridge*4.6+larynx)
+  const shade=1-.2*t-.29*front*muscle(y-1549,56)+ridge*.093
   const i=b.add(chest,c,x,y,z,shade)
   b.skinPrint(i,x,y,back?-1:4,.5+x/328)
   b.points[i].lerp(b.fit('Head',x,y,z-19+inset*15),t*t*(3-2*t))
-  const joint=t<.37?b.bone('Spine','neck',t/.37):b.bone('neck','Head',(t-.37)/.63)
+  const joint=y<1512?b.skin(chest,x,y,z):b.bone('neck','Head',limit((y-1512)/65))
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
   return i
 }
@@ -140,12 +140,15 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       const abs=muscle(y-1110,110)*muscle(Math.abs(x)-39,50)
       z+=abs*(1-form.fat)*(2+form.strong*2)*Math.cos((y-1114)*.114)
       z-=muscle(x,9)*muscle(y-1100,124)*2.1+muscle(x,9)*muscle(y-1052,10)*6
-      const collar=across*muscle(Math.abs(x)-64,71)
-      z+=collar*(5*muscle(y-1411,22)-3.1*muscle(y-1434,19))
-      z-=5.1*muscle(x,26)*muscle(y-1422,30)
+      const collar=across*muscle(Math.abs(x)-73,87)
+      const ridge=1411+Math.abs(x)*.118
+      z+=collar*(7*muscle(y-ridge,24)-4.3*muscle(y-ridge-23,19))
+      z-=7*muscle(x,26)*muscle(y-1422,30)
+      z+=4.3*across*muscle(Math.abs(x)-11-(y-1417)*.2,15)*muscle(y-1460,43)
     }
     const seam=skin?1:r===0?.7:r===1&&close?1.12:row===1466?.78:1
-    const hollow=skin?.139*muscle(y-1434,23)*muscle(Math.abs(x)-65,67):0
+    const hollow=skin&&!back?across*(.176*muscle(y-1434,23)*muscle(Math.abs(x)-64,66)+
+      .14*muscle(y-1425,28)*muscle(x,22)-.09*muscle(y-1409,16)*muscle(Math.abs(x)-46,76)):0
     const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
     const index=b.add(chest,g.color,x,y,z,shade)
     if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)

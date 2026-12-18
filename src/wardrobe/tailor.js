@@ -155,6 +155,13 @@ export class Tailor extends Form{
   skin(j,x,y,z){
     if(j==='Spine02'||j==='Spine'||j==='Hips'&&y>947){
       if(y<1110)return this.bone('Hips','Spine02',limit((y-947)/163))
+      // The upper sternum follows the base of the neck as the spine
+      // folds forward. Fade out before reaching the arm sockets. Use
+      // the same weights on the collar, skin and any chest attachments.
+      if(y>1350){
+        const t=ramp(y,1350,1512)
+        return this.bone('Spine','neck',t*(.42+.58*t)*ramp(Math.abs(x),173,64))
+      }
       return y<1240?this.bone('Spine02','Spine01',(y-1110)/130):this.bone('Spine01','Spine',limit((y-1240)/110))
     }
     if(j==='Head')return this.headJoint

@@ -230,6 +230,12 @@ test('the neck bends through the cervical joint and the top of the nape finishes
     b.start(skin)
     const {grid,ys}=torso(b,skin,null,true,1265)
     for(const rows of grid){
+      // The collar must start turning before it reaches the nape.
+      for(const i of rows[ys.indexOf(1466)]){
+        assert.equal(b.rig[4*i],b.joints.Spine)
+        assert.equal(b.rig[4*i+1],b.joints.neck)
+        assert(b.rig[4*i+2]>.5&&b.rig[4*i+2]<.65)
+      }
       for(const i of rows[ys.indexOf(1501)]){
         assert.equal(b.rig[4*i],b.joints.Spine)
         assert.equal(b.rig[4*i+1],b.joints.neck)
