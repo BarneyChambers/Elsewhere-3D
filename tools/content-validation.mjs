@@ -239,8 +239,37 @@ function checkDialogue({items,skills,dialogue}){
   }
 }
 
+function checkRound(items,r){
+  const path='missions.lastRound'
+  fields(r,path,['unlock','seconds','radius','pulse','noise','cargo','reserve','voices','notes'])
+  need(r.unlock==='lostPack',path+'.unlock','the last round follows settlement')
+  for(const k of ['seconds','radius','pulse','noise'])units(r[k],path+'.'+k)
+  need(r.pulse<=r.seconds,path+'.pulse','radio interval longer than the call')
+  fields(r.cargo,path+'.cargo',['water','beans'])
+  bag(items,r.cargo,path+'.cargo')
+  for(const k of Object.keys(r.cargo))need(r.cargo[k]===1,path+'.cargo.'+k,'one item of each kind is promised')
+  fields(r.reserve,path+'.reserve',['radio','relief'])
+  for(const [k,id] of Object.entries(r.reserve))ref(items,id,path+'.reserve.'+k)
+  need(r.reserve.radio==='cell'&&r.reserve.relief==='bandage',path+'.reserve','match the offer in the dialogue')
+  const named={meet:'{home}',guiding:'{home}',waiting:'{home}',travel:'{town}'}
+  fields(r.voices,path+'.voices',Object.keys(outfits))
+  for(const [who,voice] of Object.entries(r.voices)){
+    const root=path+'.voices.'+who
+    fields(voice,root,[...Object.keys(named),'down','hurt','recovered','settled','search','choice','radio','relief'])
+    for(const [phase,line] of Object.entries(voice))
+      need(compatible(named[phase]||'',line),root+'.'+phase,'check the words and place names')
+  }
+  fields(r.notes,path+'.notes',['home','business','works','civic','street','trail'])
+  for(const [kind,notes] of Object.entries(r.notes)){
+    const root=path+'.notes.'+kind
+    for(const line of list(notes,root,2))need(compatible('{place}',line),root,'name the place once in each note')
+    need(notes[0]!==notes[1],root,'use a different clue at each stop')
+  }
+}
+
 function checkMissions({items,skills,missions,encounters,supply}){
-  fields(missions,'missions',['relay','lostPack'])
+  fields(missions,'missions',['relay','lostPack','lastRound'])
+  checkRound(items,missions.lastRound)
   const {relay:r,lostPack:t}=missions
   fields(r,'missions.relay',['stages','parts','radioRange','fallback','weapon','ammunition','rounds','encounter','reward'])
   // These numbers are persisted in surviving characters and old replays.

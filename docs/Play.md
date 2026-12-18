@@ -158,6 +158,15 @@ Run `node --test tests/survival-expedition.test.mjs` to repeat the journey with 
 
 After you answer the broadcast in Survival, look for the person at the address they give you. In Exploration you can meet someone immediately in town. Try [Prince Road in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) as the Hiker. Walk straight ahead for about four seconds and turn slightly right. Press **E** to talk to Vik, give him water and escort him to his pack. Open **J → Crew** to locate him or plan a route. Try the [shorter walk from Green Lane](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720925.46&y=8773078.94&z=17) for a different destination.
 
+**The last round.** After you find the pack, talk again and choose **Walk the last round together**. In the journal, open **Crew** to mark either stop. Walk up together on the same level with a clear view. You can read the two clues in either order. The journal keeps both notes when older entries scroll away. If a way is blocked, talk to your companion to replace the next unread stop.
+
+Once you have both clues, talk again to choose how to help the night shelter.
+
+- **Call the shelter.** Stay on foot together within six metres of the radio for 30 seconds. The sound can draw infected. A separation, injury that brings your companion down, or departure pauses the call. Return together to continue, or turn the radio off to choose again. A successful call unlocks a battery as a daily option.
+- **Deliver spring water and beans.** Hand over one sealed bottle of spring water and one tin of beans from your bag. This finishes the round quietly and unlocks a bandage as a daily option.
+
+You can take **one supply a day** in total. You can still choose the usual item from your companion. The journal keeps the ending and both locations.
+
 A companion can travel with you, wait, carry 12 kg, fight nearby infected and ride in the passenger seat. Give them a bandage if they go down. Recover their pack to unlock supplies once a day. A companion waiting at a location stays there when you travel. A follower needs to be close to join a trip. If they get separated, go back and check for closed doors.
 
 If you lose sight of a follower, open **Crew**. **Find a meeting point** checks loaded ground for a dry path to speaking distance. A closed gate or a stretch of water can stop the path at the last clear approach. Open the gate or find a crossing and check again. On stairs, return to the same landing. **Locate** always marks their actual position.

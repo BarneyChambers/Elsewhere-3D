@@ -8,6 +8,18 @@ The step-free option avoids stairs, high kerbs and steep paths. The estimates us
 
 Blue signs carry the shared cycle track number in both directions. Yellow tactile strips mark the lowered edge of a pavement. Follow the zebra stripes across the carriageway.
 
+## Public lifts
+
+On foot, choose **Walk** or **Step-free** on the field map. The route starts on your actual floor. Choose **To −1 Arcade**, **To G Street** or **To +1 Platform / deck**, pick a point within 4 m of the passage and choose **Route**. You can also follow a [World atlas route](../Elsewhere/docs/Journeys.md) from the indicated starting floor.
+
+The next lift letter and destination appear in your directions. Open the lift control and choose the level marked **Planned route**. A successful transfer brings up directions for the next passage. A blocked landing keeps the old instructions. If you choose another floor, recalculate the route on the field map.
+
+Saving keeps the ordinary map pin. Reopen the field map after loading and choose your destination floor again.
+
+The [indoor walking check](../tests/indoor-route.test.mjs) follows two [atlas plans](../Elsewhere/docs/Journeys.md). At the first S1 stop in `Halcyon`, it enters lift D at the pavement, crosses the underground arcade and takes lift A to the platform. At the observation tower in `Survey-ad0c9d70`, the trip rises 365 m from the plaza and follows the gallery inside the parapet. The check uses the registered lift controls and tests 90 cm of clear width along both public walks.
+
+Run `node --test tests/indoor-route.test.mjs` to repeat these walks.
+
 ## Leaving a bicycle
 
 Choose **Park and walk** to ride to a public stand and walk the last few streets. At the blue parking sign, stop by the steel loops and dismount normally. The bike stays upright on the apron. Your directions switch to the walk. A dismount at a different place keeps the ride active.

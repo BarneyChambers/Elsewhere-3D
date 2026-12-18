@@ -5,7 +5,7 @@ import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {gameFormat} from './saves.js'
-import {boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
+import {atDestination,boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,cancelLift} from './cycles/mount.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
@@ -376,7 +376,7 @@ export class Game extends Survival{
     // A legacy route is a single walk or drive. Keep the destination but
     // never restore a platform approach as directions for the whole trip.
     const trip=currentJourney(this)
-    if(trip&&trip.cursor<trip.legs.length-1)delete state.route
+    if(trip&&(trip.mode==='indoor'||trip.cursor<trip.legs.length-1))delete state.route
     if(this.rules)state.rules={...this.rules}
     if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
     state.loaded={...this.loaded}
@@ -702,8 +702,14 @@ export class Game extends Survival{
     if(f.action==='car'||f.action==='exit')this.drive(obj,kickstand)
     if(f.action==='build'){
       const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
+      const previous=this.gesture
       this.gesture={name:action,length:obj.type==='plot'?1.42:.73}
-      this.useBuild(obj,kickstand)
+      if(this.useBuild(obj,kickstand)===false){
+        // A full pack can leave the same item available to the next seat.
+        this.gesture=previous
+        this.updateContext()
+        return false
+      }
     }
     this.updateContext()
   }
@@ -1172,7 +1178,7 @@ export class Game extends Survival{
       this.navigator=null
       this.directions=boardingGuide(this,null)
     }
-    if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
+    if(atDestination(this)){this.message('Waypoint reached');this.marker=null;this.route=this.directions=null}
   }
   renderObjects(){
     const out=[]

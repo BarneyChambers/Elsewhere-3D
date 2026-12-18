@@ -51,7 +51,7 @@ import {items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
-import {plannedTicket} from './itinerary.js'
+import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
@@ -556,7 +556,8 @@ export function panel(app){
         '<div class="split"><b>Lift '+esc(fixture.code)+'</b><span class="tiny muted">'+landingName(fixture.level,fixture)+'</span></div>'+
         '<div class="list">'+fixture.levels.filter(l=>l.level!==fixture.level).sort((a,b)=>b.level-a.level).map(l=>
           '<button class="departure" data-do="lift:'+l.level+'"><span class="routeTag">'+(l.level>0?'+1':l.level===0?'G':'−1')+
-          '</span><span><strong>'+landingName(l.level,fixture)+'</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
+          '</span><span><strong>'+(plannedLift(g,fixture,l.level)?'Planned route · ':'')+landingName(l.level,fixture)+
+          '</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
       if(lift&&fixture.viewing){
         tag='Observation tower  /  Lift A'
         body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','globe'))

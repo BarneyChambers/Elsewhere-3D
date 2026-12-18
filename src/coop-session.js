@@ -3,6 +3,7 @@ import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
+import {confirmLift} from './itinerary.js'
 import {attachShooting} from './shot-network.js'
 import {pose,PeerMotion} from './peer-motion.js'
 import {unpackPeer} from './peer-wire.js'
@@ -133,7 +134,7 @@ export class CoopSession{
           this.monitor.receive(m,now,this.replica)
           this.peers(m,now)
           this.replica.ack=m.seq;this.replica.held=m.held
-          applyFrame(this.game,m.data,this.replica)
+          if(applyFrame(this.game,m.data,this.replica))confirmLift(this.game,m.data)
         }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
       }else if(m.type==='destination'){

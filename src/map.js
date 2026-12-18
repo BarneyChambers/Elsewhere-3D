@@ -4,7 +4,7 @@ import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
-import {applyRoute,currentJourney} from './itinerary.js'
+import {applyRoute,currentJourney,publicLevel} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
@@ -97,7 +97,7 @@ export class Atlas{
       this.view=q
       const g=app.game
       const same=g&&g.seed===q.seed
-      const route=same&&q.journey?.length>1
+      const route=same&&(q.journey?.length>1||q.plan?.mode==='indoor')
       update('where3d',esc(q.seed)+'<small>'+q.x.toFixed(1)+' E  /  '+q.y.toFixed(1)+' S</small>')
       update('atlasActions',(same?square('locateAtlas','crosshair','Centre on survivor')+button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
         button('travel',same?'Travel here':'Play here','compass','primary'))
@@ -138,11 +138,19 @@ function transitStatus(g,plan){
   const changes=legs.filter(l=>l.role==='transfer').length
   const seconds=legs.reduce((sum,l)=>sum+l.seconds,0)
   const wait=legs.reduce((sum,l)=>sum+(l.wait||0),0)
-  const {steps,lines,wait:delay,changes:count}=journeyInstructions({legs,changes,wait},readableDistance)
+  const {steps,lines,wait:delay,changes:count}=journeyInstructions({mode:plan.mode,legs,changes,wait},readableDistance)
   const gap=plan.snap?.[1]>4?' · Last path ends '+readableDistance(plan.snap[1])+' from pin':''
-  const action=steps[0].title+gap
+  const lift=plan.mode==='indoor'&&legs[1]?.role==='lift'&&legs[1]
+  const here=lift&&legs[0].metres<.5
+  let action=steps[here?1:0].title
+  if(lift){
+    const rise=lift.to.y-lift.from.y
+    action+=' · '+readableDistance(Math.abs(rise))+(rise>0?' up':' down')
+  }
+  action+=gap
   if(!lines)return {message:action,details:''}
-  const title=[lines,count,'~'+Math.round(seconds/60)+' min'].join(' · ')
+  const transfers=lift?legs.slice(2).filter(l=>l.role==='lift').map(l=>l.code?'Lift '+l.code:'Lift').join(' → '):count
+  const title=[lines,transfers,'~'+Math.max(1,Math.round(seconds/60))+' min'].filter(Boolean).join(' · ')
   const details='<details class="journey"><summary>Journey steps</summary><ol>'+
     steps.map(s=>'<li>'+esc(s.title)+(s.detail?'<br><small>'+esc(s.detail)+'</small>':'')+'</li>').join('')+
     '</ol>After loading, recalculate the route to this pin.</details>'
@@ -158,7 +166,9 @@ export class FieldMap{
       this.mode=plan.mode==='cycle'?'park':stepFree?'stepParkTransit':'parkTransit'
     else if(driving)this.mode='cycle'
     else if(plan?.mode==='transit')this.mode=stepFree?'stepTransit':'transit'
+    else if(plan?.mode==='indoor')this.mode=stepFree?'wheelchair':'walk'
     else this.mode=route&&routePlan?.p===route&&fieldModes[routePlan.mode]?routePlan.mode:'walk'
+    this.floorTarget=plan?.endLevel??0
     if(!this.source&&this.g.space?.sectors){
       // The walking-scale view can hide the opposite bank completely.
       for(const d of this.g.space.sectors.values())if(d.features?.some(f=>f.waterscape)){
@@ -173,13 +183,22 @@ export class FieldMap{
     this.controls=new MapControls(this)
     this.routeTicket=0
   }
+  floorSelection(){
+    if(this.mode!=='walk'&&this.mode!=='wheelchair')return
+    const startLevel=publicLevel(this.g),endLevel=this.floorTarget
+    if(startLevel||endLevel)return {startLevel,endLevel}
+  }
   routeControl(){
     if(this.g.pilot)return button('close','Resume flight','plane','primary')
     if(this.g.driving&&this.mode==='drive')return button('navigate','Drive route','car','primary')
     const modes=this.g.driving?ridingModes:fieldModes
     const choices=Object.entries(modes).map(([value,name])=>
       '<option value="'+value+'"'+(this.mode===value?' selected':'')+'>'+name+'</option>').join('')
-    return '<select id="fieldmode" aria-label="Route mode">'+choices+'</select>'+button('navigate','Route','arrow','primary')
+    const floors=[[-1,'−1 Arcade'],[0,'G Street'],[1,'+1 Platform / deck']].map(([floor,name])=>
+      '<option value="'+floor+'"'+(this.floorTarget===floor?' selected':'')+'>To '+name+'</option>').join('')
+    const hidden=this.mode==='walk'||this.mode==='wheelchair'?'':' hidden'
+    const level=this.g.driving?'':'<select id="fieldfloor" aria-label="Destination floor"'+hidden+'>'+floors+'</select>'
+    return '<select id="fieldmode" aria-label="Route mode">'+choices+'</select>'+level+button('navigate','Route','arrow','primary')
   }
   setRoute(plan){
     applyRoute(this.g,plan,this.mode)
@@ -207,9 +226,18 @@ export class FieldMap{
   bind(){
     const canvas=$('fieldmap')
     const choice=$('fieldmode')
+    const floor=$('fieldfloor')
+    if(floor)floor.onchange=()=>{
+      this.floorTarget=Number(floor.value)
+      this.routeTicket++
+      this.routeMessage=''
+      this.setRoute(null)
+      this.draw()
+    }
     if(choice)choice.onchange=()=>{
       if(!Object.hasOwn(fieldModes,choice.value))return
       this.mode=choice.value
+      if(floor)floor.hidden=this.mode!=='walk'&&this.mode!=='wheelchair'
       this.routeTicket++
       this.routeMessage=''
       this.setRoute(null)
@@ -327,10 +355,12 @@ export class FieldMap{
     const current=()=>this===app.map&&app.world===world&&app.game===g&&ticket===this.routeTicket&&destination===g.marker&&mode===this.mode
     this.routeFeedback('Calculating route…')
     try{
-      const route=await world.ask('route',{a:g.p,b:destination,mode})
+      const floors=this.floorSelection()
+      const route=await world.ask('route',{a:g.p,b:destination,mode,...(floors&&{floors})})
       if(!current())return
       this.setRoute(route?.p?.length>1?route:null)
-      this.routeMessage=g.route?'':'No route. Waypoint kept. Try another place.'
+      this.routeMessage=g.route?'':floors?'No public route on these floors. Waypoint kept. Select a point within 4 m of a passage.':
+        'No route. Waypoint kept. Try another place.'
       if($('routestatus')){
         this.draw()
         this.controls.announce(this.status())
@@ -920,6 +950,10 @@ export class FieldMap{
           if(cycling){
             dot(leg.parking.p,'#ff97c6',5)
             label(leg.parking.p,'Bicycle parking'+(leg.parking.name?' · '+leg.parking.name:''),'#ffbbda',3)
+          }
+          if(leg.role==='lift'){
+            dot(leg.from.p,'#ffd675',5)
+            label(leg.from.p,'Lift '+leg.code+(leg.to.level>leg.from.level?' ↑ ':' ↓ ')+leg.to.label,'#ffdf9c',3)
           }
           if(!riding)continue
           for(const stop of [leg.from,leg.to]){

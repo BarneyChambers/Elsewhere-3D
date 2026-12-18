@@ -4,6 +4,7 @@ import {dist,dist2} from './geo.js'
 // one street leg only, never onto a train alignment or a shipping lane.
 export function applyRoute(g,plan,mode=plan?.mode){
   const staged=plan?.legs?.length
+  if(plan?.mode==='indoor')g.marker=plan.p.at(-1).slice()
   g.routePlan=plan?{...plan,mode:staged?plan.mode:mode,...(staged&&{cursor:plan.cursor??0})}:null
   g.route=staged?plan.legs[g.routePlan.cursor].p:plan?.p||null
   g.navigator=g.directions=null
@@ -23,6 +24,51 @@ export function walkFromStand(g,stand){
   applyRoute(g,{...plan,cursor:plan.cursor+1})
   return true
 }
+export function publicLevel(g){
+  const kind=g.space?.publicFloor?.(g.p,g.y)?.kind
+  return kind==='arcade'?-1:kind==='platform'||kind==='observation'?1:0
+}
+function nextLift(g){
+  const plan=currentJourney(g),leg=plan?.legs[plan.cursor+1]
+  return leg?.role==='lift'?leg:null
+}
+export function plannedLift(g,fixture,level){
+  const leg=nextLift(g)
+  return !!(leg&&fixture?.id===leg.fixture&&fixture.level===leg.from.level&&level===leg.to.level)
+}
+export function followLift(g,fixture,level){
+  if(!plannedLift(g,fixture,level))return false
+  const leg=nextLift(g)
+  if(publicLevel(g)!==level||dist2(leg.to.p,g.p)>1.5**2)return false
+  if(g.serverReplica){
+    // A locally clear door can still be obstructed on the host. Only
+    // commit the next passage on receipt of an accepted landing pose.
+    g.routePlan.pendingLift={id:leg.id,y:g.y,until:g.time+5}
+    return false
+  }
+  applyRoute(g,{...g.routePlan,cursor:g.routePlan.cursor+2})
+  return true
+}
+export function confirmLift(g,frame){
+  const plan=currentJourney(g),pending=plan?.pendingLift
+  if(!pending)return false
+  const leg=nextLift(g)
+  if(leg?.id!==pending.id||frame.time>pending.until||frame.dead){
+    delete plan.pendingLift
+    return false
+  }
+  if(dist2(leg.to.p,frame.p)>3.5**2||Math.abs(frame.y-pending.y)>1.15)return false
+  delete plan.pendingLift
+  applyRoute(g,{...plan,cursor:plan.cursor+2})
+  return true
+}
+export function atDestination(g){
+  if(!g.marker||dist2(g.p,g.marker)>=3**2)return false
+  const plan=currentJourney(g)
+  return !plan||plan.cursor===plan.legs.length-1&&
+    (plan.mode!=='indoor'||plan.endLevel===publicLevel(g))
+}
+
 function nextBoarding(g){
   const plan=currentJourney(g)
   const next=plan?.legs[plan.cursor+1]
@@ -51,8 +97,21 @@ export function resumeJourney(g,change){
 }
 
 export function boardingGuide(g,cue){
+  const plan=currentJourney(g)
+  if(plan?.mode==='indoor'&&plan.legs[plan.cursor].level!==publicLevel(g)){
+    const waiting=plan.pendingLift&&g.time<=plan.pendingLift.until
+    const title=waiting?'Waiting for the lift':'On another floor'
+    return {next:g.p,arrow:'↕',title,text:waiting?title:title+' · Recalculate in map',metres:0,remaining:0}
+  }
   if(cue&&cue.title!=='Destination')return cue
-  const plan=currentJourney(g),stand=plan?.legs[plan.cursor].parking
+  const lift=nextLift(g)
+  if(lift){
+    const {from,to,code}=lift,metres=cue?.metres??dist(g.p,from.p)
+    const title='Lift '+code+' · '+(to.label||'Level '+to.level)
+    return {...cue,next:from.p,arrow:to.level>from.level?'↑':'↓',title,metres,remaining:cue?.remaining??metres,
+      text:title+(metres>3?' · '+Math.round(metres)+' m':'')}
+  }
+  const stand=plan?.legs[plan.cursor].parking
   if(stand){
     const near=dist(g.p,stand.p),metres=cue?.metres??near
     const title='Park bicycle'

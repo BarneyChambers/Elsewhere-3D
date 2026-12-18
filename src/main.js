@@ -1006,7 +1006,9 @@ class App{
       const a=g.partner
       let missing=false
       if(k!=='meet'||(missing=!pinMeeting(g))){
-        g.marker=(k==='home'?a.home.p:a.p).slice();g.route=g.directions=null
+        const stop=k==='first'?a.round?.sites[0]:k==='second'?a.round?.sites[1]:k==='call'?a.round?.call:null
+        g.marker=(stop?.p||(k==='home'?a.home.p:a.p)).slice()
+        g.route=g.routePlan=g.directions=null
       }
       this.show('map')
       if(missing)this.map?.routeFeedback('No dry approach found here. Showing '+a.name+' instead.')

@@ -75,7 +75,7 @@ function field(t,controls=false){
     if(key==='width'||key==='height')changes.push([key,v])
     o[key]=v;return true
   }})
-  const nodes={fieldmap:canvas,mapNote:{},routestatus:{},fieldmode:{}}
+  const nodes={fieldmap:canvas,mapNote:{},routestatus:{},fieldmode:{},fieldfloor:{}}
   if(controls)Object.assign(nodes,{mapStep:{value:'25'},mapControls:{},mapPosition:{},mapPlace:{},mapUpdates:{}})
   const globals={
     document:{getElementById:id=>nodes[id]},
@@ -282,6 +282,51 @@ test('changing mode clears the previous route while preserving the destination',
   assert.equal(game.route,null)
   assert.equal(game.routePlan,null)
   assert.deepEqual(game.marker,[150,80])
+})
+
+test('switching floors discards a late path and announces a floor-specific failure while retaining the pin',async t=>{
+  const {map,app,nodes,game}=field(t,true),answers=[]
+  app.world={ask:(op,args)=>new Promise(resolve=>answers.push({op,args,resolve}))}
+  game.space.publicFloor=()=>({kind:'arcade'})
+  map.pin([6,8])
+  const first=map.navigate()
+  nodes.fieldfloor.value='1'
+  nodes.fieldfloor.onchange()
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/Calculating/)
+  const second=map.navigate()
+  assert.deepEqual(answers.map(r=>r.args.floors),[{startLevel:-1,endLevel:0},{startLevel:-1,endLevel:1}])
+  answers[1].resolve(null)
+  await second
+  answers[0].resolve({p:[[0,0],[6,8]],metres:10,seconds:10})
+  await first
+  assert.equal(game.route,null)
+  assert.deepEqual(game.marker,[6,8])
+  assert.match(nodes.routestatus.innerHTML,/floors.*Waypoint kept.*4 m/)
+  assert.match(nodes.mapUpdates.textContent,/floors.*Waypoint kept.*4 m/)
+})
+
+test('floor controls read the actual start level and cancel an earlier route when edited',t=>{
+  const {map,game}=field(t)
+  const mode=document.getElementById('fieldmode'),floor=document.getElementById('fieldfloor')
+  assert.equal(map.floorSelection(),undefined)
+  game.space.publicFloor=()=>({kind:'arcade'})
+  assert.deepEqual(map.floorSelection(),{startLevel:-1,endLevel:0})
+  game.marker=[9,3]
+  map.setRoute({p:[[0,0],game.marker],metres:12,seconds:12})
+  floor.value='1'
+  floor.onchange()
+  assert.deepEqual(map.floorSelection(),{startLevel:-1,endLevel:1})
+  assert.equal(map.routeTicket,1)
+  assert.equal(game.route,null)
+  assert.deepEqual(game.marker,[9,3])
+  mode.value='cycle'
+  mode.onchange()
+  assert.ok(floor.hidden)
+  assert.equal(map.floorSelection(),undefined)
+  mode.value='wheelchair'
+  mode.onchange()
+  assert.ok(!floor.hidden)
+  assert.deepEqual(map.floorSelection(),{startLevel:-1,endLevel:1})
 })
 
 test('local map pans and zooms once per frame and pins the latest view before repaint',t=>{

@@ -36,6 +36,24 @@ The [example test](../tests/content-catalogue.test.mjs) adds the row only in its
 | Missions | [Rules](../src/mission-rules.js), [relay](../src/relay.js), [companion](../src/company.js) | Keep the saved relay phases 0 through 4, part IDs and reply commands. Each reward references registered items. Check that the starting contents fit and the unlock points to a prior stage. |
 | Encounters | [Wave data](../src/mission-rules.js), [journeys](../src/world-rules.js), [station pressure and stock](../src/underworld-encounters.js) | Wave times are seconds remaining. Radius is in metres. Each station history has a positive pressure multiplier. Cases use an existing base pool and shop or household. |
 
+## The last round
+
+[Round stories](../src/round-stories.js) contains three voices and two independent notes for each type of stop. Keep the fields for home, town and place. Write each note so it makes sense when found first. The contents of a survivor’s journal come from these rows and the place names recorded when the route was chosen. The [runtime](../src/last-round.js) records two distinct stops, their discovery order, a paused call or a single ending. Older companions can start after recovering their pack.
+
+| Moment | Trail guide | Harbour hand | Mechanic |
+| --- | --- | --- | --- |
+| First meeting and escort | Trail book | Landing tally | Tool roll |
+| Wait or help | Watch point and leg injury | Shared lookout and knot | Depot stop and injured foot |
+| Return after aid or travel | Back of the line and walk book | Wet net and night clock | Dressing and bus timetable |
+| Settlement | Missing guides | Late crates | Driver off the clock |
+| Call or handover | Roll call or dressings | Radio signal or tin | Familiar engine or lunchbox |
+
+A rescue and a journey each give the next conversation a personal response. The journal retains the rescue count, most recent town and final response. Another bandage, a new discovery or recovering the pack advances the dialogue without deleting that history. Booking a daily supply saves the claim and the contents of the pack together.
+
+Run `node --test tests/last-round.test.mjs` for the three voices and both outcomes. Run `node tools/last-round-play.mjs` to walk the generated routes with parked vehicles and stationary traffic. The relief rehearsal supplies any missing water and beans before handover.
+
+The content checks reject unknown stops and incomplete dialogue, expired references, mismatched offers, invalid timing and changes to the promised delivery cost. Check dialogue in the contact panel and journal. Both supply choices draw from the same daily allowance.
+
 ## Compatibility
 
 `elsewhere3d.content/1` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.

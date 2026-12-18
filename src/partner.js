@@ -3,6 +3,7 @@ import {add,clamp,decay,dist,dist2,dot,facing,heading,right,sub,turn,unit} from 
 import {onFlight} from './stair-frame.js'
 import {boardingPartner} from './passenger.js'
 import {settle} from './company.js'
+import {tickRound} from './last-round.js'
 import {depthAt} from './swim.js'
 import {groundStep} from './ground-motion.js'
 import {planVault,travelFrame} from './traversal.js'
@@ -123,6 +124,7 @@ export function updatePartner(g,dt){
     return
   }
   if(g.tick%7===0)settle(g)
+  if(a.round&&!a.round.ending)tickRound(g,dt)
   const room=g.space.room(a.p,a.y),well=room?.stairs&&onFlight(room.stairs,a.p,a.y,.26)
   const z=!g.driving&&a.immersion<.48&&!well&&enemy(g,a)
   a.foe=z?.p??null

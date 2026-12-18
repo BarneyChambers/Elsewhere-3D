@@ -110,7 +110,39 @@ With `--replicas`, the 700 m command added two local copies of the vehicle simul
 
 The four-seat run covered 699 m and seven sectors with 250 ms of added RTT. It delivered 2,305 frames at 10.00 Hz per connected seat, with a 110.30 ms p95 frame gap and 310.07 ms p95 input acknowledgement. Of 623 measured driver frames, 602 replayed pending controls. The correction between the local driver position and the reconciled vehicle centre measured 0.086 m at p50, 0.137 m at p95 and 0.224 m at p99. Sixteen corrections exceeded 16 cm. The largest was 0.450 m. The passenger followed 3,890 local substeps, including 17 extrapolated beyond the latest sample. No sampled passenger or drawbar separation or missing terrain occurred. A separate gateway recovered all four profiles and committed revision 15 from revision 13.
 
-This trial measures correction on a motorway with a loaded trailer. It excludes graphics, physical controls and unpredictable collisions with other moving vehicles.
+A longer command repeated that test at the same delay.
+
+```sh
+node tools/net-sockets.mjs --players 4 --tls --together --rtt 250 --seconds 500 --heap 1536 --drive 4500 --trailer --replicas --sustain --restore
+```
+
+The measured run also preloaded a Node memory observer. The driver and passenger covered 4,499 m through 42 sectors in 368.53 seconds. The road passed from forest into grassland and back into forest. Each roadside observer saw the car and both seats before leaving. The server delivered 11,381 frames at 10.00 Hz per connected seat. Frame gap was 110.53 ms at p95 and input acknowledgement was 312.31 ms at p95.
+
+Of 3,648 driver frames, 3,627 replayed pending controls. Driver corrections measured 0.094 m at p50, 0.260 m at p95 and 0.328 m at p99. The largest was 0.587 m and 259 exceeded 16 cm. Among 23,226 passenger substeps, 250 extrapolated beyond the last sample. The local seat gap was zero, the local drawbar gap stayed below 0.001 mm and neither replica missed terrain. The server’s largest sampled seat gap was 0.70 mm. Whole-process RSS peaked at 982 MiB. Reopening the verified backup on a separate local gateway took 5.72 seconds including guest-first checks and the new checkpoint. The saved revision advanced from 49 to 51.
+
+These trials measure correction on a motorway with a loaded trailer. They exclude graphics, physical controls and unpredictable collisions with other moving vehicles.
+
+### Passive SQLite maintenance
+
+Source `82212aa` repeated the 15-second alternating controls and both sizes of the impaired defence. The two completed defences ran for 90 seconds. Each requested an initial 250 infected with no replacements. The same Windows workstation ran the gateway and scripted WSS clients. A passive SQLite worker periodically copied committed pages while the gateway kept FULL synchronization and the transaction revision check.
+
+| Seats | Duration | Frames | Hz per seat | Infected peak → end | Shared kills | Accepted / fired | p95 gap | p95 input | p95 shot | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 25 | 15 s A | 3,750 | 9.99 | 252 → 151 | 104 | 825 / 825 | 115.58 | 124.70 | 124.41 | 984 |
+| 50 | 15 s A | 7,533 | 10.04 | 256 → 126 | 131 | 1,599 / 1,600 | 121.75 | 132.83 | 132.81 | 1,515 |
+| 25 | 15 s B | 3,750 | 9.99 | 252 → 146 | 109 | 825 / 825 | 117.06 | 124.41 | 124.45 | 980 |
+| 50 | 15 s B | 7,518 | 10.02 | 256 → 129 | 128 | 1,650 / 1,650 | 116.53 | 127.46 | 128.60 | 1,432 |
+| 50 | 90 s | 45,019 | 10.00 | 250 → 79 | 170 | 3,647 / 3,650 | 136.61 | 277.51 | 294.40 | 2,189 |
+| 25 | 90 s | 22,501 | 10.00 | 250 → 79 | 171 | 1,786 / 1,800 | 124.67 | 266.55 | 284.30 | 1,106 |
+
+Timing columns use milliseconds and RSS uses MiB. Each completed trial delivered all credited deaths and expected remote shots. Both 90-second trials reopened guest-first after restart. A first attempt at 25 seats stopped after 44.16 seconds when a simulated player died. It had delivered 11,040 frames and 27 successful checkpoint confirmations. The table includes the identical-command retry.
+
+The earlier short controls measured median gateway writes of 24.51 and 23.56 ms at 25 seats and 72.20 and 48.44 ms at 50. The repeats measured 16.56 and 16.59 ms at 25 and 32.19 and 28.82 ms at 50. Each short trial observed nine checkpoints. The longer defences still had slow writes. Write p99 over 54 checkpoints was 79.16 ms at 25 seats. Over 55 checkpoints at 50 seats, it reached 203.56 ms. The provisional deployment planning limit remains 25 Survival seats.
+
+```sh
+node tools/net-sockets.mjs --defend --mixed --conserve --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart --players 25 --tls --survival --horde 250 --together --sustain --seconds 90 --heap 3072
+node tools/net-sockets.mjs --defend --mixed --conserve --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart --players 50 --tls --survival --horde 250 --together --sustain --seconds 90 --heap 3072
+```
 
 ## Earlier network results
 

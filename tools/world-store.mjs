@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
 import {restoreState,validSeat} from '../src/shared-state.js'
 import {prepareCheckpoint} from './checkpoint-codec.mjs'
-import {checkpointService} from './checkpoint-service.mjs'
+import {checkpointService,walMaintenance} from './checkpoint-service.mjs'
 export {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 
 // One database per dedicated server. Credentials for the host and live seats
@@ -80,7 +80,7 @@ export function openWorldStore(directory,capacity,dedicated=false){
       leader:db.prepare(`UPDATE worlds SET ${role}_save=?, updated=?, shared=?, revision=revision+1 WHERE room=? AND revision=?`)
     }
   }
-  const service=checkpointService()
+  const service=checkpointService(),wal=dedicated?walMaintenance(file,db):null
   function forCheckpoint(roomId,revision){
     if(!dedicated||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid dedicated checkpoint.')
     const record=gameFor.get(roomId)
@@ -107,7 +107,7 @@ export function openWorldStore(directory,capacity,dedicated=false){
     return revision+1
   }
   return {
-    close(){service.close();db.close()},
+    close(){service.close();wal?.close();db.close()},
     has:key=>!!exists.get(key),
     member:key=>dedicated?memberByInvite.get(key):undefined,
     guestNames(room,limit){
@@ -172,7 +172,8 @@ export function openWorldStore(directory,capacity,dedicated=false){
         }catch(e){
           console.error('Could not commit server world',e.name,e.code,e.stack?.split('\n')[1]?.trim().slice(-150))
         }
-        notify({token,requests,ok,revision,sharedText:ok?prepared.sharedText:undefined,
+        if(ok)wal.written(prepared)
+        notify({token,requests,ok,revision,wal:wal.latest(),sharedText:ok?prepared.sharedText:undefined,
           seats:Object.keys(prepared?.rows||{}).length,prepareMs,writeMs:+(performance.now()-began).toFixed(2)})
       },fail)
     },

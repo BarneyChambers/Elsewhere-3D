@@ -1,3 +1,5 @@
+import {lastRound} from './round-stories.js'
+
 // Keep saved phase numbers and the replies sent by existing clients stable.
 // Inventory references are registered item IDs. Copy stock into a survivor
 // before modifying it, since these rows are shared by every run.
@@ -6,6 +8,7 @@ export const waveRules={
 }
 
 export const missionRules={
+  lastRound,
   relay:{
     stages:{collect:0,ready:1,defend:2,answer:3,complete:4},
     parts:{fuse:{name:'Fuse',request:'a fuse'},cell:{name:'Battery',request:'a battery'}},

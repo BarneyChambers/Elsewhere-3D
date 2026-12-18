@@ -36,7 +36,7 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     terminate()
     idle(true)
   }
-  function committed({token,ok,revision,requests,sharedText,seats,prepareMs,writeMs}){
+  function committed({token,ok,revision,requests,sharedText,seats,prepareMs,writeMs,wal}){
     if(ok){
       room.revision=revision
       room.sharedText=sharedText
@@ -46,7 +46,7 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     if(token)worker.postMessage({op:'committed',token,ok,prepareMs,writeMs})
     const now=performance.now()
     if(metrics&&(!ok||now>=nextReport)){
-      console.log(JSON.stringify({event:'checkpoint',ok,revision:room.revision,seats,prepareMs,writeMs}))
+      console.log(JSON.stringify({event:'checkpoint',ok,revision:room.revision,seats,prepareMs,writeMs,wal}))
       nextReport=now+5000
     }
     const notified=new Set()

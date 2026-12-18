@@ -65,7 +65,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
 | Verify passenger travel | [socket harness](tools/net-sockets.mjs) → [starting saves](tools/net-stage.mjs) → [road journey](tools/net-road.mjs) → [controller](tools/net-road-control.mjs) → [vehicle inputs](src/server-actions.js) → [client replicas](tools/net-road-replicas.mjs) → [movement history](src/prediction.js) | [steering and braking](tests/net-road-control.test.mjs) · [passengers](tests/shared-state.test.mjs) · [rollback](tests/net-prediction.test.mjs) |
-| Save a dedicated room | [capture](src/shared-state.js) → [private channel](tools/checkpoint-service.mjs) → [preparation worker](tools/checkpoint-worker.mjs) → [validation and encoding](tools/checkpoint-codec.mjs) → [SQLite transaction](tools/world-store.mjs) | [ordering and rollback](tests/shared-state.test.mjs) · [shutdown](tests/dedicated-room.test.mjs) |
+| Save a dedicated room | [capture](src/shared-state.js) → [private channel](tools/checkpoint-service.mjs) → [preparation worker](tools/checkpoint-worker.mjs) → [validation and encoding](tools/checkpoint-codec.mjs) → [SQLite transaction](tools/world-store.mjs) → [WAL maintenance](tools/checkpoint-wal.mjs) | [ordering and rollback](tests/shared-state.test.mjs) · [readers and fallback](tests/checkpoint-wal.test.mjs) · [shutdown](tests/dedicated-room.test.mjs) |
 | Recover a trapped survivor | [pause](src/panels.js) → [controls](src/main.js) → [recovery](src/recovery.js) → [clearance](src/space.js) → [authority](src/server-actions.js) | [recovery](tests/recovery.test.mjs) |
 | Check new starting points | [spawn](src/spawn.js) → [mission](src/relay.js) → [arrival](src/arrival.js) → [route probe](src/walking-route.js) → [choice](src/main.js) | [arrival](tests/arrival.test.mjs) · [seed sample](tools/sample-starts.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
@@ -208,7 +208,8 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Tests** [checkpoint format](tests/coop-save.test.mjs) · [durable rooms](tests/room-persistence.test.mjs) · [restart and recovery](tests/coop-recovery.test.mjs)
 - **Tools** [rooms](tools/rooms.mjs) · [pack](tools/package-server.mjs) · [tunnel](tools/online.mjs) · [load test](tools/relay-benchmark.mjs) · [launcher](Host-online.cmd)
 - **Tools** [saved worlds](tools/world-store.mjs) · [daily backup](tools/backup-worlds.mjs) · [isolated restore exercise](tools/net-recovery.mjs)
-- **Tools** [room checkpoint channels](tools/checkpoint-service.mjs) · [preparation worker](tools/checkpoint-worker.mjs) · [checkpoint encoding](tools/checkpoint-codec.mjs)
+- **Tools** [room checkpoint channels](tools/checkpoint-service.mjs) · [preparation worker](tools/checkpoint-worker.mjs) · [checkpoint encoding](tools/checkpoint-codec.mjs) · [WAL maintenance](tools/checkpoint-wal.mjs)
+- **Tests** [active readers, coalescing and fallback](tests/checkpoint-wal.test.mjs)
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
 - **Source** [motion replay](src/prediction.js) · [vehicle rollback](src/vehicle-replay.js) · [passenger motion](src/passenger-motion.js) · [action timeline](src/peer-motion.js) · [vault and seat poses](src/peer-actions.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [historical cover](src/shot-cover.js) · [F8 diagnostics](src/network-monitor.js)
 - **Tools** [population grid](tools/population-grid.mjs) · [engine benchmark](tools/net-load.mjs) · [socket harness](tools/net-sockets.mjs) · [crowd load fixture](tools/net-horde.mjs) · [isolated packet loss](tools/net-loss.sh) · [Chrome benchmark](tools/net-browser.mjs) · [release verification](tools/check-release.mjs) · [starting saves](tools/net-stage.mjs) · [passenger travel](tools/net-road.mjs) · [virtual driver](tools/net-road-control.mjs) · [driver and passenger replay](tools/net-road-replicas.mjs)
@@ -225,8 +226,9 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 - **Tests** [field log and world settings](tests/field-log.test.mjs)
 - **Source** [tactile paving and cycle signs](src/active-street.js)
 - **Tools** [step-free pavement replay](tools/step-free-walk.mjs)
-- **Source** [passenger itinerary](src/itinerary.js)
+- **Source** [passenger itinerary and lift directions](src/itinerary.js)
 - **Tests** [scheduled changes](tests/itinerary.test.mjs) · [tickets in three cities](tests/transit-itinerary.test.mjs)
+- **Tests** [public lift and concourse walks](tests/indoor-route.test.mjs)
 - **Tools** [passenger journey replay](tools/passenger-journeys.mjs)
 - **Tests** [bicycle stands and dismounts](tests/cycle-parking.test.mjs)
 - **Tools** [Clamaumont cycle commute](tools/cycle-commute.mjs)
@@ -339,6 +341,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Tests** [city-parking](tests/city-parking.test.mjs)
 - **Source** [streets](src/streets.js) · [junctions](src/junctions.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
 - **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js)
+- **Tools** [through streets in twelve centres](tools/through-streets.mjs)
 - **Tests** [road life](tests/road-life.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
 - **Tests** [plots](tests/plots.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
@@ -492,8 +495,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 
 Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
 
-- **Source** [company](src/company.js) · [reunion](src/reunion.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js) · [arrival checks](src/arrival.js) · [walking routes](src/walking-route.js)
-- **Tests** [company](tests/company.test.mjs) · [reunion](tests/reunion.test.mjs) · [arrival](tests/arrival.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
+- **Source** [company](src/company.js) · [last round](src/last-round.js) · [night shift stories](src/round-stories.js) · [reunion](src/reunion.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js) · [arrival checks](src/arrival.js) · [walking routes](src/walking-route.js)
+- **Tests** [company](tests/company.test.mjs) · [last round](tests/last-round.test.mjs) · [reunion](tests/reunion.test.mjs) · [arrival](tests/arrival.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
 
 ### Inventory and crafting
 
@@ -619,7 +622,7 @@ Check the exact Elsewhere commit. Pack the game, workers and atlas into one page
 
 - **Tests** [codemap](tests/codemap.test.mjs) · [artifact](tests/artifact.test.mjs) · [atlas integration](tests/atlas-integration.test.mjs) · [atlas survey](tests/atlas-survey.test.mjs) · [endurance](tests/endurance.test.mjs) · [district replay](tests/district-replay.test.mjs) · [visual metrics](tests/visual-metrics.test.mjs)
 - **Tools** [sample starts](tools/sample-starts.mjs) · [build](tools/build.mjs) · [offline pack](tools/offline-pack.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [atlas compatibility](tools/atlas-compatibility.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css) · [play smoke test](tools/play-smoke.mjs) · [resource lifetime](tools/play-lifetime.mjs) · [endurance trial](tools/play-endurance.mjs) · [trial summary](tools/endurance.mjs) · [browser counters](tools/resource-probe.mjs) · [recovery smoke test](tools/recovery-smoke.mjs) · [benchmark runs](tools/benchmark-runs.mjs) · [compare timings](tools/compare-timings.mjs) · [asset formats](tools/asset-formats.mjs) · [asset register](tools/asset-review.mjs) · [asset reviews](tools/asset-reviews.json) · [distribution notices](tools/distribution.mjs) · [visual metrics](tools/visual-metrics.mjs) · [visual review](tools/visual-review.mjs)
-- **Tools** [map](tools/codemap/map.js) · [atlas survey](tools/atlas-survey.mjs) · [district replay](tools/district-replay.mjs) · [district viewer](tools/district-viewer.mjs) · [district map](tools/district-map.mjs) · [district template](tools/district-view.html) · [geometry](tools/atlas-geometry.mjs)
+- **Tools** [map](tools/codemap/map.js) · [atlas survey](tools/atlas-survey.mjs) · [district replay](tools/district-replay.mjs) · [district viewer](tools/district-viewer.mjs) · [district map](tools/district-map.mjs) · [district template](tools/district-view.html) · [geometry](tools/atlas-geometry.mjs) · [last round](tools/last-round-play.mjs)
 - **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md) · [Build and review tools](docs/Tools.md)
 - **Project** [atlas parity](.github/workflows/atlas-parity.yml) · [Published pair](.github/workflows/paired.yml) · [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)
 

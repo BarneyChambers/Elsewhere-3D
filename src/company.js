@@ -1,3 +1,4 @@
+import {recall,roundAction,roundGoal} from './last-round.js'
 import {separation} from './reunion.js'
 import {missionRules,replies} from './mission-rules.js'
 import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit} from './geo.js'
@@ -16,7 +17,7 @@ export function partnerRig(seed,hero){
 
 // Look for an existing street address, with enough clear ground to stand
 // outside the door. No map tags are changed or exported back to the atlas.
-function posts(g){
+function posts(g,withKind=false){
   const forward=facing(g.camYaw),a=g.space
   const all=a.nearby(g.p,'doors',144).filter(d=>d.kind&&d.name&&!a.blocked.has(d.id))
   const candidates=[]
@@ -28,7 +29,7 @@ function posts(g){
     const visible=d<36&&a.cast(g.p,g.y+1.23,p,y+1.18,.168)>.996
     const score=g.mode==='explore'?d+(1-dot(unit(sub(p,g.p)),forward))*12-(visible?32:0):
       Math.abs(d-42)+roll(hash(door.id),g.seedInt)*17-(visible?9:0)
-    candidates.push({id:door.id,p,y,name:door.name,score})
+    candidates.push({id:door.id,p,y,name:door.name,score,...(withKind&&{kind:door.kind})})
   }
   return candidates.sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id))
 }
@@ -82,6 +83,7 @@ export function arriveTogether(g){
   const a=g.partner
   if(!a?.travel)return
   delete a.travel
+  if(a.joined&&g.town)recall(a,'travel',g.town)
   const q=g.space.safeSpot(add(g.p,facing(g.camYaw+1.76),1.68),.41,true,7)
   a.p=q||g.p.slice();a.y=g.space.ground(a.p);a.trail=[];a.speed=0
   a.approach=a.board=null;a.ride=a.vault=a.support=a.descent=null;a.air=false;a.yaw=g.camYaw;a.attack=a.stagger=0
@@ -94,7 +96,7 @@ export function companionGoal(g){
   const split=separation(g)
   if(split)return {title:'Rejoin '+a.name,hint:split.hint,p:a.p}
   if(!a.settled)return {title:'Escort '+a.name,hint:a.follow?a.home.name:'Ask '+a.name+' to follow',p:a.follow?a.home.p:a.p}
-  return null
+  return roundGoal(g)
 }
 
 export function status(g){
@@ -117,6 +119,8 @@ export function speak(g,option){
   }else if(!a.joined)return
   else if(option==='aid'){
     if(!g.bag[replies.aid.cost]||a.health>=100)return
+    if(a.health<=0)recall(a,'rescued')
+    else if(a.memory)delete a.memory.event
     g.give(replies.aid.cost,-1);a.health=clamp(a.health+48,0,100)
     a.shield=g.time+4;a.stagger=0;g.sound('take')
     g.gesture={name:'Interact',length:.82}
@@ -128,16 +132,27 @@ export function speak(g,option){
   else if(option==='wait'||option==='follow'){
     a.follow=option==='follow';a.trail=[];a.stuck=0
     g.log(a.name+(a.follow?' is travelling with you.':' is staying here.'))
-  }else if(option==='share'&&a.settled&&a.shared!==g.day){
-    if(weight(g.cache[a.id])+items[profile(a).supply].weight>task.capacity){
+  }else if((option==='share'||option==='reserve')&&a.settled&&a.shared!==g.day){
+    const item=option==='share'?profile(a).supply:missionRules.lastRound.reserve[a.round?.ending]
+    if(!item)return
+    if(weight(g.cache[a.id])+items[item].weight>task.capacity){
       g.message('Make room in their pack first');return
     }
     a.shared=g.day
-    change(g.cache[a.id],profile(a).supply,1)
+    change(g.cache[a.id],item,1)
     g.log(a.name+' has new supplies.');g.sound('take')
+    // Opening the pack keeps the panel active. Save the day's claim and
+    // the item together before the player can move it between inventories.
+    g.onSave()
     speak(g,'packs')
     return
-  }else return
+  }else{
+    if(!roundAction(g,option,posts))return
+    if(a.memory)delete a.memory.event
+    g.updateContext()
+    return true
+  }
+  if(a.memory&&option!=='aid')delete a.memory.event
   g.message(status(g));g.updateContext()
   return true
 }
@@ -152,6 +167,7 @@ export function settle(g){
     dist2(a.p,a.home.p)>6.5**2||Math.abs(g.y-a.home.y)>1.53||Math.abs(a.y-a.home.y)>1.53)return
   if(g.space.cast(g.p,g.y+1,a.home.p,a.home.y+1,.05)<.99||g.space.cast(a.p,a.y+1,g.p,g.y+1,.05)<.99)return
   a.settled=true
+  if(a.memory)delete a.memory.event
   const pack=g.cache[a.id],spill={}
   for(const [key,n] of Object.entries(task.reward)){
     if(weight(pack)+items[key].weight*n<=task.capacity)change(pack,key,n)

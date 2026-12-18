@@ -1,5 +1,6 @@
 import {departureProblem} from './reunion.js'
 import {monorailSchedule} from './monorail.js'
+import {followLift} from './itinerary.js'
 import {consumption} from './climate.js'
 import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
@@ -160,6 +161,7 @@ export function changeLevel(g,fixture,level){
     fixture.code==='C'?direction.map(x=>-x):direction
   g.camYaw=g.yaw=heading(face)
   g.room=g.prompt=g.aim=null
+  followLift(g,fixture,level)
   g.message(landingName(level,fixture)+' · Lift '+fixture.code,2.5)
   return true
 }

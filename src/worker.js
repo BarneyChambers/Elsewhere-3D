@@ -2,6 +2,7 @@ import {createWorld} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
+import {planIndoor} from '../Elsewhere/src/indoor.js'
 import {planJourney} from '../Elsewhere/src/passenger-services.js'
 import {parkingJourney} from '../Elsewhere/src/cycle-parking.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
@@ -80,7 +81,10 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='garage'){
       data=nearestMotor(world,q.p)??null
     }else if(op==='route'){
-      if(q.mode==='park'){
+      if(q.floors){
+        if(dist(q.a,q.b)>1200)throw Error('Choose public passages within 1.2 km.')
+        data=planIndoor(world,q.a,q.b,{mode:q.mode,...q.floors})
+      }else if(q.mode==='park'){
         data=parkingJourney(world,q.a,q.b,{maxSnap:160})
       }else if(['transit','stepTransit','parkTransit','stepParkTransit'].includes(q.mode)){
         const parkBike=q.mode==='parkTransit'||q.mode==='stepParkTransit'

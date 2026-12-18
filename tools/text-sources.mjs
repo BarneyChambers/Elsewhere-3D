@@ -74,7 +74,7 @@ function context(ancestors,current){
 
 // Some authored names are also gameplay identifiers. Include them in the
 // review catalogue without substituting them in save data, keys or rules.
-function roleFor(ctx,file,scope){
+function roleFor(ctx,file,scope,source){
   const {call,index,property,position,attr}=ctx
   if(file==='src/player-help.js'&&(position!=null||['title','intro','note','name','text','helpHeading'].includes(property)))return 'help'
   if(file==='src/play-glossary.js'&&(scope==='modes'&&position<2||
@@ -86,6 +86,9 @@ function roleFor(ctx,file,scope){
   if(file==='src/postcards.js'&&(scope==='collections'||scope==='postcards'&&
     (['hint','title','body'].includes(property)||ctx.returns)))return 'postcard'
   if(file==='src/mission-rules.js'&&(scope==='lines'||['name','request','label','blocked'].includes(property)))return 'dialogue'
+  if(file==='src/round-stories.js'&&(position!=null||
+    ['meet','guiding','waiting','down','hurt','recovered','travel','settled','search','choice'].includes(property)||
+    ['radio','relief'].includes(property)&&source.includes(' ')))return 'dialogue'
   if(file==='src/company.js'&&['trade','line'].includes(property))return 'dialogue'
   if(file==='src/armory.js'&&scope==='profiles'&&position===12||
     file==='src/provisions.js'&&[1,5].includes(position)&&scope==='ingredients'||
@@ -321,7 +324,7 @@ export function sourcePlan(file,source){
     const {text,values}=t,scope=scopeName(parents),ctx=context(parents,node)
     const before=rows.length
     const protectedField=['id','seed','key','selector','url','src','href','file','hash','command','code','cmd','kind','mode','type','className'].includes(ctx.property)
-    const translate=ctx.technical||protectedField?null:collect(text,values,scope,node.loc.start.line,roleFor(ctx,file,scope),t.lineAt)
+    const translate=ctx.technical||protectedField?null:collect(text,values,scope,node.loc.start.line,roleFor(ctx,file,scope,text),t.lineAt)
     const local=rows.length>before
     const nested=values.map(value=>{
       const inside=[]

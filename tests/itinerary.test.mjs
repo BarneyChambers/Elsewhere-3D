@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {applyRoute,atlasRoute,currentJourney,plannedTicket,journeyChange,resumeJourney,boardingGuide} from '../src/itinerary.js'
+import {atDestination,confirmLift,followLift,plannedLift} from '../src/itinerary.js'
 import {FieldMap} from '../src/map.js'
 import {Game} from '../src/game.js'
 
@@ -19,6 +20,77 @@ const plan={p,legs,metres:2200,seconds:1160,wait:600,changes:1,access:'walk',mod
 const ticket=ride=>({id:ride.to.id,line:ride.line,sign:ride.sign,platform:ride.from.platform})
 const fixture=ride=>({id:ride.from.fixture})
 const game=()=>({p:p[0],marker:p.at(-1),vehicles:{}})
+
+function liftGuide(){
+  const lobby=[4,1],from={level:0,p:lobby,y:14,label:'Plaza'},to={level:1,p:lobby,y:379,label:'Deck'}
+  const before={...section('approach',[lobby],0),level:0}
+  const after={...section('exit',[lobby],0),level:1}
+  const lift={role:'lift',fixture:'tower/lift',id:'tower/lift/floor/0/1',code:'A',p:[lobby,lobby],
+    from,to,seconds:194.5,metres:365}
+  const trip={mode:'indoor',legs:[before,lift,after],startLevel:0,endLevel:1,p:[lobby],snap:[0,0],access:'walk'}
+  const g={p:lobby,y:14,time:1,space:{publicFloor:(p,y)=>y===379?{kind:'observation'}:undefined}}
+  const fixture={id:lift.fixture,level:0}
+  atlasRoute(g,{journey:trip.p,plan:trip,mode:'walk'})
+  return {g,fixture,lift}
+}
+
+test('a lift occupying one point in plan never completes on the ground',()=>{
+  const {g,fixture}=liftGuide()
+  assert.equal(atDestination(g),false)
+  assert.equal(currentJourney(g).cursor,0)
+  assert.equal(followLift(g,fixture,1),false)
+  assert.equal(plannedLift(g,{...fixture,id:'next tower'},1),false)
+  assert.equal(plannedLift(g,{...fixture,level:-1},1),false)
+  assert.equal(plannedLift(g,fixture,0),false)
+  Game.prototype.updateGuidance.call(g)
+  assert.match(g.directions.text,/Lift A · Deck/)
+  assert.match(new FieldMap({game:g}).routeStatus(),/365 m up/)
+  g.y=379
+  assert.equal(atDestination(g),false)
+  assert.ok(followLift(g,fixture,1))
+  assert.ok(atDestination(g))
+  g.y=14
+  assert.equal(atDestination(g),false)
+  assert.match(boardingGuide(g,null).text,/another floor/)
+})
+
+test('field directions name the next landing and signed descent without counting the same lift twice',()=>{
+  const {g,lift}=liftGuide()
+  const [first,,last]=currentJourney(g).legs
+  const down={...lift,from:lift.to,to:lift.from}
+  g.y=down.from.y
+  applyRoute(g,{...currentJourney(g),legs:[{...first,level:1},down,{...last,level:0}],startLevel:1,endLevel:0})
+  const map=new FieldMap({game:g}),status=map.routeStatus()
+  assert.match(status,/Lift A .*Plaza.*365 m down/)
+  assert.equal(status.split('Lift A').length,2)
+  assert.match(map.itinerary().details,/From .*Deck/)
+})
+
+test('a dedicated client waits for an accepted landing before switching passages',()=>{
+  const {g,fixture}=liftGuide()
+  g.serverReplica=true
+  g.y=379
+  assert.equal(followLift(g,fixture,1),false)
+  assert.match(boardingGuide(g,null).text,/Waiting/)
+  const frame={p:g.p,y:379,time:1.1}
+  assert.equal(confirmLift(g,{...frame,y:14}),false)
+  assert.equal(confirmLift(g,{...frame,p:[400,400]}),false)
+  assert.equal(currentJourney(g).cursor,0)
+  assert.ok(!atDestination(g))
+  assert.ok(confirmLift(g,frame))
+  assert.equal(currentJourney(g).cursor,2)
+  assert.ok(atDestination(g))
+  assert.equal(confirmLift(g,frame),false)
+  for(const invalid of [{time:10},{dead:true}]){
+    const next=liftGuide().g
+    next.serverReplica=true
+    next.y=379
+    followLift(next,fixture,1)
+    assert.equal(confirmLift(next,{...frame,...invalid}),false)
+    assert.equal(confirmLift(next,frame),false)
+    assert.equal(currentJourney(next).cursor,0)
+  }
+})
 
 test('the navigator follows only the current walk and continues after each scheduled ride',()=>{
   const g=game()

@@ -9,6 +9,7 @@ import {SharedState,applyState,restoreState,validateGroup} from '../src/shared-s
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
 import {flat,advance,input} from './fixture.mjs'
+import {choiceKey} from '../src/interaction-choice.js'
 import {useDoor} from '../src/interaction.js'
 import {workshopTrailer} from '../src/tow.js'
 import {add,dist2,normal} from '../src/geo.js'
@@ -43,6 +44,31 @@ function pair(cars=false){
   const a=player(state,'host',null,cars),b=player(state,'guest',null,cars)
   return {state,a,b}
 }
+
+test('a full pack rejects recovery before another seat successfully claims the same barricade',()=>{
+  const {state,a,b}=pair()
+  assert(a.give('wall'))
+  for(let i=0;i<100;i++)if(!b.give('wall'))break
+  const full=b.bag.wall,prior=b.gesture
+  assert(full>0&&!b.give('wall'))
+  assert(action(a,{cmd:'use',k:'wall',camYaw:0,pitch:.15}))
+  state.sync()
+  const wall=a.structures[0]
+  assert.equal(b.structures[0],wall)
+  const choice='pick/'+choiceKey({action:'build',item:wall,label:'Recover barricade'})
+  const cmd={cmd:'key',k:'KeyE',choice,camYaw:0,pitch:.15}
+  assert.equal(action(b,cmd),false)
+  state.sync()
+  assert.equal(b.gesture,prior)
+  assert.equal(b.bag.wall,full)
+  assert.equal(a.structures[0],wall)
+  assert.equal(action(a,cmd),true)
+  state.sync()
+  assert.equal(a.bag.wall,1)
+  assert.equal(b.structures.length,0)
+  assert.equal(action(b,cmd),false)
+  assert.equal(b.bag.wall,full)
+})
 
 test('a boot lookup checks seat occupancy only for reachable vehicles',()=>{
   const {state,a,b}=pair(true)

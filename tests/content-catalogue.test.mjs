@@ -97,6 +97,13 @@ test('rejects ambiguous speech, missing dialogue costs, broken save stages and i
     [/unlock.stage/,d=>d.missions.lostPack.unlock.stage='arrive'],
     [/modes/,d=>d.missions.lostPack.modes.push('cartographer')],
     [/capacity/,d=>d.missions.lostPack.capacity=.001],
+    [/lastRound.unlock/,d=>d.missions.lastRound.unlock='relay'],
+    [/lastRound.cargo/,d=>d.missions.lastRound.cargo.water=2],
+    [/lastRound.reserve/,d=>d.missions.lastRound.reserve.radio='bad-cell'],
+    [/lastRound.voices/,d=>d.missions.lastRound.voices.hiker.travel='I saw {house}'],
+    [/lastRound.notes/,d=>d.missions.lastRound.notes.home.pop()],
+    [/lastRound.notes/,d=>d.missions.lastRound.notes.trail[0]='Missing the place'],
+    [/lastRound.pulse/,d=>d.missions.lastRound.pulse=0],
     [/journeys/,d=>d.encounters.journeys['Open roads'].population=-2],
     [/secondWaveAt/,d=>d.encounters.waves.defendRelay.secondWaveAt=60],
     [/population/,d=>d.encounters.waves.defendRelay.population='needs'],
@@ -151,4 +158,16 @@ test('dialogue fields remain translatable in any order while command IDs stay fi
   const preview=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
   assert.match(preview,/\{capacity\} \/ \{weight\}/)
   assert.match(preview,/cost:'water'/)
+})
+
+test('night shift voices and notes translate without touching command and item IDs',()=>{
+  const file='src/round-stories.js'
+  const plan=sourcePlan(file,readFileSync(new URL('../'+file,import.meta.url),'utf8'))
+  const {voices,notes}=contentCatalogue().missions.lastRound
+  const rows=plan.rows.filter(r=>r.role==='dialogue')
+  for(const line of [...Object.values(voices).flatMap(v=>Object.values(v)),...Object.values(notes).flat()])
+    assert(rows.some(r=>r.source===line),line)
+  const preview=plan.render(Object.fromEntries(rows.map(r=>[r.id,pseudoMessage(r.source)])))
+  assert.match(preview,/radio:'cell',relief:'bandage'/)
+  assert.match(preview,/unlock:'lostPack'/)
 })

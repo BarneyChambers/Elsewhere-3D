@@ -78,6 +78,11 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 .responses button{text-align:left}
 .crew{margin-top:23px}
 .crew p{margin-block:11px}
+.lastRound{margin-top:21px;padding-top:15px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.lastRound ol{list-style:none;padding:0;display:grid;gap:11px}
+.lastRound li{padding:2px 14px 14px;background:#07161055;border-inline-start:2px solid var(--warm)}
+.lastRound .button,.talk .responses .button{max-width:100%;white-space:normal;overflow-wrap:anywhere;height:auto}
+.talk .responses button span,.lastRound button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .aid{display:flex;gap:13px;align-items:center;font:var(--mono);text-transform:uppercase;letter-spacing:.14em;color:#c3cebf;margin:12px 0 25px}
 .aid .track{flex:1}
 .aid .track i{background:#b6dbbb}

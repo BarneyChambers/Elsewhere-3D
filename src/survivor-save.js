@@ -21,6 +21,7 @@ import {validSetup} from './tuning.js'
 import {airframes,liveries} from './airframes.js'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
+import {lastRound} from './round-stories.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
@@ -47,6 +48,33 @@ function entries(v,field){
 function list(v,field){
   check(Array.isArray(v),field)
   return v
+}
+
+function validRound(a){
+  const m=a.memory,r=a.round
+  if(m!==undefined){
+    if(!a.joined||!record(m)||!Object.keys(m).every(k=>['rescues','town','event'].includes(k)))return false
+    if(m.rescues!==undefined&&!integer(m.rescues,1)||m.town!==undefined&&!text(m.town))return false
+    if(m.event!==undefined&&!(m.event==='rescued'&&m.rescues||m.event==='travel'&&m.town))return false
+  }
+  if(r===undefined)return true
+  if(!a.joined||!a.settled||!record(r)||!Object.hasOwn(lastRound.voices,a.outfit))return false
+  if(!Object.keys(r).every(k=>['sites','read','call','ending','day'].includes(k)))return false
+  if(!Array.isArray(r.sites)||r.sites.length!==2||!Array.isArray(r.read)||r.read.length>2||
+    !r.read.every(i=>integer(i,0,1))||new Set(r.read).size!==r.read.length)return false
+  for(const s of r.sites)if(!record(s)||!Object.keys(s).every(k=>['p','y','name','kind'].includes(k))||
+    !point(s.p)||!finite(s,'y')||!text(s.name)||
+    !id(s.kind)||!Object.hasOwn(lastRound.notes,s.kind))return false
+  const [p,q]=r.sites.map(s=>s.p)
+  if(Math.hypot(p[0]-q[0],p[1]-q[1])<14)return false
+  if(r.ending!==undefined){
+    return id(r.ending)&&Object.hasOwn(lastRound.reserve,r.ending)&&integer(r.day,1)&&r.read.length===2&&r.call===undefined
+  }
+  if(r.day!==undefined)return false
+  if(r.call===undefined)return true
+  const c=r.call
+  return r.read.length===2&&record(c)&&Object.keys(c).every(k=>['p','y','elapsed'].includes(k))&&
+    point(c.p)&&finite(c,'y','elapsed')&&c.elapsed>=0&&c.elapsed<lastRound.seconds
 }
 
 // IndexedDB can contain values that would never pass through a JSON file.
@@ -210,6 +238,7 @@ function checkActors(s,checked){
       point(a.p)&&point(a.velocity)&&finite(a,'y','yaw')&&within(a.health)&&point(a.post?.p)&&point(a.home?.p),'companion')
     if(a.ride!=null)check(id(a.ride)&&Object.hasOwn(s.vehicles,a.ride),'companion vehicle')
     if(a.foe!=null)check(point(a.foe),'companion target')
+    check(validRound(a),'companion history')
     if(a.bag!==undefined)inventory(a.bag,'companion inventory')
     for(const step of list(a.trail,'companion trail'))check(point(step?.p)&&Number.isFinite(step.y),'companion trail')
   }
