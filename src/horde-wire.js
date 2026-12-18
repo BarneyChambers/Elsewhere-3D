@@ -1,5 +1,6 @@
 import {dist2,turn,clamp} from './geo.js'
 import {infected} from './horde.js'
+import {observeCondition} from './population.js'
 import {outfits} from './professions.js'
 import {isWearable} from './infected-gear.js'
 import {validAttire} from './wardrobe/encounters.js'
@@ -18,7 +19,8 @@ function put(view,i,h,a,f){
   view.setInt16(i+4,Math.round((a.p[1]-f.p[1])*100))
   view.setInt16(i+6,a.floorY==null?-32768:Math.round(clamp((a.floorY-f.y)*100,-32767,32767)))
   view.setInt16(i+8,Math.round(turn(0,a.yaw)*10000))
-  view.setUint16(i+10,Math.round(clamp(a.hp*100,0,65535)))
+  // Zero alone means the actor died, even for a fraction of a hit point.
+  view.setUint16(i+10,Math.round(clamp(a.hp*100,a.hp>0?1:0,65535)))
   view.setFloat32(i+12,a.phase)
   view.setUint8(i+16,quant(a.speed*32))
   view.setUint8(i+17,quant(a.attack*100))
@@ -87,7 +89,8 @@ export function readHorde(f,context){
   const identities=enter.length?new Set():null
   if(identities&&known)for(const [n,a] of known)if(!leaving.has(n))identities.add(a.id)
   for(const row of enter){
-    check(Array.isArray(row)&&handle(row[0])&&typeof row[1]==='string'&&row[1].length>0)
+    check(Array.isArray(row)&&handle(row[0])&&typeof row[1]==='string'&&row[1].trim().length>0&&
+      !Object.hasOwn(Object.prototype,row[1])&&row[1]!=='prototype')
     check((row[2]==null||typeof row[2]==='string'&&Object.hasOwn(outfits,row[2]))&&
       (row[3]==null||isWearable(row[3]))&&(row[4]==null||validAttire(row[4])))
     const n=row[0]
@@ -135,9 +138,10 @@ export function decodeHorde(g,f,context,v=readHorde(f,context)){
     else{a.p=p;a.yaw=yaw;a.blendPose=null}
     a.netAt=now
     a.floorY=y===-32768?undefined:f.y+y/100
-    a.hp=hp;a.phase=v.getFloat32(i+12);a.speed=v.getUint8(i+16)/32
+    observeCondition(g,a,hp,v.getUint8(i+20))
+    a.phase=v.getFloat32(i+12);a.speed=v.getUint8(i+16)/32
     a.attack=v.getUint8(i+17)/100;a.fall=v.getUint8(i+18)/255
-    a.stagger=v.getUint8(i+19)/100;a.missing=v.getUint8(i+20);a.alert=v.getUint8(i+21)
+    a.stagger=v.getUint8(i+19)/100;a.alert=v.getUint8(i+21)
     a.targetSeat=role(v.getUint8(i+22))
     a.deadTime=hp<=0?f.time-v.getUint8(i+23)/40:undefined
   }

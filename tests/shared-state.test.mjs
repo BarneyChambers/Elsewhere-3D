@@ -817,3 +817,38 @@ test('a recovered car supersedes the same traveller in stale personal street sav
   const guest=player(new SharedState(config,shared),'guest')
   assert.ok(guest.traffic.sim.serial>=14)
 })
+
+test('the shared injury supersedes an absent seat before a kill retires it for every seat',()=>{
+  const game={...config,mode:'survival'}
+  const state=new SharedState(game)
+  const a=player(state,'host',null,false,game),b=player(state,'guest',null,false,game)
+  const id='district/witness'
+  const z=infected(id,[22,0],a.seedInt)
+  a.enemies=[z]
+  b.enemies=[z]
+  const away=state.checkpoint('guest')
+  const full=z.hp
+  a.horde.hurt(z,30)
+  assert(z.hp<full)
+  const injured=state.checkpoint('host')
+  assert(!injured.personal.injuredInfected)
+  assert.deepEqual(injured.shared.injuredInfected[id],{hp:z.hp})
+  validateGroup(game,{guest:away.personal,host:injured.personal},injured.shared)
+  assert.throws(()=>restoreState({...game,seed:'Second'},away.personal,injured.shared))
+  assert.throws(()=>restoreState({...game,nonce:20},away.personal,injured.shared))
+  assert.throws(()=>restoreState(game,{...away.personal,injuredInfected:{}},injured.shared))
+  const back=restoreState(game,away.personal,injured.shared)
+  assert.equal(back.enemies[0].hp,z.hp)
+  assert.equal(away.personal.enemies[0].hp,full,'Restoring an older row must not rewrite the input')
+  const guestFirst=new SharedState(game,injured.shared)
+  const guest=player(guestFirst,'guest',null,false,game)
+  const tile=guest.space.get([0,0])
+  tile.spawns=[{id,p:[22,0]}]
+  guest.horde.seedArea(tile)
+  assert.equal(guest.enemies[0].hp,z.hp)
+  a.horde.hurt(z,500)
+  const dead=state.checkpoint('host')
+  assert(!dead.shared.injuredInfected)
+  assert.equal(restoreState(game,away.personal,dead.shared).enemies.length,0)
+  assert.equal(restoreState(game,injured.personal,dead.shared).enemies.length,0)
+})

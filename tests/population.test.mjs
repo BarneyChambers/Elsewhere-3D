@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat} from './fixture.mjs'
+import {world,flat,advance} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {crowdRange,crowdPresence,lensCoverage,lastVisible,spawnExposed} from '../src/population.js'
-import {dist} from '../src/geo.js'
+import {dist,tileAt} from '../src/geo.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {Game} from '../src/game.js'
+import {makeFrame,applyFrame} from '../src/server-frame.js'
 
 function drive(){
   const g=world()
@@ -94,4 +97,219 @@ test('a pursuer running through the shoulder camera fades as one body',()=>{
     last=value
   }
   assert.equal(last,1)
+})
+
+const witness='district/witness'
+const lootCount=g=>g.drops.filter(d=>d.id==='drop/'+witness).length
+function district(){
+  const tile=flat()
+  tile.spawns=[{id:witness,p:[23,0]}]
+  return tile
+}
+
+test('a wounded survivor of an encounter keeps the injury through escape, travel, sleep and reload',()=>{
+  const settings={mode:'survival',nonce:9}
+  const g=world(settings,district())
+  g.readyAtSpawn()
+  assert.equal(g.enemies.length,1)
+  const [z]=g.enemies
+  const original=z.hp,outfit=z.outfit,attire=z.attire
+  z.missing=2
+  g.horde.hurt(z,31)
+  const hp=z.hp
+  assert(hp>0&&hp<original)
+  g.integrate(flat(-1,0))
+  g.integrate(flat(-2,0))
+  g.p=[-200,0]
+  g.horde.prune()
+  g.unload(tileAt([0,0]))
+  assert(!g.space.get([0,0]))
+  assert.equal(g.enemies.length,0)
+  g.aim={p:[0,0],axis:[1,0,0],y:1.4,fov:66,aspect:16/9}
+  g.p=[0,0]
+  g.integrate(district())
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0,'An old injury cannot force a watched spawn')
+  g.aim.axis=[-1,0,0]
+  g.time+=2
+  g.horde.seedArea()
+  function checkWitness(game){
+    assert.equal(game.enemies.length,1)
+    const [other]=game.enemies
+    assert.equal(other.id,witness)
+    assert.equal(other.hp,hp)
+    assert.equal(other.missing,2)
+    assert.equal(other.outfit,outfit)
+    assert.deepEqual(other.attire,attire)
+    assert.equal(game.stats.kills,0)
+    assert.equal(lootCount(game),0)
+  }
+  checkWitness(g)
+  g.relocate({p:[384,0],town:'Away',centre:[384,0]})
+  g.integrate(flat(3,0))
+  g.readyAtSpawn()
+  assert.equal(g.sleep(90),90)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert.equal(saved.enemies.length,0)
+  const back=world({...settings,saved},flat(3,0))
+  back.readyAtSpawn(true)
+  back.relocate({p:[0,0],town:'Field',centre:[0,0]})
+  back.integrate(district())
+  back.readyAtSpawn()
+  checkWitness(back)
+  const [again]=back.enemies
+  back.horde.hurt(again,hp+1)
+  back.horde.prune(true)
+  assert.equal(lootCount(back),1)
+  assert.equal(back.stats.kills,1)
+  const finished=validateSurvivor(JSON.parse(JSON.stringify(back.snapshot())))
+  assert(!finished.injuredInfected)
+  const last=world({...settings,saved:finished},district())
+  last.readyAtSpawn(true)
+  last.horde.seedArea()
+  assert.equal(last.enemies.length,0,'A killed identity cannot earn a second reward')
+  assert.equal(lootCount(last),1)
+  assert.equal(last.stats.kills,1)
+})
+
+test('only living injuries enter the survival checkpoint without a second copy of actor motion',()=>{
+  const g=world({mode:'survival',nonce:9},district())
+  g.readyAtSpawn()
+  const legacy=JSON.parse(JSON.stringify(g.snapshot()))
+  assert(!legacy.injuredInfected)
+  validateSurvivor(legacy)
+  g.horde.hurt(g.enemies[0],11)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const [z]=saved.enemies
+  assert.deepEqual(saved.injuredInfected,{[witness]:{hp:z.hp}})
+  for(const damage of [{hp:0},{hp:-1},{hp:Infinity},{hp:10,missing:16},{hp:21,attack:1}]){
+    const bad={...saved,injuredInfected:{[witness]:damage}}
+    assert.throws(()=>validateSurvivor(bad))
+  }
+  const dead={...saved,killed:{[witness]:saved.clock}}
+  assert.throws(()=>validateSurvivor(dead))
+})
+
+test('injury history belongs to one seed and does not leak to a new game or another nonce',()=>{
+  const make=(seed,nonce)=>{
+    const g=new Game({seed,town:'Field',p:[0,0],centre:[0,0],yaw:0},{mode:'survival',nonce})
+    g.integrate(district())
+    g.readyAtSpawn()
+    return g
+  }
+  const a=make('First',1),z=a.enemies[0]
+  a.horde.hurt(z,34)
+  const hurt=z.hp
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(a.snapshot())))
+  assert.equal(saved.injuredInfected[witness].hp,hurt)
+  assert.throws(()=>validateSurvivor(saved,'Second'),/world seed/)
+  for(const [seed,nonce] of [['Second',1],['First',2],['First',1]]){
+    const next=make(seed,nonce),actor=next.enemies[0]
+    assert.equal(actor.id,witness)
+    assert.equal(actor.hp,infected(witness,actor.p,next.seedInt).hp)
+    assert(!next.snapshot().injuredInfected)
+  }
+})
+
+test('older active injuries are indexed on load and survive a later district unload',()=>{
+  const options={mode:'survival',nonce:5}
+  const g=world(options,district())
+  g.readyAtSpawn()
+  const z=g.enemies[0]
+  g.horde.hurt(z,23)
+  const old=JSON.parse(JSON.stringify(g.snapshot()))
+  delete old.injuredInfected
+  validateSurvivor(old)
+  const loaded=world({...options,saved:old},district())
+  loaded.readyAtSpawn(true)
+  loaded.relocate({p:[384,0],town:'Away',centre:[384,0]})
+  const away=validateSurvivor(JSON.parse(JSON.stringify(loaded.snapshot())))
+  assert.equal(away.injuredInfected[witness].hp,z.hp)
+})
+
+test('a fresh Horde wave never reuses a killed actor or a Survival injury',()=>{
+  const g=world({mode:'horde',nonce:9})
+  g.readyAtSpawn()
+  const first=new Set(g.enemies.map(z=>z.id))
+  assert(first.size)
+  g.horde.hurt(g.enemies[0],17)
+  assert(!g.snapshot().injuredInfected)
+  for(const z of g.enemies)g.horde.hurt(z,110)
+  advance(g,.08)
+  assert(g.round.cleared)
+  g.nextRound()
+  assert.equal(g.round.number,2)
+  assert(g.enemies.length)
+  assert(!g.enemies.some(z=>first.has(z.id)||Object.hasOwn(g.killed,z.id)))
+  assert(g.enemies.every(z=>z.hp===infected(z.id,z.p,g.seedInt).hp))
+  const fresh=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert(!fresh.injuredInfected)
+  assert.throws(()=>validateSurvivor({...fresh,injuredInfected:{[witness]:{hp:1}}}),/infected/)
+})
+
+test('a dedicated solo copy keeps the last observed wound and never pays a second reward',()=>{
+  const settings={mode:'survival',nonce:9}
+  const host=world(settings,district()),copy=world(settings,district())
+  host.seatId='host'
+  host.readyAtSpawn()
+  copy.serverReplica=true
+  copy.readyAtSpawn()
+  const tx={},rx={}
+  const send=()=>assert(applyFrame(copy,JSON.parse(JSON.stringify(makeFrame(host,tx))),rx))
+  const [z]=host.enemies
+  send()
+  assert(!copy.snapshot().injuredInfected)
+  host.horde.hurt(z,19.333)
+  send()
+  const seen=validateSurvivor(JSON.parse(JSON.stringify(copy.snapshot())))
+  const hp=seen.enemies[0].hp
+  assert(Math.abs(hp-z.hp)<.0051)
+  assert.equal(seen.injuredInfected[witness].hp,hp)
+  host.horde.hurt(z,z.hp-.002)
+  send()
+  assert(copy.enemies[0].hp>0,'quantisation must not turn a living actor into a kill')
+  host.horde.hurt(z,2)
+  send()
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(copy.snapshot())))
+  assert(!saved.injuredInfected)
+  assert(Object.hasOwn(saved.killed,witness))
+  assert(saved.enemies[0].dropped)
+  const solo=world({...settings,saved},district())
+  solo.readyAtSpawn(true)
+  solo.horde.prune(true)
+  assert.equal(lootCount(solo),1)
+  assert.equal(solo.enemies.length,0)
+})
+
+test('a late observer can export public belongings without revealing a distant stash',()=>{
+  const settings={mode:'survival',nonce:9}
+  const host=world(settings,district()),copy=world(settings,district())
+  host.seatId='host'
+  host.readyAtSpawn()
+  copy.serverReplica=true
+  copy.readyAtSpawn()
+  const [z]=host.enemies
+  host.horde.hurt(z,300)
+  host.horde.prune(true)
+  const stash={id:'camp/23',p:[21,4],y:0,u:[1,0],w:.77,d:.55,h:.45,type:'stash',storage:true}
+  host.structures.push(stash)
+  host.cache[stash.id]={water:6}
+  const f=JSON.parse(JSON.stringify(makeFrame(host)))
+  assert(!f.stock.some(r=>r[0]===stash.id))
+  assert(applyFrame(copy,f))
+  const seen=validateSurvivor(JSON.parse(JSON.stringify(copy.snapshot())))
+  const key='drop/'+witness
+  assert.deepEqual(seen.cache[key],host.cache[key])
+  assert(Object.hasOwn(seen.killed,witness))
+  assert.deepEqual(seen.cache[stash.id],{})
+  assert(!Object.hasOwn(copy.cache,stash.id))
+  // An older sender can include the marker without sending distant stock.
+  const earlier=world(settings,district())
+  earlier.serverReplica=true
+  earlier.readyAtSpawn()
+  delete f.stock
+  assert(applyFrame(earlier,f))
+  const old=validateSurvivor(JSON.parse(JSON.stringify(earlier.snapshot())))
+  assert.deepEqual(old.cache[key],{})
+  assert(!Object.hasOwn(earlier.cache,key))
 })

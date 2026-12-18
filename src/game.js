@@ -101,6 +101,7 @@ export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false,rules=standardRules}={}){
     super()
     this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.metroClears=saved?.metroClears??[];this.horde=new Horde(this)
+    this.injuredInfected={...saved?.injuredInfected}
     this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
@@ -163,6 +164,7 @@ export class Game extends Survival{
         z.speed=Math.min(z.speed||0,z.pursuit)
         if(z.missing!==undefined)z.missing=Number.isInteger(z.missing)?z.missing&(z.hp>0?15:31):0
       }
+      this.horde.importInjuries()
       this.indexBarricades()
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
@@ -380,10 +382,20 @@ export class Game extends Survival{
   snapshot(encodeInfected=infectedSnapshot){
     if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(encodeInfected),outfit:this.outfit}
+    if(Object.keys(this.injuredInfected).length)state.injuredInfected={...this.injuredInfected}
     if(this.metroClears.length)state.metroClears=this.metroClears.slice()
     if(this.dna)state.dna=this.dna
     if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    if(this.serverReplica){
+      // A distant stash, or a drop outside the sender's stock budget,
+      // can have a visible shell without known contents. Never generate
+      // fresh loot for that shell or change the online cache on export.
+      state.cache={...this.cache}
+      for(const d of this.drops)if(d.outfit)state.cache[d.id]??={}
+      for(const s of this.structures)if(s.type==='stash')state.cache[s.id]??={}
+      state.enemies=state.enemies.filter(z=>z.hp<=0||!Object.hasOwn(this.killed,z.id))
+    }
     // A legacy route is a single walk or drive. Keep the destination but
     // never restore a platform approach as directions for the whole trip.
     const trip=currentJourney(this)

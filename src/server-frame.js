@@ -54,9 +54,10 @@ function animals(g,rows){
   })
 }
 
-// Only opened or reachable stock is relevant. Null clears an emptied or
-// predicted drop, so stale panels cannot offer it on a later visit.
-function stock(g,source){
+// Private containers stay in reach. Include the public belongings of a
+// visible infected so that a solo copy has the exact remaining reward.
+// Null clears an emptied or predicted drop.
+function stock(g,source,drops=[]){
   const ids=new Set()
   if(source)ids.add(source.id)
   const boot=g.bootSource()
@@ -65,6 +66,7 @@ function stock(g,source){
   for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
   }
+  for(const d of drops)if(d.outfit)ids.add(d.id)
   return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
     g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
 }
@@ -237,8 +239,9 @@ function buildFrame(g,context,batch,channels){
     if(d.pocket&&timer&&timer.until>g.time)row.push(timer.from,timer.until,timer.length)
     return row
   }))
-  channel('drops',nearest(g.p,g.drops.filter(near(g.p,115)),56),21000)
-  channel('stock',stock(g,source),22000)
+  const drops=nearest(g.p,g.drops.filter(near(g.p,115)),56)
+  channel('drops',drops,21000)
+  if(channel('stock',stock(g,source,drops),22000)===false)channel('stock',stock(g,source),22000)
   encodeHorde(g,frame,context)
   channel('weather',[g.weatherFlow,g.climateControl??null])
   if(full||seq%2===0){
@@ -402,6 +405,13 @@ export function applyFrame(g,f,context={}){
   }
   if(f.drops){
     const ids=new Set(f.drops.map(d=>d.id))
+    // A late joiner can see belongings after the actor has left the
+    // network view. The same identity cannot spawn again in a solo copy.
+    if(g.mode==='survival')for(const d of f.drops)if(d.outfit&&d.id.startsWith('drop/')){
+      const id=d.id.slice(5)
+      g.killed[id]??=g.clock
+      delete g.injuredInfected[id]
+    }
     for(const d of g.drops)if(!ids.has(d.id)&&dist2(g.p,d.p)<=115**2){
       delete g.cache[d.id];delete g.storedExpiry[d.id];refresh=true
     }

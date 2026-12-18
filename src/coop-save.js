@@ -112,6 +112,7 @@ function merge(g,shared,dirty,live){
     if(s.finishedShelves[k])g.finishedShelves[k]=s.finishedShelves[k]
   }
   Object.assign(g.killed,s.killed)
+  if(g.injuredInfected)for(const key in s.killed)delete g.injuredInfected[key]
   // Do not resurrect an actor from the other player's older personal save.
   g.enemies=g.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))
   g.clock=s.clock

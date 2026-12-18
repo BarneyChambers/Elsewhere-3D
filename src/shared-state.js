@@ -5,6 +5,7 @@ import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
 import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
+import {withInjury} from './population.js'
 import {resetCar,parkLoose} from './car-impact.js'
 import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
 import {BoatParty,shorePoint,shoreCompanion} from './boats/crew.js'
@@ -24,7 +25,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // One worker owns all actors. The original game mutates objects in place
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
-const refs=['cache','storedExpiry','killed','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+const refs=['cache','storedExpiry','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats']
@@ -134,6 +135,7 @@ function normalize(s){
   s.driving=null
   if(s.partner)s.partner.ride=s.partner.approach=s.partner.board=null
   s.enemies=s.enemies.filter(z=>z.hp<=0||!Object.hasOwn(s.killed,z.id))
+  if(s.injuredInfected)s.enemies=s.enemies.map(z=>withInjury(s,z))
   if(s.stats.broadcast!==undefined)s.stats.broadcast=Math.min(s.stats.broadcast,Math.floor(s.clock/360))
   return s
 }
@@ -201,6 +203,13 @@ function migrate(world,old){
       world[field][key]=value
     }
   }
+  if(old.injuredInfected){
+    world.injuredInfected??={}
+    for(const [id,wound] of Object.entries(old.injuredInfected))
+      world.injuredInfected[id]??=wound
+  }
+  if(world.injuredInfected)for(const id in world.injuredInfected)
+    if(Object.hasOwn(world.killed,id))delete world.injuredInfected[id]
   for(const key of old.open)world.open.add(key)
   for(const key of old.closed||[])world.open.delete(key)
   for(const plane of old.planes||[])if(!world.planes.has(plane.id))world.planes.set(plane.id,plane)
@@ -254,7 +263,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!Object.hasOwn(personal,'helm')&&!Object.hasOwn(personal,'boats')&&!Object.hasOwn(personal,'helmSeat'))
+  check(!Object.hasOwn(personal,'helm')&&!Object.hasOwn(personal,'boats')&&!Object.hasOwn(personal,'helmSeat')&&!Object.hasOwn(personal,'injuredInfected'))
   check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -382,6 +391,10 @@ export class SharedState{
     }
     if(b.shelter)g.shelter=b.shelter
     for(const key of refs)if(key!=='structures'&&key!=='drops')g[key]=b[key]
+    if(g.enemies.length){
+      g.enemies=g.enemies.map(z=>withInjury(g,z))
+      g.horde.importInjuries()
+    }
     reserveStreets(g)
     Object.assign(g.space,{open:b.open,blocked:b.blocked,patches:b.patches})
     g.doorTimers=b.doorTimers;g.breaks=b.breaks;g.planes=b.planes;g.glassChanges=b.glassChanges

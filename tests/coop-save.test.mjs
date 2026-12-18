@@ -94,7 +94,9 @@ test('death resets only the character and older saves cannot resurrect a killed 
   const a=start(),b=start()
   const z=infected('road/1',[4,1],b.seedInt)
   b.enemies=[z]
+  b.horde.hurt(z,12)
   const {personal}=checkpoint(b,false)
+  assert.equal(personal.injuredInfected[z.id].hp,z.hp)
   a.dead=true;a.health=0
   a.killed[z.id]=a.clock
   a.cache.market={}
@@ -104,8 +106,10 @@ test('death resets only the character and older saves cannot resurrect a killed 
   const saved=restoreCheckpoint(b,personal,state.shared)
   assert.deepEqual(saved.enemies,[])
   assert.equal(saved.killed[z.id],a.clock)
+  assert(!Object.hasOwn(saved.injuredInfected,z.id))
   applyShared(b,state.shared)
   assert.equal(b.enemies.length,0)
+  assert(!Object.hasOwn(b.injuredInfected,z.id))
   assert.deepEqual(b.cache.market,{})
   assert.deepEqual(checkpoint(a,false),{personal:null})
 })

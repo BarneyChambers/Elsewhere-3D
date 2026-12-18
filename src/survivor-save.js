@@ -196,11 +196,24 @@ function checkTransport(s){
   }
 }
 
-function checkActors(s,checked){
+function checkActors(s,checked,wounds){
   if(s.livestock?.families!==undefined)check(validFamilies(s.livestock.families),'herd families')
   if(s.livestock?.pastures!==undefined){
     for(const [key,day] of entries(s.livestock.pastures,'pastures'))
       check(/^-?\d{1,11}:-?\d{1,11}$/.test(key)&&integer(day,1),'pasture care')
+  }
+  if(s.injuredInfected!==undefined){
+    const saved=s.injuredInfected
+    check(s.mode==='survival'&&record(saved)&&record(s.killed),'infected wounds')
+    if(wounds?.get(saved)!==s.killed){
+      for(const [key,wound] of Object.entries(saved)){
+        check(id(key)&&!Object.hasOwn(s.killed,key)&&record(wound)&&
+          Number.isFinite(wound.hp)&&wound.hp>0&&wound.hp<=98&&
+          (wound.missing===undefined||integer(wound.missing,0,15))&&
+          Object.keys(wound).every(k=>k==='hp'||k==='missing'),'infected wound')
+      }
+      wounds?.set(saved,s.killed)
+    }
   }
   const ids=new Set(),enemies=list(s.enemies,'infected')
   if(s.metroClears!==undefined)for(const area of list(s.metroClears,'cleared platforms'))
@@ -218,6 +231,8 @@ function checkActors(s,checked){
     }
     check(!ids.has(z.id),'infected')
     ids.add(z.id)
+    const wound=s.injuredInfected&&Object.hasOwn(s.injuredInfected,z.id)&&s.injuredInfected[z.id]
+    if(wound)check(z.hp===wound.hp&&(z.missing||0)===(wound.missing||0),'infected wound')
     if(z.hp>0)living++
   }
   if(s.round!==undefined){
@@ -315,7 +330,7 @@ export function validateSurvivor(state,seed=state?.seed){
 // A dedicated checkpoint contains repeated references to the same actor
 // and world data. No validation result survives this synchronous pass.
 export function validateSurvivors(states,seed){
-  const cache=states.length>1?{depths:new WeakMap(),actors:new WeakSet()}:null
+  const cache=states.length>1?{depths:new WeakMap(),actors:new WeakSet(),wounds:new WeakMap()}:null
   for(const s of states)validate(s,seed,cache)
 }
 
@@ -363,7 +378,7 @@ function validate(state,seed,cache){
     ['cycled','motorcycled'].every(k=>stats[k]===undefined||Number.isFinite(stats[k])&&stats[k]>=0),'statistics')
   checkInventory(state)
   checkTransport(state)
-  checkActors(state,cache?.actors)
+  checkActors(state,cache?.actors,cache?.wounds)
   checkWorld(state)
   return state
 }

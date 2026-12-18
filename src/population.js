@@ -57,3 +57,47 @@ export function spawnExposed(g,p,floor){
   const edge=Math.cos(Math.atan(tangent)+.15)
   return dx*x+dy*y+dz*z>=Math.hypot(dx,dy,dz)*edge-3
 }
+
+// Survival identities are stable across sector eviction. Keep only
+// consequential wounds, never a position, active attack or last sighting.
+// A confirmed death then lives exclusively in the killed index.
+export function rememberInjury(g,z){
+  if(g.mode!=='survival')return
+  if(z.hp<=0||z.hp>98||Object.hasOwn(g.killed,z.id)){
+    delete g.injuredInfected[z.id]
+    return
+  }
+  const wound={hp:z.hp}
+  if(z.missing)wound.missing=z.missing&15
+  g.injuredInfected[z.id]=wound
+}
+
+// A returning seat can carry an older observation of an injured actor.
+// Copy only a stale row so repeated current rows in a checkpoint continue
+// to share storage. Never mutate a saved input during validation.
+export function withInjury(g,z){
+  if(z.hp<=0||!g.injuredInfected||!Object.hasOwn(g.injuredInfected,z.id))return z
+  const wound=g.injuredInfected[z.id]
+  if(z.hp===wound.hp&&(z.missing||0)===(wound.missing||0))return z
+  return {...z,hp:wound.hp,missing:wound.missing||0}
+}
+
+// Network actors can become a solo export or the next simulation leader.
+// Use the actual condition received, including its wire precision. The
+// authoritative world already owns the loot of a downed actor.
+export function observeCondition(g,z,hp,missing){
+  const changed=z.hp!==hp||(z.missing||0)!==missing
+  z.hp=hp;z.missing=missing
+  if(g.mode!=='survival'||!g.injuredInfected)return
+  if(hp<=0){
+    g.killed[z.id]??=g.clock
+    z.dropped=true
+    delete g.injuredInfected[z.id]
+  }else if(changed)rememberInjury(g,z)
+  else{
+    // A new baseline can replace an older local injury with a healthy
+    // actor. Unchanged rows of an already injured actor stay untouched.
+    const old=g.injuredInfected[z.id]
+    if(old&&(old.hp!==hp||(old.missing||0)!==missing))delete g.injuredInfected[z.id]
+  }
+}

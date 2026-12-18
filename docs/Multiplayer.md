@@ -16,6 +16,7 @@
 - Have the driver stop. Stand by the vehicle, check the driver's name in the ride prompt and press **Shift + E**. Press **E** to leave when stopped. A single-seater has no passenger place. A companion or another player can occupy the passenger seat. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
 - **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
 - Shelter maintenance and livestock care are shared. Garments, trade progress and trail packs are personal. The separate **Team** option in the solo journal starts a direct expedition.
+- In Survival, wounded infected keep their injuries when you leave a district, sleep and return. Another player may finish the encounter while you are away. Returning to the same world restores the shared outcome. A solo export uses the last injuries and deaths your client observed.
 
 ### Take friends out on the water
 

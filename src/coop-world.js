@@ -4,6 +4,7 @@ import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED} from './horde.js'
+import {observeCondition,withInjury} from './population.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
@@ -66,7 +67,7 @@ function validActor(row){
   const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing]=row
   return key(id)&&typeof outfit==='string'&&Object.hasOwn(outfits,outfit)&&integer(x,-5e9,5e9)&&integer(z,-5e9,5e9)&&
     (y===null||integer(y,-2e6,2e6))&&integer(yaw,-315,315)&&integer(hp,0,1000)&&integer(speed,0,5000)&&
-    integer(attack,0,100)&&integer(fall,0,100)&&integer(missing,0,31)
+    integer(attack,0,100)&&integer(fall,0,100)&&integer(missing,0,hp?15:31)
 }
 
 export class CoopWorld{
@@ -413,9 +414,10 @@ export class CoopWorld{
       if(dist2(p,g.p)>(visibility+20)**2||next.has(id)||hp>0&&Object.hasOwn(g.killed,id))continue
       const a=this.targets?.get(id)?.actor||infected(id,p,g.seedInt,false,outfit)
       a.attire=attire
-      if(!hp&&a.hp>0){a.deadTime=g.time;g.killed[id]=g.clock;a.dropped=true}
+      if(!hp&&a.hp>0)a.deadTime=g.time
       if(dist2(a.p,p)>4**2)a.p=p
-      a.hp=hp;a.floorY=y===null?undefined:y/100;a.speed=speed/100;a.attack=attack/100;a.fall=fall/100;a.missing=missing
+      observeCondition(g,a,hp,missing)
+      a.floorY=y===null?undefined:y/100;a.speed=speed/100;a.attack=attack/100;a.fall=fall/100
       next.set(id,{actor:a,p,yaw:yaw/100})
     }
     this.targets=next
@@ -450,7 +452,7 @@ export class CoopWorld{
     g.enemies=g.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))
     for(const z of this.dormant){
       if(g.enemies.length>=MAX_INFECTED)break
-      if(!this.targets.has(z.id)&&!Object.hasOwn(g.killed,z.id)&&dist2(g.p,z.p)>visibility**2&&dist2(g.p,z.p)<180**2)g.enemies.push(z)
+      if(!this.targets.has(z.id)&&!Object.hasOwn(g.killed,z.id)&&dist2(g.p,z.p)>visibility**2&&dist2(g.p,z.p)<180**2)g.enemies.push(withInjury(g,z))
     }
     this.targets=this.dormant=null
     this.following=false

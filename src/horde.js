@@ -9,7 +9,7 @@ import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
 import {processShots,sendShot} from './shot-network.js'
 import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
-import {populateAt,lastVisible,spawnExposed} from './population.js'
+import {populateAt,lastVisible,spawnExposed,rememberInjury,withInjury} from './population.js'
 import {metroVolume} from './underworld-space.js'
 import {UndergroundFlow,stationRouteBudget} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
@@ -403,6 +403,17 @@ export class Horde{
       if(!players.some(player=>!player.dead&&dist2(area.p,player.p)<=160**2))areas.splice(i,1)
     }
   }
+  // Older files keep active actor health directly, with no district
+  // index. Derive the original maximum from the same stable identity.
+  importInjuries(){
+    const g=this.g
+    if(g.mode!=='survival')return
+    for(const z of g.enemies){
+      if(z.hp<=0||z.hp>=98&&!z.missing||Object.hasOwn(g.injuredInfected,z.id))continue
+      const {swift}=rollInfectedBody(random(hash(z.id,g.seedInt)))
+      if(z.missing||z.hp<(swift?69:98))rememberInjury(g,z)
+    }
+  }
   seedArea(sector){
     const g=this.g
     if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
@@ -478,7 +489,7 @@ export class Horde{
         z.yaw=f.yaw
       }
       z.radius=f.wreck?2.6:group?5.2:3.6
-      g.enemies.push(z)
+      g.enemies.push(withInjury(g,z))
       remaining--
     }
     // A single platform can span several sectors. Give the nearest guards
@@ -761,6 +772,7 @@ export class Horde{
     interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
+    rememberInjury(g,z)
     const from=shot?.from||helper?.p||g.p
     z.push=unit(sub(z.p,from))
     z.reaction=null
