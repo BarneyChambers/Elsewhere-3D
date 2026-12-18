@@ -29,6 +29,17 @@ export const sampleFor=new Map(samples.map(order=>[order.key,order]))
 const featured='skiff heritage tug record lake bluewater race lifeboat work tow patrol cutter pursuit dory'.split(' ')
 export const strip=[...featured.map(key=>sampleFor.get(key)),...samples.filter(o=>!featured.includes(o.key))]
 
+// Both the standalone folder and the local server have this sibling.
+// Do not forward gallery filters or stale game launch options.
+export function trialLink(order,search=''){
+  const code=boatCode(order)
+  if(!code)return
+  const query=new URLSearchParams()
+  if(new URLSearchParams(search).get('capture')==='off')query.set('capture','off')
+  query.set('boat',code)
+  return './Elsewhere%203D.html?'+query
+}
+
 export function linkedOrder(fragment){
   const values=new URLSearchParams(fragment.replace(/^#/,'')).getAll('boat')
   if(values.length===1)return readBoatCode(values[0])

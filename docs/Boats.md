@@ -1,6 +1,6 @@
 # Boat Yard
 
-A boat order describes one design. Two separately moored boats can have the same design and still keep their own positions, fuel and cargo. The game stores a separate identity for each vessel.
+A boat order describes one design. Two separately moored boats can have the same design and still keep their own positions, fuel levels, hull condition and running lights. The game stores a separate identity for each vessel.
 
 ## Inspect and share a boat
 
@@ -10,7 +10,7 @@ Choose a design from **Catalogue** or draw a **Random boat** using the unrestric
 
 Drag to orbit or focus the model and use the arrow keys. **Helm** puts the camera at the driver's eye. **Drive** shows the stern gear. Try **Steer** and **Engine** to check the moving parts. **Waterline** adds a translucent reference plane at sea level. **Night** switches on the running lights.
 
-Copy the code into **Boats** in the Explore Motor book, which opens with **Shift + V** by default. For a trip at sea you can also add `?boat=EW1-skiff-00003039-00` to the game address before any fragment. Paste a code into the studio's boat code field to load that build again.
+Select **Drive in Explore → Start a sea trial** to launch directly from the studio. To use an existing Explore journey, open **Shift + V → Boats**, paste the code and select **Load**. See [At the helm](Helm.md) for the controls and limits. For a trip at sea you can also add `?boat=EW1-skiff-00003039-00` to the game address before any fragment. Paste a code into the studio's boat code field to load that build again.
 
 To open a design in the yard, append `#boat=EW1-skiff-00003039-00` to the studio address. The fragment contains only the order.
 

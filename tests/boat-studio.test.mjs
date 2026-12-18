@@ -7,7 +7,7 @@ import {buildBoat,disposeBoat} from '../src/boats/build.js'
 import {distributionNotices,studioNotices} from '../tools/distribution.mjs'
 import {verifyNotices} from '../Elsewhere/tools/notices.mjs'
 import {envelope,orbit,positionCamera,preset,zoom} from '../tools/boat-studio/camera.js'
-import {bySeed,drives,hullNames,linkedOrder,outfits,readSaved,samples,savedLimit,selectOrders,strip,
+import {bySeed,drives,hullNames,linkedOrder,trialLink,outfits,readSaved,samples,savedLimit,selectOrders,strip,
   writeSaved} from '../tools/boat-studio/library.js'
 
 test('Boat Yard credits include the installed Three and font licences',()=>{
@@ -98,4 +98,16 @@ test('studio cameras fit every hull and mast on a narrow phone, a gallery card a
       }
     }finally{disposeBoat(model)}
   }
+})
+
+test('Drive in Explore opens the adjacent game, passing only the order and any capture opt-out',()=>{
+  const code='EW1-trimaran-344efdea-0a',order=readBoatCode(code)
+  for(const dir of ['file:///folder%20one/Boat%20Yard.html','http://127.0.0.1:4173/boats']){
+    const url=new URL(trialLink(order,'?siege=1&capture=off&profile=2'),dir)
+    assert.ok(url.pathname.endsWith('/Elsewhere%203D.html'))
+    assert.equal(url.hash,'')
+    assert.deepEqual([...url.searchParams],[['capture','off'],['boat',code]])
+  }
+  assert.equal(trialLink(order,'?capture=on'),'./Elsewhere%203D.html?boat='+code)
+  assert.equal(trialLink({key:'bad'}),undefined)
 })

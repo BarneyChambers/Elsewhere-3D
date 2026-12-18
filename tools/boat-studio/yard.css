@@ -34,8 +34,8 @@ nav button:hover:enabled{background:#314950;color:#fff}
 nav small{font:var(--mono);border-radius:2px;background:#344b50;padding:3px 6px}
 header :focus-visible{outline-color:#ffb598;outline-offset:-1px}
 button.solid,button.outline,.square{min-height:39px;padding:7px 14px;font-size:17px}
-button.solid{background:var(--ink);color:var(--white)}
-button.solid:hover:enabled{color:#fff;background:#33525a}
+button.solid,#sail{background:var(--ink);color:var(--white)}
+button.solid:hover:enabled,#sail:hover,#sail:focus-visible{color:#fff;background:#33525a}
 button.accent{background:var(--verm);color:#130f0b}
 button.accent:hover:enabled{color:#1f2323;background:#ff7852}
 button.pale{background:var(--white);color:var(--ink)}
@@ -153,6 +153,7 @@ footer span:first-child{margin-right:auto}
 dialog{border:1px solid var(--edge);border-radius:6px;max-width:min(520px,94vw);background:var(--paper);color:var(--ink);padding:23px}
 dialog::backdrop{background:#10283188}
 dialog form{float:right;margin-left:8px}
+#sail{display:inline-flex;align-items:center;text-decoration:none;justify-content:center;padding:10px 16px;border-radius:4px;font-weight:700}
 dialog h2{margin-bottom:18px;line-height:1.3}
 dialog p{margin:12px 0}
 dialog kbd,dialog code,#keys dt{font:var(--mono);font-size:14px}

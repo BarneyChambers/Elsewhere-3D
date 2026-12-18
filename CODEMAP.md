@@ -426,7 +426,7 @@ Choose a craft by harbour, rarity and water type. Survey its hull and boarding g
 - **Tests** [boat room](tests/boat-room.test.mjs) · [boat network](tests/boat-network.test.mjs) · [boat party](tests/boat-party.test.mjs) · [crew fixture](tests/crew-fixture.mjs) · [boat studio](tests/boat-studio.test.mjs)
 - **Source** [journal](src/boats/book.js) · [boat markers](src/boats/locations.js) · [fitting out](src/boats/preview.js) · [Boat Yard sheet](src/boats/book.css)
 - **Tests** [journal](tests/boat-book.test.mjs) · [showroom framing](tests/boat-preview.test.mjs)
-- **Docs** [Boats](docs/Boats.md)
+- **Docs** [Boats](docs/Boats.md) · [at the helm](docs/Helm.md)
 
 ### Flight and airfields
 

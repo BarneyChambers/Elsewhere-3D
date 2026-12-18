@@ -4,7 +4,7 @@ import {boatColours} from '../../src/boats/finish.js'
 import {icon,printIcons} from '../motor-pool/icons.js'
 import {BoatStudio} from './render.js'
 import {Gallery} from './cards.js'
-import {bySeed,drives,hex,hullNames,knots,linkedOrder,metres,outfits,readSaved,sampleFor,samples,savedKey,
+import {bySeed,drives,hex,hullNames,knots,linkedOrder,trialLink,metres,outfits,readSaved,sampleFor,samples,savedKey,
   savedLimit,selectOrders,strip,title,writeSaved} from './library.js'
 import {download,glb,png,poster} from './exports.js'
 
@@ -166,6 +166,7 @@ function choose(next,reset=false){
   write('paintName',boatColours[order.scheme].name)
   each('#paint button',(b,i)=>pressed(b,order.scheme===i))
   write('query','?boat='+boatCode(order))
+  el('sail').href=trialLink(order,location.search)
   refreshSaved()
 }
 function step(direction){
