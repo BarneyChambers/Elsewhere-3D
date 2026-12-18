@@ -48,7 +48,13 @@ Use `node tools/underworld-expedition.mjs` to replay a static round trip in the 
 
 ## Survival and co-op
 
-[Encounter generation](../src/underworld-encounters.js) derives potential occupants and cases from service capacity, incident and deck count. A disused platform and a failed evacuation use different densities. Up to 176 station slots feed the native 250-actor budget. Nearby bores and the street also compete for this budget. This is potential population, not a guarantee that every slot will be active or visible simultaneously. Dead IDs, inventory takes and opened doors use the existing world records.
+[Encounter generation](../src/underworld-encounters.js) derives potential occupants and cases from service capacity, incident and deck count. A disused platform and a failed evacuation use different densities. Each station has up to 176 positions. The railway and its side installations share a budget of 250 local infected. Street occupants keep their own places during a descent. When several floors compete for a full roster, the game gives priority to nearby guards on the current level. Extra groups along the running line stand on the grade between the original luggage bays. Population settings still apply.
+
+The Halcyon station survey found **27,614 potential occupants** across 348 stations, up from 18,612. There were 75 stations with at least 100 positions and 17 with the full 176. This excludes the running tunnels and hidden complexes. The 3,994 station containers and their combined contents were unchanged.
+
+**Clearing a route.** A kill permanently retires that infected in this Survival world. When a body disappears, the game also prevents waiting spawns within 48 m of the fight and 4 m vertically. Nearby kills share this protection. It lasts until everyone has moved more than 160 m away horizontally. Time, looting downstairs and a save and reload do not end it. A different floor can still have its own guards. Living infected can walk in from other rooms. The dedicated server shares this protection across the party.
+
+A wall or shut door limits animated reaches as well as blocking attacks. Each nearby body uses up to two contact planes from the collision grid to keep its arms inside adjoining walls. Door jambs affect only their own ends of an open passage.
 
 The street flow field cannot disambiguate stacked decks. [Underground pursuit](../src/underworld-navigation.js) instead expands a shared local search in 0.6 m steps, bounded at 192 expansions per update and 16,384 cells. It follows actual floor heights and collision. Gunfire can wake groups on the same underground system within hearing range. Sound does not yet trace the entire corridor network.
 

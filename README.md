@@ -1,30 +1,86 @@
 # Elsewhere 3D
 
-The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.
-
-**[Wardrobe](docs/Wardrobe.md)** lets you inspect 140 looks, mix 369 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **Face** for portraits and **Gallery → Rare costumes** for the twenty collectible sets. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
-
-[Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
-
-Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
-
-For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
-
-**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
-
-Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
-
-**Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
-
-For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
-
 Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in an [invite-only multiplayer world](docs/Multiplayer.md). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+
+[Run locally](#run-locally) · [Underground](#underground-railways) · [Outfits](#survivor-outfits-and-collectible-costumes) · [Heritage](#heritage-buildings-and-abandoned-towns) · [Bikes](#riding-motorbikes-and-bicycles) · [Co-op](#travelling-together) · [Controls](#controls)
+
+![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
+
+| [Fight through the metro](#clear-the-line) | [Climb to Brookfield Abbey](#heritage-buildings-and-abandoned-towns) | [Ride a superbike](#riding-motorbikes-and-bicycles) |
+| --- | --- | --- |
+| ![Rail tunnel and a stranded works car](docs/screens/metro-car.jpg) | ![The abbey courtyard and rose window](docs/screens/heritage-church.jpg) | ![Riding a superbike past a row of shops](docs/screens/riding-superbike.jpg) |
 
 For a persistent **Multiplayer** world, open the dedicated server, choose Exploration or Survival, then **Create world → Copy invite → Enter world**. The guest selects **Join world** and keeps the invite for future visits. Both players can build, share cars and return independently. [Multiplayer and hosting](docs/Multiplayer.md) covers controls, server setup and backup recovery.
 
 In a solo game, **J → Team** lets you meet another survivor through a direct connection. Teammates see each other and complete rallies together. Each keeps a separate simulation and save.
 
-![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
+[Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
+
+## Underground railways
+
+![An amber service entrance in the side of a dark U12 running tunnel, marked Staff Only L-25](docs/screens/metro-l25.jpg)
+
+Two amber lamps mark a break in the cable rack. There’s a narrow doorway between them. Follow the steps down to the disused siding and look for a red stair sign on the far side of the machinery hall. The second descent leads to the steel security door. Leave some ammunition for the way back.
+
+| **Street** · Northwick U12 | **Platform** · Finchway U12 |
+| --- | --- |
+| ![Glass and steel canopy, station name, directory and stairway at Northwick](docs/screens/metro-northwick.jpg) | ![Overhead directions and screen doors at Finchway](docs/screens/metro-finchway.jpg) |
+
+### Find a way down
+
+In a city with a metro, follow the station sign down from the pavement. Check the board in the ticket hall, pass the gates and follow the line colour to the platform. Walk through a stranded carriage, check the luggage and follow the rails out of the station. In Survival the trains have stopped. A platform can be several flights above the one you need.
+
+For a first walk, run `pnpm build` and `node tools/underworld-atlas.mjs`. Open `dist/Underworld.html`, search for **Woodchine** and choose **Lowthorpe**. Follow U9 for one stop, then take the **↑ Street / Exit** stairs back into the city. The [field guide](docs/Underworld.md) lists more starts. With `pnpm start` running, the links below open fresh games.
+
+| Start | Mode | What to look for |
+| --- | --- | --- |
+| [Northwick](http://127.0.0.1:4173/?visit=metro-street) | Exploration | Find the stair under the barrel roof and walk from street to track. |
+| [Stonview](http://127.0.0.1:4173/?visit=metro-siege) | Survival | A crowded platform. Start moving as soon as you arrive. |
+| [B-07](http://127.0.0.1:4173/?visit=metro-bunker) | Survival | Between Finchway and Langview on U9. Fight through the shelter to the reserve 40 m below the tracks. |
+| [L-25](http://127.0.0.1:4173/?visit=metro-lab) | Exploration | A quiet tour of the isolation chambers below U12. |
+
+![An empty carriage at Woodchine, with grab poles, long benches and luggage in the aisle](docs/screens/metro-train.jpg)
+
+### Clear the line
+
+![Infected close in around the Hiker on the Northwick island platform](docs/screens/metro-outbreak.jpg)
+
+**Survival remembers each kill.** Once an infected dies it stays dead in that world. Waiting groups cannot fill newly vacant places within 48 m of the fight on that level while any player remains within 160 m horizontally. This protection survives saving and reloading. You can take time to search a body or double back to the stairs. Noise can still draw living infected from a neighbouring room, and the next floor can have its own guards.
+
+Northwick has 75 stations with at least 100 potential infected each, before counting the tunnels or hidden sites. Up to 250 infected can occupy the nearby railway and its branches. Street crowds have a separate allowance. Choose **Survival settings → Infected presence** for a quieter run or use **Exploration** to scout without combat.
+
+### What lies below the tracks
+
+On the `Halcyon` seed, Northwick has **348 stations** and **310 trackside entrances** into **155 hidden sites**. Civil defence shelters, traction power plants, laboratories, freight depots, pumping stations and military communications centres each have a second way back to the railway. The minimap reveals a site when you enter it. The standalone railway atlas can reveal them in advance.
+
+| **Isolation chambers** · L-25 | **Shelter reserve** · B-07 |
+| --- | --- |
+| ![Blue isolation tanks under the red service pipes in the U12 laboratory](docs/screens/metro-lab.jpg) | ![The Hiker facing the guards in the B-07 reserve room](docs/screens/metro-reserve.jpg) |
+
+Press **F** for the torch and **E** to open doors and inspect supplies. Check both reserve cases. **Thermal field rations** appear only at 32 or 40 m below rail level. **Trauma capsules** are exclusive to the 40 m reserves. There are 21 of those on the Northwick network. Some ticket halls also hide smaller civil defence dormitories with their own rescue and armoury cases.
+
+## Survivor outfits and collectible costumes
+
+[![Firefighter, medieval knight, zombie hunter, hazmat responder, inflatable T-Rex and harlequin jester in the Wardrobe studio](docs/screens/wardrobe-lineup.jpg)](docs/Outfits.md)
+
+Start as the Hiker, Mechanic or Fisherman. Open **J → Condition → Wardrobe** to wear a preset or mix individual pieces. Try the zombie hunter’s mask with a different coat, change the fabric or dye just one boot. Your equipped gear determines protection and carrying capacity.
+
+The [illustrated catalogue](docs/Outfits.md) shows **all 140 outfits** and lists the pieces in each. The first 120 are available immediately. To wear one of the [20 rare costumes](docs/Outfits.md#rare-costumes), search a fallen infected wearing it, take the set and choose **Wear costume** in your backpack. Keep the set with you to use its pieces.
+
+Choose **Open in Wardrobe** to preview all 369 pieces, compare looks and watch the same face change through six stages of infection. You can also run `pnpm wardrobe` and open `dist/Wardrobe.html`. With the game server running, visit [/wardrobe](http://127.0.0.1:4173/wardrobe). See the [studio controls](docs/Wardrobe.md).
+
+## Heritage buildings and abandoned towns
+
+![Brookfield Abbey at sunrise above the last flight of stone steps](docs/screens/heritage-abbey.jpg)
+
+Open **Postcards → Mainland → Water & stone** for either walk. Already in `Halcyon`? Press **N → Places → Heritage** to pick a stop on the [site plans](Elsewhere/docs/Heritage.md).
+
+| **Pilgrim Way** · Brookfield Abbey | **The last shift** · Hauty Brickworks |
+| --- | --- |
+| ![The rose window of Brookfield Abbey Church above the herb gardens](docs/screens/heritage-church.jpg) | ![A clay wagon on the disused tramway between the hopper and the old brickworks](docs/screens/heritage-hauty.jpg) |
+| From the lodge, climb **975 steps** in 13 flights up the limestone cliff. Cross the bridge into the cloister and follow the path between the herb gardens to the rose window. A second stair leads down to the hermitage. | Follow the narrow-gauge tramway past the hopper to the clay pit. Turn back towards the water tower to find the company store and the roofless cottages of Kiln Row. Select a ruin in the atlas to see how old it is and what survives. |
+
+On other seeds, look for monasteries on limestone towers and deserted company towns near old quarries or brickworks. Some regions have neither. In **Postcards → Outer Isles**, try **Old town → Weavers crossing** to walk the glazed bridge between workshops, or **Upstairs → An orchard on the roof** to climb to a garden above the street.
 
 ## Trails and trades
 
@@ -88,6 +144,20 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 
 A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
 
+## Studios and reference guides
+
+Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
+
+For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
+
+**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
+
+Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
+
+**Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
+
+For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
+
 ## Production review
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
@@ -103,6 +173,8 @@ To visit a street from the review, keep the two HTML files from `pnpm build` and
 The [outfit review](http://127.0.0.1:4175/#search=zombie+outfits&item=ART-12) includes [200 playable occupations and loot tables](docs/Zombie-outfits.json). Open any of its four tasks to filter by setting, inspect the eight super-rare encounters or export a CSV. The original audit statuses record the baseline. Follow-up notes point to the implementation.
 
 ## Run locally
+
+The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.
 
 Use a desktop browser with hardware-accelerated WebGL 2, a mouse and keyboard. The build uses Node.js 22 or newer and pnpm. The processed game assets are in Git.
 
@@ -125,6 +197,8 @@ If you already cloned the repository, run `git submodule update --init --recursi
 Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](docs/Geography.md#shared-world-data) before changing the pin.
 
 ## First expedition
+
+In **Survival settings**, choose **Cross country**, **Open roads**, **Last light** or **After the grid**. You can also set how long mains power and water last, how fast hunger and thirst build, how quickly you learn and how many infected inhabit the world. Those choices stay with your survivor.
 
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
@@ -322,27 +396,32 @@ About seven in ten home garages with enough clearance contain a drivable car. **
 
 ## Riding motorbikes and bicycles
 
-![A seeded selection of motorcycles and bicycles from the studio](docs/screens/bikes.jpg)
+| **Superbike** · Motor Pool seed `2` | **City bicycle** · Motor Pool seed `5` |
+| --- | --- |
+| ![The Hiker riding a blue and white number 37 Superbike](docs/screens/riding-superbike.jpg) | ![The Hiker pedalling a turquoise city bicycle with a front basket](docs/screens/riding-city.jpg) |
 
-Try **Motor Pool → Motorbikes** or **Bicycles**. Enter a seed and use **Customise** to pick bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride** to open the build in a new Exploration game. In an existing game, press **Shift + V → Model guide** and paste the code. **Spawn in front of me** is available in Exploration. Use the nearest bike button to find one on a street in Survival.
+In **Survival**, look along town streets and country verges. Open the **Motor Book** with **Shift + V** to mark the nearest usable motorbike or bicycle in the loaded area. Petrol engines need fuel. Electric bikes recover some energy under braking and take spare batteries. On a bicycle, coast between climbs and sprints to recover stamina. Baskets, panniers and cargo boxes change how much loot you can carry.
 
-In Motor Pool, **Fall & lift** plays the pickup with your chosen rider. Pause, drag the timeline or try **Other side**. Exploration offers **Random position**, **Upright** and **On its side**. Street bikes can start on a stand or resting on either side. Sidecars stay upright.
+In **Exploration**, build one of **60 motorbike styles** or **30 bicycles** in **Motor Pool**. Choose **Customise** to change bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride → Open Elsewhere 3D**. In an existing game, use **Shift + V → Model guide**, paste the build code and press **Apply**. Face a clear stretch of road and choose **Spawn in front of me**.
 
-Press **E** beside a bike to mount it. With a fallen bike, you walk to the bars, crouch, lift the frame and swing a leg over before taking control. Press **E** again to cancel during the lift. Stop and press **E** to step off and let the bike fall where there is room. Use **Shift + E** to put it on its stand.
+![A selection of generated motorcycles and bicycles from Motor Pool](docs/screens/bikes.jpg)
 
-**W** pedals or opens the throttle. Steer with **A/D**, use **S** to brake and keep holding it to walk backwards. **Space** holds the brakes. Press **Shift** while pedalling to sprint. Hills and sprints take stamina, so let the bike coast to recover. Fixed gears keep turning the pedals while the bike rolls.
+**Picking up a bike.** Press **E** beside a fallen bike. Your rider takes the bars, lifts the frame and swings a leg over. Heavier bikes take longer. Press **E** again during the lift to let go. At a stop, **Shift + E** puts the bike on its stand. Plain **E** lets it tip over if there's room. To practise, choose **On its side** in the Model guide or scrub through **Fall & lift** in Motor Pool.
 
 | Key | Action |
 | --- | --- |
+| **W** / **A** / **D** | Pedal or open the throttle / steer left / steer right |
+| **Shift** | Sprint while pedalling |
+| **S** / **Space** | Brake, then walk backwards if held / hold the brakes |
+| **E** / **Shift + E** | Mount or dismount / park on the stand, or board another player's sidecar |
 | **Q** / **F** | Bell or horn / lights |
 | **V** / **C** | Switch rider and chase views / look back |
-| **O** | Open luggage at rest. Store items, repair the bike, refuel a petrol engine or fit a battery to an electric bike. |
-| **X** / **[ ]** | Toggle manual gears / shift on a geared bike |
-| **Shift + P** | Ride computer with grade, lean, grip and timers |
+| **O** | Open luggage at rest to store items, repair, refuel or fit a battery |
+| **X** / **[ ]** or mouse wheel | Toggle manual gears / shift on a geared bike |
+| **Shift + P** | Check grade, lean, grip and timers |
 | **Shift + V** | Model guide, saved rides and road tests |
-| **Shift + E** | Join the other player in a sidecar |
 
-The touring and military sidecars have a second seat for a companion or co-op passenger. Other bikes carry one rider. The Motor Book saves personal bests for each bike, including a 100 m bicycle sprint or 400 m motorbike run, the start location and the route. See [Motor Pool](docs/Motor-pool.md) for seed examples and animated exports.
+A **Touring sidecar** or **Military sidecar** seats a companion or co-op passenger. Other bikes carry one rider and lean into turns. The Motor Book saves the start, route and personal best for each **100 m bicycle sprint** or **400 m motorbike run**. **J** tracks cycling and motorbike distances separately. See [Motor Pool](docs/Motor-pool.md) for more seeds and animated exports.
 
 ## The Motor Book
 
@@ -447,6 +526,8 @@ Carry a scissor jack and search an abandoned wreck for a spare. Each wreck has o
 
 Hang a charm on the mirror and switch to **V** to see it swing. Twin air horns draw infected from farther away. Wax cleans and protects a car for eight kilometres. Parts belong to the car you fitted them to. Remove them from the boot menu if you change cars.
 
+## Interiors, weather and shelter
+
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 
 The [visual review](docs/Visual-review.md) compares the original Wrenwall routes against the reference. Local terrain now samples a 16 m lattice, with a finer 2 m mesh. Village grading tapers inside the extent, rural detours cut across slopes and exposed bends have steel rails. Map coordinates and road paths are unchanged.
@@ -462,6 +543,8 @@ Try [18 Ash Street in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-37
 | Stairwell | Second floor |
 | --- | --- |
 | ![Mechanic on the stairs](docs/screens/stairs.jpg) | ![Hiker searching an upstairs desk](docs/screens/upstairs.jpg) |
+
+Check upstairs bathrooms for a working shower. With mains water and soap you can wash dirty clothing without spending bottled water. Dry it indoors or near a fire. Use cloth or linen and twine to mend worn garments.
 
 Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. Each vehicle has a fitted interior. Get in from beside the door to see the full animation. Accelerating or moving off on foot takes priority. The survivor's hands follow the steering wheel and the driver's head follows the turn. Press **K** to freeze a pose and orbit the cab. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
 
@@ -501,8 +584,10 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 * Steer with the mouse or arrow keys. **WASD** flies in the direction you look. **R** toggles level flight so you can look down and fly forward without losing altitude.
 * **Space** or **E** climbs, **C** or **Q** descends. Hold **Shift** to boost from 38 to 192 m/s. Scroll or use **+ / −** to scale your speed up to 768 m/s with boost. Hold **Z** for precise movement at 5 m/s.
-* **Home** returns you to takeoff. **K** frames an aerial photo. **U** lands at the nearest clear spot below you, including upstairs and in water. If the landing area is still loading, press **U** again to cancel.
+* **Home** returns you to takeoff. **K** frames an aerial photo. **U** lands on a clear surface at your chosen height. Fly just above a roof, into a room or down to a specific underground platform. If that level is blocked, move a little and try again. If the landing area is still loading, press **U** again to cancel.
 * Vehicles stay parked where you took off. A travelling companion meets you when you land.
+
+![The Hiker on a Northwick rooftop after landing from noclip](docs/screens/metro-roof.jpg)
 
 ## Worlds and saves
 
@@ -520,7 +605,7 @@ The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](E
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.
 
-At a rail platform, metro entrance or ferry terminal, press **E** for departures. Choose a destination to see distance, travel time and arrival time. [Try the ferry crossing](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Passenger journeys advance the world clock and load the corresponding destination. Vehicles stay where they are parked.
+At an operating rail platform, ferry terminal or established metro tour stop in Exploration, press **E** for departures. Underground trains in Survival stay where they stopped. At a metro board, **E** opens the map. Choose a destination to see distance, travel time and arrival time. [Try the ferry crossing](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Passenger journeys advance the world clock and load the corresponding destination. Vehicles stay where they are parked.
 
 ## Performance
 
