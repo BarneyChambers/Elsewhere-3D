@@ -1,3 +1,4 @@
+import {downloadJSON} from './browser-actions.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {checkTrail,readTrail,trailFormat,trailGoods,trailLimit} from '../Elsewhere/app/trail-pack.js'
 import {dist,readableDistance} from './geo.js'
@@ -86,13 +87,11 @@ export function trailPanel(g){
     '<h3>Trail packs</h3><p>Export installed includes the seed, title, stop names, positions and recipes. The file leaves out your progress and unsaved edits.</p><div class="tools">'+act('open','Open JSON','load')+'<input type="file" id="trailFile" accept=".json,application/json" hidden>'+
     act('sample','Example from notes','map')+'</div><textarea aria-label="Trail pack JSON" placeholder="Paste a trail pack here" spellcheck="false" id="trailText" maxlength="'+trailLimit+'">'+esc(text)+'</textarea>'+
     '<div class="tools">'+act('preview','Preview JSON')+(p?act('export','Export installed','save'):'')+'</div>'+
+    '<p class="note" id="exportStatus" role="status" aria-atomic="true"></p>'+
     '<p role="status">'+esc(draft?.error||'One pack per survivor. Only the previewed data is installed.')+'</p>'+preview+
     '<details><summary>Recipe format</summary><p>Use a title, product, count, cost and station (hand, heat or bench). Up to 12 recipes, 5 inputs per recipe and 1–8 units each.</p><p>'+trailGoods.join(' · ')+'</p></details></section></div>'
 }
 export function downloadPack(g,doc){
   if(!g.trailPack)return
-  const url=URL.createObjectURL(new Blob([JSON.stringify(g.trailPack.data,null,2)],{type:'application/json'}))
-  const a=doc.createElement('a')
-  a.href=url;a.download='Elsewhere-trail.json';a.click()
-  setTimeout(()=>URL.revokeObjectURL(url),30000)
+  return downloadJSON(doc,JSON.stringify(g.trailPack.data,null,2),'Elsewhere-trail.json')
 }

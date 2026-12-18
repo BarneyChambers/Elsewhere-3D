@@ -204,9 +204,9 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
 - **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [recovery](src/recovery.js) · [game-pointer](src/game-pointer.js) · [play clock](src/play-clock.js) · [load control](src/load-control.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
-- **Source** [run-session](src/run-session.js) · [save status](src/save-status.js) · [survivor-save](src/survivor-save.js) · [session-state](src/session-state.js)
+- **Source** [browser actions](src/browser-actions.js) · [run-session](src/run-session.js) · [save status](src/save-status.js) · [survivor-save](src/survivor-save.js) · [session-state](src/session-state.js)
 - **Source** [world rules](src/world-rules.js)
-- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [play clock](tests/play-clock.test.mjs) · [load control](tests/load-control.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [save status](tests/save-status.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [play clock](tests/play-clock.test.mjs) · [load control](tests/load-control.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [save status](tests/save-status.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs) · [browser actions](tests/browser-actions.test.mjs)
 
 ### Private multiplayer
 

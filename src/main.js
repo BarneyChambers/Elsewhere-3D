@@ -99,8 +99,9 @@ import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId,exportRun} from './saves.js'
-import {panelRequest,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {Records,runId} from './saves.js'
+import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
+import {panelRequest,backupBody,exportProblem,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {checkpointName} from './save-status.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -134,11 +135,7 @@ class App{
     this.records=new Records()
     this.runtime=inspectRuntime(globalThis,canvas)
     this.checked=checkRuntime(globalThis,canvas,this.records,this.runtime).then(result=>{
-      const notice=$('runtimeHint')
-      if(result.blocks.length||result.warnings.length){
-        notice.hidden=false
-        notice.textContent=result.blocks.length?'3D unavailable · Check browser support':result.warnings[0]
-      }
+      this.runtimeNotice()
       return result
     })
     this.prepareSaves()
@@ -382,21 +379,15 @@ class App{
     if(s.durable&&this.panelId==='pause')this.saveStatus(s.saveStatus)
   }
   async copyInvite(){
-    const field=$('crewLink'),note=$('copyResult')
-    if(!field||!note)return
-    const link=field.value,index=field.selectedIndex
-    try{
-      await navigator.clipboard.writeText(link)
-      note.textContent=index>=0?'Guest '+(index+1)+' invite copied. Use a different number for each friend.':'Invite copied. Send it to your guest.'
-    }catch{
-      note.textContent='Link selected. Use Copy to share it.'
-      const manual=document.createElement('input')
-      manual.readOnly=true
-      manual.value=link
-      manual.setAttribute('aria-label','Private invitation to copy')
-      note.append(manual)
-      manual.select()
-    }
+    const field=$('crewLink'),index=field?.selectedIndex
+    await copyText(field,$('copyResult'),index>=0?
+      'Guest '+(index+1)+' invite copied. Use a different number for each friend.':'Invite copied. Send it to your guest.')
+  }
+  runtimeNotice(){
+    const {blocks,warnings}=this.runtime,notice=$('runtimeHint')
+    const text=this.fullscreenProblem||(blocks.length?'3D unavailable · Check browser support':warnings[0])
+    notice.hidden=!text
+    notice.textContent=text||''
   }
   async initView(outfit,companion,traffic){
     await prepareView(this,()=>{
@@ -739,17 +730,17 @@ class App{
       this.show('saveFailed')
     }
   }
+  exportStatus(text){
+    const status=$('exportStatus')
+    if(status)status.textContent=text
+  }
   async export(selected,current){
-    const state=selected||this.game?.snapshot()||this.saved
-    if(!state)return
-    // Keep live snapshots off the UI thread. The saved-games list must also
-    // work in browsers which cannot start a generation worker.
-    const data=!selected&&this.game&&this.world?await this.world.ask('save',{progress:state}):await exportRun(state)
-    if(!current())return
-    const a=document.createElement('a')
-    a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
-    a.download='Elsewhere-3D-backup.json'
-    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+    const name='Elsewhere-3D-backup.json'
+    this.exportStatus('Preparing your backup…')
+    try{
+      const data=await backupBody(this,selected,current)
+      if(current()&&data)this.exportStatus(downloadNotice(downloadJSON(document,data,name),name))
+    }catch(error){if(current())this.exportStatus(exportProblem(error))}
   }
   show(id,data){
     hideBoatStage(this);this.boatBook=null
@@ -990,11 +981,7 @@ class App{
         const state=await this.records.get(entry)
         if(current())await this.export(validateLocalRun(state,entry.seed),current)
       }catch(error){
-        if(current()&&this.data===list){
-          this.saveNotice='Export failed · '+error.message
-          panel(this)
-          $('panel').querySelector('[data-do="archive:'+k+'"]')?.focus()
-        }
+        if(current()&&this.data===list)this.exportStatus(exportProblem(error))
       }
     }
     else if(cmd==='retryStart'&&this.panelId==='startFailed'){
@@ -1014,8 +1001,10 @@ class App{
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
-      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
-      if(report)exportTrace(report)
+      try{
+        const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
+        this.exportStatus(report?downloadNotice(exportTrace(report),'Elsewhere-3D-timings.json'):'No recorded frames yet.')
+      }catch{this.exportStatus('Timings unavailable. Try exporting again before leaving this screen.')}
     }
     else if(cmd==='bench'){
       // An unattended test does not need to capture the pointer.
@@ -1058,15 +1047,7 @@ class App{
     }
     else if(cmd==='home')await this.saveAndQuit()
     else if(cmd==='quit')this.home()
-    else if(cmd==='export'){
-      const current=panelRequest(this)
-      try{await this.export(null,current)}
-      catch(error){
-        if(!current())return
-        if(!['saveFailed','pause','travelFailed'].includes(this.panelId))throw error
-        this.saveStatus('Export failed · '+error.message)
-      }
-    }
+    else if(cmd==='export')await this.export(null,panelRequest(this))
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
@@ -1104,7 +1085,11 @@ class App{
     else if(cmd==='trail'&&this.panelId==='journal'&&this.group==='Add-ons'){
       if(k==='open'){$('trailFile').click();return}
       if(k==='recipes'){this.show('craft',{group:'Add-ons'});return}
-      if(k==='export'){downloadPack(g,document);return}
+      if(k==='export'){
+        try{this.exportStatus(downloadNotice(downloadPack(g,document),'Elsewhere-trail.json'))}
+        catch{this.exportStatus('Could not prepare this trail. Retry the export here.')}
+        return
+      }
       if(k==='preview')previewPack(g,$('trailText').value)
       else if(packAction(g,k)){
         this.save()
@@ -1252,26 +1237,20 @@ class App{
       this.options();panel(this)
     }else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
     else if(cmd==='reportFile'&&this.panelId==='runtime'){
-      const a=document.createElement('a')
-      try{
-        a.href=URL.createObjectURL(new Blob([$('reportBody').value],{type:'application/json'}))
-        a.download='Elsewhere-support.json';a.click()
-        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-      }catch{
-        $('reportBody').select()
-        $('reportStatus').textContent='Download unavailable. Copy the selected report instead.'
+      const body=$('reportBody'),status=$('reportStatus')
+      if(downloadJSON(document,body.value,'Elsewhere-support.json'))status.textContent='Check downloads for Elsewhere-support.json.'
+      else{
+        body.focus();body.select()
+        status.textContent='Download unavailable. Copy the selected report instead.'
       }
     }
     else if(cmd==='fullscreen'){
-      try{
-        if(document.fullscreenElement)await document.exitFullscreen()
-        else await document.documentElement.requestFullscreen()
-      }catch{
-        const notice=$('runtimeHint')
-        notice.hidden=false
-        notice.textContent='Fullscreen unavailable. Retry with the fullscreen button or stay in this window.'
-        if(g)g.message('Fullscreen unavailable. You can keep playing in this window.')
-      }
+      const task=this.screenRequest={}
+      const problem=await fullscreen(document)
+      if(this.screenRequest!==task)return
+      this.fullscreenProblem=problem
+      this.runtimeNotice()
+      if(problem&&g&&this.game===g)g.message(problem)
     }else if(cmd==='photo'&&k==='sky'&&g.mode==='explore'){
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
@@ -1319,15 +1298,7 @@ class App{
     }else if(cmd==='clearPin')this.map.clearPin()
     else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
     else if(cmd==='copyLink'&&this.panelId==='shareView'){
-      const field=$('viewLink'),note=$('linkStatus')
-      try{
-        await navigator.clipboard.writeText(field.value)
-        note.textContent='View copied. Paste it into New game to visit.'
-      }catch{
-        if(!field.isConnected)return
-        note.textContent='Use the Copy command or press Ctrl+C on the selected link.'
-        field.focus();field.select()
-      }
+      await copyText($('viewLink'),$('linkStatus'),'View copied. Paste it into New game to visit.')
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
     else if(cmd==='findBoat'&&this.panelId==='map')this.map.findBoat()
@@ -1410,6 +1381,7 @@ class App{
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
     this.clock.bind(this,document,window)
     document.addEventListener('change',e=>{
+      if(e.target.id==='crewLink'&&$('copyResult'))$('copyResult').textContent='Copy the private invitation for this guest.'
       if(this.panelId==='runtime'&&['reportIssue','reportSeed','reportMetrics'].includes(e.target.id)){
         this.previewReport()
         return
@@ -1491,6 +1463,8 @@ class App{
     }
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>{
+      this.screenRequest=null;this.fullscreenProblem=''
+      this.runtimeNotice()
       if(this.playing)this.clearControls()
       mainMenu(this.saved,this.settings)
     })

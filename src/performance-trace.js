@@ -1,3 +1,4 @@
+import {downloadJSON} from './browser-actions.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {MAX_INFECTED} from './horde.js'
 
@@ -252,13 +253,9 @@ export class PerformanceTrace{
 }
 
 export function exportTrace(report){
-  const a=document.createElement('a')
   // Keep the previous top-level keys but never restamp a trial when the
   // window is resized or moved to another display after the results appear.
   const {viewport,pixelRatio,browser}=report.environment
   const data={...report,viewport,pixelRatio,browser:browser.match(/(?:Firefox|Edg|Chrome|Version)\/\d+/g)}
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
-  a.download='Elsewhere-3D-timings.json'
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+  return downloadJSON(document,JSON.stringify(data),'Elsewhere-3D-timings.json')
 }

@@ -1,4 +1,4 @@
-import {mapChanged,runId,backupNotice} from './saves.js'
+import {mapChanged,runId,backupNotice,gameFormat,exportRun} from './saves.js'
 import {checkpointName} from './save-status.js'
 import {validateSurvivor} from './survivor-save.js'
 
@@ -9,6 +9,37 @@ export function panelRequest(app){
   const ticket=app.panelTicket={}
   const {game,panelId}=app
   return ()=>app.panelTicket===ticket&&app.game===game&&app.panelId===panelId&&!app.loading
+}
+
+// Live exports normally use the worker. If it stopped responding the
+// local serializer uses the same generator and compact-file checks. A
+// rejected payload or map mismatch must never be retried as a new world.
+export async function backupBody(app,selected,current){
+  const {game,world}=app
+  const state=selected||game?.snapshot()||app.saved
+  if(!state||state.format!==gameFormat)throw Error('No valid survivor')
+  if(!selected&&game&&world){
+    if(state.seed!==game.seed||world.seed!=null&&world.seed!==state.seed||mapChanged(state))
+      throw Error('World generator mismatch')
+    try{return await world.ask('save',{progress:state})}
+    catch(error){
+      if(!current())return
+      if(world.worker||world.stopped||app.world!==world||/mismatch|unexpected data|invalid reply/i.test(error?.message))
+        throw error
+    }
+  }
+  if(current())return exportRun(state)
+}
+
+export function exportProblem(error){
+  const text=error?.message||''
+  if(/generator|matching game|current map|different world/i.test(text))
+    return 'Use the matching game to export this save, or open a copy on the current map.'
+  if(/gzip|compression support/i.test(text))
+    return 'Large backups need browser compression. Keep your local save and update the browser.'
+  if(error?.code==='SAVE_TOO_LARGE'||/MiB/i.test(text))
+    return 'This backup exceeds the file limit. Keep your local save and previous backup.'
+  return 'Backup unavailable. Retry the export here or use Saved games to export the last confirmed checkpoint.'
 }
 
 function priorCheckpoint(app,g){

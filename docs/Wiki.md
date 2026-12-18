@@ -14,6 +14,8 @@ During a local start, press **Esc** or choose **Cancel loading** to go back to t
 
 During local travel, choose **Cancel travel** while the destination loads. If a map request fails, **Resume here** keeps the current location and **Try travel again** uses the same destination. Check the save status before leaving. If local storage is unavailable, export a backup first.
 
+An export request cannot confirm the browser saved a file. Check Downloads before leaving. Allow downloads and retry if the file is missing. A failed export leaves your local checkpoint in place. When automatic copying is unavailable, use **Ctrl+C** or **⌘C** on the selected link. Keep guest invitations private.
+
 If audio is unavailable, open **Settings → Sound** and choose **Retry sound**. Check **Mute** and volume before trying again. **Sound captions** can show warnings and directions while muted or without an audio device.
 
 If a picture fails to decode, the game retries unfinished surfaces locally and can substitute simpler materials. You can keep playing. Save and reopen the same file to retry the original pictures.

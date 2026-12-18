@@ -1,3 +1,4 @@
+import {downloadJSON} from './browser-actions.js'
 import {captureScene} from './scene-report.js'
 
 // Keep the normal support report unchanged. Only explicitly opted-in,
@@ -34,19 +35,11 @@ export function bindSceneTools(app,panel){
   }
   find('saveScene').onclick=()=>{
     if(box.hidden||!body.value)return
-    let url
-    try{
-      const a=document.createElement('a')
-      url=URL.createObjectURL(new Blob([body.value],{type:'application/json'}))
-      a.href=url
-      a.download='Elsewhere-scene.json'
-      a.click()
+    if(downloadJSON(document,body.value,'Elsewhere-scene.json')){
       status.textContent='Check downloads for Elsewhere-scene.json.'
-    }catch{
-      body.select()
+    }else{
+      body.focus();body.select()
       status.textContent='Download unavailable. Copy the selected scene instead.'
-    }finally{
-      if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)
     }
   }
 }

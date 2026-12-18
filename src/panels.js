@@ -328,6 +328,7 @@ function survivorDetails(e){
     ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small><bdi translate="no">'+esc(e.seed)+'</bdi> / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
 }
 
+const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
 export function panel(app){
   hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
@@ -379,7 +380,7 @@ export function panel(app){
       title=message?'Could not travel':'Travel cancelled'
       const stay=ride?'Your ride is paused. Your departure checkpoint is unchanged.':'Your survivor is still here. No journey time or supplies were spent.'
       body=(message?'<p role="alert">'+esc(message)+'</p>':'')+'<p>'+stay+'</p>'+
-        '<p class="note" role="status" id="saveStatus"></p>'+
+        '<p class="note" role="status" id="saveStatus"></p>'+exportStatus+
         actions(!ride||ride.phase<ride.end?button('resume',ride?'Continue ride':'Resume here','play'):'',
           ride&&!request.platform?button('platform','Return to platform','back'):'',
           request.platform?button('quit','Main menu','back'):'',
@@ -391,7 +392,7 @@ export function panel(app){
     case 'saveFailed':
       title='Progress not saved'
       body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export your seed, location, notes and progress before leaving or retry the save.</p>'+
-        '<p class="note" role="status" id="saveStatus"></p>'+
+        '<p class="note" role="status" id="saveStatus"></p>'+exportStatus+
         actions(button('resume','Resume','play'),button('quit','Leave without saving','back'),button('home','Retry save','save'),button('export','Export save','load','primary'))
       break
     case 'confirmDelete':{
@@ -411,7 +412,7 @@ export function panel(app){
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
       }).join('')
       body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Files include the seed, location, notes and progress. Survival and Horde runs end on death.</p>'+
-        (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+hr+
+        (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+exportStatus+hr+
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
       break
     }
@@ -428,7 +429,7 @@ export function panel(app){
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
-        ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
+        ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
     case 'pause':
       if(app.online){
@@ -436,7 +437,7 @@ export function panel(app){
         break
       }
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -672,7 +673,7 @@ export function panel(app){
       body=(note?'<p class="note">'+esc(note)+'</p>':'')+
         (r.mean&&r.low?'<div class="split"><h3>'+r.mean+' FPS average</h3><h3>'+r.low+' FPS 1% low</h3></div>':'')+
         hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
-        '<p class="note">Timings include benchmark seed, browser, platform, GPU, scene, settings and frame measurements.</p>'+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
+        '<p class="note">Timings include benchmark seed, browser, platform, GPU, scene, settings and frame measurements.</p>'+exportStatus+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
     case 'error':title='Could not continue';tag='Elsewhere 3D'
       body='<p>'+esc(app.data)+'</p><p>Open Saved games from the main menu to recover the last confirmed checkpoint.</p>'+
