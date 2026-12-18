@@ -11,12 +11,21 @@ import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {locateBoats,boatMarker} from './boats/locations.js'
 import {movedPlanes} from './aircraft.js'
-import {icon,esc,button} from './icons.js'
+import {icon,esc,button,identifier} from './icons.js'
+import {metres} from './location.js'
+import {viewParams} from '../Elsewhere/app/view-link.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {waterCycle,waterStage,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {TAU,clamp,dist,street,water,width,bounds,centroid,contains,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
+
+export function coordinates(p,places=1){
+  return '<bdi dir="ltr" translate="no">X '+metres(p[0],places)+' m  Y '+metres(p[1],places)+' m</bdi>'
+}
+export function mapReference(place,seed,p){
+  return '<span>'+identifier(place)+'  /  '+identifier(seed)+'  /  '+coordinates(p)+'</span>'
+}
 
 // Both views read the saved game clock on demand. A panel can remain
 // open while the simulation is paused without starting another timer.
@@ -100,7 +109,7 @@ export class Atlas{
       const g=app.game
       const same=g&&g.seed===q.seed
       const route=same&&(q.journey?.length>1||q.plan?.mode==='indoor')
-      update('where3d',esc(q.seed)+'<small>'+q.x.toFixed(1)+' E  /  '+q.y.toFixed(1)+' S</small>')
+      update('where3d',identifier(q.seed)+'<small dir="ltr" translate="no">'+metres(q.x)+' m E  /  '+metres(q.y)+' m S</small>')
       update('atlasActions',(same?square('locateAtlas','crosshair','Centre on survivor')+button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
         button('travel',same?'Travel here':'Play here','compass','primary'))
       if(same&&!this.sent){this.send('progress',{seed:g.seed,progress:g.snapshot()});this.sent=true}
@@ -124,7 +133,7 @@ export class Atlas{
     if(this.frame!==frame)return
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
-    frame.dataset.viewport=new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.dataset.viewport=viewParams({seed,x:p[0],y:p[1],z:16.5})
     frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
     frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
     frame.srcdoc=viewerSource
@@ -342,8 +351,7 @@ export class FieldMap{
     this.routeMessage=this.pinName=''
     if(this.source?.motor||this.source?.ad){
       $('panelTitle').textContent=this.g.street||this.g.town
-      document.querySelector('.mapSeed').textContent=this.g.town+'  /  '+this.g.seed+
-        '  /  X '+this.g.p[0].toFixed(1)+'  Y '+this.g.p[1].toFixed(1)
+      document.querySelector('.mapSeed').innerHTML=mapReference(this.g.town,this.g.seed,this.g.p)
     }
     this.source=undefined
     if($('mapNote').textContent!==mapHint)update('mapNote',mapHint)

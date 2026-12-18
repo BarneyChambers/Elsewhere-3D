@@ -69,6 +69,15 @@ function peers(t){
   return {a,b,act,output,sockets,drain,connect}
 }
 
+test('a private start location retains signed coordinates and the unmodified seed',()=>{
+  const g={mode:'explore',seed:'جزر & 雲 + Ōne',p:[-482.10007431,1.7e-8]}
+  const html=expeditionPanel(g)
+  const input=html.match(/id="teamLocation"[^>]+/)[0]
+  assert.match(input,/dir="ltr" translate="no"/)
+  const fragment=input.match(/value="([^"]+)"/)[1].replaceAll('&amp;','&')
+  assert.deepEqual(readLocation(fragment),{seed:g.seed,point:g.p})
+})
+
 test('opening Team is offline, the start fragment works, and a mismatched world never creates a guest peer',async t=>{
   const {a,b,act,output,sockets}=peers(t)
   const html=expeditionPanel(a)

@@ -1,3 +1,4 @@
+import {viewNumber,viewParams} from '../Elsewhere/app/view-link.js'
 import {keyName} from './key-bindings.js'
 import {cancelLift} from './cycles/mount.js'
 import {linked,settleCaravan} from './caravan.js'
@@ -228,15 +229,15 @@ export function flightURL(g,source){
   const position=lens?.p||g.p,alt=f?.y??lens?.y??(g.y+eye)
   const h=lens?Math.atan2(lens.axis[0],-lens.axis[2]):g.camYaw
   const pitch=lens?Math.asin(clamp(lens.axis[1],-1,1)):-g.pitch
-  const yaw=((h*180/Math.PI)%360+360)%360
-  const params=new URLSearchParams({
-    seed:g.seed,x:position[0].toFixed(3),y:position[1].toFixed(3),z:'17',
-    alt:alt.toFixed(3),yaw:yaw.toFixed(3),pitch:(pitch*180/Math.PI).toFixed(3),
-    clock:g.clock.toFixed(3)
-  })
+  const degrees=h*180/Math.PI%360,yaw=degrees<0?degrees+360:degrees
+  const params=viewParams({seed:g.seed,x:position[0],y:position[1],z:17})
+  params.set('alt',viewNumber(alt))
+  params.set('yaw',viewNumber(yaw))
+  params.set('pitch',viewNumber(pitch*180/Math.PI))
+  params.set('clock',viewNumber(g.clock))
   if(f?.level)params.set('level','1')
   const fov=g.aim?.fov??f?.fov
-  if(Number.isFinite(fov))params.set('fov',fov.toFixed(2))
+  if(Number.isFinite(fov))params.set('fov',viewNumber(fov))
   const sky=g.climateControl?.sky||g.weather
   if(sky)params.set('sky',sky)
   const base=['https:','http:'].includes(addr.protocol)?addr.origin+addr.pathname:''

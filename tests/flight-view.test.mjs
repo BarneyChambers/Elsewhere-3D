@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {readLocation} from '../src/location.js'
+import {clockText} from '../src/finds.js'
 import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {flightURL,beginFlightView,toggleFlight} from '../src/flight.js'
 
@@ -32,6 +33,47 @@ test('a flight link preserves the seed, exact camera pose, lighting and time wit
   assert(!beginFlightView(survival,point,view))
   assert(!survival.flight)
 })
+test('mixed scripts, negative coordinates and sub-millimetre camera values survive an exact copy',()=>{
+  const seed='مرفأ + Åa & A\u030a / 風 #?'+ '界'.repeat(54)+'🚢'
+  const g={seed,p:[-2.3e-7,-0],flight:{y:-3.7586182367,level:false,fov:72.125983},camYaw:1e-13,pitch:-.1152587,clock:1439.999999}
+  const fragment=flightURL(g,'file:///private/a.html?debug=1')
+  assert(fragment.length<2048)
+  assert(!fragment.includes('private'))
+  const result=readLocation(fragment)
+  assert.equal(result.seed,seed)
+  assert.deepEqual(result.point,g.p)
+  assert.equal(result.view.alt,g.flight.y)
+  assert.equal(result.view.fov,g.flight.fov)
+  assert.equal(result.view.clock,g.clock)
+  assert.equal(result.view.yaw,g.camYaw*180/Math.PI)
+  assert.equal(result.view.pitch,-g.pitch*180/Math.PI)
+  assert.deepEqual(readLocation(fragment.slice(1)),result)
+})
+
+test('a seed at the solo limit keeps a complete last character and its original spelling',()=>{
+  const stem='東'.repeat(78)
+  const from=seed=>readLocation('#'+new URLSearchParams({seed}))?.seed
+  assert.equal(from('  '+stem+'🌊tail '),stem+'🌊')
+  assert.equal(from(stem+'A🌊tail'),stem+'A')
+  assert.equal(from(stem+'  extra'),stem)
+  assert.equal(from(' α\r\nΒ '),'αΒ')
+  assert.equal(from('  '),undefined)
+  assert.notEqual(from('Å'),from('A\u030a'))
+})
+
+test('a copied view keeps the same minute and day across midnight',()=>{
+  const g=world({mode:'explore'})
+  g.readyAtSpawn()
+  for(const [clock,date,day] of [[0,'00:00',1],[1439.999999,'23:59',1],[1440,'00:00',2],[2880.001,'00:00',3]]){
+    g.clock=clock
+    const {view}=readLocation(flightURL(g,'file:///local/index.html'))
+    assert.equal(view.clock,clock)
+    assert.equal(clockText(view.clock),date)
+    assert.equal(g.date,date)
+    assert.equal(g.day,day)
+  }
+})
+
 test('plain atlas links and invalid camera heights cannot turn flight on',()=>{
   for(const suffix of ['','&alt=','&alt=foo','&alt=Infinity','&alt=-45678']){
     assert.deepEqual(readLocation('#seed=Go&x=10&y=20&z=11'+suffix),{seed:'Go',point:[10,20]})

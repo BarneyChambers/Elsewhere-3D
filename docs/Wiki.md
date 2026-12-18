@@ -322,7 +322,13 @@ Changing the seed changes the destination action to **Play here**, which opens N
 
 Enter **Halcyon** in the atlas seed field and press **Enter**. Within the same generator version a seed recreates the geography. Starting a new survivor with that seed can still place you on a different street.
 
-Coordinates are metres from the starting city. Positive X points east and positive Y points south. A point at `[120, -40]` is 120 metres east and 40 metres north. In a view link, `z` is the map zoom.
+The world seed keeps its case, accents and script. A new solo seed drops outer spaces and line breaks. It takes up to 80 UTF-16 units and leaves out a final character that would be split. Many emoji use two units. Use the same game version and copy a link to preserve the spelling.
+
+Coordinates are metres from the starting city. Positive X points east and positive Y points south. A point at `[120, -40]` is 120 metres east and 40 metres north. Negative X points west. In a view link, `z` is map zoom, `alt` is metres above sea level and `agl` is metres above local ground. Angles are in degrees. Yaw runs clockwise from north and positive pitch looks up. The map and flight displays round for reading. Copied links keep the exact coordinates with decimal points.
+
+The world clock uses 24-hour `HH:mm`. Day 1 begins at `00:00`. After `23:59` comes `00:00` on the next day. A view link records `clock` in simulated minutes since the start of Day 1. Local checkpoint labels use your device time in `YYYY-MM-DD HH:mm:ss local` order. Multiplayer world lists use the date and time format of your browser.
+
+Distances use metres or kilometres. Road speed uses km/h, the helm uses knots and temperatures use °C.
 
 To share a particular spot, copy the atlas address with its view fragment, such as `#seed=Halcyon&x=0&y=0&z=16`. Paste it into **World seed or Elsewhere link** in the game's **New game** screen. Choose **Use random start** to keep the seed and remove the pin.
 

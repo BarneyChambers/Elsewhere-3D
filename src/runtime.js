@@ -1,3 +1,5 @@
+import {viewSeed} from '../Elsewhere/app/view-link.js'
+
 // The menu must remain usable when a device cannot run the 3D world.
 // Only check the resources the game uses. Missing shortcuts are warnings.
 export function inspectRuntime(env,canvas){
@@ -111,7 +113,7 @@ export function diagnosticReport({manifest={},agent='',quality,runtime,category,
     symptom:symptoms.includes(category)?category:'Other',
     runtime:{canStart:!runtime.blocks.length,notices:runtime.warnings.length,
       localStorage:!!runtime.local,catalogue:!!runtime.catalogue}}
-  if(typeof seed==='string'&&seed.trim())data.seed=seed.slice(0,80)
+  if(typeof seed==='string'&&seed.trim())data.seed=viewSeed(seed)
   if(timings){
     data.metrics={}
     for(const key of ['fps','ready','first']){

@@ -169,7 +169,8 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #atlas iframe{display:block;flex:1;border:0;width:100%}
 .atlasbar{display:flex;align-items:center;gap:12px;min-height:65px;padding:10px 19px;background:#141b19;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .atlasbar .button{font-size:16px;min-height:40px;padding:10px 16px}
-#where3d{flex:1;letter-spacing:.035em}
+bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-spacing:normal;overflow-wrap:anywhere}
+#where3d{flex:1;min-width:0;letter-spacing:.035em;overflow-wrap:anywhere}
 #where3d small{display:block;letter-spacing:.04em;color:#b5bbb4}
 #aimcenter{position:absolute;left:50%;top:calc(50% + 32px);transform:translate(-50%,-50%);pointer-events:none;border-radius:100%;color:#dc582f;filter:drop-shadow(0 1px 2px #fff)}
 #fieldmap{width:100%;height:min(49vh,580px);background:#202c29;cursor:crosshair;touch-action:none}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Atlas,FieldMap} from '../src/map.js'
+import {Atlas,FieldMap,coordinates,mapReference} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
@@ -28,6 +28,15 @@ test('pedal bikes use the cycle graph while the walking planner offers accessibl
   assert.match(car.html(),/Drive route/)
 })
 
+test('map labels isolate long names and preserve signs without displaying negative zero',()=>{
+  const town='أرض '.repeat(40)+'Å & 船'
+  const tag=mapReference(town,'MixedCase <script>',[-12.9999,-.004])
+  assert(tag.includes('<bdi translate="no">'+town.replace('&','&amp;')+'</bdi>'))
+  assert(tag.includes('<bdi translate="no">MixedCase &lt;script&gt;</bdi>'))
+  assert(tag.includes('<bdi dir="ltr" translate="no">X -13.0 m  Y 0.0 m</bdi>'))
+  assert(coordinates([-.095,-35000.521],2).includes('X -0.10 m  Y -35000.52 m'))
+})
+
 test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
   const nodes={where3d:{},atlasActions:{}},sent=[]
   let receive
@@ -52,6 +61,7 @@ test('the embedded atlas requires a matching generator before enabling travel or
   }
   view(GENERATOR_ID)
   assert.equal(atlas.view.seed,'Field')
+  assert(nodes.where3d.innerHTML.includes('<bdi translate="no">Field</bdi><small dir="ltr" translate="no">1.0 m E  /  2.0 m S'))
   assert.match(nodes.atlasActions.innerHTML,/Travel here/)
   assert.equal(sent.length,1)
   assert.equal(sent[0].generator,GENERATOR_ID)

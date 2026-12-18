@@ -27,7 +27,7 @@ test('the offline sheet has one local launch and every topic is usable before sc
   assert(sheet.includes('Offline · build A &amp; B')&&sheet.includes(release.build))
   assert(inside.includes(helpHeading)&&inside.includes('Offline · build A &amp; B'))
   assert.equal(topics.size,helpTopics.length)
-  for(const id of ['launch','controls','backup','restore','missing','graphics','problems']){
+  for(const id of ['launch','places','controls','backup','restore','missing','graphics','problems']){
     const topic=topics.get(id)
     assert(topic&&topic.steps.length>=3,id)
     for(const html of [inside,sheet])assert(html.includes(topicBody(topic)),id)

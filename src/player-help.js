@@ -11,6 +11,13 @@ export const helpTopics=[
       'Choose **Start game**. Wait while streets and scenery load. If asked to choose a starting point, pick **Start here** or **Try another street**.',
       'With the default US keys, use **W A S D** to move, the arrow keys to look and **E** to interact. **M** opens the local map. Use **Escape** to close it, then **Escape** again to pause.'
     ],note:'To carry on later, choose **Save and quit**. Wait for the main menu. Use **Continue** for the last survivor or **Saved games** to choose a run. A new game with the same seed creates a separate survivor.'},
+  {id:'places',title:'Read coordinates and share a view',
+    intro:'A world seed is a name. Preserve its case, spaces and accents. A link records the exact numbers behind the rounded labels.',
+    steps:[
+      'Measure from the starting city. **X** increases east and **Y** increases south. At **X −40 m Y 120 m** you are 40 metres west and 120 metres south. **ALT** is metres above sea level.',
+      'Copy a location in **Journal → Team** or use **Map → Copy view**. Paste it into **New game → World seed or Elsewhere link**. Keep the whole code, including any minus signs. Your friend needs a matching game version.',
+      'Read the world clock in 24-hour time. At **00:00** a new day begins. A checkpoint uses the date and time on your device, in year-month-day order with seconds.'
+    ],note:'A view shares its seed, camera, time and weather. Saved games keep your survivor and supplies. Only share a seed you are willing to reveal.'},
   {id:'boats',title:'Take a boat to sea',
     intro:'Choose **New game → Exploration → Start a sea trial** to leave Claymoor in a Reed Skiff. This starts a separate trip. You can also find boats during ordinary journeys.',
     steps:[

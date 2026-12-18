@@ -1,3 +1,11 @@
+import {viewSeed} from '../Elsewhere/app/view-link.js'
+
+// A rounded zero has no direction. Keep full signed precision in links.
+export function metres(value,places=1){
+  const label=value.toFixed(places)
+  return Number(label)===0?Math.abs(value).toFixed(places):label
+}
+
 // Accept both the original viewer's #seed=…&x=…&y=…&z=… fragment and
 // a complete URL. Only read the fields, never navigate to pasted content.
 export function readLocation(input){
@@ -5,7 +13,7 @@ export function readLocation(input){
   const i=value.indexOf('#')
   if(i<0&&!value.startsWith('seed='))return null
   const params=new URLSearchParams(value.slice(i+1))
-  const seed=params.get('seed')?.slice(0,80)
+  const seed=viewSeed(params.get('seed'))
   if(!seed)return null
   const coords=['x','y'].map(k=>params.get(k)?.trim())
   const point=coords.every(v=>v&&Number.isFinite(+v)&&Math.abs(+v)<=2**39)?coords.map(Number):null

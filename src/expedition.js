@@ -1,5 +1,6 @@
 import {button,esc} from './icons.js'
 import {decay,dist,dist2,facing,readableDistance,turn} from './geo.js'
+import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {codeLimit,ExpeditionLink,readDescription} from './expedition-link.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 
@@ -11,7 +12,7 @@ const suits=['hiker','female-mechanic','fisherman']
 const styles=['walk','crouch','swim','travel']
 const stopped=()=>{}
 const radians=a=>Math.atan2(Math.sin(a),Math.cos(a))
-const locationCode=g=>'#'+new URLSearchParams({seed:g.seed,x:g.p[0].toFixed(2),y:g.p[1].toFixed(2),z:'17'})
+const locationCode=g=>shareViewLink('',{seed:g.seed,x:g.p[0],y:g.p[1],z:17})
 const style=g=>g.flight||g.pilot||g.helm||g.driving||g.trainTrip?'travel':g.swimming?'swim':g.crouch?'crouch':'walk'
 const height=y=>Number.isFinite(y)&&y>= -20000&&y<=40000
 const arrived=(goal,p,y,mode)=>(mode==='walk'||mode==='crouch')&&dist2(p,goal.p)<=8**2&&
@@ -197,7 +198,7 @@ export async function expeditionAction(g,action,refresh=stopped,doc=globalThis.d
 }
 
 const control=(id,label,ico,css)=>button('expedition:'+id,label,ico,css)
-const input=label=>'<label>'+label+'<textarea id="teamInput" spellcheck="false" autocomplete="off" maxlength="'+codeLimit+'"></textarea></label>'
+const input=label=>'<label>'+label+'<textarea id="teamInput" dir="ltr" translate="no" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="'+codeLimit+'"></textarea></label>'
 export function expeditionPanel(g){
   if(g.mode==='horde'||g.benchmark)return '<p>Start Survival or Exploration to form a team.</p>'
   const s=sessions.get(g)||{},goal=s.goal
@@ -215,11 +216,11 @@ export function expeditionPanel(g){
       control('ping',g.marker?'Rally at waypoint':'Rally here','signal','primary')
   }else if(!s.link){
     content='<h3>Travel together</h3><p>First send this location to a friend. They can paste it into New game, then open Journal → Team in the same world.</p>'+
-      '<div class="teamLocation"><input aria-label="Start location" id="teamLocation" type="text" readonly value="'+esc(locationCode(g))+'">'+
+      '<div class="teamLocation"><input aria-label="Start location" id="teamLocation" dir="ltr" translate="no" spellcheck="false" type="text" readonly value="'+esc(locationCode(g))+'">'+
       control('location','Copy location','link')+'</div>'+
       '<p class="note">Only exchange codes privately with someone you trust. A direct connection can reveal network addresses. No microphone or camera access.</p>'+
       '<details><summary>Connecting over the internet</summary><p>Some networks need a trusted STUN service to discover your public address. Leave blank for a local connection. Networks requiring a relay cannot connect.</p>'+
-      '<label>Optional STUN host and port<input type="text" id="teamServer" maxlength="260" placeholder="host:port" autocomplete="off"></label></details>'+
+      '<label>Optional STUN host and port<input type="text" id="teamServer" dir="ltr" translate="no" autocapitalize="off" spellcheck="false" maxlength="260" placeholder="host:port" autocomplete="off"></label></details>'+
       control('invite','Create invitation','link','primary')+
       '<hr class="rule">'+input('Or paste an invitation')+control('join','Join team','arrow')
   }else if(s.stage==='gathering'||s.stage==='connecting'){
@@ -227,7 +228,7 @@ export function expeditionPanel(g){
   }else{
     const host=s.stage==='invite'
     content='<h3>'+(host?'Send your invitation':'Send your answer')+'</h3>'+
-      '<textarea aria-label="Your code" id="teamOutput" readonly spellcheck="false">'+esc(s.code)+'</textarea>'+
+      '<textarea aria-label="Your code" id="teamOutput" dir="ltr" translate="no" readonly spellcheck="false">'+esc(s.code)+'</textarea>'+
       control('copy',host?'Copy invitation':'Copy answer','link','primary')+
       (host?input('Paste the answer from your friend')+control('accept','Connect','arrow'):
         '<p>Keep this game open while the host accepts your answer.</p>')+finish

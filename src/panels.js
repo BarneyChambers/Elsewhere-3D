@@ -47,14 +47,14 @@ import {appraise,priceContext,itemMass} from './appraisal.js'
 import {stamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
-import {icon,button,esc} from './icons.js'
+import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
 import {items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
-import {FieldMap,localWaterStage} from './map.js'
+import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
@@ -153,7 +153,7 @@ function journal(app,g){
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
     Cycled:readableDistance(g.stats.cycled||0),'By motorbike':readableDistance(g.stats.motorcycled||0),
-    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
+    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
@@ -315,17 +315,17 @@ function survey(a,g){
     (levels?hr+'<h3>'+esc(levels.name)+'</h3>'+(levels.raise?fact('Upper lane rise',levels.raise.toFixed(2)+' m'):
       fact('S1 platform',levels.platform.toFixed(2)+' m')+fact('Street',levels.ground.toFixed(2)+' m')+
       (levels.concourse==null?'':fact('Arcade',levels.concourse.toFixed(2)+' m'))):'')+
-    hr+'<p class="note">'+esc(a.seed)+'<br>'+a.p[0].toFixed(2)+' E · '+a.p[1].toFixed(2)+' S</p></div>'+
+    hr+'<p class="note">'+identifier(a.seed)+'<br>'+coordinates(a.p,2)+'</p></div>'+
     '<div><h3>Map features</h3><div class="list">'+(features||'<p class="note">No mapped objects within 21 m.</p>')+'</div></div></div>'+
     actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))
 }
-function survivorHeading(e){
+function survivorHeading(e,town=esc){
   const trip=postcards.find(c=>c.id===e.postcard)
-  return (trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])
+  return (trip?esc(trip.title)+' · ':'')+town(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
 function survivorDetails(e){
-  return '<strong>'+survivorHeading(e)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small><bdi translate="no">'+esc(e.seed)+'</bdi> / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
+  return '<strong>'+survivorHeading(e,identifier)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
+    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+identifier(e.seed)+' / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
 }
 
 const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
@@ -333,7 +333,7 @@ export function panel(app){
   hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
-  let title,tag=loc,body,size=''
+  let title,tag=loc,body,size='',mapLabel
   switch(id){
     case 'multiplayer':
       title=app.data.room?'Join world':app.online?.room&&app.online.state!=='closed'?'Invite a friend':
@@ -354,7 +354,7 @@ export function panel(app){
         problem?problem+' You can still explore the map with a new character.':
         saved?'Open a separate copy of this survivor or explore the map with a new character. Existing saves stay intact.':
         'This file contains a world without a survivor. Start a new Exploration run at the saved location.'
-      body=(saved?'<h3>'+esc(saved.town)+' · Day '+(1+Math.floor(saved.clock/1440))+'</h3>':'')+
+      body=(saved?'<h3>'+identifier(saved.town)+' · Day '+(1+Math.floor(saved.clock/1440))+'</h3>':'')+
         '<p>'+esc(note)+'</p>'+
         (app.data.omittedTrail?'<p>The trail pack and its progress stay in the original save. The new copy opens without them.</p>':'')+
         actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
@@ -421,9 +421,9 @@ export function panel(app){
       if(app.motorRequest&&app.mode==='explore')tag='Motor Pool / '+esc(app.motorRequest)+' ready in the Motor Book'
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick"><div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
-        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
-        <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
@@ -437,7 +437,7 @@ export function panel(app){
         break
       }
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -461,7 +461,7 @@ export function panel(app){
     case 'shareView':
       title='Share a view'
       body='<p>This link includes the seed, camera position and direction, zoom, game time and weather. It leaves out your survivor, notes and progress.</p>'+
-        '<textarea id="viewLink" aria-label="View link" spellcheck="false" readonly>'+esc(app.data.link)+'</textarea>'+
+        '<textarea id="viewLink" translate="no" dir="ltr" aria-label="View link" spellcheck="false" readonly>'+esc(app.data.link)+'</textarea>'+
         '<p id="linkStatus" class="note" role="status">Paste the whole link into New game to visit this location in Exploration.</p>'+
         actions(close,button('copyLink','Copy link','link','primary'))
       break
@@ -647,22 +647,22 @@ export function panel(app){
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
       title=ad?carSpec(ad).name:motor?motor.nick||carSpec(motor).name:g.street||g.town
-      tag=(run?.place||ad?.road||motor?.lastTown||g.town)+'  /  '+g.seed+'  /  X '+at[0].toFixed(1)+'  Y '+at[1].toFixed(1)
+      mapLabel=mapReference(run?.place||ad?.road||motor?.lastTown||g.town,g.seed,at)
       size='wide';app.map=new FieldMap(app);body=app.map.html();break
     }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
-      body='<p class="note">Survival · '+esc(g.seed)+'</p><p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
+      body='<p class="note">Survival · '+identifier(g.seed)+'</p><p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
         (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
         actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
     case 'victory':
       title='Horde cleared';tag=phrase('horde.clear','Round {round}  /  {town}',{round:g.round.number,town:g.town})
-      body='<p class="note">Horde · '+esc(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
+      body='<p class="note">Horde · '+identifier(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
       title='You died';tag=phrase('life.lastDay','Day {day}  /  {town}',{day:pad2(g.day),town:g.town})
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
-        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${esc(g.seed)}</p>`+
+        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${identifier(g.seed)}</p>`+
         (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+
         actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
@@ -694,7 +694,7 @@ export function panel(app){
   const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook',Boats:'.boatBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
-    <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
+    <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${mapLabel??(id==='runCopy'?identifier(tag):esc(tag))}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}

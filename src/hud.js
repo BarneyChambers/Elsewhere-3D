@@ -23,7 +23,8 @@ import {ariaKeys,keyName,keyText,cap,compactKey} from './control-labels.js'
 import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
-import {icon,esc,button} from './icons.js'
+import {icon,esc,button,identifier} from './icons.js'
+import {metres} from './location.js'
 import {airframes} from './airframes.js'
 import {helmHud} from './boats/controls.js'
 import {visibleBoat} from './boats/locations.js'
@@ -285,7 +286,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   const metro=metroLocation(g)
   minimap(g,$('minimap'),chart,obj.p,peer?.p,meeting,metro)
   compass(g)
-  const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
+  const coords=g.flight?`<div class="flightFix" dir="ltr" translate="no"><span><i>X</i> ${metres(g.p[0])} m</span><span><i>Y</i> ${metres(g.p[1])} m</span><span><i>ALT</i> ${metres(g.flight.y)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${identifier(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
   update('directions',metro?
     `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>Ⓜ</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:

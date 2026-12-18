@@ -76,8 +76,9 @@ import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
 import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from './hud.js'
-import {esc,icon} from './icons.js'
+import {esc,icon,identifier} from './icons.js'
 import {inspectionPoint} from './inspection.js'
+import {viewSeed} from '../Elsewhere/app/view-link.js'
 import {readLocation} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
@@ -168,7 +169,7 @@ class App{
         return
       }
       const siege=params.has('siege')
-      const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
+      const link=readLocation(location.hash)||(siege&&{seed:viewSeed(params.get('siege'))||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
         this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
       }
@@ -341,7 +342,7 @@ class App{
       if(profile)d.outfit=profile.outfit
     }
     if(!d.room&&!selected){
-      d.seed=$('crewSeed').value.trim()||randomSeed()
+      d.seed=viewSeed($('crewSeed').value)||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
     }
     const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...d.dna&&{dna:d.dna},...(d.room?
@@ -956,12 +957,12 @@ class App{
       await this.travel({seed:g.seed,x:x+1.8,y,regroup:true})
     }else if(cmd==='new'){
       this.rules=standardRules;this.rulesOpen=false
-      this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
+      this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
         if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
-      }else await this.start({seed:$('seed').value.trim().slice(0,80)||randomSeed(),testKit:this.testKit,
+      }else await this.start({seed:viewSeed($('seed').value)||randomSeed(),testKit:this.testKit,
         mode:this.mode,siege:this.siege,rules:this.rules,nonce,point:this.point})
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
@@ -1015,8 +1016,8 @@ class App{
       const {seed,point}=this.data
       await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
     }else if(cmd==='mode'){this.mode=k;panel(this)}
-    else if(cmd==='unpin'){this.point=null;panel(this)}
-    else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
+    else if(cmd==='unpin'){this.point=this.link=null;panel(this)}
+    else if(cmd==='roll'){this.point=this.link=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
       try{
         const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
@@ -1452,15 +1453,16 @@ class App{
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
-        const link=readLocation(el.value)
+        const link=!e.isComposing&&readLocation(el.value)
         if(link){
           this.link=link;this.seed=link.seed;this.point=link.point
           if(link.view)this.mode='explore'
           panel(this)
           $('seed').focus()
         }else{
-          this.seed=el.value.slice(0,80);this.point=null
-          if($('spawnNote'))$('spawnNote').textContent='Start in a random settlement generated from this seed.'
+          this.seed=viewSeed(el.value);this.point=this.link=null
+          if($('spawnNote'))$('spawnNote').innerHTML=el.value.trim().length>80?
+            'Long seed. Starting with '+identifier(this.seed)+'.':'Start in a random settlement generated from this seed.'
         }
       }
       if(el.id==='outfit'){this.outfit=el.value;this.fitting.load(el.value)}

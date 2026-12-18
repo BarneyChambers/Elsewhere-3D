@@ -67,5 +67,6 @@ export const glyphs={
 glyphs.fire=glyphs.flame
 export const icon=(name,n=19)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" stroke-width="1.7" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${glyphs[name]||glyphs.box}"/></svg>`
 export const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+export const identifier=value=>'<bdi translate="no">'+esc(value)+'</bdi>'
 export const button=(code,label,ico,extra='',right='')=>`<button type="button" class="button ${extra}" data-do="${code}">${ico?icon(ico):''}<span>${esc(label)}</span>${right}</button>`
 

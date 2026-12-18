@@ -121,6 +121,20 @@ test('validation and interrupted storage fail locally with no raw diagnostics or
   assert.equal(app.saved,undefined)
 })
 
+test('the world picker isolates mixed-script names, private seeds and the local date',t=>{
+  const panelNode={querySelectorAll:()=>[]}
+  for(const [key,value] of Object.entries({document:{getElementById:()=>panelNode},location:{protocol:'https:'}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+    globalThis[key]=value
+  }
+  const updated=new Date(2026,9,4,0,2,5).getTime(),game={mode:'explore',seed:'سافر+aA<海>'}
+  const name='أرض'.repeat(7)+' Å'
+  panel({panelId:'multiplayer',data:{pick:true,worlds:[{game,updated,name}]}})
+  const when=new Date(updated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
+  for(const text of ['سافر+aA&lt;海&gt;',name,when])assert(panelNode.innerHTML.includes('<bdi translate="no">'+text+'</bdi>'))
+})
+
 test('identical seeds and towns remain distinguishable in the list and delete confirmation',t=>{
   const element={querySelectorAll:()=>[]}
   globalThis.document={getElementById:()=>element}
