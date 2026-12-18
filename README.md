@@ -1,12 +1,28 @@
 # Elsewhere 3D
 
+[![64 scenes from Elsewhere 3D in an eight-by-eight grid, from neon streets and infected subway platforms to icy fjords, woodland falls and desert arches](docs/screens/elsewhere-64.webp)](docs/screens/elsewhere-64.webp?raw=true)
+
+<details>
+<summary>Open any of the 64 scenes</summary>
+
+| Row | Scenes from left to right |
+| --- | --- |
+| **1** | [Neon rain](assets/postcards/lanterns.webp) · [Brookfield Abbey](docs/screens/heritage-abbey.jpg) · [Prism 70 takeoff](docs/screens/airliner.jpg) · [Street pursuit](docs/screens/chase.jpg) · [The dairy](assets/postcards/dairy.webp) · [Last light at the refuge](assets/postcards/bothy.webp) · [Superbike](docs/screens/riding-superbike.jpg) · [The eye of the cape](assets/postcards/needleeye.webp) |
+| **2** | [Alpine crossing](docs/screens/alpine.jpg) · [Blue tiles](assets/postcards/porcelain.webp) · [Laboratory L-25](docs/screens/metro-lab.jpg) · [Rock arch](assets/formations/rock-arch.webp) · [Riding together](docs/screens/passenger.jpg) · [Over Kaldvik](assets/postcards/fjord.webp) · [Market square](assets/postcards/centre.webp) · [Truck in the horde](docs/screens/truck.jpg) |
+| **3** | [Hauty Brickworks](docs/screens/heritage-hauty.jpg) · [Roe deer](docs/screens/deer.jpg) · [The open garage](assets/postcards/housekeys.webp) · [Wickhaven S1](docs/screens/wickhaven-s1.jpg) · [Weavers crossing](assets/postcards/skybridge.webp) · [City bicycle](docs/screens/riding-city.jpg) · [Platform outbreak](docs/screens/metro-outbreak.jpg) · [The sentinels](assets/postcards/sentinels.webp) |
+| **4** | [Meadow Way](assets/postcards/picket.webp) · [Bunker reserve](docs/screens/metro-reserve.jpg) · [Glass towers](assets/postcards/highline.webp) · [Above the tide](assets/postcards/pilehouse.webp) · [Collapse chamber](assets/formations/collapse-chamber.webp) · [Ferry in the mist](docs/screens/ferry.jpg) · [The Fisherman](docs/screens/fisherman.jpg) · [The long cable](assets/postcards/gondola.webp) |
+| **5** | [The Mechanic](docs/screens/mechanic.jpg) · [The ice bowl](assets/postcards/cirque.webp) · [Library Arcade](assets/postcards/colonnade.webp) · [Open water](docs/screens/swim.jpg) · [Tuning day](assets/postcards/gt.webp) · [Upper bend](docs/screens/upper-bend.jpg) · [Across the dam](assets/postcards/crest.webp) · [Blue hour](assets/postcards/bluehour.webp) |
+| **6** | [Seven fluted spurs](assets/postcards/flutes.webp) · [Finchway](docs/screens/metro-finchway.jpg) · [Upstairs office](docs/screens/upstairs.jpg) · [The high table](assets/postcards/tabletop.webp) · [The lost stream](assets/postcards/ponor.webp) · [Under the cranes](assets/postcards/gantry.webp) · [Street sprint](docs/screens/sprint.jpg) · [Black glass](assets/postcards/aa.webp) |
+| **7** | [Across the slip faces](assets/postcards/slipface.webp) · [Through the trees](docs/screens/woodland-falls.jpg) · [Millham Trader](assets/postcards/trader.webp) · [Stranded carriage](docs/screens/metro-train.jpg) · [Water break](docs/screens/drink.jpg) · [Morning rush](assets/postcards/rushhour.webp) · [Net lane](assets/postcards/netlane.webp) · [Rollover](docs/screens/rollover.jpg) |
+| **8** | [Ari](docs/screens/ari.jpg) · [The notched rim](assets/postcards/ember.webp) · [The Puffin](assets/postcards/camp.webp) · [Under the snow shed](assets/postcards/snowshed.webp) · [Staff entrance](docs/screens/metro-l25.jpg) · [The Great Quad](assets/postcards/quad.webp) · [Infected at B-07](docs/screens/bunker-infected.jpg) · [The tilted beds](assets/postcards/hogback.webp) |
+
+The grid uses in-game screenshots, Postcards and landform surveys. Some frames are cropped. To visit the top-left scene, choose **Postcards → City walks → Neon rain** in the game.
+
+</details>
+
 **An open-world zombie survival game for desktop browsers.** Pick a seed and [Elsewhere](https://github.com/BarneyChambers/Elsewhere) generates a world you can explore on foot, by road, by rail or by air. Survive on your own, share a world with friends, or switch off the outbreak and see where the road goes.
 
 [**Run locally**](#run-locally) · [First game](#your-first-game) · [Underground](#underground-railways) · [Infected](#infected-in-the-sandbox) · [Multiplayer](#multiplayer) · [Controls](#controls) · [All 140 Postcards](docs/Postcards.md) · [Player wiki](docs/Wiki.md)
-
-![The Hiker outside Starling Photo on a rain-soaked street in Gaowan, with neon signs reflected in the road at dusk](docs/screens/neon-rain.jpg)
-
-*Gaowan at dusk. To start on this street, choose **Postcards → City walks → Neon rain**.*
 
 ## From the atlas to the street
 
