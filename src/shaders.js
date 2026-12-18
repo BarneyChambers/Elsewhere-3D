@@ -1,6 +1,7 @@
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {workcloth} from './workwear.js'
 import {stairFinishes} from './stair-finishes.js'
+import {shadeFinish} from './window-dressing.js'
 import {stairOcclusion} from './stair-shade.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
@@ -2221,11 +2222,18 @@ void main(){
  #endif
  #ifndef RIGID_TRIM
  // Both ordinary and damaged panes use the transparent window pass.
+ vec2 paneUV=st;
+ float dress=-1.;
+ if((m==15||m==38||m==61)&&st.x<-.5&&st.y<-.5){
+   vec2 tag=floor(-st*.5-.25);
+   dress=dot(tag,vec2(1.,16.));
+   paneUV+=2.*(tag+1.);
+ }
  if(m==61){
    // Thin triangular splinters cling to the edges of the damaged sash.
-   vec2 nearEdge=min(st,1.-st);
+   vec2 nearEdge=min(paneUV,1.-paneUV);
    float slot=min(nearEdge.x,nearEdge.y);
-   float edge=nearEdge.x<nearEdge.y?st.y:st.x;
+   float edge=nearEdge.x<nearEdge.y?paneUV.y:paneUV.x;
    float n0=edge*17.+vc.b*11.;
    float jag=(.04+.15*hash2(vec2(floor(n0),vc.b)))*abs(fract(n0)-.63);
    float depth=.009+jag;
@@ -2239,33 +2247,35 @@ void main(){
    if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
    bool shop=m==23||m==39;
-   float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+   float edge=min(min(paneUV.x,1.-paneUV.x),min(paneUV.y,1.-paneUV.y));
    // Each frame has a constant tint. A second layer slides behind the
    // glazing, so the curtains and reflections move at different depths.
    float seed=hash2(floor(vc.xy*255.+.5))+vc.b*3.239;
    seed=fract(seed);
    vec2 quadrant=vec2(step(.44,seed),shop?0.:1.);
-   vec3 old=tex(15,clamp(st,.013,.987)*.5+quadrant*.5);
+   vec3 old=tex(15,clamp(paneUV,.013,.987)*.5+quadrant*.5);
    vec3 rr=reflect(ray,n);
    vec2 away=vec2(dot(rr,vec3(n.z,0.,-n.x)),rr.y);
    // Project the view through the reveal, then a little further onto
    // the curtains. Both depths stay attached to the sash in motion.
    float facing=sat(-dot(n,ray));
    vec2 stepIn=away/max(.32,facing);
-   vec2 recess=st+stepIn*(shop?.027:.071);
+   vec2 recess=paneUV+stepIn*(shop?.027:.071);
    vec2 roomUV=recess+stepIn*(.034+.057*seed);
-   float dirt=tex(2,st*vec2(1.86,.4)+seed).r;
-   float aa=min(.031,.5*max(fwidth(st.x),fwidth(st.y)));
+   float dirt=tex(2,paneUV*vec2(1.86,.4)+seed).r;
+   float aa=min(.031,.5*max(fwidth(paneUV.x),fwidth(paneUV.y)));
    float frame=1.-smoothstep(.02-aa,.032+aa,edge);
    float sash=shop?.008:.013;
-   float crossbar=min(abs(st.x-.5),abs(st.y-.61));
-   if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(st.x-.5)-.25)*1.64);
+   float crossbar=min(abs(paneUV.x-.5),abs(paneUV.y-.61));
+   if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(paneUV.x-.5)-.25)*1.64);
    float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
    float value=roomUV.y;
    float type=fract(seed*8.91);
    vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
    room*=.37+.68*smoothstep(.01,.73,1.-value);
-   if(!shop&&seed>.276&&seed<.71){
+   if(dress>=0.){
+     ${shadeFinish}
+   }else if(!shop&&seed>.276&&seed<.71){
      float w=.13+type*.27+.31*abs(value-.41);
      float x=min(roomUV.x,1.-roomUV.x)+(.5-seed)*.198*(roomUV.x-.5);
      float fold=.73+.214*sin(53.*roomUV.x+seed*9.+value*.94);
@@ -2285,7 +2295,7 @@ void main(){
    vec3 lining=mix(vec3(.109,.093,.078),vec3(.461,.429,.364),1.-smoothstep(-.012,.031,recess.y));
    vec3 glass=mix(lining,mix(room,old,shop?.29:.116),jamb)*(.51+.49*contact);
    float glancing=1.-facing;
-   float tint=clamp(.061+glancing*glancing*.663+st.y*.079+wet*.047+.079*type,.08,.79);
+   float tint=clamp(.061+glancing*glancing*.663+paneUV.y*.079+wet*.047+.079*type,.08,.79);
    float reflectedEdge=noise2(away*vec2(9.,2.))+(.5-type)*.15;
    vec3 groundTint=vec3(.147,.154,.153)*(.4+.6*day);
    vec3 glow=mix(groundTint,skyBase(rr),smoothstep(.025,.37,rr.y+reflectedEdge*.22));
@@ -2306,7 +2316,7 @@ void main(){
      albedo=mix(vec3(.126,.159,.164),vec3(.099,.28,.324)*(.81+seed*.24),clear);
      reflectivity=clear*(.595+tint*.30);reflections*=vec3(.64,.81,.915);
    }
-   spec=.49*clear;shine=(.05+st.y*.093)*clear;
+   spec=.49*clear;shine=(.05+paneUV.y*.093)*clear;
    if(seed>(vc.r>.917?.69:.882)&&clear>.01){
      float lamp=(1.-day)*fade*clear;
      reflectivity+=lamp*.422;

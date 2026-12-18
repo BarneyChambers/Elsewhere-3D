@@ -274,6 +274,21 @@ this incident with the abandoned car.
 Run `pnpm test tests/street-debris.test.mjs tests/countryside.test.mjs`
 to check the two sites, including a chase past the wreck.
 
+## Comparing windows from the street
+
+In **Hollow-18PWFT0**, look at the curtains near east −3,720,909 m
+and south 8,772,714 m. Then walk southwest to the blinds by east
+−3,720,974 m and south 8,772,793 m. Different windows in one home
+share cloth and upkeep. The draw of the curtain, height of a blind
+and missing slats can vary between rooms. A broken pane leaves the
+centre clear in the interior.
+
+The [household window details](../src/window-dressing.js) use the same
+window locations as the floor plan. Some ground-floor panes sit inside
+the wall with a return on every edge. Run
+`pnpm test tests/window-dressing.test.mjs tests/plots.test.mjs` for
+the study parcels, street survey and colour checks.
+
 ## Continuing Terra Omnia
 
 Use the [handoff in the pinned atlas](../Elsewhere/docs/geomorphology/Handoff.md) for the outstanding terrain work, paired checks and exact sites to revisit from the road and on foot.

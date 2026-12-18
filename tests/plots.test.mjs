@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {dressWindow} from '../src/frontage.js'
+import {shadeCode,shadeUV} from '../src/window-dressing.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
 import {contains,segDist2,lerp,width,tile} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
@@ -55,6 +56,26 @@ test('the exterior material choices follow the mapped construction types',()=>{
     }
   }
   for(const mat of [T.brick,T.seam,T.siding,T.clay,T.fence,T.hedge,T.louver,T.bill])assert(ids.has(mat),String(mat))
+})
+
+test('Hollow keeps each home’s street glazing on its real interior cuts',()=>{
+  const homes=new Set(),kinds=new Set()
+  let count=0
+  for(const sector of sectors)for(const room of sector.rooms){
+    if(room.tier==null||!room.walls)continue
+    for(const [index,wall] of room.walls.entries())for(const c of wall.holes){
+      if(c.door)continue
+      const code=shadeCode(room.salt,index,c.x,room.tier)
+      const data=sector.glass.data,k=c.slot*STRIDE
+      assert.equal(data[k+8],T.homeGlass)
+      assert.deepEqual(Array.from(data.slice(k+6,k+8)),shadeUV(code))
+      homes.add(room.id)
+      kinds.add(code&7)
+      count++
+    }
+  }
+  assert(homes.size>60&&count>800)
+  assert.equal(kinds.size,8)
 })
 
 test('a planter cannot project through a party wall or clip a neighbouring return',()=>{
