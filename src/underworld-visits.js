@@ -1,3 +1,4 @@
+import {stockAt} from './underworld-train.js'
 import {add,basis,heading,unit,sub} from './geo.js'
 
 const northwick={seed:'Halcyon',point:[0,0]}
@@ -6,6 +7,7 @@ const visits={
   'metro-hall':northwick,
   'metro-platform':northwick,
   'metro-bore':northwick,
+  'metro-train':{seed:'Halcyon',point:[-2046.795,3339.508]},
   'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413]}
 }
 
@@ -31,6 +33,9 @@ export function enterMetro(g,key){
     y=g.space.height(p);aim=s.entry
   }else if(key==='metro-hall'){
     p=q(-8,0);y=s.y+6.3
+  }else if(key==='metro-train'){
+    const car=stockAt(s,deck).cars[0]
+    p=car.q(-4,0);aim=car.q(14,0)
   }else if(key==='metro-bore'){
     p=add(s.centre,axis,side*43);y=deck.y
     aim=add(s.centre,axis,side*65)

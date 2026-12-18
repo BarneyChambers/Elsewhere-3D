@@ -225,6 +225,6 @@ void main(){
    float farRay=(max(cameraPosition.y-deck.x,0.)+1600.)/max(.0001,-r.y);
    color=aerialClouds(color,cameraPosition+r*farRay);
  }
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(mix(color,vec3(.038,.055,.066),burial),1.);
 }
 `

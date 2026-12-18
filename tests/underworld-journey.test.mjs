@@ -11,6 +11,7 @@ function access(s,deck,side){
   const stairs=stationPath(s)
   const aisle=stationExitPath(s,deck,side)
   const train=stationTrainPath(s,deck)
+  assert.ok(train.length>2,'expected an accessible train at '+s.name)
   const i=stairs.findIndex(([p,h])=>dist(p,aisle[0][0])<1e-5&&Math.abs(h-aisle[0][1])<1e-6)
   assert.ok(i>=0)
   const street=add(s.entry,unit(sub(s.entry,s.centre)),1.5)

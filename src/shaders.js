@@ -2809,7 +2809,7 @@ void main(){
  }
  if(lightOn>0.&&d<32.){
    vec3 v=lampOrigin-vp;
-   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v))*smoothstep(.11,.81,d);
+   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v))*smoothstep(.11,.81,d)*(1.-.29*burial);
  }
  if(d<67.&&emissive<.95){
    for(int j=0;j<6;j++){
