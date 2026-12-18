@@ -20,6 +20,12 @@ The fixture places one infected six metres from a stationary target in Yard. The
 
 Before the doorway fix, the pursuer oscillated between roughly `[1, -4]` and `[1, -3.87]` for over four seconds after the gate opened. The field had a five-cell route and the collision timer was zero. The projected doorway centre and the shorter approach now lead through the opening. The regression also rotates the wall, changes the gap and checks for clipping on every tick.
 
+## Crowd route
+
+`node tools/pursuit-route.mjs queue/130` prints JSON for a repeatable 250-actor queue. Omit the ID for a smaller report, or use `pnpm test tests/pursuit-route.test.mjs` to check every crossing. Concourse is a controlled simulation fixture with a street bend, a 4.4 m gate, a footbridge and a straight flight to an upper landing. The gate closes one second in and reopens at six seconds. The water mask, stair barriers, upper floor, shared field, vision, actor speeds and contact cooldown use game code.
+
+The target stands still. Each accepted bite records first contact and removes that pursuer from the queue, keeping the target alive and freeing the front row. The report gives elapsed seconds for each crossing, distance to the goal, travelled metres, pursuit ticks, peak speed, collision timer and longest pause for every ID. A long stationary queue is possible while the front row waits through attack recovery. The test fails if an actor disappears, jumps, crosses an obstruction, attacks through a floor or fails to reach the target. This fixture measures traversal and attack eligibility. It cannot establish a frame budget or predict survival time.
+
 ## Follow another actor
 
 Import `PursuitTrace` from `tools/pursuit-trace.mjs` in a local diagnostic. Create `const trace = new PursuitTrace(id)` once and call `trace.sample(game)` immediately after each simulation step. For a dedicated world, use the seat running the selected actor. The report is a detached observation of that game. It contains no saved world or inputs. Only the bundled gate fixture includes everything required for a replay.

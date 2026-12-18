@@ -1,7 +1,26 @@
-import {clamp,hash,roll} from './geo.js'
+import {clamp,dist2,hash,roll} from './geo.js'
 import {MIN_PURSUIT_SPEED,PURSUIT_SPEED} from './pace.js'
 
 const smooth=t=>t*t*(3-2*t)
+
+// Sliding around the rounded end of a wall can project the capsule
+// slightly farther than the requested step. Re-sweep a shorter move.
+// Interpolating the result would cut a chord through the same jamb.
+export function pursuitStep(space,p,delta,y,limit,ignore){
+  let next=space.move(p,delta,y,.291,1.6,ignore)
+  const budget=(limit+1e-7)**2
+  let actual=dist2(next,p)
+  if(actual>budget){
+    const scale=.97*limit/Math.sqrt(actual)
+    next=space.move(p,[delta[0]*scale,delta[1]*scale],y,.291,1.6,ignore)
+    actual=dist2(next,p)
+  }
+  // In a tight gap the last correction against one post can push the
+  // capsule back inside its neighbour. Only recheck redirected moves.
+  if(Math.abs(next[0]-p[0]-delta[0])+Math.abs(next[1]-p[1]-delta[1])>1e-6&&
+     (actual>budget||space.solid(next,y,.291,1.6,ignore))&&!space.solid(p,y,.291,1.6,ignore))return p
+  return next
+}
 
 // Sample at simulation time. A change of frame rate, save, or network owner
 // must not re-roll an approaching runner's turn in the middle of a stride.

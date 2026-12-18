@@ -1,7 +1,7 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
 import {Soundscape,listen,remember,searchNearby} from './infected-perception.js'
 import {signalPursuit} from './pursuit-cues.js'
-import {steerPursuit} from './infected-steering.js'
+import {steerPursuit,pursuitStep} from './infected-steering.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
@@ -1248,7 +1248,7 @@ export class Horde{
       // The occupied car has already been swept at its current transform.
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
-        g.space.move(z.p,delta,ground,.291,1.6,g.speed>.21?g.driving:null)
+        pursuitStep(g.space,z.p,delta,ground,limit,g.speed>.21?g.driving:null)
       if(!z.metro&&!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
