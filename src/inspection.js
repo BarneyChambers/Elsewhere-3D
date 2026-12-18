@@ -60,7 +60,14 @@ function waterSurvey(world,p,terrain){
     if(inundation==null)continue
     bands.set(inundation,part==='marsh_edge'?'Marsh edges':f.tags.name)
   }
-  return {id:site.id,code,name:stop.name,facts,description:stop.description,
+  // Use the complete survey rather than the nearest clipped map segment.
+  // A dry gravel bar or the main channel must not inherit a side arm's data.
+  const branch=terrain.water==='river'&&site.features.find(f=>
+    f.waterscape.part==='bank'&&inShape(p,f))
+  const profile=branch&&world.riverProfile(branch.id)
+  const readings=profile?[['Channel',profile.name],['Side channel length',Math.round(profile.metres)+' m'],
+    ['Fall along channel',profile.fall.toFixed(2)+' m'],...facts]:facts
+  return {id:site.id,code,name:stop.name,facts:readings,description:stop.description,
     depth:terrain.depth,inundation:terrain.inundation,
     bands:[...bands].sort((a,b)=>a[0]-b[0])}
 }

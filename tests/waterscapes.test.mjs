@@ -80,6 +80,24 @@ test('each tidal and river contour controls surface ink, navigation, movement an
   assert.equal(count,9)
 })
 
+test('a Delta-2 field inspection identifies the surveyed side channel and excludes its dry bar',()=>{
+  const world=new World('Delta-2'),land=new Land(world)
+  const profile=world.riverProfile('floodplain/-3/3/thread0')
+  const p=profile.points[Math.floor(profile.points.length*.5)].p
+  const readings=Object.fromEntries(inspect(world,p).waterscape.facts)
+  assert.equal(readings.Channel,profile.name)
+  assert.equal(readings['Side channel length'],Math.round(profile.metres)+' m')
+  assert.equal(readings['Fall along channel'],profile.fall.toFixed(2)+' m')
+  const sector=land.generate(...p.map(tile),0,'explore')
+  assert.ok(sector.features.some(f=>f.id===profile.id))
+  const space=new Space()
+  space.add(sector)
+  assert.equal(space.water(p),true)
+  const site=world.waterscapesIn(centerBox(p,1))[0]
+  const dry=site.features.find(f=>f.waterscape.part==='bar').waterscape.centre
+  assert.equal(Object.fromEntries(inspect(world,dry).waterscape.facts).Channel,undefined)
+})
+
 test('open channels stay wet and the shingle, dune and tombolo stay dry across sector seams',()=>{
   const space=new Space()
   for(const site of [reach(0),reach(3)])for(const f of site.features){
