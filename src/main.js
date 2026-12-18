@@ -1,3 +1,4 @@
+import {GraphicsRecovery} from './graphics-recovery.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
@@ -100,6 +101,7 @@ delete GAME_FILES.art
 document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
+    this.graphics=new GraphicsRecovery()
     const params=new URLSearchParams(location.search)
     try{sessionStorage.removeItem('elsewhere-load')}catch{}
     this.wheel=new DriverInput()
@@ -424,7 +426,10 @@ class App{
     let lighting
     const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d,true)
-      if(!n)lighting=this.view.preparePrograms().then(()=>null,error=>error)
+      if(!n&&!this.graphicsLost){
+        const epoch=this.graphics.epoch
+        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch).then(()=>null,error=>error)
+      }
       loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     const capacity=sectorWorkers(navigator)
@@ -435,6 +440,7 @@ class App{
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
     if(error)throw error
+    if(this.graphicsLost)await this.graphics.wait()
     if(this.online?.dedicated&&!this.online.simReady){
       loading(start.town,.91,'Joining the dedicated world…')
       await this.online.waitReady()
@@ -475,11 +481,12 @@ class App{
     if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
     const first=performance.now()
-    if(this.sampleGraphics){
-      this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
-      this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
-    }else this.view.draw(g,.035)
-    await new Promise(r=>requestAnimationFrame(r))
+    await this.graphics.present(()=>{
+      if(this.sampleGraphics){
+        this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
+        this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
+      }else this.view.draw(g,.035)
+    })
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
     this.benchmark=g.benchmark?new PerformanceTrace(this.started+(g.interiorTest?4700:2600),true):null
@@ -1222,12 +1229,34 @@ class App{
     mainMenu(this.saved,this.settings)
     if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}
   }
+  get graphicsLost(){return this.graphics.lost}
+  async restoreGraphics(){
+    try{
+      const resumed=await this.graphics.restore(async current=>{
+        const view=this.view,g=this.game
+        if(!view)return
+        view.uniforms.mirrorOn.value=0
+        if(!g?.ready||this.loading)return
+        await view.restorePrograms(current)
+        if(!current()||this.game!==g||this.loading)return
+        if(this.photo){this.photo.change();this.photo.render()}
+        else if(this.playing||this.panelId==='contact')view.draw(g,0)
+      })
+      if(!resumed)return
+      this.last=performance.now();this.frameTimes.reset()
+      if(this.pointer.foreground)this.audio.active(true)
+      $('graphicsPause').hidden=true
+    }catch(error){
+      $('graphicsPause').hidden=true
+      this.error(error)
+    }
+  }
   events(){
     // Three recreates the GL resources. Suspend play until it is safe to
     // draw again, even if the browser keeps sending animation frames.
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
-      this.graphicsLost=true
+      this.graphics.suspend()
       this.benchmark?.flag('Graphics context lost')
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
@@ -1236,14 +1265,7 @@ class App{
       if(this.game)releaseFocus(this.game)
       $('graphicsPause').hidden=false
     })
-    canvas.addEventListener('webglcontextrestored',()=>{
-      this.graphicsLost=false
-      this.last=performance.now();this.frameTimes.reset()
-      if(this.view)this.view.uniforms.mirrorOn.value=0
-      this.photo?.change()
-      if(this.pointer.foreground)this.audio.active(true)
-      $('graphicsPause').hidden=true
-    })
+    canvas.addEventListener('webglcontextrestored',()=>this.restoreGraphics())
     // A direct link, keyboard-only navigation and the first settings
     // change are all valid first gestures. Never start sound on page load.
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})

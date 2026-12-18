@@ -1,3 +1,4 @@
+import {linkedPrograms} from './graphics-recovery.js'
 import {CampPreview} from './camp-preview.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
@@ -600,18 +601,38 @@ export class View {
       gl.setRenderTarget(previous)
     }
   }
-  async preparePrograms(){
+  async restorePrograms(current){
+    const {gl,scene,cam}=this
+    if(!gl.extensions.has('KHR_parallel_shader_compile'))return
+    // Relink the live scene and final composite together. Polling once per
+    // frame keeps the recovery screen paintable while the GPU catches up.
+    const previous=gl.getRenderTarget()
+    try{
+      gl.setRenderTarget(this.frame)
+      gl.compile(scene,cam)
+      gl.setRenderTarget(null)
+      gl.compile(this.effect,this.ortho)
+    }finally{
+      gl.setRenderTarget(previous)
+    }
+    await linkedPrograms(gl,current)
+  }
+  async preparePrograms(current=()=>true){
     const {gl,scene,cam}=this
     if(this.programsReady)return
     const previous=gl.getRenderTarget()
     let jobs
     try{
       gl.setRenderTarget(this.frame)
-      jobs=gl.extensions.has('KHR_parallel_shader_compile')?gl.compileAsync(scene,cam):null
+      if(gl.extensions.has('KHR_parallel_shader_compile')){
+        gl.compile(scene,cam)
+        jobs=linkedPrograms(gl,current)
+      }
     }finally{
       gl.setRenderTarget(previous)
     }
     await jobs
+    if(!current())return
     // Some drivers defer attribute and uniform discovery until the first
     // draw even after parallel linking. Exercise the dashboard once before
     // the initial frame. Its actual car-specific trim is fitted on boarding.

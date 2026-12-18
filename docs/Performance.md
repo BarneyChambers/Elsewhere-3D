@@ -1,5 +1,7 @@
 # Measuring performance in Elsewhere 3D
 
+Run **pnpm review:recovery** after building the offline game. It interrupts the preview, street, atlas travel, photo mode and Horde using a separate browser profile. Compare the context event and ready times in recovery.json. The overlay stays visible while programs relink. The first valid frame must survive presentation before the destination replaces the previous checkpoint. A second loss invalidates the earlier work. A failed arrival leaves the last saved game available.
+
 ## Play test
 
 Open [the horde benchmark with capture disabled](http://127.0.0.1:4173/?benchmark=Ember-Field&capture=off) in a fresh Chrome profile. Keep the game in the foreground, leave the camera alone, and use the same window size and graphics settings for each run. The game measures 20 seconds of play after a 2.6 second warmup. It suspends adaptive resolution, moves the camera along a fixed path and keeps 250 infected active. The benchmark reports the slowest 1% as the reciprocal of the mean duration of those frames.

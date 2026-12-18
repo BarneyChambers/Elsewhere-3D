@@ -1,5 +1,6 @@
 // Fault injection uses a new offline browser profile and a synthetic survivor.
 // All feature overrides are confined to this browser process.
+import sharp from 'sharp'
 import {createRequire} from 'node:module'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -22,30 +23,57 @@ const at=performance.now()
 function step(name){result.checks.push({name,ms:Math.round(performance.now()-at)});console.log(result.checks.at(-1))}
 const visible=selector=>page.locator(selector+':visible').first()
 const cmd=id=>visible('[data-do="'+id+'"]').click()
-const shot=name=>page.screenshot({path:join(dir,name+'.png'),timeout:5000})
+async function shot(name){
+  const pixels=await page.screenshot({path:join(dir,name+'.png'),timeout:15000})
+  if(!['explore','photo','horde','arrival'].includes(name))return
+  // Sample the scene between the HUD elements, away from the character,
+  // reticle and captions. A blank canvas with a live HUD is still a failure.
+  const regions=[{left:280,top:177},{left:808,top:298}]
+  const contrast=await Promise.all(regions.map(async region=>{
+    const crop=await sharp(pixels).extract({...region,width:198,height:150}).removeAlpha().png().toBuffer()
+    const {channels}=await sharp(crop).stats()
+    return Math.max(...channels.map(c=>c.stdev))
+  }))
+  assert.ok(Math.max(...contrast)>3,name+' should contain rendered scenery')
+}
 const file=async(id,name)=>{
   const [job]=await Promise.all([page.waitForEvent('download'),cmd(id)])
   await job.saveAs(join(dir,name))
   return readFile(join(dir,name),'utf8')
 }
-async function graphics(selector,kind){
-  const ms=await page.locator(selector).evaluate(c=>new Promise((resolve,reject)=>{
+async function graphics(selector,kind,delay=250){
+  const report=await page.locator(selector).evaluate((c,{delay,kind})=>new Promise((resolve,reject)=>{
     const gl=c.getContext('webgl2'),ext=gl.getExtension('WEBGL_lose_context')
     if(!ext){reject(Error('The browser cannot test context loss.'));return}
-    const start=performance.now(),timer=setTimeout(()=>reject(Error('Graphics did not recover')),12000)
+    const overlay=document.querySelector('#graphicsPause')
+    const start=performance.now(),timer=setTimeout(()=>reject(Error('Graphics did not recover')),60000)
+    let restored,paints=0,covered=false
+    function check(){
+      const waiting=c.id==='game'&&!overlay.hidden
+      if(waiting){
+        paints++
+        if(overlay.getClientRects().length)covered=true
+        if(kind==='travel'&&document.querySelector('#loading').hidden){
+          reject(Error('Travel completed without a rendered checkpoint'))
+          return
+        }
+      }
+      if(!restored||waiting){requestAnimationFrame(check);return}
+      clearTimeout(timer)
+      resolve({event:Math.round(restored-start),ready:Math.round(performance.now()-start),paints,covered})
+    }
     c.addEventListener('webglcontextlost',e=>{
       if(!e.defaultPrevented){reject(Error('Graphics loss was not handled'));return}
-      setTimeout(()=>ext.restoreContext(),250)
+      setTimeout(()=>ext.restoreContext(),delay)
+      requestAnimationFrame(check)
     },{once:true})
-    c.addEventListener('webglcontextrestored',()=>{
-      clearTimeout(timer)
-      requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(performance.now()-start)))
-    },{once:true})
+    c.addEventListener('webglcontextrestored',()=>{restored=performance.now()},{once:true})
     ext.loseContext()
-  }))
+  }),{delay,kind})
+  if(selector==='#game')assert.ok(report.covered&&report.paints>0,kind+' recovery overlay')
   await page.waitForTimeout(350)
   await shot(kind)
-  step(kind+' restored in '+Math.round(ms)+' ms')
+  step(kind+' context in '+report.event+' ms · ready in '+report.ready+' ms · '+report.paints+' recovery frames')
 }
 const ready=async()=>page.locator('#hud:not([hidden])').waitFor({timeout:100000})
 try{
@@ -66,6 +94,34 @@ try{
   await cmd('begin')
   await ready()
   await graphics('#game','explore')
+  await page.keyboard.press('m')
+  await page.locator('#fieldmap').waitFor()
+  await cmd('atlas')
+  await visible('[data-do="travel"]').waitFor()
+  const frame=page.frameLocator('#atlas iframe')
+  await frame.locator('[data-panel="places"]').click()
+  await frame.locator('#search').fill('palace')
+  await frame.locator('.nearby-entry').first().click()
+  await frame.locator('#return-results').waitFor()
+  await page.waitForFunction(()=>{
+    const coords=document.querySelector('#where3d small')?.textContent
+    return coords&&Math.abs(parseFloat(coords))>20
+  })
+  await cmd('travel')
+  await page.locator('#loading:not([hidden])').waitFor()
+  // Hold the context long enough for the worker to complete an arrival.
+  await graphics('#game','travel',6500)
+  await ready()
+  await shot('arrival')
+  await page.keyboard.press('Escape')
+  await page.locator('#saveStatus').filter({hasText:'Saved on this device'}).waitFor()
+  const state=JSON.parse(await file('export','arrived.json')).world.progress
+  assert.equal(state.mode,'explore')
+  assert.ok(Math.hypot(...state.p)>20)
+  await cmd('resume')
+  await ready()
+  step('travel resumes on the far side and one Escape opens the saved destination')
+
   await page.evaluate(()=>{
     const c=document.querySelector('#game'),previous=c.toBlob
     c.toBlob=function(cb){c.toBlob=previous;cb(null)}
