@@ -95,8 +95,8 @@ const menu=new Set(['drop','use','make','batch','take','stow','all','contactActi
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind','selectGun'])
-export function keyAction(key,shift=false){
-  return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
+export function keyAction(key,shift=false,choice){
+  return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
 export function menuAction(cmd,k,data){
   if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
@@ -168,7 +168,7 @@ export function pendingPanel(g){
   return {id:'loot',data}
 }
 
-function keyboard(g,key,shift){
+function keyboard(g,key,shift,choice){
   if(!keys.has(key))return false
   if(g.pilot){aircraftKey(g,key);return true}
   if(key==='KeyU'){toggleFlight(g);return true}
@@ -183,7 +183,7 @@ function keyboard(g,key,shift){
   }
   const v=g.vehicles[g.driving]
   if(v?.tumble&&key==='KeyR'&&!shift){recoverVehicle(g,v);return true}
-  if(key==='KeyE')g.interact(shift)
+  if(key==='KeyE')return g.interact(shift,choice)!==false
   else if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
   else if(v&&['KeyX','BracketLeft','BracketRight'].includes(key))shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1)
   else if(key==='KeyF')g.toggleLight(shift)
@@ -236,6 +236,7 @@ function inventory(g,{kind,k,source,one,count,index}){
 }
 export function action(g,m){
   if(!record(m)||!g.ready||g.dead||g.health<=0)return false
+  if(m.choice!==undefined&&(typeof m.choice!=='string'||m.choice.length>1024))return false
   const {cmd,k,source,shift,camYaw,pitch}=m
   if(!safe(cmd)||k!=null&&!safe(k)||source!==undefined&&!safe(source)||
       shift!==undefined&&typeof shift!=='boolean')return false
@@ -260,8 +261,8 @@ export function action(g,m){
   if(g.passenger)return false
   if(cmd==='recover')return recoverSurvivor(g)
   if(cmd==='place')return isCampItem(k)&&!!g.use(k,{placement:m})
-  if(cmd==='key')return keyboard(g,k,shift)
-  if(cmd==='interact'){g.interact();return true}
+  if(cmd==='key')return keyboard(g,k,shift,m.choice)
+  if(cmd==='interact')return g.interact(false,m.choice)!==false
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
   if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
   if(cmd==='pack')return inventory(g,m)

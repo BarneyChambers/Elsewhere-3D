@@ -1,3 +1,4 @@
+import {choiceKey,choiceIntent,resolveChoices,sideTarget} from './interaction-choice.js'
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
@@ -505,6 +506,8 @@ export class Game extends Survival{
     }else this.message(this.objective().hint)
   }
   updateContext(){
+    const pin=this.pinnedChoice,choices=this.interactionChoices=[]
+    this.pinnedChoice=null
     if(this.board?.pickup){
       const b=this.board
       this.vaultHint=false
@@ -540,7 +543,8 @@ export class Game extends Survival{
       this.prompt={item:car,action:'exit',label:isBike(car)?'Dismount':'Leave vehicle',pump};return
     }
     const view=interactionView(this)
-    let best=windowTarget(this,2.4,false,view)||null
+    const pane=windowTarget(this,2.4,false,view)
+    if(pane)choices.push(pane)
     const push=(item,action,label,range=2.66)=>{
       let rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range)
       // A salvage boot is still the real interaction point. Once it is
@@ -549,8 +553,8 @@ export class Game extends Survival{
         rank??=objectTarget(this,view,a.decks.get(item.id).v,'car',3.74)
         label='Search wreck  ·  '+item.name
       }
-      if(rank&&(!best||rank.tier<best.tier||rank.tier===best.tier&&rank.score<best.score))
-        best={item,action,label,...rank}
+      rank??=sideTarget(this,view,item,action,range)
+      if(rank)choices.push({item,action,label,...rank})
     }
     if(!this.room?.level)for(const f of a.nearby(p,'doors',doorScan)){
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
@@ -559,7 +563,7 @@ export class Game extends Survival{
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
     for(const item of this.planes.values()){
       const d=airframes[item.type],rank=aircraftTarget(this,view,item,d)
-      if(rank&&(!best||best.tier>0||rank.score<best.score))best={item,action:'pilot',label:'Pilot  ·  '+d.name,...rank}
+      if(rank)choices.push({item,action:'pilot',label:'Pilot  ·  '+d.name,...rank})
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
@@ -618,17 +622,26 @@ export class Game extends Survival{
       push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+fuelPercent(car)+'% fuel',3.74)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
-    this.prompt=best
+    this.prompt=resolveChoices(this,choices,pin)
   }
-  interact(kickstand=false){
+  // Live key presses include an offer. Direct simulation actions without a
+  // displayed prompt can still resolve the current context on demand.
+  interact(kickstand=false,expected=this.pinnedChoice?choiceIntent(this):null){
     if(this.board?.pickup){cancelLift(this,true);this.updateContext();return}
     if(this.pilot){exitAircraft(this);return}
     if(this.vault||this.descent||this.interaction)return
     if(this.support){this.message('Walk off the edge to climb down',1.8);return}
     if(this.seat){stand(this);return}
     this.updateContext()
-    const f=this.prompt
-    if(!f){this.message('Aim at a door or supplies within reach',1.8);return}
+    // Revalidate the specific offer shown at key-down. If the player
+    // moved, a door swung shut or a target vanished, do not use a neighbour.
+    const f=expected?.startsWith('pick/')?this.interactionChoices.find(item=>choiceKey(item)===expected.slice(5)):
+      expected==null||'aim/'+choiceKey(this.prompt)===expected?this.prompt:null
+    if(!f){
+      this.message(expected?'Target changed · Choose again':'Aim at a door or supplies within reach',1.8)
+      return false
+    }
+    this.prompt=f;this.pinnedChoice=null
     const obj=f.item
     if(f.action==='pilot'){boardAircraft(this,obj);return}
     if(f.action==='window')patchWindow(this,obj)

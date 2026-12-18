@@ -259,6 +259,10 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .target{position:absolute;display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);font:var(--mono);font-size:12px;letter-spacing:.03em;color:#ffb370;text-shadow:0 1px 4px #000,0 0 3px #000}
 .target svg{filter:drop-shadow(0 0 3px #111)}
 .target.waypoint{color:#afdadd}
+.target.selectedTarget{color:#ffcf68;background:#081a20cf;padding:3px 8px;outline:1px solid #ffcf6870}
+#prompts:not(.lifting){max-width:96vw}
+#prompts:not(.lifting) .action{justify-content:center;flex-wrap:wrap;text-align:center}
+
 .target.teammate,.target.rally{white-space:nowrap;border-radius:4px;background:#10241fcc;padding:4px 7px;color:#93f3c4}
 .target.rally{color:#ffe082}
 .teamPanel{max-width:690px;margin:auto}

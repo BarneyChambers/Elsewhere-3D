@@ -20,6 +20,10 @@ Open the game in a current desktop browser. It checks WebGL 2 limits, world work
 
 ## Controls
 
+On foot, aim at an object and press **E** to use it. When several objects are close, **[** and **]** cycle through reachable targets. Check the direction, distance and marker, then press **E**. **Esc** cancels the selection. If the target moves away or the action changes, choose again.
+
+In **J → Skills**, open the XP line to see what the next level changes. **J → Condition** shows recovery advice and explains infection, exposure and mood. Shortcuts for risky provisions open the pack first. Check the predicted illness before eating or drinking.
+
 | Input | Action |
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |

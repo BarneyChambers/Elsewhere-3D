@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,world,advance} from './fixture.mjs'
 import {add,heading,sub} from '../src/geo.js'
+import {cycleChoice,cancelChoice,choiceIntent,choiceCaption} from '../src/interaction-choice.js'
+import {action,keyAction} from '../src/server-actions.js'
 import {doorHandle} from '../src/interaction.js'
 
 function entrance(t,id,p,w=1.42,sign=1){
@@ -119,4 +121,96 @@ test('two reachable parked cars use the one in view for both E and its boot',()=
   assert.equal(g.bootSource().vehicle,'right')
   g.interact()
   assert.equal(g.driving,'right')
+})
+
+function crowded(){
+  const t=flat()
+  entrance(t,'Front',[0,-2])
+  for(const x of [-.57,.57])t.containers.push({id:'bag'+x,p:[x,-1.34],y:.62,kind:'bag',name:'Holdall'})
+  const g=world({mode:'explore'},t)
+  g.readyAtSpawn()
+  g.p=[0,0];g.y=0
+  look(g,[0,-2],1.12)
+  return g
+}
+test('in a crowded doorway cycle either way, cancel for free and use the named object even if order changes',()=>{
+  const g=crowded()
+  assert.equal(g.prompt.item.id,'Front')
+  const before=structuredClone(g.snapshot())
+  assert.ok(cycleChoice(g))
+  const first=g.prompt.item.id
+  assert.match(choiceCaption(g),/left|right/)
+  const side=choiceCaption(g).includes('left')
+  assert.match(first,/^bag/)
+  assert.ok(cycleChoice(g))
+  assert.notEqual(g.prompt.item.id,first)
+  assert.notEqual(choiceCaption(g).includes('left'),side)
+  assert.match(g.prompt.item.id,/^bag/)
+  assert.ok(cycleChoice(g,-1))
+  assert.equal(g.prompt.item.id,first)
+  assert.ok(cancelChoice(g))
+  assert.equal(g.prompt.item.id,'Front')
+  assert.deepEqual(g.snapshot(),before)
+  assert.ok(cycleChoice(g))
+  g.camYaw=.1
+  g.interact()
+  assert.equal(g.interaction.obj.id,first)
+  assert.ok(!g.space.open.has('Front'))
+})
+test('a disappeared or changed offer never redirects Use to the new winner',()=>{
+  const g=crowded()
+  const offer=choiceIntent(g)
+  g.space.open.add('Front')
+  look(g,[.57,-1.34],.62)
+  assert.equal(g.prompt.item.id,'bag0.57')
+  assert.equal(g.interact(false,offer),false)
+  assert.ok(!g.interaction&&g.space.open.has('Front'))
+  assert.equal(action(g,keyAction('KeyE',false,offer)),false)
+  assert.ok(!g.interaction&&g.space.open.has('Front'))
+})
+test('dedicated play rechecks the selected ID against live reach and never acts on another object',()=>{
+  const client=crowded(),server=crowded()
+  assert.ok(cycleChoice(client,-1))
+  const cmd=keyAction('KeyE',false,choiceIntent(client))
+  assert.equal(action(server,cmd),true)
+  assert.equal(server.interaction.obj.id,client.prompt.item.id)
+  const distant=crowded()
+  distant.p=[8,0]
+  assert.equal(action(distant,cmd),false)
+  assert.equal(action(distant,{...cmd,choice:42}),false)
+  assert.ok(!distant.interaction)
+})
+
+test('a crowded camp lets the player deliberately collect water or rekindle a fire, without spending on cancel',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  g.p=[0,0];g.y=0;g.bag={wood:1,empty:1}
+  const build=(id,type,x)=>({id,type,p:[x,-1.68],u:[1,0],y:0,h:.64,d:.5,w:.65,hp:100,name:type,created:g.clock})
+  const rain={...build('camp/1','collector',.71),litres:1}
+  const fire={...build('camp/2','fire',-.71),until:0}
+  g.structures=[rain,fire];g.reindex()
+  look(g,[0,-1.68],.32)
+  assert.equal(g.prompt,null)
+  assert.ok(cycleChoice(g))
+  assert.ok(cancelChoice(g))
+  assert.deepEqual(g.bag,{wood:1,empty:1})
+  assert.ok(cycleChoice(g))
+  if(g.prompt.item!==rain)cycleChoice(g)
+  assert.equal(g.prompt.item,rain)
+  g.interact()
+  assert.equal(rain.litres,0)
+  assert.equal(g.bag.water,1)
+  assert.equal(g.bag.wood,1)
+  assert.ok(cycleChoice(g))
+  if(g.prompt.item!==fire)cycleChoice(g)
+  assert.equal(g.prompt.item,fire)
+  g.interact()
+  assert.ok(fire.until>g.clock)
+  assert.ok(!g.bag.wood)
+})
+
+test('an empty prompt cannot be turned into an unseen action by movement or delayed delivery',()=>{
+  const g=crowded()
+  assert.equal(action(g,keyAction('KeyE',false,'')),false)
+  assert.ok(!g.interaction)
 })

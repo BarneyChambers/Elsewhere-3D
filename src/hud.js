@@ -1,3 +1,4 @@
+import {choiceCaption} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
 import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
 import {bikeType,isBike,hasSidecar} from './cycles/catalogue.js'
@@ -313,7 +314,11 @@ export function drawHud(g,view,settings,metrics){
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
       canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
       pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
-    const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
+    const choices=g.interactionChoices
+    const select=choices?.length&&(choices.length>1||!g.prompt||g.pinnedChoice)&&!g.driving&&!g.board&&!g.interaction?
+      '<kbd>[</kbd> <kbd>]</kbd> '+choiceCaption(g)+
+      (g.pinnedChoice?' · <kbd>Esc</kbd> Cancel':''):''
+    const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,select,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
@@ -336,6 +341,11 @@ export function drawHud(g,view,settings,metrics){
       y0=cls==='teammate'?.34:cls==='rally'?.58:.46
     }
     markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${label}${readableDistance(dist(g.p,p))}</span>`
+  }
+  if(g.pinnedChoice&&g.prompt?.item?.p&&!g.interaction&&!g.placement){
+    const item=g.prompt.item
+    const extra=g.prompt.action==='door'?1.21:g.prompt.action==='build'?(item.h||.5)*.73:.28
+    mark(item.p,(item.y??g.space.height(item.p))+extra,'selectedTarget','pin')
   }
   if(peer)mark(peer.p,peer.y+2.28,'teammate','link',true,'Team · ')
   if(meeting)
@@ -380,4 +390,3 @@ export function drawHud(g,view,settings,metrics){
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
 }
-

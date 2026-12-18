@@ -1,3 +1,4 @@
+import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
@@ -1473,12 +1474,18 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
+      if(key==='Escape'&&cancelChoice(g))return
+      if(!g.driving&&!g.pilot&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
+        if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
+        return
+      }
       const slot=actionKeys.indexOf(key)
       const risk=slot<0?null:riskyShortcut(g,slot,e.shiftKey)
       if(risk){this.show('pack',{inspectItem:risk});return}
       const campItem=slot<0?null:g.actionBar?.[slot]
       if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
-      if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey))
+      const offer=key==='KeyE'?choiceIntent(g):undefined
+      if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey,offer))
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
         if(!g.pilot)this.input=input()
@@ -1517,7 +1524,7 @@ class App{
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
       if(key==='KeyE'){
-        g.interact(e.shiftKey)
+        g.interact(e.shiftKey,offer)
         if(g.pilot){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){
@@ -1825,4 +1832,3 @@ class App{
   }
 }
 new App()
-
