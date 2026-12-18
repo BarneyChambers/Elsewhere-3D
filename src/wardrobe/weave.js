@@ -93,7 +93,12 @@ vec3 printCloth(vec3 col){
     face=mix(face,texel*mix(vec3(1.),tint,iris),eye);
     if(palette>7.5){
       face=mix(face,vec3(dot(texel/base,vec3(.3,.6,.1)))*col,.75);
-      glint=0.;
+      float socket=1.-smoothstep(71.,130.,length(offset*vec2(.87,1.)));
+      vec3 bruised=vec3(dot(texel,vec3(.27,.55,.18)))*vec3(.68,.68,.61);
+      float cloud=1.-smoothstep(18.,31.,r);
+      bruised=mix(bruised,vec3(.69,.72,.64),cloud*.79);
+      face=mix(face,bruised*(.61+.42*col.g),socket);
+      glint*=.38;
     }
     float bag=length((offset-vec2(0.,6.))*vec2(.58,1.));
     float crease=1.-smoothstep(1.,6.,abs(bag-49.+3.*sin(offset.x*.05)));
