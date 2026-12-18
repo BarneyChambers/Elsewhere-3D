@@ -1,0 +1,24 @@
+# Reproducing a blocked pursuit
+
+Run these commands at the game root with the paired Atlas checkout. The tools run a local simulation and need no browser. Use a new filename for each recording. Existing files are protected.
+
+```sh
+node tools/pursuit-gate.mjs --save gate.json
+node tools/pursuit-gate.mjs --replay gate.json
+pnpm test tests/pursuit-trace.test.mjs
+```
+
+The fixture places one infected six metres from a stationary target in Yard. The gate is initially boarded. Two seconds later it opens 1.35 m to the right of the direct line, with a 1.12 m gap. Each reading covers one 30 Hz simulation tick. Replaying reads the fixture choices from the report and computes a new trajectory through the current simulation.
+
+Before the doorway fix, the pursuer oscillated between roughly `[1, -4]` and `[1, -3.87]` for over four seconds after the gate opened. The field had a five-cell route and the collision timer was zero. The projected doorway centre and the shorter approach now lead through the opening. The regression also rotates the wall, changes the gap and checks for clipping on every tick.
+
+## Follow another actor
+
+Import `PursuitTrace` from `tools/pursuit-trace.mjs` in a local diagnostic. Create `const trace = new PursuitTrace(id)` once and call `trace.sample(game)` immediately after each simulation step. For a dedicated world, use the seat running the selected actor. The report is a detached observation of that game. It contains no saved world or inputs. Only the bundled gate fixture includes everything required for a replay.
+
+Use `trace.report()` to get the seed, nonce, mode, selected ID, dropped sample count and most recent 1,800 readings. The optional second constructor argument sets a capacity from 1 to 18,000. An absent actor is marked explicitly. Tracing lives in the development tools and adds no fields to a save.
+
+- `target` shows the active clue, its point and floor. It can differ from the survivor's current location. Intermediate steering points such as stair treads do not change this clue.
+- `visible` is the last sampled perception result. `clear` is an immediate geometric eye ray. Darkness, effects and the sensing interval can make them differ.
+- `path.cost` counts remaining grid links, one metre on streets or 0.6 m in stations. A null cost has no usable reading for this clue and floor. Check `path.kind` before inferring that a target is unreachable. `blocked` lists nearby wall or unsupported cells in world metres.
+- `stuck` is the controller's collision timer. `stalled` tracks simulation seconds within 35 cm of a pursuit sample, even during a shuffle. An attack, a changed grid, a new clue or movement clears it. `reachableStall` flags a second without progress while a finite path cost exists. Confirm the cause from blocked cells and nearby actors before concluding there is a pathfinding fault.

@@ -133,6 +133,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Save and resume infected movement | [horde](src/horde.js) → [infected-save](src/infected-save.js) → [survivor-save](src/survivor-save.js) → [shared-state](src/shared-state.js) | [motion and migrations](tests/infected-save.test.mjs) · [native export](tests/survivor-save.test.mjs) |
 | Revisit a wounded infected | [districts](src/population.js) → [encounters](src/horde.js) → [checkpoints](src/shared-state.js) → [observed health](src/horde-wire.js) | [travel, sleep and export](tests/population.test.mjs) · [absent survivors](tests/shared-state.test.mjs) · [handoff](tests/coop-world.test.mjs) |
 | Track sounds and disperse a pack | [sound and memory](src/infected-perception.js) → [horde](src/horde.js) → [underground routes](src/underworld-navigation.js) → [pack steering](src/infected-steering.js) | [perception](tests/infected-perception.test.mjs) · [interchange routes](tools/underworld-flow.mjs) · [steering](tests/infected-steering.test.mjs) |
+| Trace a stalled pursuer | [guide](docs/Pursuit.md) → [selected actor](tools/pursuit-trace.mjs) → [gate replay](tools/pursuit-gate.mjs) | [reachability and capture](tests/pursuit-trace.test.mjs) |
 | Shape a pursuit | [stride and blend](src/infected-motion.js) → [footwork and reach](src/infected-pursuit.js) → [baker and runtime](src/crowd.js) → [preview](tools/wardrobe/preview.js) | [pursuit](tests/infected-pursuit.test.mjs) · [combat](tests/combat-animation.test.mjs) |
 | Dress a spawned zombie | [venues](src/wardrobe/sites.js) → [encounters](src/wardrobe/encounters.js) → [weights](src/wardrobe/distributions.js) → [body](src/infected-identity.js) → [portrait](src/wardrobe/portrait.js) → [live](src/wardrobe/live.js) | [identity](tests/infected-identity.test.mjs) · [portraits](tests/wardrobe-portraits.test.mjs) |
 | Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [infected-motion](src/infected-motion.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
@@ -525,6 +526,9 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Source** [pose bank](src/pose-bank.js)
 - **Source** [perception](src/infected-perception.js) · [pack steering](src/infected-steering.js)
 - **Tests** [perception](tests/infected-perception.test.mjs) · [pack steering](tests/infected-steering.test.mjs)
+- **Docs** [trace guide](docs/Pursuit.md)
+- **Tools** [pursuit trace](tools/pursuit-trace.mjs) · [gate replay](tools/pursuit-gate.mjs)
+- **Tests** [pursuit trace](tests/pursuit-trace.test.mjs)
 - **Source** [infected identity](src/infected-identity.js) · [pursuit](src/infected-pursuit.js)
 - **Tests** [infected identity](tests/infected-identity.test.mjs) · [pursuit](tests/infected-pursuit.test.mjs)
 - **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs) · [character pack](tests/character-pack.test.mjs)

@@ -114,6 +114,32 @@ export class Flow{
     return x<1||x>=N-1||z<1||z>=N-1?-1:x+N*z
   }
   position(i){return [this.ox+i%N,this.oz+Math.floor(i/N)]}
+  waypoint(i){return this.thresholds?.get(i)?.p||this.position(i)}
+  // The nearest whole metre can still clip a jamb. Keep the centre of
+  // the actual passage at each crossing for the final capsule sweep.
+  passage(door){
+    const {p,out}=door,points=this.thresholds??=new Map()
+    const open=k=>{
+      this.wall[k]=0
+      const along=dot(sub(this.position(k),p),out)
+      points.set(k,{door,p:add(p,out,along)})
+    }
+    let previous=-1
+    for(let i=-5;i<=5;i++){
+      const k=this.index(add(p,out,i*.22))
+      if(k<0||k===previous)continue
+      // A four-connected flood cannot follow a diagonal step. Include
+      // whichever intermediate cell is closer to the centreline.
+      const jump=Math.abs(k-previous)
+      if(previous>=0&&(jump===N+1||jump===N-1)){
+        const x=k%N-previous%N,one=previous+x,two=k-x
+        const side=normal(out)
+        open(Math.abs(dot(sub(this.position(one),p),side))<Math.abs(dot(sub(this.position(two),p),side))?one:two)
+      }
+      open(k)
+      previous=k
+    }
+  }
   raster(g){
     const {space,p}=g
     this.ox=Math.floor(p[0]/12)*12-HALF+6
@@ -157,13 +183,9 @@ export class Flow{
       if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
       stamp(a,N,1,this.ox,this.oz,s,space)
     }
-    // Deliberately leave an open doorway a traversable cell even at oblique angles.
+    this.thresholds?.clear()
     for(const d of space.nearby(p,'doors',146)){
-      if(!space.open.has(d.id)||space.blocked.has(d.id))continue
-      for(let i=-5;i<=5;i++){
-        const k=this.index(add(d.p,d.out,i*.22))
-        if(k>0)a[k]=0
-      }
+      if(!d.metro&&space.open.has(d.id)&&!space.blocked.has(d.id))this.passage(d)
     }
     for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(a,N,1,this.ox,this.oz,s)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
@@ -185,7 +207,8 @@ export class Flow{
   update(g,force=false,goalPoint){
     this.prepare(g)
     const target=this.index(goalPoint||streetGoal(g))
-    if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
+    // Rate-limit a moving target only while its wall grid is current.
+    if(target<0||(!force&&this.target>=0&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
     const a=this.wall,d=this.cost,queue=this.queue
     let goal=target
@@ -245,11 +268,11 @@ export class Flow{
       for(const offset of offsets){
         const n=origin+offset
         if(a[n]||d[n]===INF)continue
-        const q=this.position(n),v=d[n]+Math.sqrt(dist2(p,q))*.78
+        const q=this.waypoint(n),v=d[n]+Math.sqrt(dist2(p,q))*.78
         if(v<score&&clear(q)){index=n;score=v}
       }
       if(index===origin)return null
-      return unit(sub(this.position(index),p))
+      return unit(sub(this.waypoint(index),p))
     }
     let direction
     for(let s=0;s<3;s++){
@@ -265,12 +288,25 @@ export class Flow{
       index=best
     }
     if(index===origin)return null
-    const q=this.position(index)
+    const q=this.waypoint(index)
     // Centre on the clear cell before turning a corner. Taking the diagonal
     // directly can leave the capsule on the wrong side of the obstruction.
     if(clear(q))return unit(sub(q,p))
-    const here=this.position(origin)
-    return dist2(here,p)>.007?unit(sub(here,p)):unit(sub(this.position(origin+direction),p))
+    // A three-cell lookahead can clip a jamb despite a clear next
+    // stride. Returning to the current centre each time strands the
+    // pursuer in a short oscillation, never triggering the bash timer.
+    const next=this.waypoint(origin+direction)
+    if(index!==origin+direction&&clear(next))return unit(sub(next,p))
+    const door=this.thresholds?.get(origin+direction)?.door
+    if(door){
+      // Approach sideways on our own side before trying to cross a
+      // narrow opening at an angle. Never bypass the capsule check.
+      const side=dot(sub(p,door.p),door.out)
+      const stage=add(door.p,door.out,Math.sign(side)*.7)
+      if(Math.abs(side)>.2&&dist2(stage,p)>.01&&clear(stage))return unit(sub(stage,p))
+    }
+    const here=this.waypoint(origin)
+    return dist2(here,p)>.007?unit(sub(here,p)):unit(sub(next,p))
   }
 }
 
