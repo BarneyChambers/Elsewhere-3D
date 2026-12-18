@@ -221,6 +221,7 @@ export function inventory(app){
     if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k,g)){
       app.show('craft',{group:'Ingredient',ingredient:k});return
     }
+    if(cmd==='use'&&items[k]?.place){app.startPlacement(k);return}
     if(['take','wear','deposit','drop','stack','all','use'].includes(cmd)){
       const item=cmd==='deposit'?selected:cmd==='take'||cmd==='wear'?id:k
       app.online?.command(packAction(cmd,item,f,one,count))

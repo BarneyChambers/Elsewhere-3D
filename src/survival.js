@@ -18,11 +18,10 @@ import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
-import {reserved,inWell} from './stairs.js'
-import {doorTarget,interactionView} from './targeting.js'
+import {planCamp,matchesCamp} from './camp-plan.js'
 import {placeCargo} from './mantle.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
-import {clamp,random,hash,roll,dist2,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
+import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change,contents} from './items.js'
 import {craftPlan} from './craft-plan.js'
 
@@ -197,7 +196,7 @@ export class Survival {
       else{this.equip[it.slot]=id;this.message('Equipped '+it.name)}
       this.sound(it.slot==='gun'?'equip':it.slot==='blade'?'sword':'wear');return true
     }else if(it.place){
-      if(!this.build(id))return false
+      if(!this.build(id,source?.placement))return false
     }else if(id==='cell'){
       if(this.charge>98){this.message('Torch already charged');return false}
       this.charge=100;this.sound('light')
@@ -438,31 +437,20 @@ export class Survival {
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
     this.checkMission();return n
   }
-  build(id){
-    if(this.seat){this.message('Stand up to build');return false}
-    if(this.driving||this.swimming||this.support||this.air||this.vault){this.message('Find solid ground');return false}
-    const v=facing(this.camYaw),p=add(this.p,v,2.11),u=normal(v)
-    const size={wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16]}
-    if(this.room?.stairs&&(inWell(this.room.stairs,this.p)||this.room.level&&id==='board')){
-      this.message('Keep the stairs clear')
+  build(id,request){
+    const plan=planCamp(this,id,request?.turn??0)
+    if(plan.reason){this.message(plan.reason);return false}
+    if(request&&!matchesCamp(plan,request)){
+      this.message('The site changed. Check the footprint again.')
       return false
     }
-    let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p,this.y),name:items[id].name,created:this.clock,hp:145+5*this.skill('craft')}
-    if(id==='board'){
-      const view=interactionView(this)
-      const door=this.space.nearby(this.p,'doors',3.6).find(d=>!this.space.open.has(d.id)&&doorTarget(this,view,d))
-      if(!door){this.message('Aim at a closed door within reach');return false}
-      Object.assign(obj,{p:door.p,u:door.u,door:door.id,y:door.y})
-      this.space.blocked.add(door.id)
+    const {p,u,y,w,d,h,door,story}=plan
+    const obj={id:'camp/'+ ++this.serial,type:id,p,u,y,name:items[id].name,created:this.clock,hp:145+5*this.skill('craft')}
+    if(door){
+      obj.door=door
+      this.space.blocked.add(door)
     }else{
-      const [w,d,h]=size[id]
-      const room=this.space.room(p,obj.y)
-      if(reserved(room?.stairs,p,u,w,d)||Math.abs(obj.y-this.y)>1.44){this.message('Choose a clear, level space');return false}
-      if(room?.level)obj.story=room.level
-      if(this.space.solid(p,obj.y,Math.max(w,d)*.55,h+.18)||this.space.water(p)||this.space.cast(this.p,this.y+.8,p,obj.y+.8)<.999||this.structures.some(b=>Math.abs(b.y-obj.y)<2&&dist2(b.p,p)<1.64)){
-        this.message('Leave clear space two metres ahead');return false
-      }
-      if(['fire','plot','collector'].includes(id)&&this.space.room(p)){this.message('Place this outdoors');return false}
+      if(story)obj.story=story
       Object.assign(obj,{w,d,h})
       if(id==='fire')obj.until=this.clock+420
       if(id==='plot')surveyPlot(this,obj)

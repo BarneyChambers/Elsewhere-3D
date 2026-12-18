@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat,aimAt} from './fixture.mjs'
+import {infected} from '../src/horde.js'
+import {SIZE} from '../src/geo.js'
+import {finishTrip} from '../src/transit.js'
 import {vicinity} from '../src/vicinity.js'
 import {campContact,triggerSnare,campHint} from '../src/camp-contact.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -174,4 +177,74 @@ test('a duplicate structure, lost stash, impossible barrel or missing flame dead
     edit(copy)
     assert.throws(()=>validateSurvivor(copy),/camp|barrel/)
   }
+})
+
+test('a fortified camp survives a crowd, recovery, two rail journeys, three days away and a native reload',()=>{
+  function camp(){
+    const t=flat()
+    t.doors.push({id:'hall',p:[12,-2],u:[1,0],out:[0,1],w:1.51,y:0,name:'Hall'})
+    t.solids.push({a:[11,-2],b:[13,-2],h:3,y:0,r:.055,door:'hall'})
+    return t
+  }
+  function travel(g,t,p,name){
+    assert.ok(finishTrip(g,{minutes:27,metres:3500,kind:'Rail',name}))
+    g.relocate({p,centre:p.slice(),town:name})
+    g.integrate(t)
+    g.readyAtSpawn(false,true)
+  }
+  function costs(g){
+    const flow=g.horde.flow
+    flow.update(g,true,[0,0])
+    return flow.cost.slice()
+  }
+  const g=world({testKit:false,mode:'explore'},camp())
+  g.readyAtSpawn();g.equip={}
+  const types=['wall','snare','stash','board','plot','collector','bedroll','fire']
+  g.bag=Object.fromEntries([...types,'water'].map(k=>[k,1]))
+  for(const [i,type] of types.entries()){
+    g.p=[4*i,0];aimAt(g,[4*i,-2],1)
+    assert.ok(g.use(type),type)
+  }
+  const [wall,mat,stash,board,plot,barrel,roll]=g.structures
+  g.p=[8,0]
+  assert.equal(g.transfer(stash,'water',1,true),1)
+  assert.equal(g.removeBuild(stash),false)
+  g.p=[24,0]
+  assert.ok(g.removeBuild(roll))
+  g.camYaw=Math.PI
+  assert.ok(g.use('bedroll'))
+  g.p=[0,0]
+  const crowd=Array.from({length:12},(_,i)=>infected('crowd/'+i,[i<4?0:4,-3],i+1))
+  for(const z of crowd)z.floorY=0
+  g.enemies=crowd
+  const initial=wall.hp
+  for(const z of crowd.slice(0,4))g.bash(z)
+  assert.equal(wall.hp,initial-68)
+  triggerSnare(g,mat)
+  assert.equal(g.structures.includes(mat),false)
+  assert.ok(crowd.some(z=>z.slowUntil>g.time))
+  assert.ok(g.space.solid(wall.p,0,.22))
+  const before=costs(g)
+  g.rain=1
+  travel(g,flat(1),[SIZE,0],'Away')
+  assert.equal(g.space.get(wall.p),undefined)
+  assert.ok(g.advance(3*1440))
+  assert.equal(plot.ripe,true)
+  assert.ok(barrel.litres>0&&barrel.litres<=7)
+  assert.equal(g.activeFires.length,0)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const resumed=world({saved},flat(1))
+  resumed.readyAtSpawn(true)
+  assert.deepEqual(resumed.structures,saved.structures)
+  travel(resumed,camp(),[0,0],'Home')
+  assert.equal(resumed.stats.journeys,2)
+  assert.deepEqual(resumed.bag,g.bag)
+  assert.equal(resumed.cache[stash.id].water,1)
+  assert.ok(resumed.space.blocked.has(board.door))
+  assert.ok(resumed.space.solid(wall.p,0,.22))
+  assert.equal(resumed.structures[0].hp,initial-68)
+  assert.deepEqual(costs(resumed),before)
+  assert.ok(resumed.removeBuild(resumed.structures[0]))
+  assert.ok(!resumed.space.solid(wall.p,0,.22))
+  assert.notDeepEqual(costs(resumed),before)
 })

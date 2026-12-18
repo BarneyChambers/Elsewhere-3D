@@ -190,6 +190,9 @@ function instruments(g){
   </div>`
 }
 function helpKeys(g){
+  if(g.placement)return '<div>Move <kbd>WASD</kbd></div><div>Look <kbd>Arrows</kbd></div>'+
+    (g.placement.type==='board'?'':'<div>Turn back <kbd>Shift R</kbd></div>')+
+    '<div>Cancel <kbd>Esc</kbd></div>'
   if(g.driving){
     const v=g.vehicles[g.driving]
     if(isBike(v))return bikeKeys(g,v)
@@ -313,7 +316,13 @@ export function drawHud(g,view,settings,metrics){
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
-    update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+    const site=g.placement?.plan
+    if(site){
+      const state=site.reason?'<strong>'+esc(site.reason)+'</strong>':'<kbd>E</kbd> Place'
+      const turn=site.type==='board'?'':' · <kbd>R</kbd> Rotate '+site.turn*15+'°'
+      update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+' · '+state+turn+' · <kbd>Esc</kbd> Cancel</div>')
+    }
+    else update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
   let markers=''
   function mark(p,y,cls,type,showOff=false,label=''){

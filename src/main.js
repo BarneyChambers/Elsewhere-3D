@@ -1,3 +1,4 @@
+import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
@@ -668,6 +669,7 @@ class App{
     if(id==='runtime')this.runtimeParent=this.panelId
     if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.playing)this.benchmark?.flag('Opened a menu')
+    if(this.game?.placement)delete this.game.placement
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     $('home').inert=true
     this.audio.panel(id)
@@ -770,9 +772,25 @@ class App{
     console.error(e)
     this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
   }
+  startPlacement(type){
+    const g=this.game
+    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.passenger||g.driving)return false
+    if(!this.playing)this.resume()
+    if(!this.playing)return false
+    releaseFocus(g);g.glasses=0
+    $('hud').hidden=false
+    this.input=input();this.keys.clear()
+    g.placement={type,turn:0}
+    refreshCamp(g)
+    return true
+  }
+  place(){
+    if(confirmCamp(this.game,this.online))this.save()
+  }
   async cmd(raw){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
     if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -1378,6 +1396,20 @@ class App{
       this.benchmark?.flag('Player input')
       this.keys.add(key)
       if(e.repeat)return
+      if(g.placement){
+        if(key==='Escape'||key==='Tab'){
+          e.preventDefault();delete g.placement;this.keys.clear()
+          g.message('Placement cancelled · kept in pack',2)
+        }else if(key==='KeyR'){
+          g.placement.turn=(g.placement.turn+(e.shiftKey?23:1))%24
+          refreshCamp(g)
+        }else if(key==='KeyE'||key==='Enter'){
+          e.preventDefault()
+          this.keys.delete(key)
+          this.place()
+        }
+        return
+      }
       if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.peer?.car)){
         this.online.command({cmd:'rideAlong'})
         return
@@ -1403,6 +1435,9 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
+      const slot=actionKeys.indexOf(key)
+      const campItem=slot<0?null:g.actionBar?.[slot]
+      if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey))
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
@@ -1546,6 +1581,14 @@ class App{
       this.audio.unlock()
       const locked=this.pointer.locked
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      if(this.game.placement){
+        if(e.button===0){
+          if(locked)this.place()
+          else this.input.placeTap=true
+        }
+        if(e.button===2)delete this.game.placement
+        return
+      }
       if(this.game.pilot){
         if(e.button===2)this.input.yoke.look=true
         return
@@ -1566,6 +1609,10 @@ class App{
       if(e.button===2)pressFocus(this.game,'mouse',e.timeStamp)
     }
     addEventListener('mouseup',e=>{
+      if(e.button===0&&this.input.placeTap){
+        this.input.placeTap=false
+        if(this.playing&&this.game?.placement&&this.dragDistance<6)this.place()
+      }
       this.dragging=this.dragging&&!!e.buttons
       if(e.button===0){
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
@@ -1618,7 +1665,7 @@ class App{
       i.jump=down('Space')
       g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
-    i.hit=!!(i.tap||i.primary||i.shove||down('KeyT'))
+    i.hit=!g.placement&&!!(i.tap||i.primary||i.shove||down('KeyT'))
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))||pad?.yaw||0
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))||pad?.pitch||0
     if(x||y){
@@ -1689,6 +1736,7 @@ class App{
         }
         if(g.dead)closeExpedition(g)
         else stepExpedition(g,dt)
+        if(g.placement)refreshCamp(g)
         const simulated=record?performance.now():0
         let graphics
         if(this.gpuProbe)graphics=this.gpuProbe.draw(()=>view.draw(g,dt))

@@ -200,6 +200,8 @@ Check upstairs bathrooms for a working shower. With mains water and soap you can
 
 Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. Each vehicle has a fitted interior. Get in from beside the door to see the full animation. Accelerating or moving off on foot takes priority. The survivor's hands follow the steering wheel and the driver's head follows the turn. Press **K** to freeze a pose and orbit the cab. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
 
+Select a camp item in **Tab** or its action bar slot to preview it. The outline follows the exact footprint. Walk or look around to move it, press **R** or **Shift+R** to turn it 15° and read the prompt for any obstacle. Door boards follow the closed door you aim at. Confirm with **E**, **Enter** or a click. **Esc**, **Tab** or right click cancels and keeps the item. The game checks the spot again before spending anything.
+
 Face a camp object on the same floor. **E** recovers a wall, door boards or a hindrance mat. **Shift+E** packs an empty crate, cold campfire, unclaimed bedroll or emptied barrel. Bottle full litres first. Packing drains the last fraction. A planted plot and a bedroll anchoring a shelter stay in place. If your pack is full, the object stays where it is.
 
 Walls and floors block heat and cooking. To use a fire, stand within five metres with a clear path to the flame. A mat catches feet on its own surface. An infected on the other side of a solid wall or on the next floor cannot strike a barricade through it.

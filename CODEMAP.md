@@ -407,7 +407,7 @@ Place plants and habitat-specific animals. Draw herds, update behaviour and pres
 
 Update needs, injuries, vitals, wounds and medical effects. Preserve the state of the survivor across time advances.
 
-- **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js) · [camp contact](src/camp-contact.js) · [camp contact tests](tests/camp-contact.test.mjs)
+- **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js) · [camp contact](src/camp-contact.js) · [camp contact tests](tests/camp-contact.test.mjs) · [camp plan](src/camp-plan.js) · [camp preview](src/camp-preview.js) · [placement tests](tests/camp-plan.test.mjs)
 - **Source** [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js)
 - **Tests** [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs)
 - **Source** [shelter care](src/shelter-care.js) · [shower controls](src/shower.js) · [bath linen](src/bath-linen.js) · [shower fittings](src/shower-fitting.js) · [water spray](src/shower-water.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)

@@ -1,3 +1,4 @@
+import {isCampItem} from './camp-plan.js'
 import {actionKeys,bindable,bindAction,useAction} from './action-bar.js'
 import {aircraftKey} from './aircraft.js'
 import {FlightYoke} from './air-input.js'
@@ -256,6 +257,7 @@ export function action(g,m){
   // cannot steer, use storage, place a structure or interact through doors.
   if(cmd==='rideAlong')return !!g.rideAlong?.()
   if(g.passenger)return false
+  if(cmd==='place')return isCampItem(k)&&!!g.use(k,{placement:m})
   if(cmd==='key')return keyboard(g,k,shift)
   if(cmd==='interact'){g.interact();return true}
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
