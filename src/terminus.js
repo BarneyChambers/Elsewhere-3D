@@ -1,6 +1,7 @@
 import {poster} from './frontage.js'
 import {T} from './mesh.js'
-import {at,add,sub,unit,normal,dot,dist2,nearest,TAU,basis,inShape,rect} from './geo.js'
+import {at,add,sub,unit,normal,dot,dist2,nearest,TAU,basis,inShape,rect,blocksBoarding} from './geo.js'
+import {railPlatform} from './rail-platform.js'
 
 const steel=0x313d3f,trim=0xb7bbb2,lime=0xd7c486,red=0xb3492f,navy=0x2a454e
 
@@ -198,7 +199,11 @@ function shelter(tile,p,u,y,text){
     n.box(q(x,-.992),base+.032,.741,.01,.114,lime,T.metal,u)
   }
   for(const s of [-1,1]){
-    const a=q(s*2.22,.82)
+    // A diagonal walk can arrive along either side of the shelter. Turn
+    // the bracket around instead of dropping a column on the boarding path.
+    const a=[.82,-.82,1.31,-1.12].map(z=>q(s*2.22,z))
+      .find(a=>!tile.paths.some(f=>blocksBoarding(f,a,.23)))
+    if(!a)continue
     m.pole(a,y-.29,3.48,.104,steel,T.metal)
     m.beam(at(a,y+2.28),at(q(2.22*s,-.54),y+3.02),.077,steel,T.metal)
     m.beam(at(a,y+2.28),at(q(2.22*s,1.84),y+3.02),.062,steel,T.metal)
@@ -206,15 +211,18 @@ function shelter(tile,p,u,y,text){
   }
   m.box(q(0,.85),y+3,5.77,.198,3.73,navy,T.metal,u,true)
   n.box(q(0,.76),y+2.94,2.44,.067,.131,0xffecbb,T.light,u,true)
-  m.box(q(0,.81),y+1.38,4.63,.924,.146,navy,T.metal,u,true)
-  for(const s of [-1,1])tile.label(q(0,.81+s*.079),u,y+1.421,4.53,.839,text,navy,s)
+  m.box(q(0,.81),y+2.16,4.63,.835,.146,navy,T.metal,u,true)
+  for(const s of [-1,1])tile.label(q(0,.81+s*.079),u,y+2.202,4.53,.75,text,navy,s)
   tile.lights.push({p,y:y+2.81,kind:'lamp'})
 }
 
 export function terminal(tile,f,p,street,away){
   const y=tile.h(p),t=f.tags,kind=t.amenity==='ferry_terminal'?'Ferry':t.railway==='subway_entrance'?'Metro':'Rail'
+  // A surveyed station label is on the rails. Keep boarding, loot and all
+  // physical furniture at its public platform, even across a sector seam.
+  if(t.railway==='station'&&f.railStop)return
   const outward=dot(normal(street),away)<0?street.map(k=>-k):street
-  const u=kind==='Metro'?outward:alignment(tile,p,street,kind==='Ferry')
+  const u=f.railStop?.u||(kind==='Metro'?outward:alignment(tile,p,street,kind==='Ferry'))
   const name=t.name||t.ref||kind
   const point=basis(p,u)
   if(kind==='Ferry'){
@@ -222,15 +230,19 @@ export function terminal(tile,f,p,street,away){
     post(tile,point(0,1.54),u,y,name,navy)
     if(route)boat(tile,p,u,route)
   }else if(kind==='Metro')metro(tile,p,u,y,f)
+  else if(f.railStop)railPlatform(tile,f,p,u,y)
   else if(t.railway==='platform')shelter(tile,p,u,y,name)
   else{
     if(t.station==='subway')return
     if(tile.fs.some(a=>a.id===f.id+'/platform'&&dist2(a.p[0],p)<22**2))return
     post(tile,point(0,1.98),u,y,name,navy)
   }
-  tile.fixtures.push({id:f.id,p,type:'transit',y:y+1.34,service:kind,ref:t.ref,
-    name:kind+' departures'+(t.name||t.ref?' · '+name:'')})
-  const locker=point(2.71,.58)
+  const rail=f.railStop
+  const title=rail?'Platform '+rail.number+' · '+name:kind+' departures'+(t.name||t.ref?' · '+name:'')
+  tile.fixtures.push({id:f.id,p,type:'transit',y:y+1.34,service:kind,ref:t.ref||rail?.calls[0]?.ref,name:title})
+  const locker=t.railway==='platform'?[2.71,-2.71].map(x=>point(x,.58))
+    .find(q=>!tile.paths.some(g=>blocksBoarding(g,q,.51))):point(2.71,.58)
+  if(!locker)return
   if(kind!=='Ferry'&&!tile.blocks.some(f=>inShape(locker,f))){
     const level=tile.h(locker)
     tile.near.box(locker,level,.67,1.27,.57,0x5e6558,T.metal,u,true)

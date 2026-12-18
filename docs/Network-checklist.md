@@ -25,9 +25,14 @@
 
 ## Implemented with limits
 
-- The client replays recent strides and blends authoritative corrections. Driven vehicles replay estimated displacement. Full rollback of contact, suspension, trailer and passenger physics has not been demonstrated.
-- Nearby characters receive equipment, posture and timed actions. Distant actors share cheaper animation. Car entry, vaults, transitions between seats and some specialized actions still lack detailed animation parity.
-- The server coordinates combat, inventory, vehicles, construction, AI and saves. Tests cover rejected inputs, occlusion, past poses, simultaneous kills and projectile terminal outcomes. Historical target poses do not rewind all moving obstacles and world changes.
+The following three checks used simulated clients and local assets on 18 December 2026. They are separate from the deployed service observations above.
+
+- [Vehicle replay](../tests/net-prediction.test.mjs) runs up to one second of pending driver controls against a private copy of contacts, suspension and towing state. Other occupied cars coast at the last reported rates. The passenger follows the driver's clock and can replay the last input for 90 ms. Unreported steering, later impacts and missing road geometry can still require correction. Long drives on real networks need further verification.
+- [Peer motion](../tests/peer-motion.test.mjs), [three detailed character rigs](../tests/peer-view.test.mjs) and [crowd rendering](../tests/peer-crowd.test.mjs) cover vault arcs, chair transfers, working doors, manual shifts and passengers following a local or remote driver. Distant characters use sampled poses. A blocked passenger approach or a moving vehicle can skip the visible transfer. Sidecar passengers go straight to their riding pose. Cross-device visual and audio review remains open.
+- [Shot validation](../tests/shot-network.test.mjs) rewinds the recorded vehicle, trailer, door, panel, barricade and window state for the camera and muzzle rays. The server uses up to 16 samples within 400 ms. Terrain, breakable scenery and physical projectiles remain current. A stale frame or relocated shooter uses current cover.
+
+The following deployment constraints also remain.
+
 - Private cooperative trust is the shipped policy. Public PvE hardening, PvP, player accounts, moderation, cross-region transfers and alternative datagram transports remain open.
 - The game service has release identification, health and readiness probes, resource limits, shutdown flushing, periodic diagnostics, backups and a rollback procedure. A complete rollback on the live service was not attempted. Both backup and live data still depend on one machine.
 

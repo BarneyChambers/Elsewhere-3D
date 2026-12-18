@@ -4,6 +4,10 @@ import {readFileSync} from 'node:fs'
 import {Group,Matrix4,Scene,ShaderMaterial,Vector4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PeerView,peerMarker} from '../src/peer-view.js'
+import {pose} from '../src/peer-motion.js'
+import {tickBoard,tickPassengerBoard} from '../src/boarding.js'
+import {passengerBoard} from '../src/passenger.js'
+import {planVault,travelFrame} from '../src/traversal.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {propMesh} from '../src/field-props.js'
 import {weaponMaterial} from '../src/weapon-finish.js'
@@ -128,11 +132,85 @@ for(const outfit of Object.keys(outfits))test('remote '+outfit+' walks, jumps, s
   assert(!remote.prop.visible)
   assert.equal(cache.size,6)
   const car={id:'parked',model:2,variant:22,scheme:4,ride:.04,bank:.1,pitch:-.11}
+  const moving=world({mode:'explore'},flat(0,0,[{a:[-2,-.76],b:[2,-.76],y:0,h:.94,r:.05}]))
+  moving.vault=planVault(moving.space,moving.p,moving.y,[0,-1])
+  moving.y=travelFrame(moving,.18).y
+  g.peer={...pose(moving,false,true),outfit}
+  remote.sync(v,g,dt,shadow)
+  assert(actor.actions.ClimbUp_1m.getEffectiveWeight()>.8)
+  assert.equal(remote.pose.vault.progress,moving.vault.progress)
+  root.updateMatrixWorld(true)
+  assert(mesh.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
+  g.peer={...peer(),outfit,p:[0,-.82],yaw:Math.PI,speed:0,
+    seat:{phase:'idle',time:.41,weight:1,seat:{y:.492,depth:.653},across:0,depth:.75}}
+  for(let i=0;i<20;i++)remote.sync(v,g,dt,shadow)
+  assert(!remote.pose.vault)
+  assert(actor.actions.Sitting_Idle_Loop.getEffectiveWeight()>.99)
+  const hip=actor.hips.getWorldPosition(root.position.clone())
+  assert(hip.y>.63&&hip.y<.76)
+  assert(Math.abs(hip.z+1.37)<.08)
+  const tile=flat()
+  tile.vehicles=[{id:'ride',p:[0,0],model:0,yaw:Math.PI/2,y:0}]
+  const driver=world({mode:'explore'},tile),vehicle=driver.vehicles.ride
+  driver.p=[0,1.77]
+  for(const exit of [false,true]){
+    driver.drive(vehicle)
+    tickBoard(driver,{},exit?.72:driver.board.travel+.35)
+    g.peer={...pose(driver,false,true),outfit}
+    const shown=remote.sync(v,g,dt,shadow)
+    assert.equal(remote.pose.board.id,'peer')
+    assert.equal(remote.pose.board.exit,exit)
+    assert.equal(shown.peerDoor.angle,driver.board.angle)
+    assert.equal(shown.peerDoor.id,shown.id)
+    assert(actor.actions[exit?'Sitting_Exit':'Sitting_Enter'].getEffectiveWeight()>0)
+    root.updateMatrixWorld(true)
+    assert(mesh.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
+    tickBoard(driver,{},2)
+  }
+  const remoteDriver={...peer(),car,role:'driver',p:[1.7,.4],yaw:Math.PI/2}
+  g.peer={...peer(),outfit,passenger:car.id,p:[1.2,0]}
+  g.peers=[g.peer,remoteDriver]
+  for(let i=0;i<20;i++)assert.equal(remote.sync(v,g,dt,shadow),null)
+  assert.equal(remote.pose.passenger,true)
+  assert.equal(remote.pose.driving,'peer')
+  assert.deepEqual(remote.pose.p,remoteDriver.p)
+  assert.equal(remote.pose.vehicles.peer.peerDoor,null)
+  assert.equal(remote.pose.vehicles.peer.ride,car.ride)
+  assert(actor.actions.Sitting_Idle_Loop.getEffectiveWeight()>.99)
+  assert(actor.hips.getWorldPosition(root.position.clone()).z<remoteDriver.p[1])
+  g.peers=[]
+  assert.equal(remote.sync(v,g,dt,shadow),null)
+  assert(!root.visible)
+  g.driving=car.id
+  g.vehicles[car.id]={...car,p:[0,0],y:0,yaw:0,u:[0,-1]}
+  assert.equal(remote.sync(v,g,dt,shadow),null)
+  assert(root.visible&&remote.pose.passenger)
+  assert.equal(remote.pose.vehicles.peer,g.vehicles[car.id])
+  delete g.vehicles[car.id]
+  g.driving=null
+  const rider=world({mode:'explore'},tile)
+  rider.p=[0,-1.78]
+  rider.rideBoard=passengerBoard(rider,rider.vehicles.ride)
+  rider.passenger='ride'
+  tickPassengerBoard(rider,{},rider.rideBoard.travel+.42)
+  driver.p=[0,1.77]
+  driver.drive(vehicle)
+  g.peer={...pose(rider,false,true),passenger:rider.passenger,outfit}
+  g.peers=[g.peer,{...pose(driver,false,true),role:'host'}]
+  assert.equal(remote.sync(v,g,dt,shadow),null)
+  assert.equal(remote.pose.board.id,'peer')
+  assert.equal(remote.pose.board.side,-1)
+  assert(remote.pose.board.door>.8)
+  assert(remote.pose.passenger)
+  root.updateMatrixWorld(true)
+  assert(mesh.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
+  g.peers=[]
   for(const state of [{},{air:true,y:.53},{crouch:true},{immersion:1,y:-.81},{car},{dead:true}]){
     g.peer={...peer(),outfit,...state}
     for(let i=0;i<30;i++){
       g.time+=dt
       const ride=remote.sync(v,g,dt,shadow)
+      assert(!remote.pose.seat)
       if(state.car){
         assert.equal(ride.model,2)
         assert.equal(ride.variant,22)
@@ -178,6 +256,34 @@ test('a moving peer joins the existing vehicle batch without overwriting a local
   const record=band.records.get(band.key(g.vehicles.same,false))
   const matrix=band.solid.mesh.getMatrixAt(record.solid.row,new Matrix4())
   assert.equal(matrix.elements[12],28)
+})
+
+test('two remote passengers and drivers share one physical body per vehicle with independent doors',()=>{
+  const fleet=new Fleet(),drawn=[]
+  fleet.bands=[15,31,240].map(capacity=>({
+    capacity,records:{has:()=>true},key:v=>v.id,begin(){this.count=0},flush(){},
+    add(id,v,w,m,options){this.count++;drawn.push({id,options})}
+  }))
+  fleet.touring={sync(){}}
+  const g=world({mode:'explore'})
+  g.peers=[]
+  const cars=[]
+  for(const [i,id] of ['one','two'].entries()){
+    const car={id,model:0,board:{side:1,door:.9,angle:1.1-i*.2}}
+    cars.push(new PeerView().vehicle({...peer(),p:[i*5,0],car}))
+    g.peers.push({passenger:id,rideBoard:{id,side:-1,door:.7,angle:-.85+i*.2}})
+  }
+  fleet.sync(view(),g,cars)
+  assert.equal(drawn.length,2)
+  for(const [i,{id,options}] of drawn.entries()){
+    assert.equal(id,cars[i].id)
+    assert.equal(options.right,1.1-i*.2)
+    assert.equal(options.left,-.85+i*.2)
+  }
+  g.peers=[]
+  drawn.length=0
+  fleet.sync(view(),g,cars)
+  assert(drawn.every(d=>d.options.left===undefined))
 })
 
 test('vehicle display limits count deferred assemblies separately and keep the chosen boot',()=>{

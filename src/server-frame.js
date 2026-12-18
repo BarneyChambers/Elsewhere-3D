@@ -152,7 +152,7 @@ function transport(g,batch){
     trailers:linked?[linked,...nearest(g.p,trailers,15)]:nearest(g.p,trailers,16),
     planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
     motion,
-    driving:g.driving,passenger:g.passenger??null,board:g.board??null}
+    driving:g.driving,passenger:g.passenger??null,board:g.board??null,...g.rideBoard&&{rideBoard:g.rideBoard}}
 }
 
 // Reserve headroom for the WebSocket envelope and the peer's motion sample.
@@ -289,6 +289,7 @@ function receiveTransport(g,t){
     rebuild=true
   }
   g.board=t.passenger?null:t.board
+  g.rideBoard=t.rideBoard||null
   return rebuild
 }
 

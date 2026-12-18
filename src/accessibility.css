@@ -24,6 +24,23 @@ label.setting+.note{margin-top:9px}
  .sheet .setting .row{max-width:100%}
 }
 
+/* Search across the same control names in the field guide and settings. */
+.controlGuide h3{margin-block:20px 12px}
+.controlGuide label{display:block}
+#controlSearch{display:block;margin-top:6px;width:100%;user-select:text}
+#controlCount{margin-block:10px}
+.controlGroup{border-bottom:1px solid var(--line);padding-block:2px}
+.controlGroup summary{cursor:pointer;color:var(--warm);font-weight:600;font-size:20px;padding:9px 0}
+.controlGroup summary:hover,.controlGroup summary:focus-visible{color:var(--paper)}
+.controlGroup summary:focus-visible{outline:2px solid var(--warm);outline-offset:1px}
+.controlList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));column-gap:28px}
+.controlEntry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.controlEntry>div:first-child{min-width:0}
+.controlEntry>div:last-child{max-width:48%;text-align:right}
+.controlEntry span{display:block;color:#c2cbc6;font-size:16px;margin-top:3px}
+.controlEntry kbd{display:inline-block;white-space:normal;font-size:14px;text-align:center;max-width:100%}
+:root[data-contrast=high] .controlEntry span{color:white}
+
 /* Use the available sheet width, including narrower desktop windows. */
 :where(:root[data-text]:not([data-text="100"])){
  #panel{grid-template-columns:minmax(0,1fr);padding:2.5vh 2.5vw}

@@ -284,6 +284,9 @@ test('the ride offer finds a stopped driver behind a nearer pedestrian and disap
   const driver={role:'guest2',car:{id:'estate'},name:'Driver'}
   const peers=[{role:'host',name:'On foot'},driver]
   assert.equal(rideCandidate(client,peers),driver)
+  driver.car.trim={occupied:true}
+  assert.equal(rideCandidate(client,peers),null)
+  delete driver.car.trim
   assert.equal(rideCandidate(client,[...peers,{role:'guest3',passenger:'estate'}]),null)
   client.vehicles.estate.v=3
   assert.equal(rideCandidate(client,peers),null)

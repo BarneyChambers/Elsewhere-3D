@@ -1,8 +1,8 @@
 import {applyDrive,replayDrive} from './vehicle-replay.js'
 import {add,clamp,dist2,facing,mix,turn} from './geo.js'
 import {camper,hitch} from './caravan.js'
-import {hasSidecar,isBike} from './cycles/catalogue.js'
 import {roadSpeed} from './chassis.js'
+import {coachPlan} from './coach/plan.js'
 
 // The first nearby peer may be on foot. Keep the HUD and Shift+E on the
 // same eligible car even while the observer list changes order.
@@ -10,12 +10,12 @@ export function rideCandidate(g,peers){
   if(g.dead||g.passenger||g.driving||g.flight||g.pilot||g.board||g.air||g.interaction||g.descent||g.trainTrip)return null
   let best=Infinity,selected=null
   for(const peer of peers){
-    if(!peer.car||peer.dead||peer.passenger)continue
+    if(!peer.car||peer.car.trim?.occupied||peer.car.board?.exit||peer.dead||peer.passenger)continue
     const id=peer.car.id,v=g.vehicles[id]
     if(!v||g.driverOf?.(id)!==peer.role||v.parked||v.tumble||v.airborne||v.rolling||
-        roadSpeed(v)>.35||Math.abs(v.spin||0)>=.25||isBike(v)&&!hasSidecar(v))continue
+        roadSpeed(v)>.35||Math.abs(v.spin||0)>=.25)continue
     const d=dist2(v.p,g.p)
-    if(d>=best||!g.canReachSeat?.(v)||peers.some(other=>other.passenger===id))continue
+    if(d>=best||!g.canReachSeat?.(v)||coachPlan(v).single||peers.some(other=>other.passenger===id))continue
     best=d;selected=peer
   }
   return selected

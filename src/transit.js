@@ -4,19 +4,9 @@ import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
-import {dist2,dist,centerBox,length,nearest,clamp,heading,normal} from './geo.js'
+import {railwayServices} from '../Elsewhere/src/rail-platforms.js'
+import {dist2,centerBox,length,clamp,heading,normal} from './geo.js'
 
-// Work on the generator's complete lines. A tile may only contain a short
-// fragment of a route, and identical station names occur in different cities.
-function measure(ps,p){
-  let metres=0,along=0,best=Infinity
-  for(let i=1;i<ps.length;i++){
-    const a=ps[i-1],b=ps[i],q=nearest(p,a,b),d=dist2(q,p)
-    if(d<best){best=d;along=metres+dist(a,q)}
-    metres+=dist(a,b)
-  }
-  return best<1?along:undefined
-}
 const stationType=f=>f.tags.route==='ferry'?'Ferry':f.tags.railway==='monorail'?'Monorail':f.tags.railway==='subway'?'Metro':'Rail'
 function trip(route,id,p,name,metres,stops=1,direction=''){
   const kind=stationType(route)
@@ -26,21 +16,27 @@ function trip(route,id,p,name,metres,stops=1,direction=''){
     line:route.id,ref:route.tags.ref||'',via:route.tags.name||kind}
 }
 
-function cityServices(w,st,result){
-  const t=[w.home,...coastalPlaces(w)].find(t=>t.metro&&st.id.startsWith(t.id+'/metro/'))
+// Use the complete ordered service, even when the sector contains only
+// one fragment of track. Only advertise the directions served here.
+function cityServices(w,st,result,platform){
+  const serves=t=>t.metro&&st.id.startsWith(t.id+'/metro/')
+  const t=[w.home,...coastalPlaces(w)].find(serves)||findSites(w,centerBox(st.p[0],45000),0).find(serves)
   if(!t)return
   const network=metroLayout(w,t)
-  const route=network.network.find(r=>r.tags.railway&&st.id.startsWith(r.id+'/stop'))
-  if(!route)return
-  const stops=network.stops.filter(f=>f.id.startsWith(route.id+'/stop'))
-    .map(f=>({f,at:measure(route.p,f.p[0])})).filter(s=>s.at!==undefined).sort((a,b)=>a.at-b.at)
-  const from=stops.findIndex(s=>s.f.id===st.id)
+  const line=railwayServices(network).find(l=>l.stops.some(s=>s.id===st.id))
+  if(!line)return
+  const route=network.network.find(r=>r.id===line.id)
+  const {stops}=line,from=stops.findIndex(s=>s.id===st.id)
   if(from<0)return
   for(let i=0;i<stops.length;i++){
     if(i===from)continue
-    const {f,at}=stops[i]
-    const direction=stops.at(i<from?0:-1).f.tags.name
-    result.push(trip(route,f.id,f.p[0],f.tags.name,Math.abs(stops[from].at-at),Math.abs(i-from),direction))
+    const sign=Math.sign(i-from)
+    if(platform&&!platform.calls.some(c=>c.line===line.id&&c.sign===sign))continue
+    const {id,p,name,at}=stops[i]
+    const direction=stops.at(sign<0?0:-1).name
+    const ticket=trip(route,id,p,name,Math.abs(stops[from].at-at),Math.abs(i-from),direction)
+    if(platform)Object.assign(ticket,{platform:platform.number,sign})
+    result.push(ticket)
   }
 }
 
@@ -84,7 +80,7 @@ export function departures(w,fixture){
   const fs=w.query(centerBox(fixture.p,192),19)
   const entry=fs.find(f=>f.id===fixture.id)
   if(!entry)return {trips:[]}
-  const id=entry.stationId||entry.id.replace(/\/platform$/,'')
+  const id=entry.railStop?.id||entry.stationId||entry.id.replace(/\/platform$/,'')
   const st=fs.find(f=>f.id===id)||entry
   const t=st.tags,trips=[]
   if(st.isle?.role==='station'){
@@ -136,11 +132,12 @@ export function departures(w,fixture){
       const to=route.id.slice(6).split('~')[forward?1:0]+'/waterfront/ferry'
       trips.push(trip(route,to,end,forward?route.tags.to:route.tags.from,length(route.p)))
     }
-  }else if(st.id.includes('/metro/'))cityServices(w,st,trips)
+  }else if(st.id.includes('/metro/'))cityServices(w,st,trips,entry.railStop)
   else if(st.id.endsWith('/halt'))coastServices(w,st,trips)
   else if(st.id.endsWith('/station'))longDistance(w,st,trips)
   trips.sort((a,b)=>a.metres-b.metres||a.id.localeCompare(b.id))
-  return {id,name:t.name||entry.tags.name||kind,kind,ref:t.ref||'',trips}
+  const platform=entry.railStop?.number
+  return {id,name:t.name||entry.tags.name||kind,kind,ref:t.ref||'',trips,...(platform&&{platform})}
 }
 
 // Prefer the actual street entrance or platform of the destination. Do this
@@ -148,11 +145,19 @@ export function departures(w,fixture){
 export function arrival(w,to){
   const features=w.query(centerBox(to.p,194),19)
   const target=features.find(f=>f.id===to.id)
+  if(target?.railStop){
+    const {platforms}=target.railStop
+    // Through trains arrive at the edge for their direction. At a terminus
+    // the only sign faces the return service on that same edge.
+    const serves=(f,sign)=>f.calls.some(c=>c.line===to.line&&(!sign||c.sign===sign))
+    const pad=platforms.find(f=>serves(f,to.sign))||platforms.find(f=>serves(f))
+    if(!pad)throw Error('No public platform at '+to.name)
+    return pad.p.slice()
+  }
   const entrance=features.find(f=>f.stationId===to.id||f.id===to.id+'/platform')
   if(target?.transit?.entry)return target.transit.entry.slice()
   if(entrance||target)return (entrance||target).p[0].slice()
-  // Some regional lines terminate at the main rail connection of a city
-  // whose station feature is omitted. Stay exactly on the mapped terminus.
+  // Other passenger networks can supply an explicit landing on the trip.
   return to.p.slice()
 }
 

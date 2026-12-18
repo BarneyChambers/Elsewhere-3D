@@ -120,7 +120,10 @@ function print(card,d){
       c.lineWidth=.57;c.strokeStyle='#443d33';c.stroke()
     }
     if(f.kind!=='line'||f.transit||t.bridge)continue
-    if(t.railway||t.highway&&!street(t)){
+    if(t.railway==='platform_edge'){
+      c.beginPath();path(c,f.p,o)
+      c.lineWidth=1.25;c.strokeStyle='#e6bc57';c.stroke()
+    }else if(t.railway||t.highway&&!street(t)){
       c.beginPath();path(c,f.p,o)
       c.lineWidth=t.railway?1.8:1
       c.strokeStyle=t.railway?'#262c2a':'#898c78'

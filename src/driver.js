@@ -77,13 +77,13 @@ export class Driver{
     root.quaternion.copy(q).multiply(bodyAxis)
     if(b){
       const f=b.progress
-      const yaw=b.yaw+turn(b.yaw,heading(sub(b.goal,b.p))+(b.exit?Math.PI:0))*b.stepping
+      const yaw=b.yaw+turn(b.yaw,b.direction??heading(sub(b.goal,b.p))+(b.exit?Math.PI:0))*b.stepping
       const outward=-1.16*(1-ease((f-.22)/.16))+.91*ease((f-.298)/.18)*(1-ease((f-.536)/.265))
       const reachYaw=v.yaw+outward*b.side
       const angle=yaw+turn(yaw,reachYaw)*ease((b.approach-.64)/.36)
       const stand=new Q().setFromEuler(new Euler(0,Math.PI-angle,0))
       root.quaternion.slerp(stand,1-seated)
-      const p=lerp(b.p,b.goal,b.approach)
+      const p=b.walk??lerp(b.p,b.goal,b.approach)
       root.position.set(footOrigin.x+p[0]-g.p[0],g.space.ground(p),footOrigin.z+p[1]-g.p[1])
       const duck=ease((f-.206)/.253)*(1-ease((f-.583)/.22))
       const short=cabins[b.k].sill<1.109

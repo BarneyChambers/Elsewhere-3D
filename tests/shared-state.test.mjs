@@ -8,10 +8,10 @@ import {infected} from '../src/horde.js'
 import {SharedState,applyState,restoreState,validateGroup} from '../src/shared-state.js'
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
-import {flat,advance} from './fixture.mjs'
+import {flat,advance,input} from './fixture.mjs'
 import {useDoor} from '../src/interaction.js'
 import {workshopTrailer} from '../src/tow.js'
-import {dist2} from '../src/geo.js'
+import {add,dist2,normal} from '../src/geo.js'
 import {orderCode,buildOrder} from '../src/coach/catalogue.js'
 import {coachPlan} from '../src/coach/plan.js'
 import {spawnCar} from '../src/exploration-cars.js'
@@ -19,6 +19,11 @@ import {breakWindow} from '../src/windows.js'
 import {patchWindow} from '../src/window-repair.js'
 import {advanceShelter,shelterAction} from '../src/shelter-care.js'
 import {action} from '../src/server-actions.js'
+import {pose,PeerMotion} from '../src/peer-motion.js'
+import {packPeer,unpackPeer} from '../src/peer-wire.js'
+import {makeFrame,applyFrame} from '../src/server-frame.js'
+import {tickPassengerBoard} from '../src/boarding.js'
+import {boardingPartner} from '../src/passenger.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
 const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'},guest2:{name:'Lynx',outfit:'hiker'}}
@@ -152,6 +157,94 @@ test('the passenger seat has one winner across three players and can be reclaime
   assert.equal(a.passengerOf('coupe'),'guest2')
   state.unbind('host')
   assert.equal(c.passenger,null)
+})
+
+test('a passenger and companion cannot both occupy the same car seat',()=>{
+  const {a,b}=pair(true)
+  a.drive(a.vehicles.coupe)
+  a.partner={ride:'coupe'}
+  assert(pose(a,false,true).car.trim.occupied)
+  assert(!b.rideAlong())
+  a.partner=null
+  assert(b.rideAlong())
+  assert.equal(boardingPartner(a,{},1/60),false)
+})
+
+test('a passenger walks round the car, opens the other door and returns to the aisle independently of physics',()=>{
+  const {state,a,b}=pair(true),v=a.vehicles.coupe
+  a.p=b.p=[1.76,-2.7]
+  a.drive(v)
+  assert(a.board.side>0)
+  assert(b.rideAlong())
+  const start=b.rideBoard
+  assert(start?.path?.length>=2&&start.side<0)
+  assert.deepEqual(b.p,v.p)
+  const client=player(null,'guest',null,true),tx={},rx={}
+  applyFrame(client,wire(makeFrame(b,tx)),rx)
+  assert.deepEqual(client.rideBoard,wire(start))
+  assert.equal(client.passenger,v.id)
+  assert.equal(client.board,null)
+  assert.equal(b.snapshot().rideBoard,undefined)
+  for(let i=0;i<14;i++){
+    tickPassengerBoard(b,input,start.travel/14)
+    assert(!b.space.solid(b.rideBoard.walk,0,.28,1.65))
+    assert.deepEqual(b.p,v.p)
+  }
+  tickPassengerBoard(b,input,.34)
+  const motion=new PeerMotion(),cache={}
+  let last
+  for(const ms of [0,100]){
+    if(ms)tickPassengerBoard(b,input,.1)
+    const data={...pose(b,false,true),passenger:b.passenger,role:'guest',epoch:1,name:'Guest',outfit:'hiker'}
+    const row=wire(packPeer(data,cache,!ms))
+    assert.equal(row[23].id,v.id)
+    assert.equal(row[23].camYaw,undefined)
+    last=unpackPeer(row,ms,ms,last)
+    motion.add(last,ms)
+  }
+  const midway=motion.sample(motion.delay+50)
+  assert.equal(midway.passenger,v.id)
+  assert(midway.rideBoard.angle<-.7)
+  assert(Math.abs(midway.rideBoard.elapsed-start.travel-.39)<1e-9)
+  advance(b,1.5)
+  assert.equal(b.rideBoard,null)
+  assert.deepEqual(b.p,v.p)
+  applyFrame(client,wire(makeFrame(b,tx)),rx)
+  assert.equal(client.rideBoard,null)
+  assert(b.rideAlong())
+  assert(b.rideBoard?.exit)
+  assert.equal(b.passenger,null)
+  assert.equal(a.driving,v.id)
+  const spot=b.p.slice()
+  advance(b,.26)
+  state.sync()
+  assert.deepEqual(b.p,spot)
+  assert(pose(b,false,true).rideBoard.exit)
+  advance(b,.16,{s:true})
+  assert.equal(b.rideBoard,null)
+})
+
+test('a moving chassis cancels the boarding pose, and a one-seat machine offers no passenger place',()=>{
+  const {a,b}=pair(true)
+  a.drive(a.vehicles.coupe)
+  b.p=[-1.72,-2.7]
+  assert(b.rideAlong())
+  assert(b.rideBoard)
+  a.vehicles.coupe.lateral=1
+  advance(b,.1)
+  assert(!b.rideBoard)
+  assert.equal(b.passenger,'coupe')
+  const racers=pair()
+  const order=buildOrder('one seat','formula')
+  const {v}=spawnCar(racers.a,order.variant,order.scheme,orderCode(order))
+  racers.state.sync()
+  racers.a.p=add(v.p,normal(v.u),1.72)
+  racers.b.p=add(v.p,normal(v.u),-1.72)
+  assert(racers.a.canReachCar(v)&&racers.b.canReachCar(v))
+  racers.a.drive(v)
+  assert.equal(racers.a.driving,v.id)
+  assert(coachPlan(v).single)
+  assert.equal(racers.b.rideAlong(),false)
 })
 
 test('one checkpoint snapshots each live infected once and isolates the next checkpoint',()=>{

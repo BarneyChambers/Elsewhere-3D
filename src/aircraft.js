@@ -176,6 +176,8 @@ function taxiPath(v){
 export function aircraftKey(g,key,yoke){
   const v=g.pilot
   if(!v)return
+  if(v.airborne&&(key==='Equal'||key==='NumpadAdd'))yoke?.trimPower(1)
+  if(v.airborne&&(key==='Minus'||key==='NumpadSubtract'))yoke?.trimPower(-1)
   if(key==='KeyE')exitAircraft(g)
   if(key==='KeyV'){
     v.nose=!v.nose

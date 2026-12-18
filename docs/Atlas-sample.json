@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "46af21dd11e5f10b3ba1cb6476baf52e7cd6506f",
-  "generator": "284229fd0d7e549987ffa602754b90e13c146853851f767cdba3b6152c18637e",
+  "source": "100ff81f81335b51698611b214b3f38662be03fe",
+  "generator": "09534a1640958147b2492fdc9dbcb1eaeadf9dfb922ca0fed61d200b77c7c529",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -246,7 +246,7 @@
       "train": 31,
       "tunnel": 52,
       "usage": 69,
-      "vehicle": 138,
+      "vehicle": 143,
       "water": 146,
       "waterway": 78,
       "wetland": 20,
@@ -1362,7 +1362,7 @@
         "tunnel": 58,
         "usage": 11,
         "utility": 4,
-        "vehicle": 11,
+        "vehicle": 12,
         "voltage": 9,
         "voltage:primary": 4,
         "voltage:secondary": 4,

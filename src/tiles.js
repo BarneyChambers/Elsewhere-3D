@@ -129,6 +129,7 @@ export function mapRecords(fs,box,canyons=[]){
       if(f.stratum)entry.stratum=f.stratum
     }
     if(f.mainline)entry.mainline=f.mainline
+    if(f.railStop?.platforms?.length)entry.arrival=f.railStop.platforms[0].p
     if(f.pass)entry.pass=f.pass
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure

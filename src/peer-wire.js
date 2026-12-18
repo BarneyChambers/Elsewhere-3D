@@ -10,17 +10,20 @@ export function packPeer(v,previous,full){
     v.immersion,v.vertical||0,v.kit||null,v.car,v.passenger,v.stagger||0,v.fist||null,v.evade||null,v.reach||null]
   const events=v.events?.filter(e=>e[0]>(previous.event||0))
   if(events?.length)previous.event=events.at(-1)[0]
-  if(changed||events?.length)row.push(events||null)
-  if(changed)row.push(meta)
+  const action=v.vault||v.seat||v.rideBoard
+  if(changed||events?.length||action)row.push(events||null)
+  if(changed||action)row.push(changed?meta:null)
+  if(action)row.push(action)
   return row
 }
 export function unpackPeer(row,seq,stamp,last){
   const [role,epoch,x,z,y,yaw,speed,vx,vz,camYaw,pitch,flags,immersion,vertical,kit,
-    car,passenger,stagger,fist,evade,reach,events,meta]=row
+    car,passenger,stagger,fist,evade,reach,events,meta,action]=row
   const profile=meta||last
   if(!profile)return null
   return {role,epoch,seq,stamp,p:[x,z],y,yaw,speed,velocity:[vx,vz],camYaw,pitch,
     dead:!!(flags&1),paused:!!(flags&2),crouch:!!(flags&4),air:!!(flags&8),focus:!!(flags&16),
     immersion,vertical,kit,car,passenger,stagger,fist,evade,reach,events,name:profile.name,
-    outfit:profile.outfit,wear:profile.wear,appearance:profile.appearance}
+    outfit:profile.outfit,wear:profile.wear,appearance:profile.appearance,
+    ...action&&(action.kind?{vault:action}:action.id?{rideBoard:action}:{seat:action})}
 }

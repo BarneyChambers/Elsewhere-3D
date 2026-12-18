@@ -53,6 +53,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | --- | --- | --- |
 | Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
 | Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
+| Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [shelter](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
 | Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
@@ -101,6 +102,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Scale menus and the HUD | [display options](src/display-options.js) → [settings](src/panels.js) · [layout and contrast](src/accessibility.css) · [survival meters](src/vitals.js) | [display settings](tests/display-options.test.mjs) · [health and supplies](tests/vitals.test.mjs) |
 | Adjust motion and flash sensitivity | [display options](src/display-options.js) → [menus](src/panels.js) → [camera](src/renderer.js) · [lighting](src/weather.js) · [effects](src/plumes.js) | [display settings](tests/display-options.test.mjs) · [flight](tests/aircraft.test.mjs) · [storm](tests/climate-cycle.test.mjs) · [lens](tests/eye-view.test.mjs) |
+| Check shortcuts by activity | [actions and contexts](src/control-actions.js) → [bindings](src/key-bindings.js) → [searchable field guide](src/control-guide.js) · [panel](src/panels.js) | [key assignments](tests/key-bindings.test.mjs) · [flight controls](tests/aircraft.test.mjs) |
 | Adjust tap timing and toggles | [device settings](src/panels.js) → [effort](src/effort.js) · [aim and guard](src/field-state.js) → [commands](src/main.js) · [hints](src/hud.js) | [pursuit and driving](tests/effort.test.mjs) · [focus](tests/field-state.test.mjs) |
 | Navigate a menu by keyboard | [input](src/main.js) → [focus](src/panel-focus.js) → [menus](src/panels.js) · [inventory](src/inventory.js) | [forward, reverse and restored focus](tests/panel-focus.test.mjs) |
 | Move a chosen quantity | [pack](src/inventory.js) · [loot](src/panels.js) → [quantity](src/quantity.js) → [capacity](src/transfer-plan.js) → [dedicated checks](src/server-actions.js) | [quantities](tests/quantity.test.mjs) |
@@ -196,7 +198,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Tools** [rooms](tools/rooms.mjs) · [pack](tools/package-server.mjs) · [tunnel](tools/online.mjs) · [load test](tools/relay-benchmark.mjs) · [launcher](Host-online.cmd)
 - **Tools** [saved worlds](tools/world-store.mjs) · [daily backup](tools/backup-worlds.mjs)
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
-- **Source** [motion replay](src/prediction.js) · [vehicle rollback](src/vehicle-replay.js) · [passenger motion](src/passenger-motion.js) · [action timeline](src/peer-motion.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [historical cover](src/shot-cover.js) · [F8 diagnostics](src/network-monitor.js)
+- **Source** [motion replay](src/prediction.js) · [vehicle rollback](src/vehicle-replay.js) · [passenger motion](src/passenger-motion.js) · [action timeline](src/peer-motion.js) · [vault and seat poses](src/peer-actions.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [historical cover](src/shot-cover.js) · [F8 diagnostics](src/network-monitor.js)
 - **Tools** [population grid](tools/population-grid.mjs) · [engine benchmark](tools/net-load.mjs) · [socket harness](tools/net-sockets.mjs) · [crowd load fixture](tools/net-horde.mjs) · [isolated packet loss](tools/net-loss.sh) · [Chrome benchmark](tools/net-browser.mjs) · [release verification](tools/check-release.mjs)
 - **Tests** [prediction](tests/net-prediction.test.mjs) · [protocol](tests/network-contract.test.mjs) · [peer motion](tests/peer-motion.test.mjs) · [crowd presentation](tests/peer-crowd.test.mjs) · [combat](tests/shot-network.test.mjs) · [shared infected](tests/shared-horde.test.mjs)
 - **Project** [K3s release](deploy/release.sh)
@@ -300,8 +302,10 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 
 Handle station departures and arrival points. Move between timed fast travel and continuous journeys on S1 and W1, including boarding and camera changes.
 
-- **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [terminus](src/terminus.js)
-- **Tests** [transit](tests/transit.test.mjs) · [touring](tests/touring.test.mjs)
+- **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
+- **Tests** [transit](tests/transit.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
+- **Tools** [street to train](tools/railway-walk.mjs)
+- **Docs** [surface trains](docs/Railways.md)
 
 ### Streets and public spaces
 
@@ -549,9 +553,10 @@ Resolve sound cues, spatial gain, the environmental sound field, engine audio an
 Draw the HUD and its panels, control cameras and optics, and save discoveries and prints. The shared style sheets also cover the title screen.
 
 - **Tests** [minimap](tests/minimap.test.mjs)
+- **Source** [control actions](src/control-actions.js) · [key bindings](src/key-bindings.js) · [control guide](src/control-guide.js)
 - **Source** [effort](src/effort.js) · [display options](src/display-options.js) · [accessibility.css](src/accessibility.css) · [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js)
-- **Tests** [effort](tests/effort.test.mjs) · [display options](tests/display-options.test.mjs) · [hud-compass](tests/hud-compass.test.mjs)
+- **Tests** [key bindings](tests/key-bindings.test.mjs) · [effort](tests/effort.test.mjs) · [display options](tests/display-options.test.mjs) · [hud-compass](tests/hud-compass.test.mjs)
 
 ### Postcards and guide
 

@@ -48,7 +48,7 @@ import {arriveTogether,canTalk,companionGoal,findCompany,together} from './compa
 import {updatePartner} from './partner.js'
 import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED,stride} from './pace.js'
 import {inWell} from './stairs.js'
-import {boarding,tickBoard,exitPoint} from './boarding.js'
+import {boarding,tickBoard,tickPassengerBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction,doorPhase,guardPassages} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {windowTarget,patchWindow} from './window-repair.js'
@@ -1078,6 +1078,7 @@ export class Game extends Survival{
       tickWeather(this,dt)
     }else this.traffic.advanceReplica(dt)
     if(this.dead)return
+    if(this.rideBoard)tickPassengerBoard(this,input,dt)
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.
     if(this.passenger)return

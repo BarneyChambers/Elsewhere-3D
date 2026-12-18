@@ -32,7 +32,7 @@ export function aircraftHud(v,mouse=1,motion=true){
     '<div class="dashHealth"><span class="gauge">'+height+' m AGL</span>'+
     '<span class="gauge">'+(climb>0?'+':'')+climb+' m/s</span></div></div>'
   const keys=[['Throttle','W'],['Brake','S'],[v.airborne?'Bank':'Steer','A / D'],['Climb / descend','Space / C'],
-    v.airborne?['Cruise power','Scroll']:null,mouse?['Look around','Hold RMB']:null,
+    v.airborne?['Cruise power','= / − or scroll']:null,mouse?['Look around','Hold RMB']:null,
     v.airborne?null:['Reverse','Z'],[mouse?'Centre controls':'Centre view','R'],[v.nose?'Chase view':'Nose view','V'],['Map','M'],v.airborne?null:['Get out','E']]
   const angle=Math.round((v.bank||0)*180/Math.PI)
   const bank=motion||!v.airborne?'':angle?' · Bank '+Math.abs(angle)+'° '+(angle<0?'left':'right'):' · Wings level'

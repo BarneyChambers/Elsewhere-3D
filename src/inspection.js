@@ -172,8 +172,10 @@ export function inspect(world,p){
     const weight=f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
       f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
-    const point=f.arrival||entries.get(f.underworld?.id||f.id)
-    const arrival=point&&{p:point.slice(),label:f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
+    const platform=f.railStop?.platforms?.[0]
+    const point=f.arrival||platform?.p||entries.get(f.underworld?.id||f.id)
+    const arrival=point&&{p:point.slice(),label:platform?'Platform '+platform.number:
+      f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
     features.push({id:f.id,name:f.mainline?'Railway switch · '+f.mainline.length+' routes':label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
       ...(arrival&&{arrival})})
   }

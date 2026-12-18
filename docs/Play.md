@@ -57,6 +57,8 @@ Check the active controls beside your condition. Opening a menu, changing transp
 
 ## Controls
 
+In the pause menu, open **Field guide** and search **Controls** by action, key or activity. Each group shows its own shortcuts. A key can do different things on foot, in a vehicle and in a menu. The guide reflects your current hold, toggle and tap settings.
+
 On foot, aim at an object and press **E** to use it. When several objects are close, **[** and **]** cycle through reachable targets. Check the direction, distance and marker, then press **E**. **Esc** cancels the selection. If the target moves away or the action changes, choose again.
 
 In **J → Skills**, open the XP line to see what the next level changes. **J → Condition** shows recovery advice and explains infection, exposure and mood. Shortcuts for risky provisions open the pack first. Check the predicted illness before eating or drinking.
@@ -308,7 +310,7 @@ Open **M** and choose the plane symbol. Look for a **Lark 4** or **Tern Twin** o
 1. Approach the plane on foot. Aim at its body and press **E** to board.
 2. Press **T** to push back and taxi to the indicated runway. Press **T** again to pause or resume. Steer with **A** and **D** when driving manually. Use **Z** to reverse.
 3. Hold **W** on the runway. Move the mouse up or hold **Space** to lift off at the displayed speed. Once airborne, move left or right to bank and up or down to pitch. The amber dot shows the stick position. **R** centres it and the camera.
-4. Scroll to set cruise power in flight. Hold **W** for full power or **S** to slow down. **V** changes between chase and nose views. Hold the right mouse button to look around without steering.
+4. Press **=** or **−**, use the number pad **+** or **−**, or scroll to set cruise power in flight. Hold **W** for full power or **S** to slow down. **V** changes between chase and nose views. Hold the right mouse button to look around without steering.
 5. Line up with the runway, reduce speed with **S** and move the mouse down or hold **C** to descend. Centre the stick and ease the nose up before touchdown. Brake to a stop, then press **E** to exit.
 
 **Settings → Aircraft controls** lets you reverse the pitch direction or keep the mouse for looking around. **A/D** bank in the air, and **Space/C** climb or descend. Pressing a keyboard control clears the mouse command on that axis.

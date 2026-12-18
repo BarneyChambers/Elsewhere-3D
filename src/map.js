@@ -353,7 +353,7 @@ export class FieldMap{
         if(f.underworld)sheet.roads.push({p:f.p,box:bounds(f.p),width:3.6,color:f.underworld.colour,bore:true})
         else if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
+          const color=t.railway==='platform_edge'?'#e6bc57':f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
             f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
             f.polder?.kind==='bridge'?'#ddb580':t.railway==='subway'?t.colour||'#3f8293':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
           sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'||!!(f.isle&&t.tunnel),broken:f.ghost?.kind==='tram'})

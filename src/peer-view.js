@@ -93,11 +93,13 @@ export class PeerView{
     v.model=car.model;v.variant=trim?.legacy?undefined:car.variant;v.scheme=car.scheme
     v.operator=trim?.operator??undefined;v.finish=trim?.finish??undefined;v.livery=trim?.livery??undefined
     v.rack=!!trim?.rack;v.headlights=!!trim?.lights;v.wheelAngle=trim?.steer||0;v.travel=trim?.travel||0
+    v.steer=trim?.hands||0;v.manual=trim?.shift!=null;v.throwAge=trim?.shift;v.throwDir=trim?.direction
     v.v=a.speed||0;v.crank=trim?.crank||0;v.brake=!!trim?.brake
     v.pedalling=!!trim?.effort;v.sprinting=trim?.effort===2
     v.ride=car.ride||0;v.pitch=car.pitch||0;v.bank=car.bank||0
     v.p=car.p??a.p;v.y=car.y??a.y;v.yaw=car.yaw??a.yaw
     v.tip=car.tip
+    v.peerDoor=car.board?.door?{id:v.id,side:car.board.side,door:car.board.door,angle:car.board.angle}:null
     v.u[0]=Math.sin(v.yaw);v.u[1]=-Math.cos(v.yaw)
     return v
   }
@@ -105,7 +107,7 @@ export class PeerView{
     const s=this.pose
     s.effects.toss=s.shotFX=s.reload=s.melee.active=s.equip.gun=s.equip.blade=null
     s.focus=false;s.pitch=.12
-    if(!Array.isArray(kit)||kit.length!==5&&kit.length!==6||s.dead||s.air||s.driving||s.board||s.swimming)return
+    if(!Array.isArray(kit)||kit.length!==5&&kit.length!==6||s.dead||s.air||s.driving||s.board||s.swimming||s.seat||s.vault)return
     const [id,pitch,focus,phase,t,optic]=kit
     if(typeof id!=='string'||!Number.isFinite(pitch)||Math.abs(pitch)>1.58||
        typeof focus!=='boolean'||!Number.isFinite(t)||t<0||t>1)return
@@ -221,18 +223,29 @@ export class PeerView{
     }
   }
   sync(view,g,dt,shadow,a=g.peer,detailed=true){
-    const passenger=a?.passenger&&a.passenger===g.driving&&g.vehicles[g.driving]
-    const chair=hasSidecar(passenger)
+    // Passenger and driver can both be remote. Anchor the passenger to
+    // the driver's interpolated suspension without submitting another car.
+    let passenger
+    const vehicle=a?.passenger||a?.rideBoard?.id
+    if(vehicle){
+      if(vehicle===g.driving)passenger=g.vehicles[g.driving]
+      else if(detailed){
+        const driver=g.peers?.find(other=>other.car?.id===vehicle&&!other.car.board?.exit)
+        if(driver)passenger=this.vehicle(driver)
+      }
+    }
+    const chair=!!passenger&&(!bikeType(passenger)||hasSidecar(passenger))
     if(!a||a.passenger&&!chair){
-      if(this.outfit)this.reset()
+      if(!a&&this.outfit)this.reset()
+      else this.hide()
       return null
     }
     const at=chair?passenger:a
     const d=dist2(at.p,g.p)+(at.y-g.y)**2
     const loaded=d<170**2&&g.space.get(at.p)
-    const car=loaded?this.vehicle(a):null
+    const car=loaded&&!chair?this.vehicle(a):null
     // Beyond the detailed cabin only the instanced body is visible.
-    if(!detailed||!loaded||d>(car?[15,26,39][view.quality]:68)**2||g.photo?.hide&&g.photo.subject==='free'){
+    if(!detailed||!loaded||d>(car||chair?[15,26,39][view.quality]:68)**2||g.photo?.hide&&g.photo.subject==='free'){
       this.hide()
       return car
     }
@@ -258,7 +271,9 @@ export class PeerView{
     s.crouch=a.crouch;s.air=a.air;s.immersion=a.immersion||0;s.swimming=s.immersion>.28
     s.vehicles.peer=chair?passenger:this.car
     s.passenger=chair
-    s.board=car&&a.car.board&&bikeType(car)?{...a.car.board,id:'peer'}:null
+    s.vault=a.vault||null;s.seat=a.seat||null
+    const board=chair?a.rideBoard:car&&a.car.board
+    s.board=board?{...board,id:'peer'}:null
     s.driving=s.board?.pickup||s.board?.exit?null:car||chair?'peer':null
     s.dead=a.dead;s.deathTime=a.dead?(s.deathTime??g.time):null
     s.rain=g.rain;s.dark=g.dark;s.degrees=g.degrees??16;s.space=g.space
@@ -342,7 +357,7 @@ export class PeerPlayers{
     for(let i=0;i<order.length;i++){
       const v=order[i]
       const a=v.sample,shadow=this.shadows<6?soles[this.shadows]:null
-      const detail=budget>0&&v.distance<68**2&&(!a.passenger||a.passenger===g.driving)
+      const detail=budget>0&&v.distance<(a.car||a.passenger?[15,26,39][view.quality]:68)**2
       if(detail&&!v.actor&&!v.pending&&i<limit)this.reuse(v,limit)
       const promote=detail&&(v.actor||v.pending||!loading&&this.frame>=this.nextLoad)
       const car=v.sync(view,g,dt,shadow,a,!!promote)

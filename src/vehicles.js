@@ -23,6 +23,7 @@ export class Fleet{
   euler=new Euler()
   candidates=[]
   remote=new Set()
+  passengerDoors=new Map()
   async init(view){
     if(this.bands)return
     const textures={coachPatina:{value:patina()},coachTransfers:{value:transfers()}}
@@ -36,6 +37,10 @@ export class Fleet{
     for(const b of bands)b.begin()
     const list=this.candidates
     list.length=0
+    const doors=this.passengerDoors
+    doors.clear()
+    if(g.rideBoard?.door)doors.set(g.rideBoard.id,g.rideBoard)
+    if(g.peers)for(const a of g.peers)if(a.rideBoard?.door)doors.set(a.rideBoard.id,a.rideBoard)
     const addCandidate=(v,drivable)=>{
       const d=dist2(g.p,v.p)
       if(d>far)return
@@ -93,9 +98,11 @@ export class Fleet{
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
       const options={running,driver,rolling,steady,still,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!Object.keys(g.cache?.['boot/'+v.id]||{}).length}
-      for(const door of [g.board,g.partner?.board]){
+      for(const door of [g.board,g.partner?.board,v.peerDoor]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle
       }
+      const guest=doors.get(v.source??v.id)
+      if(guest)options.left=guest.angle
       const fit=band.add(key,v,!drivable,m,options)
       shadows.add(a[12],a[13],a[14],v,fit)
     }

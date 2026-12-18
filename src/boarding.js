@@ -1,6 +1,6 @@
 import {bikeBoard,tickLift} from './cycles/mount.js'
 import {classics} from './classics.js'
-import {add,sub,dot,normal,clamp,dist,lerp} from './geo.js'
+import {add,sub,dot,normal,clamp,dist,lerp,turn} from './geo.js'
 import {cabins} from './cabin.js'
 import {coachPlan,doorMount} from './coach/plan.js'
 import {doorRotation,swingPoint} from './coach/mounts.js'
@@ -27,18 +27,39 @@ export function boarding(g,v,exit=false){
   updateBoard(b,v)
   return b
 }
-function updateBoard(b,v){
+export function updateBoard(b,v){
   const t=b.exit?b.travel+b.duration-b.elapsed:b.elapsed
   const f=b.progress=clamp((t-b.travel)/b.duration)
   const approach=b.approach=clamp(t/b.travel)
   b.travelled=b.distance*approach
+  if(b.path){
+    const step=b.path.find(s=>b.travelled<=s.from+s.length)??b.path.at(-1)
+    b.walk=lerp(step.a,step.b,clamp((b.travelled-step.from)/step.length))
+    let yaw=b.path[0].yaw
+    for(const next of b.path)yaw+=turn(yaw,next.yaw)*ease(.5+(b.travelled-next.from)/.86)
+    b.direction=yaw
+  }
   b.stepping=Math.min(ease(approach/.25),ease((1-approach)/.25))*ease(b.distance/.416)
   b.door=ease((f-.107)/.247)*ease((1-f)/.233)
   b.angle=b.side*b.door*1.18
   b.seated=ease((f-.394)/.423)
   b.hold=ease((f-.651)/.342)
   b.cam=ease((f-.096)/.846)
-  b.target=lerp(lerp(b.p,b.goal,approach),v.p,b.cam)
+  if(v)b.target=lerp(b.walk??lerp(b.p,b.goal,approach),v.p,b.cam)
+}
+
+// This timed pose never owns the seat or blocks an input. The server puts
+// the rider on the chassis immediately and can release it at any time.
+export function tickPassengerBoard(g,input,dt){
+  const b=g.rideBoard,v=g.vehicles[b.id]
+  b.elapsed+=dt
+  if(!v||g.dead||g.driving||g.board||g.stagger||v.tumble||Math.hypot(v.v||0,v.lateral||0)>.54||
+      b.elapsed>=b.travel+b.duration||(!b.exit&&g.passenger!==b.id)||
+      b.exit&&(g.passenger||g.speed>.15||g.air||g.focus||g.interaction||g.evading||g.seat||g.vault||input.hit)){
+    g.rideBoard=null
+    return
+  }
+  updateBoard(b,v)
 }
 export function tickBoard(g,input,dt){
   const b=g.board,v=g.vehicles[b.id]

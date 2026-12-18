@@ -82,6 +82,22 @@ test('batched peers retain aim, gesture and custom clothing on the real citizen 
   street.sync(view,g,0,peers)
   assert.equal(layer.visible,false)
   assert.equal(street.bands[1].visible,true)
+  const band=street.bands[1],m=band.instanceMatrix.array
+  delete sample.reach
+  delete sample.kit
+  sample.vault={progress:.25}
+  street.sync(view,g,0,peers)
+  const first=m[3]+m[7]
+  sample.vault.progress=.7
+  street.sync(view,g,0,peers)
+  assert(m[3]+m[7]>first)
+  const last=m[3]+m[7]
+  delete sample.vault
+  sample.seat={seat:{depth:.66,y:.46},phase:'idle',time:0,weight:1,depth:.78,across:0}
+  street.sync(view,g,0,peers)
+  assert(m[3]>last&&m[3]<band.material.uniforms.poses.value.image.height)
+  assert(Math.abs(m[14]-sample.p[1]-.58)<1e-5)
+  assert.equal(street.bands[1].count,1)
 })
 
 test('same-outfit changes in priority recycle already decoded rigs',async()=>{

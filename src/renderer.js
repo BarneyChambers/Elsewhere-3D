@@ -46,7 +46,7 @@ import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
 import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera} from './vehicle-surface.js'
-import {hasSidecar} from './cycles/catalogue.js'
+import {hasSidecar,isBike} from './cycles/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
@@ -1185,9 +1185,11 @@ export class View {
     n+=this.peerView.shadows
     this.fleet.sync(this,g,rides)
     this.aircraft.sync(this,g,dt)
-    const passenger=g.passenger&&(rides.find(v=>v.source===g.passenger)||g.vehicles[g.passenger])
-    if(hasSidecar(passenger)){
-      const state=Object.assign(Object.create(g),{driving:passenger.id,vehicles:{[passenger.id]:passenger},
+    const transfer=g.rideBoard,vehicle=g.passenger||transfer?.id
+    const passenger=vehicle&&(rides.find(v=>v.source===vehicle)||g.vehicles[vehicle])
+    if(passenger&&(!isBike(passenger)||hasSidecar(passenger))){
+      const state=Object.assign(Object.create(g),{driving:transfer?.exit?null:passenger.id,passenger:true,
+        board:transfer?{...transfer,id:passenger.id}:null,vehicles:{[passenger.id]:passenger},
         p:passenger.p,y:passenger.y,yaw:passenger.yaw})
       body(this.player,state,passenger.y,!g.photo?.hide)
     }else if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false

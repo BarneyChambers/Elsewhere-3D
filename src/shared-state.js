@@ -8,6 +8,8 @@ import {infectedSnapshot} from './horde.js'
 import {resetCar,parkLoose} from './car-impact.js'
 import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
 import {exitPoint} from './boarding.js'
+import {passengerBoard} from './passenger.js'
+import {coachPlan} from './coach/plan.js'
 import {tileAt,add,dot,normal,sub} from './geo.js'
 import {Space} from './space.js'
 import {inPassage} from './pocket-doors.js'
@@ -89,6 +91,7 @@ function disembark(g,forced=false){
   delete g.passengerOrigin
   g.speed=g.vertical=0;g.velocity=[0,0]
   if(spot){g.p=spot;g.y=g.space.ground(spot,v?.y)}
+  g.rideBoard=forced?null:passengerBoard(g,v,true)
   g.sound(hasSidecar(v)?'mountBike':'carClose')
   if(!g.dead)g.updateContext()
 }
@@ -410,7 +413,8 @@ export class SharedState{
         // Use the original range, garage and line-of-sight checks. Only
         // the occupied-driver restriction differs for a passenger.
         if(!v||v.parked||v.tumble||!stopped(v)||!reach(v)||g.passengerOf(v.id))continue
-        if(isBike(v)&&(!hasSidecar(v)||peer.partner?.ride===v.id))continue
+        if(coachPlan(v).single||peer.partner?.ride===v.id)continue
+        g.rideBoard=passengerBoard(g,v,false,peer.board)
         g.passenger=v.id
         g.passengerOrigin=g.p.slice()
         cancelField(g);g.melee.reset(g)
@@ -525,6 +529,7 @@ export class SharedState{
   }
   release(g){
     cancelLift(g)
+    g.rideBoard=null
     if(g.passenger)disembark(g,true)
     if(g.driving&&g.vehicles[g.driving]){
       const v=g.vehicles[g.driving]

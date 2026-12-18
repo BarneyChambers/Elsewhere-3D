@@ -66,6 +66,12 @@ export function stand(g,hurry=false){
   s.phase='exit';s.time=0;s.hurry=hurry
 }
 
+export function seatWeight(phase,time){
+  if(phase==='enter')return ease((time-.19)/.45)
+  if(phase==='exit')return 1-ease((time-.095)/.52)
+  return phase==='idle'?1:0
+}
+
 export function restStep(g,input,dt){
   const s=g.seat
   g.focus=g.sprint=g.crouch=false;g.volume=.39
@@ -99,7 +105,7 @@ export function restStep(g,input,dt){
   }
   g.yaw=s.yaw;g.speed=0
   if(s.phase==='enter'){
-    s.weight=ease((s.time-.19)/.45)
+    s.weight=seatWeight(s.phase,s.time)
     if(s.cancel&&s.time>=.67){stand(g,true);return}
     if(s.time>=1){s.phase='idle';s.time=0}
   }else if(s.phase==='idle'){
@@ -109,7 +115,7 @@ export function restStep(g,input,dt){
     g.energy=Math.min(100,g.energy+dt*.29)
     if(g.mood<75)g.mood=Math.min(75,g.mood+dt*.14)
   }else{
-    s.weight=1-ease((s.time-.095)/.52)
+    s.weight=seatWeight(s.phase,s.time)
     if(s.time>=.84)g.seat=null
   }
 }

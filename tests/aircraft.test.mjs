@@ -14,6 +14,19 @@ import {toggleFlight} from '../src/flight.js'
 import {add,dist,tile,tileKey} from '../src/geo.js'
 import {aimAt,advance,world,flat} from './fixture.mjs'
 
+test('keyboard cruise trim matches the wheel in flight and stays idle during taxi',()=>{
+  const g={pilot:{airborne:false}},stick=new FlightYoke()
+  aircraftKey(g,'Equal',stick)
+  assert.equal(stick.power,.5)
+  g.pilot.airborne=true
+  for(const code of ['Equal','NumpadAdd'])aircraftKey(g,code,stick)
+  assert.equal(stick.power,.7)
+  for(const code of ['Minus','NumpadSubtract'])aircraftKey(g,code,stick)
+  assert.equal(stick.power,.5)
+  for(let i=0;i<10;i++)aircraftKey(g,'Equal',stick)
+  assert.equal(stick.power,1)
+})
+
 const seed='Sable-KBECPX',location=[-16287446.8,-11107917.4]
 const atlas=new World(seed),place=findAirfield(atlas,location)
 const land=new Land(atlas),start={seed,p:place.approach,yaw:place.yaw,centre:place.p,town:place.name}

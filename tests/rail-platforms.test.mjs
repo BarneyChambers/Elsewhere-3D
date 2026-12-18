@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {walkConnection} from '../Elsewhere/src/topology.js'
+import {Land} from '../src/tiles.js'
+import {Game} from '../src/game.js'
+import {arrival,departures,finishTrip} from '../src/transit.js'
+import {inspect} from '../src/inspection.js'
+import {centerBox,dist,lerp,sub,tile} from '../src/geo.js'
+
+const world=new World('Halcyon'),land=new Land(world)
+function visit(centre,id,number='1',stay=false){
+  const fs=world.query(centerBox(centre,245),19)
+  const station=fs.find(f=>f.id===id)
+  const platform=station.railStop?.platforms.find(f=>f.number===number)
+  const pad=fs.find(f=>f.id===(platform?.id||id+'/platform'))
+  const link=fs.find(f=>f.id===(platform?.access||id+'/access'))
+  const walk=walkConnection(link).p.slice()
+  if(dist(walk[0],pad.p[0])<.02)walk.reverse()
+  const g=new Game({seed:world.seed,town:station.tags.name,p:walk[0],centre,yaw:0},{mode:'survival',nonce:2})
+  function load(p){
+    if(g.space.get(p))return
+    const d=land.generate(...p.map(tile),0,'survival')
+    assert.ok(d.base.data.every(Number.isFinite)&&d.near.data.every(Number.isFinite))
+    g.integrate(d)
+  }
+  for(const p of walk)load(p)
+  g.p=walk[0].slice()
+  g.y=g.space.ground(g.p)
+  function follow(points){
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],n=Math.ceil(dist(a,b)/.16)
+      for(let j=1;j<=n;j++){
+        const p=lerp(a,b,j/n)
+        load(p)
+        g.p=g.space.move(g.p,sub(p,g.p),g.y,.33,1.74)
+        g.y=g.footing(.033)
+        assert.ok(dist(g.p,p)<.024&&!g.swimming,'Blocked on '+link.id+' at '+p)
+      }
+    }
+  }
+  follow(walk)
+  assert.ok(dist(g.p,pad.p[0])<.02)
+  g.updateContext()
+  assert.equal(g.prompt?.action,'transit')
+  const fixture=g.prompt.item
+  assert.equal(fixture.id,pad.id)
+  const sector=g.space.get(g.p)
+  assert.ok(!sector.fixtures.some(f=>f.id===id),'Boarding on the tracks')
+  const board=departures(world,fixture)
+  assert.equal(board.id,id)
+  assert.ok(board.trips.length)
+  const labels=sector.labels.map(l=>l.text)
+  if(!stay)follow(walk.reverse())
+  return {station,pad,labels,board,g}
+}
+
+test('the two M1 edges serve opposite destinations and a train returns on the other face',()=>{
+  const centre=[5473.225,-23918.731],id='p0/0/0/metro/transit0.0/stop6'
+  const visits=['1','2'].map(n=>visit(centre,id,n))
+  const back=visits.find(v=>v.board.trips[0].sign===-1)
+  const next=visits.find(v=>v.board.trips[0].sign===1)
+  assert.deepEqual([back.board.trips.length,next.board.trips.length],[1,22])
+  for(const {board,labels,pad} of visits){
+    const call=pad.railStop.calls[0]
+    assert.equal(board.platform,pad.railStop.number)
+    assert.ok(board.trips.every(t=>t.sign===call.sign&&t.direction===call.direction&&t.line===call.line))
+    assert.ok(labels.some(t=>t.includes(call.direction)),call.direction)
+  }
+  const first=back.board.trips[0]
+  const terminus=visit(first.p,first.id,'1',true)
+  assert.equal(terminus.station.railStop.layout,'terminus')
+  assert.ok(terminus.labels.includes('Terminus'))
+  assert.deepEqual(arrival(world,first),terminus.pad.p[0])
+  const ticket=terminus.board.trips.find(t=>t.id===id)
+  assert.equal(ticket.metres,first.metres)
+  assert.deepEqual(arrival(world,ticket),next.pad.p[0])
+  const {g}=terminus,before=g.clock
+  assert.equal(g.prompt.item.id,terminus.pad.id)
+  assert.ok(dist(g.p,terminus.pad.p[0])<.02)
+  assert.ok(finishTrip(g,ticket))
+  assert.equal(g.clock,before+ticket.minutes)
+  const details=inspect(world,centre).features.find(f=>f.id===id)
+  assert.equal(details.arrival.label,'Platform 1')
+  assert.deepEqual(details.arrival.p,visits[0].pad.p[0])
+})
+
+test('the Northwick interchange boards regional rail without a duplicate post on the shared track',()=>{
+  const hub=visit(world.home.stop,world.home.id+'/station')
+  assert.equal(hub.station.railStop.layout,'interchange')
+  assert.equal(hub.board.trips.length,5)
+  assert.ok(hub.labels.includes('Change here'))
+  const lines=hub.board.trips.map(t=>t.line).sort()
+  assert.deepEqual(hub.pad.railStop.calls.map(c=>c.line).sort(),lines)
+})
+
+for(const [name,id,centre] of [
+  ['Millhead','p0/1/-1/station',[37434.744,-43897.83]],
+  ['Goldwall','p0/1/0/station',[59248.307,-2143.681]],
+  ['Marshview','p0/2/0/station',[113021.496,17565.61]]
+])test('the full '+name+' approach clears both shelter columns and the locker',()=>{
+  const {station,g}=visit(centre,id)
+  assert.equal(station.tags.name,name+' Station')
+  assert.ok(g.space.get(g.p))
+})

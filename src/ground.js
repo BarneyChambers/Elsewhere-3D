@@ -116,7 +116,7 @@ function curve(ctx,f,p,stage,o){
   if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
   if(f.p.length<2||t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel||f.pass&&t.bridge)return
-  if(t.aeroway)return
+  if(t.aeroway||t.railway==='platform_edge')return
   const m=t.railway?rail:t.man_made==='pier'?timber:
     t.man_made==='breakwater'?rock:t.waterway?sea:roadInk(t,f.roadSurface)
   if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return

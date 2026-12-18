@@ -1,8 +1,10 @@
 import {bikeBoard} from './cycles/mount.js'
+import {updateBoard} from './boarding.js'
 import {turn,dist2,mix,clamp} from './geo.js'
 import {isBike} from './cycles/catalogue.js'
 import {factoryOrder} from './coach/catalogue.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
+import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
 
 const round=n=>Math.round(n*1000)/1000
 const history=new WeakMap()
@@ -29,9 +31,12 @@ export function trackPeer(g){
   if(g.damage>(h.damage||0))push('hurt')
   if(g.dead&&!h.dead)push('bodyFall')
   const gun=g.equip?.gun||g.equip?.blade,car=g.driving||g.passenger
+  const door=g.board&&!g.board.bike?g.board:g.rideBoard
   if(h.initialised){
     if(gun!==h.gun)push('equip',gun)
-    if(car!==h.car)push(car?'carOpen':'carClose')
+    if(door&&door!==h.door)push('carOpen')
+    else if(!door&&h.door)push('carClose')
+    else if(!door&&car!==h.car)push(car?'carOpen':'carClose')
   }
   const blasts=g.effects?.blasts
   if(blasts?.length&&h.blast!==blasts.at(-1)){
@@ -41,7 +46,7 @@ export function trackPeer(g){
     }
     h.blast=blasts.at(-1)
   }
-  h.gun=gun;h.car=car;h.initialised=true;h.gesture=gesture;h.cut=cut;h.toss=g.effects?.toss
+  h.gun=gun;h.car=car;h.door=door;h.initialised=true;h.gesture=gesture;h.cut=cut;h.toss=g.effects?.toss
   h.air=g.air;h.damage=g.damage;h.dead=g.dead;h.fx=fx;h.reload=g.reload
   while(h.events.length>24||h.events.length&&time-h.events[0][1]>500)h.events.shift()
   return h.events
@@ -69,7 +74,7 @@ function movement(g,paused,v){
 // One optional visual sample rides the existing motion packet. Never
 // transfer inventory, ammunition, targets or gameplay events to this peer.
 function held(g){
-  if(g.dead||g.driving||g.passenger||g.board||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
+  if(g.dead||g.driving||g.passenger||g.board||g.rideBoard||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
   const toss=g.effects?.toss,cut=g.melee?.active
   if(cut?.kind==='shove')return
   const id=toss?toss.id||'grenade':g.equip?.gun||g.equip?.blade
@@ -90,17 +95,21 @@ function held(g){
 export function pose(g,paused,dedicated=false){
   // Dedicated rooms own the board path and the shared vehicle. The
   // lightweight relay only accepts a vehicle once seated.
-  const board=dedicated&&g.board?.bike?g.board:null
+  const board=dedicated?g.board:null
   const v=g.vehicles[g.driving||board?.id]
   const kit=held(g),appearance=peerAppearance(g)
   return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
-    ...dedicated?{...movement(g,paused,v),appearance:appearance||null}:appearance&&{appearance},
+    ...dedicated?{...movement(g,paused,v),...peerAction(g),appearance:appearance||null}:appearance&&{appearance},
     speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
     immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
-    car:v?{id:v.id,...board?{board:{...board},p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
+    car:v?{id:v.id,...board?{board:visualBoard(board),p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
       trim:{operator:v.operator??null,finish:v.finish??null,livery:v.livery??null,
         rack:!!v.rack,legacy:!Number.isInteger(v.variant),lights:!!v.headlights,
         steer:round(v.wheelAngle||0),travel:round(v.travel||0),
+        ...dedicated&&g.partner?.ride===v.id&&{occupied:true},
+        ...dedicated&&v.steer&&{hands:round(v.steer)},
+        ...dedicated&&v.brake&&{brake:true},
+        ...dedicated&&v.manual&&v.throwAge!=null&&v.throwAge<.47&&{shift:round(v.throwAge),direction:v.throwDir||0},
         ...isBike(v)?{crank:round(v.crank||0),effort:v.sprinting?2:v.pedalling?1:0,brake:!!v.brake}:{}},
       ride:round(v.ride||0),pitch:round(v.pitch||0),bank:round(v.bank||0)}:null}
 }
@@ -196,7 +205,14 @@ export class PeerMotion{
     const l=a.data,s={...l,events}
     if(t<=a.at)return s
     const age=t-a.at
-    if(l.velocity&&!l.car?.board&&!l.passenger&&!l.dead){
+    if(l.car?.board){
+      this.extrapolated=Math.min(90,age)
+      s.car={...l.car}
+      sampleBoard(s.car,l.car.board.elapsed+this.extrapolated*.001)
+    }else if(l.rideBoard||l.vault||l.seat){
+      this.extrapolated=Math.min(90,age)
+      sampleAction(s,l,null,0,this.extrapolated*.001)
+    }else if(l.velocity&&!l.passenger&&!l.dead){
       this.extrapolated=Math.min(90,age)
       const seconds=this.extrapolated*.001
       s.p=[l.p[0]+l.velocity[0]*seconds,l.p[1]+l.velocity[1]*seconds]
@@ -207,15 +223,27 @@ export class PeerMotion{
   }
 }
 
+// Keep the hand, the foot on the sill and the swinging door on the
+// same clock. A gap may finish the pose but cannot change occupancy.
+function sampleBoard(car,elapsed){
+  const b=car.board={...car.board,elapsed}
+  if(b.bike)bikeBoard(b,car)
+  else updateBoard(b,car)
+}
+
 function blend(l,r,f){
     const car=l.car?{...l.car,ride:mix(l.car.ride,r.car.ride,f),
       pitch:mix(l.car.pitch,r.car.pitch,f),bank:mix(l.car.bank,r.car.bank,f)}:null
-    if(car?.board&&r.car.board?.id===car.board.id&&car.board.exit===r.car.board.exit){
-      car.board={...car.board,elapsed:mix(car.board.elapsed,r.car.board.elapsed,f)}
-      bikeBoard(car.board,car)
+    if(car?.board){
+      const a=car.board,b=r.car.board
+      const same=b?.id===a.id&&a.exit===b.exit&&a.elapsed<=b.elapsed
+      sampleBoard(car,same?mix(a.elapsed,b.elapsed,f):a.elapsed+(r.stamp-l.stamp)*.001*f)
     }
     if(car?.trim&&r.car.trim)car.trim={...car.trim,
-      steer:mix(car.trim.steer,r.car.trim.steer,f),travel:mix(car.trim.travel,r.car.trim.travel,f)}
+      steer:mix(car.trim.steer,r.car.trim.steer,f),travel:mix(car.trim.travel,r.car.trim.travel,f),
+      hands:mix(car.trim.hands||0,r.car.trim.hands||0,f)}
+    if(car?.trim?.shift!=null&&r.car.trim?.shift>=car.trim.shift)
+      car.trim.shift=mix(car.trim.shift,r.car.trim.shift,f)
     // Pedals cross angle zero every turn. Interpolating the raw angles
     // would kick the remote rider backwards through a full revolution.
     if(car?.trim?.crank!=null&&r.car.trim?.crank!=null)
@@ -235,11 +263,13 @@ function blend(l,r,f){
       s.pitch=mix(l.pitch,r.pitch,f)
       if(l.air&&r.air)s.vertical=mix(l.vertical,r.vertical,f)
       if(l.fist&&r.fist?.[0]===l.fist[0]&&r.fist[1]>=l.fist[1])s.fist=[l.fist[0],mix(l.fist[1],r.fist[1],f)]
+      if(l.evade&&r.evade?.[0]===l.evade[0]&&r.evade[1]>=l.evade[1])s.evade=[l.evade[0],mix(l.evade[1],r.evade[1],f)]
       if(l.reach&&l.reach[0]===r.reach?.[0]&&r.reach[2]>=l.reach[2]){
         s.reach=l.reach.slice()
         s.reach[2]=mix(l.reach[2],r.reach[2],f)
         s.reach[3]=mix(l.reach[3],r.reach[3],f)
       }
     }
+    if(l.rideBoard||l.vault||r.vault||l.seat||r.seat)sampleAction(s,l,r,f,(r.stamp-l.stamp)*.001*f)
     return s
 }

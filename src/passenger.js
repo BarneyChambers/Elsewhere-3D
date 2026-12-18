@@ -1,7 +1,7 @@
 import {add,dist,dot,facing,heading,normal,sub,turn,unit,clamp} from './geo.js'
 import {hasSidecar} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
-import {boarding,tickBoard} from './boarding.js'
+import {boarding,tickBoard,updateBoard} from './boarding.js'
 import {together} from './company.js'
 import {coachPlan,driverMount} from './coach/plan.js'
 
@@ -34,6 +34,38 @@ function begin(g,a,v,exit){
   const proxy={...a,space:g.space,speed:0,camYaw:v.yaw,horde:g.horde}
   return boarding(proxy,v,exit)
 }
+
+// Use the same collision-tested passenger route as the companion. Reserve
+// the actual seat immediately, then let the visible rider walk round the
+// car and work the left door. A blocked route keeps the ordinary seat snap.
+export function passengerBoard(g,v,exit=false,driverBoard){
+  if(!v||v.tumble||hasSidecar(v)||g.horde.pressure>1)return null
+  if(exit){
+    const b=boarding(g,v,true)
+    return b?.side===-1?b:null
+  }
+  const path=doorRoute(g,g,v)
+  if(!path)return null
+  const goal=path.at(-1)
+  const b=boarding({p:goal,y:g.space.ground(goal),speed:0,yaw:g.yaw,camYaw:g.camYaw,space:g.space,horde:g.horde},v)
+  if(!b)return null
+  b.p=g.p.slice();b.y=g.y;b.distance=0
+  const steps=[]
+  let p=b.p
+  for(const q of path){
+    const length=dist(p,q)
+    if(length>.001){
+      steps.push({a:p,b:q,from:b.distance,length,yaw:heading(sub(q,p))})
+      b.distance+=length
+    }
+    p=q
+  }
+  if(steps.length>1)b.path=steps
+  b.travel=Math.max(.161,b.distance/2.57)
+  if(driverBoard?.side===-1)b.elapsed=Math.min(0,driverBoard.elapsed-driverBoard.duration-driverBoard.travel)
+  updateBoard(b,v)
+  return b
+}
 function tick(g,a,v,dt){
   const proxy={board:a.board,vehicles:g.vehicles,sound:g.sound}
   tickBoard(proxy,{},dt)
@@ -65,7 +97,7 @@ export function boardingPartner(g,a,dt){
     return false
   }
   if(!a.ride){
-    if(v.tumble||coachPlan(v).single||hasSidecar(v)&&g.passengerOf?.(v.id))return false
+    if(v.tumble||coachPlan(v).single||g.passengerOf?.(v.id))return false
     if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
     a.ride=v.id;a.trail=[];a.attack=0;a.vault=a.support=a.descent=null;a.air=false;a.foe=null;a.board=null
     // A blocked door has no walking route. Keep this saved field JSON-safe.
