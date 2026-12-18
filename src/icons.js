@@ -1,4 +1,5 @@
 export const glyphs={
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   crew:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-2a7 5 0 0 1 14 0v2m-1-17a4 4 0 0 1 0 8m2 2c3 .6 5 2 5 5v2',
   copy:'M8 8h12v13H8Zm-4 8H3V3h12v2',
   play:'M7 4l13 8-13 8z',

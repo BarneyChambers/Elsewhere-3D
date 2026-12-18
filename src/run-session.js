@@ -53,6 +53,23 @@ export function claimRun(id,locks=globalThis.navigator?.locks){
   }).catch(()=>null)
 }
 
+// A selection can be minutes old when the player confirms. Acquire the
+// same lock used for play, then compare the displayed revision again.
+export async function deleteRun(records,selection,locks){
+  if(!selection?.id)throw Error('Select a saved survivor first.')
+  const {id,at}=selection
+  const release=await claimRun(id,locks)
+  if(!release)throw Error('Cannot lock this survivor. Close other tabs or use a browser with Web Locks.')
+  try{
+    const entry=(await records.list()).find(e=>e.id===id)
+    if(!entry||entry.at!==at)throw Error('Saved games changed. Check the list and choose again.')
+    if(entry.degraded||selection.degraded)throw Error('Cannot check all local saves. Restore storage access and try again.')
+    const current=await records.get(entry)
+    if((current.savedAt??0)!==at)throw Error('The checkpoint changed. Check the list and choose again.')
+    await records.erase(id)
+  }finally{await release()}
+}
+
 export async function openRun(records,id,locks){
   // Acquire first. A tab that was sitting at the title screen may have an
   // outdated catalogue by the time Continue is clicked.

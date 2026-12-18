@@ -20,6 +20,17 @@ test('street props clear the oriented headhouse and pavement approach across sec
 })
 
 const world=new World('Halcyon'),land=new Land(world)
+test('the senate gate keeps the crossing metro in both the sector and the player map',()=>{
+  const gate=[-270.6930601284272,2568.3290297350427]
+  const sector=land.generate(...gate.map(tile),0,'explore')
+  assert.ok(sector.doors.some(d=>d.id==='p0/0/0/university/senate'))
+  const id='p0/0/0/metro/transit2.0/bore10'
+  const record=sector.features.find(f=>f.id===id)
+  assert.equal(record.underworld.ref,'M3')
+  assert.ok(record.p.length>=2)
+  assert.ok(sector.underground.some(f=>f.id===id))
+  assert.ok(!sector.features.some(f=>f.id.startsWith('p0/0/0/underworld/7/')))
+})
 for(const [obstacle,id,centre] of [
   ['shallower railway','p0/0/0/underworld/9/stop23',[-4160.938,9150.33]],
   ['river bridge abutment','p0/0/0/underworld/12/stop15',[767.013,-1999.132]],

@@ -152,6 +152,10 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .save-row{display:flex;align-items:center;gap:10px}
 .save-row .choice{flex:1;min-width:0;overflow-wrap:anywhere}
 .save-row small{margin-top:4px}
+.save-review{overflow-wrap:anywhere}
+.save-review small{display:block;margin-top:5px}
+.button.danger,.save-row [data-do^="removeRun:"]:hover{color:#ffb7a0;border-color:#c47561}
+.button.danger:hover{background:#692923;color:white}
 .sheet:has(.survey){padding-block:clamp(18px,3vh,36px)}
 .sheet:has(.survey) header{margin-bottom:14px}
 .sheet:has(.survey) .actions{margin-top:14px}

@@ -75,7 +75,7 @@ const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:tr
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,mapChanged} from './saves.js'
-import {claimRun,copyRun,openRun,importOptions,validateLocalRun} from './run-session.js'
+import {claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -167,8 +167,23 @@ class App{
       }
     }catch{this.saveWarning=true}
   }
-  async showSaves(){
+  async showSaves(notice=''){
+    this.saveNotice=notice
     this.show('saves',await this.records.list())
+  }
+  async removeSurvivor(){
+    const {entry}=this.data
+    this.opening=true
+    let message
+    try{
+      try{
+        await deleteRun(this.records,entry)
+        message='Deleted the selected survivor from this browser.'
+      }catch(error){message=error.message}
+      this.saved=null
+      await this.prepareSaves()
+      await this.showSaves(message)
+    }finally{this.opening=false}
   }
   releaseRun(){
     this.map?.dispose()
@@ -668,6 +683,12 @@ class App{
   }
   close(){
     if(this.opening||this.panelId==='saving')return
+    if(this.panelId==='confirmDelete'){
+      const {entries,index}=this.data
+      this.show('saves',entries)
+      $('panel').querySelector('[data-do="removeRun:'+index+'"]')?.focus()
+      return
+    }
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
@@ -770,6 +791,11 @@ class App{
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='saves')await this.showSaves()
+    else if(cmd==='removeRun'&&this.panelId==='saves'&&this.data[+k]){
+      this.show('confirmDelete',{entry:this.data[+k],entries:this.data,index:+k})
+      $('panel').querySelector('.actions [data-do="close"]')?.focus()
+    }
+    else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await this.removeSurvivor()
     else if(cmd==='archive')await this.export(validateLocalRun(await this.records.get(this.data[+k])))
     else if(cmd==='continue'||cmd==='loadRun'){
       this.opening=true
