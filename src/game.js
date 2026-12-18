@@ -797,7 +797,7 @@ export class Game extends Survival{
     }else this.torch=this.charge>0&&!this.torch
     this.sound('light')
   }
-  drive(v,kickstand=false,recovered=false){
+  drive(v,kickstand=false,recovered=false,recoveryExit){
     const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
       if(v.id!==this.driving)return
@@ -805,11 +805,11 @@ export class Game extends Survival{
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
-      const spot=bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y)
-      if(!spot){this.message(bike?'No room to dismount':'No room beside the car');return}
+      const spot=recoveryExit??(bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
+      if(!spot){this.message((bike?'No room to dismount':'No room beside the car')+' · Esc for Stuck?',4);return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
-      this.board=bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
+      this.board=recoveryExit?null:bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
       if(bike){
         this.sprint=false
         if(!kickstand)letGo(this,v,this.board?this.board.duration*.91:0)

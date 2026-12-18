@@ -370,9 +370,22 @@ export function panel(app){
         break
       }
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
+    case 'recovery':{
+      title='Stuck?'
+      const plan=app.data
+      const message={embedded:'Something is blocking your feet.',sealed:'No walkable exit was found nearby.',
+        missing:'The ground under you has not loaded.',exit:'There is no space by the vehicle door.'}
+      body=plan.reason?'<p role="status">'+esc(plan.reason)+'</p>'+actions(close):
+        '<p>'+message[plan.kind]+' Move '+plan.distance.toFixed(1)+' m to clear ground on this floor?</p>'+
+        '<p class="note">Your pack, objectives and nearby threats stay as they are. '+
+        (plan.kind==='exit'?'Your vehicle and its cargo stay here. ':'')+
+        (app.online?.dedicated?'The host checks again when you confirm. ':'')+'This does not heal you.</p>'+
+        actions(close,button('recover','Move to clear ground','pin','primary'))
+      break
+    }
     case 'shareView':
       title='Share a view'
       body='<p>This link includes the seed, camera position and direction, zoom, game time and weather. It leaves out your survivor, notes and progress.</p>'+

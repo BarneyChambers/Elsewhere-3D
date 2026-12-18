@@ -61,6 +61,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Host or join a private room | [serve](tools/serve.mjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
+| Recover a trapped survivor | [pause](src/panels.js) → [controls](src/main.js) → [recovery](src/recovery.js) → [clearance](src/space.js) → [authority](src/server-actions.js) | [recovery](tests/recovery.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
 | Replay First broadcast | [postcards](src/postcards.js) → [relay](src/relay.js) → [company](src/company.js) → [passenger](src/passenger.js) → [transit](src/transit.js) → [run-session](src/run-session.js) | [survival-expedition](tests/survival-expedition.test.mjs) |
 | Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
@@ -156,10 +157,10 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
-- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
+- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [recovery](src/recovery.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
 - **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
 - **Source** [world rules](src/world-rules.js)
-- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
 
 ### Private multiplayer
 

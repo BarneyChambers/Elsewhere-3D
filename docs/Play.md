@@ -4,6 +4,10 @@
 
 The starts in this guide open on your computer with [the local server running](../README.md#run-locally). For the offline game, open **Postcards** or choose **New game** and paste a location link. Choose a [Postcard](Postcards.md) for a repeatable start or a [metro visit](Underworld.md#play) for a station or bunker.
 
+## If you are stuck
+
+Pause with **Esc** and choose **Stuck?**. The game first checks for a normal walking route, a door within reach or a safe dismount. With no way out it can offer a short move to clear, loaded ground on the same floor. Read the distance before confirming. The vehicle, its cargo, your supplies, mission and nearby infected stay in place. You receive no healing or protection. In a dedicated world the host repeats the check while the world continues to run.
+
 ## Browser checks and diagnostics
 
 Open the game in a current desktop browser. It checks WebGL 2 limits, world workers, decompression and copying game state before starting. Keep hardware acceleration enabled. If graphics or workers are unavailable, use **Saved games** to export a matching survivor. Local files and HTTPS support the checksums needed for backup and import.

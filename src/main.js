@@ -1,3 +1,4 @@
+import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
@@ -675,13 +676,13 @@ class App{
     this.audio.panel(id)
     if(this.game){
       releaseFocus(this.game);this.game.glasses=0
-      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide')this.game.reload=null
+      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.input=input();this.keys.clear();this.wheel.reset()
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
+    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
@@ -880,6 +881,21 @@ class App{
       await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
     }
     else if(cmd==='close')this.close()
+    else if(cmd==='recovery'&&this.panelId==='pause'&&!g.benchmark){
+      this.show('recovery',recoveryPlan(g))
+      $('panel').querySelector('[data-do="close"]')?.focus()
+    }else if(cmd==='recover'&&this.panelId==='recovery'&&this.data?.p){
+      if(this.online?.dedicated){
+        if(!this.online.command({cmd:'recover'})){
+          this.show('recovery',{reason:'Wait for the host to reconnect and try again.'})
+          return
+        }
+      }else{
+        if(!recoverSurvivor(g,this.data)){this.show('recovery',recoveryPlan(g));return}
+        this.save()
+      }
+      this.resume()
+    }
     else if(cmd==='resume')this.resume()
     else if(cmd==='flight'){toggleFlight(g);this.resume()}
     else if(cmd==='retune'){retune(g);this.resume()}
