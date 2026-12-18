@@ -85,6 +85,7 @@ function roleFor(ctx,file,scope){
     ['gun','nearbyGun','footstep','alert'].includes(scope)&&position===0))return 'caption'
   if(file==='src/postcards.js'&&(scope==='collections'||scope==='postcards'&&
     (['hint','title','body'].includes(property)||ctx.returns)))return 'postcard'
+  if(file==='src/mission-rules.js'&&(scope==='lines'||['name','request','label','blocked'].includes(property)))return 'dialogue'
   if(file==='src/company.js'&&['trade','line'].includes(property))return 'dialogue'
   if(file==='src/armory.js'&&scope==='profiles'&&position===12||
     file==='src/provisions.js'&&[1,5].includes(position)&&scope==='ingredients'||
@@ -271,9 +272,14 @@ export function sourcePlan(file,source){
     const spans=[]
     segments(text,role,(raw,offset,kind)=>{
       const trimmed=raw.trim()
-      if(!plausible(trimmed,kind))return
+      const named=kind==='dialogue'&&!values.length&&compatible(trimmed,trimmed)
+      if(!named&&!plausible(trimmed,kind))return
       const start=offset+raw.indexOf(trimmed),end=start+trimmed.length
       const fields={},tokens=new Map()
+      if(named)for(const key of placeholders(trimmed)){
+        tokens.set(key,'{'+key+'}')
+        fields[key]=key
+      }
       const english=decode(trimmed).replace(variable,(_,index)=>{
         const value=values[+index]
         const label=fieldName(value)

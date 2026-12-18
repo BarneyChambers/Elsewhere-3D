@@ -1,9 +1,10 @@
+import {missionRules,relayParts as parts,relayStages,relayDefence} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 import {add,sub,unit,facing,dist,dist2,dot,random,hash,heading,readableDistance} from './geo.js'
 import {withinReach} from './vicinity.js'
 
-const parts=['fuse','cell']
-const describe=ids=>ids.map(id=>id==='cell'?'a battery':'a fuse').join(' and ')
+const relay=missionRules.relay
+const describe=ids=>ids.map(id=>relay.parts[id].request).join(' and ')
 
 // A spare stays in the mast's service panel. It can power this relay, but
 // cannot be taken away, sold, or used to refill the torch.
@@ -17,17 +18,17 @@ function supplies(g){
 
 // Walking distance in metres on the local map. Switching regions never
 // silently abandons the objective the player is working on.
-const radioRange=2000
+const radioRange=relay.radioRange
 export function remoteSignal(g,plan){
-  if(g.mode!=='survival'||g.flight||g.mission?.phase>=4)return null
+  if(g.mode!=='survival'||g.flight||g.mission?.phase>=relayStages.complete)return null
   const m=g.mission
-  const p=m?.phase<2?(plan||supplies(g)).p:m?.tower
+  const p=m?.phase<relayStages.defend?(plan||supplies(g)).p:m?.tower
   if(p&&dist2(g.p,p)<=radioRange**2)return null
-  return {p,retune:!m||m.phase<2}
+  return {p,retune:!m||m.phase<relayStages.defend}
 }
 
 export function relayGoal(g){
-  const m=g.mission,plan=m?.phase<2&&supplies(g)
+  const m=g.mission,plan=m?.phase<relayStages.defend&&supplies(g)
   const remote=remoteSignal(g,plan)
   if(remote)return {title:m?'Relay out of range':'Find a signal',
     hint:keyName('journal')+(remote.retune?'  ·  Tune a local relay':'  ·  Locate the active relay')}
@@ -64,7 +65,7 @@ function storedPart(g,id){
 }
 
 export function relayNote(g){
-  if(g.mode!=='survival'||g.flight||g.mission?.phase!==0)return ''
+  if(g.mode!=='survival'||g.flight||g.mission?.phase!==relayStages.collect)return ''
   const {missing,cached}=supplies(g)
   const lines=[]
   if(cached.length)lines.push('Collect '+describe(cached)+' from '+(g.mission.cacheName||'the marked supplies')+'.')
@@ -72,7 +73,7 @@ export function relayNote(g){
   if(rest.length){
     for(const id of rest){
       const source=storedPart(g,id)
-      if(source)lines.push((id==='cell'?'Battery':'Fuse')+' · '+source+'.')
+      if(source)lines.push(relay.parts[id].name+' · '+source+'.')
     }
     lines.push('The mast has '+describe(rest)+'. Press '+keyName('use')+' at the mast to open the service panel. Its spares stay there. Press '+keyName('use')+' again to start the broadcast.')
   }
@@ -85,21 +86,21 @@ export function checkSupplies(g){
   // Older retuned saves could contain explicit undefined fields, which
   // are invalid in native world files.
   if(Object.hasOwn(m,'cache')&&!m.cache){delete m.cache;delete m.cachePos;delete m.cacheName}
-  if(m.phase>=2)return
+  if(m.phase>=relayStages.defend)return
   const {missing,p}=supplies(g)
   // Clear a route to the old objective only. Keep unrelated player pins.
-  const previous=p===m.tower?m.cachePos:m.phase===1&&m.tower
+  const previous=p===m.tower?m.cachePos:m.phase===relayStages.ready&&m.tower
   if(g.marker&&previous&&dist2(g.marker,previous)<.04){
     g.marker=g.route=g.directions=null
   }
-  if(m.phase===1){
+  if(m.phase===relayStages.ready){
     m.secured=true
     if(missing.length){
-      m.phase=0
+      m.phase=relayStages.collect
       g.message('Relay still needs '+describe(missing))
     }
   }else if(!missing.length){
-    m.phase=1
+    m.phase=relayStages.ready
     g.message('Relay supplies secured')
     if(!m.secured)g.log('Restore the relay at the red beacon.')
     m.secured=true
@@ -107,7 +108,7 @@ export function checkSupplies(g){
 }
 
 export function relayPrompt(g){
-  if(g.mode==='survival'&&g.mission.phase<2){
+  if(g.mode==='survival'&&g.mission.phase<relayStages.defend){
     const {missing,cached}=supplies(g)
     if(!missing.length)return 'Install parts and start broadcast'
     if(!cached.length)return 'Open mast service panel'
@@ -137,7 +138,7 @@ export function installRelay(g){
   }
   for(const id of parts)if(!m.spares?.[id])g.give(id,-1)
   delete m.spares
-  m.phase=2
+  m.phase=relayStages.defend
   return true
 }
 
@@ -186,7 +187,7 @@ export function relayReward(g){
     spot=p
     break
   }
-  return g.addDrop(spot,'cache',null,{kit:2,water:2,serum:2,book:1})
+  return g.addDrop(spot,'cache',null,{...relay.reward})
 }
 
 export function siteRelay(g){
@@ -197,7 +198,7 @@ export function siteRelay(g){
   // A searched cache keeps its contents and the bonus is never issued
   // twice. Until both parts are found the journal points to local loot.
   const claimed=previous&&(previous.claimed||Object.hasOwn(g.cache,previous.cache))
-  const equipped=!!(g.bag.cell&&g.bag.fuse)
+  const equipped=parts.every(id=>g.bag[id])
   let cache
   if(!claimed&&!equipped){
     const score=f=>dist(f.p,g.p)+(1-dot(forward,unit(sub(f.p,g.p))))*28
@@ -207,7 +208,7 @@ export function siteRelay(g){
     if(!cache){
       const p=s.safeSpot(add(g.p,forward,11),.44,true,24)||s.safeSpot(g.p,.44,true,70)
       if(!p)return false
-      cache={p,kind:'crate',id:'signal/box',name:'Relay supplies',y:s.height(p)+.4}
+      cache={p,kind:relay.fallback,id:'signal/box',name:'Relay supplies',y:s.height(p)+.4}
     }
   }
   if(previous){
@@ -219,7 +220,7 @@ export function siteRelay(g){
     }
   }
   if(cache?.id==='signal/box')g.drops.push(cache)
-  g.mission={phase:equipped?1:0,tower,y:s.height(tower),timer:60,claimed:!!claimed,
+  g.mission={phase:equipped?relayStages.ready:relayStages.collect,tower,y:s.height(tower),timer:relayDefence.seconds,claimed:!!claimed,
     ...(cache&&{cache:cache.id,cachePos:cache.p,cacheName:cache.name||'Relay supplies'}),
     ...((previous?.secured||equipped)&&{secured:true})}
   return true

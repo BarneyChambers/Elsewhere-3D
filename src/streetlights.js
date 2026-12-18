@@ -1,4 +1,4 @@
-import {add,blocksBoarding,centerBox,clamp,dist2,dot,hits,inShape,normal,segDist2,street,sub,unit,width,water} from './geo.js'
+import {add,blocksWalk,centerBox,clamp,dist2,dot,hits,inShape,normal,segDist2,street,sub,unit,width,water} from './geo.js'
 import {touchesJunction} from './junctions.js'
 
 // Elsewhere locates a light along a verge. The 3D carriageway can be
@@ -12,13 +12,13 @@ export function clearLamp(p,features,id){
     if(f.id===id||!hits(vicinity,f.box))continue
     const t=f.tags
     if(f.kind==='line'){
-      if(blocksBoarding(f,p,clearance))return false
+      if(blocksWalk(f,p,clearance,.24))return false
       if(!road(t)&&!f.campus&&!water(t)&&!t.barrier)continue
       const gap=t.barrier?.46:width(t)*.5+clearance
       for(let j=1;j<f.p.length;j++)if(segDist2(p,f.p[j-1],f.p[j])<gap*gap)return false
     }else if(f.kind==='area'&&(t.building||water(t)||t['area:highway']||t.aeroway==='apron')){
       if(inShape(p,f)||f.p.some((q,j)=>segDist2(p,q,f.p[(j+1)%f.p.length])<.44**2))return false
-    }else if(f.kind==='point'&&(t.entrance||t.amenity||t.natural==='tree'||t.highway)&&dist2(p,f.p[0])<1.36**2)return false
+    }else if(f.kind==='point'&&(f.cycleSign||t.entrance||t.amenity||t.natural==='tree'||t.highway)&&dist2(p,f.p[0])<1.36**2)return false
   }
   return true
 }
@@ -44,13 +44,14 @@ export function vergeLamp(node,features,junctions){
   const {a,b,w}=best,u=unit(sub(b,a)),n=normal(u),span=Math.sqrt(dist2(a,b))
   const v=sub(origin,a),side=dot(n,v)<0?-1:1,along=clamp(dot(u,v),0,span)
   const arm=[-n[0]*side,-n[1]*side]
+  const gaps=features.some(f=>f.pavement===parent)?[.84,1.27,.63,2.35]:[.84,1.27,.63]
   // Shift along the same kerb at side streets. Never jump to the other
   // side of the road or place a light in the lane if the verge is full.
   for(const offset of [0,1.6,-1.6,3.2,-3.2,5,-5,7,-7]){
     const s=along+offset
     if(s<0||s>span)continue
     const line=add(a,u,s)
-    for(const gap of [.84,1.27,.63]){
+    for(const gap of gaps){
       const p=add(line,n,side*(w+gap))
       if(!touchesJunction(junctions,p,clearance)&&clearLamp(p,features,node.id))return {p,u:arm}
     }

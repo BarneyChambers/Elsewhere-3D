@@ -16,7 +16,10 @@ test('preserving with substitutes charges only the chosen mix and saves the orig
   const g=world({testKit:false})
   g.structures.push({type:'fire',p:[0,0],until:g.clock+90})
   const variants=preparations.filter(r=>r.variant)
-  assert.equal(variants.length,6)
+  const keys=variants.map(r=>r.key)
+  for(const key of ['orchard-apple','orchard-pear','trailcakes-apple','trailcakes-pear','driedfish-lemon','relish-carrot'])
+    assert(keys.includes(key),key)
+  assert.equal(new Set(keys).size,keys.length)
   for(const r of variants){
     g.bag=Object.fromEntries(Object.entries(r.cost).map(([key,n])=>[key,2*n]))
     const count=g.prepared?.[r.id]||0

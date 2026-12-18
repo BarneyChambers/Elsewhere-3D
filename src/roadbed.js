@@ -4,6 +4,44 @@ import {add,clamp,centerBox,HALF,GRID,SIZE,segments,width,street,lane} from './g
 const stride=SIZE/GRID
 const spacing=4
 
+// At a side road the nearest carriageway changes abruptly under the
+// pavement. Keep its surveyed ground continuous through both cuts. Cover
+// the vertices of every triangle under the path and ease into the normal
+// crown outside it. Leave bridges, cuttings and major fills on their beds.
+function pavementGrade(origin,heights,features,targets,protection){
+  let reserve
+  const x0=origin[0]-HALF,z0=origin[1]-HALF,box=centerBox(origin,HALF+8)
+  for(const f of features){
+    if(!f.pavement||f.tags.bridge||f.tags.tunnel)continue
+    const span=width(f.tags)/2+stride*Math.SQRT2,fade=2.2,r=span+fade
+    segments(f,box,(a,b,u,v,start,end,length)=>{
+      reserve??=new Float32Array(heights.length)
+      const lo=add(a,u,start),hi=add(a,u,end)
+      const left=Math.max(0,Math.ceil((Math.min(lo[0],hi[0])-r-x0)/stride))
+      const right=Math.min(GRID,Math.floor((Math.max(lo[0],hi[0])+r-x0)/stride))
+      const top=Math.max(0,Math.ceil((Math.min(lo[1],hi[1])-r-z0)/stride))
+      const bottom=Math.min(GRID,Math.floor((Math.max(lo[1],hi[1])+r-z0)/stride))
+      for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+        const x=x0+i*stride-a[0],z=z0+j*stride-a[1]
+        const along=clamp(x*u[0]+z*u[1],0,length)
+        const d=Math.hypot(x-u[0]*along,z-u[1]*along)
+        if(d>=r)continue
+        const k=j*(GRID+1)+i,t=clamp((r-d)/fade)
+        reserve[k]=Math.max(reserve[k],t*t*(3-2*t))
+      }
+    })
+  }
+  if(!reserve)return
+  for(let k=0;k<heights.length;k++)if(reserve[k]){
+    const delta=heights[k]-targets[k]
+    const blend=reserve[k]*clamp((1.05-Math.abs(delta))/.55)
+    targets[k]+=delta*blend
+    protection[k]=Math.max(protection[k],blend)
+    reserve[k]=blend
+  }
+  return reserve
+}
+
 // Unsurveyed streets still use a narrow bench and the existing local
 // profile. Sample stations relative to the original segment so adjacent
 // sectors agree. Surveyed roads use the atlas cross-section below.
@@ -74,8 +112,9 @@ export function cutRoadbeds(relief,origin,heights,features,plans,tile){
     tile.batter??=new Uint8Array(heights.length)
     tile.batter[k]=Math.round(255*(q.distance<q.edge+1.86?1:q.disturbance))
   }
+  const pavement=targets&&pavementGrade(origin,heights,features,targets,protection)
   if(targets)heights.set(targets)
-  return protection
+  return {roadway:protection,pavement}
 }
 
 // Props owned by one sector may drape across the next one. Evaluate

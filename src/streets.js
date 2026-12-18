@@ -11,7 +11,7 @@ import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} f
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
-import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksBoarding } from './geo.js'
+import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
 
 export function align(tile,p) {
   let best=1e9,u=[1,0],v=[0,1]
@@ -117,7 +117,7 @@ function telegraph(tile,p,v,next){
   tile.solid(p,p,y,8,null,.135)
 }
 export function bench(tile,p,u,id){
-  if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksBoarding(f,p,1)))return
+  if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksWalk(f,p,1)))return
   const y=tile.h(p),v=normal(u)
   tile.prop('bench',p,u,y,0xb6a69e)
   // The slats rise behind the seated pelvis. Give the seat and the
@@ -131,7 +131,7 @@ export function stop(tile,pad,u,f){
   // A bus shelter can stand across a train entrance even when its map
   // marker is clear. Keep the pad itself open and try either side for
   // the bench and bag. On a narrow verge retain just the stop sign.
-  const clear=(p,r)=>!metroAccess(tile,p,r)&&!tile.paths.some(g=>blocksBoarding(g,p,r))&&
+  const clear=(p,r)=>!metroAccess(tile,p,r)&&!tile.paths.some(g=>blocksWalk(g,p,r,r<.25?.14:r))&&
     !tile.blocks.some(g=>g.tags.building&&inShape(p,g))
   const options=[1,-1].map(side=>({side,p:add(pad,u,-1.17*side),b:add(pad,u,2.6*side)}))
     .filter(s=>clear(s.p,.24))
@@ -237,7 +237,7 @@ function clear(tile,p,r=0,path=false){
   for(const f of tile.blocks)if(inShape(p,f))return false
   if(path)for(const f of tile.paths){
     // A refuse skip reaches 1.10 m from its centre at each outer corner.
-    if(blocksBoarding(f,p,Math.max(r,1.16)))return false
+    if(blocksWalk(f,p,Math.max(r,1.16)))return false
     const driveway=f.tags.service==='driveway'
     if(!driveway&&!f.campus&&!lane(f.tags))continue
     // Utility poles and the widest pavement props must clear garages too.

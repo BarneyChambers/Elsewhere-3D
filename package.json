@@ -12,6 +12,8 @@
     "wardrobe": "node tools/wardrobe.mjs",
     "guide": "node tools/field-guide.mjs",
     "wiki": "node tools/wiki.mjs",
+    "content": "node tools/content-catalogue.mjs",
+    "content:check": "node tools/content-catalogue.mjs --check",
     "text": "node tools/text-catalogue.mjs",
     "text:check": "node tools/text-catalogue.mjs --check",
     "text:preview": "node tools/text-catalogue.mjs --preview",

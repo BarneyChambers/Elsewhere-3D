@@ -42,7 +42,13 @@ export const lane = t => street(t) && t.highway!=='service'
 // when their map pins sit on clear pavement. Include the final kerb link.
 export function blocksBoarding(f,p,margin){
   if(!f.roadAnchor&&!f.boarding)return false
-  const path=walkConnection(f).p,gap=width(f.tags)*.5+margin
+  return blocksWalk(f,p,margin)
+}
+// Signed sidewalks and tracks need the same clear width as a station
+// approach. Allow narrow poles on the outer strip behind a pavement.
+export function blocksWalk(f,p,margin,pathMargin=margin){
+  if(!f.roadAnchor&&!f.boarding&&!f.pavement)return false
+  const path=walkConnection(f).p,gap=width(f.tags)*.5+(f.pavement?pathMargin:margin)
   for(let i=1;i<path.length;i++)if(segDist2(p,path[i-1],path[i])<gap*gap)return true
   return false
 }

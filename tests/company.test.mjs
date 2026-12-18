@@ -1,3 +1,5 @@
+import {missionRules} from '../src/mission-rules.js'
+import {weight} from '../src/items.js'
 import {pinMeeting,separation} from '../src/reunion.js'
 import {canTravel} from '../src/transit.js'
 import {crewTab} from '../src/contact.js'
@@ -5,7 +7,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
+import {people,partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {wound} from '../src/partner.js'
 import {dist,add} from '../src/geo.js'
@@ -321,3 +323,73 @@ test('a locked route survives native reload and opening it reunites the same inj
   assert.deepEqual(restored.cache[a.id],items)
   assert.ok(canTalk(restored,friend),friend.p.join())
 })
+
+for(const [outfit,trade] of Object.entries(people)){
+  test(trade.trade+' keeps overflow, a daily supply and aid eligibility across midnight and a rescue',async()=>{
+    const [g,a]=recruit()
+    a.outfit=outfit
+    a.name=trade.names[0]
+    assert(speak(g,'wait'))
+    g.p=a.home.p.slice()
+    a.p=add(g.p,[1,0],1.7)
+    // Twenty-four sealed bottles use exactly 12 kg. Every recovered
+    // item needs the same reachable overflow bag, even on repeat visits.
+    g.cache[a.id]={water:24}
+    assert.equal(weight(g.cache[a.id]),missionRules.lostPack.capacity)
+    const before=new Set(Object.keys(g.cache))
+    settle(g);settle(g)
+    assert.equal(a.settled,true)
+    const added=Object.keys(g.cache).filter(id=>!before.has(id))
+    assert.equal(added.length,1)
+    const spill=added[0]
+    assert.deepEqual(g.cache[spill],missionRules.lostPack.reward)
+    const drop=g.drops.find(d=>d.id===spill)
+    assert.ok(drop&&dist(drop.p,g.p)<.5)
+    assert.ok(!g.space.solid(drop.p,g.y,.31,1.65))
+    g.clock=1439
+    speak(g,'share')
+    assert.notEqual(a.shared,g.day)
+    assert.deepEqual(g.cache[a.id],{water:24})
+    g.cache[a.id].water=20
+    speak(g,'share');speak(g,'share')
+    const stock=trade.supply
+    assert.equal(g.cache[a.id][stock],1)
+    assert.equal(a.shared,g.day)
+    // The next day is an entitlement, not an automatic inventory grant.
+    assert.ok(g.advance(2,'rest'))
+    assert.equal(g.day,2)
+    assert.equal(g.cache[a.id][stock],1)
+    a.health=14;a.shield=0
+    wound(g,a)
+    assert.equal(a.health,0)
+    speak(g,'share')
+    assert.equal(g.cache[a.id][stock],1)
+    const next=await reopen(g)
+    const crew=next.partner
+    assert.equal(crew.health,0)
+    assert.equal(crew.shared,1)
+    assert.ok(canTalk(next,crew))
+    next.bag.bandage=1
+    assert.ok(speak(next,'aid'))
+    assert.equal(crew.health,48)
+    assert.ok(!next.bag.bandage)
+    if(stock==='service'){
+      // Two 1.12 kg repair kits cannot fit with ten kilograms of water.
+      // A second refusal must still allow a retry later the same day.
+      speak(next,'share')
+      assert.equal(crew.shared,1)
+      assert.equal(next.cache[crew.id][stock],1)
+      next.cache[crew.id].water--
+    }
+    speak(next,'share');speak(next,'share');settle(next)
+    assert.ok(weight(next.cache[crew.id])<=missionRules.lostPack.capacity)
+    assert.equal(crew.shared,2)
+    assert.equal(next.cache[crew.id][stock],2)
+    assert.deepEqual(next.cache[spill],missionRules.lostPack.reward)
+    const reloaded=await reopen(next)
+    speak(reloaded,'share')
+    assert.equal(reloaded.cache[crew.id][stock],2)
+    assert.deepEqual(reloaded.cache[spill],missionRules.lostPack.reward)
+    assert.equal(reloaded.partner.health,48)
+  })
+}

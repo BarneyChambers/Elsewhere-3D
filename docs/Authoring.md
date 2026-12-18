@@ -1,0 +1,43 @@
+# Gameplay catalogue
+
+Use the tables below when changing the bundled game. Run these commands from a [prepared checkout](Tools.md).
+
+1. Run `pnpm content`. Open **dist/Content catalogue.json** and search for the ID. The file contains the tables assembled by the game, including the final costs and station requirements for every recipe.
+2. Edit the owning source. Keep the ID stable if an existing character, replay or network command could refer to it.
+3. Run `pnpm content:check`. The first error gives the field path and reason. The normal build calls the same validator before packing the game.
+4. Run `node --test tests/content-catalogue.test.mjs` and the relevant gameplay tests, then `pnpm build`. Review changed player text with [the language tools](Language.md).
+
+To review a proposed table before changing code, copy the exported JSON to another file and run `pnpm content:check "path/to/draft.json"`. Checking reads the draft only. The game always reads the source tables. An exported catalogue can be discarded or regenerated. For a player creating an optional local recipe, use the [trail library](../src/trail-library.js) and its separate import rules.
+
+## One recipe variation
+
+Try making oatcakes with jam and cereal. The normal version spends berries and cereal. In [recipe-variants.js](../src/recipe-variants.js) extend the existing `trailcakes` row.
+
+```js
+trailcakes:{
+  apple:{apple:1,cereal:1},
+  pear:{pear:1,cereal:1},
+  jam:{jam:1,cereal:1}
+},
+```
+
+The first key names an existing product. Each nested key names one ingredient in its own cost. The picker derives the name and the command `trailcakes-jam`. Cooking needs heat and makes two `trailcakes` because both come from the base recipe. Old saves, food counters, spoilage rules and loot keep using the original item ID. No change to the workbench, network or save code is needed.
+
+The [example test](../tests/content-catalogue.test.mjs) adds the row only in its own process, cooks a batch, compares the remaining recipes and seeded loot, then restores the original list. It leaves the shipped choices intact. If you ship the variant, run the [crafting tests](../tests/craft-plan.test.mjs) and test both an older save and a fresh run.
+
+## Table ownership
+
+| Subject | Edit | Keep in step |
+| --- | --- | --- |
+| Items and recipes | [Items](../src/items.js), [provisions](../src/provisions.js), [trade goods](../src/trade-goods.js), [variants](../src/recipe-variants.js) | Use a unique item ID, existing icon, positive mass and registered return item. Costs and yields count whole items. Choose hand, heat or workbench. A lesson belongs to the named trade. |
+| Loot | [Base pools](../src/items.js), [local stock](../src/local-stock.js), [places](../src/places.js), [household stalls](../src/yard-stock.js), [companies](../src/companies.js) | Preserve list order and repeated IDs. Each repeated entry adds a chance in a seeded draw. Keep one stall per household story, two products per company and a kit for each service branch. |
+| Occupations | [Outfits](Zombie-outfits.json), [businesses and rewards](../src/professions.js) | Keep the three-letter group and two-digit identity. The three loot entries follow the percentage weights in order. An exclusive reward needs a rare occupation and a registered item. |
+| Dialogue | [Profiles](../src/company.js), [lines and replies](../src/mission-rules.js), [conversation](../src/contact.js) | Write plain speech. Keep `{home}`, `{weight}`, `{capacity}` and `{item}` in the lines that use them. Preserve reply IDs. The panel and the transaction read the same costs. |
+| Missions | [Rules](../src/mission-rules.js), [relay](../src/relay.js), [companion](../src/company.js) | Keep the saved relay phases 0 through 4, part IDs and reply commands. Each reward references registered items. Check that the starting contents fit and the unlock points to a prior stage. |
+| Encounters | [Wave data](../src/mission-rules.js), [journeys](../src/world-rules.js), [station pressure and stock](../src/underworld-encounters.js) | Wave times are seconds remaining. Radius is in metres. Each station history has a positive pressure multiplier. Cases use an existing base pool and shop or household. |
+
+## Compatibility
+
+`elsewhere3d.content/1` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+
+The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

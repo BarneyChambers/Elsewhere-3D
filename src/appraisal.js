@@ -1,3 +1,4 @@
+import {relayParts,relayStages} from './mission-rules.js'
 import {items,recipes} from './items.js'
 import {isPaper} from './finds.js'
 import {slotBonus,storedCount} from './packing.js'
@@ -17,7 +18,7 @@ const benefits={dirty:'Boil first',spoiled:'Compost',empty:'Refill',cell:'Power'
   service:'Repairs',wrench:'Repairs',firstbox:'First aid',watch:'Alarm',scarf:'Warmth',rag:'Salvage'}
 
 function need(g,i){
-  if(g.mode==='survival'&&g.mission?.phase<2&&['fuse','cell'].includes(i.id)&&!g.bag[i.id]&&!g.mission.spares?.[i.id])return 'Relay needs it'
+  if(g.mode==='survival'&&g.mission?.phase<relayStages.defend&&relayParts.includes(i.id)&&!g.bag[i.id]&&!g.mission.spares?.[i.id])return 'Relay needs it'
   if(g.bleed&&(i.bleed||i.id==='firstbox'))return 'For bleeding'
   if(g.infection&&i.infection)return 'For infection'
   if(g.illness&&i.illness)return 'For sickness'

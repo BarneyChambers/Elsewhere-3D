@@ -1,3 +1,4 @@
+import {prepareVariants} from './recipe-variants.js'
 import {extraDraw} from './skills.js'
 import {guns,gunIds,starterIds} from './field-kit.js'
 import {armory} from './armory.js'
@@ -17,6 +18,7 @@ import {dress,stats} from './wardrobe/wardrobe.js'
 
 export const items={}
 function item(id,name,group,weight,icon,properties={}){
+  if(Object.hasOwn(items,id))throw Error('Duplicate item '+id)
   items[id]={id,name,group,weight,icon,...properties}
 }
 function provision(id,name,weight,food,water,note,extra={}){
@@ -133,16 +135,7 @@ registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
 const workshops=registerTrades(item,provision,recipes)
-// Each alternative uses the same food groups, heat, yield and stored item.
-// Select the costs explicitly so crafting never spends a different ingredient.
-const alternatives={
-  orchard:{apple:{apple:2},pear:{pear:2}},
-  trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1}},
-  driedfish:{lemon:{freshfish:1,lemon:1}},
-  relish:{carrot:{carrot:2,onion:1,sugar:1}}
-}
-export const preparations=recipes.flatMap(r=>[r,...Object.entries(alternatives[r.id]||{}).map(([id,cost])=>
-  ({...r,cost,key:r.id+'-'+id,variant:items[id].name}))]).concat(workshops)
+export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack
   if(!pack?.enabled||!pack.data.recipes.length)return preparations
@@ -188,6 +181,7 @@ for(const [id,{name,mass,note,category}] of Object.entries(ordnance)){
   item(id,name,'Supplies',mass,'lure',{throwable:true,note:category+' · '+note})
 }
 const collection=Object.keys(armory),handTools=Object.keys(blades),throwables=Object.keys(ordnance)
+const storageDraw=['satchel','satchel','jacket','cargo','cargo','coat','vest','pack','ruck']
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -205,6 +199,7 @@ const pools={
   bag:'book water berries bandage crackers radio matches cell lure thread',
   crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio'
 }
+export {pools,storageDraw,collection,handTools,throwables,starterIds}
 export function contents(id,kind,seed,skill=0){
   if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
   const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
@@ -216,7 +211,7 @@ export function contents(id,kind,seed,skill=0){
   // Independent stream keeps the rest of a generated stash stable.
   const supply=random(hash(id,seed+4033))
   if(kind==='clothes'&&supply()<.76||kind==='bag'&&supply()<.45||kind==='home'&&supply()<.16||kind==='crate'&&supply()<.16){
-    change(bag,supply.pick(['satchel','satchel','jacket','cargo','cargo','coat','vest','pack','ruck']),1)
+    change(bag,supply.pick(storageDraw),1)
   }
   if(kind==='woodland')change(bag,'wood',1)
   if(kind==='parts')change(bag,'parts',1)

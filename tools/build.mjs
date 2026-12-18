@@ -33,6 +33,8 @@ export async function compile({lightingCheck=false,textPreview}={}){
   checkBuildPin()
   checkCompatibility()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
+  const {checkContent}=await import('./content-catalogue.mjs')
+  checkContent()
   // The standalone packer can regenerate revision.js. A game build must
   // never silently repair a pinned or archived copy of the atlas.
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')

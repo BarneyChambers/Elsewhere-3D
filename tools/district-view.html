@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Elsewhere · District atlas</title>
+<style>
+:root{--paper:#f5f2e9;--ink:#173234;--quiet:#516563;--hair:#d4d6ca;--accent:#ac4127;--light:#fffdf7;--orange:#fa7747;--focus:#117d86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:16px/1.45 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1520px,95%);margin-inline:auto}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+header,footer,.inline,.key,.tools,.transport,.brand,.trip,.numbers,.searchline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.trip,.numbers,.searchline{justify-content:space-between}
+header{padding:20px 0}
+header svg{color:var(--accent)}
+h1{font:500 clamp(1.75rem,3vw,2.6rem)/1.1 Georgia,serif;letter-spacing:-.05em}
+.eyebrow,label[for="region"],.map-caption,.number span{font:700 .72rem/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase}
+.eyebrow,label[for="region"]{color:var(--quiet)}
+button,input,select{min-height:40px;max-width:100%;border:1px solid #a2b0a8;border-radius:6px;padding:8px 12px;font:inherit;color:var(--ink);background-color:var(--light)}
+button,select{font-weight:600;cursor:pointer;font-size:.9rem}
+button:hover:not(:disabled),.results button:hover{background:#e2e9df}
+button[aria-pressed=true],.primary{color:white;border-color:var(--ink);background:var(--ink)}
+button[aria-pressed=true]:hover:not(:disabled),.primary:hover:not(:disabled){background:#2c5550}
+button:disabled,input:disabled,select:disabled{cursor:default;opacity:.52}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;z-index:3}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,365px);gap:22px;align-items:start}
+.column{min-width:0}
+.map{position:relative;background:#10282c;border-radius:12px;overflow:hidden}
+canvas{width:100%;height:clamp(465px,calc(100dvh - 235px),980px);display:block;cursor:crosshair;outline-offset:-5px}
+canvas.zoomed{touch-action:pinch-zoom}
+canvas.zoomed:active{cursor:grabbing}
+canvas:focus-visible{outline:3px solid #ffe59d;outline-offset:-5px}
+.map-caption{position:absolute;inset:0 0 auto;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;color:#f4f3dc;gap:8px;text-shadow:0 1px 5px #0a2024}
+.map-caption svg{flex:none}
+.map-caption span{text-transform:none;padding:4px 9px;border-radius:4px;background:#0d2428e0;overflow-wrap:anywhere}
+.zoom{position:absolute;bottom:13px;right:13px;display:flex;gap:5px}
+.zoom button{width:40px;color:white;border:1px solid #6d8887;background:#10282cf2;font-size:1.2rem;padding:3px}
+.zoom button:hover:not(:disabled){background:#33575a}
+.zoom button:focus-visible{outline-color:#ffe59d}
+.zoom #fit{width:auto;padding-inline:12px;font-size:.83rem}
+.key{margin:13px 0;font-size:.83rem;color:var(--quiet);gap:10px 19px}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:.85rem;height:.75rem;display:inline-block;background:var(--swatch);border:1px solid #152c2f1f;border-radius:2px}
+.key .line{width:1.1rem;height:.28rem}
+#caption{margin-left:auto;font-family:ui-monospace,monospace}
+.instructions{font-size:.87rem;max-width:78ch;line-height:1.5;color:var(--quiet)}
+aside{min-width:0}
+.trip{border-bottom:1px solid var(--hair);padding:2px 0 12px}
+h2{font:500 1.7rem/1.12 Georgia,serif;letter-spacing:-.03em}
+h3{font:600 1.05rem/1.25 system-ui,sans-serif;overflow-wrap:anywhere}
+.ghost{padding:3px 0 3px 6px;color:var(--accent);border-color:transparent;background:transparent;min-height:34px}
+.numbers{padding:17px 0;align-items:start;gap:10px}
+.number{display:flex;flex-direction:column;gap:3px}
+.number strong{font:500 clamp(1.15rem,1.9vw,1.65rem)/1.2 Georgia,serif}
+.number span{color:var(--quiet);font-size:.68rem}
+.transport{flex-wrap:nowrap}
+#play{min-width:92px}
+#pace{max-width:81px;padding-inline:6px}
+#progress{accent-color:var(--accent);width:100%;min-width:50px;padding:0;min-height:32px;cursor:pointer;margin:0}
+#progress:disabled{cursor:default}
+#street{display:block;margin-top:7px;color:var(--quiet);font-size:.84rem;min-height:1.5em}
+.tools{margin:18px 0 10px;gap:5px}
+.tools button{flex:1;padding-inline:5px}
+.pin{font-family:ui-monospace,monospace;color:var(--accent);font-weight:800}
+button[aria-pressed=true] .pin{color:#ffc58d}
+.status{font-size:.88rem;min-height:3em;overflow-wrap:anywhere}
+#notice{padding:8px 0}
+.find{margin-top:15px;padding-top:20px;border-top:1px solid var(--hair)}
+.searchline{margin-bottom:10px}
+.searchline h2{font-size:1.45rem}
+#total,#count{color:var(--quiet);font-size:.82rem}
+#search{width:100%}
+#count{display:block;margin-top:5px}
+.results{list-style:none;padding:0 6px;margin:6px -6px;max-height:164px;overflow:auto;overscroll-behavior:contain}
+.results button{margin:3px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;text-align:left;width:100%;font-size:.87rem;min-height:39px;overflow-wrap:anywhere;border:none;background:#e5e9e0}
+.results button[aria-current]{background:#275b58;color:white}
+.results small{font-weight:400}
+#routeList{margin-top:18px}
+#routeList h3{font-size:.83rem;color:var(--quiet);letter-spacing:.04em}
+#itinerary{padding-left:1.9rem;margin:8px 0 0;max-height:242px;overflow:auto}
+#itinerary li::marker{color:var(--accent);font: .78rem ui-monospace,monospace}
+#itinerary button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;overflow-wrap:anywhere;background:transparent;border:none;border-bottom:1px solid var(--hair);border-radius:0;width:100%;padding:8px}
+#itinerary button:hover{background:#e4e7dd}
+#itinerary button:focus-visible{outline-offset:-3px}
+#itinerary small{color:var(--quiet);white-space:nowrap}
+.details{padding:15px;background:#e7e9df;border-radius:8px;margin-top:12px;min-width:0;overflow-wrap:anywhere}
+.details p{font: .76rem/1.5 ui-monospace,monospace;color:#48605b;margin:5px 0 10px}
+dl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:5px 12px;font-size:.85rem}
+dt{color:#405d59}
+dd{font-weight:550}
+#anchor{margin-top:12px;gap:6px}
+#anchor button{font-size:.83rem;flex:1;padding:6px}
+footer{margin-top:22px;padding:16px 0 24px;border-top:1px solid var(--hair);font: .78rem/1.5 ui-monospace,monospace;color:var(--quiet)}
+.sr{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+@media(min-width:901px){.map-column{position:sticky;top:12px}}
+@media(max-width:900px){
+  main{grid-template-columns:100%;gap:18px}
+  canvas{height:clamp(260px,53dvh,650px)}
+  .map-caption{padding:8px 12px}
+  .map-caption svg{width:22px}
+  .key{margin:9px 0;gap:6px 15px}
+  header{padding:14px 0}
+  .inline{gap:6px}
+  .numbers{justify-content:start;gap:24px}
+  .number strong{font-size:1.45rem}
+  .status{min-height:1.5em}
+  .instructions{font-size:.8rem}
+}
+@media(max-width:550px){
+  header,main,footer{width:92%}
+  .brand svg{width:36px;height:36px}
+  header .inline{width:100%;justify-content:space-between}
+  canvas{height:clamp(298px,95vw,455px)}
+  .zoom{bottom:8px;right:8px;gap:4px}
+  .zoom button{width:36px;min-height:36px}
+  .map-caption{font-size:.66rem}
+  .key{font-size:.76rem;gap:4px 11px}
+  #caption{margin-left:0}
+  .numbers{gap:18px;padding:12px 0;justify-content:space-between}
+  .number strong{font-size:1.22rem}
+  .tools{margin-top:12px}
+  .tools button{font-size:.83rem}
+}
+@media(forced-colors:active){button[aria-pressed=true]{border:3px solid Highlight}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 52 52" width="48" height="48" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M5 38V13L21 5l15 8 11-5v28l-13 7-15-7-14 7Z"/>
+        <path d="m5 21 16-8 15 8 11-5M5 29l16-8 15 8 11-5M5 37l16-8 15 8 11-5"/>
+      </g>
+    </svg>
+    <div><p class="eyebrow">Elsewhere</p><h1>District atlas</h1></div>
+  </div>
+  <div class="inline">
+    <label for="region">District</label>
+    <select id="region"></select>
+  </div>
+</header>
+<main>
+  <section class="column map-column" aria-label="District map">
+    <div class="map">
+      <canvas tabindex="0" id="sheet" aria-label="Street map" aria-describedby="how"></canvas>
+      <div class="map-caption">
+        <span id="seed"></span>
+        <svg viewBox="0 0 32 46" width="32" height="46" aria-hidden="true">
+          <circle cx="16" cy="28" r="15" fill="#10282c"/>
+          <path d="M16 14 9 37 16 33 23 37Z" fill="#fff6d4"/><path d="M16 14V33L9 37Z" fill="#ff935f"/>
+          <text text-anchor="middle" x="16" y="10" font-size="11" fill="white">N</text>
+        </svg>
+      </div>
+      <div class="zoom" role="group" aria-label="Map scale">
+        <button type="button" id="minus" aria-label="Zoom out">−</button>
+        <button type="button" id="plus" aria-label="Zoom in">+</button>
+        <button type="button" id="fit">Fit</button>
+      </div>
+    </div>
+    <div class="key" aria-label="Map key">
+      <span><i class="line" style="--swatch:#fd774b"></i>Drive</span>
+      <span><i style="--swatch:#819c98"></i>Building</span>
+      <span><i style="--swatch:#44826c"></i>Green space</span>
+      <span><i style="--swatch:#3284a8"></i>Water</span>
+      <span id="caption"></span>
+    </div>
+    <p id="how" class="instructions">Select a feature to inspect it. Zoom in and drag to pan. On the map, use arrow keys to move the crosshair, Enter to select and + or − to zoom. You can also find a place by name or feature ID.</p>
+  </section>
+  <aside>
+    <section aria-labelledby="drive">
+      <div class="trip"><h2 id="drive">Road trip</h2><button id="reset" class="ghost">Reset trip</button></div>
+      <div class="numbers" id="summary">
+        <div class="number"><span>Distance</span><strong id="metres">—</strong></div>
+        <div class="number"><span>Drive time</span><strong id="duration">—</strong></div>
+        <div class="number"><span>Sections</span><strong id="roads">—</strong></div>
+      </div>
+      <div class="transport" id="transport">
+        <button class="primary" id="play">Play trip</button>
+        <input id="progress" type="range" value="0" min="0" max="1000" aria-label="Trip progress">
+        <label for="pace" class="sr">Replay speed</label>
+        <select id="pace">
+          <option value="1">1×</option><option value="4" selected>4×</option>
+          <option value="8">8×</option><option value="16">16×</option>
+        </select>
+      </div>
+      <output id="street" aria-live="off"></output>
+      <div class="tools" role="group" aria-label="Map selection">
+        <button id="inspect" aria-pressed="true">Inspect</button>
+        <button id="start" aria-pressed="false"><span class="pin">A</span> Start</button>
+        <button id="end" aria-pressed="false"><span class="pin">B</span> End</button>
+      </div>
+      <p class="status" id="notice" role="status"></p>
+    </section>
+    <section class="find" aria-labelledby="findTitle">
+      <div class="searchline"><h2 id="findTitle">Find a feature</h2><span id="total"></span></div>
+      <label class="sr" for="search">Name, tag or feature ID</label>
+      <input id="search" type="search" placeholder="Name, tag or feature ID" autocomplete="off">
+      <output id="count" for="search"></output>
+      <ul class="results" id="hits"></ul>
+      <section class="details" id="details" hidden aria-labelledby="place">
+        <h3 id="place"></h3>
+        <p id="identity"></p>
+        <dl id="tags"></dl>
+        <div id="anchor" class="inline">
+          <button id="from">Start here</button><button id="to">End here</button>
+        </div>
+      </section>
+      <section id="routeList" hidden aria-labelledby="roadHeading">
+        <h3 id="roadHeading">Road sections</h3>
+        <ol id="itinerary"></ol>
+      </section>
+    </section>
+  </aside>
+</main>
+<footer><span id="version"></span><span>Offline · Distances in metres</span></footer>
+<script id="districts" type="application/json">{{data}}</script>
+<script type="module">
+{{reader}}
+{{map}}
+mountDistrictMap(openDistrict, JSON.parse(document.getElementById('districts').textContent))
+</script>
+</body>
+</html>

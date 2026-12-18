@@ -16,9 +16,11 @@ const file=join(dist,'Elsewhere 3D.html')
 assert.equal(createHash('sha256').update(await readFile(file)).digest('hex'),manifest.sha256)
 const url=pathToFileURL(file).href+'?capture=off'
 const cycles=Number(process.argv[2]??50),warmup=Number(process.argv[3]??3)
+const emptyMenu=process.argv[4]==='--empty-menu'
+assert.ok(!process.argv[4]||emptyMenu,'Use --empty-menu to remove each synthetic save in this isolated context')
 assert.ok([cycles,warmup].every(n=>Number.isInteger(n)&&n>0&&n<=200),'Expected cycles and warm-up counts from 1 to 200')
 const out={
-  manifest,began:new Date().toISOString(),cycles,warmup,rows:[],errors:[],network:[],completed:false
+  manifest,began:new Date().toISOString(),cycles,warmup,emptyMenu,rows:[],errors:[],network:[],completed:false
 }
 await mkdir(report,{recursive:true})
 const flush=()=>writeFile(join(report,'lifetime.json'),JSON.stringify(out,null,2)+'\n')
@@ -96,6 +98,20 @@ async function round(n){
   const checkpointMs=Math.round(performance.now()-saving)
   await click('home')
   await menu()
+  if(emptyMenu){
+    // This context was created here without any user storage or profile.
+    // Exercise the actual deletion path, with one synthetic survivor only.
+    await click('saves')
+    await action('removeRun:0').waitFor()
+    const buttons=page.locator('[data-do^="removeRun:"]:visible')
+    assert.equal(await buttons.count(),1)
+    await click('removeRun:0')
+    await click('deleteRun')
+    await page.getByText('Deleted the selected survivor from this browser.',{exact:true}).waitFor()
+    assert.equal(await buttons.count(),0)
+    await click('close')
+    await menu()
+  }
   await page.waitForTimeout(1100)
   const home=await readUsage(page,cdp)
   out.rows.push({cycle:n,origin,destination,active,home,checkpointMs,elapsedMs:Math.round(performance.now()-start)})

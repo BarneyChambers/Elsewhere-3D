@@ -643,13 +643,27 @@
       "scope": "Feature identity and tags are available without a separate solid."
     },
     {
-      "mode": "unsupported",
-      "values": [
-        "bicycle=no",
-        "bicycle=yes"
+      "mode": "visual",
+      "keys": [
+        "kerb",
+        "segregated"
       ],
-      "source": "src/inspection.js",
-      "scope": "Bicycle-only rules remain atlas data. The player has no pedal-cycle routing mode."
+      "values": [
+        "barrier=kerb"
+      ],
+      "source": "src/active-street.js",
+      "scope": "Lowered kerbs have a tactile strip on the graded approach. Cycle signs can move within the verge or yield to a boarding pad or door. A shared cycle track has one surface for both modes."
+    },
+    {
+      "mode": "inspection",
+      "values": [
+        "bicycle=designated",
+        "bicycle=no",
+        "bicycle=yes",
+        "foot=designated"
+      ],
+      "source": "src/map.js",
+      "scope": "Walking, step-free and bicycle directions use the access rules from the atlas planner. They constrain the suggested route. Riders can still steer away from a signed path."
     },
     {
       "mode": "unsupported",

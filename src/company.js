@@ -1,8 +1,10 @@
 import {separation} from './reunion.js'
+import {missionRules,replies} from './mission-rules.js'
 import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit} from './geo.js'
 import {change,items,weight} from './items.js'
 
-const people={
+const task=missionRules.lostPack
+export const people={
   hiker:{trade:'Trail guide',names:['Rory','Pavel','Tom','Luis','Hugh','Robin'],supply:'book',line:'The paths are still clear past the last houses. I can take us out that way.'},
   fisherman:{trade:'Harbour hand',names:['Mika','Raul','Ben','Ivo','Vik','Cal'],supply:'fish',line:'I used to unload the night boats. I can keep us fed.'},
   'female-mechanic':{trade:'Mechanic',names:['Tess','Ari','Ada','Rae','Jo','Mara'],supply:'service',line:'I worked on the buses. Left my tools behind when the depot went dark.'}
@@ -35,7 +37,8 @@ function site(g,p,name){
   return {p,y:g.space.ground(p),name:g.space.road(p)?.name||name}
 }
 export function findCompany(g){
-  if(g.mode==='horde'||g.mode==='survival'&&g.mission?.phase!==4||g.partner)return
+  const after=task.unlock
+  if(!task.modes.includes(g.mode)||g.mode==='survival'&&g.mission?.phase!==missionRules[after.mission].stages[after.stage]||g.partner)return
   const a=g.space,list=posts(g)
   let post=list[0]
   // Exploration also works out of town. Give the hiker a rendezvous on
@@ -104,29 +107,29 @@ export function speak(g,option){
   const a=g.partner
   if(!a||!canTalk(g,a))return
   if(option==='join'&&!a.joined){
-    if(!g.bag.water){g.message('Bring a bottle of spring water');return}
-    g.give('water',-1)
+    if(!g.bag[replies.join.cost]){g.message('Bring a bottle of spring water');return}
+    g.give(replies.join.cost,-1)
     a.joined=a.follow=true;a.trail=[]
-    a.gesture={name:'Consume',length:1.53,item:'water',drink:true}
-    g.cache[a.id]={bandage:1,beans:1}
+    a.gesture={name:'Consume',length:1.53,item:replies.join.cost,drink:true}
+    g.cache[a.id]={...task.start}
     g.log(a.name+' joined you. Look for the lost pack at '+a.home.name+'.')
     g.sound('drink')
   }else if(!a.joined)return
   else if(option==='aid'){
-    if(!g.bag.bandage||a.health>=100)return
-    g.give('bandage',-1);a.health=clamp(a.health+48,0,100)
+    if(!g.bag[replies.aid.cost]||a.health>=100)return
+    g.give(replies.aid.cost,-1);a.health=clamp(a.health+48,0,100)
     a.shield=g.time+4;a.stagger=0;g.sound('take')
     g.gesture={name:'Interact',length:.82}
-    g.train('care',2)
+    g.train(replies.aid.training.skill,replies.aid.training.points)
   }else if(option==='packs'){
-    g.openLoot({id:a.id,name:a.name+'’s pack',storage:true,companion:true,capacity:12})
+    g.openLoot({id:a.id,name:a.name+'’s pack',storage:true,companion:true,capacity:task.capacity})
     return
   }else if(a.health<=0)return
   else if(option==='wait'||option==='follow'){
     a.follow=option==='follow';a.trail=[];a.stuck=0
     g.log(a.name+(a.follow?' is travelling with you.':' is staying here.'))
   }else if(option==='share'&&a.settled&&a.shared!==g.day){
-    if(weight(g.cache[a.id])+items[profile(a).supply].weight>12){
+    if(weight(g.cache[a.id])+items[profile(a).supply].weight>task.capacity){
       g.message('Make room in their pack first');return
     }
     a.shared=g.day
@@ -150,12 +153,12 @@ export function settle(g){
   if(g.space.cast(g.p,g.y+1,a.home.p,a.home.y+1,.05)<.99||g.space.cast(a.p,a.y+1,g.p,g.y+1,.05)<.99)return
   a.settled=true
   const pack=g.cache[a.id],spill={}
-  for(const [key,n] of Object.entries({kit:1,water:2,serum:1,cloth:3})){
-    if(weight(pack)+items[key].weight*n<=12)change(pack,key,n)
+  for(const [key,n] of Object.entries(task.reward)){
+    if(weight(pack)+items[key].weight*n<=task.capacity)change(pack,key,n)
     else spill[key]=n
   }
   if(Object.keys(spill).length)g.addDrop(a.home.p,'cache',null,spill)
-  g.train('forage',4);g.sound('radio')
+  g.train(task.training.skill,task.training.points);g.sound('radio')
   g.mood=100
   g.message('Pack recovered  ·  Talk to '+a.name,6)
   g.log('Recovered '+a.name+'’s pack at '+a.home.name+'. Ask for supplies once a day.')

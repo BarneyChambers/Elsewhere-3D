@@ -1,8 +1,8 @@
 {
-  "generator": "cbfa5c483a8b8062f13ecf9480e48863dab8b8d1663511e8dc402c9bedf99d05",
+  "generator": "ed3c02df1dbc60c1f97835d9c67726d89bfc81354e95efbafea60da83cdfad7a",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Local stops, through stations, termini and interchanges fit their boarding faces to the passenger services that call there. Station approaches and signs can move. Save fields are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Street exports preserve the incoming road for turn restrictions. The map plans bicycle and step-free trips. New crossings, connected pavements and graded entrances can move street furniture and thresholds. Save fields are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }

@@ -127,7 +127,7 @@ export class Relief extends BuiltGround{
         }
       }
     }
-    const roadway=cutRoadbeds(this,p,heights,fs,plans,tile)
+    const {roadway,pavement}=cutRoadbeds(this,p,heights,fs,plans,tile)
     // The valley survey already includes the reservoir, the stilling
     // basin and the switchback. Apply it after ordinary road grading.
     if(damsIn(this.w,centerBox(p,HALF)).length){
@@ -195,7 +195,10 @@ export class Relief extends BuiltGround{
           if(ds>margin**2)continue
           distance=Math.sqrt(ds)
         }
-        if(distance<=influence){
+        // A 2 m triangle can reach a public pavement from the skirt of
+        // this foundation. Keep the floor and its entrance sill fixed
+        // while letting the pavement retain its own continuous grade.
+        if(distance<=influence&&(distance<=.62||!(pavement?.[key]>.86))){
           const padHeight=floor-(distance===0?undercroft(f,q,foundation):0)
           heights[key]=fixed[key]===2?Math.min(padHeight,heights[key]):padHeight
           fixed[key]=2

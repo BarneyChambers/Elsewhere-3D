@@ -1,4 +1,4 @@
-import {add,at,blocksBoarding,centerBox,dist2,hits,inShape,normal,segments,segDist2,street,width} from './geo.js'
+import {add,at,blocksWalk,centerBox,dist2,hits,inShape,normal,segments,segDist2,street,width} from './geo.js'
 import {approaches,lights} from '../Elsewhere/src/traffic-rules.js'
 import {T} from './mesh.js'
 import {planJunctions,touchesJunction} from './junctions.js'
@@ -12,15 +12,15 @@ export function signalPlan(node,fs,junctions){
   for(const f of fs){
     if(!hits(f.box,box)||f.tags.tunnel)continue
     const t=f.tags
-    if(f.kind==='line'&&(f.roadAnchor||f.boarding))walks.push(f)
+    if(f.kind==='line'&&(f.roadAnchor||f.boarding||f.pavement))walks.push(f)
     if(f.kind==='area'&&(t.building||t.natural==='water'||t.waterway))areas.push(f)
-    if(f.kind==='point'&&(t.entrance||t.natural==='tree'||t.amenity||t.highway==='street_lamp'||t.highway==='bus_stop'||t.highway==='crossing'))keepOut.push(f.p[0])
+    if(f.kind==='point'&&(f.cycleSign||t.entrance||t.natural==='tree'||t.amenity||t.highway==='street_lamp'||t.highway==='bus_stop'||t.highway==='crossing'))keepOut.push(f.p[0])
     if(f.kind!=='line'||!street(t)&&!t.railway&&t.highway!=='track'&&!t.waterway)continue
     const w=width(t)*.5
     segments(f,box,(a,b)=>roads.push({a,b,w}))
     if(t.highway)ways.push(f)
   }
-  const posts=[]
+  const posts=[],margins=walks.some(f=>f.pavement)?[.74,1.14,1.56,2.35]:[.74,1.14,1.56]
   for(const {origin,u,w,span,group,timing} of approaches(node,ways)){
     const axis=normal(u)
     // Walk back from the junction on the kerb of the inbound lane. Test
@@ -29,10 +29,10 @@ export function signalPlan(node,fs,junctions){
     for(const side of [-1,1]){
       for(let s=3.7;s<=Math.min(16,span-.6)&&!found;s+=.4){
         const line=add(origin,u,s)
-        for(const margin of [.74,1.14,1.56]){
+        for(const margin of margins){
           const p=add(line,axis,side*(w+margin))
           if(roads.some(r=>segDist2(p,r.a,r.b)<(r.w+.56)**2))continue
-          if(walks.some(f=>blocksBoarding(f,p,.56)))continue
+          if(walks.some(f=>blocksWalk(f,p,.56,.24)))continue
           if(touchesJunction(junctions,p,.56))continue
           if(keepOut.some(a=>dist2(a,p)<1.28**2)||posts.some(a=>dist2(a.p,p)<1.55**2))continue
           if(areas.some(f=>inShape(p,f)||f.p.some((a,i)=>segDist2(p,a,f.p[(i+1)%f.p.length])<.55**2)))continue

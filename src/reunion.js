@@ -92,7 +92,7 @@ export function pinMeeting(g){
   if(!plan)return false
   g.marker=plan.p.slice()
   g.route=plan.points.length>1?plan.points.map(p=>p.slice()):null
-  g.directions=null
+  g.directions=g.routePlan=null
   return true
 }
 

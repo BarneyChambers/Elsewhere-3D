@@ -1,4 +1,5 @@
 export const glyphs={
+  lure:'M8 7h8l3 5v5l-3 4H8l-3-4v-5zM9 7V4h6v3m0-3h3l3 7M6 13h12m-6-5v12',
   trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   crew:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-2a7 5 0 0 1 14 0v2m-1-17a4 4 0 0 1 0 8m2 2c3 .6 5 2 5 5v2',
   copy:'M8 8h12v13H8Zm-4 8H3V3h12v2',

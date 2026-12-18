@@ -3,6 +3,7 @@ import {bindings} from './key-bindings.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
+import {isPedal} from './cycles/catalogue.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {movedPlanes} from './aircraft.js'
@@ -122,9 +123,13 @@ export class Atlas{
     this.frame=null;$('atlas').hidden=true
   }
 }
+const fieldModes={walk:'Walk',wheelchair:'Step-free',cycle:'Cycle'}
 export class FieldMap{
   constructor(app){
     this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
+    const {driving,vehicles,routePlan,route}=this.g
+    this.mode=driving?(isPedal(vehicles?.[driving])?'cycle':'drive'):
+      route&&routePlan?.p===route&&fieldModes[routePlan.mode]?routePlan.mode:'walk'
     if(!this.source&&this.g.space?.sectors){
       // The walking-scale view can hide the opposite bank completely.
       for(const d of this.g.space.sectors.values())if(d.features?.some(f=>f.waterscape)){
@@ -139,15 +144,45 @@ export class FieldMap{
     this.controls=new MapControls(this)
     this.routeTicket=0
   }
+  routeControl(){
+    if(this.g.pilot)return button('close','Resume flight','plane','primary')
+    if(this.g.driving)return this.mode==='cycle'?button('navigate','Cycle route','bicycle','primary'):
+      button('navigate','Drive route','car','primary')
+    const choices=Object.entries(fieldModes).map(([value,name])=>
+      '<option value="'+value+'"'+(this.mode===value?' selected':'')+'>'+name+'</option>').join('')
+    return '<select id="fieldmode" aria-label="Route mode">'+choices+'</select>'+button('navigate','Route','arrow','primary')
+  }
+  setRoute(plan){
+    this.g.directions=null
+    this.g.route=plan?.p||null
+    this.g.routePlan=plan?{...plan,mode:this.mode}:null
+  }
+  routeStatus(){
+    const g=this.g,plan=g.routePlan
+    if(!g.route)return g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town)
+    if(plan?.p!==g.route)return 'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):'')
+    const remaining=g.navigator?.path===g.route&&g.directions?g.directions.remaining:plan.metres
+    const minutes=Math.max(1,Math.round(plan.seconds/60*remaining/(plan.metres||1)))
+    return [fieldModes[plan.mode]||'Drive',readableDistance(remaining),'~'+minutes+' min'].join('  ·  ')
+  }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
     return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       ${mapControls()}
-      <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
+      <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
+    const choice=$('fieldmode')
+    if(choice)choice.onchange=()=>{
+      if(!Object.hasOwn(fieldModes,choice.value))return
+      this.mode=choice.value
+      this.routeTicket++
+      this.routeMessage=''
+      this.setRoute(null)
+      this.draw()
+    }
     let drag
     // Commit every input immediately, but draw one map for each display frame.
     const schedule=()=>{
@@ -189,6 +224,8 @@ export class FieldMap{
     if(this.app.map===this){
       this.app.map=null
       const el=$('fieldmap')
+      const choice=$('fieldmode')
+      if(choice)choice.onchange=null
       if(el)el.onkeydown=el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
     }
     this.frame=this.g=this.source=this.extent=this.sheet=this.path=null
@@ -196,13 +233,13 @@ export class FieldMap{
   pin(point,name){
     this.clearAddress()
     const g=this.g
-    g.marker=point.slice();g.route=g.directions=null
+    g.marker=point.slice();this.setRoute(null)
     this.pinName=name;this.draw()
     this.controls.announce('Waypoint set. '+this.status())
   }
   clearPin(){
     this.clearAddress()
-    this.g.marker=this.g.route=this.g.directions=null
+    this.g.marker=null;this.setRoute(null)
     this.draw()
     this.controls.announce('Waypoint cleared. '+this.controls.position())
   }
@@ -221,7 +258,9 @@ export class FieldMap{
   status(){
     const g=this.g,parts=[]
     if(this.routeMessage)parts.push(this.routeMessage)
-    if(g.route?.length){
+    if(g.route?.length&&g.route===g.routePlan?.p&&Number.isFinite(g.routePlan.seconds)&&Number.isFinite(g.routePlan.metres)){
+      parts.push(this.routeStatus())
+    }else if(g.route?.length){
       if(this.path!==g.route){
         this.path=g.route
         this.metres=g.route.reduce((sum,p,i)=>i?sum+dist(g.route[i-1],p):0,0)
@@ -249,14 +288,13 @@ export class FieldMap{
       if(!goal){this.routeFeedback('Select a place or pin the centre first.');return}
       this.pin(goal)
     }
-    const destination=g.marker,ticket=++this.routeTicket
-    const current=()=>this===app.map&&app.world===world&&app.game===g&&ticket===this.routeTicket&&destination===g.marker
+    const destination=g.marker,ticket=++this.routeTicket,mode=this.mode
+    const current=()=>this===app.map&&app.world===world&&app.game===g&&ticket===this.routeTicket&&destination===g.marker&&mode===this.mode
     this.routeFeedback('Calculating route…')
     try{
-      const route=await world.ask('route',{a:g.p,b:destination,mode:g.driving?'drive':'walk'})
+      const route=await world.ask('route',{a:g.p,b:destination,mode})
       if(!current())return
-      g.route=route?.p?.length>1?route.p:null
-      g.directions=null
+      this.setRoute(route?.p?.length>1?route:null)
       this.routeMessage=g.route?'':'No route. Waypoint kept. Try another place.'
       if($('routestatus')){
         this.draw()

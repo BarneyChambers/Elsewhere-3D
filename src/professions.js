@@ -112,6 +112,7 @@ const regional={
 }
 const travelling=['TRN','PST','GAR','UTL','CIV']
 const related={AIR:'PST',BLD:'GAR',MFG:'GAR',HTL:'STG',REC:'RNG',CIV:'MED'}
+export {catalogue as occupationRoster,business,regional,travelling,related}
 function localGroup(d,id,p,site){
   const address=site||(id.endsWith('/front')?id.slice(0,-6):id.endsWith('/resident')?id.slice(0,-9):null)
   let group=d.addresses.get(address)

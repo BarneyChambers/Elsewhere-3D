@@ -27,6 +27,8 @@ const caches={
   vaultRescue:['Expedition chest',0x863f37]
 }
 
+export {pressure,supplies,open,caches}
+
 function luggage(tile,slot,stock='metro'){
   const {id,p,y,kind}=slot
   const [pool,place,name,colour]=supplies[kind]??supplies.hall

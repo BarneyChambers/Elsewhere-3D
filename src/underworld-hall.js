@@ -4,12 +4,12 @@ import {T} from './mesh.js'
 import {poster} from './frontage.js'
 
 const slate=0x1c323b,ivory=0xeee7cf,ochre=0xf4ba4d,green=0x5c7358
-const roomNames={
+export const roomNames={
   shelter:'NIGHT SHELTER',clinic:'FIRST AID',staff:'STAFF ONLY',checkpoint:'CONTROL',
   storage:'STORES',workshop:'ENGINEERING',retail:'PROVISIONS',cafe:'COFFEE',archive:'OLD BOOKING OFFICE'
 }
 const clinic=0x357366
-const storySigns={
+export const storySigns={
   shelter:'SHELTER   →',evacuation:'LAST TRAIN CANCELLED',checkpoint:'IDENTIFICATION',
   clinic:'TRIAGE   →',overrun:'KEEP OUT',camp:'COTS   →',barricade:'TURN BACK',
   disused:'STATION CLOSED',fire:'SMOKE BELOW',flood:'RISING WATER',

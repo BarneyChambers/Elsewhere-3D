@@ -40,4 +40,5 @@ export function placeKind(room){
 
 const stories=['meal','traveller','letters','garden','radio','medic','birdwatch','sewingRoom',
   'clocks','cards','lateShow','bottling','pieDay','departure','painter','seedlings']
+export {placeTypes,stories}
 export const homeStory=room=>stories[hash(room.id+'/home',room.salt||0)%stories.length]

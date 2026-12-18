@@ -4,6 +4,30 @@ import {Atlas,FieldMap} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
+test('pedal bikes use the cycle graph while the walking planner offers accessible routes',()=>{
+  const v={id:'bike/road~EB1-citybike-0183cdcb6e606f11-38',model:9}
+  const game={p:[0,0],vehicles:{pedal:v,car:{id:'taxi',model:2}}}
+  const map=new FieldMap({game})
+  assert.equal(map.mode,'walk')
+  assert.match(map.html(),/value="wheelchair".*Step-free/)
+  assert.match(map.html(),/value="cycle".*Cycle/)
+  map.mode='wheelchair'
+  map.setRoute({p:[[0,0],[150,0]],metres:150,seconds:150})
+  assert.match(map.routeStatus(),/Step-free.*150 m.*3 min/)
+  assert.equal(new FieldMap({game}).mode,'wheelchair')
+  game.driving='pedal'
+  const bike=new FieldMap({game})
+  assert.equal(bike.mode,'cycle')
+  assert.match(bike.html(),/Cycle route/)
+  assert.doesNotMatch(bike.html(),/Drive route/)
+  bike.setRoute(null)
+  assert.equal(game.route,null)
+  game.driving='car'
+  const car=new FieldMap({game})
+  assert.equal(car.mode,'drive')
+  assert.match(car.html(),/Drive route/)
+})
+
 test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
   const nodes={where3d:{},atlasActions:{}},sent=[]
   let receive
@@ -51,7 +75,7 @@ function field(t,controls=false){
     if(key==='width'||key==='height')changes.push([key,v])
     o[key]=v;return true
   }})
-  const nodes={fieldmap:canvas,mapNote:{},routestatus:{}}
+  const nodes={fieldmap:canvas,mapNote:{},routestatus:{},fieldmode:{}}
   if(controls)Object.assign(nodes,{mapStep:{value:'25'},mapControls:{},mapPosition:{},mapPlace:{},mapUpdates:{}})
   const globals={
     document:{getElementById:id=>nodes[id]},
@@ -192,6 +216,43 @@ test('retained route errors explain how to retry, and a later pin wins over pend
   assert.match(nodes.routestatus.innerHTML,/Following route · 10 m.*10 m south/)
   assert.doesNotMatch(nodes.routestatus.innerHTML,/Stale/)
   assert.equal(game.route.length,3)
+})
+
+test('changing mode rejects outdated directions and announces the current route',async t=>{
+  const {map,game,app,nodes}=field(t,true),answers=[]
+  app.world={ask:(op,args)=>new Promise(resolve=>answers.push({args,resolve}))}
+  map.pin([0,10])
+  const first=map.navigate()
+  nodes.fieldmode.value='wheelchair'
+  nodes.fieldmode.onchange()
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/Calculating/)
+  const second=map.navigate()
+  assert.deepEqual(answers.map(a=>a.args.mode),['walk','wheelchair'])
+  answers[1].resolve({p:[[0,0],[0,10]],metres:10,seconds:30})
+  await second
+  answers[0].resolve({p:[[0,0],[0,100]],metres:100,seconds:70})
+  await first
+  assert.equal(game.routePlan.mode,'wheelchair')
+  assert.equal(game.routePlan.p,game.route)
+  assert.match(nodes.routestatus.innerHTML,/Step-free.*10 m.*1 min.*10 m south/)
+  assert.match(nodes.mapUpdates.textContent,/Step-free.*10 m.*1 min/)
+  map.clearPin()
+  assert.equal(game.routePlan,null)
+})
+
+test('changing mode clears the previous route while preserving the destination',t=>{
+  const {map,game}=field(t)
+  const choice=document.getElementById('fieldmode')
+  game.marker=[150,80]
+  map.routeTicket=3
+  map.setRoute({p:[[0,0],game.marker],metres:170,seconds:90})
+  choice.value='cycle'
+  choice.onchange()
+  assert.equal(map.mode,'cycle')
+  assert.equal(map.routeTicket,4)
+  assert.equal(game.route,null)
+  assert.equal(game.routePlan,null)
+  assert.deepEqual(game.marker,[150,80])
 })
 
 test('local map pans and zooms once per frame and pins the latest view before repaint',t=>{

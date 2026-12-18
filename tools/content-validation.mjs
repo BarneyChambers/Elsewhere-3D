@@ -1,0 +1,338 @@
+import {compatible} from '../src/message-format.js'
+import {glyphs} from '../src/icons.js'
+import {validRules} from '../src/world-rules.js'
+import {modes} from '../src/play-glossary.js'
+import {outfits} from '../src/survivor.js'
+import {works} from '../src/underworld-branch.js'
+import {storySigns,roomNames} from '../src/underworld-hall.js'
+
+export const contentFormat='elsewhere3d.content/1'
+
+// Fail at the offending field, with the full path in both build and draft checks.
+// A property inherited from Object.prototype can never be a registered ID.
+function need(ok,path,reason){
+  if(!ok)throw Error('Content at '+path+' — '+reason)
+}
+const own=Object.hasOwn
+function record(v,path){
+  need(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length,path,'expected a nonempty object')
+  return Object.entries(v)
+}
+function fields(v,path,required,optional=[]){
+  const entries=record(v,path)
+  for(const id of required)need(own(v,id),path+'.'+id,'missing field')
+  for(const [id] of entries)need(required.includes(id)||optional.includes(id),path+'.'+id,'unknown field')
+}
+function list(v,path,n){
+  need(Array.isArray(v)&&v.length&&(n===undefined||v.length===n),path,n?'expected '+n+' entries':'expected a nonempty list')
+  return v
+}
+function text(v,path){
+  need(typeof v==='string'&&v.trim(),path,'expected text')
+}
+function number(v,path){
+  need(Number.isFinite(v)&&v>0,path,'expected a positive number')
+}
+function units(v,path){
+  need(Number.isSafeInteger(v)&&v>0,path,'expected positive whole units')
+}
+function ref(table,id,path){
+  need(typeof id==='string'&&own(table,id),path,'unknown reference '+String(id))
+}
+function unique(set,id,path){
+  text(id,path)
+  need(!set.has(id),path,'duplicate '+id)
+  set.add(id)
+}
+function refs(table,keys,path,n){
+  for(const [i,id] of list(keys,path,n).entries())ref(table,id,path+'['+i+']')
+}
+function bag(items,stock,path){
+  for(const [id,n] of record(stock,path)){
+    ref(items,id,path)
+    units(n,path+'.'+id)
+  }
+}
+
+function checkRecipes({items,skills,trades,recipes}){
+  for(const [id,label] of record(skills,'skills'))text(label,'skills.'+id)
+  for(const [id,terms] of record(trades,'trades')){
+    const path='trades.'+id
+    for(const term of list(terms,path,3))text(term,path)
+  }
+  const commands=new Set(),bases=new Map()
+  for(const [i,r] of list(recipes,'recipes').entries()){
+    const path='recipes['+i+']'
+    fields(r,path,['id','cost','n','skill','fire','bench'],['trade','lesson','key','variant','edition'])
+    const key=r.key??r.id
+    unique(commands,key,path+'.key')
+    ref(items,r.id,path+'.id')
+    ref(skills,r.skill,path+'.skill')
+    units(r.n,path+'.n')
+    bag(items,r.cost,path+'.cost')
+    need(!own(r.cost,r.id),path+'.cost','recipe consumes its output')
+    need(typeof r.fire==='boolean'&&typeof r.bench==='boolean'&&!(r.fire&&r.bench),path,'choose hand, heat or bench')
+    if(own(r,'trade'))ref(trades,r.trade,path+'.trade')
+    if(own(r,'lesson'))need(own(r,'trade')&&r.lesson===r.trade,path+'.lesson','requires the matching trade')
+    if(own(r,'edition')){
+      text(r.edition,path+'.edition')
+      need(own(r,'trade')&&!own(r,'variant')&&key===r.id+'-'+r.trade,path+'.key','expected a trade edition')
+    }else if(!own(r,'variant')){
+      need(!own(r,'key'),path+'.key','the base uses its item ID')
+      bases.set(r.id,r)
+    }
+  }
+  for(const r of recipes)if(own(r,'variant')){
+    const path='recipes.'+r.key,base=bases.get(r.id)
+    need(base&&r.key?.startsWith(r.id+'-'),path,'missing base recipe or variant key')
+    const substitute=r.key.slice(r.id.length+1)
+    ref(r.cost,substitute,path+'.cost')
+    need(r.variant===items[substitute].name,path+'.variant','use the substitute name')
+    for(const key of ['skill','fire','bench','n','trade','lesson'])
+      need(r[key]===base[key],path+'.'+key,'must match the base recipe')
+  }
+}
+
+function checkSupply({items,supply:s}){
+  fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','food','chances',
+    'companies','stalls','stationIssue','serviceKits','relief'])
+  fields(s.draws,'supply.draws',['storageDraw','collection','handTools','throwables','starterIds','deposits',
+    'cold','wardrobe','paper','pantry','till','responseGear'])
+  for(const table of ['pools','draws','shops','homes','wild','relief']){
+    const path='supply.'+table
+    for(const [id,pool] of record(s[table],path)){
+      if(table==='relief'||table==='wild')ref(s.pools,id,path)
+      refs(items,pool,path+'.'+id)
+    }
+  }
+  ref(s.pools,'home','supply.pools')
+  const tags=new Set()
+  for(const [id,words] of record(s.placeTypes,'supply.placeTypes')){
+    const path='supply.placeTypes.'+id
+    text(words,path)
+    for(const tag of words.split(' '))unique(tags,tag,path)
+  }
+  fields(s.shops,'supply.shops',Object.keys(s.placeTypes))
+  refs(s.shops,s.food,'supply.food')
+  list(s.stories,'supply.stories')
+  need(new Set(s.stories).size===s.stories.length,'supply.stories','duplicate story')
+  fields(s.homes,'supply.homes',s.stories)
+  for(const [id,n] of record(s.chances,'supply.chances'))
+    need(Number.isFinite(n)&&n>=0&&n<=1,'supply.chances.'+id,'use a probability from 0 to 1')
+  for(const [i,c] of list(s.companies,'supply.companies').entries()){
+    const path='supply.companies['+i+']'
+    record(c,path)
+    text(c.name,path+'.name')
+    need(c.index===i,path+'.index','company number must match its position')
+    ref(s.pools,c.type,path+'.type')
+    refs(items,c.stock,path+'.stock')
+    refs(items,c.products,path+'.products',2)
+  }
+  const assigned=new Set()
+  for(const [id,stall] of record(s.stalls,'supply.stalls')){
+    const path='supply.stalls.'+id
+    record(stall,path)
+    text(stall.name,path+'.name')
+    number(stall.capacity,path+'.capacity')
+    refs(s.homes,stall.stories,path+'.stories')
+    for(const story of stall.stories)unique(assigned,story,path+'.stories')
+    for(const words of list(stall.stock,path+'.stock')){
+      text(words,path+'.stock')
+      refs(items,words.split(' '),path+'.stock')
+    }
+  }
+  need(assigned.size===s.stories.length,'supply.stalls','missing household story')
+  for(const [id,replacement] of record(s.stationIssue,'supply.stationIssue')){
+    ref(items,id,'supply.stationIssue')
+    ref(items,replacement,'supply.stationIssue.'+id)
+    need(!own(s.stationIssue,replacement),'supply.stationIssue.'+id,'replacement must be available')
+  }
+  fields(s.serviceKits,'supply.serviceKits',Object.keys(works))
+  for(const [id,stock] of Object.entries(s.serviceKits))bag(items,stock,'supply.serviceKits.'+id)
+}
+
+function checkOccupations({items,occupations:o}){
+  fields(o,'occupations',['revision','track','rareEvery','weights','groups','rewards','business','regional','travelling','related'])
+  units(o.rareEvery,'occupations.rareEvery')
+  for(const n of list(o.weights,'occupations.weights',3))units(n,'occupations.weights')
+  need(o.weights.reduce((a,b)=>a+b,0)===100,'occupations.weights','weights must add up to 100')
+  const groups=new Set(),workers=new Set(),specialists=new Set(),rare=new Set(),drops=new Set()
+  for(const [i,g] of list(o.groups,'occupations.groups').entries()){
+    const path='occupations.groups['+i+']'
+    fields(g,path,['name','near','outfits'])
+    text(g.name,path+'.name')
+    text(g.near,path+'.near')
+    const rows=list(g.outfits,path+'.outfits'),group=rows[0]?.id?.slice?.(0,3)
+    unique(groups,group,path)
+    for(const [j,row] of rows.entries()){
+      const where=path+'.outfits['+j+']'
+      fields(row,where,['id','role','clothing','loot'],['rare'])
+      unique(workers,row.id,where+'.id')
+      need(/^[A-Z]{3}-[0-9]{2}$/.test(row.id)&&row.id.startsWith(group),where+'.id','expected the same three-letter group')
+      text(row.role,where+'.role')
+      text(row.clothing,where+'.clothing')
+      refs(items,row.loot,where+'.loot',o.weights.length)
+      if(own(row,'rare')){
+        unique(specialists,group,where+'.rare')
+        fields(row.rare,where+'.rare',['name'])
+        text(row.rare.name,where+'.rare.name')
+        rare.add(row.id)
+      }
+    }
+    need(rows.some(row=>!row.rare),path,'a group needs ordinary workers')
+  }
+  fields(o.rewards,'occupations.rewards',[...rare])
+  for(const [id,reward] of Object.entries(o.rewards)){
+    const path='occupations.rewards.'+id
+    record(reward,path)
+    ref(items,reward.id,path+'.id')
+    unique(drops,reward.id,path+'.id')
+    need(items[reward.id].exclusive===id,path,'exclusive reward belongs to another occupation')
+    need(own(items,reward.art)||own(glyphs,reward.art),path+'.art','unknown illustration')
+  }
+  const reserves={vaultRation:'reserve32',vaultSerum:'reserve40'}
+  for(const item of Object.values(items))if(own(item,'exclusive'))
+    need(drops.has(item.id)||own(reserves,item.id)&&reserves[item.id]===item.exclusive,
+      'items.'+item.id+'.exclusive','missing occupation or reserve reward')
+  for(const [tag,id] of record(o.business,'occupations.business'))
+    need(groups.has(id)||workers.has(id)&&!rare.has(id),'occupations.business.'+tag,'unknown sector or ordinary occupation '+id)
+  for(const [region,ids] of [...record(o.regional,'occupations.regional'),['travelling',o.travelling]])
+    for(const id of list(ids,'occupations.'+region))need(groups.has(id),'occupations.'+region,'unknown sector '+id)
+  for(const [group,id] of record(o.related,'occupations.related'))
+    need(groups.has(group)&&specialists.has(id),'occupations.related.'+group,'unknown sector or specialist '+id)
+}
+
+function training(skills,row,path){
+  fields(row,path,['skill','points'])
+  ref(skills,row.skill,path+'.skill')
+  units(row.points,path+'.points')
+}
+function checkDialogue({items,skills,dialogue}){
+  fields(dialogue,'dialogue',['profiles','lines','replies'])
+  const slots={meet:'{home}',down:'',guiding:'{home}',waiting:'{home}',hurt:''}
+  fields(dialogue.lines,'dialogue.lines',Object.keys(slots))
+  for(const [id,line] of Object.entries(dialogue.lines))
+    need(compatible(slots[id],line),'dialogue.lines.'+id,'check plain text and named fields')
+  fields(dialogue.profiles,'dialogue.profiles',Object.keys(outfits))
+  for(const [id,p] of Object.entries(dialogue.profiles)){
+    const path='dialogue.profiles.'+id,names=new Set()
+    fields(p,path,['trade','names','supply','line'])
+    text(p.trade,path+'.trade')
+    need(compatible('',p.line),path+'.line','expected plain speech')
+    ref(items,p.supply,path+'.supply')
+    for(const name of list(p.names,path+'.names'))unique(names,name,path+'.names')
+  }
+  // The six commands are part of the local and network action protocol.
+  fields(dialogue.replies,'dialogue.replies',['join','aid','wait','follow','packs','share'])
+  for(const [id,r] of Object.entries(dialogue.replies)){
+    const path='dialogue.replies.'+id,expected=['label','icon']
+    if(['join','aid','share'].includes(id))expected.push('blocked')
+    if(id==='join'||id==='aid')expected.push('cost')
+    if(id==='aid')expected.push('training')
+    fields(r,path,expected)
+    const pattern=id==='packs'?'{weight} {capacity}':id==='share'?'{item}':''
+    need(compatible(pattern,r.label),path+'.label','check plain text and named fields')
+    ref(glyphs,r.icon,path+'.icon')
+    if(own(r,'blocked'))text(r.blocked,path+'.blocked')
+    if(own(r,'cost'))ref(items,r.cost,path+'.cost')
+    if(own(r,'training'))training(skills,r.training,path+'.training')
+  }
+}
+
+function checkMissions({items,skills,missions,encounters,supply}){
+  fields(missions,'missions',['relay','lostPack'])
+  const {relay:r,lostPack:t}=missions
+  fields(r,'missions.relay',['stages','parts','radioRange','fallback','weapon','ammunition','rounds','encounter','reward'])
+  // These numbers are persisted in surviving characters and old replays.
+  const order=['collect','ready','defend','answer','complete']
+  fields(r.stages,'missions.relay.stages',order)
+  for(const [i,id] of order.entries())
+    need(r.stages[id]===i,'missions.relay.stages.'+id,'save phase must be '+i)
+  fields(r.parts,'missions.relay.parts',['fuse','cell'])
+  for(const [id,part] of Object.entries(r.parts)){
+    const path='missions.relay.parts.'+id
+    ref(items,id,path)
+    fields(part,path,['name','request'])
+    text(part.name,path+'.name')
+    text(part.request,path+'.request')
+  }
+  number(r.radioRange,'missions.relay.radioRange')
+  ref(supply.pools,r.fallback,'missions.relay.fallback')
+  ref(items,r.weapon,'missions.relay.weapon')
+  need(items[r.weapon].slot==='gun','missions.relay.weapon','expected a ranged weapon')
+  ref(items,r.ammunition,'missions.relay.ammunition')
+  units(r.rounds,'missions.relay.rounds')
+  ref(encounters.waves,r.encounter,'missions.relay.encounter')
+  bag(items,r.reward,'missions.relay.reward')
+  fields(t,'missions.lostPack',['modes','unlock','start','reward','capacity','training'])
+  refs(modes,t.modes,'missions.lostPack.modes')
+  need(!t.modes.includes('horde'),'missions.lostPack.modes','horde has no companions')
+  fields(t.unlock,'missions.lostPack.unlock',['mission','stage'])
+  need(t.unlock.mission==='relay','missions.lostPack.unlock.mission','must follow the relay')
+  ref(r.stages,t.unlock.stage,'missions.lostPack.unlock.stage')
+  need(t.unlock.stage==='complete','missions.lostPack.unlock.stage','escort begins when the relay answers')
+  bag(items,t.start,'missions.lostPack.start')
+  bag(items,t.reward,'missions.lostPack.reward')
+  number(t.capacity,'missions.lostPack.capacity')
+  const weight=Object.entries(t.start).reduce((sum,[id,n])=>sum+items[id].weight*n,0)
+  need(weight<=t.capacity,'missions.lostPack.capacity','starting bag is too heavy')
+  training(skills,t.training,'missions.lostPack.training')
+}
+
+function caseLabel(pair,path){
+  const [name,colour]=list(pair,path,2)
+  text(name,path+'.label')
+  need(Number.isInteger(colour)&&colour>=0&&colour<=0xffffff,path+'.colour','expected an RGB integer')
+}
+function checkEncounters({encounters:e,supply:s}){
+  fields(e,'encounters',['journeys','waves','underground'])
+  for(const [id,rules] of record(e.journeys,'encounters.journeys'))
+    need(validRules(rules),'encounters.journeys.'+id,'unsupported journey settings')
+  for(const [id,w] of record(e.waves,'encounters.waves')){
+    const path='encounters.waves.'+id
+    fields(w,path,['seconds','secondWaveAt','radius','count','population'])
+    for(const key of ['seconds','secondWaveAt','radius','count'])units(w[key],path+'.'+key)
+    need(w.secondWaveAt<w.seconds,path+'.secondWaveAt','must fall within the defence')
+    need(w.radius>1,path+'.radius','no room for the player')
+    need(w.population==='population',path+'.population','expected the infected presence rule')
+  }
+  const u=e.underground,path='encounters.underground'
+  fields(u,path,['pressure','supplies','open','caches'])
+  fields(u.pressure,path+'.pressure',Object.keys(storySigns))
+  for(const [id,n] of Object.entries(u.pressure))number(n,path+'.pressure.'+id)
+  const slots={...roomNames,train:1,hall:1,tunnel:1,transfer:1,throat:1,platform:1}
+  refs(slots,u.open,path+'.open')
+  record(u.supplies,path+'.supplies')
+  ref(u.supplies,'hall',path+'.supplies')
+  for(const [slot,data] of Object.entries(u.supplies)){
+    const where=path+'.supplies.'+slot
+    ref(slots,slot,where)
+    const [pool,place,...label]=list(data,where,4)
+    ref(s.pools,pool,where+'.pool')
+    ref({...s.shops,...s.homes},place,where+'.place')
+    caseLabel(label,where)
+  }
+  fields(u.caches,path+'.caches',['civilDefence','response','vaultArms','vaultRescue'])
+  for(const [id,pair] of Object.entries(u.caches))caseLabel(pair,path+'.caches.'+id)
+}
+
+export function validateContent(data){
+  fields(data,'catalogue',['format','items','skills','trades','recipes','supply','occupations','dialogue','missions','encounters'])
+  need(data.format===contentFormat,'format','expected '+contentFormat)
+  for(const [id,it] of record(data.items,'items')){
+    const path='items.'+id
+    record(it,path)
+    need(it.id===id&&/^[a-z][A-Za-z0-9_-]*$/.test(id),path+'.id','invalid or mismatched item ID')
+    text(it.name,path+'.name')
+    text(it.group,path+'.group')
+    number(it.weight,path+'.weight')
+    ref(glyphs,it.icon,path+'.icon')
+    if(own(it,'returns'))ref(data.items,it.returns,path+'.returns')
+  }
+  checkRecipes(data)
+  checkSupply(data)
+  checkOccupations(data)
+  checkDialogue(data)
+  checkEncounters(data)
+  checkMissions(data)
+}

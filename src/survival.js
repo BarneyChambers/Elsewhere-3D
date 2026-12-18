@@ -1,3 +1,4 @@
+import {missionRules,relayParts} from './mission-rules.js'
 import {campIntegrity,healing} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
@@ -331,9 +332,12 @@ export class Survival {
     const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
     if(f.id===this.mission?.cache){
-      change(bag,'fuse',1);change(bag,'cell',1);bag.warden=1;change(bag,'ammo',28)
       // Collect both essentials first, even with only a couple of slots left.
-      return {fuse:bag.fuse,cell:bag.cell,...bag}
+      const relay=missionRules.relay,first={}
+      for(const id of relayParts){change(bag,id,1);first[id]=bag[id]}
+      bag[relay.weapon]=1
+      change(bag,relay.ammunition,relay.rounds)
+      return {...first,...bag}
     }
     return bag
   }

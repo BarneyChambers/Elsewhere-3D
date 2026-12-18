@@ -1,7 +1,7 @@
 import {StreetNetwork} from '../Elsewhere/src/traffic-network.js'
 import {StreetLife,streetRadius,streetStep} from '../Elsewhere/src/street-life.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
-import {add,clamp,facing,heading,lerp,mix,roll,tileAt,turn} from './geo.js'
+import {add,clamp,facing,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
@@ -30,12 +30,16 @@ function blockers(g){
   const list=[]
   // Decks already describe the loaded, physical fleet. A wreck moved
   // by the player has changed owners but still has only one footprint.
-  for(const {v,w,d,wreck} of g.space.decks.values()){
+  for(const {v,w,d,wreck,offset} of g.space.decks.values()){
     // Traffic can drive beyond its spawn radius between retirements.
     // Test distance from each approaching car in the shared solver.
     if(v.traffic)continue
     const curb=!v.incident&&!v.rolling&&v.id!==g.driving&&(wreck||v.generated||v.parked)
-    list.push({p:v.p,u:v.u,y:v.y,speed:v.v||0,curb,incident:v.incident,length:w,width:d})
+    // Match the collision deck. A fallen bike or a sidecar can extend
+    // into the lane even when its tyre line stays clear of traffic.
+    const p=offset?add(v.p,normal(v.u),offset):v.p
+    const width=v.tumble?v.tumble.width*2:d
+    list.push({p,u:v.u,y:v.y,speed:v.v||0,curb,incident:v.incident,length:w,width})
   }
   for(const t of Object.values(g.caravans))if(g.space.get(t.p)){
     const curb=!!t.puller&&t.puller!==g.driving&&!t.rolling

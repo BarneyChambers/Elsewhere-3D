@@ -216,6 +216,32 @@ test('collision impulses hand control to the vehicle physics exactly once and co
   assert(state.vehicles[v.id].rolling)
 })
 
+test('ambient traffic tracks the physical hull as a bike tips or a vehicle rolls',()=>{
+  const g=localGame(),{sim}=g.traffic
+  const p=[2,4],u=[.6,.8],bike={id:'parked-bike',p,u,y:0,generated:true}
+  const deck={v:bike,w:2.1,d:1.3,offset:.5}
+  g.space.decks.set(bike.id,deck)
+  const step=sim.step
+  let blocker
+  sim.step=(dt,ctx)=>{blocker=ctx.obstacles.find(o=>o.u===u)}
+  try{
+    g.traffic.update(g,0)
+    assert.deepEqual(blocker.p,[1.6,4.3])
+    assert.equal(blocker.width,deck.d)
+    assert(blocker.curb)
+    deck.offset=-.5
+    g.traffic.update(g,0)
+    assert.deepEqual(blocker.p,[2.4,3.7])
+    deck.offset=0
+    bike.tumble={width:.82}
+    g.traffic.update(g,0)
+    assert.deepEqual(blocker.p,[2,4])
+    assert.equal(blocker.width,1.64)
+    assert.equal(bike.p,p)
+    assert.deepEqual(p,[2,4])
+  }finally{sim.step=step}
+})
+
 test('a car on its last few ticks in view still sees physical vehicles beyond the traffic radius',()=>{
   const g=localGame(),{sim,net}=g.traffic
   for(const c of sim.travellers.slice())sim.remove(c)

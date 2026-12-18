@@ -111,6 +111,8 @@ const relief={
   parts:['cell','radio','fuse','lure'],crate:['vest','grenade','serum'],
   bag:['serum','kit','ruck','vest','book','lure']
 }
+export {trades,homes,wild,shopChances,cold,wardrobe,paper,pantry,till,food,responseGear,stationIssue,serviceKits,relief}
+
 function metroStock(f,stock,seed){
   const r=random(hash(f.id+'/relief',seed))
   if(f.stock==='vaultArms'){
