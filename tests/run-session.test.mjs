@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
-import {claimRun,copyRun,openRun,importOptions,validateLocalRun} from '../src/run-session.js'
+import {claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
 import {localTrail} from '../src/trail-library.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {panel} from '../src/panels.js'
@@ -56,6 +56,64 @@ async function last(records){
   return validateSurvivor(await records.get(entry))
 }
 
+test('deleting one of thirty mixed saves preserves its exported copy and every neighbouring run after restart',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local),manager=locks()
+  const base=state(),expected=new Map()
+  for(let i=0;i<30;i++){
+    const saved={...base,mode:['explore','survival','horde'][i%3],nonce:i+1}
+    await records.put(saved)
+    expected.set(runId(saved),JSON.stringify(saved))
+  }
+  const rows=await records.list()
+  assert.equal(rows.length,30)
+  const selected=rows[14]
+  const exported=JSON.stringify(await records.get(selected))
+  local.setItem(saveKey,exported)
+  await deleteRun(records,selected,manager)
+  expected.delete(selected.id)
+  const restart=new Records(store,local)
+  assert.equal((await restart.list()).length,29)
+  assert.equal(local.getItem(saveKey),null)
+  assert.equal(local.length,29)
+  assert.equal(store.runs.size,29)
+  for(const row of await restart.list())assert.equal(JSON.stringify(await restart.get(row)),expected.get(row.id))
+  assert.equal(runId(JSON.parse(exported)),selected.id)
+  assert.equal((await records.put(JSON.parse(exported))).saved,false)
+})
+test('deletion respects active tabs, stale selections, partial outages and transaction failures',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local),manager=locks()
+  const saved=state()
+  await records.put(saved)
+  const [row]=await records.list()
+  const release=await claimRun(row.id,manager)
+  await assert.rejects(deleteRun(records,row,manager),/lock/)
+  await release()
+  await assert.rejects(deleteRun(records,row,null),/lock/)
+  local.blocked=true
+  await assert.rejects(deleteRun(records,row,manager),/storage/)
+  local.blocked=false
+  await records.put(saved)
+  await assert.rejects(deleteRun(records,row,manager),/changed/)
+  const [fresh]=await records.list()
+  store.died=async()=>{throw Error('Transaction aborted')}
+  await assert.rejects(deleteRun(records,fresh,manager),/aborted/)
+  assert.equal(local.length,1)
+  assert.deepEqual(await records.get(fresh),saved)
+  delete store.died
+  await deleteRun(records,fresh,manager)
+  assert.deepEqual(await records.list(),[])
+})
+test('a legacy slot is deleted only when it is the selected survivor',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local),manager=locks()
+  const old=state(34)
+  local.setItem(saveKey,JSON.stringify(old))
+  await records.put(state(1))
+  const [recent,legacy]=await records.list()
+  await deleteRun(records,recent,manager)
+  assert.equal(runId(await records.get(legacy)),runId(old))
+  await deleteRun(records,legacy,manager)
+  assert.equal(local.length,0)
+})
 test('Continue uses the newest confirmed revision across quota and transaction failures',async()=>{
   const store=new Catalogue(),local=new Local(),records=new Records(store,local)
   await records.put(state())
@@ -236,6 +294,12 @@ test('save failure and import panels expose explicit choices without a running b
     return [...element.innerHTML.matchAll(/data-do="([^"]+)"/g)].map(m=>m[1])
   }
   assert.deepEqual(actions('saving'),[])
+  const entry={town:'<Lake>',mode:'survival',seed:'West & East',health:72,clock:600,kills:2}
+  assert.deepEqual(actions('saves',[entry]),['close','loadRun:0','archive:0','removeRun:0','close','import'])
+  assert.match(element.innerHTML,/Export a backup/)
+  assert.deepEqual(actions('confirmDelete',{entry,index:0}),['close','close','deleteRun'])
+  assert.match(element.innerHTML,/&lt;Lake&gt;/)
+  assert.match(element.innerHTML,/West &amp; East/)
   assert.deepEqual(actions('saveFailed'),['close','resume','quit','home','export'])
   assert.deepEqual(actions('runCopy',{problem:'Unsupported'}),['close','close','worldOnly'])
   assert.deepEqual(actions('runCopy',{saved:state(),locked:true}),['close','close','copyRun'])

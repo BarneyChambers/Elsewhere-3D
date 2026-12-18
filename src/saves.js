@@ -136,6 +136,16 @@ export class Records{
     }catch{}
     return {saved:checkpoint||catalogue,checkpoint,catalogue}
   }
+  // Manual deletion can wait for a transaction. If IndexedDB refuses it,
+  // keep every checkpoint and allow the player to retry or export.
+  async erase(id){
+    const storage=this.storage,previous=read(storage,saveKey)
+    await this.store.died(id)
+    const cleared=!previous||runId(previous)!==id||remove(storage,saveKey)
+    const removed=remove(storage,legacyPrefix+id)
+    if(!cleared||!removed)throw Error('A local checkpoint remains. Retry deletion or export the remaining copy.')
+    this.ended.add(id)
+  }
   async died(id){
     this.ended.add(id)
     // Record the death synchronously before awaiting any queued database

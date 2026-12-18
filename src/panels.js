@@ -271,6 +271,16 @@ function survey(a,g){
     '<div><h3>Map features</h3><div class="list">'+(features||'<p class="note">No mapped objects within 21 m.</p>')+'</div></div></div>'+
     actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))
 }
+function survivorHeading(e){
+  const trip=postcards.find(c=>c.id===e.postcard)
+  return (trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])
+}
+function survivorDetails(e){
+  const date=e.at?new Date(e.at).toLocaleString():'Legacy save'
+  return '<strong>'+survivorHeading(e)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
+    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+esc(e.seed)+' / '+esc(date)+'</small>'
+}
+
 export function panel(app){
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
@@ -316,17 +326,24 @@ export function panel(app){
         '<p class="note" role="status" id="saveStatus"></p>'+
         actions(button('resume','Resume','play'),button('quit','Leave without saving','back'),button('home','Retry save','save'),button('export','Export save','load','primary'))
       break
+    case 'confirmDelete':{
+      const {entry,index}=app.data
+      title='Delete this survivor?';tag='Saved game '+(index+1)
+      body='<div class="save-review">'+survivorDetails(entry)+'</div>'+hr+
+        '<p>This permanently removes the local save. Only an exported file can restore it. Other survivors and downloaded files stay intact.</p>'+
+        actions(button('close','Cancel','back'),button('deleteRun','Delete survivor','trash','danger'))
+      break
+    }
     case 'saves':{
       title='Saved games';tag='Local survivors';size='medium'
       const entries=app.data.map((e,k)=>{
-        const trip=postcards.find(c=>c.id===e.postcard)
-        const d=!e.at?'Legacy save':new Date(e.at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+        const name='save '+(k+1)+' · '+survivorHeading(e)
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
-          '<div><strong>'+(trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-          ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+esc(e.seed)+' / '+esc(d)+'</small></div></button>'+
-          square('archive:'+k,'load','Export '+esc(e.town)+' save')+'</div>'
+          '<div>'+survivorDetails(e)+'</div></button>'+
+          square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
       }).join('')
-      body='<p class="note">Select a survivor to continue, or download a copy. Survival and Horde runs end on death.</p>'+hr+
+      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Survival and Horde runs end on death.</p>'+
+        (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+hr+
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
       break
     }
