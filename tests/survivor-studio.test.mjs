@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {SurvivorDraft} from '../src/wardrobe/studio-draft.js'
+import {garments} from '../src/wardrobe/catalogue.js'
+import {identity} from '../src/wardrobe/identity.js'
+import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
 import {underwearField,breastField} from '../src/wardrobe/physique.js'
 import {studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
@@ -109,7 +111,21 @@ test('studio exposes labelled navigation, accessible colour choices and matching
     assert(rows.includes('aria-label="'+fields[i]+' value"'))
   }
   const look=traitRows(d,'Look')
+  assert.match(look,/aria-label="Age"[^>]*min="18" max="81"/)
   assert.equal((look.match(/role="radiogroup"/g)||[]).length,3)
   assert.equal((look.match(/aria-checked="true"/g)||[]).length,3)
   assert(!traitRows(d,'Hair').includes('Facial hair'))
+})
+
+test('close-up inspection clears hats and glasses without changing clothing or the saved profile',()=>{
+  const slots=new Set(['headwear','helmet','eyewear','faceCovering','respirator'])
+  for(const seed of [19,55,103]){
+    const dna=generateDNA(seed),original=identity(dna,3)
+    const clear=studioIdentity(dna,3,true)
+    assert.equal(clear.hasHeadgear,original.state.items.some(g=>slots.has(garments[g.id].slot)))
+    if(seed===19)assert(clear.hasHeadgear)
+    assert.deepEqual(clear.traits,original.traits)
+    assert.deepEqual(clear.state.items,original.state.items.filter(g=>!slots.has(garments[g.id].slot)))
+    assert.deepEqual(studioIdentity(dna,3,false).state,original.state)
+  }
 })

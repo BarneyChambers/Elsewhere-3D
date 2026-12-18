@@ -1,6 +1,16 @@
 import {generateDNA,encodeDNA,decodeDNA,varyDNA,changeBuild} from './dna.js'
 import {underwearField} from './physique.js'
-import {parseSurvivor} from './identity.js'
+import {identity,parseSurvivor} from './identity.js'
+import {garments} from './catalogue.js'
+
+const headgear=new Set(['headwear','helmet','eyewear','faceCovering','respirator'])
+// Inspection is local to the camera. Never write hidden pieces into a profile.
+export function studioIdentity(code,stage,hide){
+  const {state,traits}=identity(code,stage)
+  const visible=state.items.filter(item=>!headgear.has(garments[item.id].slot))
+  const hasHeadgear=state.items.length!==visible.length
+  return {state:hide&&hasHeadgear?{...state,items:visible}:state,traits,hasHeadgear}
+}
 
 const same=(a,b)=>a.dna===b.dna&&a.outfit===b.outfit
 

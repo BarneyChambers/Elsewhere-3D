@@ -34,7 +34,7 @@ const options=names=>names.map(name=>`<option>${esc(name)}</option>`).join('')
 const step=(id,label,dir)=>button((dir<0?'prev':'next')+id,(dir<0?'Previous ':'Next ')+label,dir<0?'left':'right','iconOnly')
 export const sectionTitles={Look:'Appearance',Build:'Body shape',Face:'Face shape',Eyes:'Eyes & brows',Profile:'Nose & lips',Hair:'Hair'}
 const tabs=Object.keys(groups).map(name=>`<button role="tab" type="button" id="tab${name}" data-edit="${name}" aria-controls="dnaPage">
-  ${symbol(name,23)}<span>${name==='Profile'?'Features':name}</span></button>`).join('')
+  ${symbol(name,23)}<span>${name==='Profile'?'Nose & lips':name}</span></button>`).join('')
 
 function header(){
   return `<div class="studioHeader" hidden>
@@ -70,6 +70,7 @@ function stage(app,rigs){
         <button type="button" id="bodyView">${symbol('body')} Full body</button>
         <button type="button" id="faceView">${symbol('Face')} Face</button>
       </div>
+      ${button('headgear','Show headgear','Eyes','headgearPreview','hidden')}
       <span class="turnHint">${symbol('rotate',16)} Drag to turn</span>
       <div class="zoomSteps" role="group" aria-label="Zoom">
         ${button('zoomOut','Zoom out','minus','iconOnly')}${button('zoomIn','Zoom in','plus','iconOnly')}
@@ -104,7 +105,7 @@ function tools(){
     <section id="studioCode" data-tool="code" hidden>
       <h3>Survivor code</h3>
       <p>Copy this look to use again, or paste another survivor code to load it.</p>
-      <textarea id="dnaCode" rows="4" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Survivor code" placeholder="Paste a survivor code"></textarea>
+      <textarea id="dnaCode" rows="4" maxlength="96" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Survivor code" placeholder="Paste a survivor code"></textarea>
       <div class="toolButtons">${button('export','Copy code','copy','secondary')}${button('import','Import','import','studioPrimary')}</div>
       <div id="codeStatus" role="status"></div>
     </section>
@@ -175,9 +176,12 @@ function picker(i,value,list,label){
     ${step(i,label,1)}</div>`
 }
 function slider(i,value,label){
+  // Age uses the same 64 stored steps as other fields, shown in adult years.
+  const min=i===0?18:0
+  const bounds='min="'+min+'" max="'+(min+63)+'" value="'+(value+min)+'"'
   return `<label for="trait${i}">${label}</label>
-    <input id="trait${i}" aria-label="${label}" data-trait="${i}" type="range" min="0" max="63" value="${value}" style="--progress:${100*value/63}%">
-    <input type="number" aria-label="${label} value" data-number="${i}" min="0" max="63" value="${value}" inputmode="numeric">`
+    <input id="trait${i}" aria-label="${label}" data-trait="${i}" type="range" ${bounds} style="--progress:${100*value/63}%">
+    <input type="number" aria-label="${label} value" data-number="${i}" ${bounds} inputmode="numeric">`
 }
 const subheads={
   Build:{26:'Frame'},

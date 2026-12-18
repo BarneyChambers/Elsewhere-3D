@@ -24,6 +24,7 @@ export function mountEditor(fitting,app,stand){
   const rig=by('outfit'),stage=by('dnaStage'),light=by('studioLight'),amount=by('dnaAmount')
   const tools=one('.studioTools'),code=by('dnaCode'),note=by('dnaNote')
   let draft,group='Look',tool='',returnTo,timer,expanded,scroll=0
+  let locks=new Set()
   const report=text=>{
     clearTimeout(timer)
     note.textContent=text
@@ -75,6 +76,7 @@ export function mountEditor(fitting,app,stand){
       b.tabIndex=b.dataset.edit===group?0:-1
     }
     by('sectionTitle').textContent=sectionTitles[group]
+    action('shuffle').title='Shuffle '+sectionTitles[group].toLowerCase()
     page.setAttribute('aria-labelledby','tab'+group)
     layers.hidden=closeView(group)
     const underwear=values[underwearField]===1
@@ -166,6 +168,7 @@ export function mountEditor(fitting,app,stand){
   by('editBody').onclick=()=>{
     scroll=sheet.scrollTop
     fitting.draft=draft=new SurvivorDraft(app,seed())
+    draft.locks=new Set(locks)
     tool=''
     editing(true)
     refresh()
@@ -174,7 +177,10 @@ export function mountEditor(fitting,app,stand){
     action(group).focus({preventScroll:true})
   }
   function finish(apply){
-    if(apply)Object.assign(app,draft.profile)
+    if(apply){
+      Object.assign(app,draft.profile)
+      locks=draft.locks
+    }
     fitting.draft=draft=null
     tool=''
     report('')
@@ -200,6 +206,14 @@ export function mountEditor(fitting,app,stand){
   fitting.cameraChanged=()=>{
     for(const key of ['body','face'])by(key+'View').setAttribute('aria-pressed',String(fitting.framing===key))
   }
+  fitting.headgearChanged=available=>{
+    const button=action('headgear'),text=fitting.revealHeadgear?'Hide headgear':'Show headgear'
+    button.hidden=!available
+    button.classList.toggle('gearVisible',!!fitting.revealHeadgear)
+    button.querySelector('span').textContent=text
+    button.setAttribute('aria-label',text+' in preview')
+    button.title=text+' in preview'
+  }
   fitting.cameraChanged()
   by('faceView').onclick=()=>fitting.setView(true)
   by('bodyView').onclick=()=>fitting.setView(false)
@@ -219,12 +233,14 @@ export function mountEditor(fitting,app,stand){
   }
   progress(amount)
   resetPreview()
-// A live drag updates the linked values without removing the focused control.
+
+  // A live drag updates the linked values without removing the focused control.
   function adjust(el,commit=false){
     const i=Number(el.dataset.number??el.dataset.trait)
     const number=one('[data-number="'+i+'"]'),range=by('trait'+i)
     if(!commit&&!el.validity.valid)return
-    const value=el.value===''?draft.values[i]:limitByte(el.valueAsNumber)
+    const min=Number(range.min)
+    const value=el.value===''?draft.values[i]:limitByte(el.valueAsNumber-min)
     if(el.value===''&&!commit)return
     if(draft.values[i]!==value){
       draft.trait(i,value)
@@ -232,8 +248,8 @@ export function mountEditor(fitting,app,stand){
       refreshPreview()
       if(group==='Build')showBuild(draft.values)
     }
-    range.value=value
-    if(number!==el||commit)number.value=value
+    range.value=value+min
+    if(number!==el||commit)number.value=value+min
     progress(range)
     if(commit){
       draft.end()
@@ -301,6 +317,11 @@ export function mountEditor(fitting,app,stand){
     }
     if(b.dataset.build){preset(b.dataset.build);return}
     if(!key)return
+    if(key==='headgear'){
+      fitting.revealHeadgear=!fitting.revealHeadgear
+      fitting.force=fitting.dirty=true
+      return
+    }
     if(key==='done'){finish(true);return}
     if(key==='cancel'){cancel();return}
     if(key==='discard'){finish(false);return}
@@ -325,6 +346,7 @@ export function mountEditor(fitting,app,stand){
     if(key==='outfit'||key==='underwear'){
       draft.layer(key==='underwear')
       if(key==='underwear'&&group!=='Build')showGroup('Build')
+      if(key==='underwear'&&fitting.zoom>2)fitting.setView(false)
       refresh()
       return
     }
@@ -347,7 +369,7 @@ export function mountEditor(fitting,app,stand){
       else random(key==='roll'?all:groups[group])
       if(tool)showTool('')
       refresh()
-      if(key==='reset')report('Section reset. Locked traits kept.')
+      if(key==='reset')report(draft.locks.size?'Section reset. Locked traits kept.':'Section reset.')
       else if(!Number(amount.value))report('Increase variation in Randomise settings.')
       return
     }
@@ -396,6 +418,6 @@ export function mountEditor(fitting,app,stand){
   }
   return ()=>{
     clearTimeout(timer)
-    fitting.draft=fitting.back=fitting.cameraChanged=null
+    fitting.draft=fitting.back=fitting.cameraChanged=fitting.headgearChanged=null
   }
 }

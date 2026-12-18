@@ -1,5 +1,5 @@
 import {mountEditor} from './wardrobe/editor.js'
-import {identity} from './wardrobe/identity.js'
+import {studioIdentity} from './wardrobe/studio-draft.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
@@ -33,6 +33,7 @@ function discard(rig){
 // worker, vehicle textures and crowd poses are left unloaded until Start.
 export class Fitting{
   constructor(){
+    this.inspectHead=false
     this.setView(false)
     this.pose=0;this.ticket=0
   }
@@ -40,6 +41,15 @@ export class Fitting{
     this.zoom=close?faceZoom:1
     this.pan=0
     this.yaw=close?-.12:-.32
+    this.updateCamera()
+  }
+  updateCamera(){
+    const inspect=!!this.draft&&this.zoom>=faceZoom/2
+    if(this.inspectHead!==inspect){
+      this.inspectHead=inspect
+      this.revealHeadgear=false
+      this.dirty=true
+    }
     this.cameraChanged?.()
     this.force=true
   }
@@ -79,7 +89,7 @@ export class Fitting{
         l.shadow.camera.updateProjectionMatrix()
       }
     }
-    const plane=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.42}))
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.29}))
     plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
     this.bindControls(gl.domElement)
   }
@@ -89,8 +99,7 @@ export class Fitting{
     // Re-centre a panned portrait as the frame widens.
     if(zoom<this.zoom)this.pan*=(zoom-minZoom)/(this.zoom-minZoom)
     this.zoom=zoom
-    this.cameraChanged?.()
-    this.force=true
+    this.updateCamera()
   }
   turn(angle){
     this.yaw+=angle
@@ -213,8 +222,15 @@ export class Fitting{
     this.fill.intensity=code?.89:0
     mesh.visible=!code
     if(rig.custom)rig.custom.visible=!!code
-    if(!code||rig.code===code&&rig.stage===this.stage)return
-    const {state,traits}=identity(code,this.stage)
+    const hideGear=this.inspectHead&&!this.revealHeadgear
+    if(!code||rig.code===code&&rig.stage===this.stage&&rig.hideGear===hideGear){
+      this.headgearChanged?.(!!code&&this.inspectHead&&rig.hasHeadgear)
+      return
+    }
+    const {state,traits,hasHeadgear}=studioIdentity(code,this.stage,hideGear)
+    rig.hasHeadgear=hasHeadgear
+    rig.hideGear=hideGear
+    this.headgearChanged?.(this.inspectHead&&hasHeadgear)
     const model=name==='female-mechanic'?1:name==='fisherman'?2:0
     const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,traits})
     if(!rig.custom){

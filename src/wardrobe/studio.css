@@ -138,6 +138,9 @@
 .creation .fitting .viewStops button[aria-pressed=true]{
   color:var(--studio-accent);background:#ffbc5c18;box-shadow:inset 0 -2px var(--studio-accent)
 }
+.cameraBar:has(.headgearPreview:not([hidden])) .turnHint{display:none}
+.creation .fitting .headgearPreview{border-radius:4px;border:1px solid var(--studio-line)}
+.creation .fitting .headgearPreview.gearVisible{color:var(--studio-accent);border-color:var(--studio-accent)}
 .turnHint{gap:8px;font:var(--studio-small);color:#d0dede}
 .zoomSteps button+button{border-left:1px solid var(--studio-line)}
 .dnaPanel{
@@ -161,7 +164,7 @@
 .dnaPanel :is(#dnaPage,.studioTools,#originalPage){
   min-height:0;overscroll-behavior:contain;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
   padding:clamp(16px,2.8cqh,32px) var(--gutter);scroll-padding-block:12px;
-  scrollbar-width:thin;scrollbar-color:#79939659 transparent
+  scrollbar-width:thin;scrollbar-color:#6e8c98 transparent
 }
 #dnaPage:focus-visible{outline:2px solid var(--studio-focus);outline-offset:-3px}
 .dnaHeading{gap:2px;margin-bottom:clamp(12px,2.3cqh,24px)}
@@ -207,6 +210,8 @@
 }
 .choiceRow{grid-template-columns:var(--trait-label) minmax(0,1fr) 36px;min-height:clamp(62px,7.8cqh,80px)}
 .toneRow{grid-template-columns:minmax(0,1fr) 36px;padding:clamp(10px,1.65cqh,20px) 0}
+#dnaPage[aria-labelledby=tabLook] .toneRow{padding-block:clamp(8px,1.12cqh,17px)}
+#dnaPage[aria-labelledby=tabLook] .choiceRow{min-height:clamp(56px,7cqh,72px)}
 .swatchLabel span:last-child{font:var(--studio-small);color:var(--studio-muted)}
 .swatches{
   display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;
@@ -296,7 +301,8 @@
 }
 @container sheet (max-width:1100px){
   .sheet.isEditing .createGrid{--gutter:18px}
-  .turnHint{display:none}
+  .turnHint,.headgearPreview span{display:none}
+  .creation .fitting .headgearPreview{padding:0 7px}
   .studioActions :is([data-edit=undo],[data-edit=redo]) span{display:none}
   .studioHeader .studioActions button.subtle{padding:0 10px}
   .swatches button[role=radio]:before{height:27px}
@@ -347,6 +353,8 @@
   .creation.isEditing .stageTop .stagePreview{min-height:36px;font-size:15px;gap:6px}
   .creation.isEditing .fitting .turns{top:35%}
   .creation.isEditing .fitting .turns .iconOnly{width:38px;height:38px;min-height:0}
+  #dnaPage[aria-labelledby=tabLook] .toneRow{padding-block:8px}
+  #dnaPage[aria-labelledby=tabLook] .choiceRow{min-height:48px}
   .cameraBar{padding:3px 12px;height:43px;gap:5px}
   .creation .fitting .cameraBar button{min-height:32px}
   .creation .fitting .viewStops button{padding:0 12px}
@@ -388,8 +396,10 @@
 @container sheet (max-width:350px){
   .sheet.isEditing .createGrid{--gutter:8px}
   .creation .studioHeader .studioActions .subtle{padding-inline:7px}
+  .viewStops svg{display:none}
   .creation .studioHeader .studioActions .studioPrimary{padding-inline:9px}
   .creation .dnaPanel .dnaTabs button{font-size:13px}
+  .creation .dnaPanel .dnaTabs #tabProfile{font-size:12px}
   .isEditing .dnaPanel .choiceRow{grid-template-columns:minmax(0,1fr) 32px;row-gap:5px;padding-block:8px}
   .choiceRow label{grid-column:1/-1}
   .creation .dnaPanel .dnaFooter button{padding-inline:7px;font-size:15px}
@@ -419,6 +429,8 @@
   .dnaTabs svg{display:none}
   .creation .fitting .viewStops button{padding:0 6px}
   .creation .fitting .zoomSteps button{width:28px}
+  .creation .fitting .cameraBar{padding-inline:3px;gap:2px}
+  .creation .fitting .cameraBar button{padding-inline:4px;font-size:14px}
   .dnaPanel .rangeRow{grid-template-columns:minmax(0,1fr) 38px 30px}
   .rangeRow label{grid-column:1/-1}
   .dnaPanel .dnaFooter{flex-wrap:wrap}
