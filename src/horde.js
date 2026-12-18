@@ -59,10 +59,23 @@ function blocksRoute(s){
   return s.door||s.entity||s.shape||!(s.h<=1.215&&s.r<=.26)
 }
 
+// Copies prepared from one immutable terrain packet can share the stable
+// wall mask. A different list or length after salvage or a landing must
+// rebuild it. Each seat always reads its own live breakage and doors.
+const sheets=new WeakMap()
+export function shareWallSheet(source,copy){
+  let sheet=sheets.get(source)
+  if(!sheet)sheets.set(source,sheet={length:source.length})
+  sheets.set(copy,sheet)
+}
+
 // The flood grid and sector origins are integer metres. Rasterise stable,
 // wholly local blockers once. Edge geometry samples neighbouring sectors,
 // so it must follow live sector residency, as must doors and breakables.
 function localWalls(space,d){
+  const shared=sheets.get(d.solids)
+  if(shared?.length===d.solids.length&&shared.walls)
+    return {walls:shared.walls,live:shared.indices.map(i=>d.solids[i]),length:shared.length,cells:d.cells}
   const walls=new Uint8Array(SIZE*SIZE),live=[]
   const x=d.origin[0]-SECTOR_HALF,z=d.origin[1]-SECTOR_HALF
   for(const s of d.solids){
@@ -75,6 +88,12 @@ function localWalls(space,d){
       continue
     }
     stamp(walls,SIZE,0,x,z,s,space)
+  }
+  if(shared?.length===d.solids.length){
+    const dynamic=new Set(live)
+    shared.indices=[]
+    for(let i=0;i<d.solids.length;i++)if(dynamic.has(d.solids[i]))shared.indices.push(i)
+    shared.walls=walls
   }
   return {walls,live,length:d.solids.length,cells:d.cells}
 }

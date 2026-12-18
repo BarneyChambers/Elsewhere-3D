@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch,STRIDE} from '../src/mesh.js'
 import {Space} from '../src/space.js'
-import {GRID,centerBox,tileAt,lerp,rect,sub,dist} from '../src/geo.js'
+import {GRID,add,centerBox,tileAt,lerp,normal,rect,sub,dist,unit} from '../src/geo.js'
+import {boreSection} from '../Elsewhere/src/railway-survey.js'
 import {stockAt} from '../src/underworld-train.js'
 import {buildTunnel,strandedCar} from '../src/underworld-tunnel.js'
 
@@ -18,9 +19,20 @@ for(const lining of ['bored','rock','concrete','brick','box'])test(lining+' reta
         assert.ok(Number.isInteger(colour)&&Number.isInteger(style.ink),'rasterizer requires ink and background')
       },solid(a,b,y,h,door=null,r=.055){this.solids.push({a,b,y,h,door,r})}}
     buildTunnel(tile,f)
-    for(const mesh of [tile.base.bake(),tile.near.bake()]){
+    const shell=tile.base.bake()
+    for(const mesh of [shell,tile.near.bake()]){
       assert.ok(mesh.data.length>1000&&mesh.data.every(Number.isFinite))
       assert.ok(mesh.indices.every(i=>i<mesh.data.length/STRIDE))
+    }
+    if(!origin[0]){
+      const v=normal(unit(sub(f.p[1],f.p[0]))),vertices=new Set()
+      const key=(x,y,z)=>[x,y,z].map(n=>Math.round(n*1e4)).join(',')
+      for(let k=0;k<shell.data.length;k+=STRIDE)
+        vertices.add(key(shell.data[k],shell.data[k+1],shell.data[k+2]))
+      for(const [offset,h] of boreSection(f.underworld)){
+        const [x,z]=add(f.p[0],v,offset)
+        assert.ok(vertices.has(key(x,4+h,z)),'missing survey vertex '+[offset,h])
+      }
     }
     assert.ok(tile.lights.length)
     space.add(tile)

@@ -55,5 +55,9 @@
   "complex-landslide": ["Halcyon","formation/78/104/complex-landslide",{"x":784535.281,"y":1037325.187,"alt":591.101,"yaw":329.039,"pitch":-35.334,"fov":57,"clock":998,"sky":"Clear","level":1}],
   "block-glide": ["Halcyon","formation/1/9/block-glide",{"x":16209.355,"y":96136.882,"alt":399.96,"yaw":2.715,"pitch":-35.415,"fov":57,"clock":998,"sky":"Clear","level":1}],
   "mudflow": ["Halcyon","formation/-11/-7/mudflow",{"x":-105563.735,"y":-67474.059,"alt":227.209,"yaw":318.783,"pitch":-32.741,"fov":55,"clock":986,"sky":"Clear","level":1}],
-  "topple": ["Halcyon","formation/-36/635/topple",{"x":-349804.932,"y":6321544.486,"alt":614,"yaw":260,"pitch":-31.442,"fov":57,"clock":968,"sky":"Clear","level":1}]
+  "topple": ["Halcyon","formation/-36/635/topple",{"x":-349804.932,"y":6321544.486,"alt":614,"yaw":260,"pitch":-31.442,"fov":57,"clock":968,"sky":"Clear","level":1}],
+  "kettle-lake": ["Halcyon","formation/136/-280/kettle-lake",{"x":1360188.971,"y":-2778268.879,"alt":202.14,"yaw":0.263,"pitch":-24.038,"fov":61,"clock":558,"sky":"Clear","level":1}],
+  "endorheic-lake": ["Halcyon","formation/-583/-119/endorheic-lake",{"x":-5800316.098,"y":-1181592.584,"alt":524.202,"yaw":170.77,"pitch":-34.101,"fov":61,"clock":961,"sky":"Clear","level":1}],
+  "maar": ["Halcyon","formation/-24/-13/maar",{"x":-236567.022,"y":-122613.67,"alt":341.649,"yaw":11.89,"pitch":-37.225,"fov":61,"clock":550,"sky":"Clear","level":1}],
+  "playa": ["Halcyon","formation/417/243/playa",{"x":4155776.72,"y":2422966.008,"alt":683.242,"yaw":310.46,"pitch":-33.313,"fov":61,"clock":961,"sky":"Clear","level":1}]
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071e29">
 <meta name="color-scheme" content="dark">
 <title>Elsewhere 3D</title>
@@ -25,12 +25,16 @@
       <circle cx="60" cy="60" r="4.5" fill="#ffc45a" stroke="#172332"/>
     </svg>
   </div>
-  <div id="loadNotice" role="status"></div><div id="prompts"></div>
-  <div id="context">
-    <canvas id="minimap" width="320" height="320" hidden aria-label="Minimap, north up. Press M for the local map."></canvas>
-    <div id="condition"></div>
+  <ol id="soundCaptions" aria-label="Recent sounds"></ol>
+  <div class="srOnly" role="status" id="soundNotice"></div>
+  <div class="readouts">
+    <div id="loadNotice" role="status"></div><div id="prompts"></div>
+    <div id="context">
+      <canvas id="minimap" width="320" height="320" hidden aria-label="Minimap, north up. Press M for the local map."></canvas>
+      <div id="condition"></div>
+    </div>
+    <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="gearCorner"><div id="hints"></div><div id="ammoHud"></div></div></div>
   </div>
-  <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="gearCorner"><div id="hints"></div><div id="ammoHud"></div></div></div>
   <div id="wheelLoad"></div><div id="telemetry"></div>
 </div>
 <main id="home">

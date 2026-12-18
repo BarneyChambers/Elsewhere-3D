@@ -221,7 +221,7 @@ export const consumption={food:.0076,water:.0101}
 // charging for heat until the actual elapsed time is known.
 export function exposureRates(g,running=g.speed>3){
   const {degrees,wind}=climateAt(g)
-  if(g.atFire||g.room)return {warmth:.27,thirst:0}
+  if(g.room||g.atFire)return {warmth:.27,thirst:0}
   if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
   if(g.driving)return {warmth:.068,thirst:0}
   const coat=g.equip.body==='coat'

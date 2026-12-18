@@ -30,7 +30,7 @@ export function shoreMask(d){
     if(openChannel(f))channels.push(f)
     if((f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier')&&(f.tags.bridge||f.tags.man_made==='pier'))bridges.push(f)
   }
-  if(!areas.length&&!channels.length&&!d.riverFlow)return null
+  if(!areas.length&&!channels.length&&!d.riverDepth)return null
   const data=new Uint8Array(SIZE*SIZE)
   const x0=d.origin[0]-HALF,z0=d.origin[1]-HALF
   const spans=[]

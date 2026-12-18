@@ -444,7 +444,7 @@ export class SharedState{
       if(signal)b.drops=b.drops.filter(d=>d.id!=='signal/box'||d===signal)
     }
     const integrate=g.integrate.bind(g)
-    g.integrate=d=>{
+    g.integrate=(d,rebuild)=>{
       // Native terrain arrival settles parked vehicles against the ground.
       // A passenger's new ring must not reset the other driver's suspension.
       const moving=[]
@@ -452,7 +452,7 @@ export class SharedState{
         const car=b.vehicles[peer.driving],trailer=b.caravans[car?.tow]
         for(const v of [car,trailer])if(v&&tileAt(v.p)===d.key)moving.push([v,{...v}])
       }
-      try{integrate(d)}finally{for(const [v,copy] of moving)Object.assign(v,copy)}
+      try{integrate(d,rebuild)}finally{for(const [v,copy] of moving)Object.assign(v,copy)}
     }
     const unload=g.unload.bind(g)
     g.unload=(key,rebuild=true)=>{
@@ -468,7 +468,10 @@ export class SharedState{
       g.rolling.clear()
       g.fallingBikes.clear()
     }
-    this.reindex()
+    // Other seats have no new geometry to index until the arriving ring
+    // is ready, unless a legacy save just introduced shared records.
+    if(old||this.games.size===1)this.reindex()
+    else index()
   }
   reindex(){
     for(const index of this.indexes.values())index()

@@ -1,6 +1,7 @@
 // Modes are device preferences. The live renderer, sound and menus keep the
 // same settings object across media changes, reset and survivor switches.
-export const displayDefaults=Object.freeze({motionMode:0,flashMode:0})
+export const displayDefaults=Object.freeze({motionMode:0,flashMode:0,textScale:100,hudScale:100,highContrast:false,captionMode:0,captionDirection:0})
+export const displayScales=Object.freeze([100,125,150])
 export const flashesAllowed=(s={})=>s.flashMode===2||s.flashMode!==1&&s.motion!==false
 
 export function loadDisplay(saved){
@@ -9,7 +10,9 @@ export function loadDisplay(saved){
   // Preserve an explicit request for a still camera. Let other old profiles
   // start following their operating system like a new installation.
   if(options.motionMode==null&&options.motion===false)options.motionMode=1
-  for(const key of ['motionMode','flashMode'])if(![1,2].includes(options[key]))options[key]=0
+  for(const key of ['motionMode','flashMode','captionMode','captionDirection'])if(![1,2].includes(options[key]))options[key]=0
+  for(const key of ['textScale','hudScale'])if(!displayScales.includes(options[key]))options[key]=100
+  options.highContrast=options.highContrast===true
   return options
 }
 
@@ -17,6 +20,9 @@ export function applyDisplay(settings,systemReduced,root){
   settings.motion=settings.motionMode===2||settings.motionMode!==1&&!systemReduced
   root.dataset.motion=settings.motion?'full':'reduced'
   root.dataset.flashes=flashesAllowed(settings)?'full':'reduced'
+  root.dataset.text=String(settings.textScale)
+  root.dataset.hud=String(settings.hudScale)
+  root.dataset.contrast=settings.highContrast?'high':'standard'
   const message=root.querySelector('#effectStatus')
   if(message&&message.textContent!==effectStatus(settings))message.textContent=effectStatus(settings)
 }

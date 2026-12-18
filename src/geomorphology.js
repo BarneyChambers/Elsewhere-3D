@@ -48,6 +48,13 @@ export function formationReport(world,p){
     ['Profile and plan',shape.shape+' · 4 m spacing'],
     ['Process',m.processes.join(' · ')]
   ]
+  if(s.basin){
+    const b=s.basin
+    facts.push(['Stage',b.level==null?'Dry floor':b.stage+' · '+b.level.toFixed(2)+' m'],
+      ['Water depth',q.water?(b.level-q.floor).toFixed(2)+' m':'Dry'],
+      ['High water',b.stages.high.toFixed(2)+' m'],['Lowest sill',b.spill.elevation.toFixed(2)+' m'],
+      ['Drainage','Closed · '+b.loss])
+  }
   if(s.structure){
     facts.push(['Plate',s.climate.plate],['Marker bed',q.marker.toFixed(1)+' m'],
       ['Bed spacing',s.structure.spacing.toFixed(1)+' m'],['Sediment fill',q.fill.toFixed(1)+' m'])
@@ -77,10 +84,25 @@ export function formationReport(world,p){
     centre:s.p,unit:q.unit,shape,facts,description:m.description,change:m.change}
 }
 
+// Ash thins into the surrounding terrain. Follow the elliptical rim
+// with a worn and irregular boundary shared by the near and far views.
+function rimDeposit(site,x,z){
+  const [u,v]=formLocal(site,x,z)
+  const r=Math.hypot(u/site.a,v/site.b)
+  const wear=.058*noise(site.seed+90,u/29,v/38)+.031*noise(site.seed+41,u/12,v/10)
+  return clamp((.664-r+wear)/.208)
+}
 export function formationCover(sites,p){
   if(sites?.length)for(const s of sites){
     const q=formationSample(s,...p,s.level)
     if(!q)continue
+    if(s.basin){
+      if(q.cover==='native')continue
+      if(q.unit==='ejecta-rim'&&rimDeposit(s,...p)<.54)continue
+      // A shelf exposed this season must not sprout mature trees.
+      if(q.water||q.unit==='lake-bed')return 'water'
+      if(['playa-crust','wash-margin','littoral-shelf'].includes(q.unit))return 'sand'
+    }
     if(s.volume){
       const [u,v]=formLocal(s,...p)
       const g=s.volume
@@ -117,7 +139,20 @@ function fraction(s,q,count){
   const h=(q.level-q.marker)/s.structure.spacing-q.layer
   return Math.floor(clamp(h)*count)%count
 }
-export function formationTone(s,q,background){
+export function formationTone(s,q,background,x=s.p[0],z=s.p[1]){
+  if(s.basin){
+    if(q.cover==='native'||q.unit==='basin-rim')return [background,0]
+    // Byte 251 carries a lake bed in the panorama. Keep signed depth in
+    // red to shade both sides of the bank, including an island. Green
+    // and blue describe the competing salt, sand and volcanic surfaces.
+    const depth=q.water?q.waterLevel-q.floor:Math.min(-.04,(s.basin.level??s.basin.bottom-3)-q.floor)
+    const red=Math.round(clamp((depth+8)/16)*255)
+    const salt=q.material==='salt'?255:q.unit==='wash-margin'?
+      Math.round(228-191*clamp((q.floor-s.basin.bottom)/.26)):0
+    const stone=q.unit==='ejecta-rim'?128+Math.round(127*rimDeposit(s,x,z)):
+      q.unit==='island'?255:q.unit==='wash-margin'?51:0
+    return [(red<<16)|(salt<<8)|stone,251]
+  }
   if(s.family==='aeolian'&&!q.water&&q.coverage>.045){
     const type=q.cover==='sand'?181:q.cover==='scrub'?182:q.cover==='scree'?183:184
     return [driftInk(s,q),type]
@@ -159,12 +194,13 @@ export function paintFormations(mask,res,tile,mats){
     for(let j=0;j<count;j++)for(let i=0;i<count;i++){
       const x=ox-HALF+(i+.5)*step,z=oz-HALF+(j+.5)*step
       const q=formationSample(s,x,z,s.level)
-      if(!q)continue
+      if(!q||s.basin&&(q.cover==='native'||q.unit==='basin-rim'))continue
       const patch=noise(s.seed+230,x/10,z/10)
+      if(q.unit==='ejecta-rim'&&rimDeposit(s,x,z)<.41+.27*patch)continue
       const minimum=wind?.044:(s.structure||s.host||s.slide) ? .009 : .29+patch*.28
       if(!q.water&&q.coverage<minimum)continue
       const loose=s.volume&&['scree','gravel','sand'].includes(q.cover)
-      const ink=q.water?mats.water:loose?mats.sand:inks[q.cover]??mats.rock
+      const ink=q.water?mats.water:loose||q.material==='salt'?mats.sand:inks[q.cover]??mats.rock
       // The whole apron carries a fractional exposure, including open
       // approaches. Only surfaces beneath the surveyed roof receive the
       // passage lighting code. A change of unit cannot draw a sharp border.
@@ -177,7 +213,7 @@ export function paintFormations(mask,res,tile,mats){
       const pigment=stone?exposure(s,q):null
       const horizon=s.structure?211+fraction(s,q,44):0
       const light=through?passageLight(s,x,z):1
-      const code=wind?driftInk(s,q):vault?35+Math.round(212*light):128
+      const code=wind?driftInk(s,q):vault?35+Math.round(212*light):q.material==='salt'?243:128
       const lithology=vault?vaultInks.indexOf(s.rock):0
       // The low red bits are normally guard bits. Here they retain the
       // deposit type while the thin margin shows its original substrate.

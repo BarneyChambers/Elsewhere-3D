@@ -1,7 +1,7 @@
 import {cycleSample} from './cycles/sound.js'
 import {clamp} from './geo.js'
 import {decodeBytes} from './files.js'
-import {actionLimit,loopLimit,victim,variation} from './audio-cues.js'
+import {actionLimit,loopLimit,victim,variation,minimumCueGain} from './audio-cues.js'
 import {centre,spatial,distant} from './audio-space.js'
 
 export const mixDefaults={effects:.92,ambience:.84,interface:.81,score:.68}
@@ -210,7 +210,7 @@ export class Mixer{
     return v
   }
   play(plan,rel=centre,follow=null){
-    if(!this.live||this.settings.mute||!plan||plan.gain*rel.gain<.003)return false
+    if(!this.live||this.settings.mute||!plan||plan.gain*rel.gain<minimumCueGain)return false
     if(this.settings[plan.channel]===0||plan.channel==='score'&&!this.settings.music)return false
     const sample=this.pick(plan.family,plan.index)
     if(!sample){

@@ -62,6 +62,7 @@ import {Game} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
+import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
 import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
@@ -1363,6 +1364,7 @@ class App{
       }
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
@@ -1875,6 +1877,7 @@ class App{
           this.input.mouseAt=0
         }
         drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
+        if(this.playing)showCaptions(this.audio.captions,update)
         if(t-this.prev>42&&this.playing){
           this.prev=t
           // Aim now reflects the frame the player sees, including the

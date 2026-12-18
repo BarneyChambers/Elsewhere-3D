@@ -18,6 +18,18 @@ Open the game in a current desktop browser. It checks WebGL 2 limits, world work
 
 **Settings → Browser & diagnostics** shows browser warnings and a report preview. Choose a symptom and inspect the text. The report includes build IDs, browser family, preset and capability status. The world seed and performance readings are optional while playing. **Save report** writes the displayed JSON to your device. Review it before sharing. It contains no saved progress or raw crash logs.
 
+## Readability
+
+In **Settings**, choose **Menu text size** or **HUD size** to enlarge either part of the interface to **125%** or **150%**. The HUD includes prompts, the action bar, your condition and the current objective. Larger menus can scroll. Use **Tab** and **Shift + Tab** to move between controls. The embedded world atlas, street signs, artwork and scenery have their own scale.
+
+**High contrast** puts text on opaque backgrounds and strengthens focus outlines. In the survival gauges, **!** marks a low supply at 50% or less and **!!** marks a critical level at 20% or less. The active action bar slot has a triangle. A diagonal line marks an assigned item that you no longer carry.
+
+## Sound captions
+
+Under **Settings → Sound**, choose **Warnings** for attacks, nearby gunfire, breaking glass, skids, radio signals and other warnings. **Warnings and actions** also includes your shots, reloading, nearby footsteps, doors and equipment. Captions work with sound muted or unavailable. The setting starts **Off**.
+
+Up to three cues appear below the compass. **!** marks an urgent cue. Repeated attacks on the same side have a count. Quieter activity gives way to warnings. **Camera** directions are relative to where you look, **Compass** uses the eight compass points and **Hidden** removes the direction. A cue points to where the sound occurred. It cannot track a silent enemy. A reader can announce new cues as a group. Music, background ambience, your own footfalls and ordinary menu clicks are omitted.
+
 ## Motion and flash settings
 
 Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately. **Reset** returns both to the automatic settings.

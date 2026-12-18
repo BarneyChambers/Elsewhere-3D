@@ -390,7 +390,7 @@ class Sector {
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
     vegetation(this)
-    if(this.riverDepth)buildRiverCover(this)
+    if(this.riverFlow)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
       else buildBankCover(this,site)

@@ -14,7 +14,7 @@ import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {BuiltGround,gradeBlend as smooth,gradeStep as step,gradeEase as ease} from '../Elsewhere/src/grade.js'
 import {cutRoadbeds} from './roadbed.js'
-import {carveRiver} from './riverbed.js'
+import {carveRiver,stageLake} from './riverbed.js'
 import {bridgeApproaches} from './river-bridges.js'
 
 const stride=SIZE/GRID
@@ -121,7 +121,10 @@ export class Relief extends BuiltGround{
     for(const s of tile?.formations??this.w.formationsIn?.(centerBox(p,HALF))??[]){
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++){
         const q=formationSample(s,x0+x*stride,z0+z*stride,heights[k])
-        if(q)heights[k]=q.floor
+        if(q){
+          heights[k]=q.floor
+          if(tile&&s.basin?.shore)stageLake(tile,heights,k,s,q)
+        }
       }
     }
     const roadway=cutRoadbeds(this,p,heights,fs,plans,tile)

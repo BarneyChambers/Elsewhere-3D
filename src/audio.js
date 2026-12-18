@@ -5,7 +5,8 @@ import {airframes} from './airframes.js'
 import {worstTyre} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
-import {handling,material,planCue,wallEvents} from './audio-cues.js'
+import {cues,handling,material,minimumCueGain,planCue,wallEvents} from './audio-cues.js'
+import {Captions,captionRule} from './captions.js'
 import {weaponCues,reportLayers,actionFoley} from './audio-fire.js'
 import {TapePlayer} from './tape-player.js'
 import {Mixer} from './audio-mixer.js'
@@ -23,6 +24,7 @@ function device(ctx,method){
 export class Sound{
   constructor(settings,random=Math.random){
     this.opts=settings;this.random=random
+    this.captions=new Captions(settings)
     this.cool=new Map()
     this.live=true;this.reset()
   }
@@ -100,9 +102,13 @@ export class Sound{
     return this.mixer.play({family,gain,rate,delay,priority,channel,room},rel)
   }
   play(event,g,p,amp=1,y,follow=null,rel){
-    if(!this.live||!this.mixer||this.opts.mute||amp<=0)return false
-    const t=this.ctx.currentTime
-    if(t<(this.cool.get(event)??0))return false
+    if(!this.live||amp<=0)return false
+    const t=this.ctx?.currentTime
+    const ready=this.mixer&&!this.opts.mute&&t>=(this.cool.get(event)??0)
+    const away=this.opts.captionMode&&p&&g?.p&&Math.hypot(p[0]-g.p[0],p[1]-g.p[1])>.94
+    const rule=this.opts.captionMode&&g?.p&&captionRule(event,away)
+    const caption=this.captions.wants(rule)
+    if(!ready&&!caption)return false
     if(follow&&y==null&&p)y=g?.space?.height?.(p)
     const wall=wallEvents.has(event)
     if(wall&&p)follow={p,y,wall:true}
@@ -115,6 +121,11 @@ export class Sound{
       if(event==='scrape')rel={...rel,pan:clamp((car?.lateral||0)*.118,-.659,.659)}
       if(event==='suspension')rel={...rel,pan:clamp((car?.sideLoad??.5)-.5,-.4,.4)}
     }
+    // Muting or exhausting the hardware voice budget does not suppress
+    // warnings. Apply the same source and propagation threshold first.
+    if(caption&&clamp(amp,0,1.75)*cues[event][1]*rel.gain>=minimumCueGain)
+      this.captions.hear(g,rule,p,wall?y-1.21:y)
+    if(!ready)return false
     const plan=planCue(event,g,rel,amp,this.random,follow)
     if(!plan||t<(this.cool.get(plan.key)??0))return false
     this.cool.set(plan.key,t+plan.spacing)
@@ -196,6 +207,7 @@ export class Sound{
     if(Object.hasOwn(cues,id))this.play(cues[id])
   }
   update(g,playing,listen=playing){
+    this.captions.advance(g,this.live&&playing)
     if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running'){
       if(this.game&&this.game!==g){this.game=undefined;this.reset()}
       return

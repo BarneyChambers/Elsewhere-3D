@@ -40,6 +40,7 @@ export function formationCards(engine){
       text:m.description,change:m.change,processes:m.processes,needs:m.prerequisites,rows,
       cross,span:Math.round(passage&&!cross?passage.at(-1).u-passage[0].u:2*half),camera,
       ...(s.structure&&{beds:s.structure.beds,spacing:s.structure.spacing}),
+      ...(s.basin&&{basin:true,walk:formPoint(s,-.61*s.a,0),headingIn:angle}),
       ...(s.slide&&{walk,headingIn:angle,volume:Math.round(s.slide.volume),runout:s.slide.runout}),
       ...(passage&&{walk:passage[0].p,headingIn:Math.atan2(passage[8].p[0]-passage[0].p[0],
         passage[0].p[1]-passage[8].p[1])}),

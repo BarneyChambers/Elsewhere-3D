@@ -2,7 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
-import {makeFrame} from '../src/server-frame.js'
+import {encodeFrame} from '../src/server-frame.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {packPeer} from '../src/peer-wire.js'
 import {dist2} from '../src/geo.js'
@@ -88,7 +88,7 @@ function samples(){
   return grid
 }
 function display(c,grid=samples()){
-  const data=makeFrame(c.g,c.frame,grid)
+  const data=encodeFrame(c.g,c.frame,grid)
   const known=c.frame.known??=new Map(),near=[],visible=new Set()
   grid.near(c.g.p,210,v=>{
     if(c.role===v.role)return
@@ -98,7 +98,8 @@ function display(c,grid=samples()){
   })
   near.sort((a,b)=>a.d-b.d)
   const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
-    decisions:c.decisions?.splice(0),data,net}
+    decisions:c.decisions?.splice(0),net}
+  let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
     known.clear()
@@ -129,11 +130,10 @@ function display(c,grid=samples()){
     for(const id of known.keys())if(!visible.has(id))known.delete(id)
     // Only JSON.stringify output is joined here. The gateway never clones
     // or parses the numerical rows a second time.
-    const raw=JSON.stringify(message).slice(0,-1)+',"peers":['+peers.join(',')+']}'
-    send({op:'frame',role:c.role,epoch:c.epoch,raw})
-    return
+    tail=',"peers":['+peers.join(',')+']'
   }
-  send({op:'frame',role:c.role,epoch:c.epoch,raw:JSON.stringify(message)})
+  const raw=JSON.stringify(message).slice(0,-1)+',"data":'+data.raw+tail+'}'
+  send({op:'frame',role:c.role,epoch:c.epoch,raw})
 }
 function idle(g){return {input:{},paused:true,camYaw:g.camYaw,pitch:g.pitch}}
 function simulate(){

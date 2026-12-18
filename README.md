@@ -195,3 +195,9 @@ All 18 mass movement visits have an in-game photograph, a cross-section and a sa
 After a build, run `pnpm review:visual` with development dependencies, local Playwright and Chrome. It opens three named survey cards offline at 1280 × 720, compares local colours and detail against the checked-in photographs and saves eight motion frames per site under `dist/review`. To inspect one site, run `pnpm review:visual rockslide`. The JSON includes graphics device, build, camera, measured differences and thresholds. Review the frames when the camera, terrain, weather or hardware changes. The command never replaces the original pictures.
 
 Tolerances are local engineering checks calibrated on one desktop. The weight of a single coloured pixel in the mean error is its mean absolute change across the three colour channels. The changed fraction counts differences over 24 on that scale. Detail compares the average difference from four neighbouring pixels in luminance. The snow patch also limits the fraction with luminance contrast over 10. A moving landmark and a missing light must trigger the synthetic checks.
+
+### Closed lakes and salt flats
+
+Open **Postcards → Landforms → Closed basins**. Each of the four photographs has a cross-section and a dry approach above the surveyed high-water mark. Walk toward the centre of the kettle to wade and swim. Look for the bedrock island in the closed lake, the sloping tuff rim around the maar and the exposed floor of the dry playa.
+
+The worker carries signed depth at the same two-metre vertices as the bed. A positive depth raises the free surface to the Atlas datum. The local map retains the island hole and the high-water line. The flight renderer carries depth and the fraction of salt or stone into the distant mesh. The basins have no river current. The shipped world uses the current stage. The low and high scenarios are available to the paired survey and tests. They are static comparisons.

@@ -184,6 +184,7 @@ export function variation(count,previous,random=Math.random){
   return (previous+1+Math.floor(random()*(count-1)))%count
 }
 
+export const minimumCueGain=.003
 export const actionLimit=20
 export const loopLimit=11
 

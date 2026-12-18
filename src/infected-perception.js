@@ -39,6 +39,7 @@ export class Soundscape{
 
 export function listen(g,z,ground,sounds,step){
   let best=0,heard
+  const probe={}
   // The last equally strong cue wins. Start there so a sound that cannot
   // beat it even with a clear line needs no collision sweep. At a busy
   // interchange one listener can hear hundreds of overlapping reports.
@@ -55,7 +56,7 @@ export function listen(g,z,ground,sounds,step){
     // A wall cuts the range, particularly for light footfalls. A siren
     // or a blast still carries up a stairwell or through a closed door.
     const reach=e.radius*(e.motion?.48:.64)
-    if(reach<8*falloff&&g.space.cast(z.p,ground+1.2,e.p,e.y+.91,.035,g.driving,true)<.999){
+    if(reach<8*falloff&&g.space.cast(z.p,ground+1.2,e.p,e.y+.91,.035,g.driving,true,false,null,null,probe)<.999){
       if(d2>=reach*reach)continue
       score=priority+Math.min(8,reach/falloff)/age
     }

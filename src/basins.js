@@ -60,7 +60,7 @@ export function waterProfiles(relief,fs){
       plans.push({id:f.id,fall,span,box,area:pad(box,reach),reach,level:fall.tail})
       continue
     }
-    if(f.hydro||f.waterscape||f.kind!=='area'||!still(f.tags)||f.p.length<3||!f.box)continue
+    if(f.hydro||f.waterscape||f.formation||f.kind!=='area'||!still(f.tags)||f.p.length<3||!f.box)continue
     const cache=relief.waterLevels??=new Map()
     let plan=cache.get(f.id)
     if(!plan){

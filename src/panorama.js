@@ -298,7 +298,7 @@ export function panorama(land,origin,res=0,moved){
       if(!close)h=site.host||q.weight<1?r.height(x,z):q.top
       if(q.roof!=null&&visibleVault(site,origin))h=q.floor
       if(q.water)h=q.waterLevel
-      const tone=formationTone(site,q,c)
+      const tone=formationTone(site,q,c,x,z)
       c=tone[0];kind=tone[1]
     }
     if(grade&&kind===0){

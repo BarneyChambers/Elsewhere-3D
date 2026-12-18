@@ -81,7 +81,7 @@ export function landformAlbum(cards,model,profile=false){
     <div class="tripFooter">
       ${active.picture?button('sectionCard',image?'View section':'View photograph','map'):''}
       <p>Exploration · Separate save<br>Press N for the atlas.</p>
-      ${button('surveyVisit:'+id,active.volume?'Walk from crown':active.walk?'Walk from entrance':'Walk here','compass')}
+      ${button('surveyVisit:'+id,active.volume?'Walk from crown':active.basin?'Walk from bank':active.walk?'Walk from entrance':'Walk here','compass')}
       ${button('surveyFly:'+id,'Fly over','play','primary')}
     </div>`
 }

@@ -1,4 +1,4 @@
-import {effectStatus} from './display-options.js'
+import {displayScales,effectStatus} from './display-options.js'
 import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
@@ -81,9 +81,16 @@ const guideEntries=[
 ]
 export function settingsContent(s){
   const row=(k,v)=>`<label class="setting"><span>${esc(k)}</span>${v}</label>`
-  const select=(key,first)=>`<select data-option="${key}">${[first,'Reduced','Full'].map((label,i)=>
+  const select=(key,first,second='Reduced',third='Full')=>`<select data-option="${key}">${[first,second,third].map((label,i)=>
     `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${label}</option>`).join('')}</select>`
-  return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
+  const scale=key=>`<select data-option="${key}">${displayScales.map(n=>
+    `<option value="${n}" ${n===(s[key]||100)?'selected':''}>${n}%</option>`).join('')}</select>`
+  return '<h3 class="settingTitle">Readability</h3>'+
+    row('Menu text size',scale('textScale'))+row('HUD size',scale('hudScale'))+
+    row('High contrast',check('highContrast',s.highContrast))+
+    '<p class="note">HUD size changes the in-game readouts, prompts and action bar.</p>'+
+    '<h3 class="settingTitle">Graphics and controls</h3>'+
+    row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
@@ -93,8 +100,11 @@ export function settingsContent(s){
     '<p class="note">Reduced motion steadies the camera and stops menu animations. Reduced flashes soften impacts and keep warning lights steady.</p>'+
     row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
     row('Fade idle controls',check('fadeControls',s.fadeControls!==false))+row('Minimap',check('minimap',s.minimap!==false))+
-    row('Master volume',range('volume',0,1,.01,s.volume))+
+    '<h3 class="settingTitle">Sound</h3>'+row('Master volume',range('volume',0,1,.01,s.volume))+
     row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+
+    row('Sound captions',select('captionMode','Off','Warnings','Warnings and actions'))+
+    row('Sound direction',select('captionDirection','Camera','Compass','Hidden'))+
+    '<p class="note">Captions work when muted. Warnings include attacks, breaking glass and skids. Camera directions turn with you. Compass directions use north, east, south and west.</p>'+
     '<details class="audioMix"><summary>Sound mix</summary>'+
     row('Action and voices',range('effects',0,1,.01,s.effects))+
     row('Weather and wildlife',range('ambience',0,1,.01,s.ambience))+

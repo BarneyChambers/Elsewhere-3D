@@ -425,17 +425,21 @@ export class Space{
   // Replacing an array invalidates it automatically. In-place moves (e.g.
   // a knocked-over bin) explicitly discard the list.
   localItems(list,p,radius){
-    if(list.length<24||radius>20)return list
-    const x=Math.floor(p[0]/16),z=Math.floor(p[1]/16)
+    if(list.length<24||radius>56)return list
+    // Stove and interaction queries touch a much smaller neighbourhood
+    // than observer door snapshots. Both keep their exact final range.
+    const band=radius<=4?0:radius<=8?1:radius<=20?2:3
+    const size=band===0?8:band===3?32:16
+    const x=Math.floor(p[0]/size),z=Math.floor(p[1]/size)
     let cache=this.vicinity.get(list)
     if(!cache||cache.length!==list.length){
       cache={length:list.length,areas:new Map()}
       this.vicinity.set(list,cache)
     }
-    const small=radius<=8,k=key(x,z)*2+(small?1:0)
+    const k=key(x,z)*4+band
     let subset=cache.areas.get(k)
     if(!subset){
-      const midX=x*16+8,midZ=z*16+8,reach=small?16:28
+      const midX=(x+.5)*size,midZ=(z+.5)*size,reach=band===0?8:band===1?16:band===2?28:72
       subset=list.filter(f=>Math.abs(f.p[0]-midX)<=reach&&Math.abs(f.p[1]-midZ)<=reach)
       cache.areas.set(k,subset)
     }
@@ -604,7 +608,7 @@ export class Space{
   project(p,y,q,z,r=.025,panes=true,cover){
     return this.cast(p,y,q,z,r,null,false,panes,null,cover)
   }
-  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore,cover){
+  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore,cover,probe){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
@@ -627,7 +631,7 @@ export class Space{
         }
       }
     }
-    if(len<.001)return slab
+    if(len<.001||probe&&slab<.999)return slab
     const ux=dx/len,uz=dz/len
     const pad=r*Math.SQRT2
     const bounds=[Math.min(p[0],q[0])-pad,Math.min(p[1],q[1])-pad,Math.max(p[0],q[0])+pad,Math.max(p[1],q[1])+pad]
@@ -640,7 +644,7 @@ export class Space{
       if(s.brace&&throughBrace(s,lerp(p,q,t/len),h,r))return
       hit=t
     }
-    this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
+    const check=s=>{
       // A latch sight line ends on its own closed door. Keep the rest of
       // the wall, its lintel and all other doors solid.
       if(ignore&&(s.entity===ignore||s.step===ignore||ignore===routePastPanels&&s.pocket)||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
@@ -659,8 +663,16 @@ export class Space{
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))
       if(Math.abs(vb)<radius&&tb>-radius)test(s,Math.max(0,tb-Math.sqrt(radius*radius-vb*vb)))
+      // Hearing needs any obstruction. Re-test the last one before
+      // visiting the grid, only within this listener's synchronous sample.
+      if(probe&&hit/len<.999){
+        probe.wall=s
+        return true
+      }
       return !windows&&hit===0
-    },bounds,len>12?{x:p[0],z:p[1],dx,dz,pad:pad+this.endPad}:null,cover)
+    }
+    if(probe?.wall&&check(probe.wall))return hit/len
+    this.each(lerp(p,q,.5),len*.5+r+.02,check,bounds,len>12?{x:p[0],z:p[1],dx,dz,pad:pad+this.endPad}:null,cover)
     return hit/len
   }
   // A patch can add a cabinet to a room in a previous save. An object

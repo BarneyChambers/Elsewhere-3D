@@ -287,6 +287,7 @@ varying vec2 chartUV;
 varying vec4 treeUV;
 varying vec4 driftSurvey;
 varying vec3 depositMix;
+varying vec4 lakeSurvey;
 varying vec4 hillside;
 uniform float sheetSpan,detailFade,drawLimit,time;
 void main(){
@@ -299,6 +300,7 @@ void main(){
   treeUV=vec4(0.);
   driftSurvey=vec4(0.);
   depositMix=vec3(0.);
+  lakeSurvey=vec4(0.);
   if(k>=254.){
     coverage=vec2(0.);
     treeUV.z=k-253.;
@@ -308,6 +310,13 @@ void main(){
     worldPos+=rotorOffset(tone.rg*31.875-16.,vec2(cos(heading),sin(heading)),time);
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
+  }else if(k==251.){
+    float rock=step(.5,tone.b);
+    float coat=mix(1.,max(.001,(tone.b*255.-128.)/127.),rock);
+    lakeSurvey=vec4(vec3(tone.r*16.-8.,tone.g,max(rock,tone.b))*coat,coat);
+    groundColor=vec3(.521,.451,.342);
+    coverage=vec2(0.);
+    k=0.;
   }else if(k>=187.&&k<=250.){
     int rock=int(floor((k-187.)/8.));
     depositMix=bedPigment(rock);
@@ -377,6 +386,7 @@ varying vec2 chartUV;
 varying vec4 treeUV;
 varying vec4 driftSurvey;
 varying vec3 depositMix;
+varying vec4 lakeSurvey;
 varying vec4 hillside;
 varying vec3 groundColor,worldPos;
 varying vec2 coverage;
@@ -511,6 +521,28 @@ void main(){
      base=mix(base,stone,sat(treeUV.z)*(.74+.26*cliff));
    }else if(cliff>.01)base=mix(base,escarpment(vec3(p.x,worldPos.y,p.y),n),cliff);
    if(water>.0)base=mix(base,vec3(.105,.268,.294)*(.82+.28*field),water);
+   // Keep the surveyed dry pan, island and shallow shelves above the
+   // coarse regional pigment. Neither the elevation nor the shoreline
+   // depends on lighting. Only the fine surface colour varies here.
+   if(lakeSurvey.w>.001){
+     float coat=smoothstep(.0,.9,lakeSurvey.w);
+     vec3 bed=lakeSurvey.xyz/lakeSurvey.w;
+     float ripples=noise2(fieldUV*vec2(45.,85.)+time*vec2(.054,-.083))-.5;
+     float mineral=noise2(fieldUV*26.)-.5;
+     float edge=smoothstep(-.13,.18,bed.x+.045*mineral);
+     vec3 mud=mix(vec3(.586,.482,.336),vec3(.362,.328,.313),bed.z);
+     vec3 crust=vec3(.787,.755,.68)*(.93+.12*mineral+.11*field);
+     float wind=noise2(fieldUV*vec2(82.,42.))-.5;
+     float coarse=bed.z*(.18*wind+.31*mineral);
+     vec3 shore=mix(mud*(.73+.43*field+.16*mineral+coarse),crust,sat(bed.y+bed.y*(1.-bed.y)*wind));
+     shore=mix(shore,escarpment(vec3(p.x,worldPos.y,p.y),n),bed.z*.55);
+     shore=mix(shore,vec3(.772,.803,.84),settled(powder,snowDrift(p),.23));
+     vec3 lake=mix(vec3(.133,.304,.332),vec3(.045,.143,.177),smoothstep(.15,5.7,bed.x));
+     lake*=.836+.235*field+.12*ripples;
+     lake=mix(vec3(.42,.393,.317),lake,smoothstep(-.07,.93,bed.x));
+     base=mix(base,mix(shore,lake,edge),coat);
+     water=mix(water,edge,coat);
+   }
    if(driftSurvey.w<-.001){
      float edge=-driftSurvey.w;
      float coat=sat(driftSurvey.z+.61*cliff*edge);
@@ -546,7 +578,8 @@ void main(){
    col=mix(col,min(lit,vec3(.74))+over/(1.+3.85*over),smoothstep(.04,.79,treeUV.w)*smoothstep(.0,.56,driftSurvey.z));
  }
  if(water>.32&&!built&&!canopy){
-   vec3 rd=reflect(ray,vec3(0.,1.,0.));
+   float shimmer=lakeSurvey.w*(noise2(p*vec2(.114,.282)+time*vec2(.035,.071))-.5);
+   vec3 rd=reflect(ray,normalize(vec3(.052*shimmer,1.,-.081*shimmer)));
    float glitter=pow(sat(dot(rd,sun)),97.);
    col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
  }
@@ -1347,7 +1380,9 @@ void main(){
    reflectivity=(m==29||m==30)?.137*damp:.012*damp;
  }else if(m==5){
    float w,edge=0.;
-   if(river){
+   // A unit bearing always has a non-zero pair. Closed water carries
+   // zero in both bytes, so wind can ripple it without a false current.
+   if(river&&vc.g+vc.b>.04){
      float depth=max(.0,vc.r*8.25-1.5);
      vec2 current=vc.gb*2.-1.;
      current*=inversesqrt(max(.001,dot(current,current)));
@@ -1379,7 +1414,13 @@ void main(){
      w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
      n=normalize(n+vec3(sin(w*3.14)*.047,0.,cos(w*4.1)*.058));
      albedo=vec3(.095,.191,.198)*(.84+w*.14);
-     if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
+     if(river){
+       float depth=max(.0,vc.r*8.25-1.5);
+       edge=1.-smoothstep(.012,.41,depth);
+       vec3 lake=mix(vec3(.143,.326,.35),vec3(.036,.132,.161),smoothstep(.25,5.7,depth));
+       vec3 margin=tex(4,uv*.39+n.xz*.29)*vec3(.614,.654,.596);
+       albedo=mix(margin,lake,smoothstep(-.07,.93,depth))*(.87+w*.13);
+     }else if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
      else if(band>=211.&&band<255.){
        vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
        albedo=sounding*(.84+w*.14);
@@ -1432,6 +1473,12 @@ void main(){
    if(m==17)albedo=mix(albedo,vec3(.52,.22,.07),grit*3.);
  }else if(m==6||m==8||m==7){
    albedo=m==8?tex(12,uv*.13)*vec3(1.14,1.24,1.36):m==7?tex(13,uv*.24)*vec3(1.32,1.38,1.47):tex(2,uv*.18)*.77;
+   if(m==7&&band==255.&&abs(inkCell.b*255.-243.)<.5){
+     float scald=noise2(uv*.074)+.37*noise2(uv*.53);
+     float crack=1.-smoothstep(.012,.046,abs(scald-.62));
+     albedo=mix(albedo,vec3(.778,.751,.695),.57+.24*scald-.34*crack);
+     spec=.04+.17*wet;
+   }
  }else if(m==16)albedo=tex(6,uv*.34);
  else {
    albedo=tex(4,uv*.28);

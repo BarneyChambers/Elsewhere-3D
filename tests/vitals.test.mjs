@@ -13,8 +13,8 @@ test('the fill, text and accessible meter value stay in sync while stamina chang
   const g=avatar(),panel={
     classList:{toggle(key,n){panel[key]=n}},
     set innerHTML(markup){
-      assert.equal((markup.match(/role="meter"/g)||[]).length,4)
-      const bar=()=>({firstElementChild:{style:{}}})
+      assert.equal((markup.match(/role="meter"/g)||[]).length,6)
+      const bar=()=>({firstElementChild:{style:{}},setAttribute(key,v){this[key]=v}})
       const health={children:[{},{},bar(),bar()],classList:{toggle(){}}}
       health.lastElementChild=health.children[3]
       this.firstElementChild=health
@@ -27,10 +27,14 @@ test('the fill, text and accessible meter value stay in sync while stamina chang
   const [hp,food,water,energy,warmth]=panel.children
   assert.equal(panel.pulse,true)
   assert.equal(hp.children[1].textContent,83)
+  assert.equal(hp.children[2]['aria-valuenow'],83)
+  assert.equal(hp.lastElementChild['aria-valuenow'],90)
   assert.equal(hp.lastElementChild.firstElementChild.style.width,'90%')
   assert.equal(food.className,'need warning')
   assert.equal(water.className,'need critical')
   assert.equal(water['aria-valuenow'],13)
+  assert.equal(water['aria-valuetext'],'13% · critical')
+  assert.equal(food['aria-valuetext'],'50% · warning')
   assert.equal(water.style['--empty'],'87%')
   assert.equal(energy.lastElementChild.textContent,'89%')
   assert.equal(warmth.style['--empty'],'0%')
@@ -40,6 +44,7 @@ test('the fill, text and accessible meter value stay in sync while stamina chang
   assert.equal(panel.pulse,false)
   assert.equal(panel.children[2],water)
   assert.equal(hp.lastElementChild.firstElementChild.style.width,'40%')
+  assert.equal(hp.lastElementChild['aria-valuenow'],40)
   assert.equal(food.style['--empty'],'100%')
   assert.equal(food.lastElementChild.textContent,'0%')
 })

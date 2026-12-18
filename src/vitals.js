@@ -30,7 +30,7 @@ function gauge([key,label,shape,detail]){
 // on every frame would restart the low-resource pulse while running.
 export function drawNeeds(panel,g,motion){
   if(!panel.firstElementChild){
-    panel.innerHTML='<div id="health">'+icon('health',26)+'<strong></strong><span><b></b></span><span><b></b></span></div>'+meters.map(gauge).join('')
+    panel.innerHTML='<div id="health">'+icon('health',26)+'<strong aria-hidden="true"></strong><span role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><b></b></span><span role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100"><b></b></span></div>'+meters.map(gauge).join('')
     panel.last=null
   }
   panel.classList.toggle('pulse',motion!==false)
@@ -39,10 +39,12 @@ export function drawNeeds(panel,g,motion){
     health.hp=hp
     health.classList.toggle('bad',hp<38)
     health.children[1].textContent=hp
+    health.children[2].setAttribute('aria-valuenow',hp)
     health.children[2].firstElementChild.style.width=hp+'%'
   }
   if(health.run!==run){
     health.run=run
+    health.lastElementChild.setAttribute('aria-valuenow',run)
     health.lastElementChild.firstElementChild.style.width=run+'%'
   }
   for(let i=0;i<meters.length;i++){
@@ -51,6 +53,7 @@ export function drawNeeds(panel,g,motion){
     node.last=n
     node.className='need '+condition(n)
     node.setAttribute('aria-valuenow',n)
+    node.setAttribute('aria-valuetext',n+'% · '+condition(n))
     node.style.setProperty('--empty',(100-n)+'%')
     node.lastElementChild.textContent=n+'%'
   }

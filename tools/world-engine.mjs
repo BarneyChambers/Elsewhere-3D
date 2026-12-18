@@ -6,6 +6,7 @@ import {SIZE,dist2,tile} from '../src/geo.js'
 import {unpackObstacles} from '../src/sector-packet.js'
 import {SectorStream,loadRing} from '../src/sector-stream.js'
 import {canTravel,finishTrip} from '../src/transit.js'
+import {TerrainCache} from './terrain-cache.mjs'
 
 // Atlas generation is CPU-bound. A second worker keeps a long sector query
 // from stalling an already active player in this room.
@@ -13,6 +14,7 @@ class Terrain{
   constructor({seed,nonce,mode}){
     this.id=0
     this.pending=new Map()
+    this.tiles=new TerrainCache((op,args)=>this.request(op,args))
     const worker=this.worker=new Worker(new URL('./terrain-worker.mjs',import.meta.url),{
       workerData:{seed,nonce,mode},resourceLimits:{maxOldGenerationSizeMb:512}})
     worker.on('message',({id,data,error})=>{
@@ -26,7 +28,8 @@ class Terrain{
     worker.on('error',error=>this.close(error))
     worker.on('exit',()=>this.close(Error('Terrain generator stopped.')))
   }
-  ask(op,args){
+  ask(op,args){return this.tiles.ask(op,args)}
+  request(op,args){
     if(this.error)return Promise.reject(this.error)
     return new Promise((resolve,reject)=>{
       const id=++this.id
@@ -37,6 +40,7 @@ class Terrain{
   close(error=Error('World closed.')){
     if(this.error)return
     this.error=error
+    this.tiles.close(error)
     for(const task of this.pending.values())task.reject(error)
     this.pending.clear()
     this.worker.terminate()
@@ -183,7 +187,7 @@ export class WorldEngine{
         g.saveClock=g.time
         g.climateControl=other.climateControl
       }
-      for(const d of tiles)g.integrate(d)
+      g.integrateRing(tiles)
       g.readyAtSpawn(!!saved)
       if(!saved&&role!=='host'){
         const index=this.games.size,theta=g.yaw+Math.max(0,index-1)*2.39996
@@ -265,7 +269,7 @@ export class WorldEngine{
       g.relocate(destination,{shared:true})
       this.registerTraffic(g)
       g.trafficReplica=!!peer&&dist2(g.p,peer.p)<115**2
-      for(const d of tiles)g.integrate(d)
+      g.integrateRing(tiles)
       g.readyAtSpawn(false,true)
       g.wildlife.stream(g)
       this.startStream(g)

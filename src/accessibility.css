@@ -1,0 +1,392 @@
+/* Local device preferences. Zoom the UI independently of the WebGL scene.
+   A scaled panel gets a smaller layout viewport and can reflow and scroll. */
+:root{--menu-scale:1;--hud-scale:1}
+:root[data-text="125"]{--menu-scale:1.25}
+:root[data-text="150"]{--menu-scale:1.5}
+:root[data-hud="125"]{--hud-scale:1.25}
+:root[data-hud="150"]{--hud-scale:1.5}
+.sheet .settingTitle{font-size:23px;color:var(--warm);margin-top:23px}
+.sheet header+.settingTitle{margin-top:0}
+label.setting{cursor:pointer;gap:8px;padding-block:4px}
+label.setting:focus-within{background:#ffffff0a}
+label.setting+.note{margin-top:9px}
+#panel .setting input[type=checkbox]{width:21px;height:21px}
+.sheet :is(header,.setting,.choice,.split,.row)>:not(svg,.square){min-width:0}
+#panel :is(.setting,header,.choice,.button,.item){overflow-wrap:anywhere}
+.sheet label.setting{flex-wrap:wrap}
+.sheet label.setting>select{max-width:100%}
+.sheet label.setting .row{margin-left:auto}
+.sheet header .eyebrow{overflow-wrap:anywhere}
+.sheet .button{max-width:100%}
+@media(max-width:550px){
+ .sheet :is(.setting,.actions,.row,.split){flex-wrap:wrap}
+ .sheet .setting select{max-width:100%}
+ .sheet .setting .row{max-width:100%}
+}
+
+/* Use the available sheet width, including narrower desktop windows. */
+:where(:root[data-text]:not([data-text="100"])){
+ #panel{grid-template-columns:minmax(0,1fr);padding:2.5vh 2.5vw}
+ #panel>.sheet,#panel>.locker,.atlasbar,#photo,#loading>*,#menu,#home .version,.tag,#runtimeHint{zoom:var(--menu-scale)}
+ #panel>.sheet{
+   container:sheet / inline-size;max-width:calc(95vw / var(--menu-scale));max-height:calc(95dvh / var(--menu-scale));
+   padding:clamp(15px,2.4vw,32px);scroll-padding:10px;overflow-wrap:anywhere
+ }
+ .sheet header{margin-bottom:14px}
+ .sheet h2{font-size:clamp(25px,2.6vw,40px)}
+ .sheet .actions .button{min-height:39px;padding:8px 12px}
+ .sheet .tabs{flex-wrap:wrap;gap:4px}
+ .sheet .tabs button{white-space:normal;padding:8px 11px}
+ .sheet .list{max-height:calc(44vh / var(--menu-scale))}
+ #fieldmap{height:clamp(185px,calc(48vh / var(--menu-scale)),580px)}
+ #panel:has(.locker){padding:0;place-items:safe center}
+ #panel>.locker{
+   container:pack / inline-size;--gap:10px;--pad:12px;
+   width:min(calc(96vw / var(--menu-scale)),1630px);height:auto;
+   min-height:calc(95dvh / var(--menu-scale));padding-block:8px;
+   grid-template-rows:auto 1fr auto auto
+ }
+ .invBar,.invBar nav,.invHead,.invSub,.invGauge{flex-wrap:wrap}
+ .invBar nav{gap:10px 17px}
+ .invBar>div{flex:1 1 105px}
+ .invBar>div>span:last-child{overflow-wrap:anywhere;white-space:normal}
+ .invPane{padding:var(--pad)}
+ .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}
+ .invScroll{flex:1 1 auto;min-height:100px;max-height:calc(51vh / var(--menu-scale))}
+ .invInspect,.invBottom{position:static;max-height:none;overflow:visible}
+ .invActions .invButton,.invSub small,.invHead small{white-space:normal}
+ .itemGrid{grid-template-columns:repeat(auto-fill,minmax(min(55px,100%),1fr))}
+ .packSlot,.barKeys .slot{min-height:40px}
+ .invIdentity h3,.invHead h2{overflow-wrap:anywhere}
+ .turntable{min-height:140px}
+ .mannequin .wornGrid{margin:0}
+ .wearGrid,.shoulders{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
+ .wearSlot .seam,.wearSlot .painted{width:28px}
+ .wearSlot :is(span,small),.shoulderSlot span,.invActions .invButton{overflow-wrap:anywhere;white-space:normal}
+ .wearSlot small{letter-spacing:.01em}
+ .locker .invBar nav button{min-height:31px}
+ .barKeys{width:100%}
+ .barKeys .slot :is(b,em){background:#06141cdd;font-size:13px}
+ .home-content{
+   inset:3vh var(--margin) max(77px,10.5vh);gap:2vh;justify-content:safe center;
+   overflow:auto;scrollbar-width:thin;scroll-padding:8px;padding:6px 1.6vw
+ }
+ #brand{margin:0 0 .4vh 0;width:min(var(--logowidth),58vh,100%);flex:none}
+ #menu{width:min(calc(100% - 18px),clamp(206px,20.4vw,426px));margin-inline:min(1vw,9px);flex:none;padding-bottom:4px}
+ #menu .button:focus-visible{transform:none}
+ #menu .button{min-height:clamp(29px,4.6vh,65px);font-size:clamp(19px,min(1.9vw,3.7vh),42px)}
+ #menu .button.primary{min-height:clamp(34px,5.65vh,79px);font-size:clamp(20px,min(2.2vw,4.1vh),49px)}
+ #brand .tag{width:fit-content;max-width:100%;white-space:normal;margin:6px 0 0;letter-spacing:.07em;font-size:clamp(13px,min(1.3vw,1.95vh),24px)}
+ #home-footer{bottom:max(17px,3.2vh)}
+ #home .version{gap:9px;font-size:clamp(12px,1vw,19px);flex-wrap:wrap}
+ #runtimeHint{max-width:calc(40vw / var(--menu-scale))}
+ #loading{overflow:auto;justify-content:safe flex-end}
+ #loading>*{max-width:100%;overflow-wrap:anywhere}
+ #photo{container:photo / size}
+ .photoTitle{left:2.5%;top:3%;max-width:47%;overflow-wrap:anywhere}
+ .photoFocus{top:3%;right:2.5%;bottom:auto;max-width:45%;padding:7px 11px;gap:8px}
+ .photoFocus input{max-width:100%;width:12cqw}
+ .photoTools{max-height:32%;bottom:2%;overflow:auto;padding:8px 10px}
+ .photoTools input[type=range]{width:14cqw}
+ .photoTools .button{min-height:34px;padding:7px 11px}
+ .skyTools{top:calc(3% + 68px);right:2.5%;max-width:95%}
+ #photo:has(#skyForm:not([hidden])) .photoFocus{visibility:hidden}
+ #photo:has(#skyForm:not([hidden])) .skyTools{top:2%}
+ .skyForm{max-width:95cqw;max-height:calc(62cqh - 55px);gap:8px}
+ .atlasbar{min-height:0;gap:5px;padding:5px}
+ .atlasbar .button{font-size:15px;min-height:32px;padding:6px 9px}
+}
+
+@container sheet (max-width:695px){
+ .sheet .createGrid,.sheet .columns,.sheet .guide{grid-template-columns:minmax(0,1fr);gap:14px}
+ .sheet .createGrid .fitting{grid-template-rows:195px auto auto}
+ .sheet .createGrid #stand{min-height:0}
+ .sheet .guide{row-gap:0}
+ .sheet :is(.row,.split,.setting,.station,.tools){flex-wrap:wrap;max-width:100%}
+ .sheet .guide .setting>kbd{margin-left:auto}
+ .sheet :is(.recipeDetails,.itemInfo){max-height:none}
+ .sheet .choice{padding:12px;gap:10px}
+ .sheet .item{gap:7px;padding-inline:8px}
+ .sheet .testKit{flex-wrap:wrap}
+ .sheet .choice :is(strong,small){white-space:normal}
+ .sheet :is(.crewModes,.crewLink,.statGrid,.tradeSheet){grid-template-columns:minmax(0,1fr)}
+}
+@container sheet (max-width:405px){
+ .sheet :is(.row,.split)>:is(select,input),.sheet label.setting :is(select,.row){width:100%;max-width:100%}
+ .sheet label.setting input[type=range]{width:100%}
+ .sheet label.setting .row{flex-wrap:nowrap}
+ .sheet .setting{padding-block:8px}
+ .sheet .save-row{flex-wrap:wrap;justify-content:flex-end}
+ .sheet .save-row .choice{flex:1 0 100%}
+ .sheet .actions .button{width:100%;min-width:0}
+ .sheet .choice>svg{display:none}
+ .sheet .changeOutfit button{flex-basis:32px}
+}
+@container pack (max-width:965px){
+ .locker .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);grid-template-rows:minmax(170px,1fr) auto}
+ .locker .vicinity{grid-area:1/1}
+ .locker .mannequin{grid-area:2/1}
+ .locker .carried{grid-area:1/2/3/3}
+ .locker .turntable,.locker .invBottom>span:last-child{display:none}
+ .locker .invHead h2{font-size:26px}
+ .locker .barEditor{grid-template-columns:1fr;padding:7px;gap:6px}
+ .locker .barEditor>div:first-child{display:flex;gap:10px;flex-wrap:wrap}
+ .locker .barEditor small{order:1}
+}
+@container pack (max-width:620px){
+ .locker .invColumns{display:flex;flex-direction:column}
+ .locker .mannequin{order:1}
+ .locker .invBar button svg,.locker .invBar .invInlay svg,.locker .floorTarget{display:none}
+ .locker .invBar nav{flex-wrap:wrap}
+ .locker .invBar>div{flex:1 1 100%}
+ .locker .barKeys{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
+@container photo (max-width:665px){
+ #photo .photoFocus{top:auto;bottom:35%;width:fit-content;right:2%;max-width:96%}
+ #photo .photoFocus label{min-width:0}
+ #photo .photoFocus select{min-width:85px}
+ #photo .photoTitle span:not(#shotTime){display:none}
+ #photo .skyTools{top:3%}
+ #photo .skyForm{max-height:calc(62cqh - 55px);padding:9px}
+ #photo:has(#skyForm:not([hidden])) .photoTitle{visibility:hidden}
+ #photo .photoTools input[type=range]{width:21cqw}
+}
+@media(max-height:660px) and (min-width:705px){
+ :root[data-text]:not([data-text="100"]) #menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(87%,440px);gap:6px 12px}
+ :root[data-text]:not([data-text="100"]) #menu .button.primary{margin:0}
+ :root[data-text]:not([data-text="100"]) #menu .button{padding-inline:.36em}
+}
+
+/* Keep HUD controls in their own layout grid. The crosshair, projection
+   points and steering stick remain at the same world coordinates. */
+.readouts{display:contents}
+:where(:root[data-hud]:not([data-hud="100"])){
+ #hud,#messages{zoom:var(--hud-scale)}
+ #hud{container:hud / size}
+ #messages{max-width:32%;top:21%;right:2%;overflow-wrap:anywhere}
+}
+@media(max-width:1175px),(max-height:625px){
+ #hud{container:hud / size}
+}
+@media(max-width:840px){
+ :root[data-text="100"] #photo .photoFocus{top:auto;bottom:35%}
+}
+@container hud (width>0px){
+ .hud-top{top:3%;left:2%;right:2%}
+ .hud-top>div:first-child{max-width:31%;overflow-wrap:anywhere}
+ #objective,#objective:has(.flightFix),#intro,#crewHud{max-width:100%}
+ #objective{padding:6px 9px}
+ #objective b,#time{font-size:clamp(19px,1.55vw,34px)}
+ #objective small,#time .tiny{font-size:clamp(13px,.95vw,17px);letter-spacing:.025em}
+ #time{max-width:30%;overflow-wrap:anywhere}
+ #compass{width:min(34%,540px);top:0}
+ #intro h2{font-size:clamp(19px,1.7vw,30px)}
+ #directions{margin-top:5px}
+ #directions small{font-size:12px;letter-spacing:.025em;margin-left:0}
+ .flightFix{grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px;gap:4px}
+ .flightFix span:last-child{max-width:100%}
+ #hud .readouts{display:grid;position:absolute;inset:auto 2% 3%;
+   grid-template-columns:max-content minmax(0,1fr) max-content;
+   grid-template-areas:"context prompts hints" "needs strip ammo";
+   align-items:end;gap:10px}
+ #bottom,#gearCorner{display:contents}
+ #hud #context{position:static;grid-area:context;max-width:23cqw;width:fit-content;min-width:0;margin:0;font-size:16px}
+ #hud #minimap{position:static;width:clamp(86px,19cqh,170px)}
+ #hud:has(#hotbar .slot) #minimap{position:static}
+ #bottom #needs{grid-area:needs;justify-self:start;gap:8px}
+ #bottom #health{min-width:clamp(87px,9cqw,139px)}
+ #bottom .need svg{width:clamp(32px,2.5cqw,44px)}
+ #hud #bottom #hints{grid-area:hints;position:static;justify-self:end;font-size:16px;gap:4px;margin:0}
+ #hints kbd,#hotbar kbd{font-size:12px}
+ #bottom #ammoHud{grid-area:ammo;justify-self:end}
+ #bottom #hotbar,#bottom #hotbar:has(.slot){
+   position:static;grid-area:strip;width:100%;max-width:100%;justify-content:center;align-items:end;transform:none;
+   min-width:0;gap:3px
+ }
+ #hotbar .slot{aspect-ratio:1;max-width:min(8cqh,72px);min-height:41px}
+ #hotbar .slot b,#hotbar .slot em{font-size:clamp(13px,1vw,19px);padding:0 2px;background:#06141cca}
+ #hotbar .slot b{left:1px;top:1px}
+ #hotbar .slot em{bottom:0}
+ #hotbar .dash{zoom:1;transform:none;flex-wrap:wrap;justify-content:center;padding:5px 11px}
+ #hotbar .action{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;font-size:16px}
+ #hud #prompts:not(.lifting){
+   grid-area:prompts;position:static;justify-self:center;align-self:end;
+   width:fit-content;max-width:100%;white-space:normal;overflow-wrap:anywhere;transform:none
+ }
+ #hud #prompts .action{padding:7px 14px;gap:7px}
+ #hud #loadNotice{top:auto;bottom:calc(50cqh - 3cqh + 25px)}
+ #hud .target{font-size:13px}
+ #hud .target:not(.selectedTarget){max-width:34%;flex-wrap:wrap;justify-content:center;text-align:center}
+ #hud #telemetry{right:2%;font-size:12px}
+}
+@container hud (max-width:1175px){
+ #hud .readouts{grid-template-columns:28% minmax(0,1fr) 24%;grid-template-areas:"context prompts hints" "needs . ammo" "strip strip strip";gap:6px}
+ #hud #bottom #hints{font-size:15px}
+ #hud #bottom #hotbar .slot{max-width:min(10cqh,59px)}
+ #hud #bottom #needs{gap:7px}
+ #hud #context #minimap{width:clamp(80px,19cqh,123px)}
+ #hud #prompts .action{padding:6px 8px;gap:5px;font-size:16px}
+ #hud #bottom #hotbar{min-height:0}
+ #hud #context{max-width:100%;display:flex;gap:6px;align-items:end}
+ #hud #context #condition{max-width:100%;overflow-wrap:anywhere}
+}
+@container hud (max-height:580px){
+ #hud #intro,#hud #bottom #hints>div:nth-child(n+5){display:none}
+ #hud #bottom #hints{gap:1px}
+ #hud #bottom .ammoDial{padding:4px 8px;min-width:145px}
+ #hud #bottom .ammunition strong{font-size:35px}
+ #hud #bottom .ammunition{margin:3px 0}
+ #hud #bottom .ammunition div b{font-size:19px}
+ #hud #bottom .breathDial{margin-bottom:2px}
+ #hud #bottom #hotbar .slot{max-width:42px}
+ #hud #context #minimap{width:83px}
+}
+@container hud (max-width:790px) or (max-height:440px){
+ #hud .readouts{grid-template-columns:auto minmax(0,1fr) auto;
+   grid-template-areas:"prompts prompts prompts" "status status ammo" "needs chart ammo" "strip strip strip";
+   gap:5px}
+ #hud #bottom #hints{display:none}
+ #hud #bottom #needs{align-self:end}
+ #hud #context{display:contents}
+ #hud #condition{grid-area:status;justify-self:start;max-width:94%;margin:0;font-size:15px}
+ #hud #context #minimap{grid-area:chart;justify-self:center;align-self:end;width:min(15cqh,90px);max-width:100%}
+ #hud #prompts:not(.lifting){font-size:16px}
+ #hud #prompts .action{padding:4px 8px;gap:5px}
+ #hud #objective b,#hud #time{font-size:17px}
+ #hud #directions,#hud #crewHud{font-size:15px;line-height:1.06;margin-top:4px}
+ #hud #crewHud{padding:4px 7px}
+ #hud #directions b{font-size:17px}
+ #hud #directions small{font-size:11px}
+ #hud #objective small,#hud #time .tiny{font-size:12px}
+ #hud #objective:has(.flightFix) .flightFix{font-size:11px}
+ #hud .hud-top>div:first-child{max-width:43%}
+ #hud #compass{width:27%;left:58%}
+ #hud #bottom #needs{gap:5px}
+ #hud #bottom #health{min-width:75px;grid-template-columns:20px 1fr}
+ #hud #bottom #health strong{font-size:23px}
+ #hud #bottom .need svg{width:28px}
+ #hud #bottom .need{font-size:14px}
+ #hud #bottom .breathDial{width:150px;font-size:13px}
+ #hud #bottom #hotbar .slot{min-height:33px}
+}
+@container hud (max-width:490px){
+ #hud #bottom #hotbar:has(.slot){display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+ #hud #bottom #hotbar .slot{width:100%;justify-self:center}
+ #hud #bottom #needs{flex-wrap:wrap;max-width:155px}
+ #hud #bottom #health{width:100%;grid-template-columns:20px 28px 1fr;gap:1px 4px}
+ #hud #bottom #health svg,#hud #bottom #health strong{grid-row:1/3}
+ #hud #bottom #health span{grid-column:3}
+ #hud .hud-top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:4px}
+ #hud .hud-top>div:first-child,#hud #time{max-width:none}
+ #hud #compass{position:absolute;transform:none;left:auto;right:0;top:76px;width:39%}
+ #hud #objective{padding:4px 6px}
+ #hud #objective b,#hud #time{font-size:16px}
+ #hud #objective small,#hud #time .tiny{font-size:11px;line-height:1.1}
+ #hud #directions,#hud #crewHud{font-size:14px}
+ #hud #bottom .ammoDial{min-width:0;padding:4px}
+ #hud #bottom .breathDial{width:auto;min-width:0;flex-wrap:wrap}
+}
+@container hud (max-width:370px){
+ #hud .readouts{grid-template-columns:minmax(0,1fr) 43%;grid-template-areas:"prompts prompts" "status ammo" "needs ammo" "strip strip"}
+ #hud #context #minimap{display:none}
+ #hud #bottom #needs{gap:3px;max-width:100%}
+ #hud #bottom .need svg{width:24px}
+ #hud #bottom .need{font-size:12px}
+ #hud #bottom #ammoHud{max-width:100%}
+ #hud #bottom .ammunition{flex-wrap:wrap;gap:4px;justify-content:flex-end}
+ #hud #bottom .ammunition div{display:flex;align-items:center;gap:4px;border:0;padding:0}
+ #hud #bottom .ammunition strong{font-size:24px}
+ #hud #bottom .equippedTitle{font-size:14px;overflow-wrap:anywhere}
+ #hud #bottom #hotbar .slot{min-height:29px}
+ #hud #bottom #hotbar .slot :is(b,em){font-size:11px}
+ #hud #bottom #hotbar .slot .painted{width:90%}
+ #hud #prompts .action{gap:3px;font-size:14px}
+}
+
+@media(max-width:720px){
+ :where(:root[data-hud]:not([data-hud="100"])) #messages{top:25%;max-width:37%;font-size:14px}
+ :where(:root[data-hud]:not([data-hud="100"])) #messages span{padding:5px 7px}
+}
+
+/* The visible list can turn with the camera. Assistive readers get each
+   new sound once, in a separate status region. */
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#soundCaptions{
+ position:absolute;z-index:3;top:calc(4% + min(4.5vw,72px) + 6px);left:50%;transform:translateX(-50%);
+ margin:0;padding:0;width:min(33%,430px);list-style:none;display:grid;justify-items:center;gap:4px;
+ font:600 clamp(17px,1.15vw,24px)/1.16 Barlow,sans-serif;text-align:center;text-shadow:none
+}
+#soundCaptions li{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;max-width:100%;
+ color:#fff;background:#051721ed;border-left:3px solid #88ddff;padding:4px 9px
+}
+#soundCaptions li span{color:#cbefff}
+#soundCaptions .urgent{border-color:#ffda69;background:#271204}
+#soundCaptions .urgent b{color:#ffda69}
+:root[data-contrast=high] #soundCaptions li{background:#020d14;border:1px solid white}
+:root[data-contrast=high] #soundCaptions .urgent{border:2px solid var(--warm)}
+@container hud (width>0px){
+ #hud #soundCaptions{top:calc(3% + min(4.5cqw,72px) + 5px);font-size:16px}
+}
+@container hud (max-width:790px){
+ #hud #soundCaptions{width:25%;left:57%;top:calc(3% + 3.5cqw + 5px);font-size:15px;gap:2px}
+ #hud #soundCaptions li{padding:3px 4px;gap:0 5px}
+}
+@container hud (max-width:490px){
+ #hud #soundCaptions{width:37%;left:auto;right:2%;transform:none;top:calc(3% + 95px)}
+}
+@media(max-width:735px){
+ #hud:has(#soundCaptions:not(:empty))~#messages{top:46%;max-width:33%}
+}
+
+/* Shape and text cues remain even on a monochrome display. */
+.need:is(.warning,.critical)::after{
+ content:'!';position:absolute;right:0;top:-3px;color:#111;background:#fff0bf;border:1px solid #171812;
+ font:700 13px/15px Barlow,sans-serif;min-width:15px;text-align:center;border-radius:50%;text-shadow:none
+}
+.need.critical::after{content:'!!';background:#fff;border-radius:2px}
+.slot.active::before{content:'';position:absolute;top:1px;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top:7px solid #fff}
+.slot.missing::after{content:'';position:absolute;width:77%;height:3px;transform:rotate(-45deg);background:#fff;box-shadow:0 0 2px #000}
+:root[data-contrast=high]{
+ --paper:white;--ink:#020a10;--warm:#ffdf60;--dim:#dfe9ec;--line:#abc4ce;--fill:#ffde60;
+ color:white;accent-color:var(--warm)
+}
+:root[data-contrast=high] :is(.sheet,.locker .invPane,.locker .invInspect,.photoTools,.photoFocus,.skyForm,.atlasbar,.itemInfo),
+:root[data-contrast=high] #panel .talk{background:#03131c;border-color:var(--line);color:white;box-shadow:none}
+:root[data-contrast=high] :is(#home,.sheet)::after{display:none}
+:root[data-contrast=high] :is(#menu .button,.tag,#home .version,#loading>*,#messages span,.photoTitle,.invBar,.barEditor){
+ background:#020c13;color:white;text-shadow:none
+}
+:root[data-contrast=high] #menu .button{transform:none}
+:root[data-contrast=high] #menu .button::before,:root[data-contrast=high] #menu .button::after{display:none}
+:root[data-contrast=high] #menu .button.primary,:root[data-contrast=high] #menu .button:hover,
+:root[data-contrast=high] #panel :is(.button.primary,.invButton.gold,.choice.selected,.tabs button.active,.item.chosen){
+ background:var(--warm);color:#041521;text-shadow:none;box-shadow:none
+}
+:root[data-contrast=high] #menu .button.primary svg,:root[data-contrast=high] #menu .button:hover svg,
+:root[data-contrast=high] #panel :is(.item.chosen,.choice.selected) :is(svg,b,small){color:#041521}
+:root[data-contrast=high] #panel :is(.note,.muted,.choice:not(.selected) small,.setting,.tabs button:not(.active)){color:#eee}
+:root[data-contrast=high] #panel :is(.button,.choice,.item,.invButton,.invPane,.wearSlot,.vicRow,.invSub,.invGauge,.slot,.packSlot,select,input,textarea,summary){border-color:#c9dce4}
+:root[data-contrast=high] #panel :is(.choice.selected,.item.chosen,.button.primary){border-color:#ffd861}
+:root[data-contrast=high] #panel :is(.item.chosen,.choice.selected)::before{content:'✓';font:700 18px/1 sans-serif}
+:root[data-contrast=high] #panel .setting:focus-within{background:#214357}
+:root[data-contrast=high] #panel :is(.tabs button.active,[aria-pressed=true]){text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+:root[data-contrast=high] :is(button,select,input,a,textarea,summary,[tabindex]):focus-visible{
+ outline:3px solid #fff!important;outline-offset:2px!important;box-shadow:0 0 0 6px #05131a!important
+}
+:root[data-contrast=high] #hud :is(#objective,#directions,#intro,#time,#crewHud,#condition,#hints,#ammoHud,#telemetry,#needs,.target,.slot,.dash,.action,.loadCue,.breathDial,.ammoDial,.nowPlaying):not(:empty){
+ background:#020d14;color:white;text-shadow:none;opacity:1
+}
+:root[data-contrast=high] #hud #bottom.quiet #hints{opacity:0}
+:root[data-contrast=high] #hud #bottom.quiet #hotbar .slot{opacity:1}
+:root[data-contrast=high] #hud :is(#time,#condition,#hints,#needs,#directions,#telemetry):not(:empty){padding:4px 7px}
+:root[data-contrast=high] #hud :is(#objective b,#directions b,#time .tiny,.slot b,.slot em){color:var(--warm);text-shadow:none}
+:root[data-contrast=high] #hud #needs::before{display:none}
+:root[data-contrast=high] #hud .slot{border-color:#a2b6be}
+:root[data-contrast=high] #hud #hotbar .slot.active{background:#492606;outline:3px solid var(--warm);outline-offset:-3px}
+:root[data-contrast=high] #hud .need.critical,:root[data-contrast=high] #hud .need.critical span{color:#ff9f8d}
+:root[data-contrast=high] #hud .need.critical .liquid{fill:#ff9f8d}
+:root[data-contrast=high] #hud #reticle{background:#fff;box-shadow:0 0 0 2px #000}
+:root[data-contrast=high] #hud #compass{background:#020d14}
+:root[data-contrast=high] #hud #minimap{border:2px solid white;opacity:1}
+:root[data-contrast=high] #hud :is(kbd,#prompts kbd,#loadNotice kbd){background:#ffdf60;color:#07131a;border-color:#fff;text-shadow:none}

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {WorldEngine} from '../tools/world-engine.mjs'
+import {TerrainCache} from '../tools/terrain-cache.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
-import {infected} from '../src/horde.js'
+import {Flow,infected} from '../src/horde.js'
 import {action,controls,packAction,readControls} from '../src/server-actions.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
 import {aimBreath} from '../src/field-motion.js'
@@ -24,6 +25,99 @@ function testRoom(t,{mode='explore',terrain}={}){
   t.after(()=>engine.close())
   return {engine,state}
 }
+
+test('one terrain request yields isolated wall, prop, spawner and water state for overlapping seats',async()=>{
+  const wall=(x,z)=>({a:[x,z],b:[x,z+2],r:.06,y:0,h:2})
+  const solids=Array.from({length:132},(_,i)=>wall(i%24+10,3*Math.floor(i/24)))
+  const d=flat(0,0,solids)
+  d.shore=new Uint8Array(128**2)
+  d.doors.push({id:'home',p:[1,1],out:[1,0]})
+  d.spawns.push({id:'site',p:[3,2]})
+  const contents={id:'loose',p:[4,1],y:0}
+  const loose={key:'bin',contents,mobile:true}
+  d.containers.push(contents)
+  d.scenery=[loose]
+  solids.push({...wall(1,0),door:'home'},{...wall(4,0),loose})
+  let requests=0
+  const cache=new TerrainCache(async()=>{requests++;return d})
+  const request=()=>cache.ask('tile',{i:0,j:0})
+  const [a,b]=await Promise.all([request(),request()])
+  assert.equal(requests,1)
+  assert.equal(a.solids[0].a,b.solids[0].a)
+  assert(Object.isFrozen(a.solids[0].a))
+  assert.notEqual(a.solids[0],b.solids[0])
+  assert.equal(a.scenery[0],a.solids.at(-1).loose)
+  assert.equal(a.scenery[0].contents,a.containers[0])
+  const first=world({mode:'explore'},a),second=world({mode:'explore'},b)
+  a.containers[0].p[0]=50
+  a.doors[0].name='Changed'
+  a.spawns[0].p[0]=55
+  a.shore[0]=1
+  a.heights[0]=4
+  a.solids.at(-1).snapped=true
+  first.space.open.add('home')
+  const flow=new Flow(),other=new Flow()
+  flow.raster(first);other.raster(second)
+  assert.equal(flow.bases.get(a.solids).walls,other.bases.get(b.solids).walls)
+  for(const p of [[1,1],[4,1]]){
+    assert.equal(flow.wall[flow.index(p)],0)
+    assert.equal(other.wall[other.index(p)],1)
+  }
+  for(const copy of [b,await request()]){
+    assert.equal(copy.containers[0].p[0],4)
+    assert.equal(copy.doors[0].name,undefined)
+    assert.equal(copy.spawns[0].p[0],3)
+    assert.equal(copy.shore[0],0)
+    assert.equal(copy.heights[0],0)
+    assert(!copy.solids.at(-1).snapped)
+  }
+  a.solids.push(wall(-5,0))
+  flow.raster(first)
+  assert.equal(flow.wall[flow.index([-5,1])],1)
+  assert.equal(other.wall[other.index([-5,1])],0)
+  assert.equal(requests,1)
+})
+
+test('room terrain reuses default spawns only, evicts distant sectors and retries a failed request',async()=>{
+  const loads=[]
+  let fail=true
+  const cache=new TerrainCache(async(op,{point,i,j})=>{
+    loads.push(op)
+    if(op==='start')return {p:point||[1,2]}
+    if(fail){fail=false;throw Error('Unavailable tile')}
+    return flat(i,j)
+  })
+  const a=await cache.ask('start',{})
+  a.p[0]=3
+  assert.deepEqual((await cache.ask('start',{})).p,[1,2])
+  assert.deepEqual((await cache.ask('start',{point:[4,6]})).p,[4,6])
+  assert.equal(loads.length,2)
+  await assert.rejects(cache.ask('tile',{i:0,j:0}),/Unavailable/)
+  for(let i=0;i<20;i++)assert.equal((await cache.ask('tile',{i,j:0})).key,i+':0')
+  await cache.ask('tile',{i:0,j:0})
+  assert.equal(loads.filter(v=>v==='tile').length,22)
+  const pending=cache.ask('tile',{i:0,j:0})
+  await Promise.resolve()
+  cache.close(Error('Room closed'))
+  await assert.rejects(pending,/Room closed/)
+  await assert.rejects(cache.ask('start',{}),/Room closed/)
+})
+
+test('a complete arrival indexes the full fleet once before activating any sector',()=>{
+  const g=world({mode:'explore'})
+  const tiles=[flat(),flat(1,0),flat(1,1)]
+  for(const [i,d] of tiles.entries())d.vehicles.push({id:'car/'+i,p:d.origin.slice(),yaw:0,y:0,model:0})
+  const index=g.reindex.bind(g),activate=g.activateSector.bind(g)
+  let calls=0
+  g.reindex=()=>{calls++;index()}
+  g.activateSector=d=>{
+    assert.equal(g.space.decks.size,3)
+    activate(d)
+  }
+  g.integrateRing(tiles)
+  assert.equal(calls,1)
+  assert.deepEqual(g.space.dynamicDecks,['car/0','car/1','car/2'])
+})
 
 test('dedicated controls move only their seat and time progresses once while menus are open',async t=>{
   const {engine}=testRoom(t)

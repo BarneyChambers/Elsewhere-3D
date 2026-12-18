@@ -556,9 +556,16 @@ export class FieldMap{
         const small=part==='deposit'||part==='clast'
         c.beginPath();c.arc(x,y,small?1.1:4,0,TAU);c.fill()
         if(!small){
-          const text=part==='shaft'?'Roof opening':(part==='portal'?'Entrance':f.tags.name)+' · '+f.tags.ele+' m'
+          const text=part==='shaft'?'Roof opening':(part==='portal'?'Entrance':part==='spill'?'Lowest sill':f.tags.name)+' · '+f.tags.ele+' m'
           label(f.p[0],text,c.fillStyle,2)
         }
+      }else if(part==='shore'){
+        const lake=shape(f.p,true)
+        for(const hole of f.holes||[])shape(hole,true,lake)
+        c.fillStyle='#366675';c.fill(lake,'evenodd')
+      }else if(part==='high-water'){
+        c.save();c.setLineDash([4,3]);c.lineWidth=1.3;c.strokeStyle='#9acedd'
+        c.stroke(shape(f.p));c.restore()
       }else if(part==='runout'||part==='depletion'||part==='accumulation'){
         c.save()
         if(part==='runout')c.setLineDash([4,3])

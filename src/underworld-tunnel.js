@@ -3,6 +3,7 @@ import {T} from './mesh.js'
 import {stationKit} from './underworld-station.js'
 import {buildBranch} from './underworld-branch.js'
 import {rollingStock} from './underworld-train.js'
+import {boreSection} from '../Elsewhere/src/railway-survey.js'
 
 // A stopped works or rescue car fits clear of both bends, at least one
 // section beyond either portal. Grade is constrained across the whole car
@@ -33,18 +34,6 @@ function joint(path,i,v){
   const right=normal(unit(sub(path[i+1],path[i])))
   const n=unit(add(left,right)),d=Math.max(.6,dot(n,v))
   return [n[0]/d,n[1]/d]
-}
-function crossSection(lining,seed){
-  if(lining==='box')return [[-5,0],[-5,4.86],[5,4.86],[5,0]]
-  if(lining==='rock')return [[-5,0],[-5.3,2.3],[-4.6,4],[-2,5.2+roll(seed,4)],
-    [1,5.7],[3.6,5.1],[5.2,3.7],[5,0]]
-  const profile=[[-5,0]],brick=lining==='brick'
-  for(let i=0;i<=12;i++){
-    const a=i*Math.PI/12
-    profile.push([-5*Math.cos(a),(brick?2.8:1.94)+Math.sin(a)*(brick?2.3:3.43)])
-  }
-  profile.push([5,0])
-  return profile
 }
 const materials={brick:[0x985943,T.brick],rock:[0x76716b,T.stone],bored:[0x676968,T.precast],
   concrete:[0x918e83,T.concrete],box:[0xa79b87,T.slab]}
@@ -164,7 +153,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied,open=0,split
 }
 
 export function buildTunnel(tile,f){
-  const path=f.p,t=f.underworld,seed=hash(t.id),profile=crossSection(t.lining,seed)
+  const path=f.p,t=f.underworld,seed=hash(t.id),profile=boreSection(t)
   const box=pad(tile.box,7),wreck=strandedCar(t,path)
   if(t.branch)buildBranch(tile,f)
   let serial=0

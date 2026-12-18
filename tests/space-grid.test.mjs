@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Space} from '../src/space.js'
 import {rect,random,dir,add,dist2} from '../src/geo.js'
 import {Horde} from '../src/horde.js'
+import {listen} from '../src/infected-perception.js'
 
 test('collision lookup keeps moving and parked vehicle sides in resolution order across cells',()=>{
   const space=new Space(),r=random(4711)
@@ -80,6 +81,44 @@ test('column sweeps and dense-cell bounds agree with unfiltered cells for moveme
     assert.deepEqual(world.move(...step),reference.move(...step))
   }
 })
+test('a synchronous hearing sample rechecks the last wall and stops on the first obstruction',()=>{
+  const space=new Space(),g={space,time:1},z={p:[-12,1]}
+  space.add(sector([{a:[1,-12],b:[1,12],r:.1,y:0,h:2,door:'shelter'}]))
+  const cue=i=>({at:1,until:4,radius:44,y:0,p:[15,i*.01]})
+  const sounds=Array.from({length:280},(_,i)=>cue(i))
+  const each=space.each.bind(space)
+  let sweeps=0
+  space.each=(...args)=>{sweeps++;return each(...args)}
+  assert.equal(listen(g,z,0,sounds),sounds[100])
+  assert.equal(sweeps,1)
+  // Another direction lacks the obstruction. A cue beyond the partition
+  // can take precedence again immediately after the door opens.
+  const free={...cue(100),p:[-12,33]}
+  sounds.unshift(free)
+  assert.equal(listen(g,z,0,sounds),free)
+  space.open.add('shelter')
+  assert.equal(listen(g,z,0,sounds),sounds[101])
+})
+test('hearing agrees with nearest-hit traces across dense walls, parked vehicles and latches',()=>{
+  const space=new Space(),r=random(3446),at=()=>[r(-48,48),r(-48,48)]
+  const walls=Array.from({length:580},(_,i)=>{
+    const a=at()
+    return {a,b:i%3?add(a,dir(r(-3.15,3.15)),r(.02,8)):a,r:r(.02,.65),
+      entity:i+1,y:r(-1,2),h:r(.15,3),snapped:i%15===0,door:i%9?null:'gate',fence:i%5===1}
+  })
+  space.add(sector(walls))
+  space.setDynamic([{id:'truck',p:[2,8],u:[1,0],w:5,d:2,y:0,h:3}])
+  for(let j=0;j<32;j++){
+    const probe={},p=at(),y=r(-1,2)
+    if(j===12)space.open.add('gate')
+    for(let i=0;i<400;i++){
+      const q=i%3?at():add(p,dir(r(-3.15,3.15)),r(.0001,6))
+      const args=[p,y,q,r(-1,2),.035,j%2?'truck':null,true]
+      assert.equal(space.cast(...args,false,null,null,probe)<.999,space.cast(...args)<.999)
+    }
+    assert(probe.wall)
+  }
+})
 test('a later floor and a replaced prop are visible after the cell was scanned',()=>{
   const w=new Space(),wall=x=>({a:[x,1],b:[x,4],r:.1,y:0,h:2}),d=sector([wall(6),wall(5),wall(4)])
   w.add(d)
@@ -99,12 +138,12 @@ test('local pickup queries preserve order and update after changes to a crowded 
   d.containers=Array.from({length:350},(_,id)=>({p:[r(-64,64),r(-64,64)],id}))
   w.add(d)
   const check=p=>{
-    for(const radius of [1,3,8,8.1,18,20,120]){
+    for(const radius of [1,3,4,4.001,8,8.1,18,20,20.001,54,56,56.001,120]){
       const scan=d.containers.filter(f=>dist2(p,f.p)<=radius**2)
       assert.deepEqual(w.nearby(p,'containers',radius),scan)
     }
   }
-  for(const p of [[0,0],[-16,16],[-15,-32],[64,64],[-64,-64],[40,24]])check(p)
+  for(const p of [[0,0],[-16,16],[-15,-32],[64,64],[-64,-64],[40,24],[7.999,0],[-8.001,-64]])check(p)
   d.containers.push({p:[0,0],id:351});check([0,0])
   d.containers=d.containers.slice(1);check([0,0])
   d.containers[0].p=[0,0];w.vicinity.delete(d.containers);check([0,0])

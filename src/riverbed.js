@@ -57,6 +57,17 @@ export function riverSample(rows,x,z){
   if(row)return {gap,level:mix(row.left.datum,row.right.datum,t),width:mix(row.left.width,row.right.width,t),row}
 }
 
+// In a closed basin the profile already contains the bed. A short dry
+// band is needed so triangles crossing the bank can meet a level plane.
+// Restrict that band to the surveyed interior. External slopes can lie
+// below this level without being hydraulically connected to the lake.
+export function stageLake(tile,heights,k,site,q){
+  if(!q.water&&(q.weight<1||q.unit==='country-rock'||q.level<site.basin.level-1e-7))return
+  const depth=tile.riverDepth??=new Float32Array(heights.length)
+  const h=site.basin.level-heights[k]
+  depth[k]=q.water?Math.max(.000001,h):Math.min(-.000001,h)
+}
+
 // A positive value is the water column at this vertex, a negative one
 // is exposed bank above the same datum. Zero outside the affected strip
 // leaves the older coastal, lake, canal and flood-stage surveys in control.

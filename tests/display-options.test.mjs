@@ -11,7 +11,7 @@ import {Fitting} from '../src/fitting.js'
 
 test('motion follows the operating system until explicitly set, with independent flashes and reset',()=>{
   const saved={motion:false,volume:.17}
-  assert.deepEqual(loadDisplay(saved),{...saved,motionMode:1,flashMode:0})
+  assert.deepEqual(loadDisplay(saved),{...displayDefaults,...saved,motionMode:1})
   assert.equal(loadDisplay({motion:true}).motionMode,0)
   assert.equal(loadDisplay({motion:false,motionMode:0}).motionMode,0)
   assert.equal(loadDisplay({motionMode:'1',flashMode:-1}).motionMode,0)
@@ -24,7 +24,7 @@ test('motion follows the operating system until explicitly set, with independent
       const moves=[!reduce,false,true][motionMode],flashes=[moves,false,true][flashMode]
       assert.equal(s.motion,moves)
       assert.equal(flashesAllowed(s),flashes)
-      assert.deepEqual(root.dataset,{motion:moves?'full':'reduced',flashes:flashes?'full':'reduced'})
+      assert.deepEqual(root.dataset,{motion:moves?'full':'reduced',flashes:flashes?'full':'reduced',text:'100',hud:'100',contrast:'standard'})
       assert.equal(status.textContent,'Motion '+root.dataset.motion+' · Flashes '+root.dataset.flashes)
       const next=loadDisplay(JSON.parse(JSON.stringify(s)))
       applyDisplay(next,!reduce,root)
@@ -42,6 +42,25 @@ test('motion follows the operating system until explicitly set, with independent
     assert(options.includes('value="'+mode+'" selected'))
     assert.equal(options.match(/ selected/g).length,1)
   }
+})
+
+test('menus and HUD scale independently and invalid values cannot obscure the settings panel',()=>{
+  const root={dataset:{},querySelector:()=>null}
+  for(const textScale of [100,125,150])for(const hudScale of [100,125,150]){
+    const s=loadDisplay({textScale,hudScale,highContrast:true})
+    applyDisplay(s,false,root)
+    assert.equal(root.dataset.text,''+textScale)
+    assert.equal(root.dataset.hud,''+hudScale)
+    assert.equal(root.dataset.contrast,'high')
+    const html=settingsContent(s)
+    for(const [key,n] of Object.entries({textScale,hudScale})){
+      const options=html.split('data-option="'+key+'"')[1].split('</select>')[0]
+      assert(options.includes('value="'+n+'" selected>'+n+'%'))
+    }
+    assert.match(html,/data-option="highContrast" checked/)
+  }
+  const invalid=loadDisplay({textScale:'150',hudScale:0,highContrast:'true'})
+  assert.deepEqual(invalid,displayDefaults)
 })
 
 test('steady warning lights stay legible through an off phase and expire at the same time',()=>{

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world} from './fixture.mjs'
+import {flat,world} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {partition} from '../tools/population-grid.mjs'
 import {SharedState} from '../src/shared-state.js'
@@ -30,6 +30,29 @@ test('all nearby survivors perceive danger even when only one seat simulates the
   assert(b.horde.nearest<1.3)
   assert.equal(z.targetSeat,'host')
   assert.equal(z.wait,1-1/60)
+})
+
+test('a crowded partition checks residency once per observed tile and follows eviction at the seam',()=>{
+  const {a,b}=room()
+  const lookups=[0,0]
+  for(const [i,g] of [a,b].entries()){
+    g.integrate(flat(1,0))
+    const get=g.space.get.bind(g.space)
+    g.space.get=p=>{lookups[i]++;return get(p)}
+  }
+  a.enemies=Array.from({length:250},(_,i)=>infected('edge/'+i,[i%2?64:63.99,i/10],1,true))
+  partition([a,b])
+  assert.equal(a.enemies.length,250)
+  assert.deepEqual(a.enemies,b.enemies)
+  assert.deepEqual(lookups,[2,2])
+  b.space.remove('1:0')
+  a.enemies[0].p[0]=64
+  partition([a,b])
+  assert.equal(b.enemies.length,124)
+  assert.equal(a.enemies.length,250)
+  assert.equal(a.horde.owned.length,126)
+  assert.equal(b.horde.owned.length,124)
+  assert(b.enemies.every(z=>z.p[0]<64))
 })
 
 test('changing relative distances during wind-up cannot silently transfer the bite to a bystander',()=>{

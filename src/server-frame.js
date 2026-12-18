@@ -73,12 +73,16 @@ function stock(g,source){
 
 // Use fixed-width rows for moving street actors. Crashed cars leave this
 // channel and enter the persistent fleet in the same simulation step.
-function streets(g){
+function streets(g,batch){
+  const shared=batch&&(batch.streetRows??=new WeakMap())
   const rows=(pool,r,n)=>nearest(g.p,[...pool.values()].filter(near(g.p,r)),n).map(v=>{
+    const cached=shared?.get(v)
+    if(cached)return cached
     const pose=[v.id,...point(v.p),round(v.y),round(v.yaw),round(v.v),round(v.travel)]
-    if(v.walk)return [...pose,v.seed,v.attire??null]
-    return [...pose,v.model,v.variant,round(v.fuel),v.gear,round(v.wheelAngle),
+    const row=v.walk?[...pose,v.seed,v.attire??null]:[...pose,v.model,v.variant,round(v.fuel),v.gear,round(v.wheelAngle),
       !!v.parked,!!v.headlights,!!v.brake,v.signal||0,v.signalStart||0,v.signalUntil||0]
+    shared?.set(v,row)
+    return row
   })
   return [rows(g.traffic.cars,180,48),rows(g.traffic.people,125,64)]
 }
@@ -116,9 +120,16 @@ function receiveStreets(g,[cars,people]){
   return rebuild
 }
 
-function transport(g,driversByVehicle){
+function transport(g,batch){
+  const driversByVehicle=batch?.drivers
+  const fleets=batch&&(batch.fleets??=new WeakMap())
+  let fleet=fleets?.get(g.vehicles)
+  if(!fleet){
+    fleet=Object.values(g.vehicles)
+    fleets?.set(g.vehicles,fleet)
+  }
   const cars=[],trailers=[],planes=[],drivers={}
-  for(const v of Object.values(g.vehicles)){
+  for(const v of fleet){
     const distance=dist2(g.p,v.p)
     if(distance>235**2&&v.id!==g.driving&&v.id!==g.passenger)continue
     const seat=driversByVehicle?driversByVehicle.get(v.id):g.driverOf?.(v.id)
@@ -141,6 +152,19 @@ function transport(g,driversByVehicle){
 // Limits are per channel so a large diary or long vehicle history cannot
 // prevent corrections for movement or inventory. Dynamic lists are near-first.
 export function makeFrame(g,context={},batch){
+  return buildFrame(g,context,batch)
+}
+
+// The worker sends immediately. Reuse the JSON bytes already produced for
+// quota and delta checks. Effect rows stay editable until recordShots has
+// attached projectile serials. Every joined value comes from JSON.stringify.
+export function encodeFrame(g,context={},batch){
+  const channels=[]
+  const frame=buildFrame(g,context,batch,channels)
+  return {seq:frame.seq,raw:JSON.stringify(frame).slice(0,-1)+channels.join('')+'}'}
+}
+
+function buildFrame(g,context,batch,channels){
   const seq=context.seq=(context.seq||0)+1
   const previous=context.previous??={}
   const full=seq%16===1
@@ -157,7 +181,8 @@ export function makeFrame(g,context={},batch){
     previous[key]=value
     // The worker serializes the payload before the next step. Isolated
     // callers still need a point-in-time copy when retaining frames.
-    frame[key]=batch?data:JSON.parse(value)
+    if(channels&&key!=='effects')channels.push(',',JSON.stringify(key),':',value)
+    else frame[key]=batch?data:JSON.parse(value)
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
@@ -173,8 +198,8 @@ export function makeFrame(g,context={},batch){
   for(const key of journalFields)channel(key,g[key]??null,36000)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
-  channel('transport',transport(g,batch?.drivers),75000)
-  if(full||!batch?.dense||seq%2===0)channel('traffic',streets(g),24000)
+  channel('transport',transport(g,batch),75000)
+  if(full||!batch?.dense||seq%2===0)channel('traffic',streets(g,batch),24000)
   channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{
     const row=[d.id,g.space.open.has(d.id)],timer=g.doorTimers[d.id]
     // A sliding panel's occupied span changes throughout its travel.

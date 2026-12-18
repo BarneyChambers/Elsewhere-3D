@@ -259,7 +259,8 @@ export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,c
       data[wet+3]=0;data[wet+4]=1;data[wet+5]=0
       data[wet+6]=data[off+6];data[wet+7]=data[off+7]
       data[wet+8]=T.water
-      data[wet+9]=(Math.round(255*clamp((depth[k]+1.5)/8.25))<<16)|riverBearing[riverFlow?.[k]||0]
+      data[wet+9]=(Math.round(255*clamp((depth[k]+1.5)/8.25))<<16)|
+        (riverFlow?riverBearing[riverFlow[k]]:0)
     }
   }
   if(riverRoad)for(const face of riverRoad)for(const p of face){

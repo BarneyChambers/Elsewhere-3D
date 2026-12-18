@@ -187,7 +187,15 @@ export class Game extends Survival{
       if(b.pane)this.space.patches.set(b.pane,b)
     }
   }
-  integrate(d){
+  // A dedicated join or travel activates a complete ring before the next
+  // step. Build its fleet index once, then place supported cargo and actors
+  // against the complete set of decks, even on a boundary.
+  integrateRing(tiles){
+    for(const d of tiles)this.integrate(d,false)
+    this.reindex()
+    for(const d of tiles)this.activateSector(d)
+  }
+  integrate(d,rebuild=true){
     restoreParking(this,d)
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
@@ -219,7 +227,11 @@ export class Game extends Survival{
     for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
       settleCaravan(this.space,t,this.vehicles[t.puller])
     }
+    if(!rebuild)return
     this.reindex()
+    this.activateSector(d)
+  }
+  activateSector(d){
     if(this.tossing.size)landProps(this)
     for(const drop of this.drops)if(tileAt(drop.p)===d.key&&!drop.story){
       if(drop.support)placeCargo(this,drop,drop.support)

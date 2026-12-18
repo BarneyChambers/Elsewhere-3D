@@ -1,0 +1,178 @@
+import {clamp,heading,sub} from './geo.js'
+import {lightning} from './climate.js'
+import {isBike,isPedal} from './cycles/catalogue.js'
+import {contactEvents,cues,minimumCueGain} from './audio-cues.js'
+import {weaponCues} from './audio-fire.js'
+import {closestThreats,drivingMix,spatial} from './audio-space.js'
+
+// Direct cues use 4 for urgent events and 3 for warnings. Routine cues
+// and ongoing sounds take a lower slot so a new warning is always visible.
+// Group related sounds so that repeated impacts on one opening cannot
+// fill all three lines or drown out an attack from the other side.
+const alert={
+  warning:['Infected lunge',4,'infected'],hurt:['Hurt',4],parry:['Parried',4],
+  groan:['Infected growl',3,'infected'],bash:['Pounding',3,'wall'],
+  windowKnock:['Window rattles',3,'wall'],boardKnock:['Boards shake',3,'wall'],
+  doorBreak:['Door breaks',4,'wall'],shatter:['Glass breaks',4,'wall'],
+  boom:['Explosion',4],flashPop:['Flash burst',4],crash:['Crash',4],
+  flatBeat:['Flat tyre',3],snapFence:['Fence breaks',3],runover:['Impact',3],
+  bikeDrop:['Motorbike falls',3],cycleDrop:['Bicycle falls',3],
+  empty:['Empty weapon',3],radio:['Radio signal',3],clock:['Clock chimes',3],
+  lure:['Lure sounds',3],call:['Shout',3],horn:['Car horn',3],
+  bikeHorn:['Motorbike horn',3],airhorn:['Air horn',3],cycleBell:['Bike bell',3]
+}
+const activity={
+  landing:'Landing',dodge:'Dodge',climb:'Climbing',swing:'Swing',meleeSwing:'Swing',
+  strike:'Strike',meleeHit:'Strike',heavy:'Heavy blow',guard:'Guard',shove:'Shove',
+  bodyFall:'Body falls',hit:'Hit',scrape:'Scraping',suspension:'Jolt',shift:'Gear shift',
+  tumbling:'Rattling',gush:'Water gushes',brush:'Leaves rustle',splinter:'Wood snaps',
+  airRelease:'Hiss',boltStrike:'Bolt hits',throw:'Throw',sword:'Blade',postBend:'Metal bends',
+  clang:'Clang',reload:'Reloading',reloadDone:'Reload complete',refill:'Refill',
+  craft:'Crafting',build:'Building',bikeStart:'Motorbike starts',mountBike:'Mounting bike',
+  bikeLift:'Bike lifted',bikeShift:'Gear shift',winder:'Winding',door:'Door opens',
+  doorShut:'Door shuts',carOpen:'Car door opens',carClose:'Car door closes',boot:'Car boot',
+  drop:'Item dropped',pour:'Pouring',kindle:'Ignition',drink:'Drinking',eat:'Eating',
+  bandage:'Bandaging',equip:'Equipping',wear:'Changing gear',light:'Click',mixtape:'Tape player',
+  crow:'Crow',bleat:'Bleating',moo:'Lowing',oink:'Grunting',wings:'Wings flutter'
+}
+const gun=['Gunfire',2],nearbyGun=['Gunfire',3],footstep=['Footsteps',2]
+const labels=Object.fromEntries(Object.entries(activity).map(([cue,text])=>[cue,[text,1]]))
+
+export function captionRule(event,away=false){
+  if(Object.hasOwn(alert,event))return alert[event]
+  if(Object.hasOwn(weaponCues,event))return away?nearbyGun:gun
+  if(away&&contactEvents.has(event))return footstep
+  if(Object.hasOwn(labels,event))return labels[event]
+  return null
+}
+
+const compass=['N','NE','E','SE','S','SW','W','NW']
+const spoken=['North','North east','East','South east','South','South west','West','North west']
+const relative=['Ahead','Front right','Right','Rear right','Behind','Rear left','Left','Front left']
+const sector=angle=>Math.round(angle*4/Math.PI)&7
+const bearing=(g,p)=>p&&Math.hypot(p[0]-g.p[0],p[1]-g.p[1])>.12?heading(sub(p,g.p)):undefined
+function direction(g,row,mode,reader=false){
+  if(mode===2)return ''
+  const angle=row.angle??bearing(g,row.p)
+  if(angle==null)return row.level
+  const value=mode===1?(reader?spoken:compass)[sector(angle)]:relative[sector(angle-(g.camYaw||0))]
+  return row.level?value+' · '+row.level:value
+}
+
+// Audio directors schedule repeated loops on an AudioContext clock. Observe
+// the same conditions on simulation time, even with no sound device. The
+// observations never start playback or change a sound or its random stream.
+export class Captions{
+  constructor(settings){
+    this.settings=settings
+    this.rows=[]
+    this.reset(null)
+  }
+  reset(g){
+    this.mode=this.settings.captionMode||0
+    this.game=this.mode?g:null
+    this.rows.length=0
+    this.bolt=this.motor=null
+    this.sampleAt=this.sayAt=0
+    this.dirty=true
+  }
+  wants(rule){
+    return !!rule&&(this.settings.captionMode===2||this.settings.captionMode===1&&rule[1]>=3)
+  }
+  hear(g,rule,p,y){
+    if(this.game!==g||this.mode!==this.settings.captionMode)this.reset(g)
+    const time=g.time,[text,priority,family=text]=rule
+    // Store only the place a sound was heard. A quiet source doesn't give
+    // away its subsequent movement, and a co-op name never enters the HUD.
+    const point=p&&typeof p!=='number'&&p!==g.p?[p[0],p[1]]:null
+    const angle=typeof p==='number'?p:undefined
+    const side=angle??bearing(g,point)
+    const level=point&&Math.abs(y-g.y)>2.6?(y>g.y?'Above':'Below'):''
+    const group=family+'/'+(side==null?'here':sector(side))
+    const row={text,priority,group,angle,p:point,level,at:time,until:time+(priority>=3?2.7:1.9),fresh:true,count:1}
+    const list=this.rows
+    for(let j=list.length-1;j>=0;j--)if(list[j].until<=time)list.splice(j,1)
+    const i=list.findIndex(r=>r.group===group)
+    if(i>=0){
+      const old=list[i]
+      if(old.priority>priority)return
+      if(old.text===text){
+        if(priority===4&&time-old.at>.2)row.count=old.count+1
+        else{row.fresh=old.fresh;row.at=old.at;row.count=old.count}
+      }
+      list.splice(i,1)
+    }
+    list.unshift(row)
+    list.sort((a,b)=>b.priority-a.priority||b.at-a.at)
+    if(list.length>3)list.pop()
+    this.dirty=true
+  }
+  advance(g,playing){
+    if(!this.mode&&!this.settings.captionMode)return
+    if(this.game!==g||this.mode!==(this.settings.captionMode||0))this.reset(g)
+    if(!this.mode||!playing||!g?.p||g.dead)return
+    if(g.time+.25<this.sampleAt)this.reset(g)
+    if(g.time<this.sampleAt)return
+    this.sampleAt=g.time+.2
+    if(this.rows.length){
+      this.rows=this.rows.filter(r=>r.until>g.time)
+      this.dirty=true
+    }
+    if(!g.flight){
+      if(g.health<34)this.hear(g,['Heartbeat',2])
+      if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43)this.hear(g,['Heavy breathing',2])
+      if(g.lure?.until>g.time)this.hear(g,alert.lure,g.lure.p)
+      const q=g.enemies?.length&&closestThreats(g)
+      if(q?.moving){
+        const z=q.moving
+        if(spatial(g,z.p,z.floorY).gain*cues.pursuit[1]*.827>=minimumCueGain)
+          this.hear(g,['Running infected',2,'infected'],z.p,z.floorY)
+      }else if(q?.count>1)this.hear(g,['Infected voices',2,'infected'],q.closest.p,q.closest.floorY)
+      else if(q?.within>=5)this.hear(g,['Distant horde',2,'infected'],q.closest.p,q.closest.floorY)
+    }
+    const car=g.vehicles?.[g.driving],mix=car&&!isBike(car)&&drivingMix(car)
+    if(mix?.skid)this.hear(g,['Skidding',2])
+    if(this.motor&&!mix?.running)this.hear(g,['Engine stops',3])
+    if(mix?.running&&!this.motor&&this.mode===2&&mix.speed<1)this.hear(g,['Engine starts',1])
+    this.motor=mix?.running
+    const bolt=g.localWeather?.storm>.28&&lightning(g,g.localWeather.storm)
+    if(bolt&&bolt.age>=bolt.delay&&bolt.age<bolt.delay+.59&&bolt.id!==this.bolt&&
+       (g.flight||!g.space?.metro?.(g.p,g.y))){
+      this.bolt=bolt.id
+      this.hear(g,['Thunder',3],bolt.bearing)
+    }
+  }
+  // A change in bearing is useful visually, but the live region only
+  // announces new events and groups simultaneous sounds into one update.
+  read(){
+    if(!this.dirty)return null
+    this.dirty=false
+    const g=this.game
+    const mode=this.settings.captionDirection
+    const lines=this.rows.map(r=>({text:r.text+(r.count>1?' ×'+r.count:''),urgent:r.priority>=4,
+      direction:direction(g,r,mode)}))
+    let notice
+    if(!lines.length)notice=''
+    else if(g.time>=this.sayAt){
+      const pending=this.rows.filter(r=>r.fresh)
+      if(pending.length){
+        notice=pending.map(r=>{
+          const side=direction(g,r,mode,true)
+          return r.text+(r.count>1?' ×'+r.count:'')+(side?', '+side:'')
+        }).join('. ')
+        this.sayAt=g.time+.72
+        for(const r of this.rows)r.fresh=false
+      }
+    }
+    return {lines,notice}
+  }
+}
+
+export function showCaptions(track,update){
+  const view=track.read()
+  if(!view)return
+  update('soundCaptions',view.lines.map(l=>
+    '<li'+(l.urgent?' class="urgent"':'')+'><b>'+(l.urgent?'! ':'')+l.text+'</b>'+
+    (l.direction?'<span>'+l.direction+'</span>':'')+'</li>').join(''))
+  if(view.notice!=null)update('soundNotice',view.notice)
+}

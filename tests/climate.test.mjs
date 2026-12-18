@@ -9,6 +9,13 @@ import {Scene,Vector2,Vector4} from 'three'
 import {Traces} from '../src/traces.js'
 import {flat,world} from './fixture.mjs'
 
+test('sheltered exposure requires no stove or outdoor service lookup',()=>{
+  const g=world()
+  g.room={id:'hall'}
+  Object.defineProperty(g,'atFire',{get(){return assert.fail('indoor exposure queried outdoor heat')}})
+  assert.equal(exposure(g,.1,false),.27)
+})
+
 test('seeded precipitation falls as rain at the port and snow on the ridge',()=>{
   const w=new World('Ember-Field')
   const where=p=>forecast(hash(w.seed),485,p,w.terrainAt(...p))

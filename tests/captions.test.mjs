@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Sound} from '../src/audio.js'
+import {cues,minimumCueGain} from '../src/audio-cues.js'
+import {weaponCues} from '../src/audio-fire.js'
+import {Captions,captionRule,showCaptions} from '../src/captions.js'
+import {loadDisplay} from '../src/display-options.js'
+import {settingsContent} from '../src/panels.js'
+import {lightning} from '../src/climate.js'
+import {world} from './fixture.mjs'
+
+const scene=()=>({time:0,p:[0,0],camYaw:0,y:0,enemies:[],vehicles:{},health:100,stamina:100})
+const track=(settings={})=>new Sound({captionMode:1,mute:true,...settings})
+const labels=voice=>voice.captions.read()?.lines.map(l=>l.text)
+
+test('review all recorded events and every weapon against the caption vocabulary',()=>{
+  const scheduled='engineStart engineStop skid breath heart pursuit swarm thunder'
+  const motion='swim jump relayOn relayOff squeegee aimIn aimOut derailleur'
+  const visible='death sleep ui back page shutter take stow pack packClose deny moveItem'
+  const ambience='bird wood answer waterbird reeds yard leaves dial paperDraft looseMetal bottles drip'
+  const elsewhere=[scheduled,motion,visible,ambience].join(' ').split(' ')
+  assert.deepEqual(Object.keys(cues).filter(k=>!captionRule(k,true)).sort(),elsewhere.sort())
+  for(const gun of Object.keys(weaponCues)){
+    assert.equal(captionRule(gun)[1],2)
+    assert.equal(captionRule(gun,true)[1],3)
+  }
+  assert.equal(captionRule('constructor'),null)
+})
+
+test('a muted lunge and a wall warning reach the visual channel from all eight bearings, matching audible warnings',()=>{
+  const directions=['Ahead','Front right','Right','Rear right','Behind','Rear left','Left','Front left']
+  const compass=['N','NE','E','SE','S','SW','W','NW']
+  const audible=[],visible=[]
+  for(const event of ['warning','windowKnock','boardKnock','doorBreak','groan','boom']){
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,p=[Math.sin(a)*3,-Math.cos(a)*3]
+      const g=scene(),muted=track(),normal=track({mute:false,captionMode:0})
+      normal.ctx={currentTime:1}
+      normal.mixer={voices:[],play(plan,rel){
+        if(plan.event===event&&plan.gain*rel.gain>=minimumCueGain)audible.push([event,i])
+        return true
+      }}
+      assert.equal(normal.play(event,g,p),true)
+      assert.equal(muted.play(event,g,p),false)
+      const line=muted.captions.read().lines[0]
+      assert.equal(line.text,captionRule(event)[0])
+      assert.equal(line.direction,directions[i])
+      visible.push([event,i])
+      muted.opts.captionDirection=1
+      g.time=.3;g.camYaw=-Math.PI/2
+      muted.update(g,true)
+      assert.equal(muted.captions.read().lines[0].direction,compass[i])
+      assert.equal(muted.ctx,undefined)
+    }
+  }
+  assert.equal(audible.length,48)
+  assert.deepEqual(visible,audible)
+})
+
+test('two simultaneous threats displace lower-priority actions, and breaks replace rattles on the same wall',()=>{
+  const s=track({captionMode:2}),g=scene()
+  for(const id of ['reload','drink','eat'])s.play(id,g)
+  for(let i=0;i<100;i++)s.play('windowKnock',g,[3,-3])
+  s.play('warning',g,[-1,0])
+  s.play('doorBreak',g,[3,-3])
+  s.play('windowKnock',g,[3,-3])
+  s.play('warning',g,[1,0])
+  s.play('pour',g)
+  const view=s.captions.read()
+  assert.equal(view.lines.length,3)
+  assert.deepEqual(view.lines.map(l=>l.text).sort(),['Door breaks','Infected lunge','Infected lunge'])
+  assert(view.lines.every(l=>l.urgent))
+  assert.match(view.notice,/Door breaks, Front right/)
+  assert.match(view.notice,/Infected lunge, Left/)
+  assert.match(view.notice,/Infected lunge, Right/)
+  g.time=3;s.update(g,true)
+  assert.equal(s.captions.read().notice,'')
+})
+
+test('another attack on the same side remains distinct while continuous contacts stay quiet',()=>{
+  const s=track({captionDirection:1}),g=scene()
+  s.play('warning',g,[-1,1])
+  assert.equal(s.captions.read().notice,'Infected lunge, South west')
+  g.time=.42
+  s.play('warning',g,[-1,1])
+  const again=s.captions.read()
+  assert.equal(again.lines[0].text,'Infected lunge ×2')
+  assert.equal(again.notice,undefined)
+  g.time=.86;s.update(g,true)
+  assert.equal(s.captions.read().notice,'Infected lunge ×2, South west')
+  g.time=4;s.play('windowKnock',g,[2,0])
+  assert.deepEqual(labels(s),['Window rattles'])
+})
+
+test('turning updates the visual bearing, without following a silent actor or repeating reader alerts',()=>{
+  const s=track(),g=scene(),source=[2,0],writes=[]
+  const draw=()=>showCaptions(s.captions,(id,value)=>writes.push([id,value]))
+  s.play('groan',g,source,1,3.2)
+  draw()
+  source[0]=-2
+  assert.match(writes[0][1],/Right · Above/)
+  for(let i=1;i<=12;i++){
+    g.camYaw=i*Math.PI/12
+    g.time=i/10
+    s.update(g,true)
+    draw()
+  }
+  assert.match(writes.at(-1)[1],/Left · Above/)
+  assert.equal(writes.filter(w=>w[0]==='soundNotice').length,1)
+  s.opts.captionDirection=2
+  g.time=1.8;s.update(g,true)
+  assert.equal(s.captions.read().lines[0].direction,'')
+  s.play('groan',g,[2,0])
+  assert.equal(s.captions.read().notice,undefined)
+})
+
+test('sound gates reject distant or zero-gain signals and settings do not depend on device support',()=>{
+  const g=scene(),s=track({mute:false})
+  s.play('drink',g)
+  s.play('warning',g,[1,0],0)
+  s.play('groan',g,[100000,0])
+  s.play('not-a-sound',g)
+  assert.deepEqual(labels(s),[])
+  s.play('warning',g,[1,0])
+  assert.deepEqual(labels(s),['Infected lunge'])
+  s.opts.captionMode=2
+  s.play('drink',g)
+  assert.deepEqual(labels(s),['Drinking'])
+  s.update(scene(),true)
+  assert.deepEqual(labels(s),[])
+  s.play('hurt',g)
+  s.opts.captionMode=0
+  s.update(g,true)
+  assert.deepEqual(labels(s),[])
+  assert.equal(s.captions.game,null)
+  for(const value of [3,-1,'1',true,null]){
+    const settings=loadDisplay({captionMode:value,captionDirection:value})
+    assert.equal(settings.captionMode,0)
+    assert.equal(settings.captionDirection,0)
+  }
+  const html=settingsContent(loadDisplay({captionMode:1,captionDirection:2}))
+  assert.match(html,/data-option="captionMode"[^]*?value="1" selected>Warnings</)
+  assert.match(html,/data-option="captionDirection"[^]*?value="2" selected>Hidden</)
+})
+
+test('a muted survivor can read ongoing pursuit, low health, low stamina, vehicle trouble and thunder',()=>{
+  const g=scene(),s=track()
+  g.health=25;g.stamina=13
+  g.enemies=[{hp:20,p:[-4,0],floorY:0,alert:1,speed:1}]
+  s.update(g,true)
+  assert.deepEqual(labels(s).sort(),['Heartbeat','Heavy breathing','Running infected'])
+  g.time=4;g.health=70;g.stamina=85;g.enemies=[]
+  g.driving='car';g.vehicles.car={hp:67,fuel:50,v:14,skid:.92}
+  s.update(g,true)
+  assert.deepEqual(labels(s),['Skidding'])
+  g.time=7;g.vehicles.car.fuel=0;g.vehicles.car.skid=0
+  s.update(g,true)
+  assert.deepEqual(labels(s),['Engine stops'])
+  const storm=scene()
+  storm.seedInt=7;storm.localWeather={storm:1}
+  for(let i=1;i<210;i++){
+    storm.time=i/10
+    const bolt=lightning(storm,1)
+    if(bolt&&bolt.age>bolt.delay)break
+  }
+  s.update(storm,true)
+  const {lines}=s.captions.read()
+  assert.equal(lines[0].text,'Thunder')
+  assert.ok(lines[0].direction)
+})
+
+test('captions neither advance the game nor consume audio randomness',()=>{
+  const g=world(),s=new Sound({captionMode:2,mute:true},()=>assert.fail('sampled audio randomness'))
+  const track=new Captions(s.opts)
+  const start=[g.time,g.clock,g.health,g.stamina,...g.p]
+  for(let i=0;i<60;i++){
+    s.play('warning',g,[2,-1])
+    s.update(g,true)
+    track.advance(g,true)
+  }
+  assert.deepEqual([g.time,g.clock,g.health,g.stamina,...g.p],start)
+  assert.deepEqual(labels(s),['Infected lunge'])
+})

@@ -7,6 +7,7 @@ import {infected} from '../src/horde.js'
 import {encodeHorde,decodeHorde,advanceCrowd} from '../src/horde-wire.js'
 import {pose,PeerMotion} from '../src/peer-motion.js'
 import {packPeer,unpackPeer} from '../src/peer-wire.js'
+import {makeFrame,encodeFrame} from '../src/server-frame.js'
 import {Grid} from '../tools/population-grid.mjs'
 import {world} from './fixture.mjs'
 
@@ -40,6 +41,38 @@ test('shared profiles and events survive compact multi-seat updates without leak
   }
   assert.deepEqual(motion.sample(320).events,[[1,100,'jump']])
   assert.deepEqual(motion.sample(340).events,[])
+})
+
+test('wire frames match replacement channels across full baselines, receipts and escaped text',()=>{
+  const g=world({mode:'explore'}),copy={},wire={}
+  g.readyAtSpawn()
+  const id='street/"灯☃😀\\\n'
+  const car={id,p:[1,0],y:0,u:[1,0],yaw:0,v:2,runs:{secret:'old trials'}}
+  g.vehicles[id]=car
+  g.enemies=[infected(id,[3,0],42,true)]
+  g.traffic.people.set(id,{id,walk:true,p:[4,0],y:1,yaw:1,v:1,travel:0,seed:1})
+  for(let seq=1;seq<=34;seq++){
+    const batch={dense:true,drivers:new Map([[id,'guest2']])}
+    g.time+=.1
+    car.p[0]+=.1
+    g.traffic.people.get(id).travel+=.1
+    if(seq===2)g.message(id)
+    if(seq===5)g.effects.flying.push({p:[1,2],v:[3,4],y:1,rise:0,age:0,shot:97})
+    if(seq===7){
+      g.notes=[id.repeat(5000)]
+      for(const context of [copy,wire])context.shots.results.push({remaining:2,event:{serial:7,reason:'actor'}})
+    }
+    if(seq===14)g.notes=[id]
+    if(seq===21)g.enemies[0].hp=0
+    const expected=JSON.parse(JSON.stringify(makeFrame(g,copy,{...batch})))
+    const actual=encodeFrame(g,wire,batch)
+    assert.equal(actual.seq,seq)
+    assert.deepEqual(JSON.parse(actual.raw),expected)
+    assert(!actual.raw.includes('old trials'))
+    if(seq===5)assert.equal(expected.effects[0].shot,97)
+    if(seq===7)assert.equal(expected.notes,undefined)
+    if(seq===15)assert.deepEqual(expected.notes,[id])
+  }
 })
 
 test('a thousand nearby identities stream incrementally, including last-row death and removal',()=>{
