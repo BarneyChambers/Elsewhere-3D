@@ -1,0 +1,8 @@
+{
+  "generator": "70558570c0d139a1affc9b663bba16df3e4af70ce877015fc69de94b7a3e77b5",
+  "worldFormat": "elsewhere.world/1",
+  "format": "elsewhere3d/2",
+  "previous": "original-viewer",
+  "local": "separate-copy",
+  "review": "The current generator includes corrected naming and site access. Keep old native files paired with their generating HTML. Only open stale local runs as separate copies after the player confirms."
+}

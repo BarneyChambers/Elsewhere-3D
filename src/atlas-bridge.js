@@ -29,6 +29,7 @@ if(window.parent!==window){
     if(e.data.action==='focus')jumpTo(e.data.x,e.data.y,17.4)
   })
   addEventListener('keydown',event=>{
+    if(document.getElementById('share-view')?.open)return
     const editing=event.target?.matches?.('input,textarea,select')
     if(!editing&&(event.key==='Escape'||event.code==='KeyN')&&!routeMode&&!active)
       window.parent.postMessage({source:'elsewhere-close'},'*')

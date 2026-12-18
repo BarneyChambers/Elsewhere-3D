@@ -672,7 +672,7 @@ class App{
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.input=input();this.keys.clear();this.wheel.reset()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
-    if(this.panelId==='map'&&(id==='inspect'||id==='journal'))this.parentPanel='map'
+    if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
@@ -693,6 +693,7 @@ class App{
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
     panel(this)
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
+    if(id==='shareView'){$('viewLink').focus();$('viewLink').select()}
   }
   previewReport(){
     if(this.panelId!=='runtime'||!$('reportBody'))return
@@ -1095,16 +1096,16 @@ class App{
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
     }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.clearAddress();this.map.draw()}
-    else if(cmd==='copyView'){
-      const note=$('mapNote'),link=flightURL(g,location.href)
+    else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
+    else if(cmd==='copyLink'&&this.panelId==='shareView'){
+      const field=$('viewLink'),note=$('linkStatus')
       try{
-        await navigator.clipboard.writeText(link)
-        note.textContent='View copied · paste into New game to inspect this spot.'
+        await navigator.clipboard.writeText(field.value)
+        note.textContent='View copied. Paste it into New game to visit.'
       }catch{
-        const field=document.createElement('input')
-        field.type='text';field.value=link;field.readOnly=true
-        field.setAttribute('aria-label','View link · copy with Ctrl+C')
-        note.replaceChildren(field);field.select()
+        if(!field.isConnected)return
+        note.textContent='Use the Copy command or press Ctrl+C on the selected link.'
+        field.focus();field.select()
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
@@ -1414,23 +1415,8 @@ class App{
       }
       if(g.flight){
         if(key==='KeyV'){
-          const link=flightURL(g,location.href)
-          // Copy only when explicitly requested. A local file exports a fragment
-          // that can be pasted into New game without exposing a local path.
-          const text='View pinned · copy the address bar'
-          try{
-            history.replaceState(null,'',link)
-            g.message(text,4)
-          }catch{
-            this.show('pause')
-            window.prompt('Copy your flight link',link)
-            return
-          }
-          navigator.clipboard?.writeText(link).then(()=>{
-            if(this.game!==g||!g.flight)return
-            if(g.messages.at(-1)?.text===text)g.messages.pop()
-            g.message('Flight link copied · paste it into New game',3)
-          },()=>{})
+          if(!e.repeat)this.show('shareView',{link:flightURL(g,location.href)})
+          return
         }
         if(key==='KeyR')g.flight.level=!g.flight.level
         if(key==='Home'){e.preventDefault();recall(g)}

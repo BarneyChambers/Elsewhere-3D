@@ -83,7 +83,7 @@ export function trailPanel(g){
     '<div class="tools">'+act('install',p?'Replace pack and progress':'Enable pack','check','primary')+act('cancel','Cancel','x')+'</div>':''
   const text=draft?.text??(p?JSON.stringify(p.data,null,2):'')
   return '<div class="fieldLog"><section>'+routePanel(g)+'</section><section class="packEditor"><small>Data-only mods · '+esc(g.seed)+'</small>'+
-    '<h3>Trail packs</h3><div class="tools">'+act('open','Open JSON','load')+'<input type="file" id="trailFile" accept=".json,application/json" hidden>'+
+    '<h3>Trail packs</h3><p>Export installed includes the seed, title, stop names, positions and recipes. The file leaves out your progress and unsaved edits.</p><div class="tools">'+act('open','Open JSON','load')+'<input type="file" id="trailFile" accept=".json,application/json" hidden>'+
     act('sample','Example from notes','map')+'</div><textarea aria-label="Trail pack JSON" placeholder="Paste a trail pack here" spellcheck="false" id="trailText" maxlength="'+trailLimit+'">'+esc(text)+'</textarea>'+
     '<div class="tools">'+act('preview','Preview JSON')+(p?act('export','Export installed','save'):'')+'</div>'+
     '<p role="status">'+esc(draft?.error||'One pack per survivor. Only the previewed data is installed.')+'</p>'+preview+

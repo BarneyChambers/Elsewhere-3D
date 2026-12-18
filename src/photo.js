@@ -34,7 +34,7 @@ export class Photo{
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
       ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
       <button class="button" id="photoReset">Reset</button>
-      <a id="photoDownload" class="button primary" download="Elsewhere-3D-photo-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
+      <a id="photoDownload" class="button primary" title="Save the scene without controls or game progress as a JPEG" download="Elsewhere-3D-photo.jpg">${icon('load')} Save photo</a>
       <button class="button" id="retryPhoto" hidden>Photo failed · Retry</button>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
     $('retryPhoto').onclick=()=>this.change()

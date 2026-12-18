@@ -3,7 +3,7 @@ import {motorPool} from './motor-pool.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
-import {releaseInfo} from './release.mjs'
+import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
 import {build} from 'esbuild'
@@ -28,6 +28,7 @@ export function bundle(entry){
 }
 export async function compile({lightingCheck=false}={}){
   checkBuildPin()
+  checkCompatibility()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   // The standalone packer can regenerate revision.js. A game build must
   // never silently repair a pinned or archived copy of the atlas.
@@ -40,11 +41,8 @@ export async function compile({lightingCheck=false}={}){
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
   const link='new URLSearchParams(cameraHash.slice(1))'
   if(!original.includes(link))throw Error('Check the Elsewhere location reader')
-  const copy='const url = location.href;'
-  if(!original.includes(copy))throw Error('Check the Elsewhere view link integration')
-  const atlas=original.replace(copy,()=>`const url = window.frameElement?.dataset?.link
-    ? window.frameElement.dataset.link+'#'+new URLSearchParams({seed:state.seed,x:state.x.toFixed(2),y:state.y.toFixed(2),z:state.z.toFixed(2)})
-    : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
+  if(!original.includes('const url = shareViewLink('))throw Error('Check the Elsewhere view link integration')
+  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
     camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}

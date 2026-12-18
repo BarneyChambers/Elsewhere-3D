@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: atlas-check-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -22,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 24.22.3
       - name: Validate checkout, gitlink and generator identity
         run: node tools/check-atlas.mjs
       - name: Compare the released pin with the atlas default branch
@@ -33,7 +37,7 @@ jobs:
           version: 11.25.0
       - run: pnpm install --prod --frozen-lockfile --ignore-scripts
       - name: Exercise the generator and embedded map handshakes
-        run: node --test tests/worker-deadline.test.mjs tests/field-map.test.mjs
+        run: node --test tests/worker-deadline.test.mjs tests/field-map.test.mjs tests/atlas-integration.test.mjs
       - name: Check Getty coverage, compatibility and rendered architecture
         run: |
           node Elsewhere/tools/fabric-coverage.mjs
@@ -51,3 +55,78 @@ jobs:
           node --test tests/fixture-lighting.test.mjs tests/floor-finishes.test.mjs tests/desk-objects.test.mjs tests/counter-space.test.mjs
           node tools/production/residential-stress.mjs 768 0
           node tools/production/residential-stress.mjs 192 55000 --blocks
+
+  candidate:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - name: Install the locked toolchain
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm atlas:check
+      - run: pnpm codemap:check
+      - run: pnpm build
+      - run: pnpm verify:release
+      - name: Verify the standalone atlas
+        working-directory: Elsewhere
+        run: node tools/artifact.mjs
+      - if: runner.os == 'Linux'
+        run: pnpm lint
+      - name: Run the atlas suite on the exact pin
+        if: runner.os == 'Linux'
+        working-directory: Elsewhere
+        run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
+      - name: Run the game and integration suites
+        if: runner.os == 'Linux'
+        run: node --test --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/game-tests.xml tests/*.test.mjs
+      - name: Check both checkouts are still clean
+        shell: bash
+        run: |
+          test -z "$(git status --porcelain)"
+          test -z "$(git -C Elsewhere status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: receipts-${{ runner.os }}
+          path: |
+            dist/game-manifest.json
+            dist/game-tests.xml
+            Elsewhere/dist/atlas-manifest.json
+            Elsewhere/dist/atlas-tests.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  compare:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: receipts-*
+          path: dist/receipts
+      - name: Compare Linux and Windows packages
+        run: |
+          node Elsewhere/tools/artifact.mjs --compare dist/receipts/receipts-Linux/dist/game-manifest.json dist/receipts/receipts-Windows/dist/game-manifest.json
+          node Elsewhere/tools/artifact.mjs --compare dist/receipts/receipts-Linux/Elsewhere/dist/atlas-manifest.json dist/receipts/receipts-Windows/Elsewhere/dist/atlas-manifest.json

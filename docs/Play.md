@@ -182,7 +182,7 @@ Use **S** in the standalone atlas or **L** in 3D to check what the surrounding l
 
 ## Interiors, weather and shelter
 
-To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
+To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. Review the link and choose **Copy link**. A local file shares just the fragment so the path stays private. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 
 Local temperature and moisture affect rainfall, snow, thirst and cold exposure. Wear a coat, rest by a fire or find shelter to regain warmth. [Walk through snow on an alpine plateau](http://127.0.0.1:4173/#seed=Ember-Field&x=136000&y=1576000&z=17). The temperature in degrees Celsius is a game estimate from the map’s climate, time of day and weather.
 
