@@ -371,6 +371,7 @@ export function panel(app){
       body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Motor Pool builds the vehicles. Original chassis references, equipment and furniture by Mint. Animated animals by Tevy.</p>${hr}
         <p>Surface textures from Poly Haven. Title painting, posters, inventory illustrations and selected surfaces created with OpenAI image generation. Type set in Alfa Slab One, Bebas Neue, Special Elite, Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${hr}<p>Animal calls by Oona Räisänen, mikewest, AntumDeluge and JarredGibb. <a href="https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm" target="_blank" rel="noopener">Domestic pig grunting</a> by NatalieMaynor, trimmed, filtered and levelled under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>. Music uses Versilian Studios samples.</p>
+        <label>Build details for support<input type="text" style="display:block;width:100%" readonly value="${esc(globalThis.GAME_FILES?.release?.label||'Development build')}"></label>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'contact':
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')

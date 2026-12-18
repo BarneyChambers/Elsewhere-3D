@@ -6,6 +6,7 @@
   "description": "Third-person survival in the procedural world of Elsewhere",
   "scripts": {
     "build": "node tools/build.mjs",
+    "verify:release": "node tools/release.mjs",
     "motors": "node tools/motor-pool.mjs",
     "wardrobe": "node tools/wardrobe.mjs",
     "guide": "node tools/field-guide.mjs",
@@ -20,7 +21,7 @@
     "review": "node tools/readiness.mjs",
     "review:interiors": "node tools/production/interiors.mjs",
     "dev": "node tools/serve.mjs --watch",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test --test-concurrency=8 tests/*.test.mjs",
     "lint": "eslint src tests tools"
   },
   "engines": {

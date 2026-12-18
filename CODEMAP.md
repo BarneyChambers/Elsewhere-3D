@@ -559,8 +559,8 @@ Turn models into static scene assets, keep asset credits and supply material tex
 
 Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes, rendered parcels, occupied floors, gameplay actions and shipped interior survey. It also watches for an upstream release. Index both projects and build the interactive code map.
 
-- **Tests** [codemap](tests/codemap.test.mjs)
-- **Tools** [build](tools/build.mjs) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
+- **Tests** [codemap](tests/codemap.test.mjs) · [artifact](tests/artifact.test.mjs)
+- **Tools** [build](tools/build.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
 - **Tools** [map](tools/codemap/map.js)
 - **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md) · [Build and review tools](docs/Tools.md)
 - **Project** [atlas parity](.github/workflows/atlas-parity.yml) · [Published pair](.github/workflows/paired.yml) · [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)

@@ -49,6 +49,7 @@ async function server(t){
       if(m.type==='frame'){
         Object.assign(client.state,m.data)
         client.peer=m.peer
+        client.applied=m.seq
         client.frames++
       }else client.out.push(m)
     })
@@ -70,7 +71,10 @@ async function server(t){
       send({type:'active'})
       await until(()=>client.frames)
     }
-    const controls=(camYaw,input={})=>send({type:'controls',seq:++seq,data:{camYaw,input,paused:false,pitch:.15}})
+    const controls=(camYaw,input={})=>{
+      send({type:'controls',seq:++seq,data:{camYaw,input,paused:false,pitch:.15}})
+      return seq
+    }
     const act=data=>send({type:'action',seq:++seq,data})
     await once(socket,'open')
     send(hello)
@@ -103,14 +107,17 @@ test('two independent clients gather, build and spawn a shared car, then restore
   await a.until(()=>a.peer&&b.peer)
   const camp=a.state.drops.find(f=>f.id==='drop/camp-kit')
   assert.ok(camp)
-  const start=a.state.p
-  const angle=Math.atan2(camp.p[0]-start[0],start[1]-camp.p[1])
-  for(let i=0;i<40&&Math.hypot(a.state.p[0]-camp.p[0],a.state.p[1]-camp.p[1])>2.1;i++){
-    a.controls(angle,{w:true})
-    await pause(80)
+  // A loaded worker can receive the entire walk and stop in one tick.
+  // Advance from acknowledged positions, never the client's wall clock.
+  const distance=()=>Math.hypot(a.state.p[0]-camp.p[0],a.state.p[1]-camp.p[1])
+  const bearing=()=>Math.atan2(camp.p[0]-a.state.p[0],a.state.p[1]-camp.p[1])
+  for(let i=0;i<40&&distance()>2.1;i++){
+    const step=a.controls(bearing(),{w:true})
+    await a.until(()=>a.applied>=step)
   }
-  a.controls(angle)
-  await a.until(()=>a.state.speed<.2)
+  const stop=a.controls(bearing())
+  await a.until(()=>a.applied>=stop&&a.state.speed<.2)
+  assert.ok(distance()<2.75,'Camping supplies still out of reach at '+distance()+' m')
   a.act({cmd:'pack',kind:'take',source:camp.id,k:'wall'})
   await a.until(()=>a.state.pack.bag.wall===1)
   for(let i=0;i<8&&!a.state.structures.length;i++){

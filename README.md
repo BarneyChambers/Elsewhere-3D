@@ -179,3 +179,9 @@ A solo save lives in your browser and ends when your survivor dies. Use the same
 The game pins the [Elsewhere generator](https://github.com/BarneyChambers/Elsewhere) so the atlas and the 3D world use the same version. Run `pnpm atlas:check` to verify the pin, `pnpm dev` to watch the source, and `pnpm lint` and `pnpm test` to check changes.
 
 [Code map](CODEMAP.md) · [Build tools and reviews](docs/Tools.md) · [Performance](docs/Performance.md) · [Art and credits](docs/Art.md) · [Audio](docs/Audio.md)
+
+### Check a packaged game
+
+Use a clean recursive checkout, Node 24 and pnpm 11.25.0. Run pnpm install --frozen-lockfile, pnpm build and pnpm verify:release. Keep dist/game-manifest.json and Elsewhere/dist/atlas-manifest.json with the corresponding HTML files. The game receipt identifies both commits, world and game save formats, generator, dependency lock, art and audio inventory, channel and exact file hash. A local or archive build cannot pass the release check. Copy the support label from Field guide → Credits. The co-op token remains separate from the file hash.
+
+Review changes to assets before replacing individual SHA-256 values in tools/runtime-assets.json. The check rejects extra, changed and missing files. A matching hash establishes byte identity only. Check provenance, permissions and visual quality separately.

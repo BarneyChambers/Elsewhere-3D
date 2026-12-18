@@ -2,6 +2,8 @@ import {packCharacters} from './character-pack.mjs'
 import {motorPool} from './motor-pool.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
+import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
+import {releaseInfo} from './release.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
 import {build} from 'esbuild'
@@ -47,7 +49,7 @@ export async function compile({lightingCheck=false}={}){
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
     camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}
   const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
-  const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
+  const images=Object.fromEntries(readdirSync(resolve(root,'assets')).sort().filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
@@ -55,9 +57,9 @@ export async function compile({lightingCheck=false}={}){
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
   const {rigs,townspeople,crowd,report}=await packCharacters()
-  const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).filter(n=>n.endsWith('.bin'))
+  const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).sort().filter(n=>n.endsWith('.bin'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/wildlife/'+n)))]))
-  const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).filter(n=>n.endsWith('.glb'))
+  const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).sort().filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
   const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3'),
@@ -72,7 +74,8 @@ export async function compile({lightingCheck=false}={}){
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
   const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).update(report.sha256).digest('hex')
-  const data={build,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const release=releaseInfo(build,lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
+  const data={build,release,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')
@@ -92,6 +95,7 @@ export async function compile({lightingCheck=false}={}){
   if(!process.env.PREVIEW)writeFileSync(resolve(root,'dist/Character-report.json'),JSON.stringify(report,null,2)+'\n')
   writeFileSync(target+'.new',html)
   renameSync(target+'.new',target)
+  if(!process.env.PREVIEW)recordArtifact(root,'game-manifest.json',release,html)
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
   if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
 }

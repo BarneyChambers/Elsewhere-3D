@@ -1,7 +1,7 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {springDrop,tread} from './tyre-condition.js'
 import {portalLength,roadSurface} from './road-profile.js'
-import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
+import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,vergeWalk,surface as coverAt} from './geo.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
 // Cache a few metres of the underlying mapped ways at a time instead. A car
@@ -12,7 +12,7 @@ function patch(d,p){
   for(const f of d.roads){
     const t=f.tags
     if(t.tunnel&&!f.isle&&!f.pass||t.highway==='steps')continue
-    const half=width(t)*.5,verge=vergeWalk(t)?2.05:.0
+    const half=width(t)*.5,verge=vergeWalk(t,f.atGrade)?2.05:0,layer=roadLayer(f)
     const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
       let a=f.p[i-1],b=f.p[i]
@@ -21,7 +21,7 @@ function patch(d,p){
       const u=(first||last)&&unit(sub(b,a))
       if(first)a=add(a,u,-portalLength)
       if(last)b=add(b,u,portalLength)
-      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:(f.isle||f.pass)&&f.structure,
+      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,layer,level:(f.isle||f.pass)&&f.structure,
         covered:!!covered,entrance:first&&u,exit:last&&u})
     }
   }
@@ -81,7 +81,7 @@ export function roadContact(space,p,winter,soaked,y){
   if(!d||(!d.env&&!d.roads.length))return winter?snow:tarmac
   let c=patches.get(d)
   if(!c||(c.p[0]-p[0])**2+(c.p[1]-p[1])**2>30)c=patch(d,p)
-  let surface,widest=0
+  let surface,top=0
   for(const s of c.roads){
     const r=segDist2(p,s.a,s.b)
     if(r<(s.half+s.verge)**2){
@@ -93,13 +93,13 @@ export function roadContact(space,p,winter,soaked,y){
         // The overlapping daylight connector is still exposed to snow.
         if(s.covered&&!(s.entrance&&dot(sub(p,s.a),s.entrance)<0||s.exit&&dot(sub(p,s.b),s.exit)>0))
           return sheltered.get(s.material)
-        if(s.half>widest){surface=s.material;widest=s.half}
+        if(s.layer>=top){surface=s.material;top=s.layer}
       }else surface||=setts
     }
   }
   // The turning surface extends past the old square intersection of the
   // two lane strips. A car on a different deck keeps that deck's grip.
-  const junction=d.junctions?.find(j=>inShape(p,j))
+  const junction=top<12&&d.junctions?.findLast(j=>inShape(p,j))
   if(junction&&(y==null||Math.abs(space.height(p)-y)<.95))surface=materials[junction.surface]
   if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
@@ -162,7 +162,11 @@ export function roadSamples(g,v,fit,roughGrip=1){
   const grip=1-(winter?.038:.178)*wet*(exposed*.25)
   const frontGrip=(patch[2].grip+patch[3].grip)*.5*grip
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
-  const surface=patch[0]===patch[1]?patch[0]:patch[2]===patch[3]?patch[2]:patch[0]
+  // Do not let a flat tyre (a distinct object) or just the rear axle
+  // decide the dashboard. Keep each patch for actual braking and grip.
+  const surface=patch[0]
+  const label=surface.name!==patch[1].name||surface.name!==patch[2].name||surface.name!==patch[3].name?'Mixed':
+    surface.label===patch[1].label&&surface.label===patch[2].label&&surface.label===patch[3].label?surface.label:undefined
   return {xy,height,patch,pitch,bank,ground,ridePitch,rideBank,rideGround,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
-    surface:surface.name,label:surface.label,drag:resistance*.25,rough:roughness*.25}
+    surface:surface.name,label,drag:resistance*.25,rough:roughness*.25}
 }
