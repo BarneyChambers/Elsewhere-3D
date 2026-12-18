@@ -578,12 +578,26 @@ export class View {
   }
   async init(name,companion,traffic=true){
     if(!Object.hasOwn(outfits,name))name='hiker'
-    const surface=this.uniforms.book.value||loadTextures()
-    const crowd=this.crowd.init(this)
-    const streets=traffic&&!this.citizens?Promise.all(library.map(loadRig)):null
-    const fleet=this.fleet.init(this)
-    const gear=this.gear.init(this)
-    const scenery=this.scenery.init(this)
+    // Observe every rejection immediately. On failure, finish independent
+    // installations before prepareView can start a replacement session.
+    const jobs=[
+      ()=>this.uniforms.book.value||loadTextures(),
+      ()=>traffic&&!this.citizens?Promise.all(library.map(loadRig)):null,
+      ()=>this.crowd.init(this),()=>this.fleet.init(this),()=>this.gear.init(this),
+      ()=>this.scenery.init(this),()=>this.initActors(name,companion)
+    ]
+    const settled=await Promise.allSettled(jobs.map(async run=>run()))
+    const [surface,streets]=settled
+    if(surface.value)this.uniforms.book.value=surface.value
+    const failure=settled.find(job=>job.status==='rejected')
+    if(failure)throw failure.reason
+    if(streets.value)this.citizens=new StreetActors(this,streets.value)
+  }
+  get simplifiedImages(){
+    return !!this.uniforms.book.value?.userData.missing?.length||[this.player,this.friend].some(actor=>
+      actor?.face.uniforms.facePatch.value?.userData.simplified||actor?.mesh.material.uniforms.clothColor.value?.userData.simplified)
+  }
+  async initActors(name,companion){
     if(this.player?.name!==name){
       const player=await Survivor.create(this,name)
       this.player?.dispose()
@@ -598,9 +612,6 @@ export class View {
         this.scene.add(this.friend.root)
       }
     }
-    this.uniforms.book.value=await surface
-    const [rigs]=await Promise.all([streets,crowd,fleet,gear,scenery])
-    if(rigs)this.citizens=new StreetActors(this,rigs)
   }
   prepareSurfaces(){
     // Submit the most expensive link jobs before decoding the models. Keep the

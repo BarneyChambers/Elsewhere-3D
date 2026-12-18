@@ -7,9 +7,10 @@ self.onmessage=async({data:{size,sheets,filter}})=>{
     c.setTransform(1,0,0,-1,0,size)
     for(const [name,blob] of sheets){
       const bitmap=await createImageBitmap(blob)
-      c.clearRect(0,0,size,size)
-      c.drawImage(bitmap,0,0,size,size)
-      bitmap.close()
+      try{
+        c.clearRect(0,0,size,size)
+        c.drawImage(bitmap,0,0,size,size)
+      }finally{bitmap.close()}
       const {data}=c.getImageData(0,0,size,size)
       self.postMessage({name,data},[data.buffer])
     }

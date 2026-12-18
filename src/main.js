@@ -107,16 +107,8 @@ const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallba
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
 const canvas=$('game')
-import {decodeBytes} from './files.js'
-
-// Short blob URLs keep multi-megabyte images out of inherited CSS values.
-// These assets are shared across all menu visits for the page lifetime.
-for(const [key,body] of Object.entries(GAME_FILES.art)){
-  const url=URL.createObjectURL(new Blob([decodeBytes(body)],{type:'image/webp'}))
-  document.documentElement.style.setProperty('--'+key,'url("'+url+'")')
-}
-delete GAME_FILES.art
-document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
+import {menuImages} from './image-recovery.js'
+menuImages(GAME_FILES,document.documentElement.style)
 class App{
   constructor(){
     this.graphics=new GraphicsRecovery()
@@ -603,6 +595,8 @@ class App{
       g.message('Automatic sweep · Looking around marks this run as interactive',4)
     this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
     g.introAt=g.flight||g.pilot||g.helm||start.airfield?g.time-5:g.time
+    if((initial||resume)&&!g.benchmark&&this.view.simplifiedImages)
+      g.message('Some images did not load. Using simpler textures. Save and reopen the game to retry.',9)
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true

@@ -1,5 +1,6 @@
 import {animalFrame as frame,skinDepth} from './fauna-skin.js'
 import * as T from 'three'
+import {optionalTexture} from './image-recovery.js'
 import {dist2} from './geo.js'
 import {compressed} from './files.js'
 import {animalFalls} from './cattle-pose.js'
@@ -45,9 +46,7 @@ async function load(view,key){
   const model=readAnimal(data)
   animalFalls(model,key)
   const {clips,meshes,poses,jpeg}=model
-  const url=URL.createObjectURL(new Blob([jpeg],{type:'image/jpeg'}))
-  let coat
-  try{coat=await new T.TextureLoader().loadAsync(url)}finally{URL.revokeObjectURL(url)}
+  const coat=await optionalTexture(new Blob([jpeg],{type:'image/jpeg'}),[165,142,114])
   coat.flipY=false;coat.anisotropy=4
   const mat=view.material({coat:{value:coat},poses:{value:poses}})
   mat.defines.WILDLIFE=1

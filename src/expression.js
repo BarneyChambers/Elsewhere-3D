@@ -110,7 +110,8 @@ export const facialDetail=parameters+`
       float skin=(1.-smoothstep(.24,1.,length((p.xy-vec2(-.7,1633.))/vec2(53.,36.))))*smoothstep(166.,188.,p.z);
       dye=mix(dye,vec3(dye.r*.936,dye.g*.56+dye.r*.298,dye.b*.776+dye.r*.112),skin);
     }
-    if(detail<.001)return dye;
+    // Keep the native face if the close-up portrait failed to decode.
+    if(detail<.001||textureSize(facePatch,0).x==1)return dye;
     vec3 eye=p-eyes.xyz;
     vec3 m=p-lips.xyz;
     if(eye.z>0.&&abs(eye.y)<12.){

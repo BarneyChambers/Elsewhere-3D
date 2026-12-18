@@ -21,6 +21,7 @@ import {ShelterEyes} from './shelter-eyes.js'
 import {braceLedge} from './climb-pose.js'
 import {Expression} from './expression.js'
 import {compressed} from './files.js'
+import {optionalTexture,plainTexture} from './image-recovery.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
 
 export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
@@ -33,13 +34,16 @@ export async function loadRig(name){
   const mesh=meshes[0]
   if(!mesh)throw Error('Missing character skin in '+name)
   mesh.frustumCulled=false
+  // The model loader may omit an embedded sheet if a decoder failed.
+  mesh.material.map??=plainTexture([157,142,122])
+  if(Object.hasOwn(outfits,name))mesh.material.normalMap??=plainTexture([128,128,255])
   // The custom world shader does lighting in display RGB.
   for(const t of [mesh.material.map,mesh.material.normalMap])if(t){
     t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true
   }
   let patch
   if(Object.hasOwn(outfits,name)){
-    patch=await new THREE.TextureLoader().loadAsync(GAME_FILES.images['face-'+name])
+    patch=await optionalTexture(GAME_FILES.images?.['face-'+name],[153,123,110])
     patch.flipY=false;patch.colorSpace=THREE.NoColorSpace
   }
   return {root:gltf.scene,mesh,meshes,animations:gltf.animations,patch}
