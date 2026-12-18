@@ -1,3 +1,4 @@
+import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
 import {freshCondition,nourish,dress,recover,learning,study} from './wellbeing.js'
@@ -149,7 +150,7 @@ export class Survival {
     if(this.room)return this.space.nearby(this.p,'fixtures',2.48,this.room).find(f=>f.type==='stove'&&canCook(this,f)&&this.canUseService(f))
     return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
-  get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}
+  get atFire(){return this.structures.some(b=>b.type==='fire'&&b.until>this.clock&&campContact(this,b,this,'heat'))||!!this.hob}
   use(id,source){
     if(this.dead||this.health<=0)return false
     if(!this.bag[id]){
@@ -365,6 +366,7 @@ export class Survival {
     }
   }
   openLoot(f){
+    if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return false
     this.reveal(f)
     if(f.pickup&&this.transfer(f,this.cache[f.id].spoiled?'spoiled':f.pickup))return
     if(!f.vehicle)this.sound('pack',null,1,undefined,{container:f.kind})
@@ -404,6 +406,7 @@ export class Survival {
     }
   }
   transfer(f,id,n=1,deposit=false){
+    if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
     this.checkStorage(f.id)
     const container=this.cache[f.id],bag=deposit?this.bag:container
     if(!container||!bag[id]||!items[id]||deposit&&!f.storage||!Number.isSafeInteger(n)||n<=0)return 0
@@ -473,17 +476,29 @@ export class Survival {
     return true
   }
   removeBuild(obj,reclaim=true){
-    if(obj.type==='stash'&&Object.keys(this.cache[obj.id]||{}).length){this.message('Empty the storage crate first');return false}
-    if(reclaim&&!this.give(obj.type)){this.message('Backpack full');return false}
-    this.structures=this.structures.filter(s=>s.id!==obj.id)
+    if(!obj||!this.structures.includes(obj)||!Object.hasOwn(items,obj.type)||!items[obj.type].place)return false
+    // Destruction during a fight or a shelter event can only affect objects
+    // with hit points. Storage must never be removed by the damage path.
+    if(!reclaim&&!['snare','board','wall'].includes(obj.type))return false
+    if(reclaim){
+      if(!campContact(this,obj)){this.message('Move closer on the same floor');return false}
+      const reason=packingReason(this,obj)
+      if(reason){this.message(reason);return false}
+      if(!this.give(obj.type)){this.message('Backpack full');return false}
+    }
+    this.structures=this.structures.filter(s=>s!==obj)
+    if(obj.type==='stash'){delete this.cache[obj.id];delete this.storedExpiry[obj.id]}
     if(obj.door)this.space.blocked.delete(obj.door)
     this.sound(reclaim?'stow':'bash',obj.p);this.reindex();return true
   }
-  useBuild(s){
+  useBuild(s,pack=false){
+    if(!this.structures.includes(s)||!campContact(this,s))return false
+    if(pack||['board','wall','snare'].includes(s.type)){
+      if(!this.removeBuild(s))return false
+      this.message('Packed '+s.name)
+      return true
+    }
     switch(s.type){
-      case 'board': case 'wall': case 'snare':
-        if(this.removeBuild(s))this.message('Packed '+s.name)
-        break
       case 'stash':this.openLoot(s);break
       case 'bedroll':this.sleep(240);break
       case 'plot':tendPlot(this,s);break

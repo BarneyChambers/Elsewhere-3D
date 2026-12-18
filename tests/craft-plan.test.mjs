@@ -73,7 +73,8 @@ test('spoilage overflow still delivers a whole batch when it does not increase t
 })
 test('rain barrels deliver the refill before decrementing stored water',()=>{
   const g=world({testKit:false})
-  const barrel={type:'collector',litres:2}
+  const barrel={id:'camp/1',type:'collector',litres:2,p:[0,-1],y:0}
+  g.structures.push(barrel)
   g.bag={radio:12,empty:1}
   g.useBuild(barrel)
   assert.deepEqual(g.bag,{radio:12,water:1})

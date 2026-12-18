@@ -231,8 +231,15 @@ function checkWorld(s){
   }
   if(s.weatherMotion!==undefined)check(point(s.weatherMotion?.drift)&&Number.isFinite(s.weatherMotion.altitude),'weather movement')
   if(s.climateControl!=null)check(['',...skies].includes(s.climateControl.sky)&&within(s.climateControl.rate,0,60),'weather settings')
+  const built=new Set(),sealed=new Set()
   for(const b of list(s.structures,'camp structures')){
     check(id(b?.id)&&point(b.p)&&direction(b.u)&&Number.isFinite(b.y),'camp position')
+    check(!built.has(b.id),'duplicate camp structure')
+    built.add(b.id)
+    if(b.door){check(!sealed.has(b.door),'duplicate door boards');sealed.add(b.door)}
+    if(b.type==='collector')check(within(b.litres,0,7),'barrel capacity')
+    if(b.type==='fire')check(Number.isFinite(b.until),'campfire expiry')
+    if(b.type==='stash')check(b.storage===true&&Object.hasOwn(s.cache,b.id),'camp storage')
     if(b.type==='plot'){
       if(b.crop!==undefined)check(!b.pear&&typeof b.crop==='string'&&seasonalCrop(b.crop),'seasonal crop')
       if(b.greens!==undefined||b.growHours!==undefined)

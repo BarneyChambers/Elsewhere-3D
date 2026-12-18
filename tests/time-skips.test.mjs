@@ -133,7 +133,11 @@ test('a seated nap and a bedroll stop at the same warning as simulated sleep',()
     if(seated){
       g.update(1/60,{...input,jump:true})
       reference.update(1/60,input)
-    }else g.useBuild({type:'bedroll'})
+    }else{
+      const bed={id:'camp/1',type:'bedroll',p:[0,-1],y:0}
+      g.structures.push(bed)
+      g.useBuild(bed)
+    }
     const {food,water}=reference
     for(let i=0;i<24;i++)reference.advance(.25,'sleep')
     near(g.clock,start+6+(seated?MINUTES_PER_SECOND/60:0))

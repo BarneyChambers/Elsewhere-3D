@@ -1,3 +1,4 @@
+import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {gameFormat} from './saves.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,cancelLift} from './cycles/mount.js'
@@ -588,13 +589,13 @@ export class Game extends Survival{
       else push(f,'fixture',f.name,2.47)
     }
     for(const s of this.structures){
-      if(s.pane||Math.abs(s.y-this.y)>2.44)continue
+      if(s.pane||!campContact(this,s))continue
       if(s.type==='plot'){
-        if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s),2.7)
+        if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s)+campHint(this,s),2.7)
         continue
       }
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
-      push(s,'build',label,2.7)
+      push(s,'build',label+campHint(this,s),2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)
     if(canTalk(this,this.partner)){
@@ -664,7 +665,7 @@ export class Game extends Survival{
     if(f.action==='build'){
       const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
       this.gesture={name:action,length:obj.type==='plot'?1.42:.73}
-      this.useBuild(obj)
+      this.useBuild(obj,kickstand)
     }
     this.updateContext()
   }
@@ -987,7 +988,7 @@ export class Game extends Survival{
     this.damage=1;this.stagger=.46;this.sound('hurt')
   }
   bash(z){
-    const b=this.structures.find(o=>dist2(o.p,z.p)<3.41&&['board','wall'].includes(o.type))
+    const b=this.structures.find(o=>['board','wall'].includes(o.type)&&campContact(this,o,z,'blow'))
     if(b){
       b.hp-=17
       if(b.hp<=0){this.removeBuild(b,false);this.message('A barricade gave way')}
@@ -1088,8 +1089,7 @@ export class Game extends Survival{
     if(this.tick%4===0){
       this.updateContext()
       for(const s of this.structures)if(s.type==='snare'&&(!this.otherSimulation||!this.otherSimulation.has(s))){
-        for(const z of this.enemies)if(dist2(z.p,s.p)<1.7&&!(z.slowUntil>this.time)){z.slowUntil=this.time+4;s.hp-=23}
-        if(s.hp<=0)this.removeBuild(s,false)
+        triggerSnare(this,s)
       }
     }
     if(this.route?.length>=2&&this.marker){

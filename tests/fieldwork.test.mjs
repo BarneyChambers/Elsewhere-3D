@@ -68,6 +68,10 @@ test('a planted bed keeps local yield through watering, unloading and a save, wi
   h.advance(harvestTime(bed)-h.clock-1)
   assert.equal(bed.ripe,false)
   h.advance(1);assert.equal(bed.ripe,true)
+  // Growth advances while the plot is unloaded. A player must return
+  // before harvesting, even when an old menu still holds the object.
+  assert.equal(h.useBuild(bed),false)
+  h.integrate(sector())
   h.bag={radio:11}
   h.useBuild(bed)
   assert.deepEqual(h.bag,{radio:11})
