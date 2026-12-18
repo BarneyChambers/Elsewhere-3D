@@ -1,6 +1,6 @@
 import {roll} from '../geo.js'
 
-// Existing survivor code channels, in the same order as the Build panel.
+// Existing survivor code channels, in the order used by the physique presets.
 // These are centres of distributions, not additional saved attributes.
 // A wardrobe override replaces only this row. It never rolls a new face.
 // Two optional fields follow the original 44. Midpoint preserves each

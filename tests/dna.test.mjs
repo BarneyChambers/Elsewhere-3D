@@ -5,6 +5,7 @@ import {validDNA} from '../src/dna-format.mjs'
 import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles,changeBuild,fields,groups} from '../src/wardrobe/dna.js'
 import {buildFields,bodyTypes,physique} from '../src/wardrobe/physique.js'
 import {pursuitStyle} from '../src/infected-motion.js'
+import {visibleWardrobe,appearanceCode,readAppearance} from '../src/wardrobe/gameplay.js'
 import {identity,parseSurvivor} from '../src/wardrobe/identity.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {target,applyTarget} from '../src/wardrobe/morph.js'
@@ -32,6 +33,13 @@ test('underwear is reversible across profile export, build changes, infection an
   const profile=parseSurvivor('female-mechanic.'+code,'hiker',['hiker','female-mechanic'])
   assert.equal(profile.dna,code)
   assert.deepEqual(decodeDNA(code),data)
+  const {state}=identity(code),game={equip:{feet:'boots'}}
+  const withBoots=visibleWardrobe(game,state)
+  assert.deepEqual(withBoots.items.map(g=>g.id),['workBoots'])
+  assert.deepEqual(readAppearance(appearanceCode(withBoots)),withBoots)
+  delete game.equip.feet
+  assert.equal(visibleWardrobe(game,state),state)
+  assert.deepEqual(readAppearance(appearanceCode(state)).items,[])
   assert.deepEqual(identity(code,5).state.items,[])
   assert.equal(identity(code,5).state.stage,5)
   assert.equal(identity(code).state.preset,identity(original).state.preset)

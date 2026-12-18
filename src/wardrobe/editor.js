@@ -1,4 +1,4 @@
-import {bodyTypes,buildFields} from './physique.js'
+import {bodyTypes,buildFields,underwearField} from './physique.js'
 import {fields,groups,profiles,changeBuild,generateDNA,encodeDNA,decodeDNA,varyDNA,cuts,pickIndex} from './dna.js'
 import {presets} from './catalogue.js'
 import {parseSurvivor} from './identity.js'
@@ -15,7 +15,12 @@ export const editorHTML=`
     ${button('roll','New survivor')}${button('original','Original rig')}</div>
   <div class="dnaBar">Variation <input type="range" aria-label="Variation" id="dnaAmount" min="0" max="100" value="100">
     <output id="dnaPercent">100%</output></div>
-  <div class="dnaTabs">${Object.keys(groups).map(k=>button(k,k)).join('')}</div>
+  <div class="dnaBar dnaViews">
+    <div class="dnaTabs">${Object.keys(groups).map(k=>button(k,k)).join('')}</div>
+    <div class="dnaLayers" role="group" aria-label="Clothing layer">
+      ${button('outfit','Outfit')}${button('underwear','Bra + G-string')}
+    </div>
+  </div>
   <label class="dnaBar" id="buildRow" hidden>Physique
     <select id="dnaBuild" aria-label="Physique"><option value="" disabled>Custom</option>${options(Object.keys(bodyTypes))}</select>
   </label>
@@ -58,10 +63,16 @@ export function mountEditor(fitting,app,stand){
   const showType=values=>{
     body.value=Object.keys(bodyTypes).find(name=>buildFields.every((i,j)=>values[i]===bodyTypes[name][j]))||''
   }
+  const showLayer=values=>{
+    const underwear=!!app.dna&&values[underwearField]===1
+    box.querySelector('[data-edit=outfit]').setAttribute('aria-pressed',String(!underwear))
+    box.querySelector('[data-edit=underwear]').setAttribute('aria-pressed',String(underwear))
+  }
   const render=()=>{
     const {values}=decodeDNA(current())
     find('buildRow').hidden=group!=='Build'
     showType(values)
+    showLayer(values)
     for(const b of box.querySelectorAll('.dnaTabs button'))b.setAttribute('aria-pressed',String(b.dataset.edit===group))
     const female=app.outfit==='female-mechanic'
     const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
@@ -80,7 +91,8 @@ export function mountEditor(fitting,app,stand){
       const input=list?'<select aria-label="'+label+'" data-trait="'+i+'">'+list.map((name,j)=>
         '<option value="'+Math.floor((j+.5)*64/list.length)+'" '+(pickIndex(values[i],list.length)===j?'selected':'')+'>'+name+'</option>').join('')+'</select>':
         '<input aria-label="'+label+'" data-trait="'+i+'" type="range" min="0" max="63" value="'+values[i]+'">'
-      return '<div class="dnaRow"><span>'+label+'</span>'+input+
+      const number=group==='Build'?'<output aria-hidden="true">'+values[i]+'</output>':''
+      return '<div class="dnaRow"><span>'+label+'</span>'+input+number+
         button('lock'+i,locks.has(i)?'◆':'◇','Toggle lock for '+label)+button('vary'+i,'⤨','Randomize '+label)+button('zero'+i,'↺','Reset '+label)+'</div>'
     }).join('')
     box.querySelector('[data-edit=undo]').disabled=!undo.length
@@ -119,8 +131,13 @@ export function mountEditor(fitting,app,stand){
   panel.oninput=e=>{
     const i=Number(e.target.dataset.trait),data=decodeDNA(current())
     data.values[i]=Number(e.target.value)
+    if(i===37)data.values[underwearField]=0
     change(encodeDNA(data),!gesture)
-    if(group==='Build')showType(data.values)
+    if(i===37)showLayer(data.values)
+    if(group==='Build'){
+      e.target.nextElementSibling.value=e.target.value
+      showType(data.values)
+    }
     gesture=true
     box.querySelector('[data-edit=undo]').disabled=false
     box.querySelector('[data-edit=redo]').disabled=true
@@ -145,6 +162,17 @@ export function mountEditor(fitting,app,stand){
       const data=parseSurvivor(code.value,app.outfit,[...find('outfit').options].map(o=>o.value))
       if(!data){note.textContent='Invalid survivor code.';return}
       change(data.dna,true,data.outfit)
+    }else if(action==='outfit'||action==='underwear'){
+      const data=decodeDNA(current()),underwear=action==='underwear'
+      if(underwear||app.dna&&data.values[underwearField]){
+        data.values[underwearField]=Number(underwear)
+        change(encodeDNA(data))
+        note.textContent=underwear?'Choose Outfit to put your clothes back on.':'Outfit restored.'
+      }
+      if(underwear&&group!=='Build'){
+        group='Build'
+        fitting.setView(false)
+      }
     }else if(action==='original')change(undefined)
     else if(action==='undo'||action==='redo'){
       const backwards=action==='undo',stack=backwards?undo:redo
