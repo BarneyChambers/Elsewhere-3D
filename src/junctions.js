@@ -1,5 +1,5 @@
 import {nodeLines} from '../Elsewhere/src/topology.js'
-import {direction,driveable} from '../Elsewhere/src/traffic-rules.js'
+import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
 import {add,bounds,clamp,dist,dist2,dot,hits,inShape,inside,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
 import {isLooseRoad,roadMaterials,roadSurface} from './road-profile.js'
 
@@ -50,10 +50,11 @@ function approach(f,i,step,nodes){
     }
   }
   const surface=f.roadSurface||roadSurface(t)
+  const one=driveDirection(t)
   const w=width(t)
   return {u,w:w*.5,span,walk:vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
     stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
-    inbound:direction(t)!==step,oneWay:!!direction(t),lined:linedRoute(t)&&roadMaterials[surface]<24}
+    inbound:one!==step,oneWay:!!one,lined:linedRoute(t)&&roadMaterials[surface]<24}
 }
 
 // Offset each road edge by its own half-width. A circle tangent to both

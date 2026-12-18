@@ -1185,7 +1185,7 @@ export class Game extends Survival{
     }
     if(this.route?.length>=2&&this.marker){
       const changed=this.navigator?.path!==this.route
-      if(changed)this.navigator=new Navigation(this.route)
+      if(changed)this.navigator=new Navigation(this.route,this.routePlan?.p===this.route?this.routePlan.roadbook:null)
       if(changed||this.tick%9===0){
         this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving))
         if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){

@@ -97,7 +97,7 @@ export class Generator {
       if(op==='start')this.seed=params.seed
       const id=++this.next
       const timer=setTimeout(()=>this.disconnect(timeout(op)),this.deadline)
-      this.waiting.set(id,{resolve,reject,timer,op,i:params.i,j:params.j,seed:params.seed,sent:performance.now()})
+      this.waiting.set(id,{resolve,reject,timer,op,i:params.i,j:params.j,seed:params.seed,mode:params.mode,sent:performance.now()})
       try{this.worker.postMessage({...(restarting&&{seed:this.seed}),...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })

@@ -75,6 +75,39 @@ export function validWorldReply(q){
 
 const indices=a=>(a instanceof Uint16Array||a instanceof Uint32Array)&&a.length%3===0
 const mesh=m=>record(m)&&m.data instanceof Float32Array&&m.data.length%STRIDE===0&&indices(m.indices)
+const nonNegative=n=>Number.isFinite(n)&&n>=0
+const roadSpan=(a,b)=>a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):Infinity
+const roadKinds=new Set(['Road','Bridge','Tunnel','Slip road','Roundabout'])
+const roadLabel=s=>word(s)&&s.length<=512
+// Road instructions are indexed into this reply's trace. Reject a book
+// from another mode, an out-of-order cue, or a length unrelated to the
+// polyline before it can be projected onto the player's route.
+function validRoadbook(task,d){
+  const b=d.roadbook
+  if(task.mode!=='drive'||!record(b)||!Array.isArray(b.steps)||b.steps.length>=d.p.length||
+    ![d.metres,d.seconds,b.ascent,b.descent,b.measured].every(nonNegative))return false
+  let metres=0,along=0,index=0
+  for(const s of b.steps){
+    if(!record(s)||!point(s.p)||!word(s.way)||!roadLabel(s.name)||!roadKinds.has(s.kind)||
+      typeof s.reverse!=='boolean'||s.from!==along||!nonNegative(s.to)||s.to<=s.from||
+      !nonNegative(s.metres)||s.metres+.001<s.to-s.from||
+      s.sign!==undefined&&!roadLabel(s.sign)||s.speed!==undefined&&!(nonNegative(s.speed)&&s.speed>0)||
+      s.lanes!==undefined&&!(natural(s.lanes)&&s.lanes>0)||s.level!==undefined&&!Number.isFinite(s.level)||
+      [s.oneWay,s.local,s.toll].some(v=>v!==undefined&&typeof v!=='boolean')||
+      [s.up,s.down].some(v=>v!==undefined&&!nonNegative(v)))return false
+    // A snap within 0.1 mm of a junction has no signed approach.
+    if(roadSpan(s.p,d.p[index])>.000101)return false
+    do{
+      const p=d.p[index],q=d.p[++index]
+      along+=roadSpan(p,q)
+    }while(along<s.to-1e-5)
+    if(Math.abs(along-s.to)>.00011)return false
+    along=s.to
+    metres+=s.metres
+  }
+  if(index===d.p.length-2&&roadSpan(d.p[index],d.p[index+1])<=.000101)index++
+  return index===d.p.length-1&&b.measured<=along+.001&&Math.abs(metres-d.metres)<.001
+}
 const spawn=d=>record(d)&&point(d.p)&&point(d.centre)&&word(d.town)&&Number.isFinite(d.yaw)
 const listFields=['rooms','doors','vehicles','fixtures','containers','spawns']
 function validSector(d,{i,j},terrain){
@@ -103,7 +136,8 @@ export function validWorldResult(task,d,terrain=false){
         d.colour.length===d.position.length/3*4&&indices(d.indices)
     case 'departures':return record(d)&&Array.isArray(d.trips)&&d.trips.every(fixture)
     case 'field':return Array.isArray(d)
-    case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)
+    case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&
+      (d.roadbook===undefined||validRoadbook(task,d))
     case 'garage':case 'airport':return d===null||fixture(d)
     case 'classifieds':case 'directory':return Array.isArray(d)&&d.every(fixture)
     case 'details':return record(d)&&point(d.p)&&seed(d.seed)

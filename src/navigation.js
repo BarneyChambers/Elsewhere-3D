@@ -1,10 +1,12 @@
 import {clamp,dist,dist2,nearest,sub,heading,turn,lerp,readableDistance} from './geo.js'
+import {roadCue} from '../Elsewhere/src/roadbook.js'
 
 // Follow the actual polyline returned by the Elsewhere router. Project onto
 // a short moving window, with a full search only on joining or losing a route.
 export class Navigation{
-  constructor(path){
+  constructor(path,roadbook){
     this.path=path
+    this.roadbook=roadbook
     this.at=new Float64Array(path.length)
     for(let i=1;i<path.length;i++)this.at[i]=this.at[i-1]+dist(path[i],path[i-1])
     this.index=-1
@@ -46,7 +48,9 @@ export class Navigation{
       next=nearest(p,pts[this.index-1],pts[this.index])
       title='Rejoin route';metres=this.lastDistance;arrow='↥'
     }
-    return {next,arrow,title,metres,remaining:last-this.along,text:title+' · '+readableDistance(metres)}
+    const sign=drive&&this.lastDistance<=28&&roadCue(this.roadbook,this.along,readableDistance)
+    const text=[title,readableDistance(metres),sign].filter(Boolean).join(' · ')
+    return {next,arrow,title,metres,remaining:last-this.along,text}
   }
 }
 

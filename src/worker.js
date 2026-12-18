@@ -95,7 +95,7 @@ self.onmessage=async ({data:q})=>{
         data=planJourney(world,q.a,q.b,{access:q.mode.startsWith('step')?'wheelchair':'walk',maxSnap:160,parkBike})
       }else{
         if(dist(q.a,q.b)>6200)throw Error('For longer journeys, plan a route in World Atlas.')
-        data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160})
+        data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160,roadbook:q.mode==='drive'})
       }
     }else if(op==='save'){
       if(q.progress.seed!==world.seed||q.progress.format!==gameFormat)throw Error('The survivor belongs to a different world.')

@@ -8,6 +8,12 @@ The step-free option avoids stairs, high kerbs and steep paths. The estimates us
 
 Blue signs carry the shared cycle track number in both directions. Yellow tactile strips mark the lowered edge of a pavement. Follow the zebra stripes across the carriageway.
 
+## Driving
+
+In a car or on a motorbike, choose **Drive route** and open **Road guide**. You can also choose **Drive** in the World atlas and bring the plan back using **Follow route**. The guide lists limits, through lanes, access rules, signs and the steepest sampled grades. A bridge or tunnel without a surveyed deck shows **grade unknown**. Estimates use each remaining speed limit and the length of road still ahead.
+
+While driving, watch for the next signed exit, slower limit or structure up to 180 m ahead. The guidance hides those road signs while you are off the route. Recalculate the journey after loading to restore the guide. See [the M74 slip and N-297 pass](../Elsewhere/docs/Journeys.md#following-the-road-signs) for two examples. Check these journeys with `pnpm test tests/roadbook.test.mjs`.
+
 ## If a trip is interrupted
 
 **Cancel travel** or **Esc** stops local travel while the destination is being prepared. The original area stays open until all nine arrival sectors are ready. The game then removes Cancel and opens the destination. A failed or cancelled request leaves you at the departure point with no travel time charged. Choose **Resume here** or **Try travel again**.
@@ -26,7 +32,7 @@ Saving keeps the ordinary map pin. Reopen the field map after loading and choose
 
 The [indoor walking check](../tests/indoor-route.test.mjs) follows two [atlas plans](../Elsewhere/docs/Journeys.md). At the first S1 stop in `Halcyon`, it enters lift D at the pavement, crosses the underground arcade and takes lift A to the platform. At the observation tower in `Survey-ad0c9d70`, the trip rises 365 m from the plaza and follows the gallery inside the parapet. The check uses the registered lift controls and tests 90 cm of clear width along both public walks.
 
-Run `node --test tests/indoor-route.test.mjs` to repeat these walks.
+Run `pnpm test tests/indoor-route.test.mjs` to repeat these walks.
 
 ## Leaving a bicycle
 
@@ -48,7 +54,7 @@ Follow the dashed path to the first platform. At the departure sign, choose the 
 
 The estimate includes average waiting time. Your game clock advances by the minutes quoted on the ticket when you board. Your backpack travels with you. Parked vehicles stay behind. Saving keeps the destination. After loading a game, plan the remaining journey from your current location.
 
-Run `node --test tests/itinerary.test.mjs tests/transit-itinerary.test.mjs` to check the planned tickets in three cities. Run `node tools/passenger-journeys.mjs` to replay the walks and platform changes with Survival collision and stationary AI.
+Run `pnpm test tests/itinerary.test.mjs tests/transit-itinerary.test.mjs` to check the planned tickets in three cities. Run `node tools/passenger-journeys.mjs` to replay the walks and platform changes with Survival collision and stationary AI.
 
 In Halcyon the transfer uses the gap beside a parked car on a narrow street. The parking survey checks the corners of the angled vehicle and can straighten it to leave a 90 cm passage. In `Survey-5e84131d` the destination is a rear apartment wing. The path through the shared garden ends at the opening in the middle of the entrance wall. The test opens the door, enters the room and walks back out.
 

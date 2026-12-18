@@ -239,7 +239,7 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 - **Source** [tactile paving and cycle signs](src/active-street.js)
 - **Tools** [step-free pavement replay](tools/step-free-walk.mjs)
 - **Source** [passenger itinerary and lift directions](src/itinerary.js)
-- **Tests** [scheduled changes](tests/itinerary.test.mjs) · [tickets in three cities](tests/transit-itinerary.test.mjs)
+- **Tests** [drive routes, grade and signs](tests/roadbook.test.mjs) · [scheduled changes](tests/itinerary.test.mjs) · [tickets in three cities](tests/transit-itinerary.test.mjs)
 - **Tests** [public lift and concourse walks](tests/indoor-route.test.mjs)
 - **Tools** [passenger journey replay](tools/passenger-journeys.mjs)
 - **Tests** [bicycle stands and dismounts](tests/cycle-parking.test.mjs)

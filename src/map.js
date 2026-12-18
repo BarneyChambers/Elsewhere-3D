@@ -6,6 +6,7 @@ import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
 import {applyRoute,currentJourney,publicLevel} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
+import {roadInstructions,roadCue} from '../Elsewhere/src/roadbook.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {locateBoats,boatMarker} from './boats/locations.js'
@@ -130,6 +131,11 @@ const ridingModes={cycle:'Cycle route',park:'Park and walk',parkTransit:'Cycle t
   stepParkTransit:'Cycle then transit · step-free paths'}
 const fieldModes={walk:'Walk',wheelchair:'Step-free',...ridingModes,cycle:'Cycle',transit:'Transit',stepTransit:'Transit · step-free paths'}
 
+function journeyDetails(title,steps,note){
+  return '<details class="journey"><summary>'+esc(title)+'</summary><ol>'+
+    steps.map(s=>'<li>'+esc(s.title)+(s.detail?'<br><small>'+esc(s.detail)+'</small>':'')+'</li>').join('')+
+    '</ol>'+esc(note)+'</details>'
+}
 function transitStatus(g,plan){
   const legs=plan.legs.slice(plan.cursor)
   if(g.navigator?.path===g.route&&g.directions&&legs[0].metres){
@@ -152,10 +158,26 @@ function transitStatus(g,plan){
   if(!lines)return {message:action,details:''}
   const transfers=lift?legs.slice(2).filter(l=>l.role==='lift').map(l=>l.code?'Lift '+l.code:'Lift').join(' → '):count
   const title=[lines,transfers,'~'+Math.max(1,Math.round(seconds/60))+' min'].filter(Boolean).join(' · ')
-  const details='<details class="journey"><summary>Journey steps</summary><ol>'+
-    steps.map(s=>'<li>'+esc(s.title)+(s.detail?'<br><small>'+esc(s.detail)+'</small>':'')+'</li>').join('')+
-    '</ol>After loading, recalculate the route to this pin.</details>'
+  const details=journeyDetails('Journey steps',steps,'After loading, recalculate the route to this pin.')
   return {message:[action,title,delay].filter(Boolean).join(' · '),details}
+}
+
+function driveStatus(g,plan){
+  const book=plan.roadbook
+  const nav=g.navigator?.path===g.route?g.navigator:null
+  const along=nav?.along||0
+  let metres=0,seconds=0
+  for(const s of book.steps){
+    if(s.to<=along)continue
+    const m=s.metres*(s.to-Math.max(along,s.from))/(s.to-s.from)
+    metres+=m
+    seconds+=m*3.6/(s.speed||30)
+  }
+  const cue=nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
+  const message=['Drive',readableDistance(metres),'~'+Math.max(1,Math.round(seconds/60))+' min',cue].filter(Boolean).join('  ·  ')
+  const {lines,steps,wait}=roadInstructions(book,readableDistance)
+  const details=journeyDetails(lines,steps,wait+'. After loading, recalculate the route to this pin.')
+  return {message,details}
 }
 export class FieldMap{
   constructor(app){
@@ -207,7 +229,9 @@ export class FieldMap{
   }
   itinerary(){
     const plan=currentJourney(this.g)
-    return plan?transitStatus(this.g,plan):null
+    if(plan)return transitStatus(this.g,plan)
+    const {route,routePlan}=this.g
+    return route&&routePlan?.p===route&&routePlan.roadbook?.steps?.length?driveStatus(this.g,routePlan):null
   }
   routeStatus(journey=this.itinerary()){
     const g=this.g,plan=g.routePlan
