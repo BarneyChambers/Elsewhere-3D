@@ -68,6 +68,56 @@ test('fieldwork log links the playable features to their implementation revision
   assert.equal(rows.length,12)
   assert.match(rows.find(r=>r.id==='feature-survival-settings').body[0],/Open roads.*doubles skill gains/)
 })
+test('an offline article code opens through search, even from a different section',async()=>{
+  const page=wikiReader('file:///Private%20Folder/Wiki.html?other=1#action-bar')
+  const {nodes,location,events}=page
+  await nodes.copy.onclick()
+  assert.equal(page.copied(),'#action-bar')
+  assert.equal(nodes.copyText.value,page.copied())
+  assert.match(nodes.copyResult.textContent,/Wiki search box.*Enter/)
+  location.hash='#first-steps'
+  events.hashchange()
+  nodes.group.value='Infected'
+  nodes.search.value='  '+page.copied()+'  '
+  nodes.search.oninput()
+  assert.equal(nodes.group.value,'')
+  assert.match(nodes.entries.innerHTML,/href="#action-bar"/)
+  events.keydown({key:'Enter',target:nodes.search})
+  assert.equal(location.hash,page.copied())
+  events.hashchange()
+  assert.match(nodes.article.innerHTML,/<h1>Action bar/)
+})
+
+test('web wiki shares only the article path and offers the exact code on clipboard refusal',async()=>{
+  const hosted=wikiReader('https://example.invalid/Reference/Wiki.html?private=1#role-MED-10')
+  await hosted.nodes.copy.onclick()
+  assert.equal(hosted.copied(),'https://example.invalid/Reference/Wiki.html#role-MED-10')
+  const blocked=wikiReader('file:///Private/Wiki.html#unlisted',true)
+  const {nodes}=blocked
+  await nodes.copy.onclick()
+  assert.equal(blocked.copied(),undefined)
+  assert.equal(nodes.copyText.value,'#first-steps')
+  assert.equal(nodes.copyText.hidden,false)
+  assert(nodes.copyText.selected)
+  assert.match(nodes.copyResult.textContent,/copy the text.*Wiki search box/)
+  assert.match(nodes.article.innerHTML,/aria-label="Article link or code".*translate="no".*readonly/)
+})
+function wikiReader(url,blocked=false){
+  const nodes={},events={},location=new URL(url)
+  const byId=id=>nodes[id]??={value:'',add(){},focus(){},select(){this.selected=true},querySelector(){},querySelectorAll(){return []}}
+  const rows=['first-steps','action-bar','role-MED-10'].map(id=>({
+    id,title:id==='action-bar'?'Action bar':id,body:['Article'],group:'Journal',links:[]
+  }))
+  byId('data').textContent=JSON.stringify({rows,generator:'test'})
+  const document={getElementById:byId,addEventListener:(k,fn)=>events[k]=fn,activeElement:byId('copy')}
+  let copied
+  const navigator={clipboard:{async writeText(text){if(blocked)throw Error('Blocked');copied=text}}}
+  runInNewContext(readFileSync(new URL('../tools/wiki/wiki.js',import.meta.url),'utf8'),{
+    location,document,window:document,navigator,matchMedia:()=>({matches:false}),Option:class{}
+  })
+  return {nodes,events,location,copied:()=>copied}
+}
+
 test('the offline wiki loads its embedded index, searches all sections and follows deep links',()=>{
   const data=pages()
   const html=wiki(data)

@@ -42,7 +42,11 @@ nav p{padding:25px}
 article{padding:clamp(24px,4vw,52px) 7% 72px;max-width:900px;font-size:clamp(16px,1.24vw,19px);overflow-wrap:anywhere}
 article:focus{outline:none}
 .crumb{display:flex;align-items:center;justify-content:space-between;color:#9a451a;gap:16px}
-.crumb button{letter-spacing:normal;font-size:14px}
+.crumb button{letter-spacing:normal;font-size:14px;min-height:32px;flex-shrink:0;max-width:55%}
+#copyResult{margin:0;color:var(--teal);font-size:15px}
+#copyResult:not(:empty){margin-top:10px}
+#copyText{width:100%;padding:8px 10px;border:1px solid var(--teal);border-radius:5px;margin-top:7px;background:#fffef9;font:15px/1.5 Consolas,monospace}
+#copyText:focus-visible{outline:3px solid #da7632;outline-offset:2px}
 h1{font:400 clamp(42px,4.6vw,76px)/1 Display,Impact,sans-serif;letter-spacing:.012em;margin:18px 0 22px}
 p{margin-bottom:1em}
 h3{color:var(--teal);margin:32px 0 12px;border-top:1px solid var(--line);padding-top:19px}

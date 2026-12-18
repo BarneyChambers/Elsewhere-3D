@@ -4,6 +4,8 @@
 
 For an offline first visit, open **Start here.html** beside **Elsewhere 3D.html**. The **Player help** group in this wiki covers launch, key changes, export, recovery and known limitations for this version. The game has the same steps under **Field guide → Start here, backups and troubleshooting**.
 
+Use **Copy article code** to share an offline article without including a file path. Paste the whole code, such as `#action-bar`, into the other wiki’s search box and press **Enter**. On the web, **Copy link** gives you the article address.
+
 For a repeatable first visit, choose **Postcards**, open **Forest watch**, select **Exploration** and choose **Start here**. You begin near deer with a camera and field glasses. Each visit has its own save.
 
 Choose **New game** for a different starting point. **Exploration** lets you learn the streets in peace. **Survival** adds needs, infected and a radio mission. **Horde** starts a round with up to 250 infected in pursuit.

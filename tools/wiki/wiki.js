@@ -16,9 +16,32 @@ byId('catalogue').title=generator
 const offline=location.protocol==='file:'
 if(offline)byId('tracker').href='./Elsewhere%203D%20-%20Production%20Review.html'
 let current,filtered
+// A local address can contain a username. Only web pages need an origin
+// and a path. Build from the current article in the index, never a query.
+const web=location.protocol==='http:'||location.protocol==='https:'
+async function copyArticle(id){
+  const result=byId('copyResult'),field=byId('copyText')
+  const text=(web?location.origin+location.pathname:'')+'#'+id
+  const tip=web?'Open it in your browser.':'Paste it in the Wiki search box and press Enter.'
+  field.value=text
+  field.hidden=false
+  result.textContent='Copying…'
+  try{
+    await navigator.clipboard.writeText(text)
+    result.textContent='Copied. '+tip
+  }catch{
+    result.textContent='Select and copy the text below. '+tip
+    if(document.activeElement===byId('copy')&&field===byId('copyText')){
+      field.focus()
+      field.select()
+    }
+  }
+}
 function filter(){
   const tokens=fold(search.value.trim()).split(/\s+/)
-  filtered=rows.filter(r=>(!group.value||r.group===group.value)&&tokens.every(t=>r.words.includes(t)))
+  const code=search.value.trim(),linked=code.startsWith('#')&&index.get(code.slice(1))
+  if(linked)group.value=''
+  filtered=linked?[linked]:rows.filter(r=>(!group.value||r.group===group.value)&&tokens.every(t=>r.words.includes(t)))
   byId('matches').textContent=filtered.length+(filtered.length===1?' article':' articles')
   byId('reset').hidden=!group.value&&!search.value
   let heading=''
@@ -39,16 +62,12 @@ function read(){
   const refs=links.map(l=>'<a rel="noopener" target="_blank" href="'+esc(l.url)+'" title="'+esc(l.file||l.label)+'">'+esc(l.label)+' ↗</a>').join('')
   const example=id==='fuel-and-roadside-stops'?'<p><a target="_blank" rel="noopener" href="'+
     (offline?'./Elsewhere%203D.html':'http://127.0.0.1:4173/')+'?capture=off#seed=Survey-8d8afa50&amp;x=-11047.162&amp;y=-18401.352&amp;z=17">Visit Daybreak Motel on the E97 ↗</a></p>':''
-  article.innerHTML='<div class="crumb"><span>'+esc(current.group)+(subtitle?' / '+esc(subtitle):'')+'</span><button id="copy">Copy link</button></div>'+
+  article.innerHTML='<div class="crumb"><span>'+esc(current.group)+(subtitle?' / '+esc(subtitle):'')+'</span><button id="copy">'+(web?'Copy link':'Copy article code')+'</button></div>'+
+    '<p id="copyResult" role="status"></p><input id="copyText" aria-label="Article link or code" aria-describedby="copyResult" dir="ltr" translate="no" spellcheck="false" readonly hidden>'+
     '<h1>'+esc(title)+'</h1>'+body.map(p=>'<p>'+formatted(p)+'</p>').join('')+example+details+
     (more?'<h3>Related articles</h3><div class="links">'+more+'</div>':'')+
     '<h3>Source and tests on GitHub</h3><div class="links sources">'+refs+'</div>'
-  byId('copy').onclick=async e=>{
-    const button=e.currentTarget
-    const url=location.href.split('#')[0]+'#'+id
-    try{await navigator.clipboard.writeText(url);button.textContent='Copied'}
-    catch{button.replaceWith(url)}
-  }
+  byId('copy').onclick=()=>copyArticle(id)
   entries.querySelector('[aria-current]')?.removeAttribute('aria-current')
   const link=Array.from(entries.querySelectorAll('a')).find(a=>a.hash==='#'+id)
   if(link){
