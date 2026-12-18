@@ -43,7 +43,7 @@ export class Form{
     this.points.push(p)
     this.normals.push(v())
     this.uv.push(x,y)
-    this.ink.push(part,shade,side)
+    if(this.ink)this.ink.push(part,shade,side)
     this.rig.push(b[0],b[1],b[2],b[3])
     return index
   }
@@ -68,14 +68,14 @@ export class Form{
     for(let r=0;r<rows.length;r++){
       const row=rows[r],n=row.length
       const prev=rows[r-1]||row,next=rows[r+1]||row
-      const center=v()
+      const center=v(),axis=v(),tangent=v(),out=v()
       for(const i of row)center.add(p[i])
       center.multiplyScalar(1/n)
       for(let k=0;k<n;k++){
         const i=row[k]
-        const axis=v().subVectors(p[next[k]],p[prev[k]])
-        const tangent=v().subVectors(p[row[(k+1)%n]],p[row[(k+n-1)%n]])
-        const out=v().subVectors(p[i],center)
+        axis.subVectors(p[next[k]],p[prev[k]])
+        tangent.subVectors(p[row[(k+1)%n]],p[row[(k+n-1)%n]])
+        out.subVectors(p[i],center)
         const normal=this.normals[i].crossVectors(axis,tangent)
         if(normal.dot(out)<0)normal.negate()
         if(normal.lengthSq()<1e-12)normal.copy(out)
@@ -98,7 +98,7 @@ export class Form{
     vectors('position',this.points,.001)
     vectors('normal',this.normals,1)
     put('uv',this.uv,2)
-    put('dyed',this.ink,3)
+    if(this.ink)put('dyed',this.ink,3)
     put('rigJoints',this.rig,4)
     geo.setIndex(this.triangles)
     return geo

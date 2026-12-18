@@ -1,3 +1,4 @@
+import {identity} from './wardrobe/identity.js'
 import {FittingRoom} from './wardrobe/live.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
@@ -165,7 +166,12 @@ export class StreetActors{
         phase==='toss'?9:phase==='shot'&&a.kit[4]<.15?5:phase==='load'?11:
         phase&&phase!=='idle'&&phase!=='shot'?10:a.focus&&a.kit?4:0
       b.geometry.attributes.crossPose.setXY(i,seat+overlay,!overlay?0:a.crouch?.24:a.speed>.1?.43:.93)
-      if(a.wardrobe)this.fittings.show(g,a,model,lod,b,i,m,a.wardrobe)
+      if(entry.dna!==a.dna){
+        entry.dna=a.dna
+        entry.identity=a.dna?identity(a.dna):null
+      }
+      const clothes=a.wardrobe??entry.identity?.state
+      if(clothes)this.fittings.show(g,a,model,lod,b,i,m,clothes,entry.identity?.traits)
     }
     if(traffic){
       for(const car of traffic.cars.values())show(car,true)

@@ -3,10 +3,30 @@ import assert from 'node:assert/strict'
 import {BufferAttribute} from 'three'
 import {validDNA} from '../src/dna-format.mjs'
 import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles} from '../src/wardrobe/dna.js'
-import {identity} from '../src/wardrobe/identity.js'
+import {pursuitStyle} from '../src/infected-motion.js'
+import {identity,parseSurvivor} from '../src/wardrobe/identity.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {target,applyTarget} from '../src/wardrobe/morph.js'
 import {packPeer,unpackPeer} from '../src/peer-wire.js'
+
+test('a profile includes its rig, with an explicit fallback for a bare DNA code',()=>{
+  const dna=generateDNA(47),rigs=['hiker','fisherman']
+  assert.deepEqual(parseSurvivor('hiker.'+dna,'fisherman',rigs),{outfit:'hiker',dna})
+  assert.equal(parseSurvivor(dna,'fisherman',rigs).outfit,'fisherman')
+  assert.equal(parseSurvivor('other.'+dna,'hiker',rigs),null)
+  assert.equal(parseSurvivor('hiker..'+dna,'hiker',rigs),null)
+})
+
+test('deterioration favours uneven motion without changing already uneven walkers',()=>{
+  let recent=0,late=0
+  for(let seed=0;seed<10000;seed++){
+    const a=pursuitStyle(seed,0),b=pursuitStyle(seed,5)
+    if(a===1){recent++;assert.equal(b,1)}
+    if(b===1)late++
+  }
+  assert(recent>1500&&recent<2500)
+  assert(late>5000&&late<6000)
+})
 
 test('10k deterministic profiles survive encoding, infection and equipment changes',()=>{
   const seen=new Set(),names=Object.keys(profiles)

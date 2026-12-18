@@ -55,6 +55,8 @@ export class Tailor extends Form{
     this.person=person
     if(this.close)this.lids=[]
     this.finishData=[]
+    // This pattern uses continuous dye colours instead of panel numbers.
+    this.ink=null
     this.color=[]
     const a=this.anchor
     this.width=Math.abs(a.LeftArm.x-a.RightArm.x)/392
@@ -136,20 +138,19 @@ export class Tailor extends Form{
   }
   add(j,c,x,y,z,shade=1){
     const p=this.fit(j,x,y,z),joint=this.skin(j,x,y,z)
-    const index=this.pin(p,joint,0)
-    if(this.lids){
+    const index=this.pin(p,joint,0,1,this.flex,this.offset)
+    if(this.lids&&j==='Head'){
       // The signed second channel distinguishes slack infected jaws
       // from speech. Keep the upper lip and nose fixed.
       const f=this.person
-      const jaw=j==='Head'&&f?limit((1640-62*f.length-y)/12)*limit((z-19)/44)*
+      const jaw=f?limit((1640-62*f.length-y)/12)*limit((z-19)/44)*
         limit((72-Math.abs(x))/42)*limit((y-1480)/48):0
-      this.lids.push(0,f?.loss?-jaw:jaw)
+      this.lids[index*2]=0
+      this.lids[index*2+1]=f?.loss?-jaw:jaw
     }
     const f=this.fade,k=this.shade*shade*(1-f)
     this.color.push(dim(c>>16&255,k)+f*.7,dim(c>>8&255,k)+f*.61,dim(c&255,k)+f*.51)
     this.finishData.push(this.motif<0||c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
-    this.uv[2*index]=this.flex
-    this.uv[2*index+1]=this.offset
     return index
   }
   patch(j,c,points){
@@ -227,8 +228,14 @@ export class Tailor extends Form{
   }
   finish(skin=false,deferBounds=false){
     const geo=super.finish()
-    geo.deleteAttribute('dyed')
-    geo.setAttribute('faceMotion',new BufferAttribute(this.lids?Float32Array.from(this.lids):new Float32Array(2*this.points.length),2))
+    // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
+    // error). The other component is a signed unit jaw influence.
+    const motion=new Int8Array(2*this.points.length)
+    if(this.lids)for(let i=0;i<this.lids.length;i+=2){
+      motion[i]=Math.round(127*Math.max(-1,Math.min(1,(this.lids[i]??0)/.016)))
+      motion[i+1]=Math.round(127*(this.lids[i+1]??0))
+    }
+    geo.setAttribute('faceMotion',new BufferAttribute(motion,2,true))
     geo.setAttribute('dye',new BufferAttribute(Float32Array.from(this.color),3))
     geo.setAttribute('finish',new BufferAttribute(Float32Array.from(this.finishData),4))
     if(skin){

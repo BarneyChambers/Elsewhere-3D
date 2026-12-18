@@ -1,3 +1,5 @@
+import {clothingKey} from './wardrobe/distributions.js'
+import {infectionStage} from './wardrobe/encounters.js'
 import {FittingRoom} from './wardrobe/live.js'
 import {infectedFemale,infectedRig} from './infected-identity.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
@@ -17,7 +19,7 @@ import {garments,wornGear} from './infected-gear.js'
 import {InfectedPacks} from './infected-wear.js'
 import {crowdRow,costumeTexture,fitCostumes} from './infected-costumes.js'
 import {TAU,clamp,dist2,facing} from './geo.js'
-import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,chooseCue,transitionPose,
+import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,pursuitStyle,chooseCue,transitionPose,
   gaitSlot,strideFrames,strides} from './infected-motion.js'
 import {preparePursuit,pursue,turnBone,followGaze,leadSide} from './infected-pursuit.js'
 
@@ -469,7 +471,16 @@ export class Crowd{
       const model=infectedRig(z.model),b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let track=this.blends.get(z)
-      if(!track){track=motionTrack(z);this.blends.set(z,track)}
+      if(!track){
+        track=motionTrack(z)
+        track.personKey=clothingKey(g.seedInt,z.id)
+        this.blends.set(z,track)
+      }
+      const day=g.day??1
+      if(track.day!==day){
+        track.day=day
+        track.style=pursuitStyle(track.personKey,infectionStage(track.personKey,day-1))
+      }
       if(lod===0&&track.lod!==0)track.detailUntil=g.time+.22
       track.lod=lod
       const cue=chooseCue(z,track,g.time)
@@ -497,7 +508,7 @@ export class Crowd{
       const slot=gaitSlot(track.style,clip)
       const start=altered?injuryRow(rows*library.length,model,altered[0]):model*rows+slotStart(slot)
       const row=start+Math.floor(frame)
-      if(track.last!==undefined&&(track.clip!==clip||track.altered!==altered?.[0]||reaction&&!hold&&track.reaction!==reaction)){
+      if(track.last!==undefined&&(track.clip!==clip||track.start!==start||track.altered!==altered?.[0]||reaction&&!hold&&track.reaction!==reaction)){
         // A strike or reaction needs the second pose channel. Leave
         // locomotion from the closer of the two blended source clips.
         const shift=clip===0||clip>=4||altered?track.dominant:0

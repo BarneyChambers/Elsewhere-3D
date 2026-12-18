@@ -14,7 +14,7 @@ void tailor(inout vec3 p,float clock){
   clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
-  float lid=faceMotion.x;
+  float lid=faceMotion.x*.016;
   if(faceMotion.y<0.){
     float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
     p.y+=faceMotion.y*.0036*tremor;

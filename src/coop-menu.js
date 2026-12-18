@@ -64,6 +64,7 @@ export function lobby(app){
       ${label('Your name','<input id="crewName" type="text" autocomplete="off" maxlength="24" value="'+esc(d.name)+'">')}
       ${label('Outfit','<select id="crewOutfit">'+Object.entries(outfits).map(([id,text])=>'<option value="'+id+'" '+(id===d.outfit?'selected':'')+'>'+text+'</option>').join('')+'</select>')}
     </div>
+    ${label('Survivor code (optional)','<input id="crewDNA" maxlength="72" placeholder="Paste from Survivor studio" value="'+esc(d.dna||'')+'">')}
     ${tabs}
     ${join?'':label('World seed','<input id="crewSeed" type="text" maxlength="64" value="'+esc(d.seed)+'" autocomplete="off">')}
     ${note(d.worlds?'The server saves your position and pack separately. You can come back at any time.':

@@ -8,7 +8,7 @@ export const fields=[
   'Eye opening','Eye tilt','Brow height','Brow arch','Brow thickness','Nose bridge','Nose width',
   'Nose tip','Mouth width','Smile','Lip fullness','Cheeks','Chin','Haircut','Parting',
   'Facial hair','Ear size','Chin cleft','Body mass','Muscle','Waist','Hips','Chest',
-  'Beard length','Strand width','Hair volume','Cheekbones','Brow ridge','Complexion','Clothing',
+  'Beard length','Lock length','Hair volume','Cheekbones','Brow ridge','Complexion','Clothing',
   'Forehead slope','Chin height','Asymmetry','Abdomen','Shoulder slope','Neck width'
 ]
 export const groups={
@@ -35,7 +35,7 @@ export function decodeDNA(code){
   return {seed:parseInt(code.slice(1,9),16),values:Array.from(code.slice(9),c=>alphabet.indexOf(c))}
 }
 
-export const profiles={Civilian:[0,0,0],Athlete:[2,22,-9],Lean:[-21,-6,0],Heavy:[21,5,1],Elder:[-3,-12,25]}
+export const profiles={Civilian:[0,0,0],Athlete:[2,22,-9],Lean:[-21,-6,0],Heavy:[21,5,1],Elder:[-3,-12,25],Officer:[1,9,3],Medic:[0,2,1],Builder:[7,13,2],Soldier:[2,15,-4],Office:[4,-3,1],Punk:[-5,0,-9]}
 const categorical=new Set([1,2,21,22,23,36,37])
 // A counter-based stream prevents a locked feature from shifting later rolls.
 // Four centred uniforms have variance 1/3. Shared factors retain independent
@@ -58,8 +58,8 @@ export function generateDNA(seed,profile='Civilian'){
   values[4]+=(values[3]-32)*.41+power*.17
   values[34]+=(values[3]-32)*.28
   values[40]=32+noise(81)*8
-  if(profile==='Elder')values[37]=42
-  if(profile==='Athlete')values[37]=25
+  const uniform={Elder:13,Athlete:8,Officer:31,Medic:37,Builder:16,Soldier:41,Office:4,Punk:11}[profile]
+  if(uniform)values[37]=Math.floor((cuts.indexOf(uniform)+.5)*64/cuts.length)
   return encodeDNA({seed,values:values.map(limitByte)})
 }
 export function varyDNA(code,seed,profile,indices,locks,strength){

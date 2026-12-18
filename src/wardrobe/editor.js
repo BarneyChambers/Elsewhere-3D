@@ -1,6 +1,7 @@
 import {fields,groups,profiles,generateDNA,encodeDNA,decodeDNA,varyDNA,cuts,pickIndex} from './dna.js'
 import {presets} from './catalogue.js'
-import {validDNA} from '../dna-format.mjs'
+import {parseSurvivor} from './identity.js'
+import {haircuts} from './portrait.js'
 
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 const all=fields.map((_,i)=>i)
@@ -33,21 +34,41 @@ export function mountEditor(fitting,app,stand){
   const initial=app.dna||generateDNA(seed())
   const current=()=>app.dna||initial
   const push=(stack,value)=>{stack.push(value);if(stack.length>48)stack.shift()}
-  const change=(dna,record=true)=>{
-    if(record&&app.dna!==dna){push(undo,app.dna);redo.length=0}
+  const change=(dna,record=true,outfit=app.outfit)=>{
+    if(record&&(app.dna!==dna||outfit!==app.outfit)){
+      push(undo,{dna:app.dna,outfit:app.outfit});redo.length=0
+    }
+    chooseRig(outfit)
     app.dna=dna
     fitting.dirty=true
     fitting.force=true
     note.textContent=dna?'Changes apply to this new survivor.':'Original rig selected.'
     code.value=''
   }
+  const chooseRig=rig=>{
+    if(rig===app.outfit)return
+    find('outfit').value=app.outfit=rig
+    fitting.load(rig)
+  }
   const render=()=>{
     const {values}=decodeDNA(current())
     for(const b of box.querySelectorAll('.dnaTabs button'))b.setAttribute('aria-pressed',String(b.dataset.edit===group))
-    panel.innerHTML=groups[group].filter(i=>app.outfit!=='female-mechanic'||i!==23&&i!==31).map(i=>{
+    const female=app.outfit==='female-mechanic'
+    const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
+    const choices={37:cuts.map(n=>presets[n-1].name),21:styles,22:['Left','Right'],
+      1:['Chestnut','Black','Walnut','Honey','Auburn','Mocha','Charcoal','Blond'],
+      2:['Brown','Umber','Hazel','Olive','Slate','Espresso','Blue','Grey'],
+      36:['Copper','Sienna','Peach','Umber','Bronze','Sand','Amber','Rose']}
+    panel.innerHTML=groups[group].filter(i=>{
+      if(i===31)return !female&&values[23]<11
+      if(i===23)return !female
+      if(i===32)return ['bob','lob','waves','fringe','coils','ponytail','braid','plaits'].includes(style)
+      return true
+    }).map(i=>{
       const label=fields[i]
-      const input=i===37?'<select aria-label="Clothing" data-trait="37">'+cuts.map((n,j)=>
-        '<option value="'+Math.floor((j+.5)*64/cuts.length)+'" '+(pickIndex(values[i],cuts.length)===j?'selected':'')+'>'+presets[n-1].name+'</option>').join('')+'</select>':
+      const list=choices[i]
+      const input=list?'<select aria-label="'+label+'" data-trait="'+i+'">'+list.map((name,j)=>
+        '<option value="'+Math.floor((j+.5)*64/list.length)+'" '+(pickIndex(values[i],list.length)===j?'selected':'')+'>'+name+'</option>').join('')+'</select>':
         '<input aria-label="'+label+'" data-trait="'+i+'" type="range" min="0" max="63" value="'+values[i]+'">'
       return '<div class="dnaRow"><span>'+label+'</span>'+input+
         button('lock'+i,locks.has(i)?'◆':'◇','Toggle lock for '+label)+button('vary'+i,'⤨','Randomize '+label)+button('zero'+i,'↺','Reset '+label)+'</div>'
@@ -92,7 +113,11 @@ export function mountEditor(fitting,app,stand){
     box.querySelector('[data-edit=undo]').disabled=false
     box.querySelector('[data-edit=redo]').disabled=true
   }
-  panel.onchange=panel.onfocusout=()=>{gesture=false}
+  panel.onfocusout=()=>{gesture=false}
+  panel.onchange=e=>{
+    gesture=false
+    if(['21','23'].includes(e.target.dataset.trait))render()
+  }
   box.onclick=e=>{
     const action=e.target.closest('button')?.dataset.edit
     if(!action)return
@@ -105,21 +130,17 @@ export function mountEditor(fitting,app,stand){
       return
     }
     if(action==='import'){
-      const parts=code.value.trim().split('.')
-      const dna=parts.pop(),rig=parts[0]??app.outfit
-      if(!validDNA(dna)||parts.length>1||![...find('outfit').options].some(o=>o.value===rig)){
-        note.textContent='Invalid survivor code.'
-        return
-      }
-      if(app.outfit!==rig){
-        find('outfit').value=app.outfit=rig
-        fitting.load(rig)
-      }
-      change(dna)
+      const data=parseSurvivor(code.value,app.outfit,[...find('outfit').options].map(o=>o.value))
+      if(!data){note.textContent='Invalid survivor code.';return}
+      change(data.dna,true,data.outfit)
     }else if(action==='original')change(undefined)
     else if(action==='undo'||action==='redo'){
       const backwards=action==='undo',stack=backwards?undo:redo
-      if(stack.length){push(backwards?redo:undo,app.dna);change(stack.pop(),false)}
+      if(stack.length){
+        push(backwards?redo:undo,{dna:app.dna,outfit:app.outfit})
+        const {dna,outfit}=stack.pop()
+        change(dna,false,outfit)
+      }
     }else if(Object.hasOwn(groups,action)){
       group=action
       view(!['Look','Build'].includes(group))

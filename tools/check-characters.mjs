@@ -29,7 +29,10 @@ function build(i,infected,custom){
   const start=performance.now()
   const geo=outfitMesh(sk,model,state,{lod,skinned:true,traits:custom?traits:undefined,female:model%2===1})
   const duration=performance.now()-start
-  const {position,skinWeight,skinIndex}=geo.attributes
+  const {position,skinWeight,skinIndex,faceMotion}=geo.attributes
+  assert(faceMotion.normalized&&faceMotion.array instanceof Int8Array)
+  assert.equal(faceMotion.itemSize,2)
+  if(lod>0)assert(faceMotion.array.every(v=>v===0))
   for(const attr of Object.values(geo.attributes)){
     assert.equal(attr.count,position.count)
     for(const x of attr.array)if(!Number.isFinite(x))throw Error('Nonfinite attribute at '+i)

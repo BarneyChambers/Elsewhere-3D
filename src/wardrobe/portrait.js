@@ -14,6 +14,7 @@ const sides=[-1,1]
 // their occupation, and remains stable under hats and through infection.
 const maleCuts=['crop','part','pompadour','caesar','fade','curls','crop','quiff','topknot','waves','brush','fade']
 const femaleCuts=['bob','lob','braid','chignon','ponytail','waves','pixie','curls','coils','fringe','topknot','plaits']
+export const haircuts=female=>female?femaleCuts:maleCuts
 function blend(a,b,t){
   const channel=k=>Math.round(mix(a>>k&255,b>>k&255,t))<<k
   return channel(16)|channel(8)|channel(0)
@@ -29,7 +30,7 @@ export function features({seed,stage,preset},female=false,traits){
   const hair=blend(hairTones[Math.floor(at(1)*8)],0xb5b0a7,grey)
   const base=skinTones[traits?traits[36]>>3:Math.abs(seed)%skinTones.length]
   const skin=loss?blend(base,pallor[Math.floor(at(36)*4)],.42+.43*loss):base
-  const cuts=female?femaleCuts:maleCuts
+  const cuts=haircuts(female)
   const style=Math.floor(at(21)*cuts.length)
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
   // Body variation is continuous with overlapping ranges. Torso fullness

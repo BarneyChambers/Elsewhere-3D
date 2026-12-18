@@ -92,7 +92,7 @@ export class FittingRoom{
     mesh.dispose()
     this.cache.delete(id)
   }
-  show(game,actor,model,lod,band,index,matrix,peer){
+  show(game,actor,model,lod,band,index,matrix,peer,traits){
     if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
     // Preserve large, otherwise unmistakable silhouettes into the far
     // band. Most distant workers can use the existing occupation atlas.
@@ -103,7 +103,7 @@ export class FittingRoom{
     const blood=this.view.settings?.blood!==false
     const state=peer||actorOutfit(game,actor,this.infected)
     let entry=this.cache.get(id)
-    if(entry&&(peer&&entry.state!==peer||entry.model!==model||entry.blood!==blood||entry.gear!==gear||
+    if(entry&&(peer&&(entry.state!==peer||entry.traits!==traits)||entry.model!==model||entry.blood!==blood||entry.gear!==gear||
       entry.state.seed!==state.seed||entry.state.stage!==state.stage||entry.code!==actor.attire)){
       this.release(id,entry)
       entry=null
@@ -115,7 +115,7 @@ export class FittingRoom{
         if(entry)this.release(id,entry)
         const look=this.infected?overlay(game,actor,state):state
         const female=this.infected?infectedFemale(model):model===1
-        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female})
+        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female,traits})
         const material=this.materials[model]??=this.view.material({poses:band.material.uniforms.poses})
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1
@@ -125,7 +125,7 @@ export class FittingRoom{
         for(const name of this.infected?['crossPose','facade','opening']:['crossPose'])
           geometry.setAttribute(name,new InstancedBufferAttribute(new Float32Array(4),4))
         this.view.scene.add(mesh)
-        entry={mesh,model,blood,state,lod,gear,code:actor.attire,changed:this.tick}
+        entry={mesh,model,blood,state,lod,gear,traits,code:actor.attire,changed:this.tick}
         this.cache.set(id,entry)
       }
     }

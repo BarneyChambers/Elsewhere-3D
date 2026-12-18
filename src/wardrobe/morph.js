@@ -9,10 +9,12 @@ export function target(position,centre,radius,delta,scratch){
   const weights=scratch?.weights??new Uint16Array(position.count)
   let count=0
   const inv=radius.map(r=>1/(r*r))
+  const data=position.array
+  if(position.itemSize!==3||position.isInterleavedBufferAttribute)throw Error('Morphs require packed xyz')
   for(let i=0;i<position.count;i++){
-    const y=position.getY(i)-centre[1]
+    const y=data[3*i+1]-centre[1]
     if(Math.abs(y)>=radius[1])continue
-    const x=position.getX(i)-centre[0],z=position.getZ(i)-centre[2]
+    const x=data[3*i]-centre[0],z=data[3*i+2]-centre[2]
     const t=1-x*x*inv[0]-y*y*inv[1]-z*z*inv[2]
     if(t>0){
       indices[count]=i
@@ -29,15 +31,16 @@ export function applyTarget({position,normal},{indices,weights,delta,centre,inv}
   const [a,b,c]=delta.map(x=>x*amount)
   if(!Number.isFinite(amount)||Math.abs(amount)>1||a*a*inv[0]+b*b*inv[1]+c*c*inv[2]>=.4)
     throw Error('Unsafe morph strength')
+  const p=position.array,n=normal.array
   for(let k=0;k<indices.length;k++){
     const i=indices[k],w=weights[k]/65535,s=-4*Math.sqrt(w)
-    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const j=3*i,x=p[j],y=p[j+1],z=p[j+2]
     const u=s*(x-centre[0])*inv[0],v=s*(y-centre[1])*inv[1],r=s*(z-centre[2])*inv[2]
-    const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i)
+    const nx=n[j],ny=n[j+1],nz=n[j+2]
     const f=(a*nx+b*ny+c*nz)/(1+a*u+b*v+c*r)
     const length=Math.sqrt((nx-u*f)**2+(ny-v*f)**2+(nz-r*f)**2)||1
-    normal.setXYZ(i,(nx-u*f)/length,(ny-v*f)/length,(nz-r*f)/length)
-    position.setXYZ(i,x+a*w,y+b*w,z+c*w)
+    n[j]=(nx-u*f)/length;n[j+1]=(ny-v*f)/length;n[j+2]=(nz-r*f)/length
+    p[j]=x+a*w;p[j+1]=y+b*w;p[j+2]=z+c*w
   }
   normal.needsUpdate=position.needsUpdate=true
 }

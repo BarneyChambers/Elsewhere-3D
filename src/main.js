@@ -1,3 +1,4 @@
+import {parseSurvivor} from './wardrobe/identity.js'
 import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
@@ -199,7 +200,7 @@ class App{
   }
   async lobby(room=null){
     const data={room,seed:randomSeed(),name:room?'Guest':'Host',
-      outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
+      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
     this.show('multiplayer',data)
     if(!data.checking)return
     try{
@@ -238,13 +239,19 @@ class App{
       d.name=selected.name;d.outfit=selected.outfit
     }else if(!d.returning){
       d.name=$('crewName').value.trim()||(d.room?'Guest':'Host')
-      d.outfit=$('crewOutfit').value
+      const rigs=$('crewOutfit')
+      d.outfit=rigs.value
+      const code=$('crewDNA').value.trim()
+      const profile=code&&parseSurvivor(code,d.outfit,[...rigs.options].map(o=>o.value))
+      if(code&&!profile){$('crewProblem').textContent='Invalid survivor code.';return}
+      d.dna=profile?.dna
+      if(profile)d.outfit=profile.outfit
     }
     if(!d.room&&!selected){
       d.seed=$('crewSeed').value.trim()||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
     }
-    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...this.dna&&{dna:this.dna},...(d.room?
+    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...d.dna&&{dna:d.dna},...(d.room?
       {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
       {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
