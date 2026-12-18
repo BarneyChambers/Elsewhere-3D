@@ -148,7 +148,7 @@ pnpm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173/) once the build finishes. If you already have a checkout, run `git submodule update --init --recursive` before installing.
 
-**Offline solo play** works from `dist/Elsewhere 3D.html`. Keep that file for the full atlas and all Postcard images. To build without starting a server, run `pnpm build`. It also creates `dist/Motor Pool.html` and `dist/Wardrobe.html`.
+For **offline solo play**, keep `dist/Start here.html` beside `dist/Elsewhere 3D.html`. Open **Start here.html** for [first launch and recovery](docs/Play.md#offline-first-launch), a drag-controls launch button and limitations dated for this version. The game itself contains the atlas and Postcard images. To build without starting a server, run `pnpm build`. It also creates `dist/Motor Pool.html` and `dist/Wardrobe.html`.
 
 ## Your first game
 

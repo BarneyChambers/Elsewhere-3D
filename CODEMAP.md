@@ -103,6 +103,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Scale menus and the HUD | [display options](src/display-options.js) → [settings](src/panels.js) · [layout and contrast](src/accessibility.css) · [survival meters](src/vitals.js) | [display settings](tests/display-options.test.mjs) · [health and supplies](tests/vitals.test.mjs) |
 | Adjust motion and flash sensitivity | [display options](src/display-options.js) → [menus](src/panels.js) → [camera](src/renderer.js) · [lighting](src/weather.js) · [effects](src/plumes.js) | [display settings](tests/display-options.test.mjs) · [flight](tests/aircraft.test.mjs) · [storm](tests/climate-cycle.test.mjs) · [lens](tests/eye-view.test.mjs) |
+| Update first launch and recovery help | [player topics and limitations](src/player-help.js) → [Field guide](src/panels.js) · [no-script sheet](tools/player-help.mjs) · [wiki](tools/wiki.mjs) → [release check](tools/release.mjs) | [offline text and links](tests/player-help.test.mjs) · [clean-profile walkthrough](tools/help-smoke.mjs) |
 | Review player text and test a wider language | [authoring](docs/Language.md) → [named messages](src/message-format.js) · [source reader](tools/text-sources.mjs) → [catalogue](tools/text-catalogue.mjs) · [offline comparison](tools/text-review.mjs) → [preview](tools/build.mjs) | [text and artwork checks](tests/text-catalogue.test.mjs) |
 | Keep the glossary and controls current | [actions](src/control-actions.js) · [items](src/items.js) · [world rules](src/world-rules.js) → [play glossary](src/play-glossary.js) → [guide](src/panels.js) · [offline wiki](tools/wiki.mjs) | [labels, prompt references and documentation](tests/play-glossary.test.mjs) |
 | Check shortcuts by activity | [actions and contexts](src/control-actions.js) → [bindings](src/key-bindings.js) → [editor](src/key-editor.js) · [input](src/input-keys.js) → [labels](src/control-labels.js) · [searchable field guide](src/control-guide.js) · [panel](src/panels.js) | [key assignments](tests/key-bindings.test.mjs) · [routing](tests/input-keys.test.mjs) · [editor and prompts](tests/key-editor.test.mjs) · [flight controls](tests/aircraft.test.mjs) |
@@ -471,8 +472,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 
 Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
 
-- **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js) · [arrival checks](src/arrival.js) · [walking routes](src/walking-route.js)
-- **Tests** [company](tests/company.test.mjs) · [arrival](tests/arrival.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
+- **Source** [company](src/company.js) · [reunion](src/reunion.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js) · [arrival checks](src/arrival.js) · [walking routes](src/walking-route.js)
+- **Tests** [company](tests/company.test.mjs) · [reunion](tests/reunion.test.mjs) · [arrival](tests/arrival.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
 
 ### Inventory and crafting
 
@@ -569,6 +570,9 @@ Draw the HUD and its panels, control cameras and optics, and save discoveries an
 
 Select a themed starting save and image. Link each stop in the offline field guide to an actual atlas feature and playable visit.
 
+- **Source** [player help](src/player-help.js)
+- **Tools** [offline launch sheet](tools/player-help.mjs) · [help walkthrough](tools/help-smoke.mjs)
+- **Tests** [player help](tests/player-help.test.mjs)
 - **Source** [postcards](src/postcards.js) · [postcards.css](src/postcards.css) · [survey cards](src/formation-cards.js)
 - **Tests** [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) · [wiki](tests/wiki.test.mjs)
 - **Tools** [field-guide](tools/field-guide.mjs) · [field-guide.css](tools/field-guide.css) · [survey cards](tools/formation-guide.mjs)

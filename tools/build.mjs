@@ -5,6 +5,7 @@ import {motorPool} from './motor-pool.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
+import {playerGuide} from './player-help.mjs'
 import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
@@ -103,7 +104,10 @@ export async function compile({lightingCheck=false,textPreview}={}){
   if(!process.env.PREVIEW)writeFileSync(resolve(root,'dist/Character-report.json'),JSON.stringify(report,null,2)+'\n')
   writeFileSync(target+'.new',html)
   renameSync(target+'.new',target)
-  if(!process.env.PREVIEW)recordArtifact(root,'game-manifest.json',release,html)
+  if(!process.env.PREVIEW){
+    writeFileSync(resolve(root,'dist/Start here.html'),playerGuide(release))
+    recordArtifact(root,'game-manifest.json',release,html)
+  }
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
   if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
 }

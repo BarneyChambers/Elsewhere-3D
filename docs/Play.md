@@ -2,6 +2,20 @@
 
 [Back to the game](../README.md) · [Controls](#controls) · [Survival](#first-expedition) · [Armoury](#armoury) · [Loot](#pockets-and-looting) · [Companions](#travelling-together) · [Saving](#worlds-and-saves)
 
+## Offline first launch
+
+Keep **Start here.html** and **Elsewhere 3D.html** in the same ordinary folder. **Start here.html** works even if the game cannot draw a world. Its launch link keeps mouse capture off. You can also open **Elsewhere 3D.html** directly for solo play.
+
+1. Open **Settings**. For a slower computer choose **Graphics → Performance** and turn on **Adaptive resolution**. For drag controls, turn off **Capture mouse**. The arrow keys also turn the camera.
+2. Under **Keyboard controls**, search **Move forward**. Choose its key or **+ Add** and press a new key. **Escape** cancels a pending change. Return with **Done**.
+3. Select **New game → Exploration**. Enter **Halcyon** as the seed or leave it blank. Choose **Start game**. Use **Escape** to pause on the street.
+4. Choose **Export save**. Check your downloads for **Elsewhere-3D-backup.json**. Keep a copy with the game. Use **Save and quit** and wait for the main menu.
+5. To restore on another computer, open **Saved games → Load file** and select the backup. At **Import survivor**, check the town and day and choose **Open as a copy**. **Explore world only** starts a new character.
+
+An empty **Saved games** list can mean you used a different profile, site address, port or file location. Reopen the original in the same browser profile and export from there. If the original location is unavailable, use your last download. A seed or view link alone cannot recover the survivor.
+
+Open **Field guide → Start here, backups and troubleshooting** from the menu or Pause for the full steps and dated limitations for your version. The offline wiki has the same topics under **Player help**. For more detail, see [Worlds and saves](#worlds-and-saves) and [Browser checks and diagnostics](#browser-checks-and-diagnostics).
+
 The starts in this guide open on your computer with [the local server running](../README.md#run-locally). For the offline game, open **Postcards** or choose **New game** and paste a location link. Choose a [Postcard](Postcards.md) for a repeatable start or a [metro visit](Underworld.md#play) for a station or bunker.
 
 ## Choosing a starting point
@@ -145,6 +159,10 @@ Run `node --test tests/survival-expedition.test.mjs` to repeat the journey with 
 After you answer the broadcast in Survival, look for the person at the address they give you. In Exploration you can meet someone immediately in town. Try [Prince Road in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) as the Hiker. Walk straight ahead for about four seconds and turn slightly right. Press **E** to talk to Vik, give him water and escort him to his pack. Open **J → Crew** to locate him or plan a route. Try the [shorter walk from Green Lane](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720925.46&y=8773078.94&z=17) for a different destination.
 
 A companion can travel with you, wait, carry 12 kg, fight nearby infected and ride in the passenger seat. Give them a bandage if they go down. Recover their pack to unlock supplies once a day. A companion waiting at a location stays there when you travel. A follower needs to be close to join a trip. If they get separated, go back and check for closed doors.
+
+If you lose sight of a follower, open **Crew**. **Find a meeting point** checks loaded ground for a dry path to speaking distance. A closed gate or a stretch of water can stop the path at the last clear approach. Open the gate or find a crossing and check again. On stairs, return to the same landing. **Locate** always marks their actual position.
+
+A ticket warns you when a follower cannot board with you. Choose **Find** to regroup, or **Travel alone…** and **Leave them waiting** to go on without them. Return to their marker and ask them to follow again. They keep their injuries and pack.
 
 ![Two survivors in the pickup on Prince Road](screens/passenger.jpg)
 

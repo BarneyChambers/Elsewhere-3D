@@ -1,3 +1,4 @@
+import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {landingIssue} from './arrival.js'
@@ -997,10 +998,18 @@ class App{
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
-    }else if(cmd==='crewMap'){
+    }else if(cmd==='crewMap'&&g?.partner){
       const a=g.partner
-      g.marker=(k==='home'?a.home.p:a.p).slice();g.route=null
+      let missing=false
+      if(k!=='meet'||(missing=!pinMeeting(g))){
+        g.marker=(k==='home'?a.home.p:a.p).slice();g.route=g.directions=null
+      }
       this.show('map')
+      if(missing)this.map?.routeFeedback('No dry approach found here. Showing '+a.name+' instead.')
+    }else if(cmd==='crewWait'&&this.panelId==='departures'&&this.data.selected){
+      if(k==='confirm'&&waitAtStop(g,this.data.leaveCrew))this.save()
+      this.data.leaveCrew=k==='ask'
+      panel(this)
     }
     else if(cmd==='counterMap'&&this.panelId==='exchange'){
       const c=countersNearby(g)[Number(k)]
@@ -1201,9 +1210,11 @@ class App{
       }else{this.resume();g.message('Move closer to the lift or clear its landing.')}
     }
     else if(cmd==='trip'&&this.panelId==='departures'){
+      this.data.leaveCrew=false
       this.data.selected=this.data.trips?.[+k]
       panel(this)
     }else if(cmd==='ride'&&this.panelId==='departures'){
+      if(!this.data.selected||canTravel(g,this.data.selected))return
       this.save()
       if(!this.online?.dedicated&&startTrainTrip(g,this.data.id,this.data.selected))this.resume()
       else await this.board()

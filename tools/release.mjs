@@ -1,5 +1,6 @@
 // The multiplayer build token is a protocol check. Keep the exact file hash
 // outside the file it signs and retain the source pair separately for support.
+import {verifyPlayerGuide} from './player-help.mjs'
 import {registerAssets} from './asset-review.mjs'
 import {verifyDistribution} from './distribution.mjs'
 import {readFileSync} from 'node:fs'
@@ -68,6 +69,7 @@ export function verifyRelease(){
   if(!pin||expected.atlas!==pin||!/^[0-9a-f]{40,64}$/.test(expected.source))
     throw Error('A candidate requires clean Git revisions of the game and atlas')
   verifyArtifact(recorded,expected,html)
+  verifyPlayerGuide(expected,readFileSync(join(root,'dist/Start here.html'),'utf8'))
   if(!html.includes('data-payload="release">'+JSON.stringify(expected)+'</script>'))
     throw Error('Game build label differs from the manifest')
   const world=json('Elsewhere/dist/atlas-manifest.json')

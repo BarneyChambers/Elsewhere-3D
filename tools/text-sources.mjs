@@ -76,6 +76,7 @@ function context(ancestors,current){
 // review catalogue without substituting them in save data, keys or rules.
 function roleFor(ctx,file,scope){
   const {call,index,property,position,attr}=ctx
+  if(file==='src/player-help.js'&&(position!=null||['title','intro','note','name','text','helpHeading'].includes(property)))return 'help'
   if(file==='src/play-glossary.js'&&(scope==='modes'&&position<2||
     scope==='settingTerms'&&(position>0||call==='add'&&index===0)))return 'reference'
   if(file==='src/control-actions.js'&&(scope==='contextNames'||call==='group'&&index===0||position===1&&scope==='module'&&ctx.first!=='Left'))return 'action'

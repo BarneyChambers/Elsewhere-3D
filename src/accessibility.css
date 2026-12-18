@@ -25,8 +25,15 @@ label.setting+.note{margin-top:9px}
 }
 
 /* Keep the field reference readable as a narrow, enlarged sheet. */
-.fieldGlossary summary{font-weight:600;font-size:21px;padding:7px 0}
-.fieldGlossary summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+#playerHelp{overflow-wrap:anywhere;user-select:text}
+#playerHelp details{border-top:1px solid #fae5bc4a;margin-top:.65em;padding-top:.65em}
+#playerHelp ol{padding-left:1.65em;margin:.75em 0}
+#playerHelp li{padding-left:.25em;margin-bottom:.45em}
+#playerHelp dt,#playerHelp strong,#playerHelp li::marker{color:var(--warm);font-weight:700}
+#playerHelp dt{margin:.65em 0 .15em}
+#playerHelp dd{margin:0}
+#playerHelp>summary,.fieldGlossary summary{font-weight:600;font-size:21px;padding:7px 0}
+#playerHelp summary:focus-visible,.fieldGlossary summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
 .fieldGlossary .termQuery{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
 .fieldGlossary .termQuery label:first-child{flex:1 1 235px}
 .fieldGlossary .termQuery label:last-child{flex:1 0 135px}

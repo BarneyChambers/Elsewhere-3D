@@ -1,3 +1,6 @@
+import {pinMeeting,separation} from '../src/reunion.js'
+import {canTravel} from '../src/transit.js'
+import {crewTab} from '../src/contact.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import test from 'node:test'
@@ -285,3 +288,36 @@ test('a friend can intercept an infected, go down and accept a bandage',()=>{
   assert.equal(g.bag.bandage,before-1)
 })
 
+test('a locked route survives native reload and opening it reunites the same injured crew member',async()=>{
+  function tile(){
+    const d=street()
+    d.solids.push({a:[4,-36],b:[4,36],y:0,h:2.4,r:.08,door:'mill-gate',fence:true})
+    return d
+  }
+  const [g,a]=recruit(tile())
+  a.p=[0,0];a.y=0;a.health=61;a.stuck=3
+  g.p=[8,0];g.y=0
+  const request={minutes:5}
+  const check=game=>{
+    assert.match(canTravel(game,request),/gate/)
+    assert.match(crewTab(game),/Find a meeting point/)
+    assert.equal(separation(game,true).kind,'gate')
+    assert.ok(pinMeeting(game))
+    assert.ok(game.marker[0]>4&&game.marker[0]<5,game.marker.join())
+    assert.ok(!game.space.solid(game.marker,0,.33,1.74))
+  }
+  check(g)
+  const items=structuredClone(g.cache[a.id])
+  const restored=await reopen(g,tile())
+  check(restored)
+  restored.space.open.add('mill-gate')
+  advance(restored,3)
+  const friend=restored.partner
+  assert.equal(canTravel(restored,request),'')
+  assert.equal(separation(restored),null)
+  assert.equal(friend.id,a.id)
+  assert.equal(friend.health,61)
+  assert.equal(friend.outfit,a.outfit)
+  assert.deepEqual(restored.cache[a.id],items)
+  assert.ok(canTalk(restored,friend),friend.p.join())
+})

@@ -1,3 +1,4 @@
+import {departureProblem} from './reunion.js'
 import {monorailSchedule} from './monorail.js'
 import {consumption} from './climate.js'
 import {waterbusLine,waterbusSchedule} from './waterbus.js'
@@ -170,6 +171,10 @@ export function changeLevel(g,fixture,level){
 export function canTravel(g,to){
   if(g.dead||g.health<=0)return 'You cannot travel.'
   if(g.mode==='horde')return 'Clear the horde on foot to finish this round.'
+  if(!g.trainTrip){
+    const problem=departureProblem(g)
+    if(problem)return problem
+  }
   if(g.mode==='explore')return ''
   if(g.bleed>0)return 'Dress your wounds before departing.'
   if(g.enemies.some(z=>z.hp>0&&dist2(g.p,z.p)<12**2))return 'Lose the infected near the station before boarding.'

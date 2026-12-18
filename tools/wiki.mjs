@@ -3,6 +3,7 @@ import {createServer} from 'node:http'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {items,recipes,preparations,skills} from '../src/items.js'
+import {helpTopics,limitations} from '../src/player-help.js'
 import {playGlossary} from '../src/play-glossary.js'
 import {KeyBindings} from '../src/key-bindings.js'
 import {trades,deposits} from '../src/trade-goods.js'
@@ -113,6 +114,20 @@ function referencePages(){
   return [...groups.values()]
 }
 
+function playerPages(){
+  const {version}=JSON.parse(read('package.json')),notes=limitations[version]
+  const base={group:'Player help',subtitle:'Elsewhere 3D '+version,
+    links:[link('docs/Play.md'),link('src/player-help.js'),link('tests/player-help.test.mjs')]}
+  const topics=helpTopics.map(t=>({...base,id:'help-'+t.id,title:t.title,
+    body:[t.intro,...t.steps.map((step,i)=>(i+1)+'. '+step),t.note],
+    related:['help-launch','help-backup','help-restore','help-issues'].filter(id=>id!=='help-'+t.id)}))
+  const issues={...base,id:'help-issues',title:'Known limitations · '+version,
+    body:notes?['Reviewed '+notes.reviewed+' for Elsewhere 3D '+version+'.',
+      ...notes.issues.map(issue=>'**'+issue.name+'**. '+issue.text)]:['Use the notes supplied with this game version.'],
+    related:notes?[...new Set(notes.issues.map(issue=>'help-'+issue.topic))]:[]}
+  return [...topics,issues]
+}
+
 export function pages(){
   const rows=[]
   let group,page
@@ -124,7 +139,7 @@ export function pages(){
     }else if(line.startsWith('['))page.links.push(...sources(line))
     else if(line.trim())page.body.push(line)
   }
-  rows.push(...referencePages())
+  rows.push(...playerPages(),...referencePages())
   const roster=JSON.parse(read('docs/Zombie-outfits.json'))
   const jobs=outfitRows(roster,items)
   const references=(...files)=>files.map(f=>link(f))

@@ -1,4 +1,6 @@
+import {departureProblem,separation} from './reunion.js'
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
+import {helpPanel} from './player-help.js'
 import {phrase} from './message-format.js'
 import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
@@ -449,7 +451,7 @@ export function panel(app){
       title='Settings';body=settingsContent(settings)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
       title='Field guide';size='wide'
-      body=`${glossaryPanel()}<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
+      body=`${helpPanel()}${glossaryPanel()}<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
           <p>Saved games lists local survivors. Export before clearing browser data or moving the file. A backup includes your seed, location, notes, inventory and progress. Delete removes the selected local survivor. Downloads stay on your device until you remove them.</p>
           <p>Settings → Reset restores preferences. Clearing site data also removes local saves and room access. Keep private invitations and return links somewhere safe.</p>
           <p>Copy view shows the link first. Photos save the visible scene as a JPEG. Settings → Browser &amp; diagnostics previews a file you can choose to share. This game does not send telemetry.</p>
@@ -570,12 +572,19 @@ export function panel(app){
       const duration=t=>t.minutes<60?t.minutes+' min':Math.floor(t.minutes/60)+' h '+pad2(t.minutes%60)+' min'
       if(selected){
         const to=selected,issue=canTravel(g,to)
+        const split=issue&&issue===departureProblem(g)&&separation(g,true)
+        const crew=split?(app.data.leaveCrew?
+          '<p class="note">'+esc(g.partner.name)+' will stay where they are. You can find them again on the Crew map.</p>'+
+            actions(button('crewWait:cancel','Go back','back'),button('crewWait:confirm','Leave them waiting','pin')):
+          actions(button('crewMap:'+(split.kind==='distance'?'friend':'meet'),'Find '+esc(g.partner.name),'map'),
+            button('crewWait:ask','Travel alone…','pin'))):''
         const when=Math.floor(g.clock+to.minutes)
         const arr=pad2(Math.floor((when%1440)/60))+':'+pad2(when%60)
         body='<div class="journey"><div class="eyebrow">'+esc(to.via)+'</div><div class="station"><b>'+g.date+'</b>'+esc(title)+'</div>'+
           '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
           '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
           '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
+          crew+
           actions(button('trip:back','All stops','back'),issue?'':(to.ride||['Monorail','Waterbus'].includes(to.kind))&&g.mode==='explore'?
             button('board','Fast travel','arrow')+button('ride','Ride '+esc(to.ref),'arrow','primary'):
             button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))

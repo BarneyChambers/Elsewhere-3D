@@ -1,3 +1,4 @@
+import {separation} from './reunion.js'
 import {keyName} from './key-bindings.js'
 import {companionGoal,profile,status} from './company.js'
 import {items,weight} from './items.js'
@@ -30,12 +31,14 @@ export function conversation(g){
 
 export function crewTab(g){
   const a=g.partner,goal=companionGoal(g)
+  const split=separation(g,true)||separation(g)
   const label=a.joined&&a.settled?'Recovered the pack at '+a.home.name+'. Ask for supplies each day.':
     !a.joined?'Bring a bottle of spring water.':'Walk together to '+a.home.name+' to find the missing pack.'
   return `<div class="crew"><div class="split"><h3>${esc(a.name)} · ${esc(profile(a).trade)}</h3><small>${esc(status(g))}</small></div>
     ${a.joined?health(a):''}
     <p>${esc(label)}</p>
+    ${split?'<p class="note" role="status">'+esc(split.hint)+'</p>':''}
     <p class="note">${a.joined?'Talk nearby to exchange supplies, give a bandage or ask them to stay. Keep them close to travel together.':'Look for the green marker on the local map. Talk with '+keyName('use')+'.'}</p>
-    <div class="actions">${button('crewMap:friend','Locate '+a.name,'pin')}${a.joined&&goal&&a.health?button('crewMap:home','Find the pack','map'):''}</div></div>`
+    <div class="actions">${button('crewMap:friend','Locate '+a.name,'pin')}${split&&split.kind!=='distance'?button('crewMap:meet','Find a meeting point','compass'):''}${a.joined&&!a.settled&&goal&&a.health?button('crewMap:home','Find the pack','map'):''}</div></div>`
 }
 

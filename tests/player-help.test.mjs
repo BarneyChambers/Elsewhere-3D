@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES} from '../Elsewhere/src/saves.js'
+import {helpHeading,helpPanel,helpTopics,helpVersion,issueBody,limitations,topicBody} from '../src/player-help.js'
+import {controlActions} from '../src/control-actions.js'
+import {settingTerms} from '../src/play-glossary.js'
+import {qualityNames} from '../src/display-options.js'
+import {editorContent} from '../src/key-editor.js'
+import {playerGuide,verifyPlayerGuide} from '../tools/player-help.mjs'
+import {pages} from '../tools/wiki.mjs'
+
+const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
+const version=JSON.parse(read('package.json')).version
+const release={version,label:'Offline · build A & B',build:'41'.repeat(32)}
+const sheet=playerGuide(release),inside=helpPanel(release)
+const topics=new Map(helpTopics.map(t=>[t.id,t]))
+
+test('the offline sheet has one local launch and every topic is usable before scripts or graphics load',()=>{
+  assert(!/<script\b|<link\b|\bsrc=|\burl\(|\bonclick=|https?:\/\//i.test(sheet))
+  assert(sheet.includes('<html lang="en">'))
+  const links=Array.from(sheet.matchAll(/\bhref="([^"]+)"/g),m=>m[1])
+  assert.deepEqual(links.filter(h=>!h.startsWith('#')),['./Elsewhere%203D.html?capture=off'])
+  const ids=Array.from(sheet.matchAll(/\bid="([^"]+)"/g),m=>m[1])
+  assert.equal(new Set(ids).size,ids.length)
+  for(const href of links.filter(h=>h.startsWith('#')))assert(ids.includes(href.slice(1)),href)
+  assert(sheet.includes('Offline · build A &amp; B')&&sheet.includes(release.build))
+  assert(inside.includes(helpHeading)&&inside.includes('Offline · build A &amp; B'))
+  assert.equal(topics.size,helpTopics.length)
+  for(const id of ['launch','controls','backup','restore','missing','graphics','problems']){
+    const topic=topics.get(id)
+    assert(topic&&topic.steps.length>=3,id)
+    for(const html of [inside,sheet])assert(html.includes(topicBody(topic)),id)
+  }
+})
+
+test('dated limitations and release verification are bound to the exact guide and game version',()=>{
+  assert.equal(version,helpVersion)
+  const notes=limitations[version]
+  assert.equal(new Date(notes.reviewed).toISOString().slice(0,10),notes.reviewed)
+  assert(sheet.includes(issueBody(version,true))&&inside.includes(issueBody(version)))
+  assert(sheet.includes('Known limitations · '+version))
+  for(const {name,text,topic} of notes.issues){
+    assert(topics.has(topic)&&name&&text)
+    assert(sheet.includes('href="#'+topic+'">'+topics.get(topic).title+'</a>'))
+  }
+  assert(sheet.includes(MAX_SAVE_BYTES/1048576+' MiB'))
+  assert(sheet.includes(MAX_CAMPAIGN_BYTES/1048576+' MiB'))
+  verifyPlayerGuide(release,sheet)
+  assert.throws(()=>verifyPlayerGuide({...release,build:'other'},sheet),/does not match/)
+  assert.throws(()=>verifyPlayerGuide(release,sheet.replace('Open as a copy','Continue')),/does not match/)
+  assert.throws(()=>verifyPlayerGuide({...release,version:'unknown'},sheet),/Review known limitations/)
+  assert(!issueBody('unknown').includes(notes.reviewed))
+})
+
+test('the player checklist uses real settings, menu choices and the backup download name',()=>{
+  const terms=settingTerms()
+  for(const id of ['captureMouse','textScale','hudScale','highContrast','motionMode','flashMode','captionMode','keyboard','layout','quality','adaptive','fps'])
+    assert(sheet.includes(terms[id].name),terms[id].name)
+  assert(sheet.includes(qualityNames[0]))
+  assert(sheet.includes(controlActions.get('forward').name))
+  const keyboard=editorContent({})
+  for(const name of ['Find a control','Reset all keys'])assert(keyboard.includes(name)&&sheet.includes(name),name)
+  const menu=read('src/panels.js')
+  for(const name of ['Start game','World seed or Elsewhere link','Field guide','Export save','Save and quit','Import survivor',
+    'Open as a copy','Explore world only','Load file','Leave without saving','Save report','Retry save'])
+    assert(menu.includes(name)&&sheet.includes(name),name)
+  const main=read('src/main.js')
+  for(const name of ['Saved on this device','Elsewhere-3D-backup.json'])assert(main.includes(name)&&sheet.includes(name))
+  assert(menu.includes('helpPanel()'))
+})
+
+test('the offline wiki reuses the customer steps and links limitations back to affected topics',()=>{
+  const rows=pages().filter(r=>r.group==='Player help')
+  const index=new Map(rows.map(row=>[row.id,row]))
+  assert.equal(index.size,helpTopics.length+1)
+  for(const t of helpTopics){
+    const row=index.get('help-'+t.id)
+    assert.equal(row.title,t.title)
+    assert(row.subtitle.includes(version))
+    for(const step of t.steps)assert(row.body.some(line=>line.includes(step)),step)
+    assert(row.related.includes('help-issues'))
+  }
+  const issues=index.get('help-issues')
+  assert(issues.body[0].includes(limitations[version].reviewed))
+  for(const item of limitations[version].issues)assert(issues.related.includes('help-'+item.topic))
+})

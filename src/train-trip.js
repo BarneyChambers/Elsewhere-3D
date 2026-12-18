@@ -1,3 +1,4 @@
+import {departureProblem} from './reunion.js'
 import {add,clamp,heading,normal,sub,turn} from './geo.js'
 import {serviceMotion} from './isle-carriages.js'
 import {trainPosition,monorailSchedule,carriagePose} from './monorail.js'
@@ -7,6 +8,7 @@ import {waterbusSchedule,waterbusPose} from './waterbus.js'
 // Keep the last safe platform checkpoint while the passenger is in transit.
 // Time, statistics and arrival all use the normal boarding transaction once.
 export function startTrainTrip(g,station,ticket){
+  if(departureProblem(g))return false
   const boat=ticket?.kind==='Waterbus'
   if(g.trainTrip||g.mode!=='explore'||!boat&&!ticket?.ride&&ticket?.kind!=='Monorail'||g.driving||g.flight||g.pilot)return false
   let route

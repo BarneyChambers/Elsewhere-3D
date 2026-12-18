@@ -1,0 +1,104 @@
+import {esc} from './icons.js'
+
+// The game, the no-script launch sheet and the wiki share customer wording.
+// IDs are local anchors. Keep each limitation attached to a reviewed version.
+export const helpTopics=[
+  {id:'launch',title:'Start an offline game',
+    intro:'Solo play works without an account or a connection. Keep **Elsewhere 3D.html** in a regular folder with **Start here.html**. Extract both files first if they arrived in an archive.',
+    steps:[
+      'Open **Elsewhere 3D.html** in a current desktop browser with JavaScript and hardware acceleration. Wait for the main menu. Use a regular browser profile to keep local progress.',
+      'Choose **New game → Exploration** for a first walk without infected or lethal needs. Keep the suggested **World seed or Elsewhere link** or enter **Halcyon**. A seed repeats the landscape. Your starting point can change.',
+      'Choose **Start game**. Wait while streets and scenery load. If asked to choose a starting point, pick **Start here** or **Try another street**.',
+      'With the default US keys, use **W A S D** to move, the arrow keys to look and **E** to interact. **M** opens the local map. Use **Escape** to close it, then **Escape** again to pause.'
+    ],note:'To carry on later, choose **Save and quit**. Wait for the main menu. Use **Continue** for the last survivor or **Saved games** to choose a run. A new game with the same seed creates a separate survivor.'},
+  {id:'controls',title:'Change the keys or play without mouse capture',
+    intro:'Open **Settings** from the main menu or Pause. **Tab** moves to the next control, **Shift + Tab** goes back, **Enter** activates a button and **Escape** closes the current screen.',
+    steps:[
+      'Turn off **Capture mouse** for drag controls. The arrow keys can also turn the camera. The launch button in **Start here.html** keeps capture off for that visit.',
+      'Choose **Keyboard controls**. Select **Keyboard labels** to match the printed keys. Type **Move forward** into **Find a control**.',
+      'Choose the current key to replace it or **+ Add** to keep it and add a second key. Press your new key. **Escape** cancels. If it conflicts, choose a different key or **Swap keys** when offered.',
+      'Choose **Done** in the editor and **Done** in Settings. Open **Field guide → Controls** to find your current keys by activity. Use **Reset** on one action or **Reset all keys** in the keyboard editor to restore defaults.'
+    ],note:'Settings and key changes stay in this browser when storage is available. Set them again in a new profile. **Menu text size**, **HUD size**, **High contrast**, **Camera movement**, **Flash effects** and **Sound captions** are in Settings.'},
+  {id:'backup',title:'Back up a survivor',
+    intro:'A local save belongs to this browser profile and the address or file you opened. Export before moving the game, changing browsers, clearing site data or updating.',
+    steps:[
+      'In a solo run, press **Escape** to pause. Check the save message. **Saved on this device** confirms a local checkpoint.',
+      'Choose **Export save**. From the main menu you can also open **Saved games** and use the **Export** button beside a survivor.',
+      'Check your downloads for **Elsewhere-3D-backup.json**. The browser may add a number. Keep a separate copy of the file and the matching game. Leave the backup unchanged.'
+    ],note:'An export contains the seed, position, notes, inventory and progress. Treat it as private. **Copy view** shares a location and camera settings only. A screenshot, a link or a seed cannot restore your survivor.'},
+  {id:'restore',title:'Restore a backup',
+    intro:'Use the game build you kept with the backup. The file opens as a separate survivor, so existing saves stay in place.',
+    steps:[
+      'At the main menu, open **Saved games → Load file** and choose the downloaded JSON backup.',
+      'At **Import survivor**, check the world, town and day. Choose **Open as a copy** to continue that survivor. **Explore world only** starts a new character without the saved progress.',
+      'Check the location and your backpack. Pause and choose **Save and quit**. Reopen **Saved games** and confirm that the copy appears before relying on it.'
+    ],note:'If the game offers only a world, reports a damaged file or rejects a different version, cancel. Keep the original file, use the matching build and try an earlier backup.'},
+  {id:'missing',title:'Find a missing local save',
+    intro:'An empty list can mean the game is looking in a different browser storage area.',
+    steps:[
+      'Keep the original files and browser data. Reopen the original browser and profile on the original device. Return to the exact local file path or site address, including its port.',
+      'Look in **Saved games**. If you find the survivor, export it there. Open the game in the new location and follow **Restore a backup**.',
+      'If the old location is gone, look for **Elsewhere-3D-backup.json** in downloads or your own backups. Use **Load file** from the new location.'
+    ],note:'After the old browser data and every exported copy are gone, the game cannot reconstruct the survivor. Private windows can discard storage on close. A multiplayer host keeps its own records.'},
+  {id:'graphics',title:'Reduce graphics load or recover a blank world',
+    intro:'If movement stutters or the game is slow to draw, make these changes before starting a run.',
+    steps:[
+      'Open **Settings**. Set **Graphics** to **Performance** and turn on **Adaptive resolution**. Try a smaller browser window. Use **Performance display** to compare frame rate and resolution.',
+      'For a steadier view, set **Camera movement** and **Flash effects** to **Reduced**. These choices also work from Pause.',
+      'If you see **Restoring graphics**, wait for the game to resume. If the problem continues, check **Settings → Browser & diagnostics**. Save a backup before leaving whenever the menus are available.'
+    ],note:'The world needs WebGL 2, enough graphics capacity and local workers. Enable hardware acceleration or try another current desktop browser. When the menu still opens, **Saved games** can export an existing survivor even if a world cannot start.'},
+  {id:'problems',title:'Get help and check a save failure',
+    intro:'Use **Field guide** on the main menu or in Pause. Search **Actions, items, settings and game modes**. If your character is trapped, use **Pause → Stuck?** to check for a nearby safe move.',
+    steps:[
+      'If you see **Progress not saved**, choose **Export save** and confirm the download. Make space or allow storage for this site and try **Retry save**. **Leave without saving** discards unconfirmed progress.',
+      'Open **Settings → Browser & diagnostics**. Choose the closest issue. Review the report, including any optional seed or frame data, before choosing **Save report**.',
+      'Keep the report with the build shown here. If you contact support, describe the last action, what you expected and what happened. Share only the details you choose.'
+    ],note:'Saving a report downloads it locally. It does not contact anyone. For a private multiplayer world, ask its host about access, persistence and return links.'}
+]
+
+export const limitations={
+  '0.2.0':{
+    reviewed:'2026-12-18',
+    issues:[
+      {topic:'missing',name:'Local saves can disappear from view',
+        text:'Changing the profile, address or file location can hide a checkpoint. Return to the original location and export there.'},
+      {topic:'restore',name:'Changed map or survivor already open',
+        text:'A different map can move buildings and roads. A separate local copy can omit an old trail pack. Close the other tab or return to the original build to keep the original run intact.'},
+      {topic:'backup',name:'Backup size and browser limits',
+        text:'An exported file must fit 8 MiB. Large saves need browser compression and the expanded limit is 32 MiB. Export early, keep previous backups and check that the latest download opens.'},
+      {topic:'graphics',name:'Graphics and local workers',
+        text:'Reduced detail still needs WebGL 2. A browser that blocks world workers cannot start the 3D world. Check the browser report before moving the game.'},
+      {topic:'problems',name:'Multiplayer requires its host',
+        text:'The offline file supports solo play. A private shared session needs a reachable host. A solo export cannot replace the host’s world records or restore room access.'}
+    ]
+  }
+}
+
+export const helpHeading='Start here, backups and troubleshooting'
+export const helpVersion=Object.keys(limitations).at(-1)
+export const helpCopy=text=>esc(text).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+
+export function topicBody(topic){
+  return '<p>'+helpCopy(topic.intro)+'</p><ol>'+topic.steps.map(step=>'<li>'+helpCopy(step)+'</li>').join('')+'</ol>'+
+    '<p class="note">'+helpCopy(topic.note)+'</p>'
+}
+
+export function issueBody(version,links=false){
+  const notes=Object.hasOwn(limitations,version)&&limitations[version]
+  if(!notes)return '<p>Use the notes supplied with this game version.</p>'
+  return '<p>Reviewed <time datetime="'+notes.reviewed+'">'+notes.reviewed+'</time> for Elsewhere 3D '+esc(version)+'.</p><dl>'+
+    notes.issues.map(issue=>{
+      const topic=playerHelpTopic(issue.topic)
+      const next=links?' <a href="#'+topic.id+'">'+esc(topic.title)+'</a>':''
+      return '<dt>'+esc(issue.name)+'</dt><dd>'+esc(issue.text)+next+'</dd>'
+    }).join('')+'</dl>'
+}
+
+export const playerHelpTopic=id=>helpTopics.find(t=>t.id===id)
+export function helpPanel(release=globalThis.GAME_FILES?.release){
+  const version=release?.version||helpVersion
+  return '<details class="dataGuide" id="playerHelp"><summary>'+esc(helpHeading)+'</summary>'+
+    helpTopics.map(t=>'<details id="help-'+t.id+'"><summary>'+esc(t.title)+'</summary>'+topicBody(t)+'</details>').join('')+
+    '<details id="help-issues"><summary>Known limitations · '+esc(version)+'</summary>'+issueBody(version)+
+    (release?.label?'<p class="note">'+esc(release.label)+'</p>':'')+'</details></details>'
+}

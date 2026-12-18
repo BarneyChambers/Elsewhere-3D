@@ -2,6 +2,8 @@
 
 ## First steps
 
+For an offline first visit, open **Start here.html** beside **Elsewhere 3D.html**. The **Player help** group in this wiki covers launch, key changes, export, recovery and known limitations for this version. The game has the same steps under **Field guide → Start here, backups and troubleshooting**.
+
 For a repeatable first visit, choose **Postcards**, open **Forest watch**, select **Exploration** and choose **Start here**. You begin near deer with a camera and field glasses. Each visit has its own save.
 
 Choose **New game** for a different starting point. **Exploration** lets you learn the streets in peace. **Survival** adds needs, infected and a radio mission. **Horde** starts a round with up to 250 infected in pursuit.
@@ -280,7 +282,7 @@ Use **S** to slow down and **C** to descend. Level the wings and ease the nose u
 
 Use **Esc** and check the save status before leaving. Local saves belong to the browser and location where you played. Changing the hostname, port or local file can show a different set of saves.
 
-Choose **Export save** in the pause menu to keep a backup. Open **New game** and choose **Load file** to import it. A world save containing 3D progress can restore your survivor. An atlas save without that progress gives you a location for a new start.
+Choose **Export save** in the pause menu to keep a backup. Open **Saved games → Load file** or **New game → Load file** to import it. Choose **Open as a copy** to restore your survivor when the file contains valid 3D progress. An atlas save without that progress gives you a location for a new start.
 
 Use **Saved games** to choose an existing survivor. Death ends the current local Survival or Horde run.
 

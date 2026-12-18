@@ -66,7 +66,7 @@ export function sourceCatalogue(){
   const paths=['src','tools/wiki','tools/motor-pool','tools/wardrobe'].flatMap(dir=>
     readdirSync(resolve(root,dir),{recursive:true}).map(f=>dir+'/'+f.replaceAll('\\','/')))
     .filter(p=>/\.(?:m?js|html|css)$/.test(p)).sort()
-  paths.push('docs/Zombie-outfits.json','docs/Play.md','docs/Wiki.md','tools/wiki.mjs','tools/field-guide.mjs')
+  paths.push('docs/Zombie-outfits.json','docs/Play.md','docs/Wiki.md','tools/wiki.mjs','tools/field-guide.mjs','tools/player-help.mjs')
   const plans=new Map(paths.map(file=>[file,sourcePlan(file,read(file))]))
   const catalogue=inventory(plans,artwork())
   for(const [file,scope,min] of requiredSigns){

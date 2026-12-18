@@ -27,6 +27,7 @@
     "review:visual": "node tools/visual-review.mjs",
     "review:play": "node tools/play-smoke.mjs",
     "review:recovery": "node tools/recovery-smoke.mjs",
+    "review:help": "node tools/help-smoke.mjs",
     "review:timings": "node tools/benchmark-runs.mjs",
     "review:interiors": "node tools/production/interiors.mjs",
     "dev": "node tools/serve.mjs --watch",

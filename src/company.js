@@ -1,3 +1,4 @@
+import {separation} from './reunion.js'
 import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit} from './geo.js'
 import {change,items,weight} from './items.js'
 
@@ -87,6 +88,8 @@ export function companionGoal(g){
   if(!a)return null
   if(!a.joined)return {title:'Find '+a.name,hint:a.post.name,p:a.p}
   if(a.health<=0)return {title:'Help '+a.name,hint:'Bring a bandage',p:a.p}
+  const split=separation(g)
+  if(split)return {title:'Rejoin '+a.name,hint:split.hint,p:a.p}
   if(!a.settled)return {title:'Escort '+a.name,hint:a.follow?a.home.name:'Ask '+a.name+' to follow',p:a.follow?a.home.p:a.p}
   return null
 }
@@ -94,7 +97,7 @@ export function companionGoal(g){
 export function status(g){
   const a=g.partner,place=readableDistance(dist(g.p,a.p))
   return !a.joined?'Waiting at '+a.post.name:a.health<=0?'Needs help  ·  '+place:
-    a.ride?'Passenger':!a.follow?'Holding position  ·  '+place:a.stuck>1.5?'Path blocked  ·  '+place:'Following  ·  '+place
+    a.ride?'Passenger':!a.follow?'Holding position  ·  '+place:separation(g)?'Separated  ·  '+place:'Following  ·  '+place
 }
 
 export function speak(g,option){

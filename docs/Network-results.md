@@ -54,6 +54,45 @@ Both groups reached 250 infected and finished with 79 active. Each delivered 10.
 
 The mixed trial accepted 3,230 SMG, 3,223 rifle and 3,040 pistol shots. Four rifle shots met an empty magazine and three arrived during reload. The simulation heap rose from 767 MiB at 10 seconds to 1,489 MiB at 90 seconds. These short tests leave longer-term memory behaviour, sustained initial horde density, moving vehicles and indoor combat open.
 
+### Ordered checkpoints and longer play
+
+The next local trials used the same Windows workstation, Rye world and Atlas revision. The simulation sent each isolated checkpoint to a worker for validation and encoding. The gateway wrote the result in one SQLite transaction before acknowledging it. The four 15-second runs repeated the 25- and 50-seat commands above.
+
+The two additional runs used mixed weapons and the same impaired loopback link as the formation defence trials. Each seat attempted two shots every five seconds after the first 20 seconds to stretch its original ammunition. The group held its position while moving side to side. All 250 infected were requested at the start. Kills reduced the horde over time.
+
+```sh
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 25 --horde 250 --seconds 90 --heap 3072 --defend --mixed --conserve --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 50 --horde 250 --seconds 600 --heap 3072 --defend --mixed --conserve --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+```
+
+| Seats × time | Snapshots per seat/s | Frames | Infected at peak and end | Credited deaths | Accepted shots | p95 gap, ms | p95 input ack, ms | p95 shot result, ms | Peak RSS, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 25 × 15 s A | 10.00 | 3,750 | 252 / 156 | 99 | 825 of 825 | 118.97 | 124.99 | 122.38 | 991 |
+| 25 × 15 s B | 10.00 | 3,750 | 252 / 146 | 106 | 825 of 825 | 114.92 | 124.43 | 121.53 | 994 |
+| 50 × 15 s A | 10.01 | 7,509 | 256 / 126 | 131 | 1,548 of 1,550 | 126.65 | 137.14 | 136.14 | 1,461 |
+| 50 × 15 s B | 10.00 | 7,500 | 256 / 125 | 132 | 1,600 of 1,600 | 117.53 | 126.97 | 122.00 | 1,564 |
+| 25 × 90 s | 10.00 | 22,499 | 250 / 79 | 171 | 1,776 of 1,800 | 125.33 | 266.48 | 285.72 | 1,167 |
+| 50 × 600 s | 10.00 | 299,938 | 250 / 77 | 172 | 13,846 of 13,850 | 149.88 | 278.46 | 284.53 | 2,270 |
+
+Checkpoint timings below are p95 in milliseconds. Capture includes transfer from the simulation. Total measures time on the simulation clock through confirmation of the durable write. The host sampled each newly observed checkpoint once. Nine observations make p95 the slowest observed write in every short trial.
+
+| Seats × time | Observations | Capture | Prepare | Write | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 25 × 15 s A | 9 | 9.82 | 12.92 | 26.20 | 65.39 |
+| 25 × 15 s B | 9 | 9.75 | 11.53 | 25.96 | 62.55 |
+| 50 × 15 s A | 9 | 13.99 | 20.22 | 271.07 | 325.00 |
+| 50 × 15 s B | 9 | 14.52 | 22.31 | 54.97 | 110.47 |
+| 25 × 90 s | 55 | 10.77 | 15.22 | 30.51 | 66.50 |
+| 50 × 600 s | 356 | 18.57 | 22.76 | 89.84 | 155.05 |
+
+The 25-seat defence lasted 90 seconds. All clients saw all 171 credited deaths. The 24 rifle rejections included 23 empty magazines and one unavailable action. The 1,776 accepted shots produced 42,624 remote events. The guests resumed in 489 ms at 25 seats and 617 ms at 50 seats. Both trials verified guest ammunition and credited deaths after restart.
+
+The 50-seat defence ran for ten minutes. All clients saw all 172 credited deaths. Of 13,850 shots, four reached an empty rifle magazine. The other 13,846 produced 678,454 remote shot events, matching 49 recipients per shot. Input acknowledgement p99 reached 331.45 ms, shot decision p99 reached 328.76 ms and frame gap p99 reached 215.01 ms. The harness received 299,938 frames for a target of about 300,000. During the sixth minute, delivery fell to 9.97 Hz averaged across seats. The active horde fell to 78 by the first minute and 77 by the second.
+
+The 50-seat run sampled the simulation heap at 1,305 MiB after one minute, 473 MiB after two and 595 MiB after ten. A separate Node performance observer recorded 26 major collections including startup. Heap use in the observer callback stayed between 455 and 465 MiB from the second minute onward. The longest observed major collection lasted 225 ms. Whole-process RSS peaked at 2,270 MiB and ended at 1,831 MiB. Host CPU had a median of 14.72% and p95 of 38.34% across the session including setup. Free memory stayed above 18 GiB.
+
+All 356 checkpoint confirmations observed during the ten-minute run reported success. The gateway still paused for SQLite writes. Write p99 reached 302.08 ms and total acknowledgement p99 reached 358.88 ms. All client commands drained before the final save. Each latency distribution retains up to its most recent 65,536 observations. These trials leave sustained replacement hordes, rendering, long-term memory use and deployment capacity open. The provisional planning limit for the measured deployment remains 25 Survival seats.
+
 ## Earlier network results
 
 Unless specified, local tests used Windows, Node 24.22.3, Ryzen 9 5950X (32 logical processors) and 64 GiB RAM. The dedicated server uses 30 Hz simulation and 10 Hz snapshots unless labelled. Triples give p50, p95 and p99 in milliseconds. A completed run measures that workload only. Local tests shared one PC between clients, server and load generator. The Vultr trials are identified separately.
