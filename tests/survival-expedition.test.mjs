@@ -146,7 +146,7 @@ function restoreRelay(g){
   assert(!g.partner.joined)
 }
 
-function recruit(g){
+function recruit(g,kerbId){
   const friend=g.partner
   const reward=g.drops.at(-1).id
   for(const id of ['kit','water','serum'])assert.equal(takeNearby(g,reward,id),1)
@@ -160,9 +160,10 @@ function recruit(g){
   assert.equal(g.bag.water,bottles-1)
   assert(friend.joined&&friend.follow)
   assert.equal(friend.home.name,'17 Ashmouth Way')
-  // Use the kerbside car, independent of passing traffic at the rendezvous.
-  const car=Object.values(g.vehicles).find(v=>dist(v.p,at(6,-95))<3)
-  assert(car,'no usable car near the rendezvous')
+  // Follow the same car after the rescue. Traffic and our own escape
+  // can move it out of its original parking space before the save.
+  const car=g.vehicles[kerbId]
+  assert(car&&car.hp>0&&dist(car.p,friend.p)<18,'no usable car near the rendezvous')
   // Treat any wounds from the relay before the drive. A longer wait
   // in traffic can otherwise leave the driver bleeding out at the door.
   if(g.bleed||g.health<50)assert(g.use('bandage'))
@@ -172,6 +173,13 @@ function recruit(g){
   advance(g,1.33,{},30)
   assert.equal(g.driving,car.id)
   assert.equal(friend.ride,car.id)
+  // Close the new wound after boarding. A fresh hit on the walk from
+  // the rendezvous can otherwise bleed out during the drive home.
+  if(g.bleed>0){
+    assert(g.use('bandage'))
+    assert.equal(g.bleed,0)
+  }
+  assert(!g.dead)
   return car
 }
 
@@ -200,6 +208,7 @@ function escort(g,car){
   for(const leg of [[-14,-101,24],[-28,-109,32],[-38,-113,22,3.8],[-42,-109,15,3.7],
     [-50,-87,32],[-61,-53,48],[-68,-37,26],[-61,-34,20],[-45,-24,25]])drive(g,car,...leg)
   advance(g,1.5,{jump:true},30)
+  assert(!g.dead,'survived the trip to Ashmouth Way')
   assert(car.hp>0&&Math.abs(car.v)<.1&&car.fuel<fuel)
   assert(dist(car.p,from)>75)
   assert.equal(g.partner.ride,car.id)
@@ -222,14 +231,26 @@ test('First broadcast · walk, hold the relay, recruit, drive, recover the pack,
   const {w,launch,reopen,visit}=journey()
   const saved=tripState({broadcast:{start}},'broadcast',true,1)
   let g=launch(saved)
+  const kerb=Object.values(g.vehicles).find(v=>dist(v.p,at(6,-95))<3)
+  assert(kerb?.generated,'missing original kerbside car')
   restoreRelay(g)
+  const before={p:kerb.p.slice(),yaw:kerb.yaw,hp:kerb.hp}
   g=await reopen(g)
-  const car=recruit(g)
+  const seen=g.vehicles[kerb.id]
+  assert(seen&&dist(seen.p,before.p)<.01)
+  assert.equal(seen.yaw,before.yaw)
+  assert.equal(seen.hp,before.hp)
+  const car=recruit(g,kerb.id)
   const boot=escort(g,car)
-  if(g.bleed>0){
-    assert(g.use('bandage'))
-    assert.equal(g.bleed,0)
+  // Keep the delivered kit with the companion. If both dressings were
+  // spent on the rescue, turn the survivor's own spare cloth into wraps.
+  if(g.bleed>0&&g.bag.bandage)assert(g.use('bandage'))
+  while(g.bleed>0&&g.bag.cloth){
+    const before=g.bleed
+    assert(g.craft('wrap')&&g.use('wrap'))
+    assert(g.bleed<before)
   }
+  assert.equal(g.bleed,0)
   const parked=car.p.slice(),door=g.p.slice(),cargo=structuredClone(g.cache[boot])
   const pack=structuredClone(g.cache[g.partner.id])
   assert.equal(cargo.beans,1)
