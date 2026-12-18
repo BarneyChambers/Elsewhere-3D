@@ -2,6 +2,8 @@
 
 Run **pnpm atlas:survey** after **pnpm atlas:check**. The [report](Atlas-sample.json) records the exact atlas commit, generator, source tags, sample sizes, road refits and compact sector digests. The [camera archive](../Elsewhere/docs/feature-inventory.json) remains unchanged. Use **pnpm atlas:survey --refresh** to regenerate the upstream counts even with an identical pin. A changed pin always refreshes them. The full parity suite checks the game geometry on every run.
 
+The inventory keeps consecutive cameras from the same seed in order in one world. Two local workers share the camera runs. Only one inventory can hold loopback port 43895 at a time. In CI a dedicated job uses three camera workers while the main thread checks sectors. The final report requires every camera and both sector traversal orders.
+
 The original round 7 archive saw 114 keys and 194 selected categorical values in 201 windows over 87 seeds. On f582430 the same cameras returned 148 and 226. The former hard court tag disappeared in 2033505 when ordinary pitches began distinguishing grass from asphalt. The [coverage decisions](Atlas-coverage.json) also include the playable sample. They cover 196 distinct keys and 296 key-value pairs including that retired value. These are observed samples. Window counts do not estimate prevalence.
 
 ## Replay and review

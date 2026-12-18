@@ -182,6 +182,8 @@ These are the default US keys. Open **Settings → Keyboard controls** to [chang
 
 ## Development
 
+Use `pnpm test --list tools/atlas-survey.mjs` to preview direct references and code map routes. Run the same selection with `pnpm test --focus tools/atlas-survey.mjs`. Omit paths after either flag to inspect changes against HEAD and untracked files. Stage new files and update the map first. An empty or unmatched selection fails with guidance. Add explicit tests for indirect dependencies and generated content. Full runs retain every file and run in isolated processes.
+
 For a focused run use `pnpm test tests/game-pointer.test.mjs` with one or more explicit paths. Omit paths for the full suite. Across local checkouts, one short run (up to 12 files) and one larger run can overlap with two file workers each. Test runners request below-normal priority and on Windows share up to six logical processors when started with the default affinity. A busy slot waits up to 60 seconds and then fails. Browser reviews share a separate single slot and fail fast if busy. The locks use loopback ports 43891–43893 and expire on process exit. Direct Node test commands bypass these limits.
 
 The game pins the [Elsewhere generator](https://github.com/BarneyChambers/Elsewhere) so the atlas and the 3D world use the same version. Run `pnpm atlas:check` to verify the pin, `pnpm dev` to watch the source, and `pnpm lint` and `pnpm test` to check changes.
