@@ -1,7 +1,7 @@
 import {fieldPlan} from './airfield-plan.js'
 import {airframes} from './airframes.js'
 import {T} from './mesh.js'
-import {add,at,basis,centroid,contains,dist,hash,hits,lerp,normal,pad,segDist2,segments,sub,unit,width} from './geo.js'
+import {add,at,basis,centroid,contains,dist,hits,lerp,normal,pad,segDist2,segments,sub,unit,width} from './geo.js'
 
 const trim=0xe2e3df,steel=0x525d66,glass=0x43798c,orange=0xe89624,blue=0x174561
 
@@ -56,37 +56,42 @@ function taxi(tile,f,plan){
   })
 }
 
-// One articulated passenger bridge per gate. A recessed gate behind a
-// projecting concourse gets a remote stand instead of a bridge through a wall.
-function bridge(tile,gate,plane,u){
-  const m=tile.base,a=gate.p[0],dim=airframes[plane.type],y=plane.y
-  const span=dist(plane.p,a)-dim.length*.5
-  if(!(span>6&&span<31))return
-  const q=basis(a,u),boarding=plane.route?.pushback,k=boarding?-1:hash(gate.id)&1?1:-1
-  const first=q(3.14,0),last=boarding?q(span+dim.length*.17,-dim.body*.5-2.58):q(span-1.95,4.2*k)
-  const axis=unit(sub(last,first)),p=lerp(first,last,.5)
-  if(!tile.owns(p))return
-  const w=dist(first,last),h=Math.max(4.01,dim.axis+.5)
-  m.box(first,y+h-1.37,6.3,2.77,3.61,trim,T.metal,u,true)
-  m.box(p,y+h-1.57,w,.5,3.7,steel,T.metal,axis,true)
-  m.box(p,y+h-1.08,w,2.33,3.41,glass,T.curtain,axis)
-  m.box(p,y+h+1.24,w,.24,3.64,trim,T.metal,axis)
-  for(let j=0;j<=w;j+=2.37){
-    m.box(add(first,axis,j),y+h-1.25,.11,2.63,3.54,trim,T.metal,axis)
+// The terminal, two fixed pivots and the labelled head are atlas geometry.
+// Only the telescopic sleeve adapts to the actual nose-in aircraft.
+export function boardingBridge(tile,{gate,plane,outward:u,boarding}){
+  if(boarding?.boardingPath!=='bridge')return
+  const [wall,first,last]=boarding.p
+  const m=tile.base,dim=airframes[plane.type],y=plane.y
+  if(!tile.owns(lerp(first,last,.5)))return
+  const h=Math.max(4.01,dim.axis+.5)
+  function span(a,b,outer){
+    const axis=unit(sub(b,a)),w=dist(a,b),p=lerp(a,b,.5)
+    m.box(p,y+h-1.57,w,.5,outer+.29,steel,T.metal,axis,true)
+    m.box(p,y+h-1.08,w,2.33,outer,glass,T.curtain,axis)
+    m.box(p,y+h+1.24,w,.24,outer+.23,trim,T.metal,axis)
+    for(let j=0;j<=w;j+=2.37){
+      m.box(add(a,axis,j),y+h-1.25,.11,2.63,outer+.13,trim,T.metal,axis)
+    }
+    tile.solid(a,b,y+h-1.55,3.1,null,(outer+.41)/2)
   }
+  m.box(lerp(wall,first,.5),y+h-1.37,dist(wall,first)+.08,2.77,3.61,trim,T.metal,u,true)
+  tile.solid(wall,first,y+h-1.37,2.77,null,1.81)
+  span(first,last,3.41)
   for(const pt of [first,last]){
     m.pole(pt,y+h-1.52,3.12,2.26,trim,T.metal,10)
     m.pole(pt,y+h+1.59,.21,2.31,blue,T.metal,10)
     m.pole(pt,y,h-1.5,.37,steel,T.metal,7)
     tile.solid(pt,add(pt,u,.03),y,h-1.5,null,.38)
   }
-  if(boarding){
-    const portal=add(last,normal(u),2.22)
+  if(plane.route?.pushback){
+    const dock=add(add(plane.p,u,-dim.length*.33),normal(u),-dim.body*.5-2.58)
+    span(last,dock,3.05)
+    const portal=add(dock,normal(u),2.22)
+    m.box(dock,y+h-1.36,2.16,2.96,4.18,trim,T.metal,u)
     m.box(portal,y+h-1.32,1.91,2.86,.52,steel,T.metal,u)
     m.box(portal,y+h-1.12,1.59,2.29,.59,blue,T.solid,u)
   }
-  tile.solid(first,last,y+h-1.55,3.1,null,1.91)
-  tile.label(add(last,u,2.31),normal(u),y+h-.58,2.51,1.09,gate.tags.ref,blue,-1)
+  tile.label(add(last,normal(u),-2.31),u,y+h-.58,2.51,1.09,gate.tags.ref,blue,-1)
 }
 
 function tractor(tile,p,u,y,key,count){
@@ -173,8 +178,9 @@ export function airfield(tile){
     for(const f of plan.taxis)if(hits(box,f.box))taxi(tile,f,plan)
     watch(tile,plan)
     windsock(tile,plan)
-    for(const {plane,gate,outward} of plan.bays)if(gate){
-      bridge(tile,gate,plane,outward)
+    for(const bay of plan.bays)if(bay.gate){
+      const {plane,gate,outward}=bay
+      boardingBridge(tile,bay)
       if(airframes[plane.type].prop)continue
       const u=outward,v=normal(u)
       const p=add(add(plane.p,u,-airframes[plane.type].length*.38),v,10.4)

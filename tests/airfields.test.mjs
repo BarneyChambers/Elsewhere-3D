@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {Land} from '../src/tiles.js'
+import {Land,mapRecords} from '../src/tiles.js'
+import {boardingBridge} from '../src/airfield.js'
 import {Space} from '../src/space.js'
 import {airfields,fieldHeight} from '../src/airfield-grade.js'
 import {airportPlan,findAirfield} from '../src/airfield-plan.js'
@@ -106,4 +107,53 @@ test('procedural airframes have a bounded mesh and share the same dimensions as 
     assert.equal(props.length,type==='lark'?1:type==='tern'?2:0)
     assert.equal(airframeMesh(type,liveries.length-1).body.indices.length,body.indices.length)
   }
+})
+
+test('the surveyed boarding head fixes both supports, the deck and the clipped in-game feature',()=>{
+  const w=new World('Survey-401e579a'),land=new Land(w)
+  const site=w.startingFacilities().find(f=>f.terminal),plan=airportPlan(site)
+  const bays=plan.bays.filter(b=>b.gate)
+  assert.equal(bays.length,16)
+  const states=new Set()
+  for(const bay of bays){
+    const {boarding:f,gate,plane}=bay
+    assert.equal(f.boardingPath,'bridge')
+    assert.equal(f.gateId,gate.id)
+    const [wall,pivot,head]=f.p
+    const solids=[],labels=[],poles=[]
+    boardingBridge({owns:()=>true,base:{pole:p=>poles.push(p),box(){}},
+      label:(...a)=>labels.push(a),solid:(...a)=>solids.push(a)},bay)
+    assert.equal(labels[0][5],gate.tags.ref)
+    assert.ok(poles.includes(pivot)&&poles.includes(head))
+    assert.ok(solids.some(([a,b])=>a===wall&&b===pivot))
+    assert.ok(solids.some(([a,b])=>a===pivot&&b===head))
+    const sleeve=solids.find(([a,b])=>a===head&&dist(a,b)>1)
+    states.add(!!plane.route?.pushback)
+    assert.equal(!!sleeve,!!plane.route?.pushback)
+    const record=mapRecords([f],centerBox(head,1))[0]
+    assert.equal(record.boardingId,f.id)
+    assert.equal(record.terminalId,gate.terminalId)
+    assert.ok(dist(record.p.at(-1),head)<.001)
+  }
+  assert.equal(states.size,2)
+  const {boarding:f,gate}=bays.at(-1),q=f.p.at(-1)
+  const sector=land.generate(...q.map(tile),64)
+  const path=sector.features.find(r=>r.id===f.id)
+  assert.equal(path.standId,gate.standId)
+  assert.ok(sector.features.some(r=>r.id===f.headId&&r.boardingId===f.id))
+  assert.ok(sector.solids.some(s=>dist(s.a,q)<.01&&s.y<plan.y+.01))
+})
+
+test('small passenger fields keep supervised boarding paths on the ground',()=>{
+  const w=new World('Halcyon')
+  const site=w.airportsIn(centerBox([330001,38288],20),{role:'island'})[0]
+  const bays=airportPlan(site).bays.filter(b=>b.gate)
+  assert.equal(bays.length,4)
+  for(const bay of bays){
+    assert.equal(bay.boarding.boardingPath,'apron')
+    boardingBridge({owns:()=>assert.fail('no elevated geometry here')},bay)
+  }
+  const f=bays[0].boarding
+  const field=new Land(w).generate(...f.p.at(-1).map(tile),64)
+  assert.ok(field.features.some(r=>r.id===f.id&&r.boardingPath==='apron'))
 })

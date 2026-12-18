@@ -103,7 +103,8 @@ export function airportPlan(site){
         plane.u=[-u[0],-u[1]];plane.yaw=heading(plane.u)
       }
     }
-    planes.push(plane);bays.push({plane,gate,hangar,outward:u})
+    const boarding=gate?.boardingId&&byId.get(gate.boardingId)
+    planes.push(plane);bays.push({plane,gate,hangar,outward:u,boarding})
     if(gate){
       const stop=add(p,u,model.length*-.465)
       const path=stand.p.slice(0,-1).concat([stop])

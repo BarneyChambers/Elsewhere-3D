@@ -113,6 +113,10 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.boardingId){
+      const {airportId,terminalId,boardingId,gateId,standId,headId,boardingPath}=f
+      Object.assign(entry,{airportId,terminalId,boardingId,gateId,standId,headId,boardingPath})
+    }
     if(f.underworld?.kind==='tunnel'){
       const {line,lining,from,to}=f.underworld
       entry.underworld={colour:line.colour,ref:line.ref,lining,from,to}
@@ -220,6 +224,7 @@ export function mapRecords(fs,box,canyons=[]){
 class Sector {
   constructor(w,relief,i,j,region,pass){
     const {fs,profiles}=region
+    this.boarding=region.boarding
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
     this.key=tileKey(i,j)
     this.seed=w.s
@@ -458,6 +463,7 @@ class Sector {
     if(this.isles)out.isles=true
     if(this.motion?.length)out.motion=this.motion
     if(this.lines.length)out.lines=this.lines
+    if(this.boarding.length)out.features.push(...mapRecords(this.boarding,this.box))
     if(this.vertical.length)out.features.push(...mapRecords(this.vertical,this.box))
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
@@ -498,13 +504,17 @@ export class Land {
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
-      const source=this.w.query(bounds,19),fs=streetFeatures(this.w,bounds,19,source)
+      // The airfield owns private boarding paths. A generic road profile
+      // would flatten the elevated span and add a second set of barriers.
+      const raw=this.w.query(bounds,19),boarding=raw.filter(f=>f.boardingPath)
+      const source=boarding.length?raw.filter(f=>!f.boardingPath):raw
+      const fs=streetFeatures(this.w,bounds,19,source)
       const islands=onIslandShelf(this.w,bounds)
       const rows=islands?[]:riverSections(this.relief,fs,bounds)
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
       const services=islands?null:serviceLocations(fs,this.w.s)
       const venues=venueIndex(fs,services)
-      this.regions.set(key,{source,fs,services,venues,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
+      this.regions.set(key,{source,fs,boarding,services,venues,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
   }
@@ -520,4 +530,3 @@ export function transferList(d){
   if(d.mask)result.push(d.mask.buffer)
   return result
 }
-

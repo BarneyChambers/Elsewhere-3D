@@ -196,6 +196,21 @@ export function paintAirfield(ctx,fs,origin,ink,plans,box){
   for(const f of paths)taxi(ctx,f,origin,ink,far,false)
   for(const f of paths)taxi(ctx,f,origin,ink,far,true)
   for(const f of strips)runway(ctx,f,origin,ink,far)
+  // Supervised apron crossings have a marked corridor and a stop bar.
+  // End at the boarding head, short of the active aircraft lead-in.
+  if(!far)for(const plan of plans||[])for(const {boarding} of plan.bays||[]){
+    if(boarding?.boardingPath!=='apron'||box&&!hits(boarding.box,box))continue
+    const [a,b,c]=boarding.p,u=unit(sub(c,b)),v=normal(u)
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(...sub(a,origin));ctx.lineTo(...sub(b,origin));ctx.lineTo(...sub(c,origin))
+    ctx.strokeStyle=ink(13,213,198,'#eeebd5');ctx.lineWidth=2.2;ctx.stroke()
+    ctx.strokeStyle=ink(13,167,0,'#757779');ctx.lineWidth=1.84;ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(...sub(add(c,v,-1.1),origin));ctx.lineTo(...sub(add(c,v,1.1),origin))
+    ctx.strokeStyle=ink(13,216,-255,'#f4c65b');ctx.lineWidth=.33;ctx.stroke()
+    ctx.restore()
+  }
   // Mark holding positions outside the edge on actual entry spurs.
   ctx.fillStyle=ink(13,216,-255,'#f4c65b')
   for(const f of paths)for(const strip of strips){

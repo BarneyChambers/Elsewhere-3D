@@ -11,6 +11,11 @@ export function mapAirfield(c,fs,shape,k,label){
       const path=shape(f.p),parking=kind==='parking_position'
       c.lineCap=runway?'butt':'round'
       const w=Math.max(width(t)*k,1)
+      if(kind==='jet_bridge'){
+        c.strokeStyle='#354d58';c.lineWidth=w+1.4;c.stroke(path)
+        c.strokeStyle='#dce9e9';c.lineWidth=w;c.stroke(path)
+        continue
+      }
       if(!parking){
         c.strokeStyle=runway?'#a5afa8':'#565d58'
         c.lineWidth=w;c.stroke(path)

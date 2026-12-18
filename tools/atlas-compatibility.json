@@ -1,8 +1,8 @@
 {
-  "generator": "4f56ff85f0624ab2a6fde6517f399dfb8e86b20f03cc75780baba1a1b0265aff",
+  "generator": "aef7982657444b6df25d298e1df3dceb8b25b08d81b31fd3e9e1e128eb5769bb",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Turnouts add points to the physical rail graph and numbered roads have revised references. Place signs now occupy the verge. Coordinates, existing service identities and save fields are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Airports now publish private gate exits, controlled transfer paths and boarding heads. Existing buildings, stand IDs and aircraft coordinates are unchanged. The game uses the same generation rules for airport geometry and ground transfers. No save fields or validation limits changed. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }
