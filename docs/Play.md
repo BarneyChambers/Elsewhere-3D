@@ -4,6 +4,12 @@
 
 The starts in this guide open on your computer with [the local server running](../README.md#run-locally). For the offline game, open **Postcards** or choose **New game** and paste a location link. Choose a [Postcard](Postcards.md) for a repeatable start or a [metro visit](Underworld.md#play) for a station or bunker.
 
+## Browser checks and diagnostics
+
+Open the game in a current desktop browser. It checks WebGL 2 limits, world workers, decompression and copying game state before starting. Keep hardware acceleration enabled. If graphics or workers are unavailable, use **Saved games** to export a matching survivor. Local files and HTTPS support the checksums needed for backup and import.
+
+**Settings → Browser & diagnostics** shows browser warnings and a report preview. Choose a symptom and inspect the text. The report includes build IDs, browser family, preset and capability status. The world seed and performance readings are optional while playing. **Save report** writes the displayed JSON to your device. Review it before sharing. It contains no saved progress or raw crash logs.
+
 ## Controls
 
 | Input | Action |

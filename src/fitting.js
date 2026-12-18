@@ -45,6 +45,16 @@ export class Fitting{
     gl.shadowMap.enabled=true
     gl.shadowMap.type=THREE.PCFSoftShadowMap
     gl.setPixelRatio(Math.min(2,devicePixelRatio||1))
+    gl.domElement.addEventListener('webglcontextlost',event=>{
+      event.preventDefault()
+      this.lost=true
+      if(gl.domElement.isConnected&&$('stageStatus'))$('stageStatus').textContent='Restoring preview…'
+    })
+    gl.domElement.addEventListener('webglcontextrestored',()=>{
+      this.lost=false
+      this.force=true
+      if(gl.domElement.isConnected&&$('stageStatus'))$('stageStatus').textContent=this.rig?'':'Loading…'
+    })
     gl.domElement.setAttribute('aria-hidden','true')
     this.scene=new THREE.Scene()
     this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
@@ -159,7 +169,7 @@ export class Fitting{
     if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
   }
   draw(t,motion){
-    if(!this.rig||!this.gl?.domElement.isConnected)return
+    if(this.lost||!this.rig||!this.gl?.domElement.isConnected)return
     if(!this.force&&(!motion&&this.pose===0&&!(this.blendingUntil>t)||t-this.last<1000/45))return
     const el=this.gl.domElement.parentElement
     const h=el.clientHeight,w=el.clientWidth

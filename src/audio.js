@@ -12,6 +12,12 @@ import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
 import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix,trafficMix} from './audio-space.js'
 
+// A stopped or denied device may reject or throw synchronously. The next
+// real user gesture is the only retry needed for a suspended context.
+function device(ctx,method){
+  try{ctx?.[method]?.()?.catch?.(()=>{})}catch{}
+}
+
 // Audio has no authority over the game clock, random map generation, saves,
 // damage or AI hearing. It observes gameplay and may silently opt out.
 export class Sound{
@@ -39,11 +45,11 @@ export class Sound{
       try{
         this.attach(new Context({latencyHint:'interactive'}),globalThis.GAME_FILES.audio)
       }catch{
-        this.ctx?.close().catch(()=>{})
+        device(this.ctx,'close')
         this.ctx=null;this.mixer=null
       }
     }
-    if(this.ctx&&this.ctx.state!=='running')this.ctx.resume().catch(()=>{})
+    if(this.ctx&&this.ctx.state!=='running')device(this.ctx,'resume')
   }
   attach(ctx,assets){
     this.ctx=ctx
@@ -63,12 +69,12 @@ export class Sound{
     if(on){
       // Keep the car and current storm in sync after a brief loss of focus.
       this.last=undefined
-      if(!this.opts.mute)this.ctx.resume().catch(()=>{})
+      if(!this.opts.mute)device(this.ctx,'resume')
     }else{
       // Let the master fader close before pausing the device. A stale
       // timer must not suspend a tab that has just regained focus.
       this.suspendTimer=setTimeout(()=>{
-        if(!this.live&&this.ctx?.state==='running')this.ctx.suspend().catch(()=>{})
+        if(!this.live&&this.ctx?.state==='running')device(this.ctx,'suspend')
       },155)
     }
   }

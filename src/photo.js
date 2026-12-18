@@ -34,8 +34,10 @@ export class Photo{
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
       ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
       <button class="button" id="photoReset">Reset</button>
-      <a id="photoDownload" class="button primary" download="Elsewhere-3D-${esc(game.seed.replace(/[^a-z0-9_-]/gi,'_'))}-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
+      <a id="photoDownload" class="button primary" download="Elsewhere-3D-photo-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
+      <button class="button" id="retryPhoto" hidden>Photo failed · Retry</button>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
+    $('retryPhoto').onclick=()=>this.change()
     this.controls=['distance','lift','fov','blur']
     if(fixed){
       for(const el of [$('photo-distance').parentElement,$('photo-lift').parentElement,$('photoSubject'),$('photo-blur').parentElement.parentElement])el.hidden=true
@@ -148,6 +150,8 @@ export class Photo{
     this.ticket++
     const link=$('photoDownload')
     link.removeAttribute('href');link.setAttribute('aria-disabled','true')
+    link.hidden=false
+    $('retryPhoto').hidden=true
     clearTimeout(this.settle)
     this.settle=setTimeout(()=>{this.exporting=true;this.dirty=true},130)
   }
@@ -159,13 +163,24 @@ export class Photo{
     if(!this.exporting)return
     this.exporting=false
     const ticket=this.ticket
-    view.canvas.toBlob(blob=>{
-      if(!blob||ticket!==this.ticket)return
-      if(this.url)URL.revokeObjectURL(this.url)
-      const link=$('photoDownload')
-      link.href=this.url=URL.createObjectURL(blob)
-      link.removeAttribute('aria-disabled')
-    },'image/jpeg',.965)
+    const failed=()=>{
+      if(ticket!==this.ticket)return
+      $('photoDownload').hidden=true
+      $('retryPhoto').hidden=false
+    }
+    try{
+      view.canvas.toBlob(blob=>{
+        if(ticket!==this.ticket)return
+        if(!blob)return failed()
+        try{
+          const next=URL.createObjectURL(blob)
+          if(this.url)URL.revokeObjectURL(this.url)
+          const link=$('photoDownload')
+          link.href=this.url=next
+          link.removeAttribute('aria-disabled')
+        }catch{failed()}
+      },'image/jpeg',.965)
+    }catch{failed()}
   }
   dispose(){
     this.ticket++

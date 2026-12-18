@@ -1,0 +1,165 @@
+// Clean-profile test of the shipped file. No app internals, real user state
+// or remote services. Like net-browser, use a locally installed Playwright.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const dist=resolve('dist')
+const manifest=JSON.parse(await readFile(join(dist,'game-manifest.json'),'utf8'))
+const dir=resolve(process.env.ELSEWHERE_REVIEW||join(dist,'review','play-'+Date.now()))
+await mkdir(dir,{recursive:true})
+const url=pathToFileURL(join(dist,'Elsewhere 3D.html')).href+'?capture=off'
+const evidence={build:manifest.build,source:manifest.source,atlas:manifest.atlas,generator:manifest.generator,
+  began:new Date().toISOString(),steps:[],errors:[],network:[],runs:[],passed:false}
+const begin=performance.now()
+const record=(step,extra={})=>{
+  const ms=Math.round(performance.now()-begin)
+  evidence.steps.push({step,ms,...extra})
+  console.log(ms,step)
+}
+const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+  args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+const context=await browser.newContext({acceptDownloads:true,offline:true,viewport:{width:1280,height:720}})
+const p=await context.newPage()
+p.setDefaultTimeout(45000)
+p.on('pageerror',e=>evidence.errors.push(e.message))
+p.on('console',m=>{if(m.type()==='error')evidence.errors.push(m.text().slice(0,500))})
+context.on('request',r=>{if(/^https?:/.test(r.url()))evidence.network.push(new URL(r.url()).origin)})
+const action=id=>p.locator('[data-do="'+id+'"]:visible').first()
+async function click(id){
+  await action(id).click()
+  record(id)
+}
+const snap=async name=>{
+  await p.screenshot({path:join(dir,name+'.png'),timeout:15000})
+  record(name+'.png')
+}
+const pause=async()=>{
+  await p.locator('#hud:not([hidden])').waitFor({timeout:120000})
+  await p.keyboard.down('w')
+  await p.waitForTimeout(650)
+  await p.keyboard.up('w')
+  await p.keyboard.press('Escape')
+  await p.locator('#saveStatus').filter({hasText:'Saved on this device'}).waitFor()
+  assert.equal(await p.evaluate(()=>!!document.pointerLockElement),false)
+  record('move and checkpoint')
+}
+const download=async(target,file)=>{
+  const [job]=await Promise.all([p.waitForEvent('download'),target.click()])
+  await job.saveAs(join(dir,file))
+  record(file)
+  return job.suggestedFilename()
+}
+const menu=async()=>{
+  await action('new').waitFor()
+  assert.equal(await p.locator('#home-footer b[title]').getAttribute('title'),manifest.build)
+  record('menu')
+}
+try{
+  evidence.browser=browser.version()
+  await p.goto(url,{timeout:120000})
+  await menu()
+  await snap('home')
+  for(const mode of ['explore','survival','horde']){
+    await click('new')
+    await click('mode:'+mode)
+    await p.fill('#seed',mode==='explore'?'#seed=Halcyon&x=0&y=0&z=16':'Halcyon')
+    await click('begin')
+    await p.locator('#hud:not([hidden])').waitFor({timeout:120000})
+    const gpu=await p.locator('#game').evaluate(canvas=>{
+      const gl=canvas.getContext('webgl2'),ext=gl?.getExtension('WEBGL_debug_renderer_info')
+      return gl&&{device:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),
+        width:canvas.width,height:canvas.height,texture:gl.getParameter(gl.MAX_TEXTURE_SIZE)}
+    })
+    assert.ok(gpu?.width>0&&gpu.height>0)
+    if(process.argv.includes('--hardware'))assert.ok(/nvidia|radeon|apple|intel|adreno|mali/i.test(gpu.device)&&!/swiftshader|llvmpipe|software/i.test(gpu.device),gpu.device)
+    evidence.runs.push({mode,gpu})
+    record('ready '+mode,gpu)
+    if(mode==='explore'){
+      await p.keyboard.press('m')
+      await p.locator('#fieldmap').waitFor()
+      await click('inspect')
+      await p.locator('.survey').waitFor()
+      await snap('survey')
+      await click('close')
+      await click('atlas')
+      await action('pinAtlas').waitFor()
+      const frame=p.frameLocator('#atlas iframe')
+      await frame.locator('[data-panel="places"]').click()
+      record('places')
+      await frame.locator('#search').fill('palace')
+      await frame.locator('.nearby-entry').first().click()
+      await frame.locator('#return-results').waitFor()
+      record('inspect atlas landmark')
+      await snap('atlas')
+      await click('pinAtlas')
+      await p.locator('#hud:not([hidden])').waitFor()
+      await p.keyboard.press('k')
+      const photo=p.locator('#photoDownload[href]')
+      await photo.waitFor()
+      await snap('photograph')
+      await download(photo,'view.jpg')
+      const pixels=await p.evaluate(async()=>{
+        const blob=await (await fetch(document.querySelector('#photoDownload').href)).blob()
+        const bitmap=await createImageBitmap(blob)
+        const {width,height}=bitmap
+        bitmap.close()
+        return {width,height,type:blob.type}
+      })
+      assert.equal(pixels.type,'image/jpeg')
+      assert.ok(pixels.width>0&&pixels.height>0)
+      record('decode JPEG',pixels)
+      await click('close')
+    }
+    await pause()
+    await snap(mode)
+    await click('home')
+    await menu()
+  }
+  await click('saves')
+  await action('loadRun:2').waitFor()
+  await click('removeRun:0')
+  await p.keyboard.press('Escape')
+  await action('loadRun:2').waitFor()
+  const file=join(dir,'backup.json')
+  assert.equal(await download(action('archive:1'),'backup.json'),'Elsewhere-3D-backup.json')
+  const doc=JSON.parse(await readFile(file,'utf8'))
+  assert.equal(doc.world.seed,'Halcyon')
+  assert.equal(doc.world.progress.mode,'survival')
+  assert.equal(doc.world.generator,manifest.generator)
+  await click('removeRun:1')
+  await click('deleteRun')
+  await p.locator('#panel [role=status]').filter({hasText:'Deleted'}).waitFor()
+  await p.reload()
+  await menu()
+  await click('saves')
+  await action('loadRun:1').waitFor()
+  assert.equal(await p.locator('.save-row').count(),2)
+  await p.locator('#file').setInputFiles({name:'damaged.json',mimeType:'application/json',buffer:Buffer.from('{')})
+  await p.locator('#panel [role=alert]').waitFor()
+  await snap('invalid-import')
+  await p.locator('#file').setInputFiles(file)
+  await click('copyRun')
+  await pause()
+  await click('home')
+  await menu()
+  await click('saves')
+  await action('loadRun:2').waitFor()
+  await snap('restored')
+  await click('loadRun:2')
+  await pause()
+  await snap('resumed')
+  assert.deepEqual(evidence.errors,[])
+  assert.deepEqual(evidence.network,[])
+  evidence.passed=true
+}catch(error){
+  evidence.failure=error.message?.slice(0,1000)
+  await snap('failure').catch(()=>{})
+  throw error
+}finally{
+  await browser.close()
+  await writeFile(join(dir,'play.json'),JSON.stringify(evidence,null,2)+'\n')
+  console.log(dir)
+}

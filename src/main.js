@@ -64,6 +64,7 @@ import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
+import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
@@ -102,6 +103,15 @@ class App{
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=null
     this.records=new Records()
+    this.runtime=inspectRuntime(globalThis,canvas)
+    this.checked=checkRuntime(globalThis,canvas,this.records,this.runtime).then(result=>{
+      const notice=$('runtimeHint')
+      if(result.blocks.length||result.warnings.length){
+        notice.hidden=false
+        notice.textContent=result.blocks.length?'3D unavailable · Check browser support':result.warnings[0]
+      }
+      return result
+    })
     this.prepareSaves()
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
@@ -200,6 +210,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    this.startTicket=null
     this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
@@ -321,6 +332,16 @@ class App{
   }
   async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
+    // A pinned link or direct benchmark can start before the probe answers.
+    // Never discard the prior session or a slot claim on a failed probe.
+    const starting=this.startTicket={},from=this.panelId
+    const runtime=await this.checked
+    if(this.startTicket!==starting||from!==this.panelId||this.loading){release?.();return}
+    if(runtime.blocks.length||this.graphicsLost){
+      release?.()
+      this.show('runtime')
+      return
+    }
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
       this.show('saving')
@@ -634,6 +655,9 @@ class App{
     try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
+    this.startTicket=null
+    if(id==='new'&&this.runtime.blocks.length)id='runtime'
+    if(id==='runtime')this.runtimeParent=this.panelId
     if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
@@ -670,8 +694,15 @@ class App{
     panel(this)
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
   }
+  previewReport(){
+    if(this.panelId!=='runtime'||!$('reportBody'))return
+    $('reportBody').value=diagnosticReport({manifest:globalThis.GAME_FILES?.release,agent:navigator.userAgent,
+      runtime:this.runtime,quality:this.settings.quality,category:$('reportIssue').value,
+      seed:$('reportSeed')?.checked?this.game?.seed:undefined,timings:$('reportMetrics')?.checked?this.metrics:undefined})
+  }
   close(){
     if(this.opening||this.panelId==='saving')return
+    this.startTicket=null
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -681,6 +712,7 @@ class App{
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
+    if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
@@ -1002,9 +1034,27 @@ class App{
       else panel(this)
     }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
     else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
+    else if(cmd==='reportFile'&&this.panelId==='runtime'){
+      const a=document.createElement('a')
+      try{
+        a.href=URL.createObjectURL(new Blob([$('reportBody').value],{type:'application/json'}))
+        a.download='Elsewhere-support.json';a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      }catch{
+        $('reportBody').select()
+        $('reportStatus').textContent='Download unavailable. Copy the selected report instead.'
+      }
+    }
     else if(cmd==='fullscreen'){
-      if(document.fullscreenElement)await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen()
+      try{
+        if(document.fullscreenElement)await document.exitFullscreen()
+        else await document.documentElement.requestFullscreen()
+      }catch{
+        const notice=$('runtimeHint')
+        notice.hidden=false
+        notice.textContent='Fullscreen unavailable. Retry with the fullscreen button or stay in this window.'
+        if(g)g.message('Fullscreen unavailable. You can keep playing in this window.')
+      }
     }else if(cmd==='photo'&&k==='sky'&&g.mode==='explore'){
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
@@ -1122,6 +1172,7 @@ class App{
       this.graphicsLost=false
       this.last=performance.now();this.frameTimes.reset()
       if(this.view)this.view.uniforms.mirrorOn.value=0
+      this.photo?.change()
       if(this.pointer.foreground)this.audio.active(true)
       $('graphicsPause').hidden=true
     })
@@ -1131,6 +1182,10 @@ class App{
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
     document.addEventListener('change',e=>{
+      if(this.panelId==='runtime'&&['reportIssue','reportSeed','reportMetrics'].includes(e.target.id)){
+        this.previewReport()
+        return
+      }
       if(this.panelId==='journal'&&e.target.id.startsWith('closet')){
         closetInput(this.game,e.target.id)
         return

@@ -1,3 +1,4 @@
+import {symptoms} from './runtime.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
@@ -371,8 +372,23 @@ export function panel(app){
       title='Paused'
       body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`
       break
+    case 'runtime':{
+      const {blocks,warnings}=app.runtime
+      title='Browser & diagnostics';tag='Elsewhere 3D / Local report'
+      body=(blocks.length?'<p role="alert">'+blocks.map(esc).join('<br>')+'</p><p>Return to Saved games to export an existing survivor.</p>':
+        app.graphicsLost?'<p role="status">Graphics interrupted. Wait for recovery or return to your last checkpoint.</p>':
+        '<p>Graphics and world generation are available.</p>')+
+        warnings.map(w=>'<p class="note">'+esc(w)+'</p>').join('')+hr+
+        '<p class="note">Review the file below before sharing. Saving it sends nothing. Include a world seed only if you are happy to share it.</p>'+
+        '<label>Issue <select id="reportIssue">'+symptoms.map(s=>'<option>'+s+'</option>').join('')+'</select></label>'+
+        (g?'<label class="testKit"><input id="reportSeed" type="checkbox"> Include this world seed</label>'+
+          '<label class="testKit"><input id="reportMetrics" type="checkbox"> Include frame rate and load times</label>':'')+
+        '<textarea id="reportBody" aria-label="Diagnostic file preview" readonly></textarea><p class="note" role="status" id="reportStatus"></p>'+
+        actions(close,!g?button('saves','Saved games','save'):'',button('reportFile','Save report','load','primary'))
+      break
+    }
     case 'settings':
-      title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
+      title='Settings';body=settingsContent(settings)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
       title='Field guide';size='wide'
       body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
@@ -536,7 +552,10 @@ export function panel(app){
         hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
         actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
-    case 'error':title='Could not continue';tag='Elsewhere 3D';body='<p>'+esc(app.data)+'</p>'+actions(button('quit','Main menu','back'));break
+    case 'error':title='Could not continue';tag='Elsewhere 3D'
+      body='<p>'+esc(app.data)+'</p><p>Open Saved games from the main menu to recover the last confirmed checkpoint.</p>'+
+        '<label>Build details for support<input type="text" style="width:100%" readonly value="'+esc(globalThis.GAME_FILES?.release?.label||'Development build')+'"></label>'+
+        actions(button('quit','Main menu','back'));break
     default:return
   }
   const panel=$('panel')
@@ -555,6 +574,7 @@ export function panel(app){
     if(next)next.focus({preventScroll:true})
     panel.querySelector('.sheet').scrollTop=y||0
   }
+  if(id==='runtime')app.previewReport()
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)

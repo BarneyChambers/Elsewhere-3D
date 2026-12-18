@@ -156,10 +156,10 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
-- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js)
+- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
 - **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
 - **Source** [world rules](src/world-rules.js)
-- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
 
 ### Private multiplayer
 
@@ -557,7 +557,7 @@ Turn models into static scene assets, keep asset credits and supply material tex
 Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes, rendered parcels, occupied floors, gameplay actions and shipped interior survey. It also watches for an upstream release. Index both projects and build the interactive code map.
 
 - **Tests** [codemap](tests/codemap.test.mjs) · [artifact](tests/artifact.test.mjs)
-- **Tools** [build](tools/build.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
+- **Tools** [build](tools/build.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css) · [play smoke test](tools/play-smoke.mjs) · [recovery smoke test](tools/recovery-smoke.mjs)
 - **Tools** [map](tools/codemap/map.js)
 - **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md) · [Build and review tools](docs/Tools.md)
 - **Project** [atlas parity](.github/workflows/atlas-parity.yml) · [Published pair](.github/workflows/paired.yml) · [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)

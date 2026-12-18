@@ -10,6 +10,8 @@ The **Build** code in the lower left of the title screen identifies the game and
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 
+Run `pnpm review:play` after building to test the packaged game in an isolated, offline Chrome profile. Install Playwright where Node can resolve it, as for the multiplayer browser test. Set `ELSEWHERE_BROWSER` to another installed Chromium channel or pass `--hardware` to require a recognised hardware renderer. Set `ELSEWHERE_REVIEW` to a new evidence folder or use the timestamped default under `dist/review`. The run opens the game with automatic mouse capture disabled. It checks the exact build ID, all modes, movement, map, inspection, atlas, a decoded JPEG, import rejection, backup and recovery, and leaves screenshots and a machine-readable result beside a synthetic save. Use `pnpm review:recovery` to exercise denied fullscreen and audio, real WebGL interruptions in preview and play, photo encoding, a previewed support report and backup with WebGL and workers unavailable. The graphics test needs a browser with the WebGL context-loss extension. It records restoration timings and screenshots in a new evidence folder.
+
 Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](Geography.md#shared-world-data) before changing the pin.
 
 ## Studios and reference guides
