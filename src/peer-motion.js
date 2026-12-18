@@ -6,6 +6,7 @@ import {factoryOrder} from './coach/catalogue.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
 import {validPeerHelm} from './peer-wire.js'
+import {validDNA} from './dna-format.mjs'
 
 const round=n=>Math.round(n*1000)/1000
 const history=new WeakMap()
@@ -139,6 +140,7 @@ export class PeerMotion{
     const last=this.frames.at(-1)
     if(last&&data.seq<=last.data.seq){this.skipped++;return}
     if(Object.hasOwn(data,'wardrobe')||!validPeerHelm(data))return
+    if(data.dna!==undefined&&data.dna!==last?.data.dna&&!validDNA(data.dna))return
     const timed=Number.isFinite(data.stamp)
     if(timed&&!Object.hasOwn(data,'appearance'))data={...data,appearance:last?.data.appearance}
     if(data.appearance){

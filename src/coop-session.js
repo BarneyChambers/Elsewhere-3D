@@ -7,6 +7,7 @@ import {confirmLift} from './itinerary.js'
 import {attachShooting} from './shot-network.js'
 import {pose,PeerMotion} from './peer-motion.js'
 import {unpackPeer} from './peer-wire.js'
+import {validDNA} from './dna-format.mjs'
 import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {NetworkMonitor} from './network-monitor.js'
 import {MovementHistory} from './prediction.js'
@@ -184,9 +185,10 @@ export class CoopSession{
         seats.add(key)
       }
       motion.add(sample,now)
-      next.set(role,motion)
+      if(motion.frames.length)next.set(role,motion)
     }
-    if(m.peer)accept(m.peer.role,m.peer.epoch,last=>({...m.peer,dna:m.peer.dna??last?.dna}))
+    if(m.peer)accept(m.peer.role,m.peer.epoch,last=>
+      m.peer.dna===undefined&&last?.dna?{...m.peer,dna:last.dna}:m.peer)
     if(m.peers)for(const row of m.peers)
       accept(row[0],row[1],last=>unpackPeer(row,m.tick,Math.round(m.data.time*1000),last))
     this.remotes=next
@@ -266,6 +268,8 @@ export class CoopSession{
     return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
   }
   prepare(g){
+    // A saved survivor may predate the seat's appearance code or vice versa.
+    if(validDNA(this.profile?.dna))g.dna=this.profile.dna
     if(this.dedicated){
       g.serverReplica=true
       g.traffic.active=false

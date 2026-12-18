@@ -1,5 +1,6 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
+import {validDNA} from '../src/dna-format.mjs'
 import {validSeat} from '../src/shared-state.js'
 import {partition} from './population-grid.mjs'
 import {SIZE,dist2,tile} from '../src/geo.js'
@@ -171,7 +172,7 @@ export class WorldEngine{
       const start=await this.terrain.ask('start',{point:saved?.p})
       const {mode,nonce}=this.settings
       const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,testKit:true})
-      g.dna=profile.dna
+      if(validDNA(profile.dna))g.dna=profile.dna
       // Resolve all async terrain work before binding the new player. A
       // cancelled load must never mutate live world references.
       const tiles=[]

@@ -98,7 +98,7 @@ function samples(){
     const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,
       role:c.role,epoch:c.epoch,name:c.profile.name,outfit:c.profile.outfit}
     if(clients.size>2){
-      data.meta={...c.profile.dna&&{dna:c.profile.dna},name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
+      data.meta={...g.dna&&{dna:g.dna},name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
       data.identity=JSON.stringify(data.meta)
     }
     grid.add(g.p,data)
@@ -123,8 +123,10 @@ function display(c,grid=samples()){
   if(clients.size<=2){
     message.peer=near[0]?.v||null
     const peer=message.peer
-    if(peer&&known.get(peer.role)?.epoch!==peer.epoch){
-      const dna=clients.get(peer.role)?.profile.dna
+    // Refresh sparse identities with the other baselines. A client can
+    // discard its first frame while waiting for a streamed sector.
+    if(peer&&(data.seq%16===1||known.get(peer.role)?.epoch!==peer.epoch)){
+      const dna=clients.get(peer.role)?.g.dna
       if(dna)message.peer={...peer,dna}
     }
     known.clear()

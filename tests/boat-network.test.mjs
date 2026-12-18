@@ -4,6 +4,7 @@ import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
 import {packPeer,unpackPeer} from '../src/peer-wire.js'
 import {pose,PeerMotion} from '../src/peer-motion.js'
 import {CoopSession} from '../src/coop-session.js'
+import {generateDNA} from '../src/wardrobe/dna.js'
 import {exportRun} from '../src/saves.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -178,6 +179,58 @@ test('peer poses identify helm and passenger seats and reset interpolation acros
   motion.add({...peer(pilot,'host',4),stamp:300},400)
   assert.equal(motion.frames.length,1)
   assert.equal(motion.sample(505).helm,undefined)
+})
+
+test('crew avatars follow their seat through sparse poses, room resizing and reconnects',()=>{
+  const {room,pilot,rider}=crew(),link=connection(player(room,'guest2')),observer=link.client
+  const session=new CoopSession({})
+  const codes=[generateDNA(19),generateDNA(31)]
+  const local=generateDNA(11)
+  session.profile={dna:local}
+  session.prepare(observer)
+  assert.equal(observer.dna,local)
+  session.profile={}
+  session.prepare(observer)
+  assert.equal(observer.dna,local)
+  session.game=observer
+  const latest=role=>session.remotes.get(role)?.frames.at(-1)?.data
+  session.peers({peer:{...peer(pilot,'host',1),dna:codes[0]}},100)
+  assert.equal(latest('host').dna,codes[0])
+  board(pilot);board(rider);room.sync();link.receive()
+  session.peers({peer:peer(pilot,'host',2)},200)
+  assert.equal(latest('host').dna,codes[0])
+  assert.equal(latest('host').helmSeat,0)
+  const actors=[[pilot,'host'],[rider,'guest']],cache=[{},{}]
+  function rows(tick){
+    return actors.map(([g,role],i)=>clone(packPeer({...peer(g,role,tick),dna:codes[i]},cache[i],false)))
+  }
+  session.peers({peers:rows(3),tick:3,data:{time:.3}},300)
+  const sparse=rows(4)
+  assert.ok(!JSON.stringify(sparse).includes(codes[1]))
+  session.peers({peers:sparse,tick:4,data:{time:.4}},400)
+  for(const [index,[,role]] of actors.entries()){
+    const sample=latest(role)
+    assert.equal(sample.dna,codes[index])
+    assert.equal(sample.helmSeat,index)
+    assert.equal(sample.helm,id)
+  }
+  assert.equal(unpackPeer(sparse[1],5,500,latest('host')),null)
+  assert.equal(unpackPeer(sparse[1],5,500,{...latest('guest'),epoch:2}),null)
+  const malformed=packPeer({...peer(rider,'guest',5),dna:'truncated'},cache[1],true)
+  assert.equal(unpackPeer(malformed,5,500,latest('guest')),null)
+  session.peers({peer:peer(rider,'guest',5)},500)
+  assert.equal(latest('guest').dna,codes[1])
+  key(rider,'KeyE');room.sync();link.receive()
+  session.peers({peer:peer(rider,'guest',6)},600)
+  assert.equal(latest('guest').dna,codes[1])
+  assert.equal(latest('guest').helm,undefined)
+  session.peers({peer:{...peer(rider,'guest',7),epoch:5}},700)
+  assert.equal(latest('guest').dna,undefined)
+  for(const dna of ['short',null,[],codes[1]+'!']){
+    session.peers({peer:{...peer(rider,'guest',8),epoch:6,dna}},800)
+    assert.equal(latest('guest'),undefined)
+  }
+  assert.equal(observer.dna,local)
 })
 
 test('the passenger camera, peers and bystander walls share the checked hull playhead',()=>{

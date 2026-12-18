@@ -1,4 +1,5 @@
 import {boatTypes} from './boats/catalogue.js'
+import {validDNA} from './dna-format.mjs'
 
 const seatCount=Math.max(...boatTypes.map(type=>type.seats))
 
@@ -30,8 +31,11 @@ export function packPeer(v,previous,full){
 export function unpackPeer(row,seq,stamp,last){
   const [role,epoch,x,z,y,yaw,speed,vx,vz,camYaw,pitch,flags,immersion,vertical,kit,
     car,passenger,stagger,fist,evade,reach,events,meta,action]=row
+  // A movement-only row can borrow a profile only from this seat on
+  // this connection. A fresh baseline without a code restores the base rig.
+  if(!meta&&(!last||last.role!==role||last.epoch!==epoch))return null
+  if(meta?.dna!==undefined&&!validDNA(meta.dna))return null
   const profile=meta||last
-  if(!profile)return null
   if(action&&(Object.hasOwn(action,'helm')||Object.hasOwn(action,'helmSeat'))&&
     (!Object.hasOwn(action,'helm')||!Object.hasOwn(action,'helmSeat')||Object.keys(action).length!==2))return null
   const data={role,epoch,seq,stamp,p:[x,z],y,yaw,speed,velocity:[vx,vz],camYaw,pitch,

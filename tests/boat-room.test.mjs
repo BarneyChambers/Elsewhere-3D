@@ -9,6 +9,7 @@ import {openWorldStore} from '../tools/world-store.mjs'
 import {restoreState} from '../src/shared-state.js'
 import {applyFrame} from '../src/server-frame.js'
 import {choiceIntent} from '../src/interaction-choice.js'
+import {generateDNA} from '../src/wardrobe/dna.js'
 import {dist} from '../src/geo.js'
 import {crew,id,player,settings} from './crew-fixture.mjs'
 import {aimAt} from './fixture.mjs'
@@ -26,7 +27,11 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
     })
     const fixture=crew(),{personal,shared}=fixture.room.checkpointGroup()
     const world='boat-fixture',slots=new Map(),gates=[]
-    const profile=role=>({name:role,outfit:personal[role].outfit})
+    // The host has an older lobby profile and a generated saved survivor.
+    // The guest has a newer profile and a checkpoint from before the editor.
+    const codes={host:generateDNA(720),guest:generateDNA(721)}
+    personal.host.dna=codes.host
+    const profile=role=>({name:role,outfit:personal[role].outfit,...role==='guest'&&{dna:codes.guest}})
     assert.ok(store.create(world,settings,profile('host')))
     for(const role of ['host','guest']){
       store.load(world,role,profile(role))
@@ -48,6 +53,13 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
           assert.ok(applyFrame(socket.g,m.data,socket.rx))
           socket.frames++
           socket.peer=m.peer
+          if(m.peer){
+            const role=m.peer.role
+            if(m.peer.dna!==undefined){
+              assert.equal(m.peer.dna,codes[role])
+              socket.identities=(socket.identities||0)+1
+            }else socket.sparse=true
+          }
         }else if(m.type==='saved')socket.saved=m.seq
         else if(m.type==='saveError'||m.type==='error')throw Error(m.type)
       }catch(e){error=e}
@@ -95,8 +107,15 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
     await until(()=>dist(berth,pilot.g.p)>34,()=>drive(pilot,{w:true}))
     assert.ok(pilot.g.helm.v>3)
     assert.ok(dist(pilot.g.p,rider.g.p)<2.5)
+    for(const socket of gates){
+      assert.ok(socket.identities>=2,'a missed avatar baseline recovers during the crossing')
+      assert.ok(socket.sparse,'movement does not repeat the character code every frame')
+    }
     await save(rider)
     const moving=store.load(world,'guest',profile('guest'))
+    assert.equal(moving.personal.dna,codes.guest)
+    assert.equal(store.load(world,'host',profile('host')).personal.dna,codes.host)
+    for(const code of Object.values(codes))assert.ok(!JSON.stringify(moving.shared).includes(code))
     assert.equal(moving.shared.boats.length,1)
     assert.equal(moving.shared.boats[0].v,0)
     assert.ok(dist(berth,moving.shared.boats[0].p)>30)
@@ -120,6 +139,7 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
     assert.ok(reopened.revision>moving.revision)
     assert.equal(reopened.shared.boats.length,1)
     assert.equal(restored.helm,null)
+    assert.equal(restored.dna,codes.guest)
     assert.ok(restored.boats.get(id).lights)
     assert.ok(restored.swimming&&!restored.space.solid(restored.p,restored.y))
     assert.ok(dist(restored.p,restored.boats.get(id).p)<3)
