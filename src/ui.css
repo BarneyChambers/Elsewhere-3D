@@ -29,7 +29,7 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 .dataGuide{margin-bottom:18px;line-height:1.5}
 .dataGuide summary{cursor:pointer;color:var(--warm)}
 .dataGuide p{margin-top:10px}
-#viewLink,#reportBody{display:block;box-sizing:border-box;width:100%;height:11em;resize:vertical;color:var(--paper);background:#0004;font:14px/1.45 monospace;border:1px solid #ffffff40;border-radius:7px;padding:12px}
+#viewLink,#reportBody,#sceneBody{display:block;box-sizing:border-box;width:100%;height:11em;resize:vertical;color:var(--paper);background:#0004;font:14px/1.45 monospace;border:1px solid #ffffff40;border-radius:7px;padding:12px}
 
 #hud{pointer-events:none;text-shadow:0 1px 5px #000a}
 #home{background:#121819;isolation:isolate;overflow:hidden}
@@ -162,6 +162,11 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #where3d small{display:block;letter-spacing:.04em;color:#b5bbb4}
 #aimcenter{position:absolute;left:50%;top:calc(50% + 32px);transform:translate(-50%,-50%);pointer-events:none;border-radius:100%;color:#dc582f;filter:drop-shadow(0 1px 2px #fff)}
 #fieldmap{width:100%;height:min(49vh,580px);background:#202c29;cursor:crosshair;touch-action:none}
+#routestatus{max-width:100%;overflow-wrap:anywhere}
+#routestatus .journey{max-width:44rem;letter-spacing:normal;text-transform:none;line-height:1.5}
+#routestatus .journey ol{padding-left:22px;max-height:26vh;overflow-y:auto}
+#routestatus .journey li{padding:4px 8px}
+#routestatus .journey small{color:var(--dim);letter-spacing:.03em;text-transform:none}
 #messages{position:absolute;z-index:9;right:3.1%;top:19%;pointer-events:none;text-align:right;display:grid;gap:6px;max-width:min(380px,67vw);font-size:18px}
 #hud:not([hidden]):has(#telemetry:not(:empty)) ~ #messages{top:max(22%,calc(4vh + 144px))}
 #messages span{padding:7px 13px 8px;background:linear-gradient(90deg,#131c19ad,#111817de);border-right:2px solid var(--warm);justify-self:end}

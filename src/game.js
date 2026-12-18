@@ -5,10 +5,11 @@ import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
 import {gameFormat} from './saves.js'
+import {boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,cancelLift} from './cycles/mount.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
-import {bikePrompt,dismount,integrateCycles,luggageName} from './cycles/access.js'
+import {bicycleParking,bikePrompt,dismount,integrateCycles,luggageName} from './cycles/access.js'
 import {isLooseRoad,roadWidth} from './road-profile.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {issued} from './wardrobe/ratings.js'
@@ -372,6 +373,10 @@ export class Game extends Survival{
     if(this.metroClears.length)state.metroClears=this.metroClears.slice()
     if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    // A legacy route is a single walk or drive. Keep the destination but
+    // never restore a platform approach as directions for the whole trip.
+    const trip=currentJourney(this)
+    if(trip&&trip.cursor<trip.legs.length-1)delete state.route
     if(this.rules)state.rules={...this.rules}
     if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
     state.loaded={...this.loaded}
@@ -451,7 +456,7 @@ export class Game extends Survival{
     }
     this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     noteTapes(this)
-    this.marker=this.route=null;this.ready=false
+    this.marker=this.route=this.routePlan=null;this.ready=false
     const previous=this.space
     this.space=new Space(this.clock,previous.panelPhase);this.space.open=previous.open
     if(shared){
@@ -839,14 +844,16 @@ export class Game extends Survival{
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
-      const spot=recoveryExit??(bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
+      const stand=bike.pedal&&!recoveryExit&&bicycleParking(this,v)
+      const spot=recoveryExit??(bike?dismount(this,v,false,stand):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
       if(!spot){this.message((bike?'No room to dismount':'No room beside the car')+' · Try Stuck? in Pause',4);return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
       this.board=recoveryExit?null:bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
       if(bike){
         this.sprint=false
-        if(!kickstand)letGo(this,v,this.board?this.board.duration*.91:0)
+        if(stand)walkFromStand(this,stand)
+        else if(!kickstand)letGo(this,v,this.board?this.board.duration*.91:0)
         if(v.fall)this.releasedBike={id:v.id,origin:spot.slice(),time:this.time,yaw:this.camYaw}
       }
     }else{
@@ -1110,6 +1117,7 @@ export class Game extends Survival{
     if(this.serverReplica){
       if(this.attack>0)this.horde.impact()
       if(this.board)tickBoard(this,input,dt)
+      this.updateGuidance()
       return
     }
     if(this.partner&&!this.pilot?.crew)updatePartner(this,dt)
@@ -1130,23 +1138,41 @@ export class Game extends Survival{
         triggerSnare(this,s)
       }
     }
-    if(this.route?.length>=2&&this.marker){
-      const changed=this.navigator?.path!==this.route
-      if(changed)this.navigator=new Navigation(this.route)
-      if(changed||this.tick%9===0){
-        this.directions=this.navigator.guide(this.p,this.driving)
-        if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
-          this.directions.next=this.room.door;this.directions.arrow='↥'
-          this.directions.text='Exit · '+readableDistance(dist(this.p,this.room.door))
-        }
-      }
-    }else this.navigator=this.directions=null
-    if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
+    this.updateGuidance()
     if(this.health<=0)this.die()
     else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start
       this.sound('radio');this.onSave();this.onPanel('victory')
     }else if(this.time>this.saveClock+17){this.saveClock=this.time;this.onSave()}
+  }
+  updateGuidance(){
+    // Dedicated clients keep their own itinerary. Wait for the server
+    // to finish the dismount and confirm the bike was parked here.
+    if(this.serverReplica&&this.route){
+      const plan=currentJourney(this)
+      if(plan?.legs[plan.cursor].role==='park'){
+        if(this.driving)plan.bike=this.driving
+        else if(!this.board&&!this.passenger&&plan.bike){
+          const v=this.vehicles[plan.bike]
+          if(v?.parked&&dist2(this.p,v.p)<3**2)walkFromStand(this,bicycleParking(this,v))
+        }
+      }
+    }
+    if(this.route?.length>=2&&this.marker){
+      const changed=this.navigator?.path!==this.route
+      if(changed)this.navigator=new Navigation(this.route)
+      if(changed||this.tick%9===0){
+        this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving))
+        if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
+          this.directions.next=this.room.door;this.directions.arrow='↥'
+          this.directions.text='Exit · '+readableDistance(dist(this.p,this.room.door))
+        }
+      }
+    }else{
+      this.navigator=null
+      this.directions=boardingGuide(this,null)
+    }
+    if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
   }
   renderObjects(){
     const out=[]

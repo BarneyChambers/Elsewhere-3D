@@ -1,4 +1,4 @@
-import {add,normal,dist2,hash,roll,facing} from '../geo.js'
+import {add,normal,dist2,dot,hash,roll,facing} from '../geo.js'
 import {coachPlan} from '../coach/plan.js'
 import {inGarage} from '../garage-space.js'
 import {fuelPercent} from '../petrol.js'
@@ -33,13 +33,27 @@ export function integrateCycles(g,d){
   }
 }
 
+// A stand supports a bicycle on this apron, regardless of whether a
+// route was planned. An overpass or a vanished stand cannot take it.
+export function bicycleParking(g,v){
+  if(!isPedal(v))return
+  let nearest=2.1**2,stand
+  g.space.each(v.p,4.4,s=>{
+    if(!s.stand||Math.abs(s.y-v.y)>.68)return
+    const d=dist2(v.p,s.stand.p)
+    if(d<=nearest){nearest=d;stand=s.stand}
+  })
+  return stand
+}
+
 // Try both sides, then the ends. Never let a wall turn getting off a
 // bicycle into a shortcut into a locked building or onto another floor.
-export function dismount(g,v,passenger=false){
+export function dismount(g,v,passenger=false,stand){
   const a=g.space,p=coachPlan(v),side=normal(v.u),room=a.room(v.p,v.y)
   const garage=inGarage(room,v.p)?room:null
   const sites=passenger?[[p.seatX,p.w+.57],[p.F+.62,p.sideZ],[p.R-.62,p.sideZ]]:
     [[p.seatX,-p.left-.57],[p.seatX,p.w+.57],[p.R-.62,0],[p.F+.62,0]]
+  if(!passenger&&stand&&dot(side,stand.out)>0)sites.unshift(sites.splice(1,1)[0])
   for(const [x,z] of sites){
     const target=add(add(v.p,v.u,x),side,z)
     const spot=a.safeSpot(target,.37,true,1.2,garage,v.y)

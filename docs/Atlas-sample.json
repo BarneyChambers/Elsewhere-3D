@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "d2683a30b5746b9851b599d6c12966eff036257e",
-  "generator": "ed3c02df1dbc60c1f97835d9c67726d89bfc81354e95efbafea60da83cdfad7a",
+  "source": "a6dc83a0525ca6f9e8eeeeda5be915ef239bc706",
+  "generator": "cb499670afee00eaebd051a0f3c6fbc052dbbeca4f205dbe38f15e06f961664f",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -10,7 +10,7 @@
     "area": 0.18
   },
   "coverage": {
-    "physical": 138,
+    "physical": 140,
     "visual": 223,
     "inspection": 137,
     "unsupported": 1
@@ -19,9 +19,11 @@
   "delta": {
     "keys": {
       "added": [
+        "bicycle_parking",
         "boarding:point",
         "braided",
         "building:split_level",
+        "capacity",
         "cargo",
         "colour",
         "container:count",
@@ -64,6 +66,7 @@
     "values": {
       "added": [
         "aeroway=jet_bridge",
+        "amenity=bicycle_parking",
         "amenity=customs",
         "amenity=university",
         "barrier=entrance",
@@ -120,13 +123,14 @@
       "admin_level": 13,
       "aerodrome:type": 8,
       "aeroway": 8,
-      "amenity": 176,
+      "amenity": 177,
       "area": 1,
       "area:highway": 8,
       "artwork_type": 4,
       "backrest": 108,
       "barrier": 85,
-      "bicycle": 75,
+      "bicycle": 142,
+      "bicycle_parking": 129,
       "boarding:point": 2,
       "boundary": 13,
       "braided": 1,
@@ -136,12 +140,13 @@
       "building:material": 177,
       "building:split_level": 2,
       "bus": 134,
+      "capacity": 129,
       "capital": 19,
       "cargo": 2,
       "castle_type": 3,
       "colour": 47,
       "container:count": 1,
-      "covered": 3,
+      "covered": 131,
       "crane:mobile": 1,
       "crane:type": 1,
       "crossing": 122,
@@ -162,7 +167,7 @@
       "exit_to": 3,
       "ferry": 55,
       "flood_prone": 1,
-      "foot": 147,
+      "foot": 163,
       "footway": 133,
       "from": 9,
       "garden:style": 13,
@@ -264,14 +269,14 @@
       "waterway": 78,
       "wetland": 20,
       "wheelchair": 78,
-      "width": 168
+      "width": 183
     },
     "values": {
       "access=agricultural": 23,
       "access=customers": 164,
       "access=permissive": 57,
       "access=private": 179,
-      "access=yes": 18,
+      "access=yes": 140,
       "aeroway=aerodrome": 8,
       "aeroway=apron": 5,
       "aeroway=gate": 2,
@@ -284,6 +289,7 @@
       "amenity=bank": 128,
       "amenity=bar": 134,
       "amenity=bench": 108,
+      "amenity=bicycle_parking": 129,
       "amenity=cafe": 131,
       "amenity=customs": 2,
       "amenity=dentist": 104,
@@ -307,7 +313,7 @@
       "barrier=hedge": 24,
       "barrier=kerb": 60,
       "barrier=retaining_wall": 1,
-      "bicycle=designated": 72,
+      "bicycle=designated": 139,
       "bicycle=no": 1,
       "bicycle=yes": 56,
       "boundary=administrative": 13,
@@ -345,10 +351,10 @@
       "foot=designated": 72,
       "foot=no": 6,
       "foot=private": 2,
-      "foot=yes": 139,
+      "foot=yes": 155,
       "highway=bus_stop": 134,
       "highway=crossing": 122,
-      "highway=cycleway": 107,
+      "highway=cycleway": 145,
       "highway=elevator": 1,
       "highway=footway": 180,
       "highway=living_street": 139,
@@ -506,11 +512,11 @@
       {
         "name": "city",
         "counts": {
-          "point": 187,
-          "line": 198,
+          "point": 188,
+          "line": 200,
           "area": 183,
           "holes": 6,
-          "lines": 192
+          "lines": 194
         },
         "heightError": 0,
         "refits": [
@@ -531,20 +537,20 @@
             0.423
           ]
         ],
-        "digest": "8bbadb4b4b81ffdbc99e6f43ec8a853d494d295ac6cc98eeca9f12486353d3b3"
+        "digest": "4afbf5ffe4a3aa4cc95bf2378a8f7ee9d0ddbb9afd8b7fb346e9fd0fe828738c"
       },
       {
         "name": "suburb",
         "counts": {
-          "point": 185,
-          "line": 219,
+          "point": 186,
+          "line": 221,
           "area": 207,
           "holes": 0,
-          "lines": 185
+          "lines": 187
         },
         "heightError": 0,
         "refits": [],
-        "digest": "b6862a0291b345c0bc5a21c4930983bf0335e7679bc8feeb71a5d519bcf4a13f"
+        "digest": "196399b23d7ad90a2f992342c81710693241ac741c89ee98c87d8e35498ba10c"
       },
       {
         "name": "stairs",
@@ -562,11 +568,11 @@
       {
         "name": "village",
         "counts": {
-          "point": 155,
-          "line": 91,
+          "point": 156,
+          "line": 93,
           "area": 106,
           "holes": 45,
-          "lines": 92
+          "lines": 94
         },
         "heightError": 0,
         "refits": [
@@ -651,12 +657,12 @@
             0.776
           ]
         ],
-        "digest": "5944a148882da5fc052a9ae4eda84884dccd73a552fceb531bbc509dd3469446"
+        "digest": "812176317b66faa5cc447c78beed16a3dbc9db22c6ef612bda33e7880aa171a5"
       },
       {
         "name": "coast",
         "counts": {
-          "point": 31,
+          "point": 32,
           "line": 59,
           "area": 53,
           "holes": 21,
@@ -664,7 +670,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "19d492893240c8f447529cf66b867b9e78e8438a3785df001f7ba994767c6644"
+        "digest": "79192fb767276d2a9c02610f991a7051a7931cc9747417b290a6952ccace7f8c"
       },
       {
         "name": "port",
@@ -677,7 +683,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "1b1837d96e52f2a1d0718b4b119a3fb983891aa287d5f98b6173f5017d7f8c31"
+        "digest": "2149715a38ce5ba8d63bb6c07dee986c24cffd16523ff3ac8171fb8333b336b3"
       },
       {
         "name": "snow",
@@ -696,14 +702,14 @@
         "name": "ferry",
         "counts": {
           "point": 125,
-          "line": 143,
+          "line": 145,
           "area": 135,
           "holes": 25,
-          "lines": 142
+          "lines": 144
         },
         "heightError": 0,
         "refits": [],
-        "digest": "17498cea46e4fb15aa4511ffe5c8f3fa1048b801d625b6885f19803949d75e2c"
+        "digest": "1fd44ae5b56c350b46befc74c7195867ba36fce3bb636e277ab830868f007aac"
       },
       {
         "name": "metro",
@@ -729,7 +735,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "3ff786a4877d465c6fe29db8ec887482fdab9e5e93ba089d99df3edbc3a97202"
+        "digest": "2b70e7ad3f3984961a9cc7b0016f53289cc47e33f20e7f79771d936e0ca1bf3a"
       },
       {
         "name": "ocean",
@@ -781,7 +787,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "106646be747f13727b7bad18df33b9b9189b815c13a4459b2357ecc49a93eeff"
+        "digest": "254f2bf91bf0b43906f8bdcfb9f9d5c483d2d67f9239d99dcaf549974b3b7e8c"
       },
       {
         "name": "sunset",
@@ -831,7 +837,7 @@
             1.114
           ]
         ],
-        "digest": "0bdf646effcac90b132ba801b37abb7c1b85702e0417bbd1d76c66ac9a8ae914"
+        "digest": "598a4b67294b27132eb64cd6579ffd233e6a7a91cca9e749ecadbf7592e6baa7"
       },
       {
         "name": "far-city",
@@ -844,7 +850,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "a0cf32c55240f8546c5a42ca3a6bba1f1bf92c5ac185d8fa8cca6876ba1e096f"
+        "digest": "c1ccfa26a88dbe57aca3efc5d4e9f1b5d8d7f334527a8bfa3a0f1f14fa8dab8e"
       },
       {
         "name": "forest",
@@ -941,14 +947,14 @@
         "name": "quad",
         "counts": {
           "point": 148,
-          "line": 195,
+          "line": 197,
           "area": 130,
           "holes": 6,
-          "lines": 163
+          "lines": 165
         },
         "heightError": 0,
         "refits": [],
-        "digest": "f32e34395db8ed1a2dc0f7a452531a82e228d5acd49cb97740aee8ea3ed6a01d"
+        "digest": "83e2e31fbd50d575e94c7e9e882311d17ba192109bce4b9c915ac4078b990790"
       },
       {
         "name": "skybridge",
@@ -1057,11 +1063,11 @@
       {
         "name": "arcades",
         "counts": {
-          "point": 166,
-          "line": 212,
+          "point": 168,
+          "line": 214,
           "area": 170,
           "holes": 3,
-          "lines": 181
+          "lines": 183
         },
         "heightError": 0,
         "refits": [
@@ -1078,7 +1084,7 @@
             0.332
           ]
         ],
-        "digest": "028cec115c973403cab0fd64bd4370766297041815fa380755d2f9f189d5fb80"
+        "digest": "f1c6dfca7b5b61e75c904e0ef616bea5ad75a04ab0d95df436c1aa627c01553d"
       },
       {
         "name": "viaduct",
@@ -1182,7 +1188,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "39d2c73d5eb34e009150fe858381f95c0f3acb99c7776613ead4afe1f2379257"
+        "digest": "9391e3427481d9887cb60498ea1c0ec49e872419671ac4467f39c3b3af093577"
       },
       {
         "name": "rotating-2",
@@ -1212,7 +1218,7 @@
             0.405
           ]
         ],
-        "digest": "c97531e9282d01deae89543fb95cf935c71bd36a91798edad0c8915a2583041a"
+        "digest": "7e8bf898598310bbc0c828fd658635e9b1da7eaa4f339ff97e3ffca3bdb160f9"
       },
       {
         "name": "rotating-3",
@@ -1245,7 +1251,8 @@
         "backrest": 8,
         "barrier": 13,
         "basin": 1,
-        "bicycle": 12,
+        "bicycle": 17,
+        "bicycle_parking": 6,
         "boarding:point": 1,
         "boat": 3,
         "bridge": 46,
@@ -1254,14 +1261,14 @@
         "building:material": 91,
         "bus": 7,
         "cables": 7,
-        "capacity": 5,
+        "capacity": 11,
         "capital": 6,
         "castle_type": 4,
         "circuits": 7,
         "colour": 45,
         "communication:radio": 1,
         "content": 2,
-        "covered": 5,
+        "covered": 11,
         "craft": 2,
         "crop": 1,
         "crossing": 13,
@@ -1279,7 +1286,7 @@
         "entrance": 114,
         "ferry": 6,
         "floating": 1,
-        "foot": 31,
+        "foot": 36,
         "footway": 88,
         "from": 12,
         "garden:style": 13,
@@ -1392,13 +1399,13 @@
         "waterway": 65,
         "wetland": 10,
         "wheelchair": 5,
-        "width": 136
+        "width": 138
       },
       "values": {
         "access=customers": 72,
         "access=permissive": 11,
         "access=private": 89,
-        "access=yes": 30,
+        "access=yes": 35,
         "aeroway=aerodrome": 15,
         "aeroway=apron": 9,
         "aeroway=gate": 2,
@@ -1411,6 +1418,7 @@
         "amenity=bank": 15,
         "amenity=bar": 21,
         "amenity=bench": 8,
+        "amenity=bicycle_parking": 6,
         "amenity=cafe": 18,
         "amenity=community_centre": 1,
         "amenity=dentist": 5,
@@ -1435,7 +1443,7 @@
         "barrier=hedge": 2,
         "barrier=kerb": 2,
         "barrier=retaining_wall": 4,
-        "bicycle=designated": 10,
+        "bicycle=designated": 15,
         "bicycle=yes": 3,
         "bridge=yes": 46,
         "building=apartments": 36,
@@ -1463,11 +1471,11 @@
         "foot=designated": 10,
         "foot=no": 2,
         "foot=private": 2,
-        "foot=yes": 19,
+        "foot=yes": 25,
         "geological=granite": 5,
         "highway=bus_stop": 7,
         "highway=crossing": 13,
-        "highway=cycleway": 43,
+        "highway=cycleway": 47,
         "highway=elevator": 2,
         "highway=footway": 130,
         "highway=living_street": 54,

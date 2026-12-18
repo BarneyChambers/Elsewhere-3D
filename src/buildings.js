@@ -139,7 +139,8 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional)
 }
 export function entry(tile,f){
   const ps=f.p
-  const door=tile.ids.get(f.id+'/door')||tile.entrances.find(g=>g.id.startsWith(f.id+'/'))
+  const owner=f.id.endsWith('/court/wing')?f.id.slice(0,-5):f.id
+  const door=tile.ids.get(owner+'/door')||tile.entrances.find(g=>g.id.startsWith(f.id+'/'))
   let wall=0,d=Infinity
   if(door)for(let k=0;k<ps.length;k++){
     const a=ps[k],b=ps[(k+1)%ps.length],dd=segDist2(door.p[0],a,b)
@@ -279,7 +280,9 @@ export function serviceLocations(fs,seed){
 }
 export function building(tile,f){
   const t=f.tags,church=religious(t)
-  if(church||civic(t))f={...f,p:straightWalls(f.p)}
+  // A shared court's walk joins the middle of the wing's front wall.
+  // Its entrance vertex is for routing. Keep one wall for the physical opening.
+  if(church||civic(t)||f.id.endsWith('/court/wing'))f={...f,p:straightWalls(f.p)}
   const ps=f.p
   if(ps.length<3)return
   const center=centroid(ps)

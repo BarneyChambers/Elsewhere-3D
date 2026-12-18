@@ -35,3 +35,34 @@ export function cyclePost(tile,f){
   tile.solid(p,p,y,2.81,null,.057)
   tile.solids.at(-1).sign=f.id
 }
+
+// Keep the aisle and both connecting paths open. The two loops are fixed
+// street furniture. The rider keeps the bicycle they brought to the park.
+export function bicycleStand(tile,f){
+  const {centre,u,side}=f.bikeStand,v=normal(u)
+  const stand={id:f.id,p:f.p[0],out:v.map(x=>-side*x)}
+  tile.base.drape(tile,centre,u,.022,4.26,3.55,0x99948b,T.slab)
+  for(const d of [-.72,.72]){
+    const p=add(centre,v,d),a=add(p,u,-.42),b=add(p,u,.42)
+    const floor=Math.min(tile.h(a),tile.h(b)),height=Math.max(tile.h(a),tile.h(b))+.79
+    for(const foot of [a,b]){
+      tile.near.pole(foot,floor,height-floor,.038,0x738188,T.metal)
+      tile.near.pole(foot,floor,.13,.058,0x4d5d63,T.metal)
+    }
+    tile.near.box(p,height-.037,.91,.074,.073,0x9aa6a9,T.metal,u,true)
+    tile.near.box(p,height-.52,.83,.046,.045,0x66787e,T.metal,u,true)
+    tile.solid(a,b,floor,height-floor,null,.05)
+    tile.solids.at(-1).stand=stand
+  }
+  const p=add(add(centre,v,side*1.39),u,1.5),y=tile.h(p)
+  const m=tile.base
+  m.pole(p,y,2.46,.047,0x68747b,T.metal)
+  m.box(p,y+2.02,.65,.85,.076,0x1e5997,T.metal,v,true)
+  for(const sign of [-1,1]){
+    const q=add(p,u,-sign*.05)
+    tile.label(q,v,y+2.2,.48,.39,'P',0x1e5997,sign)
+    tile.label(q,v,y+1.83,.56,.16,'BIKES',0x1e5997,sign)
+  }
+  tile.solid(p,p,y,2.46,null,.052)
+  tile.solids.at(-1).stand=stand
+}

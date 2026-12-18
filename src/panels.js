@@ -8,6 +8,7 @@ import {cap,keyName,keyText} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
+import {sceneTools,bindSceneTools} from './scene-tools.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
@@ -50,6 +51,7 @@ import {items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
+import {plannedTicket} from './itinerary.js'
 import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
@@ -444,7 +446,7 @@ export function panel(app){
         (g?'<label class="testKit"><input id="reportSeed" type="checkbox"> Include this world seed</label>'+
           '<label class="testKit"><input id="reportMetrics" type="checkbox"> Include frame rate and load times</label>':'')+
         '<textarea id="reportBody" aria-label="Diagnostic file preview" readonly></textarea><p class="note" role="status" id="reportStatus"></p>'+
-        actions(close,!g?button('saves','Saved games','save'):'',button('reportFile','Save report','load','primary'))
+        actions(close,!g?button('saves','Saved games','save'):'',button('reportFile','Save report','load','primary'))+sceneTools(app)
       break
     }
     case 'settings':
@@ -591,11 +593,14 @@ export function panel(app){
       }else{
         const approach=app.data.approach==='yes'?'Street approach · gradients up to 5%':
           app.data.approach==='limited'?'Street approach · gradients over 5%':''
-        const list=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+esc(t.name)+'</strong>'+
-          '<small>'+esc(t.direction&&t.direction!==t.name?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>').join('')
+        const planned=trips.findIndex(t=>plannedTicket(g,fixture,t))
+        const rows=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+
+          (i===planned?'Planned route · ':'')+esc(t.name)+'</strong>'+
+          '<small>'+esc(t.direction&&t.direction!==t.name?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>')
+        if(planned>0)rows.unshift(...rows.splice(planned,1))
         body=liftPanel+(approach?'<p class="note">'+approach+'</p>':'')+
           '<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
-          '<div class="list">'+list+'</div>'+actions(close,button('atlas','World atlas','globe'))
+          '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','globe'))
       }
       break
     }
@@ -649,7 +654,7 @@ export function panel(app){
     ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
-  if(id==='runtime')app.previewReport()
+  if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)

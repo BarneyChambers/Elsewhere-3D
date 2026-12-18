@@ -1,5 +1,5 @@
 import {observationTower,towerPlinth} from './observation-deck.js'
-import {cyclePost,droppedKerb} from './active-street.js'
+import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
@@ -109,6 +109,7 @@ export function pointFeature(tile,f) {
   if(!tile.owns(p))return
   if(f.ramp)return droppedKerb(tile,f)
   if(f.cycleSign)return cyclePost(tile,f)
+  if(f.bikeStand)return bicycleStand(tile,f)
   const m=tile.base,y=tile.h(p),r=random(hash(id,tile.seed))
   if(t.railway==='switch'&&f.approach){
     // These blades converge along the surveyed lead. The actuating rod

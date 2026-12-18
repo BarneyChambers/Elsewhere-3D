@@ -5,6 +5,8 @@
 // --together delays activation until the whole group has loaded its terrain.
 // --restore copies an online backup into a clean gateway process and checks all saved seats.
 // --defend alternates short steps on the same street instead of spiralling away from the group.
+// --replicas replays pending inputs and passenger motion on independent client maps during a drive.
+// --drive 4000 follows a generated road with a passenger and optional roadside observers.
 // --mixed rotates a sidearm, SMG and rifle through the active seats.
 // --conserve slows fire after 20 seconds to stretch the starting ammunition over a longer soak.
 import assert from 'node:assert/strict'
@@ -21,11 +23,12 @@ import {parseArgs} from 'node:util'
 import {WebSocket} from 'ws'
 import {stressHorde} from './net-horde.mjs'
 
-const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0}
+const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0,drive:0}
 const options=Object.fromEntries(Object.keys(defaults).map(k=>[k,{type:'string'}]))
-for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed','conserve'])
+for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed','conserve','trailer','replicas'])
   options[key]={type:'boolean'}
 const {values}=parseArgs({options})
+if(values.drive&&values.seconds===undefined)values.seconds=Math.ceil(60+Number(values.drive)/8)
 for(const [k,v] of Object.entries(defaults)){
   values[k]=Number(values[k]??v)
   assert(Number.isSafeInteger(values[k])&&values[k]>=0,'Invalid '+k)
@@ -38,6 +41,12 @@ assert(loss<=100&&duplicate<=100&&jitter<=2000&&rtt<=5000)
 assert(!values.survival||!values.travel,'Travel requires Exploration')
 assert(!values.restore||!legacy,'Recovery exercise requires the dedicated gateway')
 assert(!values.mixed||!legacy,'Mixed weapons require individual shot acknowledgements')
+assert(!values.replicas||values.drive,'Client vehicle replay requires --drive')
+assert(!values.trailer||values.drive,'The caravan requires --drive')
+assert(!values.drive||!legacy&&!values.survival&&!values.travel&&!values.defend&&!values.mixed&&!values.conserve,
+  'The drive uses a dedicated Exploration room with vehicle controls')
+assert(!values.drive||values.drive>=(players>2?600:300)&&values.drive<=4800,
+  'Choose a drive of 300–4800 m, at least 600 m with roadside observers')
 assert(!values.horde||(horde&&[250,500,1000].includes(values.horde)),'--horde requires Survival and 250, 500 or 1000 infected')
 // Replace only the worker constructor imported by this loopback room.
 // No test command, setting or bootstrap is exposed by the shipped gateway.
@@ -220,6 +229,7 @@ async function connect(i,hello){
         report.reasons[shot.reason]=(report.reasons[shot.reason]||0)+1
       }
       if(measuring&&c.spawn)c.moved=Math.max(c.moved,Math.hypot(c.spawn[0]-c.state.p[0],c.spawn[1]-c.state.p[1]))
+      c.onFrame?.(m,peers)
     }else if(m.type==='pong')sample('ping',now()-m.t)
     else c[m.type]=m
   },seed+1)
@@ -272,13 +282,35 @@ function aimAtNearest(state,yaw){
   return {camYaw:yaw,pitch,ray:[0,1.37,0,Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)]}
 }
 async function exercise(){
+  const route=values.drive?await import('./net-road.mjs'):null
+  const plan=route&&await route.prepareRoad(worldDir,game,players,values.drive,values.trailer)
   await start()
-  const host=await connect(0,{type:'host',hostKey,...game,name:'Player 0',outfit:'hiker'})
+  const host=await connect(0,{type:'host',hostKey,...game,...plan&&{room:plan.room},name:'Player 0',outfit:'hiker'})
   const keys=host.welcome.invites||[host.welcome.room]
   const joinSeat=i=>({type:'join',room:keys[i-1],name:'Player '+i,outfit:'fisherman'})
   const group=[host,...await Promise.all(Array.from({length:players-1},(_,i)=>connect(i+1,joinSeat(i+1))))]
   await Promise.all(group.map(c=>c.play(values.together&&group)))
   if(!legacy)await wait(()=>group.every(c=>(c.peer||c.welcome).online===players),'presence')
+  if(route){
+    await wait(()=>group.slice(0,2).every(c=>c.maxPeers),'driver and passenger visibility')
+    const replay=values.replicas?await (await import('./net-road-replicas.mjs')).roadReplicas(group,plan,report):null
+    const began=now()
+    measuring=true
+    try{
+      await route.runRoad({plan,group,wait,report,seconds,rtt,worldDir,replay})
+    }finally{
+      measuring=false
+      const end=now()
+      replay?.close()
+      // Roadside observers deliberately leave as the car travels on.
+      const seatSeconds=group.reduce((n,c)=>n+((c.left||end)-began)/1000,0)
+      report.snapshotHz=+(report.serverFrames/seatSeconds).toFixed(2)
+      report.inBytesPerPlayerSec=Math.round(report.received/seatSeconds)
+      report.outBytesPerPlayerSec=Math.round(report.sent/seatSeconds)
+      report.moved=group.filter(c=>c.moved>.1).length
+    }
+    return verifySave(group,joinSeat,group[1])
+  }
   await wait(()=>group.every(c=>c.maxPeers>=players-1),'peer visibility')
   if(values.horde)await wait(()=>report.peakZombies>=values.horde,'requested live infected count')
   const weapons=values.mixed?['burst','falcon','fw003']:['burst']
@@ -376,10 +408,15 @@ async function exercise(){
   }
   host.send({type:'save',seq:1})
   await wait(()=>host.saved,'checkpoint')
+  return verifySave(group,joinSeat,group.at(-1))
+}
+
+async function verifySave(group,joinSeat,guest){
+  const host=group[0]
   const recovery=values.restore?await import('./net-recovery.mjs'):null
   const snapshot=recovery&&await recovery.captureRecovery(worldDir,group,kills)
-  const guest=group.at(-1),i=guest.i,ammo=guest.state.pack.bag.ammo
-  assert(ammo<360,'Guest ammo unchanged')
+  const i=guest.i,ammo=guest.state.pack.bag.ammo
+  if(!values.drive)assert(ammo<360,'Guest ammo unchanged')
   guest.close()
   const began=now()
   const again=await connect(i,{type:'resume',room:guest.welcome.room,token:guest.welcome.token})
@@ -409,7 +446,7 @@ async function exercise(){
       snapshot.verify(first)
       const owner=await connect(0,{type:'host',hostKey:fresh.hostKey,room:host.welcome.room})
       snapshot.verify(owner)
-      for(let j=1;j<i;j++)snapshot.verify(await connect(j,joinSeat(j)))
+      for(let j=1;j<group.length;j++)if(j!==i)snapshot.verify(await connect(j,joinSeat(j)))
       assert.equal(snapshot.remaining(),0)
       await first.play()
       await owner.play()

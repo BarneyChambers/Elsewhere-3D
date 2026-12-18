@@ -276,7 +276,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
   update('directions',metro?
     `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>Ⓜ</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:
-    g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
+    g.directions?`<b>${g.directions.arrow}</b> ${esc(g.directions.text)}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
   const rate=g.mode==='explore'?g.climateControl?.rate:undefined
   const speed=rate===0?'Frozen':rate>1?rate+'×':''
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null

@@ -4,6 +4,8 @@ import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
+import {applyRoute,currentJourney} from './itinerary.js'
+import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {movedPlanes} from './aircraft.js'
@@ -123,13 +125,40 @@ export class Atlas{
     this.frame=null;$('atlas').hidden=true
   }
 }
-const fieldModes={walk:'Walk',wheelchair:'Step-free',cycle:'Cycle'}
+const ridingModes={cycle:'Cycle route',park:'Park and walk',parkTransit:'Cycle then transit',
+  stepParkTransit:'Cycle then transit · step-free paths'}
+const fieldModes={walk:'Walk',wheelchair:'Step-free',...ridingModes,cycle:'Cycle',transit:'Transit',stepTransit:'Transit · step-free paths'}
+
+function transitStatus(g,plan){
+  const legs=plan.legs.slice(plan.cursor)
+  if(g.navigator?.path===g.route&&g.directions&&legs[0].metres){
+    const {remaining}=g.directions
+    legs[0]={...legs[0],metres:remaining,seconds:legs[0].seconds*remaining/legs[0].metres}
+  }
+  const changes=legs.filter(l=>l.role==='transfer').length
+  const seconds=legs.reduce((sum,l)=>sum+l.seconds,0)
+  const wait=legs.reduce((sum,l)=>sum+(l.wait||0),0)
+  const {steps,lines,wait:delay,changes:count}=journeyInstructions({legs,changes,wait},readableDistance)
+  const gap=plan.snap?.[1]>4?' · Last path ends '+readableDistance(plan.snap[1])+' from pin':''
+  const action=steps[0].title+gap
+  if(!lines)return {message:action,details:''}
+  const title=[lines,count,'~'+Math.round(seconds/60)+' min'].join(' · ')
+  const details='<details class="journey"><summary>Journey steps</summary><ol>'+
+    steps.map(s=>'<li>'+esc(s.title)+(s.detail?'<br><small>'+esc(s.detail)+'</small>':'')+'</li>').join('')+
+    '</ol>After loading, recalculate the route to this pin.</details>'
+  return {message:[action,title,delay].filter(Boolean).join(' · '),details}
+}
 export class FieldMap{
   constructor(app){
     this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
     const {driving,vehicles,routePlan,route}=this.g
-    this.mode=driving?(isPedal(vehicles?.[driving])?'cycle':'drive'):
-      route&&routePlan?.p===route&&fieldModes[routePlan.mode]?routePlan.mode:'walk'
+    const plan=currentJourney(this.g),stepFree=plan?.access==='wheelchair'
+    if(driving&&!isPedal(vehicles?.[driving]))this.mode='drive'
+    else if(plan?.legs[plan.cursor].role==='park')
+      this.mode=plan.mode==='cycle'?'park':stepFree?'stepParkTransit':'parkTransit'
+    else if(driving)this.mode='cycle'
+    else if(plan?.mode==='transit')this.mode=stepFree?'stepTransit':'transit'
+    else this.mode=route&&routePlan?.p===route&&fieldModes[routePlan.mode]?routePlan.mode:'walk'
     if(!this.source&&this.g.space?.sectors){
       // The walking-scale view can hide the opposite bank completely.
       for(const d of this.g.space.sectors.values())if(d.features?.some(f=>f.waterscape)){
@@ -146,20 +175,23 @@ export class FieldMap{
   }
   routeControl(){
     if(this.g.pilot)return button('close','Resume flight','plane','primary')
-    if(this.g.driving)return this.mode==='cycle'?button('navigate','Cycle route','bicycle','primary'):
-      button('navigate','Drive route','car','primary')
-    const choices=Object.entries(fieldModes).map(([value,name])=>
+    if(this.g.driving&&this.mode==='drive')return button('navigate','Drive route','car','primary')
+    const modes=this.g.driving?ridingModes:fieldModes
+    const choices=Object.entries(modes).map(([value,name])=>
       '<option value="'+value+'"'+(this.mode===value?' selected':'')+'>'+name+'</option>').join('')
     return '<select id="fieldmode" aria-label="Route mode">'+choices+'</select>'+button('navigate','Route','arrow','primary')
   }
   setRoute(plan){
-    this.g.directions=null
-    this.g.route=plan?.p||null
-    this.g.routePlan=plan?{...plan,mode:this.mode}:null
+    applyRoute(this.g,plan,this.mode)
   }
-  routeStatus(){
+  itinerary(){
+    const plan=currentJourney(this.g)
+    return plan?transitStatus(this.g,plan):null
+  }
+  routeStatus(journey=this.itinerary()){
     const g=this.g,plan=g.routePlan
-    if(!g.route)return g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town)
+    if(!g.route)return g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):g.street||g.town
+    if(journey)return journey.message
     if(plan?.p!==g.route)return 'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):'')
     const remaining=g.navigator?.path===g.route&&g.directions?g.directions.remaining:plan.metres
     const minutes=Math.max(1,Math.round(plan.seconds/60*remaining/(plan.metres||1)))
@@ -255,11 +287,11 @@ export class FieldMap{
     this.source=undefined
     if($('mapNote').textContent!==mapHint)update('mapNote',mapHint)
   }
-  status(){
+  status(journey=this.itinerary()){
     const g=this.g,parts=[]
     if(this.routeMessage)parts.push(this.routeMessage)
-    if(g.route?.length&&g.route===g.routePlan?.p&&Number.isFinite(g.routePlan.seconds)&&Number.isFinite(g.routePlan.metres)){
-      parts.push(this.routeStatus())
+    if(journey||g.route?.length&&g.route===g.routePlan?.p&&Number.isFinite(g.routePlan.seconds)&&Number.isFinite(g.routePlan.metres)){
+      parts.push(this.routeStatus(journey))
     }else if(g.route?.length){
       if(this.path!==g.route){
         this.path=g.route
@@ -273,13 +305,16 @@ export class FieldMap{
     if(this.fieldError)parts.push(this.fieldError)
     return parts.join(' · ')
   }
+  // Assistive announcements get the same trip summary as the visible
+  // map. Only render the disclosure in the panel, never in the live region.
+  renderStatus(){
+    const journey=this.itinerary(),status=this.status(journey)
+    update('routestatus',esc(status)+(journey?.details||''))
+    return status
+  }
   routeFeedback(message){
     this.routeMessage=message
-    const status=this.status()
-    if($('routestatus')){
-      update('routestatus',esc(status))
-      this.controls.announce(status)
-    }
+    if($('routestatus'))this.controls.announce(this.renderStatus())
   }
   async navigate(){
     const {app,g}=this,world=app.world
@@ -313,7 +348,7 @@ export class FieldMap{
       if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
       if(!site){update('mapNote',terminal?'No nearby passenger airport.': 'No flyable planes in this region. Try the world atlas.');return}
       this.clearAddress()
-      this.g.marker=site.p.slice();this.g.route=this.g.directions=null
+      this.g.marker=site.p.slice();this.setRoute(null)
       this.center=site.p.slice();this.source={airfield:site};this.draw()
       const go=this.g.mode==='explore'?button('flyFromStand','Travel to stand','plane','primary'):''
       const hub=site.terminal?'':button('findTerminal','Find airliners','plane')
@@ -330,7 +365,7 @@ export class FieldMap{
       if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
       if(!site){update('mapNote','No motor service within 2.1 km. Try the next highway stop or town.');return}
       this.clearAddress()
-      this.g.marker=site.p.slice();this.g.route=this.g.directions=null
+      this.g.marker=site.p.slice();this.setRoute(null)
       this.center=site.p.slice();this.draw()
       const fuel=this.g.garages[site.id]?.fuel??site.reserve
       update('mapNote',esc(site.name)+' · '+readableDistance(dist(site.p,this.g.p))+' · '+(fuel>=.5?tankCount(fuel)+' left':'Pump dry'))
@@ -352,7 +387,7 @@ export class FieldMap{
       this.pending=false
       if(this.app.map!==this||!$('routestatus'))return
       this.fieldError='Map details unavailable. Move or zoom to retry. '+e.message
-      update('routestatus',esc(this.status()))
+      this.renderStatus()
       this.controls.announce(this.fieldError)
     })
   }
@@ -875,8 +910,27 @@ export class FieldMap{
       label(objective.p,objective.title+(atGoal?' · '+readableDistance(dist(g.p,g.marker)):''),'#ffae72',3)
     }
     if(g.marker){
-      c.setLineDash(g.route?[]:[4,4]);c.strokeStyle='#b1e1de';c.lineWidth=2.5
-      c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
+      const plan=currentJourney(g)
+      if(plan){
+        for(const leg of plan.legs.slice(plan.cursor)){
+          const riding=leg.role==='ride',cycling=leg.role==='park'
+          c.setLineDash(riding||cycling?[]:[4,4])
+          c.strokeStyle=riding?'#f3b954':cycling?'#ff97c6':'#b1e1de';c.lineWidth=riding?3.5:2.5
+          c.stroke(shape(leg.p));c.setLineDash([])
+          if(cycling){
+            dot(leg.parking.p,'#ff97c6',5)
+            label(leg.parking.p,'Bicycle parking'+(leg.parking.name?' · '+leg.parking.name:''),'#ffbbda',3)
+          }
+          if(!riding)continue
+          for(const stop of [leg.from,leg.to]){
+            dot(stop.p,'#f3b954',5)
+            label(stop.p,[leg.ref,stop.name,stop.platform&&'Platform '+stop.platform].filter(Boolean).join(' · '),'#ffdf9c',3)
+          }
+        }
+      }else{
+        c.setLineDash(g.route?[]:[4,4]);c.strokeStyle='#b1e1de';c.lineWidth=2.5
+        c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
+      }
       dot(g.marker,'#d3fffb',6)
       const car=this.source?.ad||this.source?.motor
       if(!atGoal)label(g.marker,(this.source?.airfield?this.source.airfield.plane+' · ':test?'Start · ':car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
@@ -891,7 +945,7 @@ export class FieldMap{
     c.restore()
     this.stage=stage?stage.name+' '+stage.percent+'% · '+stage.trend:''
     this.controls.refresh(objective,labels)
-    update('routestatus',esc(this.status()))
+    this.renderStatus()
   }
 }
 

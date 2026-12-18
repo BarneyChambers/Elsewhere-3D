@@ -24,6 +24,8 @@ Run `pnpm atlas:check` to compare the local generator with the committed pin, th
 
 Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
+Run `pnpm scene --sample` for a [procedural scene inspection](Scene-inspection.md). Replay a compact capture, compare contacts and examine the original camera, source geometry, terrain, water, colliders and infected together in **dist/Scene inspector.html**.
+
 Run `pnpm content:check` for the [gameplay tables](Authoring.md). It checks recipe commands, loot, occupations, dialogue, mission dependencies and encounter rules before each build. `pnpm content` writes the assembled tables to `dist/Content catalogue.json`.
 
 Run `pnpm text` for the [player text catalogue](Language.md) and its offline review page. `pnpm text:check` validates the source and expanded reading test. `pnpm text:preview` builds a separate QA game with longer text and reordered values.

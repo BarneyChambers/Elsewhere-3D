@@ -266,7 +266,8 @@ function parking(tile,f,u,q,len,k,each,record){
   const rural=!vergeWalk(t)&&linedRoute(t),sides=[]
   each(22,7,(x,r,ref,j)=>{
     const side=r()<.5?-1:1
-    const p=q(x,side*(w/2-1.16)+r(-.24,.27))
+    const offset=Math.max(1.5,w/2-1.16+side*r(-.24,.27))
+    const p=q(x,side*offset)
     if(!tile.owns(p)){
       // A neighbouring sector owns this station. Reserve its potential
       // kerb on narrow streets, without creating another copy of the car.
@@ -287,17 +288,23 @@ function parking(tile,f,u,q,len,k,each,record){
     const gap=roadSpace(tile)
     const fits=(spot,axis)=>probes.every(d=>gap(add(spot,axis,d),parkingRadius,f.id,k))&&
       rect(spot,axis,4.7,2.1).every(q=>clear(tile,q))
+    // A parked saloon can project a corner into the walking line even if
+    // its centre is well clear. Reserve a 90 cm passage beside the whole
+    // 4.46 × 1.93 m collision hull, including its 5 cm shell. Keep the
+    // same survey and angles when replaying the drivable pitches.
+    const open=turn=>offset>=2.23*Math.abs(Math.sin(turn))+.965*Math.cos(turn)+.505
+    const angles=w<8.5&&Math.abs(d)>.104?[d*.123,d]:[d]
+    if(!open(d))angles.push(d*.7,d*.4,0)
     for(const step of [0,3.13,-3.13,5.91,-5.91]){
       const spot=add(p,u,step)
       if(!tile.owns(spot)||x+step<3.76||x+step>len-3.76)continue
       if(!fits(spot,ax))continue
+      const turn=angles.find(t=>open(t)&&(t===d||fits(spot,dir(angle+t))))
+      if(turn===undefined)continue
       if(record)record(ref,spot,r)
       else{
         sides[j]=side
-        // The old layout could angle a vehicle 40° into a single lane.
-        // Retain its accepted position and recheck the parallel footprint.
-        const aligned=w<8.5&&Math.abs(d)>.104&&dir(angle+d*.123)
-        placeCar(tile,spot,aligned&&fits(spot,aligned)?aligned:ax,ref,r,drive,wreckModel(id,j,tile.seed))
+        placeCar(tile,spot,turn===d?ax:dir(angle+turn),ref,r,drive,wreckModel(id,j,tile.seed))
         if(!drive&&(!tile.explore||tile.roadworthy?.has(ref)))travellers(tile,f,q,x+step,side,u,ref)
       }
       break

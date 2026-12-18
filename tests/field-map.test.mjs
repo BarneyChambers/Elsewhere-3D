@@ -240,6 +240,35 @@ test('changing mode rejects outdated directions and announces the current route'
   assert.equal(game.routePlan,null)
 })
 
+test('the map announces the next boarding in plain text and keeps protected journey details usable',async t=>{
+  const {map,game,app,nodes}=field(t,true)
+  const p=[[0,0],[0,12],[0,200],[0,250]]
+  const from={name:'Mill <A>',platform:'3',p:p[1]},to={name:'Pier & Park',p:p[2]}
+  const legs=[
+    {role:'access',mode:'walk',p:p.slice(0,2),metres:12,seconds:10},
+    {role:'ride',mode:'rail',p:p.slice(1,3),metres:188,seconds:360,wait:300,
+      from,to,stops:[from,to],ref:'L2',direction:to.name},
+    {role:'egress',mode:'walk',p:p.slice(2),metres:50,seconds:60}
+  ]
+  app.world={ask:async(op,q)=>{assert.equal(q.mode,'transit');return {p,legs,mode:'transit'}}}
+  map.pin(p.at(-1))
+  nodes.fieldmode.value='transit'
+  nodes.fieldmode.onchange()
+  await map.navigate()
+  assert.equal(game.route,legs[0].p)
+  assert.match(nodes.mapUpdates.textContent,/Walk 12 m to Mill <A>.*L2.*5 min estimated wait/)
+  assert.doesNotMatch(nodes.mapUpdates.textContent,/<details|&lt;|<summary/)
+  const source=nodes.routestatus.innerHTML
+  assert.match(source,/Walk 12 m to Mill &lt;A&gt;/)
+  assert.match(source,/<details.*<summary>.*<ol>.*platform 3.*Pier &amp; Park/)
+  assert.doesNotMatch(source,/<A>/)
+  map.draw()
+  assert.equal(nodes.routestatus.innerHTML,source)
+  map.pin([0,8])
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/details|L2/)
+  assert.equal(game.routePlan,null)
+})
+
 test('changing mode clears the previous route while preserving the destination',t=>{
   const {map,game}=field(t)
   const choice=document.getElementById('fieldmode')

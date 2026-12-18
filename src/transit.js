@@ -5,14 +5,14 @@ import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
-import {railwayServices} from '../Elsewhere/src/rail-platforms.js'
+import {railwayServices,servicePlatform} from '../Elsewhere/src/rail-platforms.js'
+import {serviceTime} from '../Elsewhere/src/journey.js'
 import {dist2,centerBox,length,clamp,heading,normal} from './geo.js'
 
 const stationType=f=>f.tags.route==='ferry'?'Ferry':f.tags.railway==='monorail'?'Monorail':f.tags.railway==='subway'?'Metro':'Rail'
 function trip(route,id,p,name,metres,stops=1,direction=''){
   const kind=stationType(route)
-  const kmh={Ferry:29,Metro:56,Monorail:48,Rail:84}[kind]
-  const minutes=Math.ceil(metres*60/(kmh*1000)+(kind==='Ferry'?5:1)+stops*.67)
+  const minutes=serviceTime(kind==='Ferry'?'ferry':route.tags.railway,metres,stops)/60
   return {kind,id,p,name,metres:Math.round(metres),stops,direction,minutes,
     line:route.id,ref:route.tags.ref||'',via:route.tags.name||kind}
 }
@@ -128,11 +128,7 @@ export function arrival(w,to){
   const features=w.query(centerBox(to.p,194),19)
   const target=features.find(f=>f.id===to.id)
   if(target?.railStop){
-    const {platforms}=target.railStop
-    // Through trains arrive at the edge for their direction. At a terminus
-    // the only sign faces the return service on that same edge.
-    const serves=(f,sign)=>f.calls.some(c=>c.line===to.line&&(!sign||c.sign===sign))
-    const pad=platforms.find(f=>serves(f,to.sign))||platforms.find(f=>serves(f))
+    const pad=servicePlatform(target.railStop.platforms,to.line,to.sign,true)
     if(!pad)throw Error('No public platform at '+to.name)
     return pad.p.slice()
   }

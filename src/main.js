@@ -77,6 +77,7 @@ import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
+import {atlasRoute,journeyChange,resumeJourney} from './itinerary.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
@@ -605,7 +606,8 @@ class App{
     const ride=g.trainTrip
     const to=ride?ride.ticket:this.data?.selected
     if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
-    if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}})
+    const change=journeyChange(g,this.data?.fixture,to)
+    if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}},change)
     this.endSurvey()
     if(ride)leaveTrainTrip(g)
     else this.save()
@@ -623,12 +625,13 @@ class App{
       const marker=g.marker
       this.point=start.p.slice()
       this.view.reset();g.relocate(start);g.marker=marker
+      resumeJourney(g,change)
       g.town=start.town||to.name
       this.data=null
       await this.populate(g,start,{travel:true})
     }catch(e){this.error(e)}
   }
-  async travel(q=this.atlas.view){
+  async travel(q=this.atlas.view,change){
     const g=this.game
     if(!q)return
     if(this.online&&q.seed!==g.seed){this.show('pause');return}
@@ -651,6 +654,7 @@ class App{
     try{
       const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
       this.view.reset();g.relocate(s)
+      resumeJourney(g,change)
       if(q.airfield){
         s.airfield=q.airfield
         g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
@@ -1238,7 +1242,7 @@ class App{
     else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
-      g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
+      atlasRoute(g,q);this.resume()
     }else if(cmd==='clearPin')this.map.clearPin()
     else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
     else if(cmd==='copyLink'&&this.panelId==='shareView'){

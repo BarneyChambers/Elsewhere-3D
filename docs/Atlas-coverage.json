@@ -643,6 +643,17 @@
       "scope": "Feature identity and tags are available without a separate solid."
     },
     {
+      "mode": "physical",
+      "keys": [
+        "bicycle_parking"
+      ],
+      "values": [
+        "amenity=bicycle_parking"
+      ],
+      "source": "src/active-street.js",
+      "scope": "Two steel loops and the parking post have colliders. The rider can leave a bicycle in the aisle and walk to the next stop."
+    },
+    {
       "mode": "visual",
       "keys": [
         "kerb",

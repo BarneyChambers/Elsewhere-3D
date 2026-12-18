@@ -93,6 +93,25 @@ The 50-seat run sampled the simulation heap at 1,305 MiB after one minute, 473 M
 
 All 356 checkpoint confirmations observed during the ten-minute run reported success. The gateway still paused for SQLite writes. Write p99 reached 302.08 ms and total acknowledgement p99 reached 358.88 ms. All client commands drained before the final save. Each latency distribution retains up to its most recent 65,536 observations. These trials leave sustained replacement hordes, rendering, long-term memory use and deployment capacity open. The provisional planning limit for the measured deployment remains 25 Survival seats.
 
+### Passenger travel with a loaded caravan
+
+Two local Exploration trips used the [road commands](Multiplayer.md) on the same Windows workstation. Both started with a car and a loaded caravan on a generated Rye motorway. The driver and passenger approached from opposite sides and boarded through normal server actions. A virtual gamepad steered the car and applied the brakes. Both travellers saw the other enter and leave. The saved car, hitch and cargo matched at the destination. The clients read authoritative frames without rendering or predicting the vehicle.
+
+| Seats at start | Added RTT, ms | Travel, m | Sectors | Seconds | Frames | Snapshots per connected seat/s | p95 gap, ms | p95 input ack, ms | Guest resume, ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 100 | 319 | 4 | 35.07 | 700 | 9.98 | 110.88 | 205.72 | 432 |
+| 4 | 250 | 1,199 | 12 | 105.69 | 3,493 | 9.99 | 110.03 | 312.11 | 852 |
+
+Both trips crossed from forest into grassland. The largest difference between the reported passenger and car centres was under 0.7 mm. The sampled drawbar stayed connected. On the longer drive the pair passed two stationary observers, who saw both travellers and disconnected in turn as the car left their interest range. This changed the active population from four to three to two. A new loopback gateway loaded the 49,152-byte snapshot guest-first, recovered all four personal saves and committed revision 20 after restoring revision 18. Other workloads ran concurrently. These timings describe the protocol exercise on this workstation.
+
+### Input replay during the drive
+
+With `--replicas`, the 700 m command added two local copies of the vehicle simulation. They streamed their own terrain through a shared client-side generator, separate from the server. Both used the game's normal movement history, seat logic and towing model. The virtual gamepad sent a new input on each server frame and the clients held it through substeps of at most 1/60 second.
+
+The four-seat run covered 699 m and seven sectors with 250 ms of added RTT. It delivered 2,305 frames at 10.00 Hz per connected seat, with a 110.30 ms p95 frame gap and 310.07 ms p95 input acknowledgement. Of 623 measured driver frames, 602 replayed pending controls. The correction between the local driver position and the reconciled vehicle centre measured 0.086 m at p50, 0.137 m at p95 and 0.224 m at p99. Sixteen corrections exceeded 16 cm. The largest was 0.450 m. The passenger followed 3,890 local substeps, including 17 extrapolated beyond the latest sample. No sampled passenger or drawbar separation or missing terrain occurred. A separate gateway recovered all four profiles and committed revision 15 from revision 13.
+
+This trial measures correction on a motorway with a loaded trailer. It excludes graphics, physical controls and unpredictable collisions with other moving vehicles.
+
 ## Earlier network results
 
 Unless specified, local tests used Windows, Node 24.22.3, Ryzen 9 5950X (32 logical processors) and 64 GiB RAM. The dedicated server uses 30 Hz simulation and 10 Hz snapshots unless labelled. Triples give p50, p95 and p99 in milliseconds. A completed run measures that workload only. Local tests shared one PC between clients, server and load generator. The Vultr trials are identified separately.

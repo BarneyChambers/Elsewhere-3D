@@ -1,8 +1,8 @@
 {
-  "generator": "ed3c02df1dbc60c1f97835d9c67726d89bfc81354e95efbafea60da83cdfad7a",
+  "generator": "cb499670afee00eaebd051a0f3c6fbc052dbbeca4f205dbe38f15e06f961664f",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Street exports preserve the incoming road for turn restrictions. The map plans bicycle and step-free trips. New crossings, connected pavements and graded entrances can move street furniture and thresholds. Save fields are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Bicycle stands and approach paths affect roadside placement. The passenger planner combines cycle parking and step-free walking with scheduled trains and ferries. World format and save fields are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }
