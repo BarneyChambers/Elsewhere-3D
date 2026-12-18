@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute} from 'three'
 import {validDNA} from '../src/dna-format.mjs'
-import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles,changeBuild} from '../src/wardrobe/dna.js'
+import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles,changeBuild,fields,groups} from '../src/wardrobe/dna.js'
 import {buildFields,bodyTypes,physique} from '../src/wardrobe/physique.js'
 import {pursuitStyle} from '../src/infected-motion.js'
 import {identity,parseSurvivor} from '../src/wardrobe/identity.js'
@@ -16,6 +16,52 @@ test('a profile includes its rig, with an explicit fallback for a bare DNA code'
   assert.equal(parseSurvivor(dna,'fisherman',rigs).outfit,'fisherman')
   assert.equal(parseSurvivor('other.'+dna,'hiker',rigs),null)
   assert.equal(parseSurvivor('hiker..'+dna,'hiker',rigs),null)
+})
+
+test('underwear is reversible across profile export, build changes, infection and equipment',()=>{
+  const original='A0000002feM8KEjYDXUHFUYf5VL4fYMPnMStZJKiaNlHdkRBKTjXe'
+  assert.equal(generateDNA(47),original)
+  const data=decodeDNA(original),mode=fields.indexOf('Underwear'),breast=fields.indexOf('Breast')
+  assert.deepEqual(groups.Build.slice(0,3).map(i=>fields[i]),['Breast','Waist','Hip'])
+  assert.equal(data.values[breast],32)
+  assert.equal(data.values[mode],0)
+  assert.equal(encodeDNA(data),original)
+  data.values[mode]=1
+  const code=encodeDNA(data)
+  assert(validDNA(code))
+  const profile=parseSurvivor('female-mechanic.'+code,'hiker',['hiker','female-mechanic'])
+  assert.equal(profile.dna,code)
+  assert.deepEqual(decodeDNA(code),data)
+  assert.deepEqual(identity(code,5).state.items,[])
+  assert.equal(identity(code,5).state.stage,5)
+  assert.equal(identity(code).state.preset,identity(original).state.preset)
+  assert.equal(decodeDNA(changeBuild(code,'Heavy')).values[mode],1)
+  const reroll=varyDNA(code,8,'Heavy',fields.map((_,i)=>i),new Set(),1)
+  assert.equal(decodeDNA(reroll).values[mode],1)
+  data.values[mode]=0
+  assert.equal(encodeDNA(data),original)
+  assert.deepEqual(identity(encodeDNA(data)),identity(original))
+  for(const invalid of [code.slice(0,-1),code.slice(0,-1)+'2',code+'0','C'+code.slice(1)]){
+    assert.equal(validDNA(invalid),false)
+    assert.throws(()=>decodeDNA(invalid))
+  }
+})
+
+test('breast projection, waist and hip can be edited independently without changing the rib cage',()=>{
+  const data=decodeDNA(generateDNA(3,'Athlete'))
+  const sample=(field,val)=>{
+    const {seed,values}=structuredClone(data)
+    values[fields.indexOf(field)]=val
+    const {traits}=identity(encodeDNA({seed,values}))
+    return physique(seed,true,traits)
+  }
+  for(const [name,attribute] of [['Breast','bust'],['Waist','waist'],['Hip','hip']]){
+    const low=sample(name,0),mid=sample(name,32),high=sample(name,63)
+    assert(low[attribute]<mid[attribute]&&mid[attribute]<high[attribute],name)
+    for(const other of ['bust','waist','hip','chest','rib','neck','shoulder']){
+      if(other!==attribute)assert.equal(low[other],high[other],other)
+    }
+  }
 })
 
 test('deterioration favours uneven motion without changing already uneven walkers',()=>{

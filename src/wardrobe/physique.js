@@ -3,6 +3,9 @@ import {roll} from '../geo.js'
 // Existing survivor code channels, in the same order as the Build panel.
 // These are centres of distributions, not additional saved attributes.
 // A wardrobe override replaces only this row. It never rolls a new face.
+// Two optional fields follow the original 44. Midpoint preserves each
+// preset's existing chest contour without changing its rib cage.
+export const breastField=44,underwearField=45,neutralBreast=32
 export const buildFields=[26,27,28,29,30,41,42,43]
 export const bodyTypes={
   Skinny:   [ 3, 9,17,17,14,13,44,19],
@@ -43,6 +46,9 @@ export function physique(seed,female,traits,build){
   const hips=(female?1.042:.941)+.15*mass+(female?.13:.091)*seat+.051*strong+.05*fat
   const waist=(female?.876:.984)+.204*mass+.081*mid+.14*fat+.106*fat*fat-.027*strong
   const chest=(female?.907:.993)+.118*mass+.079*power+.043*upper+.048*fat*fat
+  const natural=female?40+upper*21+mass*8:8+upper*5+strong*13+fat*10
+  const adjustment=(traits?.[breastField]??neutralBreast)-neutralBreast
+  const bust=natural+adjustment*(adjustment<0?(natural-3)/32:(98-natural)/31)
   return {
     mass,power,fat,strong,stomach,slope,
     shoulder:(female?.797:.907)+.036*mass+.073*power+.026*strong,
@@ -50,7 +56,7 @@ export function physique(seed,female,traits,build){
     // A soft abdomen has a different depth profile from a strong back.
     rib:(female?.907:1)+.119*mass+.098*power+.022*upper+.055*fat,
     belly:mass*29+fat*43+stomach*14+fat*fat*27,
-    bust:female?40+upper*21+mass*8:8+upper*5+strong*13+fat*10,
+    bust,
     seat:seat*17+mass*11+strong*11+(female?16:4),
     arm:(female?.897:1.017)+.183*mass+.127*power+.185*strong+.161*fat,
     leg:(female?1.018:.993)+.187*mass+.076*power+.114*fat+.056*seat+.048*strong,
