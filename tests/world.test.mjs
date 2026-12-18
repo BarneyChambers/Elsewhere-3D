@@ -15,6 +15,22 @@ import {sit} from '../src/seating.js'
 import {withinReach} from '../src/vicinity.js'
 import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,normal,segDist2,inside,inShape} from '../src/geo.js'
 
+test('survey clearings and glacial coasts survive both the map crop and the playable sector',()=>{
+  for(const [seed,p,r,z,key,value,conflict] of [
+    ['Survey-eb6e8bb1',[419319.264,18169192.703],860,14,'landuse','meadow','wood'],
+    ['Survey-5a3c394a',[-16312668.348,-22073212.806],50000,4,'water','sea','glacier']
+  ]){
+    const w=new World(seed)
+    const overview=mapRecords(w.query(centerBox(p,r),z),centerBox(p,128))
+    const sector=new Land(w).generate(...p.map(tile),0)
+    for(const fs of [overview,sector.features]){
+      const at=fs.filter(f=>f.kind==='area'&&inShape(p,f))
+      assert.ok(at.some(f=>f.tags[key]===value),seed+' lost '+value)
+      assert.ok(!at.some(f=>f.tags.natural===conflict),seed+' overlaps '+conflict)
+    }
+  }
+})
+
 test('hillside foundation grading keeps the Prince Road parking lane driveable',()=>{
   const w=new World('Hollow-18PWFT0'),p=[-3721060.746,8772977.891]
   const g=new Game(chooseSpawn(w,1,p),{mode:'explore'})
