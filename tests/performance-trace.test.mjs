@@ -157,3 +157,20 @@ test('scene omissions report peaks separately from affected frames and never per
   assert.ok(fresh.frames.every(f=>!f.omitted))
   assert.deepEqual(fresh.budgets.omissions,{})
 })
+
+test('terrain receipts measure distance and distinct waits without exposing the player position',()=>{
+  const {g,stream,frame,report}=rig(false)
+  g.p=[8765432.6,-638719.88]
+  const ahead=[48.125,0,0,3.912,null,0,null]
+  stream.readyDistance=()=>ahead.shift()
+  g.helm={waiting:false}
+  for(const [i,t] of [0,20,90,135,174,196,216].entries()){
+    g.helm.waiting=i===1||i===2||i===5
+    frame(2600+t)
+  }
+  const r=report()
+  assert.deepEqual(r.frames.map(f=>f.groundAheadM),[48.13,0,0,3.91,undefined,0])
+  assert.deepEqual(r.budgets.terrain,{samples:5,minMetres:0,p05Metres:0,waits:2,waitMs:135,longestWaitMs:115})
+  assert.equal(r.budgets.waitingForGround,3)
+  assert(!JSON.stringify(r).includes('8765432'))
+})

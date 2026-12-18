@@ -106,6 +106,16 @@ A separate uncapped trace showed that 131 of 135 long intervals followed graphic
 
 Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. The rolling display uses up to 300 frames to show the 95th percentile of frame and input times and 1% low FPS. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
 
+### Ground ahead and waiting time
+
+In a gameplay timing export, **groundAheadM** follows the current velocity to the first missing 128 m sector. It is zero when contact with an unloaded sector has already held the player, a wheel, a trailer or a hull. Stationary frames on loaded ground omit the field. A diagonal crossing counts only sectors entered by the ray. This measures available terrain. It cannot establish clearance past parked cars, depth under the keel or safety at touchdown.
+
+**budgets.terrain** gives the sample count, shortest distance, fifth percentile and number, total time and longest duration of uninterrupted waits. Times are in milliseconds between displayed callbacks, including the time after the last waiting frame. Measurements stay local and contain no coordinates.
+
+Run **node tools/stream-journey.mjs** to drive the A57 in Halcyon, cross open grassland, take a Tempest V12 to sea and land after boosted flight. Supply any of **street**, **grassland**, **sea**, **boost** to limit the checks. The simulation requests real terrain from the pinned world worker and reuses fresh copies of the packets for each tier. Each trip stresses the first reply and then delivers packets at a steady interval. Performance, Balanced and High use controlled 30, 60 and 90 Hz clocks with 300, 180 and 100 ms subsequent delays. The time profiles are test inputs. They exclude graphics work and do not predict real device speed.
+
+On 18 December 2026 the 480 m urban drive finished at all three settings without damage. The car braked behind moving traffic near the unloaded edge of Goldmere Road. It always had at least 10.88 m of ground ahead. The 480 m grassland crossing never waited. With the first sea reply delayed by 9.5 seconds, the hull waited 1.92–1.97 seconds and continued without impact. A 768 m boosted flight at 192 m/s landed 1.12–1.37 seconds after the request with a five-second initial delay. The ring stayed within 25 installed and two queued sectors.
+
 Run `node tools/update-timings.mjs` to compare driving, flying and a 250-infected pursuit at a fixed 90 Hz on preloaded ground. This isolates simulation CPU time. Recheck streaming and display latency separately.
 
 During travel the worker can prepare the next sector while the previous one awaits activation. The queue holds up to two requests including replies. A full ring can prefetch one sector ahead of a fast vehicle. New sectors enter the simulation one at a time after frame submission.

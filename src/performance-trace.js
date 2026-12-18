@@ -5,6 +5,26 @@ const ms=n=>Math.round(n*100)/100
 const mean=list=>list.reduce((sum,x)=>sum+x,0)/list.length
 const quality=['Performance','Balanced','High']
 
+// The flag describes the interval following a submitted frame. Count each
+// uninterrupted wait once. Unmoving frames with ground have no direction.
+export function terrainSummary(frames){
+  const ranges=[]
+  let waits=0,wait=0,total=0,longest=0,waiting=false
+  for(const frame of frames){
+    if(Number.isFinite(frame.groundAheadM))ranges.push(frame.groundAheadM)
+    if(frame.waitingForGround){
+      if(!waiting)waits++
+      wait+=frame.frameMs
+      total+=frame.frameMs
+      longest=Math.max(longest,wait)
+    }else wait=0
+    waiting=frame.waitingForGround
+  }
+  ranges.sort((a,b)=>a-b)
+  return {samples:ranges.length,minMetres:ranges[0]??null,p05Metres:ranges[Math.floor(ranges.length*.05)]??null,
+    waits,waitMs:ms(total),longestWaitMs:ms(longest)}
+}
+
 // Counts apply to one displayed frame. A static omitted sign can appear
 // in many samples, so report peaks and affected frames separately.
 export function sceneOmissions(view){
@@ -127,6 +147,9 @@ export class PerformanceTrace{
     f.resolution=view.canvas.dataset.resolution
     f.quality=quality[view.quality]
     f.sectors=g.space.sectors.size
+    const ahead=stream.readyDistance?.()
+    if(ahead!=null)f.groundAheadM=ms(ahead)
+    else delete f.groundAheadM
     f.generating=!!stream.pending
     f.waitingForGround=!!(g.waitingTerrain||g.pilot?.waiting||g.helm?.waiting||g.flight?.pending||g.trainTrip?.waiting)
     f.queued=stream.ready.length
@@ -188,6 +211,7 @@ export class PerformanceTrace{
     const main=frames.map(f=>f.simulationMs+f.drawMs+f.hudMs+f.streamingMs)
     const budgets={
       omissions:omissionPeaks(frames),
+      terrain:terrainSummary(frames),
       unattributedP95:p95(frames.map((f,i)=>Math.max(0,f.frameMs-main[i]))),
       mainP95:p95(main),
       waitingForGround:frames.filter(f=>f.waitingForGround).length,

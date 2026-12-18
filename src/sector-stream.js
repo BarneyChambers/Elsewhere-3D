@@ -58,7 +58,8 @@ export function nextSector(g,i,j,r,skip){
 // ring may prepare one leading sector. Only the simulation thread, after
 // submitting a frame, can activate a sector and seed its population.
 export class SectorStream{
-  constructor(world,g){
+  constructor(world,g,now=()=>performance.now()){
+    this.now=now
     this.world=world;this.game=g;this.space=g.space
     this.ready=[];this.pending=false;this.radius=2
     this.latencies=[];this.lead=.45;this.detailReady=null;this.pendingDetail=false
@@ -71,17 +72,41 @@ export class SectorStream{
     this.detailReady=null
     this.space=null
   }
+  // Ray from the player to the first missing sector along actual velocity.
+  // This measures resident ground, not visibility or collision clearance.
+  // A blocked bow, nose wheel or trailer overrides the centre measurement.
+  readyDistance(){
+    const g=this.game
+    if(!this.space||this.space!==g.space)return null
+    const {sectors}=this.space,[x,z]=g.p
+    let i=tile(x),j=tile(z)
+    if(g.waitingTerrain||!sectors.has(tileKey(i,j)))return 0
+    const [dx,dz]=g.velocity,speed=Math.hypot(dx,dz)
+    if(!speed||!Number.isFinite(speed))return null
+    const sx=Math.sign(dx),sz=Math.sign(dz)
+    const stepX=dx?SIZE*speed/Math.abs(dx):Infinity,stepZ=dz?SIZE*speed/Math.abs(dz):Infinity
+    let tx=dx?((i*SIZE-x)*sx+HALF)*speed/Math.abs(dx):Infinity
+    let tz=dz?((j*SIZE-z)*sz+HALF)*speed/Math.abs(dz):Infinity
+    // A corner touches its two side cells only at a point.
+    for(let n=0;n<sectors.size;n++){
+      const distance=Math.min(tx,tz)
+      if(tx===distance){i+=sx;tx+=stepX}
+      if(tz===distance){j+=sz;tz+=stepZ}
+      if(!sectors.has(tileKey(i,j)))return distance
+    }
+    return null
+  }
   measure(start){
     // Include worker queueing and delivery. Size the prefetch window
     // against the slow samples rather than a single fast open field.
     const samples=this.latencies
     if(samples.length===32)samples.shift()
-    samples.push((performance.now()-start)*.001)
+    samples.push((this.now()-start)*.001)
     const sorted=samples.slice().sort((a,b)=>a-b)
     this.lead=Math.min(1.65,Math.max(.35,sorted[Math.floor(samples.length*.95)]*2+.15))
   }
   requestDetail(d){
-    const start=performance.now()
+    const start=this.now()
     this.pendingDetail=true
     this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE,mode:this.game.mode}).then(data=>{
       this.pendingDetail=false
@@ -140,7 +165,7 @@ export class SectorStream{
     }
     this.pending=true
     const detail=(g.flight||g.pilot)&&g.speed>68?512:this.detail
-    const [x,z]=pair,start=performance.now()
+    const [x,z]=pair,start=this.now()
     const coarse=distance2(g.p,x*SIZE,z*SIZE)>this.detailRange**2&&!damaged(g,x,z)
     this.requested++
     if(coarse)this.deferred++

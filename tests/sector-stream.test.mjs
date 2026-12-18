@@ -302,3 +302,30 @@ test('replacing a space frees both waiting bitmaps at the first stream update',a
   queue.close()
   assert.equal(closed.length,2)
 })
+
+test('ready distance stops at the first hole along actual motion, including reverse and exact corners',()=>{
+  const {g,queue}=moving()
+  assert.equal(queue.readyDistance(),9)
+  g.integrate(flat(2,0))
+  assert.equal(queue.readyDistance(),9)
+  g.integrate(flat(1,0))
+  assert.equal(queue.readyDistance(),265)
+  g.velocity=[-3,0];g.p=[64,0]
+  assert.equal(queue.readyDistance(),128)
+  g.p=[-64,0]
+  assert.equal(queue.readyDistance(),0)
+  g.velocity=[0,0]
+  assert.equal(queue.readyDistance(),null)
+  g.waitingTerrain=[-67,0]
+  assert.equal(queue.readyDistance(),0)
+  g.waitingTerrain=null
+  g.velocity=[-4,4];g.p=[0,0]
+  g.integrate(flat(-1,1))
+  assert(Math.abs(queue.readyDistance()-192*Math.SQRT2)<1e-8)
+  g.velocity=[-3.9,4]
+  assert(Math.abs(queue.readyDistance()-16*Math.hypot(3.9,4))<1e-8)
+  g.p=[-1e7,1e7]
+  assert.equal(queue.readyDistance(),0)
+  queue.close()
+  assert.equal(queue.readyDistance(),null)
+})
