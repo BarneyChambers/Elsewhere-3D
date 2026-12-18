@@ -69,19 +69,19 @@ export function hangShade(m,q,u,cut,y,code,broken,limit){
   const rod=m.n
   if(kind>=5){
     m.box(q(x,.176),bar-.101,w+.091,.067,.091,0x6b6359,T.metal,u,true)
-    m.observe?.(rod,'blindCase')
     if(broken)return
+    const firstSlat=m.n
     const rows=slats[kind-5],pitch=h/14,lost=code>>5
     const base=y+limit(x,w)+.097
     for(let i=0;i<rows;i++){
       const top=y+b+h-i*pitch
       if(top-pitch<base)break
       if(i===missing(rows,lost))continue
-      const v=m.n
       const tip=(x,z)=>at(q(x,.158+.046*z),top-pitch*.78*z)
       m.quad(tip(left,1),tip(right,1),tip(right,0),tip(left,0),scale(dye,i%2?.89:1),T.wood,w,.054)
-      m.observe?.(v,'blindSlat')
     }
+    // A visible blind is one fitting, including its case. A bare rail is not a blind.
+    if(m.n>firstSlat)m.observe?.(rod,'blinds')
     return
   }
   m.beam(at(q(left-.166,.28),bar),at(q(right+.166,.28),bar),.021,0x534334,T.metal,6)

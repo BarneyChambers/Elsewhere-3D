@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {installationRecord} from '../Elsewhere/src/installation.js'
 import {studyParcel} from '../Elsewhere/tools/fabric-lab.mjs'
 import {construct,pixelDigest} from '../tools/architecture-study.mjs'
 import {Batch,STRIDE,T} from '../src/mesh.js'
@@ -67,16 +68,22 @@ test('a lost shutter slat leaves both rails and a real opening in the mesh',()=>
 
 test('a blind clears furniture and pulls back after a break',()=>{
   const draw=(broken,height)=>{
-    const m=new Batch(),rows=[]
-    m.observe=(start,key)=>{if(key==='blindSlat')rows.push(start)}
+    const m=new Batch(),seen=[]
+    m.observe=(start,key)=>seen.push(installationRecord(key,start,m.n))
     hangShade(m,q,u,{x:0,w:1.6,h:1.68,b:.81},0,7+2*32,broken,()=>height)
-    return {rows,...m.bake()}
+    const {data}=m.bake(),rows=[]
+    for(let j=0;j<data.length/STRIDE;j+=4)if(data[j*STRIDE+8]===T.wood)rows.push(j)
+    if(rows.length){
+      assert.deepEqual(seen,[installationRecord('blinds',0,data.length/STRIDE)])
+    }else assert.deepEqual(seen,[])
+    return {rows,data}
   }
   const whole=draw(false,0),above=draw(false,1.49)
   assert.equal(whole.rows.length,11)
   assert(above.rows.length<whole.rows.length&&above.rows.length>0)
   for(const start of above.rows)for(let j=0;j<4;j++)assert(above.data[(start+j)*STRIDE+1]>1.49)
   assert.equal(draw(true,0).rows.length,0)
+  assert.equal(draw(false,3).rows.length,0)
 })
 
 test('sampled atlas homes share the same glass cut and household pattern inside and outside',()=>{
