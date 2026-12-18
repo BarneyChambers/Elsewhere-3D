@@ -84,7 +84,7 @@ function samples(){
     const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,
       role:c.role,epoch:c.epoch,name:c.profile.name,outfit:c.profile.outfit}
     if(clients.size>2){
-      data.meta={name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
+      data.meta={...c.profile.dna&&{dna:c.profile.dna},name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
       data.identity=JSON.stringify(data.meta)
     }
     grid.add(g.p,data)
@@ -107,8 +107,13 @@ function display(c,grid=samples()){
     decisions:c.decisions?.splice(0),data,net}
   if(clients.size<=2){
     message.peer=near[0]?.v||null
+    const peer=message.peer
+    if(peer&&known.get(peer.role)?.epoch!==peer.epoch){
+      const dna=clients.get(peer.role)?.profile.dna
+      if(dna)message.peer={...peer,dna}
+    }
     known.clear()
-    if(message.peer)known.set(message.peer.role,{})
+    if(peer)known.set(peer.role,{epoch:peer.epoch})
   }else{
     const peers=[]
     for(const {v} of near){

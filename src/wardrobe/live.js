@@ -1,4 +1,5 @@
 import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
+import {identity} from './identity.js'
 import {outfitMesh} from './outfit-mesh.js'
 import {actorOutfit} from './population.js'
 import {visibleWardrobe} from './gameplay.js'
@@ -19,9 +20,14 @@ export function hasFittedHelmet(state){
 }
 
 export function fitSurvivor(actor,game,helmet=null){
-  const state=visibleWardrobe(game)
+  const changed=actor.dna!==game.dna
+  if(changed){
+    actor.identity=game.dna?identity(game.dna):null
+    actor.dna=game.dna
+  }
+  const state=visibleWardrobe(game)??actor.identity?.state
   const blood=actor.view?.settings?.blood!==false
-  if(actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
+  if(!changed&&actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
   const mesh=actor.mesh
   actor.fitted=state
   actor.fittedBlood=blood
@@ -34,7 +40,7 @@ export function fitSurvivor(actor,game,helmet=null){
   mesh.visible=!state
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
-  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet})
+  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
   const material=actor.outfitMaterial??=actor.view.material()
   material.defines.TAILORED=1
   const skin=actor.clothes=new SkinnedMesh(geometry,material)

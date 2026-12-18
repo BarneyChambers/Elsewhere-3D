@@ -1,7 +1,7 @@
 // A role is a public seat identifier. Never include invitation or resume keys.
 // Heavy or infrequent fields ride only the first pose or a change.
 export function packPeer(v,previous,full){
-  const meta=v.meta??{name:v.name,outfit:v.outfit,appearance:v.appearance,wear:v.wear}
+  const meta=v.meta??{...v.dna&&{dna:v.dna},name:v.name,outfit:v.outfit,appearance:v.appearance,wear:v.wear}
   const identity=v.identity??JSON.stringify(meta)
   const changed=previous.identity!==identity||full
   previous.identity=identity
@@ -22,5 +22,5 @@ export function unpackPeer(row,seq,stamp,last){
   return {role,epoch,seq,stamp,p:[x,z],y,yaw,speed,velocity:[vx,vz],camYaw,pitch,
     dead:!!(flags&1),paused:!!(flags&2),crouch:!!(flags&4),air:!!(flags&8),focus:!!(flags&16),
     immersion,vertical,kit,car,passenger,stagger,fist,evade,reach,events,name:profile.name,
-    outfit:profile.outfit,wear:profile.wear,appearance:profile.appearance}
+    ...profile.dna&&{dna:profile.dna},outfit:profile.outfit,wear:profile.wear,appearance:profile.appearance}
 }

@@ -93,6 +93,7 @@ export class Game extends Survival{
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
     this.outfit=saved?.outfit||outfit
+    this.dna=saved?.dna
     if(saved?.wardrobe)this.wardrobe=saved.wardrobe
     this.testKit=!saved&&!benchmark&&testKit
     this.kitRevision=saved?.kitRevision||0
@@ -348,6 +349,7 @@ export class Game extends Survival{
     if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(encodeInfected),outfit:this.outfit}
     if(this.metroClears.length)state.metroClears=this.metroClears.slice()
+    if(this.dna)state.dna=this.dna
     if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     if(this.rules)state.rules={...this.rules}

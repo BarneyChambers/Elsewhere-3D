@@ -1,3 +1,4 @@
+import {shapeBody} from './morph.js'
 import {features,face,neck} from './portrait.js'
 import {stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
@@ -109,12 +110,14 @@ function build(b,state,single,helmet){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null}={}){
-  const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female))
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits}={}){
+  const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits))
   if(single){
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)
   }else build(b,state,null,helmet)
-  return b.finish(skinned)
+  const geo=b.finish(skinned)
+  shapeBody(geo,b.anchor,b.person,state.seed)
+  return geo
 }

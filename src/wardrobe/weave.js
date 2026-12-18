@@ -1,6 +1,7 @@
 // Pattern coordinates in the bind frame keep markings fixed when a joint
 // moves. Filtering by footprint softens sub-pixel checks and thread detail.
 export const clothVertex=`
+attribute float lid;
 attribute vec3 dye;
 attribute vec4 finish;
 varying vec4 clothPoint;
@@ -10,6 +11,10 @@ void tailor(inout vec3 p,float clock){
   clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
+  if(lid!=0.){
+    float phase=abs(fract(clock*.237+uv.y)-.5);
+    p.y-=lid*(1.-smoothstep(.004,.023,phase))*.96;
+  }
   float sway=.012*sin(5.6*clock+p.y*7.)+.008*sin(clock*3.1+p.x*5.);
   p.xz+=vec2(sway,sway*.64)*uv.x;
 }

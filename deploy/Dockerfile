@@ -3,6 +3,7 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 WORKDIR /app
 COPY tools/serve.mjs tools/rooms.mjs tools/world-store.mjs tools/backup-worlds.mjs ./tools/
 COPY tools/dedicated-room.mjs tools/simulation.mjs tools/terrain-worker.mjs ./tools/
+COPY src/dna-format.mjs ./src/
 COPY tools/release-id.txt ./tools/
 COPY node_modules/ws/ ./node_modules/ws/
 COPY ["dist/Elsewhere 3D.html", "./dist/Elsewhere 3D.html"]

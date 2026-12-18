@@ -244,7 +244,7 @@ class App{
       d.seed=$('crewSeed').value.trim()||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
     }
-    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...(d.room?
+    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...this.dna&&{dna:this.dna},...(d.room?
       {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
       {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
@@ -336,6 +336,7 @@ class App{
       const create=begin.then(start=>{
         if(Number.isFinite(facing))start.yaw=facing
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:this.dna
         if(benchmark&&interior)g.requestedInterior=interior
         else if(visit&&!saved&&!this.online)g.firstVisit=visit
         this.online?.prepare(g)

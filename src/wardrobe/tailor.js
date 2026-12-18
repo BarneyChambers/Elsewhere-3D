@@ -53,6 +53,7 @@ export class Tailor extends Form{
     this.seed=seed
     this.blood=blood
     this.person=person
+    if(this.close)this.lids=[]
     this.finishData=[]
     this.color=[]
     const a=this.anchor
@@ -136,6 +137,7 @@ export class Tailor extends Form{
   add(j,c,x,y,z,shade=1){
     const p=this.fit(j,x,y,z),joint=this.skin(j,x,y,z)
     const index=this.pin(p,joint,0)
+    if(this.lids)this.lids.push(0)
     const f=this.fade,k=this.shade*shade*(1-f)
     this.color.push(dim(c>>16&255,k)+f*.7,dim(c>>8&255,k)+f*.61,dim(c&255,k)+f*.51)
     this.finishData.push(this.motif<0||c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
@@ -219,6 +221,7 @@ export class Tailor extends Form{
   finish(skin=false){
     const geo=super.finish()
     geo.deleteAttribute('dyed')
+    geo.setAttribute('lid',new BufferAttribute(this.lids?Float32Array.from(this.lids):new Float32Array(this.points.length),1))
     geo.setAttribute('dye',new BufferAttribute(Float32Array.from(this.color),3))
     geo.setAttribute('finish',new BufferAttribute(Float32Array.from(this.finishData),4))
     if(skin){

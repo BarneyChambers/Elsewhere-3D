@@ -19,6 +19,7 @@ import {MAX_INFECTED} from './horde.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
 import {airframes,liveries} from './airframes.js'
+import {validDNA} from './dna-format.mjs'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
@@ -269,6 +270,7 @@ export function validateSurvivor(state,seed=state?.seed){
   check(integer(state.nonce)&&text(state.town),'survivor identity')
   if(state.slot!==undefined)check(typeof state.slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(state.slot),'save slot')
   if(state.savedAt!==undefined)check(integer(state.savedAt,1),'save date')
+  if(state.dna!==undefined)check(validDNA(state.dna),'survivor DNA')
   if(state.outfit!==undefined)check(id(state.outfit)&&Object.hasOwn(outfits,state.outfit),'outfit')
   check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
   check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')

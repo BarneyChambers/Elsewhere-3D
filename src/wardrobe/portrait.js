@@ -21,13 +21,13 @@ function blend(a,b,t){
 
 // Infection modifies an existing person. Random choices never depend on
 // elapsed time, level of detail, draw order, coverage or the clothing ID.
-export function features({seed,stage,preset},female=false){
-  const at=i=>roll(seed,1001+i)
+export function features({seed,stage,preset},female=false,traits){
+  const at=i=>traits&&i<36?(traits[i]+.5)/64:roll(seed,1001+i)
   const range=(i,a,b)=>mix(a,b,at(i))
-  const loss=progression[stage+1],age=preset===13?1:at(0)**2
+  const loss=progression[stage+1],age=!traits&&preset===13?1:at(0)**2
   const grey=limit((age-.58)*2.35)
   const hair=blend(hairTones[Math.floor(at(1)*8)],0xb5b0a7,grey)
-  const base=skinTones[Math.abs(seed)%skinTones.length]
+  const base=skinTones[traits?traits[36]>>3:Math.abs(seed)%skinTones.length]
   const skin=loss?blend(base,pallor[Math.floor(at(36)*4)],.42+.43*loss):base
   const cuts=female?femaleCuts:maleCuts
   const style=Math.floor(at(21)*cuts.length)
@@ -42,11 +42,11 @@ export function features({seed,stage,preset},female=false){
     hip:(female?1.095:.979)+mass*.047+range(29,-.025,.025),
     arm:(female?.913:1.039)+muscle*.072+mass*.048,
     leg:(female?1.026:1.008)+mass*.054+muscle*.03,
-    neck:(female?.838:1.008)+muscle*.044+mass*.04,
+    neck:(female?.838:1.008)+muscle*.044+mass*.04+(traits?(traits[43]-31.5)*.003:0),
     bust:shape(30,1,10,23,43)+mass*3
   }
   return {
-    skin,loss,age,hair,female,physique,
+    skin,loss,age,hair,female,physique,traits,
     eyes:blend(irisTones[Math.floor(at(2)*8)],0xd0d9bf,loss?.46+.46*loss:0),
     squint:range(37,1,4.7),wound:range(38,-4,4),broken:1+Math.floor(at(39)*3),
     width:shape(3,.955,1.056,.915,1.015),jaw:shape(4,.938,1.126,.795,.985),
@@ -294,6 +294,7 @@ function expression(b,f,surface){
         return pin(at(t),y,z+curve*.65,c)
       })
     }
+    const first=b.points.length
     const up=lid(1,0,2.05,sclera),down=lid(-.78,0,2,sclera)
     const middle=lid(.05,0,3.2,sclera)
     strip(up,middle)
@@ -322,6 +323,16 @@ function expression(b,f,surface){
       }
       strip(lid(1,1.4,2.5,eyelid),lid(1,4.6,.4,tint(skin,.94)))
       strip(lid(-.78,0,2.56,eyelid),lid(-.78,-3,.48,tint(skin,.96)))
+    }
+    // Signed distance to the tilted seam, in metres. Collapse the
+    // complete eye stack together, including highlights and lashes.
+    if(b.close&&b.lids){
+      const size=.57+.43*b.scale
+      for(let i=first;i<b.points.length;i++){
+        const p=b.points[i],local=(p.x-b.anchor.Head.x)/size
+        const tilt=f.tilt*(s*local-eyesApart)/span
+        b.lids[i]=(p.y-b.anchor.Head.y-size*(101+tilt))*.001
+      }
     }
     const brow=upper=>[-1,-.52,.05,.52,1].map((t,i)=>{
       const y=f.brow+f.arch*(1-t*t)-t*1.9+upper*f.thickness*[.65,1,.89,.63,.09][i]
