@@ -54,6 +54,6 @@ Stop and press **E** for a dry landing. If none is available, the game checks fo
 ## Check a build
 
 - Run `pnpm test tests/boat-launch.test.mjs tests/helm.test.mjs` to check all 53 classes in the Claymoor fairway, a real mooring, a moving save, a swim, a return by ladder and a launch at the vacated gate.
-- Run `pnpm boats:survey --seed Halcyon --radius 260` to list measured approaches at Claymoor. Use `pnpm boats:survey --seed Talon --near=323881,18861 --radius 60 --tier legendary` for a verified Glacier Wing. Coordinates are east and south in metres.
+- Run `pnpm boats:survey --seed Halcyon --radius 260 --board` to walk or swim to measured approaches at Claymoor, take the helm and check the first metre of travel. Use `pnpm boats:survey --seed Talon --near=323881,18861 --radius 60 --tier legendary` for a verified Glacier Wing. Coordinates are east and south in metres.
 - Run `pnpm boats:trial` to exercise acceleration, turning, stopping and reverse with all 53 designs on generated sea in wind and rain. Every boat saves while moving and checks its position, speed and code after deserialisation. The JSON separates simulation cost from loading and rendering.
 - In the game, open **Time & weather** in Explore. Inspect the bow at rest, a fast turn, the stern wake and the distant shoreline in daylight and storm conditions. Board from a swim, compare water levels with the cockpit, then leave beside a low landing.

@@ -1,5 +1,6 @@
 // Read-only discovery using the same generator, worker packet and contacts
 // as play. Example: node tools/boat-survey.mjs --seed Halcyon --tier epic
+import assert from 'node:assert/strict'
 import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {World,boatSites} from '../Elsewhere/src/index.js'
@@ -8,6 +9,9 @@ import {boatCode,boatTiers} from '../src/boats/catalogue.js'
 import {boatPlan} from '../src/boats/plan.js'
 import {boatSpawns,boatSwimStart,berthOrder} from '../src/boat-sites.js'
 import {Land,transferList} from '../src/tiles.js'
+import {Game} from '../src/game.js'
+import {choiceIntent,cycleChoice} from '../src/interaction-choice.js'
+import {validFleet} from '../src/boats/records.js'
 import {Space} from '../src/space.js'
 import {centerBox,dist,dist2,heading,sub,tile,tileKey} from '../src/geo.js'
 
@@ -45,7 +49,49 @@ function swimStart(space,source,plan){
     ladderApproach:q.swimmer,metres:dist(q.p,q.swimmer)}
 }
 
-export function surveyBoats({seed='Halcyon',near,radius=260,limit=12,tier,site,water}={}){
+// With --board, replay a first arrival independently of the static
+// survey. Include live parked collisions, real input and the actual menu
+// priority. Loading an address must never create a second copy of a hull.
+function depart(land,seed,row){
+  const {id,start}=row,[x,z]=row.p
+  const g=new Game({seed,p:start.point.slice(),centre:start.point.slice(),yaw:start.headingIn,
+    town:'Survey'},{mode:'explore',testKit:false,nonce:1})
+  for(let i=tile(x-23);i<=tile(x+23);i++)for(let j=tile(z-23);j<=tile(z+23);j++){
+    const data=land.generate(i,j,0,'coarse')
+    g.integrate(structuredClone(data,{transfer:transferList(data)}))
+  }
+  g.readyAtSpawn(true)
+  const b=g.boats.get(id)
+  assert.ok(b&&boatCode(b.order)===row.code,id+' · changed or missing vessel')
+  const controls={w:false,a:false,d:false,s:false,hit:false,looking:false,slow:false,jump:false,run:false}
+  g.update(1/60,controls)
+  if(start.from==='bank'){
+    const to=start.ladderApproach
+    for(let i=0;i<720&&dist(g.p,to)>.11;i++){
+      g.camYaw=heading(sub(to,g.p))
+      g.update(1/60,{...controls,w:true})
+    }
+    assert.ok(g.swimming&&dist(g.p,to)<.24,id+' · ladder out of reach from bank')
+  }
+  g.camYaw=heading(sub(b.p,g.p))
+  g.pitch=Math.atan2(g.y+1.23-b.waterY-.44,dist(b.p,g.p))
+  g.updateContext()
+  const offered=()=>g.prompt?.action==='helm'&&g.prompt.item===b
+  for(let n=0;n<g.interactionChoices.length&&!offered();n++)cycleChoice(g)
+  assert.ok(offered(),id+' · missing prompt from '+start.from+' at '+g.p+' near '+b.p)
+  const helm=g.prompt.label.split('  ·  ')[0]
+  g.interact(false,choiceIntent(g))
+  assert.equal(g.helm?.id,id,id+' · boarding')
+  const from=b.p.slice()
+  for(let i=0;i<240&&dist(b.p,from)<.95;i++)g.update(1/60,{...controls,w:true,slow:true})
+  const metres=dist(b.p,from)
+  assert.ok(metres>.78&&!b.grounded&&b.v>0&&validFleet(g.snapshot()),id+' · departure')
+  for(let i=0;i<120&&b.v>0;i++)g.update(1/60,{...controls,jump:true})
+  assert.equal(b.v,0,id+' · braking')
+  return {boat:id,helm,metres,underKeel:b.depth-b.plan.draft}
+}
+
+export function surveyBoats({seed='Halcyon',near,radius=260,limit=12,tier,site,water,board=false}={}){
   if(typeof seed!=='string'||!seed||seed.length>80)throw Error('Expected a world seed of 1–80 characters')
   if(near&&(!Array.isArray(near)||near.length!==2||!near.every(Number.isFinite)))throw Error('Expected --near=EAST,SOUTH in metres')
   if(!(Number.isFinite(radius)&&radius>0&&radius<=16852))throw Error('Expected a positive radius up to 16852 metres')
@@ -66,7 +112,10 @@ export function surveyBoats({seed='Halcyon',near,radius=260,limit=12,tier,site,w
     activate(space,land,s.p)
     const result=verify(space,s)
     checked++
-    if(result)boats.push(result)
+    if(result){
+      if(board)result.departure=depart(land,seed,result)
+      boats.push(result)
+    }
     if(boats.length>=limit)break
   }
   return {seed,origin,radius,tier,site,water,charted:options.length,checked,boats}
@@ -75,7 +124,7 @@ export function surveyBoats({seed='Halcyon',near,radius=260,limit=12,tier,site,w
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   try{
     const string={type:'string'}
-    const {values:v}=parseArgs({options:{seed:string,near:string,radius:string,limit:string,tier:string,site:string,water:string}})
+    const {values:v}=parseArgs({options:{seed:string,near:string,radius:string,limit:string,tier:string,site:string,water:string,board:{type:'boolean'}}})
     if(v.near!==undefined)v.near=v.near.split(',').map(s=>s.trim()?Number(s):NaN)
     for(const k of ['radius','limit'])if(v[k]!==undefined)v[k]=Number(v[k])
     console.log(JSON.stringify(surveyBoats(v),null,2))

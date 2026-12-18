@@ -132,10 +132,13 @@ test('walk from dry land across a real volcanic lake shelf to a clear port-side 
 })
 
 test('the discovery survey finds a real legendary harbour berth and a dry arrival in Talon',()=>{
-  const result=surveyBoats({seed:'Talon',near:[323881,18861],radius:60,tier:'legendary'})
+  const result=surveyBoats({seed:'Talon',near:[323881,18861],radius:60,tier:'legendary',board:true})
   assert.equal(result.checked,1)
   const [b]=result.boats
   assert.equal(b.code,'EW1-trimaran-344efdea-0a')
+  assert.equal(b.departure.boat,b.id)
+  assert.ok(b.departure.metres>.5&&b.departure.underKeel>0)
+  assert.equal(b.departure.helm,'Take helm')
   assert.equal(b.site,'harbour')
   assert.ok(b.depth>b.draft&&b.start.from==='land')
   assert.ok(dist(b.start.point,[323883.54,18861.12])<.05)
