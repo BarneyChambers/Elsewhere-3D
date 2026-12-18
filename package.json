@@ -21,6 +21,7 @@
     "pack:server": "pnpm build && node tools/package-server.mjs",
     "test:relay": "node tools/relay-benchmark.mjs",
     "review": "node tools/readiness.mjs",
+    "review:visual": "node tools/visual-review.mjs",
     "review:play": "node tools/play-smoke.mjs",
     "review:recovery": "node tools/recovery-smoke.mjs",
     "review:timings": "node tools/benchmark-runs.mjs",

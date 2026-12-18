@@ -56,7 +56,10 @@ bool fullDetail(vec3 p){
  if(any(lessThan(c,ivec2(0)))||any(greaterThan(c,ivec2(4))))return false;
  if((loadedSectors&(1<<(c.x+c.y*5)))==0)return false;
  vec3 rel=p-cameraPosition;
- float range=length(vec3(rel.x,rel.y*.36,rel.z));
+ // A steep look down from flight should hand the whole distant slope
+ // to the horizon mesh. The compressed vertical range belongs to ground
+ // cameras, where we want the detailed roofs of nearby tall buildings.
+ float range=flight>.5?length(rel):length(vec3(rel.x,rel.y*.36,rel.z));
  float coverage=1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
  float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  return coverage>threshold;

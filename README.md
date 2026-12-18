@@ -187,3 +187,11 @@ The game pins the [Elsewhere generator](https://github.com/BarneyChambers/Elsewh
 Use a clean recursive checkout, Node 24 and pnpm 11.25.0. Run pnpm install --frozen-lockfile, pnpm build and pnpm verify:release. Keep dist/game-manifest.json and Elsewhere/dist/atlas-manifest.json with the corresponding HTML files. The game receipt identifies both commits, world and game save formats, generator, dependency lock, art and audio inventory, channel and exact file hash. A local or archive build cannot pass the release check. Copy the support label from Field guide → Credits. The co-op token remains separate from the file hash.
 
 Review changes to assets before replacing individual SHA-256 values in tools/runtime-assets.json. The check rejects extra, changed and missing files. A matching hash establishes byte identity only. Check provenance, permissions and visual quality separately.
+
+### Fixed flight comparisons
+
+All 18 mass movement visits have an in-game photograph, a cross-section and a saved flight viewpoint. The settled profile controls both the ground and distant slope. In flight, the renderer measures the full viewing distance to avoid painting close terrain into a distant aerial shot.
+
+After a build, run `pnpm review:visual` with development dependencies, local Playwright and Chrome. It opens three named survey cards offline at 1280 × 720, compares local colours and detail against the checked-in photographs and saves eight motion frames per site under `dist/review`. To inspect one site, run `pnpm review:visual rockslide`. The JSON includes graphics device, build, camera, measured differences and thresholds. Review the frames when the camera, terrain, weather or hardware changes. The command never replaces the original pictures.
+
+Tolerances are local engineering checks calibrated on one desktop. The weight of a single coloured pixel in the mean error is its mean absolute change across the three colour channels. The changed fraction counts differences over 24 on that scale. Detail compares the average difference from four neighbouring pixels in luminance. The snow patch also limits the fraction with luminance contrast over 10. A moving landmark and a missing light must trigger the synthetic checks.

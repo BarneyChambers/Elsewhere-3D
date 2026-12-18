@@ -1,0 +1,92 @@
+// Compare rendered pixels against a reviewed, versioned in-game photograph.
+// All scenes run offline in fresh profiles. This tool never updates references.
+import {createRequire} from 'node:module'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+import {compareRegions} from './visual-metrics.mjs'
+
+const local=createRequire(import.meta.url)
+const {chromium}=local('playwright'),decode=local('sharp')
+const viewport={width:1280,height:720}
+const scenes={
+  rockslide:[
+    {name:'snow and loose toe',box:[561,475,317,88],mean:9,changed:.055,detail:1.35,spikes:.029},
+    {name:'exposed headwall',box:[440,200,197,128],mean:14,changed:.15,detail:2.1},
+    {name:'settled apron',box:[669,302,223,322],mean:12,changed:.085,detail:1.25}
+  ],
+  'slump-block':[
+    {name:'scarp and benches',box:[327,165,498,247],mean:14,changed:.17,detail:2},
+    {name:'displaced mass',box:[661,316,262,189],mean:11,changed:.14,detail:1.6}
+  ],
+  'block-glide':[
+    {name:'forest opening',box:[407,232,417,239],mean:14,changed:.16,detail:2.8},
+    {name:'slab',box:[692,416,188,131],mean:10,changed:.08,detail:1.5}
+  ]
+}
+async function rgb(file){
+  const {data,info}=await decode(file).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true})
+  return {data,width:info.width,height:info.height}
+}
+
+const root=resolve('dist')
+const dir=resolve(process.env.ELSEWHERE_REVIEW||join(root,'review','visual-'+Date.now()))
+const release=JSON.parse(await readFile(join(root,'game-manifest.json'),'utf8'))
+const visits=JSON.parse(await readFile('assets/formations/visits.json','utf8'))
+const files=process.argv.slice(2)
+if(files.some(k=>!Object.hasOwn(scenes,k)))throw Error('Expected '+Object.keys(scenes).join(', '))
+const report={format:'elsewhere-visual/1',release,viewport,frames:[],errors:[]}
+await mkdir(dir,{recursive:true})
+const browser=await chromium.launch({headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
+  args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+report.browser=browser.version()
+try{
+  for(const id of files.length?files:Object.keys(scenes)){
+    const [seed,formation,camera]=visits[id]
+    const ctx=await browser.newContext({viewport,offline:true,deviceScaleFactor:1})
+    const page=await ctx.newPage()
+    page.setDefaultTimeout(60000)
+    page.on('pageerror',err=>report.errors.push({id,error:err.message}))
+    page.on('console',m=>{if(m.type()==='error')report.errors.push({id,error:m.text().slice(0,320)})})
+    try{
+      const url=pathToFileURL(join(root,'Elsewhere 3D.html')).href+'?capture=off&formation='+encodeURIComponent(id)
+      await page.goto(url,{timeout:140000,waitUntil:'domcontentloaded'})
+      await page.locator('[data-do="surveyFly:'+id+'"]').click()
+      await page.locator('#hud:not([hidden])').waitFor({timeout:150000})
+      await page.keyboard.press('h')
+      await page.locator('#hud[hidden]').waitFor({state:'attached'})
+      await page.waitForTimeout(4400)
+      const device=await page.locator('#game').evaluate(async canvas=>{
+        for(let i=0;i<42;i++)await new Promise(r=>requestAnimationFrame(r))
+        const gl=canvas.getContext('webgl2')
+        const ext=gl.getExtension('WEBGL_debug_renderer_info')
+        return {name:gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
+          width:canvas.width,height:canvas.height,lock:!!document.pointerLockElement}
+      })
+      assert.equal(device.lock,false)
+      const shot=await page.screenshot({path:join(dir,id+'.png')})
+      const reference=await rgb('assets/formations/'+id+'.webp')
+      const results=compareRegions(reference,await rgb(shot),scenes[id])
+      const failed=results.filter(t=>t.failures.length)
+      const frame={id,seed,formation,camera,device,results,passed:!failed.length}
+      report.frames.push(frame)
+      console.log(id,failed.length?JSON.stringify(failed):'passed',device.name)
+      // A short series of original frames for a human motion review.
+      // Sample the same rightward strafe without hiding missing frames.
+      await page.keyboard.down('d')
+      try{
+        for(let i=0;i<8;i++){
+          await page.waitForTimeout(85)
+          await page.screenshot({path:join(dir,id+'-motion-'+i+'.png')})
+        }
+      }finally{await page.keyboard.up('d')}
+    }catch(e){report.errors.push({id,error:e.message})}
+    finally{await ctx.close()}
+  }
+}finally{
+  await browser.close()
+  await writeFile(join(dir,'report.json'),JSON.stringify(report,null,2)+'\n')
+}
+assert.deepEqual(report.errors,[])
+assert.ok(report.frames.length&&report.frames.every(q=>q.passed),'Review the captured changes in '+dir)
