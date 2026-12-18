@@ -1,7 +1,10 @@
 // Pattern coordinates in the bind frame keep markings fixed when a joint
 // moves. Filtering by footprint softens sub-pixel checks and thread detail.
 export const clothVertex=`
-attribute float lid;
+attribute vec2 faceMotion;
+#ifdef USE_SKINNING
+ uniform vec4 speechPose;
+#endif
 attribute vec3 dye;
 attribute vec4 finish;
 varying vec4 clothPoint;
@@ -11,6 +14,14 @@ void tailor(inout vec3 p,float clock){
   clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
+  float lid=faceMotion.x;
+  if(faceMotion.y<0.){
+    float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
+    p.y+=faceMotion.y*.0036*tremor;
+  }
+  #ifdef USE_SKINNING
+    p.y-=max(0.,faceMotion.y)*.008*speechPose.w;
+  #endif
   if(lid!=0.){
     float phase=abs(fract(clock*.237+uv.y)-.5);
     p.y-=lid*(1.-smoothstep(.004,.023,phase))*.96;
@@ -66,6 +77,18 @@ vec3 printCloth(vec3 col){
     float stain=fleck(soiled*14.+1.)+.28*fleck(soiled*54.)+.14*fleck(soiled*161.);
     col=mix(col,vec3(.29,.207,.135),smoothstep(.97,.99,dirt+.55*mud-.22*clothPoint.y)*mud);
     col=mix(col,vec3(.29,.036,.026),smoothstep(1.14,1.22,stain+.49*blood)*min(1.,blood*1.77));
+  }
+  if(surfaceFinish.x< -1.5&&fade>.01){
+    // Stable rest-space marks, filtered out as the face recedes.
+    vec2 q=uv+clothPoint.w;
+    if(surfaceFinish.x< -2.5){
+      float lock=fleck(vec2(q.x*264.+3.*sin(q.y*21.),q.y*28.));
+      col*=1.+fade*(lock-.5)*.48;
+    }else{
+      float spot=smoothstep(.77,.94,fleck(q*362.));
+      float warmth=fleck(q*48.)-.5;
+      col*=vec3(1.)+fade*(warmth*vec3(.075,.131,.154)-spot*vec3(.17,.24,.27));
+    }
   }
   if(surfaceFinish.x<-.5)return col;
   return col*(1.+.041*sin(1533.*uv.y)*sin(1286.*uv.x)*fade);

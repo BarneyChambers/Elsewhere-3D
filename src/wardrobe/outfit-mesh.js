@@ -117,7 +117,7 @@ export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)
   }else build(b,state,null,helmet)
-  const geo=b.finish(skinned)
+  const geo=b.finish(skinned,true)
   shapeBody(geo,b.anchor,b.person,state.seed)
   return geo
 }

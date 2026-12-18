@@ -372,8 +372,9 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 
 The wardrobe takes sector metadata through weighted clothing selection and validated equipment slots to fitted geometry. The offline studio renders the same patterns.
 
-- **Source** [DNA format](src/dna-format.mjs) · [traits](src/wardrobe/dna.js) · [identity](src/wardrobe/identity.js) · [morph fields](src/wardrobe/morph.js)
+- **Source** [DNA format](src/dna-format.mjs) · [editor](src/wardrobe/editor.js) · [traits](src/wardrobe/dna.js) · [identity](src/wardrobe/identity.js) · [morph fields](src/wardrobe/morph.js)
 - **Tests** [DNA and deformation](tests/dna.test.mjs)
+- **Tools** [character validation](tools/check-characters.mjs)
 - **Source** [venue catchments](src/wardrobe/sites.js)
 - **Tests** [portrait and fit](tests/wardrobe-portraits.test.mjs)
 - **Tools** [physical poses](tools/wardrobe/physics.js)

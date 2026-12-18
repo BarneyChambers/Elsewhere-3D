@@ -25,7 +25,7 @@ export function fitSurvivor(actor,game,helmet=null){
     actor.identity=game.dna?identity(game.dna):null
     actor.dna=game.dna
   }
-  const state=visibleWardrobe(game)??actor.identity?.state
+  const state=visibleWardrobe(game,actor.identity?.state)
   const blood=actor.view?.settings?.blood!==false
   if(!changed&&actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
   const mesh=actor.mesh
@@ -41,7 +41,7 @@ export function fitSurvivor(actor,game,helmet=null){
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
   const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
-  const material=actor.outfitMaterial??=actor.view.material()
+  const material=actor.outfitMaterial??=actor.view.material({speechPose:{value:actor.face?.state}})
   material.defines.TAILORED=1
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask

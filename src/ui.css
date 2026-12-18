@@ -345,6 +345,21 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .creation .rule{margin:16px 0}
 .creation .choice{padding:clamp(9px,1.65vh,19px) 15px}
 .creation .actions{margin-top:18px}
+.createGrid:has(.dnaPanel:not([hidden])) .worldPick{display:none}
+.dnaPanel{min-width:0;padding:12px;background:#0c1514;border:1px solid var(--line)}
+.dnaPanel strong{margin-right:auto;font:24px var(--credit);color:var(--warm);text-transform:uppercase}
+.dnaBar,.dnaTabs,.dnaRow{display:flex;align-items:center;gap:6px;padding:3px;min-width:0;font:var(--mono)}
+.dnaBar,.dnaTabs{flex-wrap:wrap}
+.dnaBar input,.dnaRow input,.dnaRow select{flex:1;min-width:45px;width:70px;accent-color:var(--warm)}
+.dnaRow span{width:108px}
+.dnaRow{border-bottom:1px solid var(--line);min-height:30px}
+.dnaPanel button,.dnaBar button,#editBody{font:var(--mono);padding:7px;background:#ffffff0d;color:#e4e3d7}
+.dnaPanel button:hover,.dnaBar button:hover,.dnaTabs button[aria-pressed=true],#editBody{background:var(--warm);color:#141715}
+.dnaRow button{padding:4px 7px}
+.dnaPanel button:disabled{opacity:.35}
+#dnaNote{color:var(--dim);font:var(--mono);min-height:20px}
+#editBody{text-transform:uppercase;font-weight:bold;padding:12px}
+@media(max-width:830px){.createGrid:has(.dnaPanel:not([hidden])) .fitting{position:sticky;top:0;z-index:2}.dnaRow span{width:80px}}
 .fitting{display:grid;grid-template-rows:1fr auto auto;isolation:isolate;min-width:0;background:#101614;border:1px solid var(--line)}
 #stand{min-height:280px;position:relative;overflow:hidden;
  background:radial-gradient(ellipse 36% 4% at 50% 90%,#080909 1%,#08090980 50%,transparent 91%),

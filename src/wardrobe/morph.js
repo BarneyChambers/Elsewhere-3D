@@ -2,18 +2,24 @@ import {roll} from '../geo.js'
 
 // Compactly supported C1 ellipsoids. Each target stores only affected
 // indices and one scalar per vertex. Displacement is in metres.
-export function target(position,centre,radius,delta){
+export function target(position,centre,radius,delta,scratch){
   if(![centre,radius,delta].every(a=>a.length===3&&a.every(Number.isFinite))||
     radius.some(x=>x<=0))throw Error('Invalid morph field')
-  const indices=[],weights=[]
+  const indices=scratch?.indices??new Uint32Array(position.count)
+  const weights=scratch?.weights??new Uint16Array(position.count)
+  let count=0
   const inv=radius.map(r=>1/(r*r))
   for(let i=0;i<position.count;i++){
-    const x=position.getX(i)-centre[0],y=position.getY(i)-centre[1],z=position.getZ(i)-centre[2]
+    const y=position.getY(i)-centre[1]
+    if(Math.abs(y)>=radius[1])continue
+    const x=position.getX(i)-centre[0],z=position.getZ(i)-centre[2]
     const t=1-x*x*inv[0]-y*y*inv[1]-z*z*inv[2]
-    if(t>0){indices.push(i);weights.push(Math.round(65535*t*t))}
+    if(t>0){
+      indices[count]=i
+      weights[count++]=Math.round(65535*t*t)
+    }
   }
-  const Index=position.count<=65536?Uint16Array:Uint32Array
-  return {indices:Index.from(indices),weights:Uint16Array.from(weights),delta,centre,inv}
+  return {indices:indices.subarray(0,count),weights:weights.subarray(0,count),delta,centre,inv}
 }
 
 // Compose fields in order. For p'=p+d*w(p), J=I+d grad(w)^T.
@@ -29,7 +35,7 @@ export function applyTarget({position,normal},{indices,weights,delta,centre,inv}
     const u=s*(x-centre[0])*inv[0],v=s*(y-centre[1])*inv[1],r=s*(z-centre[2])*inv[2]
     const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i)
     const f=(a*nx+b*ny+c*nz)/(1+a*u+b*v+c*r)
-    const length=Math.hypot(nx-u*f,ny-v*f,nz-r*f)||1
+    const length=Math.sqrt((nx-u*f)**2+(ny-v*f)**2+(nz-r*f)**2)||1
     normal.setXYZ(i,(nx-u*f)/length,(ny-v*f)/length,(nz-r*f)/length)
     position.setXYZ(i,x+a*w,y+b*w,z+c*w)
   }
@@ -38,11 +44,15 @@ export function applyTarget({position,normal},{indices,weights,delta,centre,inv}
 
 export function shapeBody(geo,{Head,neck,Hips},person,seed){
   const {traits,loss,physique}=person
+  // Reuse both buffers within a single bake. Consume the view before
+  // generating the next target, with no shared mutable state across actors.
+  const count=geo.attributes.position.count
+  const scratch={indices:count<=65536?new Uint16Array(count):new Uint32Array(count),weights:new Uint16Array(count)}
   const value=i=>traits?(traits[i]-31.5)/31.5:roll(seed,2000+i)+roll(seed,2100+i)-1
   const move=(x,y,z,rx,ry,rz,dx,dy,dz,amount)=>{
     if(Math.abs(amount)<.001)return
     const field=target(geo.attributes.position,[x*.001,y*.001,z*.001],
-      [rx*.001,ry*.001,rz*.001],[dx*.001,dy*.001,dz*.001])
+      [rx*.001,ry*.001,rz*.001],[dx*.001,dy*.001,dz*.001],scratch)
     applyTarget(geo.attributes,field,amount)
   }
   // Find the eye line with the same rig adaptation as Tailor.fit.

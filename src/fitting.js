@@ -1,3 +1,7 @@
+import {editorHTML,mountEditor} from './wardrobe/editor.js'
+import {identity} from './wardrobe/identity.js'
+import {outfitMesh} from './wardrobe/outfit-mesh.js'
+import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
 import {fingers} from './shaders.js'
@@ -7,23 +11,28 @@ import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {esc,icon} from './icons.js'
 
-const options=['Idle_Loop','walk','Sprint_Loop']
-const labels=['Idle','Walk','Sprint']
+const options=['Idle_Loop','walk','Sprint_Loop','Idle_Talking_Loop']
+const labels=['Idle','Walk','Sprint','Talk']
 const $=id=>document.getElementById(id)
 export function fittingHTML(app){
   return `<aside class="fitting">
     <div id="stand" role="img" aria-label="Draggable 3D survivor preview">
-      <span class="turnHint">${icon('rotate',15)} Drag to turn</span><span id="stageStatus"></span>
+      <span class="turnHint">${icon('rotate',15)} Drag to turn · Scroll to zoom</span><span id="stageStatus"></span>
     </div>
     <nav class="poses" aria-label="Preview animation">${labels.map((name,i)=>`<button data-pose="${i}">${name}</button>`).join('')}</nav>
     <div class="changeOutfit"><button id="previousRig" aria-label="Previous survivor">${icon('back')}</button>
       <select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${esc(v)}</option>`).join('')}</select>
       <button id="nextRig" aria-label="Next survivor">${icon('arrow')}</button>
     </div>
-  </aside>`
+    <button id="editBody">Customise survivor</button>
+    <div class="dnaBar"><button id="bodyView">Body</button><button id="faceView">Face</button>
+      <input type="range" id="studioLight" aria-label="Key light" min=".25" max="2" step=".05" value="1"></div>
+  </aside>${editorHTML}`
 }
 function discard(rig){
   if(!rig)return
+  rig.custom?.geometry.dispose()
+  rig.custom?.material.dispose()
   rig.patch?.dispose()
   rig.root.removeFromParent()
   for(const m of rig.meshes){
@@ -33,10 +42,11 @@ function discard(rig){
   }
 }
 
-// Only the chosen survivor and three clips are drawn here. The terrain,
+// Only the chosen survivor and preview clips are drawn here. The terrain,
 // worker, vehicle textures and crowd poses are left unloaded until Start.
 export class Fitting{
   constructor(){
+    this.zoom=1;this.pan=0
     this.yaw=-.43
     this.pose=0;this.ticket=0
   }
@@ -54,6 +64,7 @@ export class Fitting{
       const l=new THREE.DirectionalLight(color,power)
       l.position.set(x,y,z);this.scene.add(l)
       if(z>0){
+        this.key=l
         l.castShadow=true
         l.shadow.mapSize.set(1024,1024)
         l.shadow.normalBias=.012;l.shadow.bias=-.00031
@@ -65,8 +76,13 @@ export class Fitting{
     plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
     let drag
     const c=gl.domElement
-    c.onpointerdown=e=>{drag=[this.yaw,e.clientX];c.setPointerCapture(e.pointerId)}
-    c.onpointermove=e=>{if(drag){this.yaw=drag[0]+(e.clientX-drag[1])*.014;this.force=true}}
+    c.onpointerdown=e=>{drag=[this.yaw,e.clientX,this.pan,e.clientY];c.setPointerCapture(e.pointerId)}
+    c.onpointermove=e=>{if(drag){this.yaw=drag[0]+(e.clientX-drag[1])*.014;this.pan=THREE.MathUtils.clamp(drag[2]+(e.clientY-drag[3])*.002/this.zoom,-1,1);this.force=true}}
+    c.onwheel=e=>{
+      e.preventDefault()
+      this.zoom=THREE.MathUtils.clamp(this.zoom*Math.exp(-e.deltaY*.001),.72,3)
+      this.force=true
+    }
     c.onlostpointercapture=c.onpointerup=()=>{drag=null}
   }
   mount(app){
@@ -87,7 +103,11 @@ export class Fitting{
     }
     try{
       if(!this.gl)this.create()
+      this.app=app
       stand.append(this.gl.domElement)
+      mountEditor(this,app,stand)
+      $('studioLight').value=this.key.intensity/2.45
+      this.dirty=true
       this.load(app.outfit);this.refresh()
     }catch{
       $('stageStatus').textContent='WebGL 2 is required for 3D.'
@@ -100,6 +120,7 @@ export class Fitting{
     this.force=true
   }
   async load(name){
+    this.refreshEditor?.()
     if(this.rig?.name===name&&this.pending===name){this.refresh();return}
     const ticket=++this.ticket
     this.pending=name
@@ -137,6 +158,7 @@ export class Fitting{
             diffuseColor.rgb=mix(r,vec3(r.r*.81,r.r*.169+r.g*.67,r.b*.61+r.r*.01),orange);
           `)
       }
+      this.dirty=true
       this.scene.add(root)
       this.mixer=new THREE.AnimationMixer(root)
       const clip=key=>animations.find(a=>a.name===key)
@@ -147,6 +169,41 @@ export class Fitting{
       if(ticket===this.ticket&&$('stageStatus'))$('stageStatus').textContent='Preview unavailable'
       console.error(err)
     }
+  }
+  sculpt(){
+    const rig=this.rig,{mesh,name}=rig
+    this.dirty=false
+    const code=this.app.dna
+    this.scene.children.find(o=>o.isHemisphereLight).intensity=code?1.09:1.81
+    mesh.visible=!code
+    if(rig.custom)rig.custom.visible=!!code
+    if(!code||rig.code===code&&rig.stage===this.stage)return
+    const {state,traits}=identity(code,this.stage)
+    const model=name==='female-mechanic'?1:name==='fisherman'?2:0
+    const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,traits})
+    if(!rig.custom){
+      const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
+      rig.clock={value:0}
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.studioTime=rig.clock
+        shader.uniforms.speechPose={value:this.face.state}
+        shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
+          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tailor(transformed,studioTime);paint=dye;')
+        shader.fragmentShader=clothFragment+'varying vec3 paint;\n'+
+          shader.fragmentShader.replace('#include <normal_fragment_begin>',
+            '#include <normal_fragment_begin>\n normal*=faceDirection;').replace('#include <color_fragment>','diffuseColor.rgb=.81*pow(max(printCloth(paint),vec3(0.)),vec3(2.2));')
+      }
+      const skin=rig.custom=new THREE.SkinnedMesh(geo,material)
+      skin.bind(mesh.skeleton,mesh.bindMatrix)
+      skin.position.copy(mesh.position);skin.quaternion.copy(mesh.quaternion);skin.scale.copy(mesh.scale)
+      skin.frustumCulled=false
+      skin.castShadow=skin.receiveShadow=true
+      mesh.parent.add(skin)
+    }else{
+      rig.custom.geometry.dispose()
+      rig.custom.geometry=geo
+    }
+    rig.code=code;rig.stage=this.stage
   }
   transition(){
     this.refresh()
@@ -169,16 +226,24 @@ export class Fitting{
       this.cam.position.z=Math.max(3.97,3.19/this.cam.aspect);this.cam.updateProjectionMatrix()
       this.width=w;this.height=h
     }
+    if(this.dirty)this.sculpt()
     this.rig.root.rotation.y=this.yaw
     const dt=Math.min(.08,(t-(this.last||t-16))*.001)
-    this.mixer.update(dt);this.face.animate(this.mixer.time,dt)
+    this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
     const bend=this.pose===2?.78:.34
     this.bend.lerp(new THREE.Vector2(bend,bend+.019),1-Math.exp(-dt*14))
+    if(this.rig.clock)this.rig.clock.value=this.mixer.time
+    const target=this.close?this.rig.root.getObjectByName('Head').getWorldPosition(this.headPoint??=new THREE.Vector3()):null
+    const cy=(target?target.y+.08:.874)+this.pan
+    const distance=(this.close?Math.max(.91,.78/this.cam.aspect):Math.max(3.97,3.19/this.cam.aspect))/this.zoom
+    this.cam.position.set(target?.x||0,cy+(this.close?.025:.216),(target?.z||0)+distance)
+    this.cam.lookAt(target?.x||0,cy,target?.z||0)
     this.gl.render(this.scene,this.cam)
     this.last=t;this.force=false
   }
   clear(){
     this.ticket++
+    this.refreshEditor=null
     this.mixer?.stopAllAction()
     discard(this.rig)
     this.gl?.domElement.remove()

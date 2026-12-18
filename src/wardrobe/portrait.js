@@ -140,8 +140,14 @@ function skullMesh(b,f){
     const socket=front?bell(y+5,28)*bell(Math.abs(x)-32,30):0
     const jaw=front?bell(y+61,33)*bell(Math.abs(x)-47,28):0
     const mottled=loss?(.5+loss*.5)*(.36*socket+.29*jaw+.12*roll(b.seed,8821+side*53+levels[b.lod][k])):0
-    const shade=1-eye*(.061+f.age*.063+loss*.29)-loss*.21*cheek-.086*limit((-y-90)/14)-mottled
-    return b.add('Head',colour,x,1640+y,z,shade)
+    const nose=front?bell(y+46*f.length,9)*bell(x,21):0
+    const lowerLip=front?bell(y+72*f.length,10)*bell(x,29):0
+    const temple=bell(Math.abs(x)-67,21)*bell(y-4,62)
+    const shade=Math.max(.18,1-eye*(.154+f.age*.091+loss*.29)-loss*.21*cheek-
+      .15*limit((-y-84)/19)-mottled-.18*nose-.13*lowerLip-.09*temple)
+    const index=b.add('Head',colour,x,1640+y,z,shade)
+    b.finishData[index*4]=-2
+    return index
   }))
   // The crown belongs to the hair shell. Stop the skin once a whole
   // band lies above the highest possible hairline, including at LOD.
@@ -331,7 +337,7 @@ function expression(b,f,surface){
       for(let i=first;i<b.points.length;i++){
         const p=b.points[i],local=(p.x-b.anchor.Head.x)/size
         const tilt=f.tilt*(s*local-eyesApart)/span
-        b.lids[i]=(p.y-b.anchor.Head.y-size*(101+tilt))*.001
+        b.lids[2*i]=(p.y-b.anchor.Head.y-size*(101+tilt))*.001
       }
     }
     const brow=upper=>[-1,-.52,.05,.52,1].map((t,i)=>{
@@ -444,7 +450,9 @@ export function face(b,f,covered){
     }
   }
   if(f.beard&&!f.loss&&!gear.mask&&!gear.respirator&&!b.far)facialHair(b,f,mesh)
+  const start=b.points.length
   hairline(b,f,mesh,gear)
+  for(let i=start;i<b.points.length;i++)b.finishData[i*4]=-3
 }
 
 // Lofts follow the head at the root. Long ends blend progressively toward
