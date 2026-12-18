@@ -1,6 +1,7 @@
 // Horizontal coordinates are always Elsewhere metres [east, south]. Rebase only on the GPU.
 export * from '../Elsewhere/src/math.js'
-import { clamp, mix, contains, inside, dist, add, sub, unit, normal } from '../Elsewhere/src/math.js'
+import { clamp, mix, contains, inside, dist, add, sub, unit, normal, segDist2 } from '../Elsewhere/src/math.js'
+import {walkConnection} from '../Elsewhere/src/topology.js'
 import {roadWidth,canStripe,roadMaterials,roadSurface} from './road-profile.js'
 import {sectorMetres,sectorIndex,sectorId} from '../Elsewhere/src/world-contract.js'
 export const SIZE = sectorMetres
@@ -37,6 +38,14 @@ export function width(t) {
 }
 export const street = t => !!t.highway && !['steps','footway','cycleway','path','track'].includes(t.highway)
 export const lane = t => street(t) && t.highway!=='service'
+// Reprojected lamps and prop bounds can occupy a passenger approach even
+// when their map pins sit on clear pavement. Include the final kerb link.
+export function blocksBoarding(f,p,margin){
+  if(!f.roadAnchor&&!f.boarding)return false
+  const path=walkConnection(f).p,gap=width(f.tags)*.5+margin
+  for(let i=1;i<path.length;i++)if(segDist2(p,path[i-1],path[i])<gap*gap)return true
+  return false
+}
 // Mapped sidewalks are separate Elsewhere ways. Do not assume an urban
 // pavement on every residential street, pass and intercity link.
 export const pavedRoute=t=>lane(t)&&canStripe(t)

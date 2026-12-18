@@ -51,7 +51,10 @@ function movement(g,paused,v){
   const events=trackPeer(g),cut=g.melee?.active
   const reach=g.interaction
   let velocity=g.velocity
-  if(v&&!g.board)velocity=[Math.sin(v.yaw)*v.v,-Math.cos(v.yaw)*v.v]
+  if(v&&!g.board){
+    const s=Math.sin(v.yaw),c=Math.cos(v.yaw),lateral=v.lateral||0
+    velocity=[s*v.v+c*lateral,-c*v.v+s*lateral]
+  }
   if(paused&&!v||g.dead||!g.speed&&!v||!velocity)velocity=[0,0]
   const wear=!g.wardrobe&&visibleGear.some(key=>g.equip?.[key])
   return {stamp:stamp(g),velocity:velocity.map(round),camYaw:round(g.camYaw%(2*Math.PI)),

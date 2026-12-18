@@ -12,6 +12,8 @@ export function depthAt(space,p,ref){
   if(space.shallow?.(p))return .31
   const depth=riverDepth(space.get?.(p),p)
   if(depth>0)return clamp(depth/.89,.008,1)
+  const bed=space.bedHeight?.(p)
+  if(bed!=null)return clamp(-bed/.89,0,1)
   let distance=range
   for(const u of rays){
     if(space.water(add(p,u,distance),ref))continue
@@ -39,4 +41,3 @@ export function immersion(g,dt){
   if(!g.swimming&&g.immersion<.002)g.immersion=0
   return g.space.ground(g.p,g.y)-g.immersion*.89
 }
-

@@ -1,4 +1,4 @@
-import {add,centerBox,clamp,dist2,dot,hits,inShape,normal,segDist2,street,sub,unit,width,water} from './geo.js'
+import {add,blocksBoarding,centerBox,clamp,dist2,dot,hits,inShape,normal,segDist2,street,sub,unit,width,water} from './geo.js'
 import {touchesJunction} from './junctions.js'
 
 // Elsewhere locates a light along a verge. The 3D carriageway can be
@@ -12,6 +12,7 @@ export function clearLamp(p,features,id){
     if(f.id===id||!hits(vicinity,f.box))continue
     const t=f.tags
     if(f.kind==='line'){
+      if(blocksBoarding(f,p,clearance))return false
       if(!road(t)&&!f.campus&&!water(t)&&!t.barrier)continue
       const gap=t.barrier?.46:width(t)*.5+clearance
       for(let j=1;j<f.p.length;j++)if(segDist2(p,f.p[j-1],f.p[j])<gap*gap)return false

@@ -36,6 +36,25 @@ Open **Settings** from the title or pause menu. **Camera movement** follows the 
 
 Reduced motion stops menu animations, camera bob, speed zoom and impact shake. The flight camera keeps a level horizon and reports the bank angle in words. Reduced flashes remove lightning flashes, muzzle flashes, explosive glare and the sudden red damage overlay. Indicators and emergency lights stay steady while active. The weather, smoke, damage text, health and low-resource warnings remain visible. Aiming still follows the survivor’s breathing. The world can still move or change in brightness, especially while turning, travelling or changing time of day.
 
+## Using the local map
+
+Press **M** and **Tab** to the local street map. North is up. On the focused map, the arrow keys move the centre by the **Step** distance, **+** and **−** zoom, **Home** returns the centre to you, **Enter** pins the centre and **Delete** clears your waypoint. **Esc** closes the map.
+
+Use **Tab** to reach the same controls as buttons. Under **Nearby and saved places**, choose a landmark, companion, field note or current objective. Choose **Pin selected place**, then **Walk route** or **Drive route**. If no route is available, your pin stays in place. Choose another destination or try the route again.
+
+Distances and directions are measured from your survivor, even after you pan. A screen reader can read the focused controls, centre, waypoint and result. While you pan or zoom, the map waits for a pause before announcing the new view. The list includes up to 32 nearby labels. Move the centre or zoom to find more. The drawn terrain, live movement and the separate world atlas still need visual inspection.
+
+## Hold and toggle controls
+
+**Settings → Hold and toggle controls** changes how aiming, guarding and movement work. The options stay on this device. The controls below describe the defaults.
+
+- **Backquote** dodges backward on foot. Hold a movement key for another direction. **Backslash** shoves without a ranged item. Both still cost stamina. You can lengthen the double-tap window or turn it off.
+- With a ranged item equipped, **End** toggles first person and **Page Down** toggles shoulder aim. You can also choose a longer tap window for **Y** and right mouse, a toggle for either view or hold-only shoulder aim. Guard has separate hold and toggle options.
+- Forward, sprint, slow walk and steady aim can each toggle. Press the same key again to release it. Toggle steady aim ends when your breath runs out. When forward toggles, double-tapping forward no longer triggers a dodge.
+- In a vehicle, forward controls the accelerator. The handbrake and rear view can toggle too. **S** or **Space** releases a toggled accelerator. A vehicle can keep rolling. **Backquote** applies accelerator and brake together for a burnout.
+
+Check the active controls beside your condition. Opening a menu, changing transport or leaving the game window clears movement toggles.
+
 ## Controls
 
 On foot, aim at an object and press **E** to use it. When several objects are close, **[** and **]** cycle through reachable targets. Check the direction, distance and marker, then press **E**. **Esc** cancels the selection. If the target moves away or the action changes, choose again.
@@ -46,8 +65,10 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
-| Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high, or dodge |
-| Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
+| Space | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high. Dodge while guarding. |
+| Backquote, double-tap a direction | Dodge |
+| Backslash, middle mouse | Shove without a ranged item |
+| Right mouse or Y, V | With a ranged item, tap to toggle first person or hold for shoulder view. Otherwise hold right mouse or press Y to toggle guard. V changes shoulders. |
 | Hold Shift while aiming | Hold your breath to stop sway. Release to recover. |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |

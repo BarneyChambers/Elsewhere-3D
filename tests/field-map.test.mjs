@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Atlas,FieldMap} from '../src/map.js'
+import {mapPlaces,relativePlace} from '../src/map-controls.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
@@ -35,7 +36,7 @@ test('the embedded atlas requires a matching generator before enabling travel or
   assert.equal(nodes.atlasActions.innerHTML,'')
 })
 
-function field(t){
+function field(t,controls=false){
   const frames=new Map(),labels=[],strokes=[],changes=[]
   let id=0,draws=0
   const ctx=new Proxy({
@@ -51,6 +52,7 @@ function field(t){
     o[key]=v;return true
   }})
   const nodes={fieldmap:canvas,mapNote:{},routestatus:{}}
+  if(controls)Object.assign(nodes,{mapStep:{value:'25'},mapControls:{},mapPosition:{},mapPlace:{},mapUpdates:{}})
   const globals={
     document:{getElementById:id=>nodes[id]},
     Path2D:class{moveTo(){}lineTo(){}closePath(){}addPath(){}},
@@ -69,8 +71,128 @@ function field(t){
   map.rect=[-5000,-5000,5000,5000];map.extent=[]
   const step=()=>{const fns=[...frames.values()];frames.clear();for(const fn of fns)fn()}
   map.bind()
-  return {app,map,game,canvas,frames,step,draws:()=>draws,changes,strokes,labels}
+  return {app,map,game,canvas,frames,step,draws:()=>draws,changes,strokes,labels,nodes}
 }
+
+test('keyboard map has native alternatives, a distinct focus target and a single quiet status',t=>{
+  const {map,nodes,canvas,game,step,frames}=field(t,true)
+  t.mock.timers.enable({apis:['setTimeout']})
+  const html=map.html()
+  assert.match(html,/id="fieldmap" tabindex="0"[^>]+aria-describedby="mapKeys mapPosition routestatus"/)
+  assert.match(html,/id="mapUpdates" role="status" aria-atomic="true"/)
+  assert.match(html,/aria-label="Move north"/)
+  assert.match(html,/data-map="place"/)
+  const key=(code,extra={})=>{
+    let consumed=false
+    canvas.onkeydown({code,...extra,preventDefault(){consumed=true},stopPropagation(){}})
+    return consumed
+  }
+  for(const code of ['Tab','Escape','KeyM'])assert.equal(key(code),false)
+  for(const flag of ['ctrlKey','altKey','metaKey','isComposing','defaultPrevented'])assert.equal(key('Equal',{[flag]:true}),false)
+  for(let i=0;i<4;i++)assert(key('ArrowUp',{repeat:i>0}))
+  assert.equal(frames.size,1)
+  step()
+  assert.match(nodes.mapPosition.innerHTML,/100 m north/)
+  assert.equal(nodes.mapUpdates.textContent,undefined)
+  t.mock.timers.tick(250)
+  assert.match(nodes.mapUpdates.textContent,/100 m north/)
+  const last=nodes.mapUpdates.textContent
+  for(let i=0;i<20;i++)map.draw()
+  assert.equal(nodes.mapUpdates.textContent,last)
+  const initial=map.k
+  assert(key('NumpadAdd'))
+  assert(map.k>initial)
+  assert(key('Minus'))
+  assert(Math.abs(map.k-initial)<1e-9)
+  key('Home')
+  assert.deepEqual(map.center,game.p)
+  key('ArrowUp')
+  key('ArrowRight')
+  key('Enter')
+  assert.deepEqual(game.marker,[25,-25])
+  assert.notEqual(game.marker,map.center)
+  assert.match(nodes.mapUpdates.textContent,/Waypoint set.*35 m north east/)
+  nodes.mapStep.value='1'
+  key('ArrowDown')
+  key('Enter',{repeat:true})
+  assert.deepEqual(map.center,[25,-24])
+  assert.deepEqual(game.marker,[25,-25])
+  key('Delete')
+  assert.equal(game.marker,null)
+  assert.equal(game.route,null)
+  t.mock.timers.tick(300)
+  assert.match(nodes.mapUpdates.textContent,/Waypoint cleared/)
+  key('ArrowLeft')
+  map.dispose()
+  t.mock.timers.tick(300)
+  assert.match(nodes.mapUpdates.textContent,/Waypoint cleared/)
+  assert.equal(nodes.mapControls.onclick,null)
+})
+
+test('the place list reports compass distance, escapes labels and keeps a selection when the map rerenders',t=>{
+  const {map,game,nodes}=field(t,true)
+  game.partner={name:'Teammate',p:[0,2],health:98}
+  game.objective=()=>({title:'Relay <check>',p:[0,-25]})
+  map.zoom=1.45
+  game.fieldNotes=[{p:[-8,0],kind:'place',text:'Old <school> & hall'}]
+  map.extent=[{kind:'point',tags:{shop:'books',name:'Mill'},p:[[6,0]]}]
+  map.draw()
+  const places=nodes.mapPlace.innerHTML
+  assert.match(places,/Relay &lt;check&gt; · 25 m north/)
+  assert.match(places,/Teammate · 2 m south/)
+  assert.match(places,/Old &lt;school&gt; &amp; hall · 8 m west/)
+  assert.match(places,/Mill · 6 m east/)
+  assert.doesNotMatch(places,/<school>/)
+  nodes.mapPlace.value=map.controls.places.find(p=>p.name==='Mill').key
+  map.center=[30,0];map.draw()
+  nodes.mapControls.onclick({target:{closest:()=>({dataset:{map:'place'}})}})
+  assert.deepEqual(game.marker,[6,0])
+  assert.deepEqual(map.center,[6,0])
+  assert.equal(nodes.routestatus.innerHTML,'Mill · 6 m east')
+  assert.equal(relativePlace([0,0],[0,0]),'Here')
+  assert.equal(relativePlace([0,0],[-2000,2000]),'2.8 km south west')
+  const labels=Array.from({length:80},(_,i)=>({p:[i+1,0],text:String(i)}))
+  const local=mapPlaces({p:[0,0]},[0,0],{},labels)
+  assert.equal(local.length,32)
+  assert.deepEqual(local[0].p,[1,0])
+  assert.deepEqual(mapPlaces({p:[0,0]},[80,0],{},labels)[0].p,[80,0])
+})
+
+test('retained route errors explain how to retry, and a later pin wins over pending searches',async t=>{
+  const {map,app,game,nodes}=field(t,true),replies=[]
+  app.world={ask:(op,args)=>new Promise((resolve,reject)=>replies.push({op,args,resolve,reject}))}
+  await map.navigate()
+  assert.match(nodes.mapUpdates.textContent,/Select a place/)
+  map.pin([0,-28])
+  const bad=map.navigate()
+  assert.match(nodes.routestatus.innerHTML,/Calculating route/)
+  replies[0].resolve(null)
+  await bad
+  map.draw()
+  assert.match(nodes.routestatus.innerHTML,/No route.*Waypoint kept/)
+  assert.deepEqual(game.marker,[0,-28])
+  const error=map.navigate()
+  replies[1].reject(new Error('Invalid <coordinate>'))
+  await error
+  assert.match(nodes.routestatus.innerHTML,/Try again.*&lt;coordinate&gt;/)
+  assert.match(nodes.mapUpdates.textContent,/Try again.*<coordinate>/)
+  const stale=map.navigate(),fuel=map.findFuel()
+  map.pin([0,10])
+  replies[2].resolve({p:[[0,0],[0,-28]]})
+  replies[3].resolve({p:[5,5],id:'bay',name:'Fuel'})
+  await Promise.all([stale,fuel])
+  assert.deepEqual(game.marker,[0,10])
+  assert.equal(game.route,null)
+  const first=map.navigate(),last=map.navigate()
+  assert.equal(replies[5].args.mode,'walk')
+  replies[5].resolve({p:[[0,0],[0,5],[0,10]]})
+  await last
+  replies[4].reject(new Error('Stale'))
+  await first
+  assert.match(nodes.routestatus.innerHTML,/Following route · 10 m.*10 m south/)
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/Stale/)
+  assert.equal(game.route.length,3)
+})
 
 test('local map pans and zooms once per frame and pins the latest view before repaint',t=>{
   const {app,map,game,canvas,frames,step,draws,changes}=field(t)
@@ -112,6 +234,26 @@ test('map keeps strokes crossing the viewport and refreshes labels with each ext
   assert.deepEqual(labels,['Mill','Station'])
 })
 
+test('a map detail error keeps the marker and the next movement retries cleanly',async t=>{
+  const {map,game,nodes,app,step}=field(t,true)
+  let count=0
+  app.world={ask:async op=>{
+    assert.equal(op,'field')
+    if(++count===1)throw Error('Tiles <unavailable>')
+    return []
+  }}
+  map.pin([8,0])
+  map.rect=null;map.draw()
+  await Promise.resolve();await Promise.resolve()
+  assert.match(nodes.mapUpdates.textContent,/Move or zoom to retry/)
+  assert.match(nodes.routestatus.innerHTML,/Tiles &lt;unavailable&gt;/)
+  map.controls.act('west');step();await Promise.resolve()
+  assert.equal(count,2)
+  assert.doesNotMatch(nodes.routestatus.innerHTML,/unavailable/)
+  assert.deepEqual(game.marker,[8,0])
+  map.dispose()
+})
+
 test('pending local data follows the latest pan and cannot overwrite a replaced map',async t=>{
   const {app,map,draws}=field(t),requests=[]
   app.world={ask:(op,{box})=>new Promise(resolve=>requests.push({op,box,resolve}))}
@@ -140,7 +282,7 @@ test('leaving a world drops its field map even with a pan and a worker reply in 
   assert.equal(app.map,null)
   assert.equal(map.g,null)
   assert.equal(frames.size,0)
-  for(const name of ['onpointerdown','onpointermove','onpointerup','onpointercancel','onwheel'])assert.equal(canvas[name],null)
+  for(const name of ['onkeydown','onpointerdown','onpointermove','onpointerup','onpointercancel','onwheel'])assert.equal(canvas[name],null)
   const next=app.map=new FieldMap(app)
   next.rect=[-5000,-5000,5000,5000];next.extent=[]
   next.bind()

@@ -4,7 +4,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {signalPlan} from '../src/signals.js'
 import {T,STRIDE} from '../src/mesh.js'
-import {centerBox,line,point,segDist2,street,width,tileAt,normal,dot,sub,dist2} from '../src/geo.js'
+import {add,centerBox,line,point,segDist2,street,width,tileAt,normal,dot,sub,dist2} from '../src/geo.js'
 
 function outsideRoads(p,features){
   for(const f of features){
@@ -14,6 +14,20 @@ function outsideRoads(p,features){
     }
   }
 }
+test('a signal post shifts along its approach to retain the pavement to station link',()=>{
+  const node=point('junction',[0,0],{highway:'traffic_signals'})
+  const fs=[node,line('west',[[-36,0],[36,0]],{highway:'primary'}),
+    line('south',[[0,-36],[0,36]],{highway:'primary'})]
+  const before=signalPlan(node,fs),first=before[0],p=first.p
+  const away=normal(first.u)
+  const walk=line('approach',[add(p,away,4),add(p,away,2)],{highway:'footway'},{roadAnchor:add(p,away,-4)})
+  const after=signalPlan(node,[...fs,walk])
+  assert.equal(after.length,before.length)
+  assert.ok(after.some(post=>post.group===first.group&&dist2(post.p,p)>1))
+  for(const post of after)
+    assert.ok(segDist2(post.p,walk.p.at(-1),walk.roadAnchor)>=(width(walk.tags)/2+.56)**2)
+})
+
 test('signal posts clear every lane, face inbound traffic and agree across tile edges in Briar',()=>{
   const w=new World('Briar-AFCQWT'),land=new Land(w)
   const fs=w.query(centerBox([11945503.376,6504345.685],220),19)

@@ -655,7 +655,7 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 #ifdef TERRAIN
- varying vec2 riverBank;
+ varying vec3 riverBank;
 #endif
 uniform float time;
 uniform vec2 windVelocity;
@@ -979,7 +979,8 @@ void main(){
  #ifdef TERRAIN
   // Interpolate the height above the river and the footprint of the
   // overhead road. Natural rock, snow and grass retain all three weights.
-  riverBank=matID==4||matID==5?vec2(fract(surfaceData.x)*14.-7.,float(matID-4)):vec2(8.,0.);
+  riverBank=matID==4||matID==5?vec3(fract(surfaceData.x)*14.-7.,float(matID-4),0.):vec3(8.,0.,0.);
+  if(matID==${T.grass})riverBank.z=exp2(fract(surfaceData.x)*16.)-1.;
  #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
@@ -1178,7 +1179,7 @@ uniform sampler2D signs;
  }
 #endif
 #ifdef TERRAIN
- varying vec2 riverBank;
+ varying vec3 riverBank;
  uniform sampler2D splat,actorDepth,actorColor;
  uniform highp sampler2D vehicleGrid;
  uniform vec3 vehicleOrigin;
@@ -1424,6 +1425,14 @@ void main(){
      else if(band>=211.&&band<255.){
        vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
        albedo=sounding*(.84+w*.14);
+     }else if(riverBank.z>0.){
+       float depth=riverBank.z;
+       float transparency=1.-smoothstep(.05,1.15,depth);
+       vec3 shelf=mix(vec3(.122,.312,.295),vec3(.045,.164,.204),smoothstep(.48,16.,depth));
+       vec3 water=mix(shelf,vec3(.031,.095,.151),smoothstep(18.,240.,depth));
+       vec3 sand=tex(13,uv*.45+n.xz*.21)*vec3(.71,.78,.706);
+       albedo=mix(water,sand,transparency)*(.87+w*.13);
+       edge=1.-smoothstep(.012,.41,depth);
      }
    }
    float wake=0.;

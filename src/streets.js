@@ -11,7 +11,7 @@ import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} f
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
-import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
+import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksBoarding } from './geo.js'
 
 export function align(tile,p) {
   let best=1e9,u=[1,0],v=[0,1]
@@ -227,6 +227,8 @@ function clear(tile,p,r=0,path=false){
     if(segDist2(p,line.p[i-1],line.p[i])<(1.96+r)**2)return false
   for(const f of tile.blocks)if(inShape(p,f))return false
   if(path)for(const f of tile.paths){
+    // A refuse skip reaches 1.10 m from its centre at each outer corner.
+    if(blocksBoarding(f,p,Math.max(r,1.16)))return false
     const driveway=f.tags.service==='driveway'
     if(!driveway&&!f.campus&&!lane(f.tags))continue
     // Utility poles and the widest pavement props must clear garages too.

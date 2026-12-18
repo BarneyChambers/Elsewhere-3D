@@ -1,5 +1,6 @@
 import {dist2,facing} from './geo.js'
 import {MovementHistory} from './prediction.js'
+import {driveState} from './vehicle-replay.js'
 import {makeAnimal,species} from './habitats.js'
 import {encodeHorde,decodeHorde} from './horde-wire.js'
 import {openSource,pendingPanel} from './server-actions.js'
@@ -139,12 +140,18 @@ function transport(g,batch){
     const {runs,...state}=v
     cars.push(state)
   }
-  for(const t of Object.values(g.caravans))if(t.modified||t.puller||!t.generated)trailers.push(t)
+  const tow=g.vehicles[g.driving||g.passenger]?.tow
+  const linked=tow&&g.caravans[tow]
+  for(const t of Object.values(g.caravans))if(t!==linked&&(t.modified||t.puller||!t.generated))trailers.push(t)
   for(const p of g.planes.values())if(p.modified||p===g.pilot)planes.push(p)
   const occupied=cars.filter(v=>drivers[v.id]||v.id===g.driving||v.id===g.passenger)
   const parked=cars.filter(v=>!drivers[v.id]&&v.id!==g.driving&&v.id!==g.passenger)
+  const cabin=batch?.cabins?.get(g.driving||g.passenger)
+  const motion=g.driving?(cabin?{...cabin,input:undefined}:driveState(g)):cabin
   return {cars:occupied.concat(nearest(g.p,parked,Math.max(0,48-occupied.length))),
-    trailers:nearest(g.p,trailers,16),planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
+    trailers:linked?[linked,...nearest(g.p,trailers,15)]:nearest(g.p,trailers,16),
+    planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
+    motion,
     driving:g.driving,passenger:g.passenger??null,board:g.board??null}
 }
 
@@ -236,6 +243,7 @@ function receiveTransport(g,t){
   if(!occupancy.has(g)){
     occupancy.add(g)
     const reachable=g.canReachCar.bind(g)
+    g.canReachSeat=reachable
     g.canReachCar=v=>!!v&&(!g.driverOf(v.id)||v.id===g.driving)&&reachable(v)
   }
   const seen=new Set(t.cars.map(v=>v.id))
@@ -309,13 +317,7 @@ export function applyFrame(g,f,context={}){
   Object.assign(g,f.actor)
   if(context.pendingCrouch&&!f.dead&&!g.driving)g.crouch=localCrouch
   const prediction=context.prediction??=new MovementHistory()
-  prediction.reconcile(g,f,context.ack??0,context.held,reset)
-  // Match the peer renderer's interpolated car. The authoritative position
-  // covers the first frame and any period with no peer motion sample.
-  if(g.passenger&&g.vehicles[g.passenger]){
-    const car=g.peer?.car?.id===g.passenger?g.peer:g.vehicles[g.passenger]
-    g.p=car.p.slice();g.y=car.y;g.yaw=car.yaw
-  }
+  if(!g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   g.clock=f.clock;g.time=f.time
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)
@@ -392,6 +394,9 @@ export function applyFrame(g,f,context={}){
   if(Object.hasOwn(f,'flight'))g.flight=f.flight
   reconcileShots(g,f)
   if(rebuild)g.reindex()
+  // Replay only after the matching doors, cargo, vehicles and barriers
+  // have replaced the previous collision scene.
+  if(g.driving)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)
   else if(refresh)context.refresh?.()

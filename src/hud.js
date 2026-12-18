@@ -1,7 +1,7 @@
 import {choiceCaption} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
 import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
-import {bikeType,isBike,hasSidecar} from './cycles/catalogue.js'
+import {bikeType,isBike} from './cycles/catalogue.js'
 import {throughGlasses} from './observations.js'
 import {minimap,metroLocation} from './minimap.js'
 import {peerMarker} from './peer-view.js'
@@ -192,7 +192,7 @@ function instruments(g){
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`
 }
-function helpKeys(g){
+export function helpKeys(g,s={}){
   if(g.placement)return '<div>Move <kbd>WASD</kbd></div><div>Look <kbd>Arrows</kbd></div>'+
     (g.placement.type==='board'?'':'<div>Turn back <kbd>Shift R</kbd></div>')+
     '<div>Cancel <kbd>Esc</kbd></div>'
@@ -208,13 +208,18 @@ function helpKeys(g){
     const log=g.speed<.35?'<div>Motor book <kbd>Shift V</kbd></div>':''
     const rest=g.carRestWarning?'':'<div>Sleep 2 h <kbd>Shift O</kbd></div>'
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?'<div>Wheel loads <kbd>Shift P</kbd></div>':''
-    const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>W + S</kbd></div>':''
+    const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>Backquote</kbd></div>':''
     return rest+keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
-  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
+  if(g.equip.gun){
+    const eye=g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person'
+    const first=!s.aimMode?'Tap Y / RMB':s.aimMode===2?'Y / RMB':'End'
+    const shoulder=!s.aimMode||s.aimMode===3?'Hold Y / RMB':s.aimMode===1?'Y / RMB':'Page Down'
+    return '<div>'+eye+' <kbd>'+first+'</kbd></div><div>Shoulder <kbd>'+shoulder+'</kbd></div><div>Hands <kbd>X</kbd></div>'
+  }
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
-    const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
-    return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
+    const guard=s.guardMode===2?'Hold Y':'Y'
+    return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Backslash</kbd></div><div>Guard <kbd>'+guard+'</kbd></div><div>Dodge <kbd>Backquote</kbd></div>'
   }
   const camera=g.mode==='explore'&&(g.room||g.walkView)?
     '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
@@ -227,7 +232,7 @@ export function drawReticle(g){
   mark.style.setProperty('--rise',Math.round(spread)+'px')
   if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
 }
-export function drawHud(g,view,settings,metrics){
+export function drawHud(g,view,settings,metrics,activeControls=''){
   const scope=!!view.eyeView?.scoped
   $('hud').classList.toggle('scoped',scope)
   const chart=settings.minimap!==false&&!scope&&!$('hud').hidden
@@ -275,7 +280,7 @@ export function drawHud(g,view,settings,metrics){
   update('wheelLoad',display?display(vehicle,g.roadClock):'')
   const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
-  if(readout&&g.focus&&g.equip.gun&&!g.reload)drawBreath($('ammoHud').firstElementChild,g,settings.hints)
+  if(readout&&g.focus&&g.equip.gun&&!g.reload)drawBreath($('ammoHud').firstElementChild,g,settings.hints,settings.toggleBreath)
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
   $('prompts').classList.toggle('seated',!!(g.seat||g.prompt?.item?.tip))
@@ -303,17 +308,17 @@ export function drawHud(g,view,settings,metrics){
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     drawReticle(g)
-    update('hints',settings.hints&&!lift?helpKeys(g):'')
-    update('condition',[g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('hints',settings.hints&&!lift?helpKeys(g,settings):'')
+    update('condition',[activeControls,g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])
     const towHint=!guide?'':guide.attached
       ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
       :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
-    const canRide=g.serverReplica&&!g.driving&&!g.board&&g.peer?.car&&(!isBike(g.peer.car)||hasSidecar(g.peer.car))&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
+    const canRide=g.serverReplica&&!g.driving&&!g.board&&g.ridePeer
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
-      canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
+      canRide?'<kbd>Shift + E</kbd> Ride with '+esc(canRide.name):
       pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const choices=g.interactionChoices
     const select=choices?.length&&(choices.length>1||!g.prompt||g.pinnedChoice)&&!g.driving&&!g.board&&!g.interaction?

@@ -3,7 +3,7 @@ import {isBike} from './cycles/catalogue.js'
 import {clamp,heading} from './geo.js'
 import {carSpec} from './range.js'
 import {shedCargo} from './mantle.js'
-import {weight} from './items.js'
+import {cargoWeight} from './items.js'
 
 // SAT in the moving car's frame. Treat the whole bumper as a face, so
 // that a straight rear impact is centred even if one corner is seen first.
@@ -82,7 +82,7 @@ export function exchange(g,v,tune,c,closing,sliding){
     if(closing>1.08&&isBike(b)&&!b.tip)letGo(g,b,0,-side*closing)
     if(closing>0&&(b.rolling||closing>(c.wreck?3.15:1.83))&&wake(g,b,c.wreck)){
       other=carSpec(b)
-      const mass=(car,spec)=>car.wreck?spec.kg*1.26:spec.kg+(car.rack?24:0)+weight(g.cache['boot/'+car.id]||{})+(car.id===g.driving?g.load:0)
+      const mass=(car,spec)=>car.wreck?spec.kg*1.26:spec.kg+(car.rack?24:0)+cargoWeight(g,'boot/'+car.id)+(car.id===g.driving?g.load:0)
       ratio=mass(v,tune)/mass(b,other)
     }
   }

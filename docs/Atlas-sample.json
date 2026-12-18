@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "e39f23aa1e6936a2fbe4acc5fce31ab8414501e3",
-  "generator": "e487d1d599637c13a50ab5f8e395b6b8ec0e0168b19804b9750bd9640dd254cf",
+  "source": "46af21dd11e5f10b3ba1cb6476baf52e7cd6506f",
+  "generator": "284229fd0d7e549987ffa602754b90e13c146853851f767cdba3b6152c18637e",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -526,7 +526,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "725d2aa9d1d74d594886c1f60670325db23c23845c6c28b9df69442e1c9866ce"
+        "digest": "2d19479bcd2e560feb8fed9b975a8dc6297cd5afc5ac694a440605a3449b391e"
       },
       {
         "name": "stairs",

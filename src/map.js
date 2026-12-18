@@ -1,4 +1,5 @@
 import {noteColours} from './field-log.js'
+import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {tankCount} from './garage.js'
@@ -133,13 +134,15 @@ export class FieldMap{
     if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
     this.center=(app.data?.fieldMark&&this.g.marker||line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
+    this.controls=new MapControls(this)
+    this.routeTicket=0
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
-      <canvas id="fieldmap" aria-label="Local street map"></canvas>
-      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
+      ${mapControls()}
+      <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -152,6 +155,7 @@ export class FieldMap{
         if(this.app.map===this&&this.app.panelId==='map'&&$('fieldmap')===canvas)this.draw()
       })
     }
+    this.controls.bind(canvas,schedule)
     canvas.onpointerdown=e=>{
       drag={x:e.offsetX,y:e.offsetY,p:this.center};canvas.setPointerCapture(e.pointerId)
     }
@@ -162,75 +166,136 @@ export class FieldMap{
     canvas.onpointerup=e=>{
       if(!drag)return
       if(Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5){
-        this.clearAddress()
-        this.g.marker=[this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k]
-        this.g.route=null;this.draw()
-      }
+        this.pin([this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k])
+      }else this.controls.announce(this.controls.position(),240)
       drag=null
     }
     canvas.onpointercancel=()=>{drag=null}
     canvas.onwheel=e=>{
       e.preventDefault()
-      const zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4)
-      if(zoom===this.zoom)return
-      this.zoom=zoom
-      this.k=this.scale(this.w,this.h)
-      schedule()
+      this.controls.zoom(this.zoom*Math.exp(-e.deltaY*.0013))
     }
     this.draw()
+    // The first set of options can change the sheet height and scrollbar.
+    if(canvas.clientHeight!==this.h||canvas.clientWidth!==this.w)schedule()
   }
   // Keep the map for pending navigation and the journal's return path, but
   // never let the last field view keep a released game and its sectors alive.
   dispose(){
+    this.controls.dispose()
     if(this.frame!=null)cancelAnimationFrame(this.frame)
     if(this.app.map===this){
       this.app.map=null
       const el=$('fieldmap')
-      if(el)el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
+      if(el)el.onkeydown=el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
     }
-    this.frame=this.g=this.source=this.extent=this.sheet=null
+    this.frame=this.g=this.source=this.extent=this.sheet=this.path=null
+  }
+  pin(point,name){
+    this.clearAddress()
+    const g=this.g
+    g.marker=point.slice();g.route=g.directions=null
+    this.pinName=name;this.draw()
+    this.controls.announce('Waypoint set. '+this.status())
+  }
+  clearPin(){
+    this.clearAddress()
+    this.g.marker=this.g.route=this.g.directions=null
+    this.draw()
+    this.controls.announce('Waypoint cleared. '+this.controls.position())
   }
   clearAddress(){
+    this.searching=null
+    this.routeTicket++
+    this.routeMessage=this.pinName=''
     if(this.source?.motor||this.source?.ad){
       $('panelTitle').textContent=this.g.street||this.g.town
       document.querySelector('.mapSeed').textContent=this.g.town+'  /  '+this.g.seed+
         '  /  X '+this.g.p[0].toFixed(1)+'  Y '+this.g.p[1].toFixed(1)
     }
     this.source=undefined
-    update('mapNote','Select a point to navigate. Drag to pan or scroll to zoom.')
+    if($('mapNote').textContent!==mapHint)update('mapNote',mapHint)
+  }
+  status(){
+    const g=this.g,parts=[]
+    if(this.routeMessage)parts.push(this.routeMessage)
+    if(g.route?.length){
+      if(this.path!==g.route){
+        this.path=g.route
+        this.metres=g.route.reduce((sum,p,i)=>i?sum+dist(g.route[i-1],p):0,0)
+      }
+      parts.push('Following route · '+readableDistance(g.directions?.remaining??this.metres))
+    }
+    if(g.marker)parts.push((this.pinName||'Waypoint')+' · '+relativePlace(g.p,g.marker))
+    if(!parts.length)parts.push(g.street||g.town)
+    if(this.stage)parts.push(this.stage)
+    if(this.fieldError)parts.push(this.fieldError)
+    return parts.join(' · ')
+  }
+  routeFeedback(message){
+    this.routeMessage=message
+    const status=this.status()
+    if($('routestatus')){
+      update('routestatus',esc(status))
+      this.controls.announce(status)
+    }
+  }
+  async navigate(){
+    const {app,g}=this,world=app.world
+    if(!g.marker){
+      const goal=g.objective().p
+      if(!goal){this.routeFeedback('Select a place or pin the centre first.');return}
+      this.pin(goal)
+    }
+    const destination=g.marker,ticket=++this.routeTicket
+    const current=()=>this===app.map&&app.world===world&&app.game===g&&ticket===this.routeTicket&&destination===g.marker
+    this.routeFeedback('Calculating route…')
+    try{
+      const route=await world.ask('route',{a:g.p,b:destination,mode:g.driving?'drive':'walk'})
+      if(!current())return
+      g.route=route?.p?.length>1?route.p:null
+      g.directions=null
+      this.routeMessage=g.route?'':'No route. Waypoint kept. Try another place.'
+      if($('routestatus')){
+        this.draw()
+        this.controls.announce(this.status())
+      }
+    }catch(e){
+      if(current())this.routeFeedback('Route unavailable. Try again. '+e.message)
+    }
   }
   async findAirport(terminal=false){
     if(this.searching)return
-    this.searching=true
+    const request=this.searching={}
     update('mapNote',terminal?'Finding the nearest passenger airport…':'Looking for a flyable plane…')
     try{
       const site=await this.app.world.ask('airport',{p:this.g.p,terminal,departed:movedPlanes(this.g,true)})
-      if(this.app.panelId!=='map'||this.app.map!==this)return
+      if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
       if(!site){update('mapNote',terminal?'No nearby passenger airport.': 'No flyable planes in this region. Try the world atlas.');return}
       this.clearAddress()
-      this.g.marker=site.p.slice();this.g.route=null
+      this.g.marker=site.p.slice();this.g.route=this.g.directions=null
       this.center=site.p.slice();this.source={airfield:site};this.draw()
       const go=this.g.mode==='explore'?button('flyFromStand','Travel to stand','plane','primary'):''
       const hub=site.terminal?'':button('findTerminal','Find airliners','plane')
       update('mapNote',esc(site.name)+' · '+esc(site.plane)+' · Stand '+esc(site.stand)+'<div class="tools">'+go+hub+'</div>')
-    }catch(e){if(this.app.map===this&&$('mapNote'))update('mapNote',esc(e.message))}
-    finally{this.searching=false}
+    }catch(e){if(this.app.map===this&&this.searching===request&&$('mapNote'))update('mapNote',esc(e.message))}
+    finally{if(this.searching===request)this.searching=null}
   }
   async findFuel(){
     if(this.searching)return
-    this.searching=true
+    const request=this.searching={}
     update('mapNote','Looking for a service bay near you…')
     try{
       const site=await this.app.world.ask('garage',{p:this.g.p})
-      if(this.app.panelId!=='map'||this.app.map!==this)return
+      if(this.app.panelId!=='map'||this.app.map!==this||this.searching!==request)return
       if(!site){update('mapNote','No motor service within 2.1 km. Try the next highway stop or town.');return}
       this.clearAddress()
-      this.g.marker=site.p.slice();this.g.route=null
+      this.g.marker=site.p.slice();this.g.route=this.g.directions=null
       this.center=site.p.slice();this.draw()
       const fuel=this.g.garages[site.id]?.fuel??site.reserve
       update('mapNote',esc(site.name)+' · '+readableDistance(dist(site.p,this.g.p))+' · '+(fuel>=.5?tankCount(fuel)+' left':'Pump dry'))
-    }catch(e){if(this.app.map===this&&$('mapNote'))update('mapNote',esc(e.message))}
-    finally{this.searching=false}
+    }catch(e){if(this.app.map===this&&this.searching===request&&$('mapNote'))update('mapNote',esc(e.message))}
+    finally{if(this.searching===request)this.searching=null}
   }
   requestMap(w,h,k){
     if(this.pending||this.app.map!==this)return
@@ -242,8 +307,14 @@ export class FieldMap{
     this.app.world.ask('field',{box}).then(features=>{
       this.pending=false
       if(this.app.map!==this||this.app.panelId!=='map')return
-      this.rect=box;this.extent=features;this.draw()
-    }).catch(e=>{this.pending=false;if(this.app.map===this&&$('routestatus'))update('routestatus',esc(e.message))})
+      this.fieldError='';this.rect=box;this.extent=features;this.draw()
+    }).catch(e=>{
+      this.pending=false
+      if(this.app.map!==this||!$('routestatus'))return
+      this.fieldError='Map details unavailable. Move or zoom to retry. '+e.message
+      update('routestatus',esc(this.status()))
+      this.controls.announce(this.fieldError)
+    })
   }
   // A worker extent is immutable until the next request finishes. Build the
   // ordered drawing lists once and keep live game markers separate.
@@ -411,7 +482,7 @@ export class FieldMap{
     const label=(p,text,color='#eee8d8',priority=0)=>{
       if(!text)return
       const [x,y]=point(p)
-      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({x,y,text,color,priority})
+      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({p,x,y,text,color,priority})
     }
     let stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
     for(const road of sheet.roads){
@@ -778,8 +849,9 @@ export class FieldMap{
     c.fillStyle='#d9dacb';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
     c.fillRect(18,h-18,50*k,2);c.fillText('50 m',18,h-27)
     c.restore()
-    const route=g.route?'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):''):g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town)
-    update('routestatus',route+(stage?'  ·  '+stage.name+' '+stage.percent+'% · '+stage.trend:''))
+    this.stage=stage?stage.name+' '+stage.percent+'% · '+stage.trend:''
+    this.controls.refresh(objective,labels)
+    update('routestatus',esc(this.status()))
   }
 }
 

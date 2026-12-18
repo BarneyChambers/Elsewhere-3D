@@ -9,6 +9,7 @@ import {unpackPeer} from './peer-wire.js'
 import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 import {NetworkMonitor} from './network-monitor.js'
 import {MovementHistory} from './prediction.js'
+import {rideCandidate} from './passenger-motion.js'
 import {advanceCrowd} from './horde-wire.js'
 export {pose,PeerMotion}
 
@@ -336,7 +337,7 @@ export class CoopSession{
     this.other=profile
     this.motion=new PeerMotion()
     this.lastPose=null;this.nextPose=this.nextPing=0
-    if(this.game)this.game.peer=null
+    if(this.game)this.game.ridePeer=this.game.peer=null
     this.world?.reset()
   }
   attach(g,refresh,panel){
@@ -365,7 +366,7 @@ export class CoopSession{
   }
   suspend(){
     this.suspended=true
-    if(this.game){this.game.peer=null;this.game.peers=[]}
+    if(this.game){this.game.ridePeer=this.game.peer=null;this.game.peers=[]}
     this.world?.stale()
     this.lastPose=null;this.nextPose=0
   }
@@ -373,7 +374,7 @@ export class CoopSession{
     this.world?.dispose()
     this.monitor.hide()
     this.remotes.clear()
-    if(this.game){this.game.peer=null;this.game.peers=[];delete this.game.sendWardrobe;delete this.game.shots;delete this.game.motionHistory}
+    if(this.game){this.game.ridePeer=this.game.peer=null;this.game.peers=[];delete this.game.sendWardrobe;delete this.game.shots;delete this.game.motionHistory}
     this.game=this.world=null
   }
   step(now,dt,paused){
@@ -388,13 +389,15 @@ export class CoopSession{
       advanceCrowd(g,this.replica,performance.now())
       this.monitor.frame(this,now,dt)
       const peers=g.peers=[]
+      let driver
       for(const motion of this.remotes.values()){
         const sample=motion.sample(now)
-        if(sample)peers.push(sample)
+        if(!sample)continue
+        if(g.passenger&&sample.car?.id===g.passenger&&this.replica.prediction.rider?.follow(g,sample,motion))driver=sample
+        peers.push(sample)
       }
-      const driver=g.passenger&&peers.find(peer=>peer.car?.id===g.passenger)
       g.peer=driver||peers[0]||null
-      if(driver){g.p=driver.p.slice();g.y=driver.y;g.yaw=driver.yaw}
+      g.ridePeer=rideCandidate(g,peers)
       return
     }
     if(!this.other)return

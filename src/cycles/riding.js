@@ -2,7 +2,7 @@ import {add,clamp,decay,dist,facing,normal,turn} from '../geo.js'
 import {driveControls} from '../drive-input.js'
 import {electrics} from '../vehicle-electrics.js'
 import {looseStep} from '../car-impact.js'
-import {weight} from '../items.js'
+import {cargoWeight} from '../items.js'
 import {coachPlan} from '../coach/plan.js'
 import {contactPlane,settleBike,advanceBike} from './contact.js'
 import {pedalForce,throttleForce,energyUse} from './transmission.js'
@@ -93,7 +93,7 @@ export function rideStep(g,input,dt){
   controls.sprint=!!(input.run||input.pad?.slow)
   if(p.pedal&&input.pad?.slow)controls.slow=!!input.slow
   const occupied=p.sidecar&&(g.partner?.ride===v.id||g.passengerOf?.(v.id))
-  const kg=p.kg+(occupied?148:74)+g.load+weight(g.cache['boot/'+v.id]||{})
+  const kg=p.kg+(occupied?148:74)+g.load+cargoWeight(g,'boot/'+v.id)
   const initial=v.yaw
   const n=Math.max(1,Math.ceil(dt*clamp(Math.abs(v.v)*3.1,120,320))),step=dt/n
   let road=contactPlane(g.space,v,p,g),metres=0

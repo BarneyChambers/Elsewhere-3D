@@ -4,6 +4,7 @@ import {binding,bindAction,actionKeys} from './action-bar.js'
 import {ordnance} from './ordnance.js'
 import {clamp} from './geo.js'
 import {updateBreath} from './field-motion.js'
+import {tapTimes} from './effort.js'
 
 // The pouch owns every unit, including the ones assigned to the
 // quick slots. This keeps the existing weight, transfers, old saves and
@@ -89,7 +90,7 @@ export function selectGun(g,id){
 
 export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack&&!g.effects?.toss
 export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
-export const holdThreshold=192
+export const holdThreshold=tapTimes[0]
 
 function focus(g,on,first=false){
   if(!!g.focus!==on&&g.equip.gun)g.sound(on?'aimIn':'aimOut')
@@ -99,7 +100,7 @@ function focus(g,on,first=false){
 }
 export function releaseFocus(g){
   g.focus=g.firstPerson=false
-  g.aimPress=null
+  g.aimPress=g.guardPress=null
   g.holdingBreath=false
   g.breathAmount=0
 }
@@ -108,32 +109,42 @@ export function cancelField(g){
   g.reload=g.shotFX=null
   g.emptyUntil=0;g.dryAt=-1
 }
+export function toggleAim(g,first){
+  if(!fieldReady(g))return
+  g.aimPress=null
+  focus(g,!g.focus||!!g.firstPerson!==first,first)
+}
 // Start moving to the shoulder as soon as the button goes down. A short
 // release carries on to the eye. Resolve taps on release so an overloaded
 // render frame can never convert a long hold into a toggle.
-export function pressFocus(g,source,now){
+export function pressFocus(g,source,now,settings={}){
   if(g.flight||g.dead||g.seat||g.driving||g.board||g.aimPress)return
   if(!g.equip.gun){
-    g.focus=source==='mouse'||!g.focus
+    const hold=settings.guardMode===2||!settings.guardMode&&source==='mouse'
+    if(g.guardPress&&hold)return
+    g.guardPress=hold?source:null
+    g.focus=hold||!g.focus
     return
   }
   if(!fieldReady(g))return
-  g.aimPress={source,since:now,id:g.equip.gun,first:!!g.firstPerson}
-  focus(g,true,!!g.firstPerson)
+  if(settings.aimMode===1||settings.aimMode===2){toggleAim(g,settings.aimMode===2);return}
+  const hold=settings.aimMode===3,first=!!g.firstPerson&&!hold
+  g.aimPress={source,since:now,id:g.equip.gun,first,hold,threshold:tapTimes[settings.aimTiming]??holdThreshold}
+  focus(g,true,first)
 }
 export function holdFocus(g,now){
   const press=g.aimPress
-  if(press?.first&&now-press.since>=holdThreshold)g.firstPerson=false
+  if(press?.first&&now-press.since>=press.threshold)g.firstPerson=false
 }
 export function liftFocus(g,source,now){
   const press=g.aimPress
   if(!press){
-    if(source==='mouse'&&!g.equip.gun)g.focus=false
+    if(g.guardPress===source&&!g.equip.gun){g.guardPress=null;g.focus=false}
     return
   }
   if(press.source!==source)return
   g.aimPress=null
-  const toggle=!press.first&&now-press.since<holdThreshold&&fieldReady(g)&&g.equip.gun===press.id
+  const toggle=!press.hold&&!press.first&&now-press.since<press.threshold&&fieldReady(g)&&g.equip.gun===press.id
   focus(g,toggle,toggle)
 }
 function empty(g,text){

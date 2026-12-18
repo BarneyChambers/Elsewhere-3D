@@ -398,14 +398,14 @@ export class SharedState{
       const driver=g.driverOf(v.id)
       return !driver||driver===role
     }
-    g.rideAlong=()=>{
+    g.rideAlong=requested=>{
       if(g.passenger){
         disembark(g)
         return true
       }
       if(g.dead||g.driving||g.flight||g.pilot||g.board||g.air||g.interaction||g.descent||g.trainTrip)return false
       for(const peer of this.games.values()){
-        if(peer===g||peer.dead||!peer.driving)continue
+        if(peer===g||peer.dead||!peer.driving||requested!==undefined&&peer.driving!==requested)continue
         const v=b.vehicles[peer.driving]
         // Use the original range, garage and line-of-sight checks. Only
         // the occupied-driver restriction differs for a passenger.

@@ -2,7 +2,7 @@ import {isBike} from './cycles/catalogue.js'
 import {add,sub,normal,facing,clamp,dot,dist,dist2,turn,decay,rect} from './geo.js'
 import {camper,hitch,socket,makeCaravan,caravanHit,onAxle,settleCaravan,insideCaravan} from './caravan.js'
 import {impact} from './car-impact.js'
-import {weight} from './items.js'
+import {cargoWeight} from './items.js'
 
 const topAngle=camper.limit
 const draw=camper.arm
@@ -122,7 +122,7 @@ export function couple(g){
 }
 
 export function towLoad(g,t){
-  const cargo=weight(g.cache[t.id]||{})
+  const cargo=cargoWeight(g,t.id)
   return {t,cargo,mass:camper.mass+cargo}
 }
 

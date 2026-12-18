@@ -886,7 +886,10 @@ export class Game extends Survival{
     v.hp=Math.max(0,v.hp-n)
     if(!v.hp){v.load=0;v.headlights=false}
   }
-  motor(input,dt){driveStep(this,input,dt)}
+  motor(input,dt){
+    if(this.serverReplica&&this.motionHistory?.motor?.(this,input,dt))return
+    driveStep(this,input,dt)
+  }
   get staminaLimit(){return 54+this.energy*.46}
   evade(code){
     if(this.seat||this.vault||this.air||this.swimming||this.driving||this.stamina<18||this.evading||this.time<this.evadeAgain)return false

@@ -1,3 +1,4 @@
+import {surveySea} from './seafloor.js'
 import {buildStation} from './underworld-station.js'
 import {buildTunnel} from './underworld-tunnel.js'
 import {populateUnderground} from './underworld-encounters.js'
@@ -479,6 +480,8 @@ class Sector {
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
     if(this.quays.length)out.quays=this.quays
+    const bed=!this.isles&&surveySea(this.world,this.origin,this.fs)
+    if(bed)out.seafloor=bed
     if(this.riverDepth)out.riverDepth=this.riverDepth
     if(this.riverFlow)out.riverFlow=this.riverFlow
     if(this.riverRoad)out.riverRoad=this.riverRoad
@@ -533,6 +536,7 @@ export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.near)result.push(d.near.data.buffer,d.near.indices.buffer)
   if(d.shore)result.push(d.shore.buffer)
+  if(d.seafloor)result.push(d.seafloor.buffer)
   if(d.riverDepth)result.push(d.riverDepth.buffer)
   if(d.riverFlow)result.push(d.riverFlow.buffer)
   if(d.bands)result.push(d.bands.buffer)

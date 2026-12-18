@@ -308,6 +308,55 @@ label.setting+.note{margin-top:9px}
  :where(:root[data-hud]:not([data-hud="100"])) #messages span{padding:5px 7px}
 }
 
+/* The street map can be operated entirely through the canvas or with
+   native controls. Keep enough room on the sheet for a keyboard outline. */
+#panel .sheet:has(.mapGrid){container:sheet / inline-size;padding:clamp(18px,2.1vw,34px)}
+#panel .sheet:has(.mapGrid) header{margin-bottom:13px}
+#panel .mapTools,.mapRoute,.mapRoute .tools,.mapNudge{flex-wrap:wrap;gap:7px}
+#panel .mapTools .tools{gap:7px}
+#panel .mapTools{margin-bottom:12px}
+.mapTools .button,.mapRoute .button,#mapControls .button{min-height:36px;padding:8px 12px;font-size:17px}
+.mapTools .square{width:37px;height:37px}
+.mapRoute{margin-top:12px}
+#routestatus{font-size:17px;max-width:100%;overflow-wrap:anywhere}
+.mapGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,30cqw,300px);gap:14px}
+.mapFrame{position:relative;min-height:clamp(245px,calc(47dvh / var(--menu-scale)),580px)}
+#panel .mapFrame #fieldmap{display:block;position:absolute;inset:0;width:100%;height:100%}
+#panel .mapFrame #fieldmap:focus-visible{outline:3px solid #ffcf66;outline-offset:3px}
+.mapCursor{
+ position:absolute;top:50%;left:50%;width:23px;height:23px;transform:translate(-50%,-50%);
+ border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000;
+ pointer-events:none;opacity:.68
+}
+.mapGrid:focus-within .mapCursor{opacity:1;border-color:#ffda75}
+.mapCursor::before,.mapCursor::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#ffdb73;border:1px solid #061319}
+.mapCursor::before{width:3px;height:9px}
+.mapCursor::after{width:9px;height:3px}
+#mapControls{
+ display:flex;flex-direction:column;min-width:0;gap:8px;background:#05121b85;
+ border:1px solid var(--line);padding:10px;font-size:17px
+}
+#mapControls label{display:grid;gap:4px}
+#mapControls select{width:100%;min-width:0;max-width:100%;background:#102a38;color:var(--paper);border:1px solid var(--line);height:35px;padding:3px 4px;font:inherit}
+#mapControls>label{margin-top:auto}
+#mapControls #mapStep{width:auto}
+#mapControls .square{width:33px;height:35px;font:20px/1 sans-serif}
+#mapControls .mapNudge{display:flex;align-items:center;gap:4px}
+#mapControls .mapNudge label{display:flex;align-items:center;margin-left:auto;font-size:15px}
+#mapControls .mapNudge .button{flex:auto}
+@container sheet (min-width:286px){
+ #mapControls .mapNudge:has(#mapStep){display:grid;grid-template-columns:repeat(4,minmax(25px,1fr)) auto;gap:3px}
+ #mapControls .mapNudge:has(#mapStep) .square{width:100%}
+}
+#mapKeys{line-height:1.17}
+#mapPosition{font-size:17px;font-weight:600;line-height:1.12;color:var(--warm);white-space:pre-line;min-height:2.24em}
+@container sheet (max-width:650px){
+ .sheet .mapGrid{grid-template-columns:minmax(0,1fr)}
+ .sheet .mapFrame{min-height:clamp(185px,calc(39dvh / var(--menu-scale)),400px)}
+ #mapControls .mapNudge{justify-content:space-between}
+ .sheet .mapRoute .button,.sheet .mapTools .button{padding-inline:9px}
+}
+
 /* The visible list can turn with the camera. Assistive readers get each
    new sound once, in a separate status region. */
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

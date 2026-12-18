@@ -1,8 +1,8 @@
 {
-  "generator": "e487d1d599637c13a50ab5f8e395b6b8ec0e0168b19804b9750bd9640dd254cf",
+  "generator": "284229fd0d7e549987ffa602754b90e13c146853851f767cdba3b6152c18637e",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "New closed depressions can change the local ground or inundate an existing wilderness camp. Kettles, maars, dry pans and internally drained lakes now share terrain and water levels with the map. Underground tunnel clearances can move a station approach. The station IDs and checkpoint schema are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
+  "review": "Ocean sectors now carry the signed bed independently of surface actors. Inspect the ocean for depth profiles. Vents change local relief near the ridge. Station access routes can move a light or street fixture. Existing checkpoint fields and station IDs are unchanged. Keep previous native surveys with their matching release. Stale local runs only open as separate copies after confirmation."
 }

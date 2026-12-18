@@ -226,7 +226,7 @@ const riverBearing=Uint16Array.from({length:256},(_,i)=>{
   const angle=i*Math.PI/128
   return Math.round(127.5+127.5*Math.cos(angle))*256+Math.round(127.5+127.5*Math.sin(angle))
 })
-export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings,cutouts}){
+export function ground({heights:a,cover:c,seafloor,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings,cutouts}){
   grid??=template()
   const indices=portalIndices(grid.indices,openings)
   const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin,indices)
@@ -239,6 +239,9 @@ export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,c
     data[off+3]=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
     data[off+5]=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
     if(c)data[off+9]=(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0)
+    // Keep the opaque surface at sea level. Log depth retains centimetre
+    // precision near the bank and covers the abyss without another draw.
+    if(seafloor?.[k]<0)data[off+8]=T.grass+Math.min(.99,Math.log2(1-seafloor[k])/16)
     // In the terrain-only vertex shader a fractional material tag carries
     // signed height above the river. Flag the underside of a bridge so the
     // road stripe does not appear again on the slope below.

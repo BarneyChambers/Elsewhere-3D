@@ -3,6 +3,7 @@ import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
 import {encodeFrame} from '../src/server-frame.js'
+import {driveState} from '../src/vehicle-replay.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {packPeer} from '../src/peer-wire.js'
 import {dist2} from '../src/geo.js'
@@ -67,12 +68,14 @@ function disconnect(c){
 function samples(){
   const grid=new Grid(180),zombies=new Set()
   grid.drivers=new Map()
+  grid.cabins=new Map()
   grid.dense=clients.size>=16
   net.active=0
   for(const c of clients.values()){
     if(!c.g||!c.active||c.travelling)continue
     net.active++
     const g=c.g
+    if(g.driving)grid.cabins.set(g.driving,driveState(g,inputs.get(c.role)?.input||{}))
     for(const id of [g.driving,g.board?.pickup&&g.board.id,g.pilot?.id])if(id)grid.drivers.set(id,c.role)
     for(const z of g.enemies)if(z.hp>0)zombies.add(z.id)
     const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,

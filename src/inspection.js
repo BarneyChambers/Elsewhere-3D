@@ -1,6 +1,7 @@
 import {islandAt} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
+import {sounding} from '../Elsewhere/app/soundings.js'
 import {formationReport} from './geomorphology.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
@@ -251,6 +252,7 @@ export function inspect(world,p){
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),
+    ...(terrain.seafloor&&{seafloor:sounding(world,p)}),
     ...(formation&&{formation}),
     ...(isle&&{isle}),
     ...(waterscape&&{waterscape}),
@@ -268,4 +270,3 @@ export function inspectionPoint(g){
   }
   return add(p,dir,reach+.045)
 }
-

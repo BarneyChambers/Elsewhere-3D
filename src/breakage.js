@@ -2,7 +2,7 @@ import {add,clamp,dist2,hash,normal,sub,unit} from './geo.js'
 import {resistance,damageFactor,dislodge,spill,streetKey} from './loose-props.js'
 import {buckle,landLamp,restoreLamp} from './lamp-impact.js'
 import {fellTree,landTree,restoreTree,treeWork} from './tree-impact.js'
-import {weight} from './items.js'
+import {cargoWeight} from './items.js'
 
 // Approximate work needed to tear one garden span free, in joules.
 // For a corner hit only the effective mass at the contact resists rotation.
@@ -56,7 +56,7 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
   const s=c.span,d=g.space.sectors.get(s.owner)
   if(speed<=1.2||!d||s.snapped)return 0
   const prop=s.loose,kind=s.span?.[0],green=kind==='hedge',driver=g.driving===v.id
-  const kg=tune.kg*(v.wreck?1.26:1)+(v.rack?24:0)+(driver?g.load:0)+weight(g.cache['boot/'+v.id]||{})
+  const kg=tune.kg*(v.wreck?1.26:1)+(v.rack?24:0)+(driver?g.load:0)+cargoWeight(g,'boot/'+v.id)
   const inverse=1+c.arm*c.arm/tune.inertia
   const energy=s.lamp?buckle(g,d,s,v,kg,inverse,speed,[-wx,-wz]):s.tree?treeWork(s):prop?resistance(prop):work[kind]
   if(!energy)return 0

@@ -12,7 +12,7 @@ import {roadDirt} from './road-dirt.js'
 import {electrics} from './vehicle-electrics.js'
 import {linked} from './caravan.js'
 import {towLoad,advanceTow} from './tow.js'
-import {weight} from './items.js'
+import {cargoWeight} from './items.js'
 
 import {handling} from './tuning.js'
 export {cars} from './car-models.js'
@@ -263,7 +263,7 @@ export function driveStep(g,input,dt){
   const controls=driveControls(input)
   const t=linked(g,v),tow=t&&towLoad(g,t)
   const tongue=tow?tow.mass*.115:0
-  const cargo=weight(g.cache['boot/'+v.id]||{})+tongue
+  const cargo=cargoWeight(g,'boot/'+v.id)+tongue
   const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)+(v.rack?24:0)
   const rollingMass=kg+(tow?tow.mass-tongue:0)
   let road=roadSamples(g,v,fit,tune.roughGrip),metres=0

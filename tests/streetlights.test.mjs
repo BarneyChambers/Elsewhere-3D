@@ -6,6 +6,18 @@ import {vergeLamp,clearLamp,signPositions} from '../src/streetlights.js'
 import {Land} from '../src/tiles.js'
 import {World} from '../Elsewhere/src/world.js'
 
+test('an angled boarding approach stays clear when a lamp moves towards the kerb',()=>{
+  const road=line('lane',[[0,0],[80,0]],{highway:'residential',width:'8'})
+  const walk=line('approach',[[42,14],[42,6.5]],{highway:'footway'},{roadAnchor:[38,0]})
+  const light=point('lane/lamp/1/1',[41,7],{highway:'street_lamp'})
+  const fs=[road,light,walk],before=structuredClone(fs)
+  assert.equal(clearLamp([41,4.84],fs,light.id),false)
+  const post=vergeLamp(light,fs)
+  assert.ok(post&&post.p[1]>4.58)
+  assert.ok(segDist2(post.p,walk.p.at(-1),walk.roadAnchor)>(width(walk.tags)/2+.58)**2)
+  assert.deepEqual(fs,before)
+})
+
 test('a narrow survey verge moves outside the painted lane and clear of a crossing driveway',()=>{
   const main=line('main',[[5,5],[120,5]],{highway:'primary',width:'9'})
   const drive=line('access',[[62,5],[62,35]],{highway:'service',service:'driveway'})

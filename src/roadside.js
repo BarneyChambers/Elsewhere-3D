@@ -3,6 +3,7 @@ import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,seg
 import {isLooseRoad} from './road-profile.js'
 import {touchesJunction} from './junctions.js'
 import {poster} from './frontage.js'
+import {walkConnection} from '../Elsewhere/src/topology.js'
 
 // Keep a consistent selection while streaming either end of the same
 // road. Within a group of four pitches every wreck is a different model.
@@ -41,7 +42,7 @@ export function roadSpace(tile){
     const parent=split>0?f.id.slice(0,split):null
     // Atlas paving stops at the kerb. Reserve its routing link across
     // the parking lane too, so both ends of a parked car clear the walk.
-    const route=f.roadAnchor?{p:[...f.p,f.roadAnchor]}:f
+    const route=walkConnection(f)
     segments(route,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
       gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})

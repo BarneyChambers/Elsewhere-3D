@@ -1,3 +1,4 @@
+import {soundingsChart} from '../Elsewhere/app/soundings.js'
 import {displayScales,effectStatus} from './display-options.js'
 import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
@@ -72,16 +73,16 @@ function displayBag(g,bag,code,context,source){
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
-const guideEntries=[
+const guideEntries=s=>[
  ['Fly a plane','E to board · T to taxi'],['Takeoff','W + mouse up or Space'],['Pitch and bank','Mouse or Space / C and A / D'],['Cruise power','Scroll in flight'],['Look around','Hold right mouse in flight'],['Centre controls','R in plane'],['Nose / chase view','V in plane'],
- ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Crouch sprint','Hold Shift while crouched'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],['Choose a nearby target','[ / ]'],['Cancel target selection','Esc'],
- ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Use action bar','1 – 0 / − / = / G'],['Assign selected item in Tab','Press a slot key'],['Clear a slot in Tab','Shift + slot key'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],['Sleep 2 hours in a stopped car','Shift + O'],
- ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Hold breath while aiming','Hold Shift'],['Reload','R'],['Use lure','Shift + G'],['Bandage','Shift + R'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Eye level while exploring on foot','Shift + K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Wheel loads','Shift + P in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Detach trailer','Backspace at rest'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
+ ['Move',s.toggleForward?'W toggles forward · A S D':'W A S D'],['Look','Mouse / arrows'],['Walk slowly',s.toggleWalk?'Toggle Z':'Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint',s.toggleSprint?'Toggle Shift':'Hold Shift'],['Crouch','C'],['Crouch sprint',s.toggleSprint?'Toggle Shift while crouched':'Hold Shift while crouched'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],['Choose a nearby target','[ / ]'],['Cancel target selection','Esc'],
+ ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Backslash / Shift + click / Middle'],['Guard',s.guardMode===2?'Hold right mouse / Y':s.guardMode===1?'Toggle right mouse / Y':'Hold right mouse / toggle Y'],['Dodge while guarding','Space'],['Dodge',s.dodgeTiming===3?'Backquote':'Backquote / double-tap a direction'],['Hands / last item','X'],['Use action bar','1 – 0 / − / = / G'],['Assign selected item in Tab','Press a slot key'],['Clear a slot in Tab','Shift + slot key'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],['Sleep 2 hours in a stopped car','Shift + O'],
+ ['First person on / off','End'],['Shoulder aim on / off','Page Down'],['Aim with right mouse / Y',['Tap for eye / hold for shoulder','Toggle shoulder','Toggle first person','Hold for shoulder'][s.aimMode||0]],['Hold breath while aiming',s.toggleBreath?'Toggle Shift':'Hold Shift'],['Reload','R'],['Use lure','Shift + G'],['Bandage','Shift + R'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Eye level while exploring on foot','Shift + K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide',s.toggleBrake?'Toggle Space in car':'Hold Space in car'],['Burnout','Backquote in car'],['Creep',s.toggleWalk?'Toggle Z in car':'Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Wheel loads','Shift + P in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back',s.toggleRear?'Toggle C in car':'Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Detach trailer','Backspace at rest'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
 ]
 export function settingsContent(s){
   const row=(k,v)=>`<label class="setting"><span>${esc(k)}</span>${v}</label>`
-  const select=(key,first,second='Reduced',third='Full')=>`<select data-option="${key}">${[first,second,third].map((label,i)=>
+  const select=(key,first,...choices)=>`<select data-option="${key}"${key==='aimTiming'&&s.aimMode?' disabled':''}>${[first,...(choices.length?choices:['Reduced','Full'])].map((label,i)=>
     `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${label}</option>`).join('')}</select>`
   const scale=key=>`<select data-option="${key}">${displayScales.map(n=>
     `<option value="${n}" ${n===(s[key]||100)?'selected':''}>${n}%</option>`).join('')}</select>`
@@ -94,6 +95,17 @@ export function settingsContent(s){
     row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
+    '<details class="audioMix effort"><summary>Hold and toggle controls</summary>'+
+    row('Aim with Y or right mouse',select('aimMode','Tap or hold','Toggle shoulder','Toggle first person','Hold for shoulder'))+
+    row('Tap duration for tap or hold',select('aimTiming','192 ms','350 ms','600 ms'))+
+    row('Guard',select('guardMode','Toggle Y, hold mouse','Toggle','Hold'))+
+    row('Double-tap dodge',select('dodgeTiming','245 ms','400 ms','600 ms','Off'))+
+    '<p class="note">On foot, press Backquote to dodge or Backslash to shove. End toggles first person and Page Down toggles shoulder aim. No timed tap needed.</p>'+
+    row('Toggle forward or accelerator',check('toggleForward',s.toggleForward))+
+    row('Toggle sprint',check('toggleSprint',s.toggleSprint))+row('Toggle slow walk or creep',check('toggleWalk',s.toggleWalk))+
+    row('Toggle steady aim',check('toggleBreath',s.toggleBreath))+row('Toggle handbrake',check('toggleBrake',s.toggleBrake))+
+    row('Toggle rear view',check('toggleRear',s.toggleRear))+
+    '<p class="note">Press again to release a toggle. Back or jump also releases forward. A vehicle can keep rolling. Opening a menu clears the toggles.</p></details>'+
     row('Aircraft controls',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Camera movement',select('motionMode','Match system'))+row('Flash effects',select('flashMode','Match motion'))+
     `<p class="note" role="status" id="effectStatus">${effectStatus(s)}</p>`+
@@ -178,6 +190,15 @@ function islandPanel(q,clock,fact){
       tide.level>=q.threshold?'Flooded · Take the west road':'Low crossing open'):'')+hr
 }
 
+function depthSurvey(bed,fact){
+  if(!bed)return ''
+  const section=bed.forms.map(f=>f.replaceAll('-',' ')).join(' · ')
+  return hr+'<h3>Seabed</h3>'+fact('Water depth',bed.depth.toFixed(2)+' m')+
+    fact('Relief',section)+fact('Bedrock',bed.rock)+fact('Bed cover',bed.sediment)+
+    fact('Vent field',bed.vent)+fact('Volcanic track',bed.edifice)+soundingsChart(bed)+
+    '<p class="note">West to east across the selected point. Depth increases downwards. Gaps lie outside the sea.</p>'
+}
+
 function survey(a,g){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
   const clock=g?.clock
@@ -195,6 +216,7 @@ function survey(a,g){
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number((a.earthwork?.height??a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    depthSurvey(a.seafloor,fact)+
     (a.earthwork?fact('Road section',a.earthwork.part)+fact('From road axis',a.earthwork.distance.toFixed(1)+' m')+
       fact('Original ground',a.earthwork.ground.toFixed(2)+' m')+fact(a.earthwork.depth<0?'Fill':'Cut',Math.abs(a.earthwork.depth).toFixed(2)+' m'):'')+
     (a.hillside?fact('Hillside',a.hillside.position)+fact('Slope',(100*a.hillside.slope).toFixed(1)+'%')+
@@ -444,11 +466,11 @@ export function panel(app){
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
         <p style="margin-bottom:12px">Open Tab to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot or press Shift and its key to clear it. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
         <p style="margin-bottom:12px">Open Tab → Armoury to search 190 new weapons, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to G. An explosion can hurt you and nearby infected. In a car, G always controls the hazard lights.</p>
-        <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. Tap the right mouse button or Y to look through the sight or leave first person. Hold to aim over a shoulder.</p>
-        <p style="margin-bottom:12px">Hold Shift while aiming to stop sight sway for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Release Shift early to catch your breath between shots. If the bar runs out, release Shift and wait for recovery.</p>
+        <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. End toggles the sight and Page Down toggles shoulder aim. Settings → Hold and toggle controls changes how the right mouse button and Y work.</p>
+        <p style="margin-bottom:12px">${settings.toggleBreath?'Press Shift to steady your aim. Press it again to relax.':'Hold Shift while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Wait for recovery when it runs out.</p>
         <p style="margin-bottom:12px">The pouch total includes every ready slot. R refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
-        <div class="guide">${guideEntries.map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
-        <p class="note">Search wrecks with E. Tap the handbrake while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press Shift + O for up to two hours of sleep.</p>
+        <div class="guide">${guideEntries(settings).map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
+        <p class="note">Search wrecks with E. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press Shift + O for up to two hours of sleep.</p>
         ${actions(button('credits','Credits','book'),close)}`
       break
     case 'credits':

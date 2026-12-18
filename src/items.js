@@ -160,6 +160,8 @@ for(const [outfit,reward] of Object.entries(rewards)){
 export const skills={fitness:'Fitness',craft:'Crafting',care:'First aid',cook:'Cooking',forage:'Foraging',stealth:'Stealth',fight:'Close combat',drive:'Driving'}
 export const level=x=>Math.min(10,Math.floor(Math.sqrt((x||0)/8)))
 export const weight=bag=>Object.entries(bag).reduce((sum,[k,n])=>sum+(items[k]?.weight??0)*n,0)
+// A passenger receives the physical load, never the contents of a boot.
+export const cargoWeight=(g,id)=>g.driveLoads?.get(id)??weight(g.cache[id]||{})
 export const canMake=(bag,r)=>Object.entries(r.cost).every(([k,n])=>(bag[k]||0)>=n)
 export function change(bag,k,n){
   if(!items[k]||!Number.isFinite(n))return

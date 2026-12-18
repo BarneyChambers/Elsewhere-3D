@@ -18,6 +18,7 @@ import {spawnCar} from '../src/exploration-cars.js'
 import {breakWindow} from '../src/windows.js'
 import {patchWindow} from '../src/window-repair.js'
 import {advanceShelter,shelterAction} from '../src/shelter-care.js'
+import {action} from '../src/server-actions.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
 const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'},guest2:{name:'Lynx',outfit:'hiker'}}
@@ -141,7 +142,9 @@ test('the passenger seat has one winner across three players and can be reclaime
   const {state,a,b}=pair(true)
   const c=player(state,'guest2',null,true)
   a.drive(a.vehicles.coupe)
-  assert(b.rideAlong())
+  assert(!action(b,{cmd:'rideAlong',source:'departed'}))
+  assert(!b.passenger)
+  assert(action(b,{cmd:'rideAlong',source:'coupe'}))
   assert(!c.rideAlong())
   assert.equal(c.passenger,null)
   state.unbind('guest')

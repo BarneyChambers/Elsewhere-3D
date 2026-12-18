@@ -63,10 +63,10 @@ export function drawNeeds(panel,g,motion){
 // continuously, so neither the label nor the key cap needs rebuilding.
 const breathMeter=`<div class="breathDial" role="meter" aria-label="Breath available in seconds" aria-valuemin="0" aria-valuemax="8">
   <b></b><kbd>Shift</kbd><span></span><em>${icon('energy',15)}<i></i></em><div></div></div>`
-export function drawBreath(dial,g,hints){
+export function drawBreath(dial,g,hints,toggle=false){
   const energy=clamp(g.energy??100,0,100),left=clamp(g.breathLeft??8,0,Math.min(8,energy*2))
   const recovering=g.breathRecover>0
-  const label=!energy?'Out of energy':g.holdingBreath?'Steady':g.breathLock&&hints?'Release':recovering?'Recovering':g.breathLock?'Locked':hints?'Hold breath':'Breath'
+  const label=!energy?'Out of energy':g.holdingBreath?'Steady':g.breathLock&&hints&&!toggle?'Release':recovering?'Recovering':g.breathLock?'Locked':hints?toggle?'Toggle breath':'Hold breath':'Breath'
   const seconds=Math.ceil(recovering?g.breathRecover:left)
   const key=hints&&energy&&!g.holdingBreath&&(g.breathLock||!recovering)
   const [action,cap,time,rest]=dial.children

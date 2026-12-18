@@ -270,7 +270,7 @@ export function action(g,m){
   interactions(g)
   // The server resolves the nearby seat. A passenger can look around but
   // cannot steer, use storage, place a structure or interact through doors.
-  if(cmd==='rideAlong')return !!g.rideAlong?.()
+  if(cmd==='rideAlong')return !!g.rideAlong?.(source)
   if(g.passenger)return false
   if(cmd==='recover')return recoverSurvivor(g)
   if(cmd==='place')return isCampItem(k)&&!!g.use(k,{placement:m})

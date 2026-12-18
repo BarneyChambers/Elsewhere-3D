@@ -14,6 +14,7 @@ import {aboveGuard,stairTrace,throughBrace} from './stair-sections.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {surveyBand,updateShore} from './waterscapes.js'
 import {shoreMask,inBrook,openChannel} from './shore.js'
+import {marineBed,castSeafloor} from './seafloor.js'
 import {riverDepth} from './riverbed.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight,supportPoint} from './levels.js'
@@ -104,6 +105,7 @@ export class Space{
     this.dynamic=[]
     this.decks=new Map()
     this.rockSectors=new Set()
+    this.seas=new Set()
     this.metroSectors=new Set()
     this.dynamicDecks=[]
     this.wreckBoots=[]
@@ -118,6 +120,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    if(d.seafloor)this.seas.add(d)
     if(d.underground?.length)this.metroSectors.add(d)
     if(d.formations?.length&&indexVault(d))this.rockSectors.add(d)
     this.slots.set(key(tile(d.origin[0]),tile(d.origin[1])),d)
@@ -258,6 +261,7 @@ export class Space{
     for(const v of old.wrecks)this.decks.delete(v.id)
     this.wetlands.delete(old)
     this.rockSectors.delete(old)
+    this.seas.delete(old)
     this.metroSectors.delete(old)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
@@ -265,6 +269,9 @@ export class Space{
   }
   metro(p,ref){
     if(this.metroSectors.size)return metroFloor(this.get(p),p,ref)
+  }
+  bedHeight(p){
+    return marineBed(this.get(p),p)
   }
   height(p,ref){
     const d=this.get(p)
@@ -526,6 +533,7 @@ export class Space{
     return false
   }
   solid(p,y,r=.32,h=1.68,ignore){
+    if(y<0&&this.seas.size&&y+.02<this.bedHeight(p)&&!this.metro(p,y))return true
     if(this.rockSectors.size&&rockSolid(this.get(p),p,y,r,h))return true
     if(this.insideObstacle(p,y,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
@@ -613,6 +621,7 @@ export class Space{
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
     if(this.metroSectors.size)slab=castMetro(this.metroSectors,p,y,q,z,r,slab)
+    if(this.seas.size&&Math.min(y,z)<r)slab=castSeafloor(this.seas,p,y,q,z,r,slab)
     if(Math.abs(y-z)>1.36||r<.2){
       const room=this.room(p)||this.room(q)
       const s=room?.stairs
@@ -723,7 +732,8 @@ export class Space{
       const wall=this.dynamic[deck.start+j]
       if(deck.h)wall.h=v.tumble?.height||deck.h
       updateWall(wall,ps[j],ps[(j+1)%4],v.y)
-      cacheVehicleWall(this.vehicleCells,wall,true)
+      // Isolated vehicle replays sweep their private wall array directly.
+      if(this.vehicleCells)cacheVehicleWall(this.vehicleCells,wall,true)
     }
     if(deck.boot){deck.boot.p=add(v.p,v.u,-2.02);deck.boot.y=v.y+.9}
   }

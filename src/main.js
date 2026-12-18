@@ -43,7 +43,8 @@ import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
 import {editAction} from './inventory.js'
-import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
+import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
+import {Effort,dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
@@ -83,7 +84,7 @@ import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
-const defaults={...displayDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,exportRun,backupNotice} from './saves.js'
@@ -93,7 +94,7 @@ const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
-const input=()=>({yoke:new FlightYoke(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
+const input=()=>({yoke:new FlightYoke(),effort:new Effort(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
 
@@ -114,7 +115,8 @@ class App{
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
     this.sampleGraphics=params.get('profile')==='gpu'
-    this.settings={...defaults,...loadDisplay(read(optionKey,{}))}
+    const savedOptions=read(optionKey,{})
+    this.settings={...defaults,...loadDisplay(savedOptions),...loadEffort(savedOptions)}
     const preference=matchMedia('(prefers-reduced-motion: reduce)')
     this.applyDisplay=()=>applyDisplay(this.settings,preference.matches,document.documentElement)
     this.applyDisplay()
@@ -1211,7 +1213,7 @@ class App{
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
-    }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.clearAddress();this.map.draw()}
+    }else if(cmd==='clearPin')this.map.clearPin()
     else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
     else if(cmd==='copyLink'&&this.panelId==='shareView'){
       const field=$('viewLink'),note=$('linkStatus')
@@ -1247,19 +1249,9 @@ class App{
       if(cmd==='stripe'&&+k>=3&&this.data.finish==null)this.data.finish=depotCoats[k-3]
       panel(this)
     }
-    else if(cmd==='recenter'){this.map.center=g.p.slice();this.map.draw()}
-    else if(cmd==='navigate'){
-      if(!g.marker)g.marker=g.objective().p
-      if(!g.marker){update('routestatus','Select a point first');return}
-      update('routestatus','Calculating…')
-      const destination=g.marker,world=this.world,map=this.map
-      try{
-        const route=await world.ask('route',{a:g.p,b:destination,mode:g.driving?'drive':'walk'})
-        if(this.world!==world||this.game!==g||destination!==g.marker||map!==this.map)return
-        g.route=route?.p
-        if($('routestatus')){this.map.draw();if(!g.route)update('routestatus','No route · waypoint retained')}
-      }catch(e){if(this.world===world&&map===this.map&&destination===g.marker&&$('routestatus'))update('routestatus',esc(e.message))}
-    }else this.show(cmd)
+    else if(cmd==='recenter')this.map.controls.act('home')
+    else if(cmd==='navigate')await this.map.navigate()
+    else this.show(cmd)
     const last=g?.messages.at(-1)
     if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
       clearTimeout(this.menuNotice)
@@ -1270,7 +1262,7 @@ class App{
   options(key){
     if(!key||Object.hasOwn(displayDefaults,key))this.applyDisplay()
     write(optionKey,this.settings);this.audio.volume()
-    if(Object.hasOwn(displayDefaults,key))return
+    if(Object.hasOwn(displayDefaults,key)||Object.hasOwn(effortDefaults,key))return
     if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
     if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}
@@ -1364,6 +1356,7 @@ class App{
       }
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
       if(el.id==='testKit')this.testKit=el.checked
@@ -1519,8 +1512,8 @@ class App{
         }
         return
       }
-      if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.peer?.car)){
-        this.online.command({cmd:'rideAlong'})
+      if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.ridePeer)){
+        this.online.command({cmd:'rideAlong',source:g.ridePeer?.car.id})
         return
       }
       if(g.passenger&&!['Escape','KeyH','KeyM','KeyN','KeyP'].includes(key))return
@@ -1545,6 +1538,22 @@ class App{
         }
       }
       if(key==='Escape'&&cancelChoice(g))return
+      this.input.effort.press(g,key,this.settings)
+      if(!g.driving&&!g.flight&&!g.pilot&&!g.board){
+        if(key==='Backquote'){
+          e.preventDefault()
+          const k=dodgeDirection(this.keys)
+          this.online?.command({cmd:'evade',k})
+          if(!g.evade(k))g.message(g.stamina<18?'Recover stamina to dodge':'Cannot dodge now',1.2)
+          return
+        }
+        if(key==='Backslash'&&!g.equip.gun){this.input.shove=true;return}
+        if(key==='End'||key==='PageDown'){
+          e.preventDefault()
+          toggleAim(g,key==='End')
+          return
+        }
+      }
       if(!g.driving&&!g.pilot&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
         return
@@ -1604,13 +1613,10 @@ class App{
         }else this.show('photo')
       }
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
-      if(key==='KeyY')pressFocus(g,'key',e.timeStamp)
-      if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
-        const now=performance.now(),previous=this.input.taps[key]
-        if(previous&&now-previous<245&&now-previous>47){
-          this.online?.command({cmd:'evade',k:key})
-          g.evade(key);delete this.input.taps[key]
-        }else this.input.taps[key]=now
+      if(key==='KeyY')pressFocus(g,'key',e.timeStamp,this.settings)
+      if(!g.driving&&['KeyA','KeyW','KeyS','KeyD'].includes(key)&&doubleDodge(this.input.taps,key,performance.now(),this.settings)){
+        this.online?.command({cmd:'evade',k:key})
+        g.evade(key)
       }
       if(g.driving&&['KeyX','BracketLeft','BracketRight'].includes(key)){
         shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1);return
@@ -1663,7 +1669,8 @@ class App{
       if(id)this.show(id)
     })
     addEventListener('keyup',e=>{
-      this.keys.delete(e.code)
+      const held=this.keys.delete(e.code)
+      if(held&&this.playing&&!this.keys.has('ShiftLeft')&&!this.keys.has('ShiftRight'))this.input.effort.release(this.game,e.code,this.settings)
       if(e.code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
     })
     canvas.oncontextmenu=e=>e.preventDefault()
@@ -1723,7 +1730,7 @@ class App{
         else this.input.maybeTap=true
       }
       if(e.button===1&&!this.game.flight&&!this.game.equip.gun){e.preventDefault();this.input.shove=true}
-      if(e.button===2)pressFocus(this.game,'mouse',e.timeStamp)
+      if(e.button===2)pressFocus(this.game,'mouse',e.timeStamp,this.settings)
     }
     addEventListener('mouseup',e=>{
       if(e.button===0&&this.input.placeTap){
@@ -1783,6 +1790,7 @@ class App{
       g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
     i.hit=!g.placement&&!!(i.tap||i.primary||i.shove||down('KeyT'))
+    i.effort.apply(g,i,this.settings,down)
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))||pad?.yaw||0
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))||pad?.pitch||0
     if(x||y){
@@ -1883,7 +1891,7 @@ class App{
           // Aim now reflects the frame the player sees, including the
           // shoulder camera sliding in against a stairwell wall.
           if(!g.flight&&!g.dead&&!g.driving&&!g.trainTrip)g.updateContext()
-          drawHud(g,view,this.settings,this.metrics)
+          drawHud(g,view,this.settings,this.metrics,this.input.effort.status(g))
         }
         const hud=record?performance.now():0
         if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
