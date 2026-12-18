@@ -1,5 +1,27 @@
 import {add,at,clip,dist,dot,hash,lerp,mix,normal,pad,bounds,roll,scale,sub,unit} from './geo.js'
 import {T} from './mesh.js'
+import {stationKit} from './underworld-station.js'
+import {rollingStock} from './underworld-train.js'
+
+// A stopped works or rescue car fits clear of both bends, at least one
+// section beyond either portal. Grade is constrained across the whole car
+// so the flat door sills stay within one step of the running line.
+export function strandedCar(t,path){
+  const seed=hash(t.id+'/relief'),count=path.length-3
+  if(count<1||roll(seed)>.32)return
+  const first=Math.floor(roll(seed,1)*count)
+  for(let n=0;n<count;n++){
+    const i=2+(first+n)%count
+    const a=path[i-1],b=path[i],span=dist(a,b)
+    if(span<23||Math.abs(t.heights[i]-t.heights[i-1])>span*.011)continue
+    const u=unit(sub(b,a)),y=(t.heights[i]+t.heights[i-1])/2
+    const level={u,y,line:t.line,open:[true,true],next:[null,null]}
+    const history=roll(seed,2)<.48?'checkpoint':roll(seed,3)<.56?'fire':'evacuation'
+    const station={id:t.id+'/relief',centre:lerp(a,b,.5),lines:[t.line],platforms:[level],
+      history,name:'OUT OF SERVICE',style:'steel',capacity:650}
+    return {i,station,level}
+  }
+}
 
 // The track bed is the zero of every section. At a bend both adjoining
 // runs end on the same bisector, including the rails and cable racks.
@@ -25,7 +47,7 @@ function crossSection(lining,seed){
 const materials={brick:[0x985943,T.brick],rock:[0x76716b,T.stone],bored:[0x676968,T.precast],
   concrete:[0x918e83,T.concrete],box:[0xa79b87,T.slab]}
 
-function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
+function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
   const {base:m,near:n}=tile,len=dist(a,b)
   const start=(x,h)=>at(add(a,va,x),y+h),end=(x,h)=>at(add(b,vb,x),z+h)
   const [colour,material]=materials[t.lining]??materials.bored
@@ -92,7 +114,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
     m.box(point(-4.71),h+1.06,2.42,.61,.08,stripe,T.enamel,u)
     tile.label(point(-4.65),u,h+1.14,2.16,.39,label,stripe,1,{glow:true,ink:0xfff3b4})
   }
-  if(index%11===4){
+  if(!occupied&&index%11===4){
     const signal=point(-3.98)
     tile.lights.push({p:point(-3.8),y:h+2.13,metro:true,signal:true,kind:'beacon',ink:0xff1408})
     m.pole(signal,h,1.75,.054,0x4c5351,T.metal)
@@ -111,7 +133,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
       n.box(point(-4.15+f*.56,f),altitude(f)+.04,.42,.11+.4*f,.49,0x706258,T.stone,normal(u))
     }
   }
-  if(index%13===6){
+  if(!occupied&&index%13===6){
     const id=t.id+'/bay'+index
     tile.metroSites.push({station:{id,history:'disused',capacity:12,name:t.line.name,platforms:[]},
       spots:[{kind:'tunnel',p:point(-1.3),y:h},{kind:'tunnel',p:point(1.5),y:h}]})
@@ -120,7 +142,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
 
 export function buildTunnel(tile,f){
   const path=f.p,t=f.underworld,seed=hash(t.id),profile=crossSection(t.lining,seed)
-  const box=pad(tile.box,7)
+  const box=pad(tile.box,7),wreck=strandedCar(t,path)
   let serial=0
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],len=dist(a,b)
@@ -133,7 +155,13 @@ export function buildTunnel(tile,f){
     const y=t.heights[i-1],z=t.heights[i]
     const front=add(a,u,-.015),back=add(b,u,.015)
     const floor=[add(front,va,-5.05),add(back,vb,-5.05),add(back,vb,5.05),add(front,va,5.05)]
-    tile.underground.push({id:t.id,kind:'metro',p:floor,box:bounds(floor),
+    const occupied=wreck?.i===i
+    const holes=occupied?[]:undefined
+    if(occupied){
+      const kit=stationKit(tile,wreck.station)
+      rollingStock(kit,wreck.level,holes,2.8)
+    }
+    tile.underground.push({id:t.id,kind:'metro',p:floor,box:bounds(floor),holes,
       stacked:true,structure:{a,b,start:y,end:z},clearance:t.lining==='box'?4.84:5})
     for(let j=Math.floor(visible[0]*count);j<Math.ceil(visible[1]*count);j++){
       const lo=j/count,hi=(j+1)/count
@@ -142,7 +170,7 @@ export function buildTunnel(tile,f){
       // Small overlap in the collision index makes seams safe even if
       // the neighbouring worker packet has not been received yet.
       for(const s of [-5,5])tile.solid(add(p,left,s),add(q,right,s),Math.min(start,end)-.2,5.45)
-      if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u)
+      if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u,occupied)
     }
   }
 }

@@ -96,7 +96,7 @@ function palette(style,line){
     modern:style==='glass'||style==='steel',tube:style==='brick'||style==='tile'}
 }
 
-function stationKit(tile,s){
+export function stationKit(tile,s){
   const spots=[],owner=tile.owns(s.centre),m=tile.base,n=tile.near
   const style=palette(s.style,s.lines[0])
   const dark=s.history==='disused',seed=hash(s.id,tile.seed)

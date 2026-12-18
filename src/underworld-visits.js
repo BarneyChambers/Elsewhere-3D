@@ -12,6 +12,7 @@ const visits={
   'metro-hall':northwick,
   'metro-platform':northwick,
   'metro-bore':northwick,
+  'metro-works':{seed:'Halcyon',point:[14563.335,-11679.512]},
   'metro-train':{seed:'Halcyon',point:[-2046.795,3339.508]},
   'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413]}
 }
@@ -26,7 +27,16 @@ export function metroVisit(key){
 export function enterMetro(g,key){
   if(!Object.hasOwn(visits,key))return false
   if(g.mode!==(visits[key].mode??'explore')||g.benchmark)throw Error('Incorrect mode for station visit')
-  const s=g.space.get(visits[key].point)?.metroStops?.[0]
+  const start=visits[key].point,sector=g.space.get(start)
+  if(key==='metro-works'){
+    const car=sector?.underground.find(d=>d.id.endsWith('/relief/floor0'))
+    const track=sector?.underground.find(d=>d.id+'/relief/floor0'===car?.id&&d.holes?.length)
+    if(!track)throw Error('Train unavailable')
+    const {a,b}=track.structure
+    const p=add(start,unit(sub(a,b)),14)
+    return settle(g,key,p,car.structure.start-.3,start)
+  }
+  const s=sector?.metroStops?.[0]
   if(!s)throw Error('Metro station unavailable')
   const entry=unit(sub(s.centre,s.entry)),q=basis(s.centre,entry)
   const deck=key==='metro-transfer'?s.platforms.at(-1):
@@ -58,6 +68,10 @@ export function enterMetro(g,key){
     p=add(s.centre,axis,side*43);y=deck.y
     aim=add(s.centre,axis,side*65)
   }
+  return settle(g,key,p,y,aim)
+}
+
+function settle(g,key,p,y,aim){
   const floor=g.space.publicFloor(p,y)
   if(key!=='metro-street'&&(!floor||floor.kind!=='metro'||g.space.solid(p,floor.y,.33)))
     throw Error('Metro visit obstructed · '+s.name)

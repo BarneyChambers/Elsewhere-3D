@@ -7,7 +7,7 @@ const paired=8.2
 
 // Stock belongs to a platform, never to the tile that happened to load first.
 // A displaced front carriage pivots at its coupler, keeping the gangway open.
-export function stockAt(s,level){
+export function stockAt(s,level,offset=track){
   const {line,u,y}=level,q=basis(s.centre,u)
   const seed=hash(s.id+'/stock/'+line.id)
   if(!['evacuation','checkpoint','derailment','fire'].includes(s.history)&&
@@ -21,7 +21,7 @@ export function stockAt(s,level){
   const cars=(short?[0]:[-1,1]).map(end=>{
     const damaged=end>=0&&s.history==='derailment'
     const axis=damaged?unit(add(u,normal(u),.105*side)):u
-    const p=add(q(0,side*track),axis,end*paired)
+    const p=add(q(0,side*offset),axis,end*paired)
     return {p,u:axis,q:basis(p,axis),end}
   })
   return {side,cars,band,body,scorched,cargo,vintage,y:y+.3}
@@ -149,8 +149,8 @@ function carriage(kit,level,stock,car){
   sign(q(0,-side*1.462),u,y+2.014,4.25,.36,level.line.ref+'   '+level.line.name,-side,band)
 }
 
-export function rollingStock(kit,level,cuts){
-  const stock=stockAt(kit.s,level)
+export function rollingStock(kit,level,cuts,offset=track){
+  const stock=stockAt(kit.s,level,offset)
   if(!stock)return
   const {y,cars,side}=stock
   const deck=p=>{
@@ -167,13 +167,13 @@ export function rollingStock(kit,level,cuts){
     if(kit.owner)carriage(kit,level,stock,car)
   }
   if(cars.length>1){
-    const q=basis(kit.s.centre,level.u),p=q(0,side*track)
+    const q=basis(kit.s.centre,level.u),p=q(0,side*offset)
     deck(rect(p,level.u,.96,1.39))
     if(!kit.owner)return
     kit.m.box(p,y-.13,.96,.13,1.42,coal,T.treadPlate,level.u,true)
     kit.m.box(p,y+2.34,.96,.09,1.42,coal,T.treadPlate,level.u,true)
     for(const z of [-1,1]){
-      const off=side*track+z*.688
+      const off=side*offset+z*.688
       kit.barrier(q(-.44,off),q(.44,off),y,2.39,coal,T.louver)
     }
   }
