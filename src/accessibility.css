@@ -512,6 +512,31 @@ label.setting+.note{margin-top:9px}
 :root[data-contrast=high] #hud #minimap{border:2px solid white;opacity:1}
 :root[data-contrast=high] #hud :is(kbd,#prompts kbd,#loadNotice kbd){background:#ffdf60;color:#07131a;border-color:#fff;text-shadow:none}
 
+/* A still arc above the aim point. Allow the full weapon spread and the
+   reload prompt to clear it. The HUD scales the icon and its offset. */
+#raidGlance{
+ --rim:#081219;--gap:31px;position:absolute;left:50%;bottom:calc(50% + var(--gap));
+ transform:translateX(-50%);width:65px;color:#ffd172;pointer-events:none
+}
+#raidGlance svg{display:block;width:100%}
+#reticle.range + #raidGlance{--gap:62px}
+#hud:has(#loadNotice:not(:empty)) #raidGlance{--gap:81px}
+#hud.scoped #raidGlance,#reticle.hide + #raidGlance{display:none}
+@container hud (max-height:365px){
+ #raidGlance{left:calc(50% + 60px);bottom:50%;transform:translateY(50%);width:47px}
+}
+/* Number and thickness of lit dashes stay legible without colour. */
+#raidGlance[aria-valuenow="1"] g :nth-child(n+2),
+#raidGlance[aria-valuenow="2"] g :nth-child(n+3),
+#raidGlance[aria-valuenow="3"] g :nth-child(n+4),
+#raidGlance[aria-valuenow="4"] g :nth-child(n+5),
+#raidGlance[aria-valuenow="5"] g :nth-child(n+6){stroke:#9aafba;stroke-width:1}
+:root[data-contrast=high] #raidGlance{color:var(--warm);--rim:black}
+:root[data-contrast=high] #raidGlance g{stroke-width:4}
+@media(forced-colors:active){
+ #hud #raidGlance{forced-color-adjust:none;color:CanvasText;--rim:Canvas}
+}
+
 /* Keep spoken warnings separate from ambient sound captions and objectives. */
 #raidAlert{
  --signal:#ffd172;position:absolute;z-index:4;top:calc(4% + min(4.5vw,72px) + 7px);left:50%;
