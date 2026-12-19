@@ -86,8 +86,14 @@ test('ignoring the warning draws staggered fire through the opened door and attr
   advance(g,3)
   assert.ok(g.health>=health) // passive recovery continues
   assert.deepEqual(members(g).map(a=>a.shots),volley)
-  g.p=[0,0]
-  advance(g,18)
+  // Stay out of sight behind the building. Walking back into the open
+  // street here exposes us to the two guards now pursuing the last sighting.
+  g.crouch=true
+  g.p=[0,-44]
+  advance(g,24)
+  assert.ok(g.health>=health)
+  assert.equal([...g.raids.groups.values()][0].phase,'idle')
+  assert.ok(members(g).every(a=>a.p[1]<-16))
   assert.ok(!g.raids.danger())
 })
 

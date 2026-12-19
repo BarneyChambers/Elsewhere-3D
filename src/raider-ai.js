@@ -1,13 +1,15 @@
-import {alive,focus,front,height,muzzle,shotPath,sight} from './raider-senses.js'
+import {alive,focus,front,height,muzzle,shotPath,listenOut} from './raider-senses.js'
 import {attackOrder,orders} from './raid-lines.js'
-import {add,clamp,dist,dist2,facing,heading,inShape,normal,pick,roll,segDist2,sub,turn,unit} from './geo.js'
+import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
 import {issued} from './wardrobe/ratings.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
 import {blocksGuard,breach,repel} from './raid-contact.js'
-import {footingClear} from './raider-sites.js'
+import {arms,crawling} from './injury.js'
+import {canOpen} from './raider-route-grid.js'
+import {armed,decide,dispatch,stride} from './raider-tactics.js'
 
 const grace=5.5
 const awake=a=>a.hp>0&&!a.stun
@@ -72,77 +74,84 @@ function tell(g,group,site,t,phase){
   }
 }
 
-export function provoke(g,group,site,t=g){
+function trail(group,clue){
+  const {p,y,kind}=clue
+  if(!Number.isFinite(y)||Math.abs(y-group.y)>14||dist2(p,group.p)>48**2)return
+  group.trail={p:p.slice(),y,kind,age:0,open:true}
+}
+
+export function provoke(g,group,site,t=g,source={}){
   if(group.phase==='flee')return
   if(group.phase!=='hostile'){
     group.phase='hostile'
+    group.attackAt=g.time
     group.volley=.68
     if(site)tell(g,group,site,t,'hostile')
     for(const a of group.members)if(a.hp>0)a.delay=Math.max(a.delay,.53+.85*roll(a.seed,17))
   }
-  group.remaining=12
+  // A bullet gives a bearing. A blast draws attention to the explosion,
+  // never to the concealed survivor who threw it or lit the fuse.
+  if(source.from)trail(group,{p:source.from,y:source.blast?source.blastY??site?.y:t.y,kind:'impact'})
+  group.remaining=group.trail?17:12
   group.think=0
+  dispatch(group)
 }
 
-function updateWarning(g,group,site,t){
-  if(group.phase==='idle'){
-    if(t){
+function standDown(g,group,site){
+  const target=group.lastTarget||group.challenged
+  if(target)tell(g,group,site,target,'safe')
+  // Respect someone who took the warning and ran. New gunfire, a lure
+  // or turning back across the threshold still matters immediately.
+  group.quietUntil=g.time+4
+  group.phase='idle'
+  group.remaining=0
+  group.lastTarget=group.lastCall=group.heard=group.challenged=group.scouts=group.trail=null
+  for(const a of group.members){
+    a.clue=a.peek=a.closeIn=a.mark=null
+    a.nextRound=g.time+3+roll(a.seed,58)*4
+  }
+}
+
+function observe(g,group,site,t,noise){
+  if(t){
+    trail(group,{p:t.p,y:t.y,kind:'sight'})
+    if(group.phase==='idle'||group.phase==='investigate'){
       group.phase='warn'
       group.remaining=grace
-      tell(g,group,site,t,'warn')
+      group.challenged=t
     }
-  }else if(group.phase==='warn'){
-    if(!t){
-      group.phase='idle';group.remaining=0
-      tell(g,group,site,group.lastTarget||g,'safe')
-    }else if(!group.remaining)provoke(g,group,site,t)
-    else if(t!==group.lastTarget||g.metroParty||g.coopWorld?.visitor)tell(g,group,site,t,'warn')
-  }else if(t&&dist2(t.p,site.p)<14**2){
-    if(t!==group.lastTarget||g.metroParty||g.coopWorld?.visitor)tell(g,group,site,t,'hostile')
-    group.remaining=12
+    if(group.phase==='warn'&&!group.remaining)provoke(g,group,site,t)
+    tell(g,group,site,t,group.phase)
+    if(group.phase==='hostile')group.remaining=17
+    group.lastTarget=t
+    return
   }
-  else if(!group.remaining){
-    group.phase='idle'
-    if(group.lastTarget)tell(g,group,site,group.lastTarget,'safe')
-    group.lastCall=null
-    group.heard=null
+  if(group.phase==='warn'){standDown(g,group,site);return}
+  if(noise&&!(noise.kind==='step'&&g.time<group.quietUntil)){
+    const lead=group.trail
+    const relevant=!lead||lead.age>.65||noise.kind!=='step'&&lead.kind!=='sight'
+    if(relevant&&!(lead?.kind==='lure'&&lead.age<4&&noise.kind==='step')){
+      trail(group,noise)
+      if(group.phase!=='hostile')group.phase='investigate'
+      group.remaining=group.phase==='hostile'?17:clamp(10+dist(group.p,noise.p)/2,14,29)
+      if(!group.scouts)dispatch(group)
+    }
   }
-  group.lastTarget=t
-}
-
-function occupied(group,a,p,radius){
-  return group.members.some(b=>b!==a&&b.hp>0&&dist2(p,b.p)<radius*radius)
-}
-function clearLine(group,a,t,p=a.p){
-  return !group.members.some(b=>b!==a&&b.hp>0&&segDist2(b.p,p,t.p)<.29**2)
-}
-
-// Pick a short step into a usable line of sight, or move back toward the
-// original watch point. Never route a defender through a wall or outside.
-function reposition(g,group,site,a,t){
-  const delta=unit(sub(t.p,a.p)),side=normal(delta)
-  const sign=roll(a.seed,34)>.5?1:-1
-  const offsets=[[.84,0],[-.84,0],[1.44,.45],[-1.44,.45],[0,.94]]
-  for(const [x,z] of offsets){
-    const p=add(add(a.p,side,x*sign),delta,z)
-    if(dist2(p,a.post)>5.4**2||dist2(p,site.p)<1.57**2||occupied(group,a,p,.88)||
-      !footingClear(g.space,site.room,p)||g.space.cast(a.p,a.y+.86,p,a.y+.86,.27)<.995)continue
-    if(sight(g,{p,y:a.y},t)&&clearLine(group,a,t,p))return p
-  }
-  return a.post
+  if(group.phase!=='idle'&&!group.remaining)standDown(g,group,site)
 }
 
 function fire(g,group,a,t){
   const gun=guns[a.gun],heavy=gun.voice==='warden'||gun.voice==='grouse'
   const distance=dist(a.p,t.p)
   const power=heavy?17:gun.voice==='courier'?10:12
-  const chance=clamp(.92-distance*.026-(t.crouch?.13:0)-Math.min(.26,(t.speed||0)*.055),.18,.9)
+  const impaired=!!(a.missing&arms)
+  const chance=clamp(.92-distance*.026-(impaired?.23:0)-(a.speed>2?.16:0)-(t.crouch?.13:0)-Math.min(.26,(t.speed||0)*.055),.18,.9)
   a.shotAt=g.time;a.shots++
-  a.delay=(heavy?1.92:1.36)+.61*roll(a.seed,740+a.shots)
+  a.delay=(heavy?1.92:1.36)+.61*roll(a.seed,740+a.shots)+(impaired?.55:0)
   group.volley=.62+.31*roll(a.seed,360+a.shots)
   if(++a.rounds>=Math.min(gun.size,heavy?3:5)){
     a.rounds=0
-    a.reload=1.7
+    a.reload=impaired?2:1.7
     a.reloadAt=g.time
   }
   g.sound(a.gun,a.p,1,a.y,a)
@@ -156,53 +165,24 @@ function fire(g,group,a,t){
 
 export function think(g,group,site){
   const t=focus(g,group,site)
-  updateWarning(g,group,site,t)
-  const engaged=group.phase==='hostile'&&t
-  // A barred entrance is still solid. In plain sight of the porch a
-  // defender opens the actual door, using the normal animation and sound.
-  if(engaged&&!g.space.open.has(site.door.id)&&!g.space.blocked.has(site.door.id)&&
-    dist2(t.p,site.p)<12**2&&front(g,site,t)&&group.members.some(a=>awake(a)&&
+  observe(g,group,site,t,listenOut(g,group))
+  if(group.phase!=='idle'&&(!group.scouts||group.scouts.some(a=>!armed(a))))dispatch(group)
+  if(group.phase==='hostile'&&t&&!g.space.open.has(site.door.id)&&canOpen(g,site.door)&&
+    dist2(t.p,site.p)<12**2&&front(g,site,t)&&group.members.some(a=>awake(a)&&armed(a)&&
       g.space.cast(a.p,a.y+1.3,site.p,site.y+1.3,.06,site.door)>.997)){
     useDoor(g,site.door,group.id)
     group.volley=Math.max(group.volley,.52)
   }
   for(const a of group.members){
     if(!awake(a))continue
-    const intruder=breach(g,group,a)
-    const target=intruder||t||site
-    a.look=heading(sub(target.p,a.p))
-    a.pitch=target===site?0:Math.atan2(muzzle(a).y-height(target),dist(a.p,target.p))
-    if(target===site)a.look+=Math.sin(g.time*.53+roll(a.seed,43)*6.28)*.43
-    a.state=a.reload?'reload':intruder||engaged?'aim':t?'warn':'guard'
-    if(!(intruder||engaged)||a.reload){
-      a.moveTo=a.post
+    const intruder=armed(a)&&breach(g,group,a)
+    const clear=decide(g,group,site,a,t,intruder)
+    if(!clear){
+      if(a.state==='pursue')a.delay=Math.max(a.delay,.23)
       continue
     }
-    if(!intruder&&(!sight(g,a,t)||!clearLine(group,a,t))){
-      if(!a.moveTo||dist2(a.moveTo,a.p)<.15||a.blocked){
-        a.moveTo=reposition(g,group,site,a,t)
-        a.blocked=false
-      }
-      a.delay=Math.max(a.delay,.32)
-      continue
-    }
-    a.moveTo=null
-    if(!a.delay&&!group.volley&&Math.abs(turn(a.yaw,a.look))<.15)fire(g,group,a,target)
+    if(!a.delay&&!group.volley&&Math.abs(turn(a.yaw,a.look))<.15)fire(g,group,a,intruder||t)
   }
-}
-
-export function moveGuard(g,group,site,a,dt){
-  a.speed=0
-  if(!awake(a))return
-  if(a.look!=null)a.yaw+=clamp(turn(a.yaw,a.look),-dt*4.7,dt*4.7)
-  const dest=a.moveTo
-  if(!dest||dist2(dest,a.p)<.075**2)return
-  const step=Math.min(dt*1.67,dist(a.p,dest))
-  const q=g.space.move(a.p,add([0,0],unit(sub(dest,a.p)),step),a.y,.34,1.78)
-  if(occupied(group,a,q,.7)||blocksGuard(g,a,q)||!inShape(q,site.room)||Math.abs(g.space.ground(q,a.y)-a.y)>.12||
-    dist2(q,site.p)<1.5**2||dist2(q,a.p)<step*step*.03){a.blocked=true;return}
-  const moved=dist(a.p,q)
-  a.travel+=moved;a.speed=moved/dt;a.p=q
 }
 
 export function flee(g,a,dt){
@@ -211,9 +191,9 @@ export function flee(g,a,dt){
   // timer survives a checkpoint. The forward lean reaches spectators
   // without making them replay an exit when they join a chase in progress.
   a.pitch=clamp(g.raids.groups.get(a.group).volley,0,.84)
-  if(!awake(a))return
+  if(!awake(a)||crawling(a))return
   const t=1-a.pitch/.84,run=clamp((t-.25)/.75)
-  const speed=.96+.91*clamp(1-t/.27)**2+3.86*run*run*(3-2*run)
+  const speed=(.96+.91*clamp(1-t/.27)**2+3.86*run*run*(3-2*run))*stride(a)
   const away=a.pitch>.44||dist2(a.p,g.p)>=100?a.yaw:heading(sub(a.p,g.p))
   const first=roll(a.seed,12)<.5?1:-1
   for(const bias of [0,.67,-.67,1.38,-1.38,2.3]){

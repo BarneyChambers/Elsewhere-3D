@@ -112,7 +112,10 @@ export function listenOut(g,group){
     spent.add(e)
     if(e.squad===group.id||e.until<=g.time||e.metro||Math.abs(e.y-group.y)>13||
       dist2(e.p,group.p)>45**2||e.radius<1.5)return
-    ;(batch??=[]).push(e)
+    // A controlled crouch still carries at arm's length. An infected
+    // listener is more sensitive to that soft step than a human guard.
+    if(!batch)batch=[]
+    batch.push(e.motion&&e.radius<4?{...e,radius:e.radius*.62}:e)
   }
   const shared=g.horde.shared?.sounds
   if(shared){for(const e of shared)collect(e)}

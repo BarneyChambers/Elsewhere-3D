@@ -54,15 +54,20 @@ export function postGuard(world,site,post,index){
 // if the player saves during the fall or a sector leaves before it ends.
 export function saveRaidState(shared){
   const groups=[]
-  for(const {id,p,y,phase,remaining,volley,members} of shared.groups.values()){
+  for(const {id,p,y,phase,remaining,volley,members,trail} of shared.groups.values()){
     const living=[]
     for(const a of members)if(a.hp>0){
       const {id,p,y,post,yaw,hp,delay,stun,reload,shots,rounds}=a
       const row={id,p:p.slice(),y,post:post.slice(),yaw,hp,delay,stun,reload,shots,rounds}
       if(a.missing)row.missing=a.missing
+      if(a.crouched)row.crouched=true
       living.push(row)
     }
-    if(living.length)groups.push({id,p:p.slice(),y,phase,remaining,volley,members:living})
+    if(living.length){
+      const group={id,p:p.slice(),y,phase,remaining,volley,members:living}
+      if(trail)group.trail={p:trail.p.slice(),y:trail.y,kind:trail.kind,age:trail.age}
+      groups.push(group)
+    }
   }
   if(groups.length||shared.scars.size)return {groups,scars:scarRows(shared)}
 }
@@ -75,16 +80,22 @@ export function validRaidState(s){
   for(const group of r.groups){
     const id=group?.id,flee=validId(id,driver)
     if(!flee&&!validId(id,house)||groups.has(id)||!point(group.p)||!finite(group.y,-1e5,1e5)||
-      !(flee?group.phase==='flee':['idle','warn','hostile'].includes(group.phase))||
+      !(flee?group.phase==='flee':['idle','warn','hostile','investigate'].includes(group.phase))||
       !finite(group.remaining,0,flee?180:30)||!finite(group.volley,0,3)||
       !Array.isArray(group.members)||!group.members.length||group.members.length>(flee?1:4))return false
+    const lead=group.trail
+    if(group.phase==='investigate'&&!lead)return false
+    if(lead!==undefined&&(flee||group.phase==='idle'||!point(lead?.p)||dist2(lead.p,group.p)>48**2||
+      !finite(lead.y,-1e5,1e5)||Math.abs(lead.y-group.y)>14||!finite(lead.age,0,60)||
+      !['step','noise','lure','sight','impact'].includes(lead.kind)))return false
     groups.add(id)
     for(const a of group.members){
       if(!a||(flee?a.id!==id:!validId(a.id,member)||a.id.slice(0,-2)!==id)||
         ids.has(a.id)||dead(a.id)||!condition(a.hp)||!point(a.p)||!point(a.post)||
         a.missing!==undefined&&(!validMissing(a.missing)||a.missing===15)||!finite(a.y,-1e5,1e5)||!finite(a.yaw,-1e6,1e6)||
-        dist2(group.p,a.post)>12**2||dist2(a.p,group.p)>(flee?150:28)**2||
-        !flee&&Math.abs(a.y-group.y)>.4||!finite(a.stun,0,8)||!finite(a.delay,0,5)||
+        a.crouched!==undefined&&typeof a.crouched!=='boolean'||
+        dist2(group.p,a.post)>12**2||dist2(a.p,group.p)>(flee?150:82)**2||
+        !flee&&Math.abs(a.y-group.y)>24||!finite(a.stun,0,8)||!finite(a.delay,0,5)||
         !finite(a.reload,0,2)||!Number.isSafeInteger(a.shots)||a.shots<0||
         !Number.isInteger(a.rounds)||!finite(a.rounds,0,32))return false
       ids.add(a.id)
@@ -106,6 +117,8 @@ export function restoreRaidState(g,shared,saved){
   for(const raw of saved.groups){
     const {id,p,y,phase,remaining,volley}=raw
     const group=Object.assign(newGroup(id,p,y),{phase,remaining,volley,restored:true})
+    if(raw.trail)group.trail={...raw.trail,p:raw.trail.p.slice(),open:true}
+    if(phase==='hostile')group.attackAt=g.time
     for(const row of raw.members){
       if(Object.hasOwn(g.killed,row.id))continue
       const look=phase==='flee'?driverLook(g.seedInt,id.slice(7)):raiderLook(g.seedInt,id,Number(row.id.at(-1)))
@@ -113,6 +126,7 @@ export function restoreRaidState(g,shared,saved){
       const {hp,post,delay,stun,reload,shots,rounds}=row
       Object.assign(a,{hp,post:post.slice(),delay,stun,reload,shots,rounds})
       if(row.missing)a.missing=row.missing
+      if(row.crouched)a.crouched=true
       if(reload){a.state='reload';a.reloadAt=g.time+reload-1.7}
       actors.set(a.id,a)
       group.members.push(a)

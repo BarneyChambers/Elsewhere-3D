@@ -4,7 +4,9 @@ import {loadCargo,manifest} from './delivery.js'
 import {holdouts,claimedHome,findPosts,footingClear} from './raider-sites.js'
 import {newGroup,newMember,postGuard,restoreRaidState,saveRaidState,rememberScar,clearScar,scarRows} from './raid-state.js'
 import {woundRaider} from './raider-injury.js'
-import {announce,think,provoke,receiveShot,moveGuard,flee} from './raider-ai.js'
+import {announce,think,provoke,receiveShot,flee} from './raider-ai.js'
+import {moveGuard} from './raider-tactics.js'
+import {raiderFooting} from './raider-route.js'
 
 const retireAt=154,admitAt=126
 const present=(g,p,range)=>!g.dead&&!g.flight&&g.raidActive!==false&&dist2(p,g.p)<range*range
@@ -128,7 +130,7 @@ export class Raids{
     power=woundRaider(g,a,power,source)
     if(!(power>0))return false
     a.hp=Math.max(0,a.hp-Math.ceil(power))
-    if(!source.infected&&(a.hp||group.members.some(b=>b.hp>0)))provoke(g,group,site,attacker)
+    if(!source.infected&&(a.hp||group.members.some(b=>b.hp>0)))provoke(g,group,site,attacker,source)
     g.coopWorld?.raidCondition?.(a,source)
     a.hitAt=g.time
     a.stun=source.stun??(source.blast?.57:.34)
@@ -220,13 +222,21 @@ export class Raids{
       if(group.restored&&!outside){
         if(dist2(site.p,group.p)>.25||Math.abs(group.y-site.y)>.25){this.forget(group);continue}
         if(!g.space.get(site.p))continue
-        for(const a of group.members)if(!footingClear(g.space,site.room,a.p)&&footingClear(g.space,site.room,a.post))
-          a.p=a.post.slice()
+        let loaded=true
+        for(const a of group.members){
+          if(!g.space.get(a.p)){loaded=false;continue}
+          if(raiderFooting(g,a.p,a.y)==null&&footingClear(g.space,site.room,a.post)){
+            a.p=a.post.slice()
+            a.y=site.y
+          }
+        }
+        if(!loaded)continue
         group.restored=false
       }
       group.remaining=remaining(group.remaining,dt)
       group.volley=remaining(group.volley,dt)
-      const close=outside||dist2(group.p,g.p)<43**2||g.coopWorld?.visitor&&present(g.coopWorld.visitor,group.p,43)
+      if(group.trail)group.trail.age=Math.min(60,group.trail.age+dt)
+      const close=outside||nearParty(g,group.p,48)
       let living=0,bodies=0
       for(const a of group.members){
         if(a.hp<=0){
@@ -252,7 +262,7 @@ export class Raids{
         group.p=a.post=a.p;group.y=a.y
         continue
       }
-      if(!close&&group.phase==='idle')continue
+      if(!close&&group.phase==='idle'&&!group.members.some(a=>a.hp>0&&a.state==='return'))continue
       group.think-=dt
       if(group.think<=0){
         group.think=.11+roll(site.seed,6)*.045
