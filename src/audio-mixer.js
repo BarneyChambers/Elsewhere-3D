@@ -204,18 +204,28 @@ export class Mixer{
     filter.type='lowpass';filter.Q.value=-1.25
     filter.frequency.value=Math.min(rel.cutoff,.464*ctx.sampleRate)
     const amp=gainNode(ctx,key?0:plan.gain*rel.gain)
-    src.connect(filter).connect(amp).connect(pan).connect(this.bus[plan.channel])
+    const start=ctx.currentTime+(plan.delay||0)
+    // A whistle or horn tap uses just the attack of its banked sound.
+    // Fade separately from distance gain so tracking a moving car can't
+    // cancel the release or expose a hard cut in the source waveform.
+    const duration=plan.clip?Math.min(sample.duration,plan.clip):sample.duration
+    let envelope
+    if(duration<sample.duration){
+      envelope=gainNode(ctx)
+      glide(envelope.gain,0,start+Math.max(0,duration/plan.rate-.034),.004)
+      src.connect(envelope).connect(filter)
+    }else src.connect(filter)
+    filter.connect(amp).connect(pan).connect(this.bus[plan.channel])
     let send
     if(plan.room&&plan.channel==='effects'){
       send=gainNode(ctx,plan.room)
       pan.connect(send).connect(this.reverb)
     }
-    const start=ctx.currentTime+(plan.delay||0)
     const v={key,source:src,filter,pan,gain:amp,start,follow,plan,priority:plan.priority,channel:plan.channel}
     src.onended=()=>{
       this.voices.delete(v)
       if(key&&this.loops.get(key)===v)this.loops.delete(key)
-      src.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();send?.disconnect()
+      src.disconnect();envelope?.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();send?.disconnect()
       src.onended=null
     }
     if(key){
@@ -223,7 +233,7 @@ export class Mixer{
       src.start(start,sample.offset)
       this.loops.set(key,v)
     }else{
-      src.start(start,sample.offset,sample.duration)
+      src.start(start,sample.offset,duration)
       this.voices.add(v)
     }
     return v

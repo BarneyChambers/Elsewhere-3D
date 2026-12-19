@@ -27,6 +27,36 @@ test('review all recorded events and every weapon against the caption vocabulary
   assert.equal(captionRule('constructor'),null)
 })
 
+test('muted human warnings, shots and pursuit horns remain distinct from the player and infected',()=>{
+  const g=scene(),s=track(),a={gun:'courier',role:'sentry',p:[-6,0],y:0}
+  s.play('raidWarning',g,a.p,1,a.y)
+  assert.deepEqual(s.captions.read().lines,[{text:'Raider warning',direction:'Left',urgent:true}])
+  s.play('raidHostile',g,a.p,1,a.y)
+  s.play(a.gun,g,a.p,1,a.y,a)
+  s.play(a.gun,g)
+  s.play('getawayHorn',g,[9,0],1,0)
+  const lines=s.captions.read().lines
+  assert.deepEqual(lines.map(l=>l.text),['Raiders attack','Getaway horn','Raider gunfire'])
+  assert.deepEqual(lines.map(l=>l.direction),['Left','Right','Left'])
+  s.opts.captionMode=2
+  s.play('raiderHit',g,a.p,.9,a.y,{...a,role:'driver'})
+  assert.deepEqual(labels(s),['Driver hurt'])
+  assert.equal(s.ctx,undefined)
+})
+
+test('a muted getaway arrival captions the first playable frame and never a withdrawn car',()=>{
+  for(const withdrawn of [false,true]){
+    const g=scene(),s=track(),car={id:'street/5',p:[0,-30],y:0,getaway:true}
+    g.tick=0;g.traffic={cars:new Map([[car.id,car]])}
+    s.play('getawayHorn',g,car.p,1,0,car)
+    s.update(g,false)
+    assert.deepEqual(labels(s),[])
+    if(withdrawn)g.traffic.cars.clear()
+    s.update(g,true)
+    assert.deepEqual(labels(s)??[],withdrawn?[]:['Getaway horn'])
+  }
+})
+
 test('a muted lunge and a wall warning reach the visual channel from all eight bearings, matching audible warnings',()=>{
   const directions=['Ahead','Front right','Right','Rear right','Behind','Rear left','Left','Front left']
   const compass=['N','NE','E','SE','S','SW','W','NW']

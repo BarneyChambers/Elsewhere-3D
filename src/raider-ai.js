@@ -29,7 +29,7 @@ export function receiveShot(g,a,power){
   if(g.evading&&g.evading.progress>.13&&g.evading.progress<.8)return false
   if(g.driving){
     g.damageCar(power*.68)
-    g.sound('hit',g.p,.84,g.y+1)
+    g.sound('hit',g.p,.84,g.y)
     return true
   }
   const mitigated=power*(1-(issued[g.equip.body]?.mitigation||0))
@@ -96,7 +96,7 @@ function tell(g,group,site,t,phase){
       announce(g,peer,phase,site.p,site.y,text,duration,warn?group.remaining:null)
   }
   if(!safe){
-    g.sound('call',site.p,1,site.y+1.52)
+    g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y)
     g.horde.hear(site.p,22,1.6,false,site.y)
   }
   if(warn)t.log?.('Armed raiders at '+site.door.name+'. They warned me to leave.')
@@ -170,7 +170,7 @@ function fire(g,group,a,t){
     a.reload=1.7
     a.reloadAt=g.time
   }
-  g.sound(a.gun,a.p,1,a.y+watchHeight)
+  g.sound(a.gun,a.p,1,a.y,a)
   g.horde.hear(a.p,74,2.7,true,a.y)
   breakCrossed(g,muzzle(a),{p:t.p,y:height(t)})
   if(roll(a.seed,500+a.shots)>chance)return

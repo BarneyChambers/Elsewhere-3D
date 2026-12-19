@@ -8,6 +8,7 @@ import {infected} from '../src/horde.js'
 import {items} from '../src/items.js'
 import {WorldEngine} from '../tools/world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {checkpoint,restoreCheckpoint,applyShared} from '../src/coop-save.js'
 import {CoopWorld} from '../src/coop-world.js'
 import {exchange} from '../src/car-pair.js'
@@ -170,12 +171,17 @@ test('replicas reconstruct stable kits, warn, interpolate and hear each new shot
   assert.equal(guest.raids.actors.get(driver.id).role,'driver')
   assert(!frame().raids)
   host.time+=.1
-  Object.assign(a,{p:[1,-5],hp:51,state:'aim',shotAt:host.time})
+  Object.assign(a,{p:[1,-5],hp:51,state:'aim',shotAt:host.time,hitAt:host.time})
   const shot=frame()
   assert(applyFrame(guest,shot,rx))
   assert(!applyFrame(guest,shot,rx))
   assert.equal(copy.hp,51)
   assert.equal(sounds.filter(([id])=>id===a.gun).length,1)
+  assert.equal(sounds.filter(([id])=>id==='raidWarning').length,1)
+  assert.equal(sounds.filter(([id])=>id==='raiderHit').length,1)
+  const gun=sounds.find(([id])=>id===a.gun)
+  assert.equal(gun[3],a.y)
+  assert.equal(gun[4],copy)
   advanceRaids(guest,performance.now()+200)
   assert.deepEqual(copy.p,a.p)
   host.time+=.2
@@ -228,6 +234,8 @@ test('an occupied getaway changes hands exactly once from a mirrored street to t
   assert(!canCarjack(b,{...v}))
   assert.equal(b.prompt?.action,'carjack')
   client.serverReplica=true
+  const signals=[]
+  client.sound=(...args)=>signals.push(args)
   const frame=()=>wire(makeFrame(b,tx,{dense:true}))
   const first=frame()
   const poisoned=wire(first)
@@ -241,6 +249,7 @@ test('an occupied getaway changes hands exactly once from a mirrored street to t
   assert(hitGetaway(b,v,27))
   assert(applyFrame(client,frame(),rx))
   assert.equal(copy.driverHP,73)
+  assert.equal(signals.filter(([id,,,y,v])=>id==='getawayHorn'&&y===copy.y&&v===copy).length,1)
   const intent=keyAction('KeyE',false,choiceIntent(b))
   assert(action(b,intent))
   state.sync()
@@ -260,6 +269,70 @@ test('an empty authority on reconnect clears residents from a previous full fram
   client.serverReplica=true
   assert(applyFrame(client,wire(makeFrame(scene()))))
   assert.equal(client.raids.actors.size,0)
+})
+
+function soloCopy(client){
+  const saved=validateSurvivor(wire(client.snapshot()))
+  const copy=world({...settings,saved},house())
+  copy.readyAtSpawn(true)
+  return copy
+}
+
+test('solo copies retain observed house wounds in view and at a distance, without reviving a later casualty',()=>{
+  const host=home(),client=home(),tx={},rx={}
+  client.serverReplica=true
+  const receive=()=>assert(applyFrame(client,wire(makeFrame(host,tx)),rx))
+  const [chief,sentry]=host.raids.actors.values()
+  guard(host,-1).hp=56
+  assert(host.raids.hurt(chief,31))
+  assert(host.raids.hurt(sentry,18))
+  receive()
+  const first=soloCopy(client)
+  assert.equal(first.raids.actors.get(chief.id).hp,93)
+  assert.equal(first.raids.actors.get(sentry.id).hp,72)
+  assert.equal(first.raids.actors.size,4)
+  const start=host.p
+  host.p=[240,0]
+  receive()
+  assert.equal(client.raids.actors.size,0)
+  const away=validateSurvivor(wire(client.snapshot()))
+  assert.deepEqual(away.raids.groups,[])
+  assert.deepEqual(new Map(away.raids.scars),new Map([[chief.id,93],[sentry.id,72]]))
+
+  // A body can time out before the visitor sees the house again. The
+  // leader's dropped belongings still establish a death in the solo copy.
+  assert(host.raids.hurt(chief,120))
+  host.raids.forget(host.raids.groups.get(chief.group))
+  host.p=start
+  receive()
+  assert(!client.raids.actors.has(chief.id))
+  const returned=soloCopy(client)
+  assert(!returned.raids.actors.has(chief.id))
+  assert.equal(returned.raids.actors.get(sentry.id).hp,72)
+  assert.deepEqual(returned.cache['drop/'+chief.id],host.cache['drop/'+chief.id])
+})
+
+test('exporting a visible raider bag outside the stock budget cannot roll new supplies or change the live bag',()=>{
+  const host=home(),client=scene(),tx={},rx={}
+  client.serverReplica=true
+  const [chief]=host.raids.actors.values(),id='drop/'+chief.id
+  assert(host.raids.hurt(chief,200))
+  const heavy=Object.fromEntries(Object.keys(items).slice(0,120).map(k=>[k,1]))
+  for(let n=0;n<25;n++)host.addDrop([n%5-2,Math.floor(n/5)-2],'dropped',null,{...heavy})
+  const crowded=wire(makeFrame(host,tx))
+  assert(crowded.drops.some(d=>d.id===id))
+  assert(!crowded.stock?.some(([k])=>k===id))
+  assert(applyFrame(client,crowded,rx))
+  const copy=soloCopy(client)
+  copy.reveal(copy.drops.find(d=>d.id===id))
+  assert.deepEqual(copy.cache[id],{})
+  assert(!Object.hasOwn(client.cache,id))
+  assert.equal(host.cache[id][chief.gun],1)
+
+  host.drops=host.drops.filter(d=>d.kind!=='dropped')
+  delete host.cache[id][chief.gun]
+  assert(applyFrame(client,wire(makeFrame(host,tx)),rx))
+  assert.deepEqual(soloCopy(client).cache[id],host.cache[id])
 })
 
 test('a shared getaway keeps its driver, health and cooldown when its authority disconnects',()=>{
@@ -334,6 +407,55 @@ test('a newer private world retires both a living copy and an offscreen wound in
   assert.doesNotThrow(()=>checkpoint(b,true))
 })
 
+test('upgrading an absent private survivor preserves deaths, wounds and loot in the live dedicated room',()=>{
+  const host=home(),state=new SharedState(settings)
+  state.bind('host',host)
+  const guest=home(),[chief,wounded,cautious]=guest.raids.actors.values()
+  assert(guest.raids.hurt(chief,200))
+  assert(guest.raids.hurt(wounded,26))
+  assert(guest.raids.hurt(cautious,7))
+  const drop=guest.drops.find(d=>d.id==='drop/'+chief.id)
+  assert.equal(guest.transfer(drop,'ammo',2),2)
+  const stock=guest.cache[drop.id].ammo
+  const leader=host.raids.actors.get(cautious.id)
+  assert(host.raids.hurt(leader,32))
+  const {shared}=state.checkpoint('host'),old=checkpoint(guest,false).personal
+  const initial=wire({shared,old})
+  const merged=restoreState(settings,old,shared)
+  assert.deepEqual({shared:wire(shared),old:wire(old)},initial)
+  assert(!merged.raids.groups[0].members.some(m=>m.id===chief.id))
+  assert.equal(merged.raids.groups[0].members.find(m=>m.id===wounded.id).hp,wounded.hp)
+  assert.equal(merged.raids.groups[0].members.find(m=>m.id===cautious.id).hp,leader.hp)
+  const returning=world({...settings,saved:merged},house())
+  state.bind('guest',returning)
+  assert.equal(host.raids.actors.get(cautious.id),leader)
+  assert.equal(host.raids.actors.get(wounded.id).hp,wounded.hp)
+  assert(!host.raids.actors.get(chief.id)?.hp)
+  const fresh=state.checkpointGroup()
+  assert.equal(fresh.shared.drops.filter(d=>d.id===drop.id).length,1)
+  assert.equal(fresh.shared.cache[drop.id].ammo,stock)
+  assert(!fresh.shared.raids.groups[0].members.some(m=>m.id===chief.id))
+})
+
+test('an older room cannot revive cleared residents or lose the only stored offscreen injury on upgrade',()=>{
+  const a=home(),b=home(),state=new SharedState(settings)
+  state.bind('host',a)
+  const [chief,sentry]=b.raids.actors.values()
+  assert(b.raids.hurt(sentry,34))
+  b.p=[275,0]
+  b.raids.update(1)
+  assert(!b.raids.actors.size)
+  assert(a.raids.hurt(a.raids.actors.get(chief.id),200))
+  const {shared}=state.checkpoint('host'),old=checkpoint(b,false).personal
+  const merged=restoreState(settings,old,shared)
+  assert.equal(merged.raids.groups[0].members.find(m=>m.id===sentry.id).hp,sentry.hp)
+  assert(!merged.raids.groups[0].members.some(m=>m.id===chief.id))
+  const live=world({...settings,saved:merged},house())
+  state.bind('guest',live)
+  assert.equal(a.raids.actors.get(sentry.id).hp,sentry.hp)
+  assert.doesNotThrow(()=>state.checkpointGroup())
+})
+
 test('the relay checks cover both ways, shifts warning times and applies each incoming hit once',()=>{
   const {a,b,host,guest,send,snapshots}=relay()
   a.time=42;b.time=12
@@ -374,7 +496,9 @@ test('the relay checks cover both ways, shifts warning times and applies each in
 
 test('fresh visitor poses produce one warning and a safe retreat, then a new challenge on return',()=>{
   const {a,b,send}=relay(),calls=[]
-  a.sound=key=>{if(key==='call')calls.push(a.time)}
+  a.sound=key=>{if(key==='raidWarning')calls.push(a.time)}
+  const heard=[]
+  b.sound=key=>{if(key==='raidWarning'||key==='raidHostile')heard.push(key)}
   function run(steps){
     for(let i=0;i<steps;i++){
       a.time+=.13;b.time+=.13
@@ -398,6 +522,7 @@ test('fresh visitor poses produce one warning and a safe retreat, then a new cha
   assert(b.raids.notice.end>deadline)
   assert.equal(calls.length,2)
   run(64)
+  assert.deepEqual(heard,['raidWarning','raidWarning','raidHostile'])
   assert.equal(b.raids.notice.phase,'hostile')
   assert(a.space.open.has('willow/5')&&b.space.open.has('willow/5'))
   assert.equal(a.health,100)
@@ -451,6 +576,201 @@ test('only the confirmed private attacker receives credit and the leader settles
   assert(!b.drops.some(d=>d.id===mirrored))
   assert(!b.raids.actors.get(chief.id)?.hp)
   assert.doesNotThrow(()=>checkpoint(b,false))
+})
+
+function splitHouse(){
+  const room=relay(),{a,b,send}=room
+  const [chief]=a.raids.actors.values(),local=b.raids.actors.get(chief.id)
+  a.p=[132,-17];b.p=[0,-18]
+  chief.p=local.p=[0,-19]
+  send()
+  assert(!b.raids.remote)
+  const together=()=>{
+    a.p=[0,0]
+    for(let i=0;i<6;i++)send()
+    assert(b.raids.remote)
+  }
+  return {...room,chief,local,together,drop:'drop/'+chief.id,mirror:'drop/party/'+chief.id}
+}
+
+test('a visitor kill across the street stays terminal after a long separation and a blocked confirmation',()=>{
+  const {a,b,chief,local,guest,host,send,together,drop,mirror}=splitHouse()
+  assert(b.raids.hurt(local,160))
+  const seen=b.drops.find(f=>f.id===drop)
+  assert.equal(b.transfer(seen,'ammo',3),3)
+  const left=b.cache[drop].ammo
+  for(let i=0;i<80;i++)send()
+  const deliver=host.send
+  host.send=()=>false
+  a.p=[0,0]
+  for(let i=0;i<7;i++)send()
+  assert(Object.hasOwn(a.killed,chief.id))
+  assert(guest.conditions.size)
+  host.send=deliver
+  together()
+  assert(!guest.conditions.size)
+  assert(!a.raids.hurt(chief,190))
+  assert.equal(chief.hp,0)
+  assert(!a.stats.raiders)
+  assert.equal(b.stats.raiders,1)
+  assert.equal(b.cache[drop].ammo,left)
+  assert(!a.cache[drop]&&!b.cache[mirror])
+  const {shared}=checkpoint(a,true),row=checkpoint(b,false).personal
+  const back=restoreCheckpoint(settings,row,shared)
+  assert.equal(back.cache[drop].ammo,left)
+  assert(!back.raids?.groups.some(group=>group.members.some(m=>m.id===chief.id)))
+})
+
+for(const infected of [false,true])test('simultaneous house deaths leave one bag and accurate credit · '+(infected?'infected':'visitor'),()=>{
+  const {a,b,chief,local,guest,send,together,drop,mirror}=splitHouse()
+  const credit=b.stats.raiders=3
+  assert(b.raids.hurt(local,240,{infected}))
+  assert(a.raids.hurt(chief,240))
+  const pending=guest.send
+  guest.send=()=>false
+  together()
+  assert(!b.cache[mirror],'wait for a confirmed owner before exposing a second bag')
+  guest.send=pending
+  for(let i=0;i<10;i++)send()
+  assert.equal(b.stats.raiders,credit)
+  assert.equal(a.stats.raiders,1)
+  assert(!b.cache[drop]&&!b.drops.some(d=>d.id===drop))
+  assert.equal(b.drops.filter(d=>d.id===mirror).length,1)
+  assert.equal(b.cache[mirror][chief.gun],1)
+  assert.equal(a.cache[drop][chief.gun],1)
+  const ammo=b.bag.ammo||0
+  assert(guest.requestLoot(b.drops.find(f=>f.id===mirror),'ammo',1,false))
+  send()
+  assert.equal(b.bag.ammo,ammo+1)
+  assert.equal(b.cache[mirror].ammo,a.cache[drop].ammo)
+})
+
+test('an unseen house wound survives the reunion, dormant checkpoint and a second separation',()=>{
+  const {a,b,chief,local,guest,send,together}=splitHouse()
+  assert(b.raids.hurt(local,44,{infected:true}))
+  const hp=local.hp
+  const deliver=guest.send
+  guest.send=()=>false
+  together()
+  assert.equal(b.raids.actors.get(chief.id).hp,hp)
+  const saved=checkpoint(b,false).personal
+  assert.equal(saved.raids.groups[0].members.find(m=>m.id===chief.id).hp,hp)
+  guest.send=deliver
+  for(let i=0;i<8;i++)send()
+  assert.equal(chief.hp,hp)
+  assert(!guest.conditions.size)
+  a.p=[132,-17];send()
+  assert(!b.raids.remote)
+  assert.equal(b.raids.actors.get(chief.id).hp,hp)
+})
+
+test('an environmental defeat on the unobserved surface never credits a survivor or pays twice',()=>{
+  const {a,b,chief,local,together,drop,mirror}=splitHouse()
+  assert(b.raids.hurt(local,240,{infected:true}))
+  together()
+  assert(!a.stats.raiders&&!b.stats.raiders)
+  assert(Object.hasOwn(a.killed,chief.id))
+  assert(!a.cache[drop]&&!b.cache[mirror])
+  assert.equal(b.cache[drop][chief.gun],1)
+})
+
+test('a host death outlives its visible body and survives a visitor leaving the party',()=>{
+  const {a,b,chief,local,guest,together,mirror}=splitHouse()
+  assert(a.raids.hurt(chief,220))
+  a.time+=33
+  a.raids.update(0)
+  assert(!a.raids.actors.has(chief.id))
+  together()
+  assert.equal(b.cache[mirror][chief.gun],1)
+  assert(Object.hasOwn(b.killed,chief.id))
+  guest.dispose()
+  assert(!b.raids.hurt(local,220))
+  assert(!b.stats.raiders&&!b.cache[mirror])
+  assert.doesNotThrow(()=>checkpoint(b,false))
+})
+
+test('a house seen well after a remote reunion accepts only the newest local observation',()=>{
+  const {a,b,chief,local,guest,send}=splitHouse()
+  assert(b.raids.hurt(local,21))
+  assert(b.raids.hurt(local,17))
+  const hp=local.hp
+  a.p=[175,0];b.p=[176,0]
+  for(let i=0;i<80;i++)send()
+  assert.equal(chief.hp,124)
+  a.p=[0,0];b.p=[0,-18]
+  for(let i=0;i<10;i++)send()
+  assert.equal(chief.hp,hp)
+  assert.equal(b.raids.actors.get(chief.id).hp,hp)
+  assert(!guest.conditions.size)
+})
+
+test('an unvisited household accepts a wound at a generated post, with no retry stream after retirement',()=>{
+  const {a,b,chief,local,guest,together,send,drop}=splitHouse()
+  const packets=[],deliver=guest.send
+  guest.send=p=>{packets.push(wire(p));return deliver(p)}
+  a.raids.forget(a.raids.groups.get(chief.group))
+  assert(!a.raids.actors.has(chief.id))
+  assert(b.raids.hurt(local,40))
+  together()
+  assert.equal(a.raids.shared.scars.get(chief.id),84)
+  b.p=[0,0]
+  send()
+  a.raids.scan()
+  assert.equal(a.raids.actors.get(chief.id).hp,84)
+  a.p=[132,-17];send()
+  assert(b.raids.hurt(local,200))
+  together()
+  assert(b.cache[drop])
+  a.time+=33
+  a.raids.update(0)
+  assert(!a.raids.actors.has(chief.id))
+  for(let i=0;i<12;i++)send()
+  const n=packets.length
+  for(let i=0;i<30;i++)send()
+  assert.equal(packets.length,n)
+  assert(!guest.conditions.size)
+})
+
+test('a delayed acknowledgment for a split wound cannot erase a newer lethal observation',()=>{
+  const {a,b,chief,local,guest,host,send,drop}=splitHouse()
+  const replies=[],deliver=host.send
+  host.send=p=>{replies.push(wire(p))}
+  assert(b.raids.hurt(local,18))
+  a.p=[0,0]
+  send()
+  assert.equal(chief.hp,106)
+  assert(b.raids.hurt(local,200))
+  guest.receive(replies[0])
+  assert(!b.raids.actors.get(chief.id)?.hp)
+  host.send=deliver
+  for(let i=0;i<6;i++)send()
+  assert(Object.hasOwn(a.killed,chief.id))
+  assert(b.cache[drop]&&!a.cache[drop])
+  assert(!guest.conditions.size)
+})
+
+test('a stale, malformed or distant report cannot remove a household or a driver',()=>{
+  const {a,b,host,send,chief}=splitHouse()
+  const driver=guard(a,-1),id=chief.id
+  a.p=[0,0]
+  send()
+  const report=(id,hp,tickets=[1])=>host.receive({kind:'intent',seq:host.seen+1,commands:[['resident',id,hp]],reports:tickets})
+  report('raid/unit/0/0',0)
+  report(driver.id,0)
+  report(id,0,[])
+  report(id,-1)
+  report(id,2.5)
+  assert.equal(chief.hp,124)
+  assert.equal(driver.hp,100)
+  a.p=[163,0];b.p=[164,0]
+  send()
+  report(id,0)
+  assert.equal(chief.hp,124)
+  a.p=[0,0];b.p=[0,-18]
+  for(let i=0;i<80;i++)send()
+  report(id,0)
+  assert.equal(chief.hp,124)
+  assert.deepEqual(a.killed,{})
 })
 
 test('a congested private getaway claim transfers one vehicle and one driver only after delivery',()=>{

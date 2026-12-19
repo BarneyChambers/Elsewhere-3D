@@ -2,7 +2,8 @@ import {dist2} from './geo.js'
 import {resetCar} from './car-impact.js'
 import {canCarjack,driverExit,getawayDriver,hitGetaway,recoverGetaway} from './getaway.js'
 import {roleName} from './raider-kit.js'
-import {advanceRaids,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow,validGetaway,validRaidChannel} from './raid-channel.js'
+import {findPosts} from './raider-sites.js'
+import {advanceRaids,raidId,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow,validGetaway,validRaidChannel} from './raid-channel.js'
 
 // The private two-seat relay has a 16 KiB envelope. Infected, doors and
 // loot receipts keep their existing budgets. Trim the farthest guards first.
@@ -10,12 +11,28 @@ const encoder=new TextEncoder()
 const bytes=v=>encoder.encode(JSON.stringify(v)).length
 const power=n=>Number.isFinite(n)&&n>0&&n<=400
 const ticket=n=>Number.isSafeInteger(n)&&n>0
+const resident=id=>raidId(id)&&id.startsWith('raid/')
 
-// Both channels are optional deltas. Validate them before accepting the
+// These channels are optional deltas. Validate them before accepting the
 // snapshot sequence so a damaged update cannot consume a later correction.
-export function validRaidProjection({raids,raidTime,chase}){
+export function validRaidProjection({raids,raidTime,chase,raidRetired}){
   return (raids==null||validRaidChannel(raids)&&Number.isFinite(raidTime)&&raidTime>=0&&raidTime<=1e9)&&
+    (raidRetired===undefined||Array.isArray(raidRetired)&&raidRetired.length<=32&&raidRetired.every(resident))&&
     (chase==null||validGetaway(chase))
+}
+
+// After 32 seconds the body leaves the actor channel. A visitor can still
+// have an earlier living copy. Share its terminal ID without a phantom body.
+function retired(g,p){
+  const ids=[]
+  for(const site of g.raids.sites.values())if(dist2(site.p,p)<80**2){
+    for(let i=0;i<4;i++){
+      const id=site.id+'/'+i
+      if(!g.raids.actors.has(id)&&Object.hasOwn(g.killed,id))ids.push(id)
+      if(ids.length===32)return ids
+    }
+  }
+  return ids
 }
 
 function carOf(g,peer){
@@ -35,14 +52,71 @@ export class RaidRelay{
     this.world=world
     this.g=world.g
     this.hits=new Map()
-    this.visible=new Set()
+    this.visible=new Map()
     this.strikes=new Map()
     this.defeats=[]
+    this.claimed=new Set()
+  }
+  // Only static household members have the same identity in two independent
+  // simulations. Two unrelated getaway cars can have the same street plate.
+  retain(id){
+    if(this.claimed.size>=256)this.claimed.delete(this.claimed.values().next().value)
+    this.claimed.add(id)
+  }
+  condition(a,source){
+    if(this.local||!resident(a.id))return
+    const {g,world:w}=this
+    if(w.host){
+      if(!a.hp)this.retain(a.id)
+      return
+    }
+    const group=g.raids.groups.get(a.group)
+    const credit=!a.hp&&!source.infected&&!source.visitor
+    const cleared=credit&&g.raids.sites.has(a.group)&&group?.members.every(m=>m.hp<=0)
+    this.report(a.id,a.hp,a.p,credit,cleared)
+  }
+  report(id,hp,p,credit=false,cleared=false){
+    const w=this.world,old=w.conditions.get(id)
+    if(old&&old.row[2]<=hp)return
+    if(w.conditions.size>=256)for(const [key,r] of w.conditions)if(r.origin){
+      w.conditions.delete(key)
+      break
+    }
+    // The retry window starts at the next encounter. A long journey on
+    // separate streets need not produce requests while out of range.
+    w.conditions.set(id,{row:['resident',id,hp],origin:p.slice(),ticket:++w.ticket,until:0,
+      next:0,delay:.25,counter:credit?'raiders':null,cleared})
+  }
+  // A report changes health only. Derive the house and its occupants from
+  // the leader's sectors, never from a position, loadout or bag on the wire.
+  settle(id,hp,window){
+    const {g,world:w}=this
+    if(!resident(id)||!Number.isInteger(hp)||hp<0||hp>124||g.space.metro(w.peer.p,w.peer.y))return
+    const first=this.visible.get(id)
+    if(w.reunion!=null&&w.elapsed>w.reunion&&(first==null||w.elapsed-first>window))return
+    const r=g.raids,a=r.actors.get(id),site=r.sites.get(id.slice(0,-2)),p=a?.post||site?.p
+    if(!p||dist2(p,w.peer.p)>126**2)return
+    if(Object.hasOwn(g.killed,id)){
+      const own=this.claimed.has(id)||g.drops.some(f=>f.kind==='raider'&&f.id==='drop/'+id)
+      return own&&!hp?'claimed':'applied'
+    }
+    const scars=r.shared.scars
+    if(!a&&!scars.has(id)&&(!site||Number(id.at(-1))>=findPosts(g.space,site).length))return
+    if(hp){
+      if(a)a.hp=Math.min(a.hp,hp)
+      else scars.set(id,Math.min(scars.get(id)??(id.endsWith('/0')?124:90),hp))
+    }else{
+      g.killed[id]=g.clock
+      scars.delete(id)
+      if(a){a.hp=a.speed=0;a.state='dead';a.deathAt=g.time}
+    }
+    return 'applied'
   }
   release(){
     this.notice=this.claim=this.request=this.sentCar=null
     this.hits.clear()
     this.visible.clear()
+    this.retired=null
     this.strikes.clear()
     this.defeats.length=0
     if(!this.local)return
@@ -90,6 +164,8 @@ export class RaidRelay{
     if(this.claim)packet.carjack=[this.claim.ticket,transfer?streetRow(car):null]
     if(this.defeats.length)packet.raidDefeats=this.defeats.slice()
     channel('chase',car&&!transfer?streetRow(car):null)
+    const fallen=retired(g,p.p)
+    channel('raidRetired',fallen)
     const rows=raidRows(g,p.p,72,32),notice=raidNotice(g,this.notice)
     if(rows.length){
       const left=16000-bytes({type:'world',data:packet})-bytes(notice)
@@ -109,11 +185,14 @@ export class RaidRelay{
     channel('raids',actors)
     if(blows.length){packet.raidHits=blows;packet.raids=actors}
     if(packet.raids)packet.raidTime=g.time
-    return {rows,car,transfer}
+    return {rows,car,transfer,fallen}
   }
   commit(sent){
     if(!sent)return
-    this.visible=new Set(sent.rows.map(row=>row[0]))
+    const now=this.world.elapsed,seen=new Map()
+    for(const [id] of sent.rows)seen.set(id,this.visible.get(id)??now)
+    for(const id of sent.fallen)seen.set(id,this.visible.get(id)??now)
+    this.visible=seen
     this.sentCar=sent.transfer?null:sent.car
     this.hits.clear()
     this.defeats.length=0
@@ -242,11 +321,24 @@ export class RaidRelay{
         g.trafficReplica=true
         if(this.cars.size)g.reindex(false)
       }
+      // The party may reunite far from the house. Reconcile each resident
+      // when first in range, not on every pose or periodic refresh.
+      const visible=new Map()
+      for(const [id,x,z,,,,hp] of packet.raids[0])if(resident(id)){
+        visible.set(id,this.world.elapsed)
+        if(this.visible.has(id))continue
+        const own=Object.hasOwn(g.killed,id)?0:this.local.actors.get(id)?.hp??this.local.scars.get(id)
+        if(own<hp||own===0&&!hp&&!this.claimed.has(id)&&g.drops.some(f=>f.id==='drop/'+id&&f.kind==='raider'))
+          this.report(id,own,[x,z])
+      }
+      this.visible=visible
       receiveRaids(g,packet.raids,packet.raidTime,g.time-packet.raidTime)
       // A guard may leave the transmitted set before the party splits.
       // Remember an observed wound immediately, never the partial AI.
       for(const a of r.actors.values())if(a.hp>=1){
         const own=this.local.actors.get(a.id)
+        const report=this.world.conditions.get(a.id)
+        if(report?.origin)a.hp=Math.min(a.hp,report.row[2])
         if(own)own.hp=Math.min(own.hp,a.hp)
         else if(r.sites.has(a.group)&&a.hp<(a.role==='leader'?124:90))
           this.local.scars.set(a.id,Math.min(a.hp,this.local.scars.get(a.id)??a.hp))
@@ -261,6 +353,14 @@ export class RaidRelay{
       }
     }
     if(!this.local)return
+    for(const id of packet.raidRetired||[]){
+      if(this.retired?.has(id))continue
+      const site=r.sites.get(id.slice(0,-2)),p=site?.p||this.local.actors.get(id)?.post
+      if(!p||dist2(g.p,p)>96**2)continue
+      if(!this.claimed.has(id)&&g.drops.some(f=>f.kind==='raider'&&f.id==='drop/'+id))this.report(id,0,p)
+      g.killed[id]??=g.clock
+    }
+    if(packet.raidRetired)this.retired=new Set(packet.raidRetired)
     this.confirm(packet.raidDefeats)
     this.acceptCar(packet.carjack)
     // Two private drives may allocate the same plate. A projection alone

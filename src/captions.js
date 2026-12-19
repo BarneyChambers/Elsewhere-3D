@@ -20,13 +20,15 @@ const alert={
   flatBeat:['Flat tyre',3],snapFence:['Fence breaks',3],runover:['Impact',3],
   bikeDrop:['Motorbike falls',3],cycleDrop:['Bicycle falls',3],
   empty:['Empty weapon',3],radio:['Radio signal',3],clock:['Clock chimes',3],
-  lure:['Lure sounds',3],call:['Shout',3],horn:['Car horn',3],
+  lure:['Lure sounds',3],call:['Whistle',3],horn:['Car horn',3],
+  raidWarning:['Raider warning',4,'raiders'],raidHostile:['Raiders attack',4,'raiders'],
+  getawayHorn:['Getaway horn',3],
   bikeHorn:['Motorbike horn',3],airhorn:['Air horn',3],cycleBell:['Bike bell',3]
 }
 const activity={
   landing:'Landing',dodge:'Dodge',climb:'Climbing',swing:'Swing',meleeSwing:'Swing',
   strike:'Strike',meleeHit:'Strike',heavy:'Heavy blow',guard:'Guard',shove:'Shove',
-  bodyFall:'Body falls',hit:'Hit',scrape:'Scraping',suspension:'Jolt',shift:'Gear shift',
+  bodyFall:'Body falls',hit:'Hit',raiderHit:'Raider hurt',scrape:'Scraping',suspension:'Jolt',shift:'Gear shift',
   tumbling:'Rattling',gush:'Water gushes',brush:'Leaves rustle',splinter:'Wood snaps',
   airRelease:'Hiss',boltStrike:'Bolt hits',throw:'Throw',sword:'Blade',postBend:'Metal bends',
   clang:'Clang',reload:'Reloading',reloadDone:'Reload complete',refill:'Refill',
@@ -37,12 +39,14 @@ const activity={
   bandage:'Bandaging',equip:'Equipping',wear:'Changing gear',light:'Click',mixtape:'Tape player',
   crow:'Crow',bleat:'Bleating',moo:'Lowing',oink:'Grunting',wings:'Wings flutter'
 }
-const gun=['Gunfire',2],nearbyGun=['Gunfire',3],footstep=['Footsteps',2]
+const gun=['Gunfire',2],nearbyGun=['Gunfire',3],raiderGun=['Raider gunfire',3],footstep=['Footsteps',2]
+const driverHit=['Driver hurt',1]
 const labels=Object.fromEntries(Object.entries(activity).map(([cue,text])=>[cue,[text,1]]))
 
-export function captionRule(event,away=false){
+export function captionRule(event,away=false,actor){
+  if(event==='raiderHit'&&actor?.role==='driver')return driverHit
   if(Object.hasOwn(alert,event))return alert[event]
-  if(Object.hasOwn(weaponCues,event))return away?nearbyGun:gun
+  if(Object.hasOwn(weaponCues,event))return actor?.gun===event?raiderGun:away?nearbyGun:gun
   if(away&&contactEvents.has(event))return footstep
   if(Object.hasOwn(labels,event))return labels[event]
   return null

@@ -56,6 +56,17 @@ function look(seed,id){
   return driver.test(id)?driverLook(seed,id.slice(7)):raiderLook(seed,id.slice(0,-2),Number(id.at(-1)))
 }
 
+// Compare the authority's deadline before projecting onto a guest's clock.
+// A retransmit, or a small change in the relay offset, isn't a second signal.
+const lastNotice=new WeakMap()
+function receiveSignal(g,n,time){
+  const old=lastNotice.get(g.raids)
+  lastNotice.set(g.raids,n)
+  if(!n||n.until<=time||n.phase!=='warn'&&n.phase!=='hostile')return
+  if(old?.phase===n.phase&&Math.abs(old.until-n.until)<.15&&dist2(old.p,n.p)<.01)return
+  g.sound(n.phase==='warn'?'raidWarning':'raidHostile',n.p,1,n.y)
+}
+
 // Apply health and consequences immediately. Only the rendered transform
 // interpolates between messages, never across a death or relocation.
 export function receiveRaids(g,[rows,notice],time,offset=0){
@@ -67,19 +78,27 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     const old=raids.actors.get(id)
     const a=old||look(g.seedInt,id)
     const fired=shot!=null&&shot!==a.remoteShot&&Math.abs(time-shot)<.5
+    const struck=hit!=null&&old?.hp>0&&hit!==a.remoteHit&&Math.abs(time-hit)<.5
     const fallen=death!=null&&hp===0&&old?.hp>0&&Math.abs(time-death)<.5
     if(old?.received&&hp>0&&dist2(p,a.p)<3**2&&now-a.received<500){
       a.motion={from:a.p,yaw:a.yaw,p,end:yaw,span:clamp(now-a.received,25,125)}
     }else{a.p=p;a.yaw=yaw;a.motion=null}
-    Object.assign(a,{y,state,hp,pitch,speed,travel,received:now,remoteShot:shot,
+    Object.assign(a,{y,state,hp,pitch,speed,travel,received:now,remoteShot:shot,remoteHit:hit,
       shotAt:shot==null?undefined:shot+offset,hitAt:hit==null?undefined:hit+offset,
       deathAt:death==null?undefined:death+offset,reloadAt:reload==null?undefined:reload+offset})
+    if(g.serverReplica&&a.role!=='driver'){
+      const scars=raids.shared.scars
+      if(hp>0&&hp<(a.role==='leader'?124:90))scars.set(id,hp)
+      else scars.delete(id)
+    }
     if(hp===0)g.killed[id]??=g.clock
     if(!old)raids.actors.set(id,a)
-    if(fired)g.sound(a.gun,p,1,y+1.34)
+    if(fired)g.sound(a.gun,p,1,y,a)
+    if(struck)g.sound('raiderHit',p,.9,y,a)
     if(fallen)g.sound('bodyFall',p,1,y)
   }
   for(const id of raids.actors.keys())if(!seen.has(id))raids.actors.delete(id)
+  receiveSignal(g,notice,time)
   raids.notice=notice&&{...notice,until:notice.until+offset,
     end:notice.end==null?undefined:notice.end+offset,since:notice.since==null?undefined:notice.since+offset}
 }
@@ -132,7 +151,7 @@ export function receiveStreetCar(g,row){
   if(old)g.space.reposition(car)
   else{
     roads.cars.set(id,car)
-    if(car.getaway&&dist2(g.p,car.p)<120**2)g.sound('horn',car.p,1,y+1)
+    if(car.getaway&&dist2(g.p,car.p)<120**2)g.sound('getawayHorn',car.p,1,y,car)
   }
   return !old
 }

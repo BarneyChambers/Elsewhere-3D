@@ -31,7 +31,12 @@ export class Raids{
     this.scanIn=0;this.notice=null
   }
   snapshot(){
-    if(this.enabled&&!this.g.serverReplica&&!this.remote)return saveRaidState(this.shared)
+    if(!this.enabled||this.remote)return
+    if(!this.g.serverReplica)return saveRaidState(this.shared)
+    // Exports have only poses and previously observed injuries. Rebuild
+    // posts on the next visit, never guess a squad's timers or positions.
+    const scars=[...this.shared.scars].filter(([id])=>!Object.hasOwn(this.g.killed,id))
+    if(scars.length)return {groups:[],scars}
   }
   attach(d){
     if(!this.enabled||this.g.serverReplica)return
@@ -122,7 +127,7 @@ export class Raids{
     a.hitAt=g.time
     a.stun=source.stun??(source.blast?.57:.34)
     a.delay=Math.max(.54,a.delay)
-    if(!source.blast)g.sound('hit',a.p,.9,a.y+1.12)
+    if(!source.blast)g.sound('raiderHit',a.p,.9,a.y,a)
     if(a.hp>0)return true
     a.state='dead';a.deathAt=g.time;a.speed=0
     g.killed[a.id]=g.clock

@@ -129,7 +129,7 @@ export class RoadLife{
     // Stagger the first sighting across the run. Only 40 / 1420 of
     // starts are even eligible during the first two minutes of street time.
     this.due=saved?.getawayDue??this.due??80+1420*roll(this.runSeed)
-    this.retry=this.restoreWait=this.exitWait=0
+    this.retry=this.searchRound=this.restoreWait=this.exitWait=0
     this.showcase=false
     this.location={}
     this.escape=null
@@ -225,7 +225,7 @@ export class RoadLife{
   requestGetaway(g,{showcase=false}={}){
     if(!this.active||this.preview||this.escape||g.serverReplica||g.trafficReplica||g.rules?.population===0)return false
     this.showcase=showcase
-    this.retry=this.due=0
+    this.searchRound=this.retry=this.due=0
     this.update(g,0)
     return true
   }
@@ -237,9 +237,15 @@ export class RoadLife{
     if(!onStreet(g,this.net,this.location))return false
     this.due=Math.max(0,this.due-dt)
     if(this.due>0||(this.retry-=dt)>0)return false
-    this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'),this.showcase)
+    const search={showcase:this.showcase,round:this.searchRound,denied:0}
+    this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'),search)
     this.showcase=false
-    if(!this.escape){this.retry=2;return false}
+    if(!this.escape){
+      if(search.denied)this.searchRound++
+      this.retry=search.denied?10:2
+      return false
+    }
+    this.searchRound=0
     this.escape.pool=this.cars
     this.acc=this.exitWait=0
     this.pursuitWait=.75
@@ -257,14 +263,16 @@ export class RoadLife{
     }
     const fresh=!this.preview&&!this.escape
     if(fresh&&!this.schedule(g,dt))return
-    this.acc+=dt
+    // Dispatch the first pursuit at the checked position, even on a
+    // long frame. Move only once the car and its pursuers both exist.
+    if(!fresh)this.acc+=dt
     if(!fresh&&dt&&this.acc<streetStep-1e-9)return
     const ctx={mode:g.mode,focus:g.p,minute:g.clock,radius:streetRadius,
       auto:this.preview,
       clearLane:(p,u,y)=>(this.preview||g.space.get(p)&&!g.space.water(p,g.space.height(p,y)))&&laneClear(g.space,p,u,y),
       walkable:(p,y)=>g.space.get(p)&&!g.space.solid(p,g.space.height(p,y),.28),
       obstacles:blockers(g),canPlace:(p,e,kind,u)=>clear(g.space,p,e,kind,u)}
-    if(!dt||this.sim.pending.length){
+    if(fresh||!dt||this.sim.pending.length){
       const pending=this.sim.pending[0]
       this.sim.step(0,{...ctx,time:g.time,auto:this.preview&&!pending})
       if(this.escape&&pending&&!this.sim.pending.length){

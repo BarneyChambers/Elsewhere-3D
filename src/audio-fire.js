@@ -40,11 +40,23 @@ const ejection={auto:0,slide:0,bolt:.22,lever:.22,pump:.22}
 
 // Only the direct report competes with urgent game cues. Keep foley and
 // echoes at lower priority, within the same mixer limits as footsteps.
-export function reportLayers(s,g,plan,rel,amp){
+export function reportLayers(s,g,plan,rel,amp,origin){
   const gun=guns[plan.event]
   if(!gun)return
   const [,level,latch,pitch,tail]=voices[gun.family]
-  const t=s.ctx.currentTime,inside=!!g?.room,metro=g?.space?.metro?.(g.p,g.y)
+  const t=s.ctx.currentTime
+  if(origin){
+    // A defender's report comes from their end of the firing line. Return
+    // a short room slap through the same opening, never the player's last
+    // impact, shoulder latch or case landing at the listener's feet.
+    const inside=!!g.space?.room?.(origin.p,origin.y)
+    const bounce={...rel,cutoff:Math.min(rel.cutoff,inside?3350:1540),pan:rel.pan*.72}
+    s.layer(plan.family,tail*amp*(inside?1.19:.79),plan.rate*.84,
+      inside?.039:.158,'effects',2,bounce,plan.room*.53)
+    s.field.disturb(g,t)
+    return
+  }
+  const inside=!!g?.room,metro=g?.space?.metro?.(g.p,g.y)
   if(gun.number>=188){
     if(gun.number===188&&s.due('jet',t,.37))s.layer('kindle',.341*amp,1.38,.027,'effects',5,rel,plan.room)
     if(gun.number===189)for(const delay of [.038,.077,.129])s.layer('switch',.192*amp,1.77,delay,'effects',4,rel,plan.room)

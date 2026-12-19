@@ -1,6 +1,7 @@
 import {add,clamp,dist2,dot,roll,segDist2,sub,tileAt} from './geo.js'
 import {spawnExposed} from './population.js'
 import {relayStages} from './mission-rules.js'
+import {canSeedPursuit} from './getaway-chase.js'
 
 const lane=e=>!e.walk&&!e.deck&&e.width>=5&&e.limit>=5
 const point=(e,at,shift=0)=>add(add(e.from.p,e.u,at),e.n,e.offset+shift)
@@ -90,7 +91,7 @@ export function getawayTrail(c){
   return trail
 }
 
-export function startGetaway(g,sim,seed,canPlace,showcase=false){
+export function startGetaway(g,sim,seed,canPlace,search){
   if(sim.serial>=9999999999||sim.attempt>=9999999999)return
   const targets=[]
   for(const edge of sim.net.edges.values()){
@@ -103,22 +104,29 @@ export function startGetaway(g,sim,seed,canPlace,showcase=false){
     targets.push({edge,at,rank})
   }
   targets.sort((a,b)=>a.rank-b.rank||(a.edge.id<b.edge.id?-1:1))
-  const start=68+roll(seed,sim.attempt)*12
+  const near=49+roll(seed,sim.attempt+892)*11,start=68+roll(seed,sim.attempt)*12
   // A curated arrival can be staged closer before the very first view.
   // In live play, defer an exposed straight until the player turns.
   // The rear of the pack also needs to fit inside the population ring.
-  const close=showcase&&!g.tick&&!g.aim&&!g.driving&&!g.metroParty&&!g.coopWorld
-  const distances=[start,start+10,58,98,116]
+  const close=search.showcase&&!g.tick&&!g.aim&&!g.driving&&!g.metroParty&&!g.coopWorld
+  const distances=[near,58,start,start+10,98,116]
   if(close)distances.unshift(32,41,45)
-  for(const target of targets.slice(0,12)){
+  // Try a different lane first after a crowded or visible trail. A
+  // saturated street should never cost a full horde survey per footprint.
+  const count=Math.min(12,targets.length)
+  for(let j=0;j<count;j++){
+    const target=targets[(j+search.round)%count]
     const path=approach(sim.net,target)
     for(const distance of distances){
       const q=behind(path,target.at,distance)
       if(!q||q.at<4.25||q.edge.len-q.at<4.25||!behind(path,target.at,distance+26))continue
       const {edge,at,i}=q
+      const floor=edge.ya===undefined?undefined:edge.ya+(edge.yb-edge.ya)*at/edge.len
       for(const shift of [0,-.87]){
         const p=point(edge,at,shift)
-        if(!canPlace(p,edge,'car')||watched(g,p,g.space.height(p),edge,close))continue
+        if(!canPlace(p,edge,'car'))continue
+        const y=g.space.height(p,floor)
+        if(watched(g,p,y,edge,close))continue
         // A valid footprint against a barricade isn't a running start.
         // Follow the bend instead of probing through the inside corner.
         const ahead=d=>{
@@ -126,9 +134,19 @@ export function startGetaway(g,sim,seed,canPlace,showcase=false){
           return canPlace(point(r.edge,r.at,shift),r.edge,'car')
         }
         if(!ahead(4)||!ahead(8))continue
+        const prev=path.slice(i+1,i+7)
+        if(g.mode==='survival'&&g.getawayPursuit&&g.enemies){
+          // Predict the exact registration without consuming it or
+          // mutating the population until this approach can be chased.
+          const v={id:'street/'+(sim.serial+1),p,u:edge.u,y}
+          if(!canSeedPursuit(g,v,getawayTrail({edge,at,prev}))){
+            if(++search.denied>=6)return
+            break // the other lateral offset shares the same trail
+          }
+        }
         const c=sim.enter(edge,at)
         c.next=path.slice(0,i).reverse()
-        c.prev=path.slice(i+1,i+7)
+        c.prev=prev
         c.speed=Math.min(16+roll(c.seed,342)*4,Math.sqrt(7.35*(distance-2))+1)
         c.shift=shift
         c.p=p
@@ -148,7 +166,7 @@ export function panic(g,c,event,v,dt){
   const remaining=event.goal-c.metres+2*(c.reversed||0)
   if(event.pause<0&&remaining<6&&c.speed<4){
     event.pause=6
-    if(event.age>2.5&&v)g.sound('horn',v.p,1,v.y)
+    if(event.age>2.5&&v)g.sound('getawayHorn',v.p,1,v.y,v)
   }
   const cruise=19.5+2.5*Math.sin(c.metres*.085+c.seed%17)
   const limit=event.pause>0?.42:event.pause===0?cruise:Math.sqrt(Math.max(.2,7.35*(remaining-2)))

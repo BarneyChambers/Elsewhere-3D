@@ -640,6 +640,25 @@ test('an earlier confirmation cannot retire a newer split wound',()=>{
   assert.equal(guest.conditions.size,0)
 })
 
+test('a raider felling a split infected never spends a survivor assist on a duplicate death',()=>{
+  const {a,b,guard,guest,step}=splitPlatform(true)
+  const deliver=guest.send
+  guest.send=()=>false
+  b.stats.assists=3
+  b.horde.hurt(guard,500,1,{raider:true,p:[1,0]})
+  assert.equal(b.stats.assists,3)
+  step()
+  a.y=-16
+  step()
+  a.horde.hurt(a.enemies.find(z=>z.id===guard.id),500)
+  guest.send=deliver
+  step()
+  step(1.1)
+  assert(!guest.conditions.size)
+  assert.equal(b.stats.assists,3)
+  assert(!b.drops.some(d=>d.id==='drop/'+guard.id))
+})
+
 test('a blocked confirmation retries safely without losing loot or replaying the previous intent',()=>{
   const room=splitPlatform(true),{a,b,guest,host,guard,intents,step}=room
   const send=host.send

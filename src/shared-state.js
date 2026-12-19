@@ -141,10 +141,47 @@ function normalize(s){
   return s
 }
 
+// A legacy survivor can first join before or after another seat has already
+// upgraded the room. Keep the established group's AI and the lower observed
+// health in both the serialized merge and the live bind. Never reissue loot.
+function migrateRaids(world,old,visitor){
+  const current=world.raids,extra=old.raids
+  if(!current&&!extra)return
+  const live=current?.actors instanceof Map
+  const groups=live?current.groups:new Map(current?.groups.map(group=>[group.id,group]))
+  const scars=live?current.scars:new Map(current?.scars)
+  const wound=(id,hp)=>scars.set(id,Math.min(scars.get(id)??hp,hp))
+  for(const [id,hp] of extra?.scars||[])wound(id,hp)
+  for(const row of extra?.groups||[]){
+    const group=live?visitor?.groups.get(row.id):row
+    if(group&&!groups.has(row.id)&&groups.size<2048){
+      groups.set(row.id,group)
+      if(live)for(const a of group.members)current.actors.set(a.id,a)
+    }
+    if(row.id.startsWith('raid/'))for(const a of row.members)wound(a.id,a.hp)
+  }
+  for(const id of scars.keys())if(Object.hasOwn(world.killed,id))scars.delete(id)
+  for(const [id,group] of groups){
+    group.members=group.members.filter(a=>{
+      if(Object.hasOwn(world.killed,a.id)){
+        if(live)current.actors.delete(a.id)
+        return false
+      }
+      if(scars.has(a.id)){
+        a.hp=Math.min(a.hp,scars.get(a.id))
+        scars.delete(a.id)
+      }
+      return true
+    })
+    if(!group.members.length)groups.delete(id)
+  }
+  if(!live)world.raids=groups.size||scars.size?{groups:[...groups.values()],scars:[...scars]}:undefined
+}
+
 // Older rooms could have two independently numbered camp/1 structures or
 // drop/1 piles. Allocate new IDs and move their cargo as one unit. Never
 // repopulate a generated container already collected in the live world.
-function migrate(world,old){
+function migrate(world,old,visitor){
   world.serial=Math.max(world.serial,old.serial||0)
   // Exploration also allocated vehicle IDs from personal serial numbers.
   // Preserve each custom build, along with its boot and any hitched trailer.
@@ -211,6 +248,7 @@ function migrate(world,old){
   }
   if(world.injuredInfected)for(const id in world.injuredInfected)
     if(Object.hasOwn(world.killed,id))delete world.injuredInfected[id]
+  migrateRaids(world,old,visitor)
   for(const key of old.open)world.open.add(key)
   for(const key of old.closed||[])world.open.delete(key)
   for(const plane of old.planes||[])if(!world.planes.has(plane.id))world.planes.set(plane.id,plane)
@@ -375,7 +413,7 @@ export class SharedState{
       for(const key of refs)this.body[key]=g[key]||{}
     }else{
       const b=this.body
-      if(old)migrate(b,structuredClone(old))
+      if(old)migrate(b,structuredClone(old),g.raids)
       for(const key of ['cache','storedExpiry'])Object.assign(b[key],select(g[key],crew))
       const other=this.games.values().next().value
       if(other){

@@ -44,6 +44,8 @@ const effects={
   refill:['rack',.391,6,.162,1,.026],reloadDone:['snap',.363,6,.182,.92,.039],
   empty:['deny',.295,6,.306,.91,.036],radio:['radio',.334,7,.398,1,.009],
   lure:['lure',.534,5,.422,1,.051],call:['call',.351,6,.726,1,.042],
+  raidWarning:['call',.504,9,.68,.956,.015],raidHostile:['rack',.557,9,.56,.867,.035],
+  raiderHit:['hit',.479,6,.09,.963,.047],getawayHorn:['horn',.565,8,.97,1.044,.009],
   craft:['craft',.407,5,.217,1,.062],build:['build',.481,5,.432,.972,.071],
   mountBike:['buckle',.183,4,.124,1.168,.063],derailleur:['fastener',.079,3,.079,1.4,.093],
   bikeHorn:['horn',.399,6,.473,1.367,.038],bikeStart:['engineStart',.297,5,.616,1.382,.032],
@@ -175,9 +177,12 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(event==='jump'||event==='pursuit')family=material(g,actor)
   const channel=channelOf(event)
   const rank=contact&&!localFoot?2:priority
-  return {event,channel,family,priority:rank,spacing,localFoot,
+  const plan={event,channel,family,priority:rank,spacing,localFoot,
     key:contact?(localFoot?'foot':'follower'):event,
     gain:clamp(levelScale,0,1.75)*level,rate:speed*(1+variation*(random()*2-1))}
+  if(event==='raidWarning')plan.clip=.27
+  if(event==='getawayHorn')plan.clip=.196
+  return plan
 }
 
 export function variation(count,previous,random=Math.random){

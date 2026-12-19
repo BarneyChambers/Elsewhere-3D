@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {world,flat,advance} from './fixture.mjs'
 import {MAX_INFECTED,infected} from '../src/horde.js'
 import {dist2} from '../src/geo.js'
+import {canSeedPursuit} from '../src/getaway-chase.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 
 function pursuit(options={}){
@@ -18,7 +19,7 @@ test('a real, bounded pursuing group starts behind the getaway and follows its e
   g.sound=(...s)=>horn.push(s)
   g.getawayPursuit(car,true)
   assert.equal(g.raids.notice.phase,'chase')
-  assert.ok(horn.some(([name])=>name==='horn'))
+  assert.deepEqual(horn,[['getawayHorn',car.p,1,car.y,car]])
   const ids=g.enemies.map(z=>z.id)
   assert.ok(ids.length>=18&&ids.length<=28)
   assert.equal(new Set(ids).size,ids.length)
@@ -79,4 +80,19 @@ test('a visible stretch never fills with new actors, replicas and peaceful modes
   g.aim={p:g.p,y:1.5,axis:[0,0,-1]}
   g.getawayPursuit(car,true)
   assert.equal(g.enemies.length,0)
+})
+
+test('route preflight requires a real pack and never wakes or creates a single enemy',()=>{
+  const {g,car}=pursuit(),trail=g.traffic.trail(car)
+  assert.ok(canSeedPursuit(g,car,trail))
+  assert.equal(g.enemies.length,0)
+  assert.ok(!g.raids.notice)
+  g.enemies=Array.from({length:MAX_INFECTED},(_,i)=>infected('block/'+i,[50+i%10,60],7))
+  assert.equal(canSeedPursuit(g,car,trail),false)
+  for(const [i,z] of g.enemies.slice(0,15).entries())z.p=[i-7,-51]
+  assert.equal(canSeedPursuit(g,car,trail),false)
+  g.enemies[15].p=[9,-51]
+  assert.equal(canSeedPursuit(g,car,trail),true)
+  assert.ok(g.enemies.every(z=>!z.alert&&!z.chasing&&!z.decoy))
+  assert.equal(g.enemies.length,MAX_INFECTED)
 })

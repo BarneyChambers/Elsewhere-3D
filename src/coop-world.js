@@ -173,6 +173,7 @@ export class CoopWorld{
     for(const request of this.requests||[])request.cancelled=true
     this.outbox=[]
     this.separated=null
+    this.reunion=null
     this.confirmations.clear()
     this.previous={}
     this.shared=new Set()
@@ -198,6 +199,7 @@ export class CoopWorld{
     return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?this.visitorPose:null
   }
   raidHit(a,power,source){return this.raids.hit(a,power,source)}
+  raidCondition(a,source){this.raids.condition(a,source)}
   raidShot(a,power){this.raids.raidShot(a,power)}
   raidNotice(notice){if(this.host)this.raids.notice=notice}
   projectedCar(v){return this.raids.projected(v)}
@@ -242,6 +244,10 @@ export class CoopWorld{
     if(this.raids.local)this.raids.update(dt,this.nearby&&!g.dead&&!peer.dead&&sharedLayer(g,peer)===false)
     // Bound retries even when the simulation is paused.
     this.elapsed=Math.max(this.elapsed+dt,g.time)
+    if(this.host){
+      if(layer!==false||peer.dead||g.dead)this.reunion=null
+      else this.reunion??=this.elapsed+reportWindow
+    }
     this.cooldown-=dt
     this.full-=dt
     if(this.cooldown>0)return
@@ -256,6 +262,10 @@ export class CoopWorld{
     // absolute conditions alone until the leader observes them. Tickets
     // travel beside the unchanged five-field commands for older readers.
     for(const [id,r] of this.conditions){
+      if(r.origin&&!r.until){
+        if(!this.nearby||this.peer.dead||dist2(this.g.p,r.origin)>126**2)continue
+        r.until=this.elapsed+reportWindow
+      }
       if(this.elapsed>=r.until){this.conditions.delete(id);continue}
       if(!this.nearby||this.elapsed<r.next||commands.length>=maxCommands)continue
       packet.reports??=Array(ordinary).fill(0)
@@ -284,7 +294,8 @@ export class CoopWorld{
     // when the transport is congested. A full refresh heals late joins.
     const channel=(name,data,baseline=data)=>{
       next[name]=JSON.stringify(baseline)
-      if(full||next[name]!==this.previous[name]||name==='stock'&&packet.receipts)packet[name]=data
+      if(full||next[name]!==this.previous[name]||name==='stock'&&(packet.receipts||
+        packet.confirmed?.some(([,status])=>status==='claimed')))packet[name]=data
     }
     const actorMetro=[]
     if(this.confirmations.size)packet.confirmed=[...this.confirmations]
@@ -333,7 +344,7 @@ export class CoopWorld{
       if(!list(packet.commands,maxCommands))return
       const tickets=list(packet.reports,maxCommands)&&packet.reports.length===packet.commands.length?packet.reports:null
       for(const [i,c] of packet.commands.entries()){
-        const result=this.command(c),ticket=tickets?.[i]
+        const ticket=tickets?.[i],result=this.command(c,ticket)
         if(result&&sequence(ticket)&&this.confirmations.size<2*maxCommands)
           this.confirmations.set(ticket,result)
       }
@@ -395,7 +406,7 @@ export class CoopWorld{
       if(dist2(f.p,g.p)<12**2)g.sound(open?'door':'doorShut',f.p,1,f.y)
     }
   }
-  command(c){
+  command(c,ticket){
     if(!list(c,5)||!key(c[1]))return
     const g=this.g,p=this.peer,[kind,id,value]=c
     if(kind==='take'&&sequence(c[4])&&c[4]>this.lastTicket&&typeof value==='string'&&Object.hasOwn(items,value)&&integer(c[3],1,10000)){
@@ -406,6 +417,8 @@ export class CoopWorld{
     if(!this.nearby||p.dead)return
     if(kind==='raid'||kind==='driver'||kind==='jack'){
       if(!g.dead&&sharedLayer(g,p)===false)this.raids.command(c)
+    }else if(kind==='resident'&&c.length===3&&sequence(ticket)&&g.mode==='survival'){
+      return this.raids.settle(id,value,reportWindow)
     }else if(kind==='condition'&&g.mode==='survival'){
       return applyCondition(g,this.separated,id,value,c[3],c[4],this.localKills.get(id)>this.elapsed)
     }else if(kind==='door'&&typeof value==='boolean'){
@@ -526,6 +539,9 @@ export class CoopWorld{
       if(source.startsWith('drop/')){
         if(source.length===5||source.startsWith('drop/party/')||!Object.keys(bag).length||
           !integer(x,-5e9,5e9)||!integer(z,-5e9,5e9)||!integer(y,-2e6,2e6)||dist2(g.p,[x/100,z/100])>100)continue
+        // A blocked confirmation can arrive after the leader's stock row.
+        // Keep the local bag until settled, never display both inventories.
+        if(source.startsWith('drop/raid/')&&g.drops.some(f=>f.kind==='raider'&&f.id===source))continue
         id='drop/party/'+source.slice(5)
         keep.add(id)
         this.drops??=new Map()
@@ -572,18 +588,20 @@ export class CoopWorld{
     for(const [id,r] of this.conditions)if(r.ticket===receipt[0]){
       if(!r.next||r.until<=this.elapsed)return
       this.conditions.delete(id)
+      if(r.origin&&!r.row[2]&&receipt[1]==='applied')this.raids.retain(id)
       if(receipt[1]!=='claimed'||r.row[2]>0)return
       // Both seats felled their copy before they could communicate.
       // Keep the leader's drop. Never take anything out of a backpack.
       const g=this.g
       if(!Object.hasOwn(g.killed,id))return
-      const i=g.drops.findIndex(f=>belongings(f,id))
+      const i=g.drops.findIndex(f=>r.origin?f.kind==='raider'&&f.id==='drop/'+id:belongings(f,id))
       if(i>=0){
         const [f]=g.drops.splice(i,1)
         delete g.cache[f.id]
         delete g.storedExpiry[f.id]
       }
-      if(g.stats[r.counter]>0)g.stats[r.counter]--
+      if(r.counter&&g.stats[r.counter]>0)g.stats[r.counter]--
+      if(r.cleared&&g.stats.holdouts>0)g.stats.holdouts--
       return true
     }
   }
@@ -609,7 +627,7 @@ export class CoopWorld{
     // an earlier confirmation cannot retire a more recent wound.
     const row=['condition',z.id,Math.max(0,z.hp),z.missing||0,!!z.metro]
     this.conditions.set(z.id,{row,ticket:++this.ticket,until:this.elapsed+reportWindow,
-      next:0,delay:period*2,counter:helper?'assists':'kills'})
+      next:0,delay:period*2,counter:helper?.raider?null:helper?'assists':'kills'})
     return true
   }
   hit(z,power,melee){

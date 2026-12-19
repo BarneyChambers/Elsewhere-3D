@@ -405,7 +405,7 @@ export class Game extends Survival{
       // can have a visible shell without known contents. Never generate
       // fresh loot for that shell or change the online cache on export.
       state.cache={...this.cache}
-      for(const d of this.drops)if(d.outfit)state.cache[d.id]??={}
+      for(const d of this.drops)if(d.outfit||d.kind==='raider')state.cache[d.id]??={}
       for(const s of this.structures)if(s.type==='stash')state.cache[s.id]??={}
       state.enemies=state.enemies.filter(z=>z.hp<=0||!Object.hasOwn(this.killed,z.id))
     }

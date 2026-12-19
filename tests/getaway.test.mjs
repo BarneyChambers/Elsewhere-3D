@@ -6,6 +6,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import {add,centerBox,dist,dot,hits,line,normal,pad,sub,tileAt} from '../src/geo.js'
 import {Game} from '../src/game.js'
+import {infected,MAX_INFECTED} from '../src/horde.js'
 import {driverMount} from '../src/coach/plan.js'
 import {canCarjack,carjack,driverExit,getawayDriver,hitGetaway,recoverGetaway} from '../src/getaway.js'
 import {looseStep} from '../src/car-impact.js'
@@ -103,6 +104,7 @@ test('early sightings are exceptional across runs and even a requested chase wai
 
 test('one fast car approaches along loaded lane seams, brakes beside the survivor and pulls away',()=>{
   const g=street(),calls=[],sounds=[]
+  g.p=[-22,4]
   g.getawayPursuit=(v,first)=>{
     assert.equal(g.space.decks.get(v.id)?.v,v)
     calls.push({first,t:g.time,trail:g.traffic.trail(v)})
@@ -113,7 +115,7 @@ test('one fast car approaches along loaded lane seams, brakes beside the survivo
   assert(v.getaway&&v.traffic&&v.driverHP===100&&v.v>=14)
   assert.equal(g.traffic.requestGetaway(g),false)
   assert.equal(g.vehicles[v.id],undefined)
-  assert(dist(v.p,g.p)>=48)
+  assert(dist(v.p,g.p)>=49&&dist(v.p,g.p)<=60)
   assert(dot(sub(g.p,v.p),v.u)>0)
   assert.equal(calls.length,1)
   assert.equal(calls[0].first,true)
@@ -139,7 +141,40 @@ test('one fast car approaches along loaded lane seams, brakes beside the survivo
   assert.ok(seams.size>=2)
   assert.equal(calls.filter(c=>c.first).length,1)
   assert.ok(calls.length>=7)
-  assert.ok(sounds.some(([id])=>id==='horn'))
+  assert.equal(sounds.filter(([id,,,,car])=>id==='getawayHorn'&&car===v).length,1)
+})
+
+test('at capacity a chase waits for enough local pursuers without spending a plate or a cooldown',()=>{
+  const g=street({},[],[line('east',[[-320,0],[320,0]],{highway:'primary',oneway:'yes'})])
+  const pool=g.enemies=Array.from({length:MAX_INFECTED},(_,i)=>
+    infected('far/'+i,[140+i%16,35+Math.floor(i/16)],i))
+  for(let i=0;i<15;i++)pool[i].p=[-73-i%8*1.2,1+Math.floor(i/8)]
+  let checks=0
+  Object.defineProperty(pool.at(-1),'resident',{get(){checks++;return false}})
+  const roads=g.traffic
+  roads.due=.01
+  tick(g)
+  assert.ok(checks>0&&checks<=6)
+  const first=checks
+  tick(g,160)
+  assert.equal(checks,first,'no repeated horde survey while the approach is deferred')
+  assert.equal(roads.cars.size,0)
+  assert.equal(roads.sim.serial,0)
+  assert.equal(roads.sim.attempt,0)
+  assert.equal(roads.snapshot().getawayDue,0)
+  assert(!g.raids.notice)
+  assert(!pool.some(z=>z.chasing))
+  pool[15].p=[-82,3]
+  for(let i=0;i<50&&!roads.escape;i++)tick(g)
+  const v=car(g)
+  assert.equal(v.id,'street/1')
+  assert.equal(roads.sim.travellers[0].metres,0)
+  assert.ok(dist(v.p,g.p)>=49&&dist(v.p,g.p)<=60)
+  assert.equal(g.enemies,pool)
+  assert.equal(pool.length,MAX_INFECTED)
+  assert.deepEqual(pool.filter(z=>z.chasing==='chase/'+v.id),pool.slice(0,16))
+  assert.equal(g.raids.notice.phase,'chase')
+  assert(roads.snapshot().getawayDue>=900)
 })
 
 test('restoring a pre-overhaul street retires the commuter roster and reserves its registration numbers',()=>{
@@ -167,7 +202,7 @@ async function portable(g){
 test('an injured fleeing driver and the precise speeding route survive a file save, then coast after a lethal shot',async()=>{
   const g=street()
   g.traffic.requestGetaway(g)
-  tick(g,19)
+  tick(g,4)
   const v=car(g)
   assert.ok(v.v>g.traffic.sim.travellers[0].edge.limit)
   assert(!hitGetaway(g,{...v},99))

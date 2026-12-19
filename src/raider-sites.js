@@ -3,6 +3,10 @@ import {inGarage} from './garage-space.js'
 import {inWell} from './stair-frame.js'
 import {domestic} from './plots.js'
 
+export function holdoutId(id,world,seed=hash('holdout/'+id,world)){
+  return 'raid/'+seed.toString(36)+'/'+hash(id).toString(36)
+}
+
 // A building can own many flats, a shutter, interior panels and a front
 // door. Roll once against the permanent feature ID, never the door index.
 export function holdouts(d,world){
@@ -15,7 +19,7 @@ export function holdouts(d,world){
     if(!room||door.pocket||door.roller||!door.out||!door.u||door.w<1.1)continue
     const seed=hash('holdout/'+room.id,world),rank=roll(seed,1)
     if(rank>=.27)continue
-    const id='raid/'+seed.toString(36)+'/'+hash(room.id).toString(36)
+    const id=holdoutId(room.id,world,seed)
     sites.push({id,seed,rank,door,room,p:door.p,y:room.y})
   }
   sites.sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id))

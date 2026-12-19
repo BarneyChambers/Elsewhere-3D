@@ -169,6 +169,7 @@ function audioContext(){
     createConvolver:gain,
     createBuffer:(ch,n)=>({getChannelData:()=>new Float32Array(n)}),
     createBufferSource:()=>({...gain(),playbackRate:param(),start(t,offset,duration){
+      this.duration=duration
       assert(t>=0&&offset>0)
       if(this.loop)assert(this.loopEnd>this.loopStart)
       else assert(duration>0)
@@ -179,6 +180,92 @@ function audioContext(){
   }
 }
 const banks={index,action:'YQ==',place:'YQ=='}
+
+test('a human challenge sounds twice through a door and escalates independently of the player whistle',async()=>{
+  const s=new Sound(fakeSettings(),random),ctx=audioContext(),heights=[]
+  await s.attach(ctx,banks)
+  const g={p:[0,0],y:4,camYaw:0,space:{cast(from,ear,to,source){heights.push(source);return .73}}}
+  const p=[0,-8]
+  assert(s.play('call',g))
+  assert(s.play('raidWarning',g,p,1,4))
+  assert(!s.play('raidWarning',g,p,1,4))
+  const calls=[...s.mixer.voices].filter(v=>v.plan.family==='call')
+  assert.equal(calls.length,3)
+  const [own,first,second]=calls
+  assert(own.source.duration>1)
+  assert.equal(first.source.duration,.27)
+  assert.equal(second.source.duration,.27)
+  assert(second.start>first.start+first.source.duration/first.plan.rate)
+  assert(first.plan.rate<second.plan.rate)
+  assert(first.priority>=9&&first.filter.frequency.value>=2540)
+  assert.deepEqual(heights,[5.21])
+  assert(s.play('raidHostile',g,p,1,4))
+  const [rack,blast]=[...s.mixer.voices].slice(-2)
+  assert.equal(rack.plan.family,'rack')
+  assert.equal(blast.plan.family,'call')
+  assert(blast.plan.rate>second.plan.rate)
+  s.mixer.dispose()
+})
+
+test('moving getaway horns wait behind the loading cover, then follow one car across both notes',async()=>{
+  const s=new Sound(fakeSettings(),random),ctx=audioContext(),g=world()
+  g.readyAtSpawn()
+  await s.attach(ctx,banks)
+  const car={id:'street/4',getaway:true,driverHP:100,p:[9,-6],y:0,v:16,u:[-1,0],model:1}
+  g.camYaw=0;g.p=[0,0];g.traffic.cars.set(car.id,car)
+  const horns=()=>[...s.mixer.voices].filter(v=>v.plan.family==='horn')
+  s.play('getawayHorn',g,car.p,1,car.y,car)
+  s.update(g,false)
+  assert.equal(horns().length,0)
+  ctx.currentTime=.4;s.update(g,true)
+  assert.equal(horns().length,2)
+  const [tap,long]=horns()
+  assert.equal(tap.follow,car);assert.equal(long.follow,car)
+  assert(tap.source.duration<.2&&long.source.duration>.7)
+  assert(long.start>tap.start+tap.source.duration/tap.plan.rate)
+  assert(tap.pan.pan.value>0&&long.pan.pan.value>0)
+  car.p=[-5,-6]
+  ctx.currentTime=.61;s.update(g,true)
+  assert(tap.pan.pan.value<0&&long.pan.pan.value<0)
+  assert(!s.play('getawayHorn',g,car.p,1,car.y,car))
+  assert(s.play('horn',g))
+  assert.equal(horns().length,3)
+  s.mixer.dispose()
+})
+
+test('each raider gets their own report, room slap and pain response without borrowing player foley',async()=>{
+  for(const playerFirst of [true,false]){
+    const s=new Sound(fakeSettings(),random),ctx=audioContext()
+    await s.attach(ctx,banks)
+    const gun='courier',g={p:[0,0],camYaw:0,y:0,room:{},space:{room:p=>p[1]<-4?{}:null},
+      shotFX:{id:gun,surface:'wall',point:{p:[-2,-1]}}}
+    const actors=[-1,1].map((side,i)=>({role:'sentry',seed:i,gun,hp:42,p:[5*side,-4],y:0}))
+    if(playerFirst)assert(s.play(gun,g))
+    for(const a of actors){
+      const start=s.mixer.voices.size
+      // The latest packet places the shot inside. The interpolating actor
+      // is still a step outside the open doorway on this guest.
+      assert(s.play(gun,g,[a.p[0],-5],1,a.y,a))
+      assert(!s.play(gun,g,a.p,1,a.y,a))
+      const voices=[...s.mixer.voices].slice(start)
+      assert.equal(voices.length,2)
+      const [report,slap]=voices
+      assert.equal(report.plan.family,slap.plan.family)
+      assert(slap.start>0&&slap.start<.07)
+      assert(voices.every(v=>v.pan.pan.value*a.p[0]>0))
+      assert(!report.follow)
+    }
+    if(!playerFirst)assert(s.play(gun,g))
+    assert(!s.play(gun,g))
+    assert([...s.mixer.voices].some(v=>v.start>.5),'the player still ejects a case')
+    const a=actors[1]
+    assert(s.play('raiderHit',g,a.p,.9,a.y,a))
+    assert.equal([...s.mixer.voices].at(-1).plan.family,'hurtF')
+    assert(s.play('hurt',g))
+    assert.equal([...s.mixer.voices].at(-2).plan.family,'hurt')
+    s.mixer.dispose()
+  }
+})
 
 test('voices have hard admission limits, critical priority, independent controls and a mute path',async()=>{
   const ctx=audioContext(),opts=fakeSettings(),m=new Mixer(ctx,opts,banks,random)

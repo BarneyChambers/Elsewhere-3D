@@ -27,11 +27,12 @@ export class Sound{
     this.opts=settings;this.random=random
     this.captions=new Captions(settings)
     this.cool=new Map()
+    this.arrivalHorns=new WeakMap()
     this.live=true;this.issue='';this.reset()
   }
   reset(){
     this.tapes?.stop()
-    this.cool.clear();this.timers={};this.shore=null;this.fire=null
+    this.cool.clear();this.raidShots=new WeakMap();this.timers={};this.shore=null;this.fire=null
     this.car=null;this.rideId=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
@@ -180,21 +181,32 @@ export class Sound{
     return this.mixer.play({family,gain,rate,delay,priority,channel,room},rel)
   }
   play(event,g,p,amp=1,y,follow=null,rel){
+    // The handpicked getaway is placed before the first scene is ready.
+    // Don't spend its horn (or its muted caption) under the loading cover.
+    if(event==='getawayHorn'&&g?.tick===0&&!this.playing&&amp>0&&follow&&g.traffic?.cars?.get(follow.id)===follow){
+      this.arrivalHorns.set(g,{car:follow,amp})
+      return false
+    }
     try{return this.emit(event,g,p,amp,y,follow,rel)}
     catch{this.disconnect();return false}
   }
   emit(event,g,p,amp,y,follow,rel){
     if(!this.live||amp<=0)return false
     const t=this.ctx?.currentTime
-    const ready=this.mixer&&!this.issue&&!this.opts.mute&&t>=(this.cool.get(event)??0)
+    // Every defender owns a firing cadence, even when several of them and
+    // the player have the same weapon. Retired actors don't leave IDs behind.
+    const shooter=follow?.gun===event&&Object.hasOwn(weaponCues,event)?follow:null
+    const cool=shooter?this.raidShots:this.cool
+    const ready=this.mixer&&!this.issue&&!this.opts.mute&&t>=(cool.get(shooter||event)??0)
     const away=this.opts.captionMode&&p&&g?.p&&Math.hypot(p[0]-g.p[0],p[1]-g.p[1])>.94
-    const rule=this.opts.captionMode&&g?.p&&captionRule(event,away)
+    const rule=this.opts.captionMode&&g?.p&&captionRule(event,away,follow)
     const caption=this.captions.wants(rule)
     if(!ready&&!caption)return false
     if(follow&&y==null&&p)y=g?.space?.height?.(p)
     const wall=wallEvents.has(event)
     if(wall&&p)follow={p,y,wall:true}
-    rel??=spatial(g,p,y,event==='warning',wall)
+    const signal=event==='raidWarning'||event==='raidHostile'
+    rel??=spatial(g,p,y,event==='warning'||signal,wall)
     if(event==='boom')rel={...rel,gain:rel.gain**.57}
     if(g?.driving){
       const car=g.vehicles[g.driving]
@@ -209,18 +221,35 @@ export class Sound{
       this.captions.hear(g,rule,p,wall?y-1.21:y)
     if(!ready)return false
     const plan=planCue(event,g,rel,amp,this.random,follow)
-    if(!plan||t<(this.cool.get(plan.key)??0))return false
-    this.cool.set(plan.key,t+plan.spacing)
+    if(!plan||t<(cool.get(shooter||plan.key)??0))return false
+    cool.set(shooter||plan.key,t+plan.spacing)
     const room=g?.space?.metro?.(g.p,g.y)?.924:g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving&&!isBike(g.vehicles?.[g.driving])?.146:.031
     plan.room=room
     if(event==='bodyFall')plan.delay=.209
-    const ok=this.mixer.play(plan,rel,follow)
+    const ok=this.mixer.play(plan,rel,shooter?null:follow)
     if(!ok)return false
     if(Object.hasOwn(weaponCues,event)){
-      reportLayers(this,g,plan,rel,amp)
+      reportLayers(this,g,plan,rel,amp,shooter&&{p,y})
       return true
     }
     const layer=(family,gain,delay,rate=1)=>this.layer(family,gain*amp,rate,delay,plan.channel,3,rel,room)
+    // Non-verbal signals. Two rising whistles ask for distance. A weapon
+    // action and one sharper blast mark the end of the grace period.
+    if(signal){
+      const warn=event==='raidWarning'
+      this.mixer.play({family:'call',gain:(warn?.45:.51)*amp,rate:warn?1.109:1.26,
+        delay:warn?.357:.082,clip:.27,channel:'effects',priority:7,room},rel)
+      if(warn)layer('gear',.14,.01,.91)
+    }
+    if(event==='raiderHit'&&follow&&this.due('raidGasp',t,.25)){
+      const voice=follow.role!=='driver'&&follow.seed%4===1?'hurtF':'hurt'
+      layer(voice,follow.hp>0?.294:.357,.042,(follow.hp>0?1.03:.877)+((follow.seed>>3)&7)*.012)
+    }
+    if(event==='getawayHorn'){
+      this.mixer.play({family:'horn',gain:.508*amp,rate:plan.rate*.941,delay:.295,
+        channel:'effects',priority:6,room},rel,follow)
+      this.field.disturb(g,t)
+    }
     if(event==='meleeSwing'||event==='meleeHit'){
       const id=g?.equip?.blade
       if(id==='fw136'){
@@ -290,7 +319,15 @@ export class Sound{
   }
   update(g,playing,listen=playing){
     this.captions.advance(g,this.live&&playing)
-    try{this.mix(g,playing,listen)}catch{this.disconnect()}
+    try{
+      this.mix(g,playing,listen)
+      const pending=playing&&this.live&&this.arrivalHorns.get(g)
+      if(pending){
+        const {car,amp}=pending
+        this.arrivalHorns.delete(g)
+        if(car.getaway&&g.traffic.cars.get(car.id)===car)this.emit('getawayHorn',g,car.p,amp,car.y,car)
+      }
+    }catch{this.disconnect()}
   }
   mix(g,playing,listen){
     if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running'){

@@ -1,6 +1,7 @@
 import {validateSurvivor} from './survivor-save.js'
 import {skies} from './climate.js'
 import {items} from './items.js'
+import {saveRaidState} from './raid-state.js'
 
 // A survivor is personal, even when it belongs to the current simulation
 // leader. Only this explicit subset of the world may reach the other seat.
@@ -63,6 +64,14 @@ export function checkpoint(g,leader){
     closed:[...dirty?.doors||[]].filter(k=>!doors.has(k))
   }
   if(personal){
+    // The relay's visible actors lack a complete AI state. Persist the
+    // suspended local groups with confirmed wounds and deaths instead.
+    const local=g.coopWorld?.raids?.local
+    if(!leader&&local){
+      const raids=saveRaidState(local)
+      if(raids)personal.raids=raids
+      retireRaids(personal)
+    }
     delete personal.prints
     delete personal.slot
   }

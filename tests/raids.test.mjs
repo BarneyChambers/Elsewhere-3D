@@ -39,7 +39,7 @@ test('approach gets a warning, a fair grace period and a safe retreat before esc
   assert.equal(notice.phase,'warn')
   assert.match(notice.text,/leave|back|away|out/i)
   assert.ok(notice.end-g.time>3.5)
-  assert.ok(sounds.some(s=>s.name==='call'&&s.p))
+  assert.ok(sounds.some(s=>s.name==='raidWarning'&&s.p))
   advance(g,2.2)
   assert.ok(members(g).every(a=>a.shotAt===undefined))
   assert.equal(g.health,100)
@@ -55,7 +55,8 @@ test('approach gets a warning, a fair grace period and a safe retreat before esc
 })
 
 test('ignoring the warning draws staggered fire through the opened door and attracts infected',()=>{
-  const g=occupied()
+  const g=occupied(),sounds=[]
+  g.sound=(...args)=>sounds.push(args)
   g.p=[0,-11]
   advance(g,.41)
   const end=g.raids.notice.end
@@ -64,6 +65,9 @@ test('ignoring the warning draws staggered fire through the opened door and attr
   assert.ok(members(g).every(a=>a.shotAt===undefined))
   advance(g,4.75)
   assert.equal(g.raids.notice.phase,'hostile')
+  assert.deepEqual(sounds.filter(([id])=>id==='raidWarning'||id==='raidHostile')
+    .map(([id,,,y])=>[id,y]),[['raidWarning',g.y],['raidHostile',g.y]])
+  assert(sounds.some(([id,,,y,a])=>a?.gun===id&&a.y===y))
   assert.ok(g.space.open.has('willow/5'))
   assert.ok(g.health<100&&g.health>0)
   assert.equal(g.infection,0)

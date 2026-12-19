@@ -540,6 +540,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Source** [actors](src/actors.js) · [actor-ray](src/actor-ray.js) · [crowd](src/crowd.js) · [infected-motion](src/infected-motion.js) · [horde](src/horde.js) · [infected-save](src/infected-save.js) · [infected-gear](src/infected-gear.js) · [infected-hit](src/infected-hit.js) · [infected-wear](src/infected-wear.js) · [outbreak](src/outbreak.js)
 - **Source** [professions](src/professions.js) · [infected-designs](src/infected-designs.js) · [infected-costumes](src/infected-costumes.js) · [infected-kit](src/infected-kit.js) · [infected-form](src/infected-form.js) · [infected-body](src/infected-body.js) · [infected-head](src/infected-head.js) · [infected-fabric](src/infected-fabric.js)
 - **Source** [pose bank](src/pose-bank.js)
+- **Tests** [door warnings](tests/raider-sign.test.mjs)
+- **Source** [occupied door signs](src/raider-sign.js)
 - **Tests** [survivor and vehicle contacts](tests/raid-collision.test.mjs)
 - **Tests** [Survival starts and save isolation](tests/encounter-visits.test.mjs)
 - **Source** [Survival starts](src/encounter-visits.js)

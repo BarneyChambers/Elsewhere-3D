@@ -53,6 +53,7 @@ import {hasSidecar,isBike} from './cycles/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
+import {raidDoors,signBatch,syncWarningSign} from './raider-sign.js'
 import {doorLeaf,porchCamera} from './door-leaf.js'
 import {entranceLeaf} from './aat-entrance.js'
 import {doorSwing,openAmount} from './interaction.js'
@@ -457,6 +458,8 @@ export class View {
     this.emptyShadow.compareFunction=THREE.LessEqualCompare
     this.emptyShadow.needsUpdate=true
     this.openLeaves=[]
+    this.heldHouses=new Set()
+    this.makeWarningSign=()=>visibleMesh(this.signGeometry??=geometry(signBatch()),this.mat,false)
     this.frame=target(4,4,true)
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
@@ -1129,6 +1132,7 @@ export class View {
     const {origin,quality:q,uniforms:u}=this,p=g.p
     const doorReach=selectedQuality(this)===0?34:doorRadius
     this.openLeaves.length=0
+    const held=raidDoors(g,this.heldHouses)
     this.detailLate=0
     for(const t of this.tiles.values()){
       const d=t.d,x=d.origin[0]-origin[0],z=d.origin[1]-origin[1]
@@ -1162,6 +1166,7 @@ export class View {
           continue
         }
         const mesh=door.mesh||makeDoorMesh(this,t,door)
+        if(held.size||door.sign)syncWarningSign(door,held,g.seedInt,this.makeWarningSign)
         if(!mesh.parent){
           t.group.add(mesh)
           mesh.matrixWorldNeedsUpdate=true

@@ -19,7 +19,15 @@ function watched(g,p,y){
   return false
 }
 
-function seedPursuit(g,v,id){
+const minimumPursuit=16
+
+// Test the actual lane before a traveller exists. A crowded map, cover or
+// an audience on the other side of the bend can all make the chase unsafe.
+export function canSeedPursuit(g,v,trail){
+  return seedPursuit(g,v,'chase/'+v.id,trail)>=minimumPursuit
+}
+
+function seedPursuit(g,v,id,preview){
   const r=random(hash(id,g.seedInt))
   // At saturation draw in the people already there. Don't erase an enemy
   // with an existing wound or borrow any of the station's population.
@@ -42,12 +50,16 @@ function seedPursuit(g,v,id){
     if(count>=target)break
     // Existing residents keep their original streaming group, even across
     // a checkpoint made in the middle of the pursuit.
-    z.chasing=id
-    remember(z,v.p,v.y,6.8,true)
+    if(!preview){
+      z.chasing=id
+      remember(z,v.p,v.y,6.8,true)
+    }
     count++
+    if(preview&&count>=minimumPursuit)return count
   }
   if(slots<=0||count>=target)return count
-  const trail=g.traffic.trail(v)
+  if(preview&&slots+count<minimumPursuit)return count
+  const trail=preview||g.traffic.trail(v),planned=[]
   // Sample in staggered rows across the connected approach. No point
   // may cross an unavailable sector, occupied deck, doorway or water.
   for(let lane=0;lane<4&&count<target&&slots>0;lane++)for(let i=0;i<trail.length;i++){
@@ -60,6 +72,13 @@ function seedPursuit(g,v,id){
     if(g.enemies.some(z=>!z.metro&&dist2(p,z.p)<.84**2))continue
     const key=id+'/'+lane+'/'+i
     if(Object.hasOwn(g.killed,key)||g.enemies.some(z=>z.id===key))continue
+    if(preview){
+      if(planned.some(other=>dist2(p,other)<.84**2))continue
+      planned.push(p)
+      slots--
+      if(++count>=minimumPursuit)return count
+      continue
+    }
     const z=infected(key,p,g.seedInt)
     z.yaw=heading(u);z.group=id
     z.attire=spawnAttire(g,d,key,p,z.outfit)
@@ -78,7 +97,7 @@ export function getawayPursuit(g,v,first){
   const id='chase/'+v.id
   if(first){
     seedPursuit(g,v,id)
-    g.sound('horn',v.p,1,v.y)
+    g.sound('getawayHorn',v.p,1,v.y,v)
     const warn=t=>{
       if(t.dead||t.flight||dist2(t.p,v.p)>180**2||t.space?.metro(t.p,t.y))return
       if(t.raids?.notice?.phase==='warn'&&t.raids.notice.until>t.time)return
