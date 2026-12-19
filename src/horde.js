@@ -393,6 +393,34 @@ function assignTarget(z,seat){
   z.targetSeat=seat
 }
 
+function appendLocal(g,out){
+  const {events,step}=g.horde.sounds
+  // Dedicated throws remain in the local history for feedback, but the
+  // room owns the audible event even if the originating seat goes away.
+  for(const e of events)if(!e.lure||!g.roomLures)out.push(e)
+  if(step)out.push(step)
+}
+
+function appendLures(g,out){
+  const events=g.roomLures?.events
+  if(!events?.length)return
+  let kept=0
+  for(const e of events)if(e.until>g.time){
+    events[kept++]=e
+    out.push(e)
+  }
+  events.length=kept
+}
+
+function resumedAlarm(g,e){
+  e.resumed=true
+  // The guard's newer lead and its deadline already came from the
+  // checkpoint. Ringing for the infected must not restart that search.
+  for(const group of g.raids.groups.values())if(group.trail&&g.time-group.trail.age>=e.at-.01){
+    (group.consumed??=new WeakSet()).add(e)
+  }
+}
+
 // The dedicated worker calls this once per outer tick. Each observer keeps
 // every local target for combat, but the physics loop walks only its own
 // actors. One world-space hash supplies avoidance across ownership borders.
@@ -411,9 +439,9 @@ export function prepareHorde(games,entries){
     h.owned.length=0
     g.simulatedCount=0
     h.sounds.sample(g)
-    room.sounds.push(...h.sounds.events)
-    if(h.sounds.step)room.sounds.push(h.sounds.step)
+    appendLocal(g,room.sounds)
   }
+  appendLures(games[0],room.sounds)
   for(const {a:z,owner,source} of entries){
     if(!owner){
       if(z.hp<=0&&!z.dropped)dropBelongings(source,z)
@@ -511,11 +539,52 @@ export class Horde{
     if(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
     this.noise=sound
   }
+  get hearing(){
+    const g=this.g
+    if(this.shared&&g.otherSimulation)return this.shared.sounds
+    // The last listener has no partition. Mix the room alarms once per
+    // simulation step, including before the first post-disconnect AI tick.
+    const events=g.roomLures?.events
+    if(!events?.length)return null
+    const {step,events:local}=this.sounds
+    const mix=this.mix??={sounds:[]}
+    if(mix.time!==g.time||mix.last!==local.at(-1)||mix.step!==step||mix.lure!==events.at(-1)){
+      mix.sounds.length=0
+      appendLocal(g,mix.sounds)
+      appendLures(g,mix.sounds)
+      mix.time=g.time;mix.last=local.at(-1);mix.step=step;mix.lure=events.at(-1)
+    }
+    return mix.sounds
+  }
+  bindLures(role,events,rows){
+    const g=this.g
+    // The first listener can spawn far from this floor. Restore using
+    // the original deck, without relying on the listener's loaded tiles.
+    if(rows)for(const [seat,x,z,y,metro,left] of rows){
+      const until=g.time+left
+      const e={seat,p:[x,z],y,metro,until,at:until-8,lure:true,decoy:true,radius:47}
+      events.push(e)
+      resumedAlarm(g,e)
+    }
+    const own=events.filter(e=>e.seat===role)
+    g.roomLures={role,events,own}
+    const latest=own.at(-1)
+    if(latest)g.lure={p:latest.p,y:latest.y,until:latest.until}
+  }
   lure(p,y,until=this.g.time+8){
     const g=this.g
     const e=this.sounds.emit(g,p,47,until-g.time,true,y)
     e.lure=true
     e.at=until-8
+    if(g.roomLures){
+      const {role,events,own}=g.roomLures
+      e.seat=role
+      if(own.length===8){
+        const i=events.indexOf(own.shift())
+        if(i>=0)events.splice(i,1)
+      }
+      own.push(e);events.push(e)
+    }
     this.noise=e
     g.lure={p:e.p,y:e.y,until}
     return e
@@ -526,13 +595,7 @@ export class Horde{
     const g=this.g,offset=Math.min(0,g.time-saved.time)
     for(const {p,y,until} of saved.lures){
       if(until+offset<=g.time||!g.space.get(p))continue
-      const e=this.lure(p,y,until+offset)
-      e.resumed=true
-      // The guard's newer lead and its deadline already came from the
-      // checkpoint. Ringing for the infected must not restart that search.
-      for(const group of g.raids.groups.values())if(group.trail&&g.time-group.trail.age>=e.at-.01){
-        (group.consumed??=new WeakSet()).add(e)
-      }
+      resumedAlarm(g,this.lure(p,y,until+offset))
     }
   }
   // Killed IDs are permanent. These smaller, temporary footprints also
@@ -918,7 +981,8 @@ export class Horde{
     const fresh=!z.see&&z.alert<=0,acquired=!z.see||z.decoy
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
-    const cue=listen(g,z,ground,this.shared?.sounds||this.sounds.events,!this.shared&&this.sounds.step)
+    const shared=this.hearing
+    const cue=listen(g,z,ground,shared||this.sounds.events,!shared&&this.sounds.step)
     if(!z.see)z.seenVelocity=undefined
     if(cue?.decoy&&d>3.6){
       if(!z.decoy&&d<=24)signalPursuit(this,z,'investigate',ground)

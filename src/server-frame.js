@@ -195,6 +195,17 @@ function buildFrame(g,context,batch,channels){
   // Only the tap and expiry cross the wire. A missing value also
   // cancels a predicted activation rejected by the host.
   if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
+  // Only the thrower gets a marker. The room-wide AI hearing list also
+  // contains distant players' locations and never goes into a frame.
+  const own=g.roomLures?.own
+  if(own&&(full||own.at(-1)?.until>g.time||previous.lures!=='[]')){
+    const alarms=[]
+    for(const e of own){
+      const until=Math.min(frame.time+8,round(e.until))
+      if(until>frame.time)alarms.push([point(e.p),round(e.y),until])
+    }
+    channel('lures',alarms)
+  }
   // Always correct occupied helms, including a rejected start at a pier.
   // A stationary authoritative hull can still have pending local inputs.
   if(g.boats.size||previous.fleet)channel('fleet',boatChannel(g,batch),60000,!!g.helm)
@@ -357,6 +368,14 @@ export function applyFrame(g,f,context={}){
   const prediction=context.prediction??=new MovementHistory()
   if(!g.driving&&!g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   g.clock=f.clock;g.time=f.time
+  if(f.lures){
+    const cues=g.horde.confirmedLures=f.lures.map(([p,y,until])=>({p:p.slice(),y,until}))
+    const last=cues.at(-1),old=g.lure
+    // Sound schedules the next ring by object identity. A periodic full
+    // frame must not restart its timer while the same alarm is ringing.
+    if(!old||!last||last.until!==old.until||last.y!==old.y||dist2(last.p,old.p)!==0)
+      g.lure=last??null
+  }
   if(f.raids)receiveRaids(g,f.raids,f.time)
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)

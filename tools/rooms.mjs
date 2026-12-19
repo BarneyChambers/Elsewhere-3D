@@ -16,6 +16,21 @@ const open=ws=>ws?.readyState===WebSocket.OPEN
 const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
 const packetLimit=16384,checkpointLimit=1048576
 
+// Keep the simulation checkpoint intact for the worker. The welcome
+// packet must not reveal other seats' alarm locations or revive a stale
+// personal copy. The server's first frame includes just the owner's cues.
+export function dedicatedWelcome(personal,shared){
+  if(shared?.roomLures!==undefined){
+    shared={...shared}
+    delete shared.roomLures
+    if(personal?.lures){
+      personal={...personal}
+      delete personal.lures
+    }
+  }
+  return {personal,shared}
+}
+
 // A byte limit alone permits very deep JSON. Bound nesting before handing
 // an untrusted command to worker_threads' recursive structured clone.
 function boundedPacket(value,depth=0){
@@ -233,6 +248,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       durable={durable:true,leader:room.leader===slot.role,profile,personal,shared,revision}
       if(dedicated){
         ws.epoch=id(8)
+        Object.assign(durable,dedicatedWelcome(personal,shared))
         durable.dedicated=true
         durable.leader=false
         durable.maxPlayers=maxPlayers

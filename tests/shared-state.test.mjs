@@ -8,6 +8,7 @@ import {infected} from '../src/horde.js'
 import {SharedState,applyState,restoreState,validateGroup} from '../src/shared-state.js'
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
+import {dedicatedWelcome} from '../tools/rooms.mjs'
 import {flat,advance,input} from './fixture.mjs'
 import {choiceKey} from '../src/interaction-choice.js'
 import {useDoor} from '../src/interaction.js'
@@ -44,6 +45,62 @@ function pair(cars=false){
   const a=player(state,'host',null,cars),b=player(state,'guest',null,cars)
   return {state,a,b}
 }
+
+test('upgrading personal alarms captures each once and excludes stale copies on later restores',()=>{
+  const {state,a}=pair()
+  a.time=40
+  const {personal,shared}=wire(state.checkpoint('host'))
+  delete shared.roomLures
+  personal.lures=[{p:[8,1],y:0,until:43},{p:[4,1],y:0,until:46}]
+  const first=new SharedState(config,shared)
+  const g=player(first,'host',restoreState(config,personal,shared))
+  assert.deepEqual(g.lure,personal.lures[1])
+  const early=wire(first.checkpoint('host'))
+  assert(!Object.hasOwn(early.personal,'lures'))
+  assert.deepEqual(early.shared.roomLures,[['host',8,1,0,false,3],['host',4,1,0,false,6]])
+  first.unbind('host')
+  const rejoined=player(first,'host',restoreState(config,personal,shared))
+  assert.deepEqual(first.checkpoint('host').shared.roomLures,early.shared.roomLures)
+  rejoined.time+=7
+  const late=wire(first.checkpoint('host'))
+  assert.deepEqual(late.shared.roomLures,[])
+  assert(!restoreState(config,personal,late.shared).lures)
+  const welcome=dedicatedWelcome(personal,early.shared)
+  assert(!Object.hasOwn(welcome.shared,'roomLures'))
+  assert(!Object.hasOwn(welcome.personal,'lures'))
+  assert(!restoreState(config,welcome.personal,welcome.shared).lures)
+  assert.deepEqual(dedicatedWelcome(personal,shared),{personal,shared})
+  assert.deepEqual(personal.lures.map(e=>e.until),[43,46])
+  // A complete restore without an initial state still carries the room list.
+  const loaded=new SharedState(config)
+  const owner=player(loaded,'host',restoreState(config,personal,early.shared))
+  assert.deepEqual(owner.lure,personal.lures[1])
+  assert.deepEqual(loaded.checkpoint('host').shared.roomLures,early.shared.roomLures)
+})
+
+test('room alarms bound each player separately and reject invalid saved rows before any seat binds',()=>{
+  const {state,a,b}=pair()
+  for(let x=0;x<=8;x++)a.horde.lure([x,0],0)
+  b.horde.lure([20,5],0)
+  const {personal,shared}=wire(state.checkpointGroup())
+  assert.equal(shared.roomLures.length,9)
+  assert.deepEqual(shared.roomLures.map(row=>row[1]),[1,2,3,4,5,6,7,8,20])
+  for(const p of [personal.host,personal.guest,null]){
+    const welcome=dedicatedWelcome(p,shared)
+    assert(!Object.hasOwn(welcome.shared,'roomLures'))
+    assert.equal(welcome.personal,p)
+  }
+  const row=shared.roomLures[0]
+  const invalid=[null,{},[null],[row.slice(0,-1)],[[...row,0]],Array(9).fill(row)]
+  invalid.push([row,[...row.slice(0,-1),3]])
+  for(const [i,v] of [[0,'guest200'],[1,2**40],[2,'0'],[3,-12001],[4,1],[5,0],[5,8.01],[5,NaN]]){
+    const copy=row.slice()
+    copy[i]=v;invalid.push([copy])
+  }
+  for(const roomLures of invalid)assert.throws(()=>validateGroup(config,{}, {...shared,roomLures}))
+  assert.throws(()=>restoreState(config,{...personal.host,roomLures:[]},shared))
+  validateGroup(config,personal,shared)
+})
 
 test('a full pack rejects recovery before another seat successfully claims the same barricade',()=>{
   const {state,a,b}=pair()

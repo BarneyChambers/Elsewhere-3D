@@ -5,17 +5,19 @@ import {TerrainCache} from '../tools/terrain-cache.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {Flow,infected} from '../src/horde.js'
 import {action,controls,packAction,readControls} from '../src/server-actions.js'
-import {applyFrame,makeFrame} from '../src/server-frame.js'
+import {applyFrame,encodeFrame,makeFrame} from '../src/server-frame.js'
 import {aimBreath} from '../src/field-motion.js'
 import {dist2,tileAt} from '../src/geo.js'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {flat,world,input} from './fixture.mjs'
+import {house} from './raid-house.mjs'
 
 const host={outfit:'hiker'},guest={outfit:'fisherman'}
 const settings={seed:'Unit',nonce:2,mode:'explore'}
-function testRoom(t,{mode='explore',terrain}={}){
+function testRoom(t,{mode='explore',terrain,initial}={}){
   const game={...settings,mode}
-  const state=new SharedState(game)
+  const state=new SharedState(game,initial)
   const plane={async ask(op,{i,j,point}){
     if(op==='start')return {p:point||[0,0],yaw:0,centre:point||[0,0],town:'Field',seed:game.seed}
     if(op==='board')return null
@@ -25,6 +27,139 @@ function testRoom(t,{mode='explore',terrain}={}){
   t.after(()=>engine.close())
   return {engine,state}
 }
+
+test('a thrown alarm outlives the thrower and cannot restart a completed search on a younger room clock',async t=>{
+  const game={...settings,mode:'survival'}
+  const terrain={async ask(op,{i,j,point}){
+    if(op==='start')return {p:point||[0,0],yaw:0,centre:[0,0],town:'Field',seed:game.seed}
+    return i||j?flat(i,j):house()
+  }}
+  function open(initial){
+    const {engine,state}=testRoom(t,{...game,terrain,initial}),inputs=new Map()
+    return {state,async seat(role,personal=null){
+      inputs.set(role,{input:{}})
+      return engine.add(role,host,initial&&restoreState(game,personal,initial))
+    },leave(role){inputs.delete(role);state.unbind(role);engine.remove(role)},
+    run(n){for(let i=0;i<n;i++){engine.step(.1,inputs);state.sync()}}}
+  }
+  const first=open(),a=await first.seat('host'),b=await first.seat('guest')
+  a.time=b.time=90
+  first.run(2)
+  a.p=[-10,-8];b.p=[20.49,-10];b.camYaw=-Math.PI/2
+  const watcher=infected('watch/alarm',[0,-7],a.seedInt)
+  a.enemies=[watcher];b.enemies=[watcher]
+  assert(b.use('lure'))
+  first.run(5)
+  const early=first.state.checkpointGroup()
+  const [patrol]=a.raids.groups.values()
+  assert.equal(patrol.trail.kind,'lure')
+  assert.equal(watcher.decoy,true)
+  assert(dist2(watcher.memory,[5,-10])<.01)
+  first.leave('guest')
+  first.run(8)
+  assert.equal(watcher.decoy,true,'the other seat must still hear the alarm after a disconnect')
+  assert.deepEqual(watcher.memory,b.lure.p)
+  const active=first.state.checkpointGroup()
+  // The first seat to load this checkpoint has no personal file.
+  const resumed=open(active.shared),fresh=await resumed.seat('guest2')
+  assert.equal(fresh.time,0)
+  const [watch]=fresh.raids.groups.values(),age=watch.trail.age
+  const back=await resumed.seat('guest',early.personal.guest)
+  resumed.run(3)
+  assert(Math.abs(watch.trail.age-age-.3)<1e-6,'a resumed cue must not refresh the guards’ last lead')
+  assert.equal(fresh.horde.shared.sounds.filter(e=>e.lure).length,1)
+  assert(Math.abs(back.lure.until-6.7)<1e-6)
+  resumed.leave('guest');resumed.leave('guest2')
+  resumed.run(100)
+  const rejoined=await resumed.seat('guest')
+  assert(Math.abs(rejoined.time-.3)<1e-6)
+  assert(Math.abs(rejoined.lure.until-6.7)<1e-6,'an empty room neither ages nor resets an alarm')
+  a.enemies=[]
+  first.run(230)
+  const late=first.state.checkpointGroup()
+  assert.equal(patrol.phase,'idle')
+  // A saved seat from before the room upgrade can still contain a private copy.
+  const stale={...early.personal.guest,lures:[b.lure]}
+  const reopened=open(late.shared),owner=await reopened.seat('guest2')
+  const absent=await reopened.seat('guest',stale)
+  reopened.run(5)
+  assert(!absent.lure)
+  assert(!absent.horde.shared.sounds.some(e=>e.lure))
+  assert.equal(owner.raids.groups.get(patrol.id).phase,'idle')
+})
+
+test('a backwards correction on a legacy server cannot put a predicted throw beyond the export limit',async t=>{
+  const {engine}=testRoom(t,{mode:'survival'})
+  const server=await engine.add('host',host),client=world({mode:'survival'})
+  client.serverReplica=true
+  client.readyAtSpawn()
+  const tx={},rx={}
+  const sync=()=>{
+    const frame=JSON.parse(JSON.stringify(makeFrame(server,tx)))
+    delete frame.lures
+    return applyFrame(client,frame,rx)
+  }
+  server.time=75
+  assert(sync())
+  client.time+=.2
+  assert(client.use('lure'))
+  const predicted=client.lure.until
+  assert(server.use('lure'))
+  server.time+=.04
+  assert(sync())
+  assert(predicted>client.time+8)
+  const s=client.snapshot()
+  validateSurvivor(structuredClone(s),'Unit')
+  assert.equal(s.lures[0].until,s.time+8)
+  assert.equal(client.lure.until,predicted)
+})
+
+test('only the thrower receives an authoritative repeating marker and an exportable alarm history',async t=>{
+  const {engine}=testRoom(t,{mode:'survival'})
+  const a=await engine.add('host',host),b=await engine.add('guest',guest)
+  const client=world(),tx={},rx={}
+  client.serverReplica=true
+  client.readyAtSpawn()
+  const next=()=>JSON.parse(encodeFrame(b,tx).raw)
+  a.time=b.time=12.0499
+  a.horde.lure([-12,17],2)
+  b.horde.lure([12,15],1)
+  b.time+=.5
+  b.horde.lure([5,11],0)
+  const frame=next()
+  assert.deepEqual(frame.lures,[[[12,15],1,20.05],[[5,11],0,20.55]])
+  assert.deepEqual(makeFrame(a).lures,[[[-12,17],2,20.05]])
+  const bad=frame.lures[0]
+  for(const lures of [null,{},[[0,0]],Array(9).fill(bad),[...frame.lures].reverse(),
+    [[[0,0],0,frame.time]],[[[0,0],0,frame.time+8.5]],[[[],0,20]],[[[1,2],32001,20]]]){
+    assert.throws(()=>applyFrame(client,{...frame,lures},rx),/Invalid actor update/)
+    assert(!rx.last)
+    assert(!client.lure)
+  }
+  assert(applyFrame(client,frame,rx))
+  const marker=client.lure
+  assert.deepEqual(marker,{p:[5,11],y:0,until:20.55})
+  frame.lures[1][0][0]=99
+  assert.equal(marker.p[0],5)
+  const snapshot=client.snapshot()
+  validateSurvivor(structuredClone(snapshot),'Unit')
+  assert.deepEqual(snapshot.lures,[{p:[12,15],y:1,until:20.05},marker])
+  for(let i=0;i<16;i++){
+    b.time+=.1
+    const repeat=next()
+    if(i===15)assert.equal(repeat.lures.length,2)
+    assert(applyFrame(client,repeat,rx))
+    assert.equal(client.lure,marker,'a full refresh must preserve the next audible pulse')
+  }
+  b.time=20.14
+  assert(applyFrame(client,next(),rx))
+  assert.equal(client.lure,marker)
+  assert.deepEqual(client.snapshot().lures,[marker])
+  b.time=20.55
+  assert(applyFrame(client,next(),rx))
+  assert(!client.lure)
+  assert(!client.snapshot().lures)
+})
 
 test('one terrain request yields isolated wall, prop, spawner and water state for overlapping seats',async()=>{
   const wall=(x,z)=>({a:[x,z],b:[x,z+2],r:.06,y:0,h:2})

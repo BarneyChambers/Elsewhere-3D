@@ -229,6 +229,46 @@ function station(){
   g.y=-16;g.ready=true
   return g
 }
+test('one underground alarm survives a change of listeners and a first restore outside its sector',()=>{
+  const a=station(),b=station(),config={mode:a.mode,seed:a.seed,nonce:a.nonce}
+  const state=new SharedState(config)
+  state.bind('host',a);state.bind('guest',b)
+  a.time=b.time=39
+  b.camYaw=Math.PI/2
+  assert(b.use('lure'))
+  const alarm=b.horde.noise
+  assert(dist2(alarm.p,[15.49,0])<.01)
+  assert(alarm.metro)
+  partition([a,b])
+  assert.deepEqual(a.horde.hearing.filter(e=>e.lure),[alarm])
+  const check=(g,e)=>{
+    assert.equal(listen(g,{p:[0,0],metro:'line'},-16,g.horde.hearing),e)
+    assert(!listen(g,{p:[0,0]},0,g.horde.hearing))
+  }
+  check(a,alarm)
+  state.unbind('guest')
+  a.otherSimulation=null
+  a.time+=2
+  check(a,alarm)
+  const {shared}=state.checkpoint('host')
+  assert.deepEqual(shared.roomLures,[['guest',...alarm.p,-16,true,6]])
+  const next=new SharedState(config,shared),far=world({},flat(8,0))
+  far.p=[1024,0];far.time=15
+  assert(!far.space.get(alarm.p))
+  next.bind('guest2',far)
+  far.time+=1
+  const c=station()
+  c.time=far.time
+  next.bind('host',c)
+  const [resumed]=c.horde.hearing
+  assert.deepEqual(resumed.p,alarm.p)
+  assert.equal(resumed.until,c.time+5)
+  assert.equal(resumed.at,resumed.until-8)
+  check(c,resumed)
+  c.time=resumed.until
+  assert(!listen(c,{p:[0,0],metro:'line'},-16,c.horde.hearing??c.horde.sounds.events))
+  assert.deepEqual(next.checkpoint('host').shared.roomLures,[])
+})
 function wound(g){
   g.horde.seedArea()
   const [z]=g.enemies

@@ -30,9 +30,9 @@ const refs=['cache','storedExpiry','killed','injuredInfected','metroClears','str
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
-const allowed=new Set([...worldKeys,'version','seed','nonce','mode'])
+const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures'])
 const legacy=new WeakMap()
-const loaded=new WeakSet()
+const loaded=new WeakMap()
 const savedActors=new WeakMap()
 const crew=id=>id.startsWith('crew/')
 const select=(obj,fn)=>Object.fromEntries(Object.entries(obj||{}).filter(([id])=>fn(id)))
@@ -50,6 +50,19 @@ function verifyShared(game,s){
   check(s&&s.version===2&&game.seed===s.seed&&game.mode===s.mode&&game.nonce===s.nonce)
   check(Object.keys(s).every(key=>allowed.has(key)))
   check(Number.isSafeInteger(s.serial)&&s.serial>=0&&Number.isFinite(s.clock)&&s.clock>=0)
+  if(s.roomLures!==undefined){
+    check(Array.isArray(s.roomLures)&&s.roomLures.length<=200*8)
+    const alarms=new Map()
+    for(const row of s.roomLures){
+      check(Array.isArray(row)&&row.length===6)
+      const [seat,x,z,y,metro,left]=row
+      check(validSeat(seat)&&Number.isFinite(x)&&Math.abs(x)<=2**39&&Number.isFinite(z)&&Math.abs(z)<=2**39&&
+        Number.isFinite(y)&&y>=-12000&&y<=32000&&typeof metro==='boolean'&&Number.isFinite(left)&&left>0&&left<=8)
+      const prior=alarms.get(seat)
+      check(!prior||prior.count<8&&left>=prior.left)
+      alarms.set(seat,{count:(prior?.count??0)+1,left})
+    }
+  }
   unique(s.structures);unique(s.drops)
   check(!Object.keys(s.cache).some(crew)&&!Object.keys(s.storedExpiry).some(crew))
   // A world may outlive both characters. Even when neither has a living
@@ -295,20 +308,26 @@ export function restoreState(game,personal,shared){
     const saved=normalize({...old,...merged})
     for(const key of ['cache','storedExpiry'])Object.assign(saved[key],select(old[key],crew))
     delete saved.version
+    if(shared.roomLures!==undefined)delete saved.lures
+    loaded.set(saved.structures,merged.roomLures)
+    delete saved.roomLures
     legacy.set(saved.structures,prior)
     return validateSurvivor(saved,game.seed)
   }
   const saved=structuredClone(combine(game,personal,shared))
-  loaded.add(saved.structures)
+  loaded.set(saved.structures,structuredClone(shared.roomLures))
   return validateSurvivor(normalize(saved),game.seed)
 }
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!['helm','boats','helmSeat','injuredInfected','raids'].some(key=>Object.hasOwn(personal,key)))
+  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures'].some(key=>Object.hasOwn(personal,key)))
   check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
   const saved={...personal}
   delete saved.worldFormat
+  // An empty room list is authoritative too. An absent survivor may
+  // still have a personal checkpoint from before room alarms existed.
+  if(shared.roomLures!==undefined)delete saved.lures
   for(const key of worldKeys)if(Object.hasOwn(shared,key))saved[key]=shared[key]
   for(const key of ['cache','storedExpiry'])saved[key]={...shared[key],...personal[key]}
   return saved
@@ -345,6 +364,7 @@ export function applyState(g,shared){
   verifyShared(g,shared)
   const s=structuredClone(shared)
   for(const key of refs)if(s[key]!==undefined)g[key]=s[key]
+  loaded.set(g.structures,s.roomLures)
   g.serial=s.serial
   g.issuedCamp=s.issuedCamp
   g.clock=s.clock
@@ -400,6 +420,7 @@ export class SharedState{
   bind(role,g){
     check(validSeat(role)&&!this.games.has(role))
     const old=legacy.get(g.structures)
+    let alarms
     companion(g,role)
     if(!this.body){
       if(this.initial&&!old&&!loaded.has(g.structures)){
@@ -408,8 +429,10 @@ export class SharedState{
         applyState(g,this.initial)
         Object.assign(g.cache,privateCache);Object.assign(g.storedExpiry,privateExpiry)
       }
+      alarms=loaded.get(g.structures)
       this.initial=null
       this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
+        lures:[],legacyLures:alarms===undefined?new Set():null,
         patches:g.space.patches,planes:g.planes,boats:g.boats,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
         glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,raids:g.raids?.shared,
         shelter:g.mode==='survival'?g.shelter||[]:undefined}
@@ -447,6 +470,11 @@ export class SharedState{
     // The group, its injuries and its reward are room state. Keep the
     // simulation facade and warning clock private to the observing seat.
     if(g.raids)g.raids.shared=b.raids
+    // Import pre-upgrade local alarms only on that seat's first arrival.
+    // A live room can retain events across an empty interval and a rejoin.
+    if(!b.legacyLures||b.legacyLures.has(role))g.resumeSounds=null
+    else b.legacyLures.add(role)
+    g.horde.bindLures(role,b.lures,alarms)
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
@@ -650,6 +678,7 @@ export class SharedState{
     }
     this.games.delete(role)
     g.metroParty=null
+    g.roomLures=null
     this.indexes.delete(g)
     this.pending.delete(g)
     for(const obj of [g.cache,g.storedExpiry])for(const id of Object.keys(obj))if(crew(id)&&id.endsWith('/'+role))delete obj[id]
@@ -669,6 +698,11 @@ export class SharedState{
     const shared={version:2,...this.settings}
     for(const key of worldKeys)if(raw[key]!==undefined)shared[key]=raw[key]
     shared.serial=g.serial
+    // Store durations, not absolute personal times. A new survivor can
+    // open the same checkpoint with a simulation clock starting at zero.
+    shared.roomLures=[]
+    for(const e of this.body.lures)if(e.until>g.time)
+      shared.roomLures.push([e.seat,...e.p,e.y,e.metro,Math.min(8,e.until-g.time)])
     shared.cache=common(g.cache);shared.storedExpiry=common(g.storedExpiry)
     shared.brokenPanes=g.brokenPanes
     shared.salvaged=g.salvaged||{}
@@ -733,7 +767,7 @@ export class SharedState{
     let personal=null
     if(!g.dead&&g.health>0){
       personal={...raw,worldFormat:2}
-      for(const key of [...worldKeys,'slot','prints','pilot','driving','helm'])delete personal[key]
+      for(const key of [...worldKeys,'slot','prints','pilot','driving','helm','lures'])delete personal[key]
       for(const key of ['cache','storedExpiry'])personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
       if(g.trainTrip)personal=structuredClone(personal)
       else{

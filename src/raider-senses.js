@@ -154,7 +154,7 @@ export function listenOut(g,group){
     if(!batch)batch=[]
     batch.push(e.motion&&e.radius<4?{...e,radius:e.radius*.62}:e)
   }
-  const shared=g.horde.shared?.sounds
+  const shared=g.horde.hearing
   if(shared){for(const e of shared)collect(e)}
   else{
     for(const e of g.horde.sounds.events)collect(e)

@@ -429,9 +429,13 @@ export class Game extends Survival{
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
     if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
-    for(const e of this.horde.sounds.events)if(e.lure&&e.until>this.time){
-      (state.lures??=[]).push({p:e.p.slice(),y:e.y,until:e.until})
+    const confirmed=this.horde.confirmedLures
+    for(const e of confirmed??this.horde.sounds.events)if((confirmed||e.lure)&&e.until>this.time){
+      // A frame can move the replica clock back after a predicted throw.
+      // Bound the exported remaining time without changing live effects.
+      (state.lures??=[]).push({p:e.p.slice(),y:e.y,until:Math.min(e.until,this.time+8)})
     }
+    if(this.serverReplica)state.lures?.sort((a,b)=>a.until-b.until)
     const home=this.space.room(this.p)
     if(!this.flight&&!this.pilot&&!this.helm&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     if(!this.flight&&!this.pilot&&!this.helm){

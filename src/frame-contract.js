@@ -121,6 +121,9 @@ export function validateFrame(f,g){
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
   if(f.call!==undefined)check(validCall(f.call))
+  if(f.lures!==undefined)check(Array.isArray(f.lures)&&f.lures.length<=8&&f.lures.every((row,i)=>
+    Array.isArray(row)&&row.length===3&&point(row[0])&&finite(row[1])&&row[1]>=-12000&&row[1]<=32000&&
+    finite(row[2])&&row[2]>f.time&&row[2]<=f.time+8&&(!i||row[2]>=f.lures[i-1][2])))
   if(f.raids!==undefined)check(g.mode==='survival'&&validRaidChannel(f.raids))
   if(f.traffic!==undefined){
     check(Array.isArray(f.traffic)&&f.traffic.length===2)
