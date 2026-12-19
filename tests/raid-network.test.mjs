@@ -20,11 +20,11 @@ import {attachShooting} from '../src/shot-network.js'
 import {selectGun} from '../src/field-state.js'
 import {action,keyAction} from '../src/server-actions.js'
 import {choiceIntent} from '../src/interaction-choice.js'
-import {useDoor} from '../src/interaction.js'
+import {openAmount,useDoor} from '../src/interaction.js'
 import {carjack,canCarjack,hitGetaway,getawayDriver} from '../src/getaway.js'
 import {driverMount} from '../src/coach/plan.js'
 import {carBounds} from '../src/range.js'
-import {add,centerBox,facing,line,normal} from '../src/geo.js'
+import {add,centerBox,dist2,facing,line,normal} from '../src/geo.js'
 
 const wire=data=>JSON.parse(JSON.stringify(data))
 const settings={seed:'Unit',nonce:9,mode:'survival'}
@@ -98,24 +98,30 @@ function approach(g,v){
   g.updateContext()
 }
 
-async function room(t,centre=flat){
-  const state=new SharedState(settings)
+async function room(t,centre=flat,saved){
+  const state=new SharedState(settings,saved?.shared)
   const terrain={async ask(op,{i,j}){
     return op==='start'?{seed:'Unit',town:'Field',p:[0,0],centre:[0,0],yaw:0}:i||j?flat(i,j):centre()
   }}
   const engine=new WorldEngine(settings,{terrain,bind:(role,g)=>state.bind(role,g)})
   t.after(()=>engine.close())
-  const a=await engine.add('host',{outfit:'hiker'})
-  const b=await engine.add('guest',{outfit:'fisherman'})
+  const restore=role=>saved&&restoreState(settings,saved.personal[role],saved.shared)
+  const a=await engine.add('host',{outfit:'hiker'},restore('host'))
+  const b=await engine.add('guest',{outfit:'fisherman'},restore('guest'))
   const inputs=new Map([['host',{input:{}}],['guest',{input:{}}]])
-  return {a,b,engine,state,inputs}
-}
-
-test('a guest drawing fire from a shared house receives the warning and damage on their own seat',async t=>{
-  const {a,b,engine,state,inputs}=await room(t,house)
   const run=n=>{
     for(let i=0;i<n;i++){engine.step(.1,inputs);state.sync()}
   }
+  const leave=role=>{
+    inputs.delete(role)
+    state.unbind(role)
+    engine.remove(role)
+  }
+  return {a,b,engine,state,inputs,run,leave}
+}
+
+test('a guest drawing fire from a shared house receives the warning and damage on their own seat',async t=>{
+  const {a,b,run}=await room(t,house)
   run(2)
   assert.equal(a.raids.actors.size,4)
   b.p=[0,-11]
@@ -135,6 +141,282 @@ test('a guest drawing fire from a shared house receives the warning and damage o
   assert(applyFrame(replica,wire(makeFrame(b))))
   assert.equal(replica.health,b.health)
   assert.equal(replica.raids.notice.phase,'hostile')
+})
+
+test('a closed entrance conceals a crouched guest, then a shared warning survives a change of watch',async t=>{
+  const {a,b,engine,inputs,run}=await room(t,house)
+  run(2)
+  const [group]=a.raids.groups.values()
+  a.p=[-6.8,-16.5];b.p=[0,-8.4]
+  for(const g of [a,b])assert(action(g,keyAction('KeyC')))
+  run(10)
+  assert.equal(engine.raidOwner(group),a)
+  assert.equal(group.phase,'idle')
+  assert(!a.raids.notice&&!b.raids.notice)
+  assert(action(b,keyAction('KeyC')))
+  run(4)
+  assert.equal(group.phase,'warn')
+  assert.equal(b.raids.notice.phase,'warn')
+  assert(!a.raids.notice)
+  const stop=b.raids.notice.end
+  assert(stop-b.time>5&&stop-b.time<=5.5)
+  run(13)
+  a.p=[0,-10.3]
+  assert(action(a,keyAction('KeyC')))
+  run(4)
+  assert.equal(a.raids.notice.phase,'warn')
+  assert(Math.abs(a.raids.notice.end-stop)<.04)
+  a.p=[-14,-22]
+  run(4)
+  assert.equal(engine.raidOwner(group),b)
+  assert(Math.abs(group.remaining+b.time-stop)<.04)
+  assert.equal(a.time,b.time)
+  // Keep the other game object and its last position in the room. An
+  // inactive seat is neither a valid sighting nor a target for the volley.
+  inputs.delete('guest')
+  run(61)
+  assert.equal(group.phase,'idle')
+  assert(!group.trail&&!group.lastTarget)
+  assert(group.members.every(m=>!m.shots))
+  assert.equal(b.health,100)
+  inputs.set('guest',{input:{}})
+  run(3)
+  assert.equal(b.raids.notice.phase,'warn')
+  assert(b.raids.notice.end-b.time>5)
+})
+
+test('a warning releases a departing seat and the remaining witness hears the stand-down',async t=>{
+  const {a,b,run,leave}=await room(t,house)
+  run(2)
+  const [group]=a.raids.groups.values()
+  b.p=[0,-11]
+  run(4)
+  a.p=[1,-8.3]
+  run(4)
+  assert.equal(a.raids.notice.phase,'warn')
+  assert.equal(group.challenged,b)
+  assert.equal(group.lastTarget,b)
+  assert(group.seen.has(a))
+  leave('guest')
+  assert(!group.seen.has(b))
+  assert(group.challenged!==b&&group.lastTarget!==b)
+  a.p=[-19,-23]
+  run(5)
+  assert.equal(a.raids.notice.phase,'safe')
+  assert.equal(b.raids.notice.phase,'warn')
+  a.p=[0,-11]
+  run(5)
+  assert.equal(a.raids.notice.phase,'warn')
+  leave('host')
+  assert(!group.seen.size&&!group.challenged&&!group.lastTarget)
+})
+
+for(const quiet of [true,false])test('an active owner listens to another seat behind the return wall · '+(quiet?'crouch':'sprint'),async t=>{
+  const {a,b,engine,inputs,run}=await room(t,house)
+  run(2)
+  const [group]=a.raids.groups.values()
+  a.p=[-6.8,-16.5];b.p=[-7.6,-21]
+  assert(action(a,keyAction('KeyC')))
+  if(quiet)assert(action(b,keyAction('KeyC')))
+  inputs.get('guest').input={s:true,run:!quiet,slow:quiet}
+  run(6)
+  assert.equal(engine.raidOwner(group),a)
+  assert(b.p[1]>-20.8)
+  inputs.get('guest').input={}
+  run(14)
+  assert.equal(group.phase,quiet?'idle':'investigate')
+  assert(!a.raids.notice&&!b.raids.notice)
+  if(quiet)return
+  assert.equal(group.trail.kind,'step')
+  assert(Math.abs(group.trail.p[0]+7.6)<.01)
+  const point=group.trail.p.slice()
+  a.p=[-22,-24];b.p=[9,-23]
+  assert(action(b,keyAction('KeyC')))
+  let checked=false,search=false
+  for(let i=0;i<104;i++){
+    run(1)
+    assert.equal(engine.raidOwner(group),b)
+    assert.deepEqual(group.trail.p,point)
+    if(group.members.some(m=>dist2(m.p,point)<2**2))checked=true
+    if(group.members.some(m=>m.state==='search'))search=true
+  }
+  assert(checked&&search)
+  assert(group.members.every(m=>!m.shots))
+  assert.equal(a.health+b.health,200)
+})
+
+test('a guest lure reaches the patrol owner, its listening client and a restored second watch',async t=>{
+  const {a,b,state,engine,run}=await room(t,house)
+  run(2)
+  a.p=[-8,-20];b.p=[20.49,-10];b.camYaw=-Math.PI/2
+  for(const g of [a,b])assert(action(g,keyAction('KeyC')))
+  run(2)
+  const [group]=a.raids.groups.values()
+  assert.equal(engine.raidOwner(group),a)
+  const replica=world(settings,house()),tx={},rx={},calls=[],steps=new Set()
+  const signals=['raidInvestigate','raidSearch','raidReturn']
+  replica.serverReplica=true
+  replica.sound=(id,p,v,y,m)=>{
+    if(signals.includes(id))calls.push(id)
+    if(m?.group&&(id==='floor'||id==='step'))steps.add(id)
+  }
+  const display=()=>{
+    const frame=wire(makeFrame(a,tx))
+    assert(applyFrame(replica,frame,rx))
+    assert(!applyFrame(replica,frame,rx))
+    advanceRaids(replica,Infinity)
+  }
+  display()
+  assert(action(b,keyAction('KeyG',true)))
+  assert(dist2(b.lure.p,[5,-10])<.01)
+  let saved
+  for(let i=0;i<240;i++){
+    run(1);display()
+    if(i===34){
+      assert.equal(group.phase,'investigate')
+      assert.equal(group.trail.kind,'lure')
+      assert.deepEqual(group.trail.p,b.lure.p)
+      saved=wire(state.checkpointGroup())
+    }
+  }
+  assert.deepEqual(calls,signals)
+  assert(steps.has('floor')&&steps.has('step'))
+  assert(group.members.every(m=>!m.shots))
+  const next=await room(t,house,saved)
+  const [watch]=next.a.raids.groups.values(),[record]=saved.shared.raids.groups
+  assert.equal(watch,next.b.raids.groups.get(group.id))
+  assert.equal(watch.phase,'investigate')
+  assert.equal(watch.remaining,record.remaining)
+  assert.deepEqual(watch.trail.p,record.trail.p)
+  for(const m of record.members)assert.deepEqual(next.b.raids.actors.get(m.id).p,m.p)
+  next.a.p=[-29,-23];next.b.p=[-8,-20]
+  next.run(2)
+  assert.equal(next.engine.raidOwner(watch),next.b)
+  assert(Math.abs(watch.remaining-record.remaining+.2)<1e-6)
+  assert(Math.abs(watch.trail.age-record.trail.age-.2)<1e-6)
+  const states=new Set()
+  for(let i=0;i<220;i++){
+    next.run(1)
+    for(const m of watch.members)states.add(m.state)
+  }
+  assert(states.has('search')&&states.has('return'))
+  assert.equal(watch.phase,'idle')
+  assert(watch.members.every(m=>!m.shots))
+})
+
+test('a fresh seat returning to a live but empty room cannot inherit a hit in the future',async t=>{
+  const {a,b,engine,inputs,run,leave}=await room(t,house)
+  run(2)
+  const [chief]=a.raids.actors.values()
+  a.time=b.time=75
+  assert(a.raids.hurt(chief,16,{from:a.p}))
+  run(5)
+  assert(chief.crouched)
+  const hp=chief.hp
+  leave('host');leave('guest')
+  const c=await engine.add('guest2',{outfit:'hiker'})
+  inputs.set('guest2',{input:{}})
+  run(14)
+  const observed=c.raids.actors.get(chief.id)
+  assert.equal(observed.hp,hp)
+  assert(!observed.crouched,'a .97 s flinch held at time '+c.time+' after hit at '+observed.hitAt)
+  assert(observed.hitAt==null||observed.hitAt<=c.time)
+})
+
+test('an empty room freezes its clocks, a moving door and the weather without retaining a survivor',async t=>{
+  const {a,b,engine,inputs,run,leave}=await room(t,house)
+  a.time=b.time=118
+  a.clock=b.clock=1243
+  run(2)
+  const [{door}]=a.raids.sites.values()
+  assert(useDoor(a,door))
+  run(1)
+  const {time,clock}=a,wind=a.weatherFlow.slice(),open=openAmount(a,door)
+  assert(open>0&&open<1)
+  leave('guest');leave('host')
+  run(80)
+  const c=await engine.add('guest2',{outfit:'hiker'})
+  assert.equal(c.time,time)
+  assert.equal(c.clock,clock)
+  assert.deepEqual(c.weatherFlow,wind)
+  assert.equal(openAmount(c,door),open)
+  run(10)
+  assert.equal(c.time,time)
+  assert.equal(c.clock,clock)
+  inputs.set('guest2',{input:{}})
+  run(4)
+  assert(Math.abs(c.time-time-.4)<1e-6)
+  assert.equal(openAmount(c,door),1)
+})
+
+test('the first frame after a vacancy cannot bring back an expired infected or an older living copy',async t=>{
+  const {a,b,engine,state,run,leave}=await room(t,house)
+  run(2)
+  const old=infected('watch/expired',[8,3],a.seedInt)
+  const slain=infected('watch/slain',[9,4],a.seedInt)
+  a.enemies=[old,slain];b.enemies=[old,slain]
+  a.horde.hurt(old,500)
+  const prior=wire(state.checkpoint('guest'))
+  leave('guest')
+  a.horde.hurt(slain,500)
+  a.time+=46
+  run(1)
+  a.horde.prune()
+  assert(!a.enemies.length)
+  const loot=wire(a.cache['drop/'+old.id])
+  leave('host')
+  const c=await engine.add('guest',{outfit:'hiker'},restoreState(settings,prior.personal,prior.shared))
+  assert(!c.enemies.some(z=>z.id===old.id),'expired model in first frame')
+  assert(!c.enemies.some(z=>z.id===slain.id),'stale survivor brought back a killed infected')
+  assert.deepEqual(c.cache['drop/'+old.id],loot)
+  assert.equal(c.drops.filter(f=>f.id==='drop/'+old.id).length,1)
+  assert(prior.personal.enemies.find(z=>z.id===slain.id).hp>0)
+})
+
+test('the first restored seat cannot replay an expired corpse captured between cleanup ticks',async t=>{
+  const {a,state}=await room(t,house)
+  const z=infected('watch/cold',[8,4],a.seedInt)
+  a.enemies=[z]
+  a.horde.hurt(z,500)
+  a.time+=45.2
+  const saved=wire(state.checkpointGroup())
+  // Older seat records may predate the shared belongings handoff.
+  delete saved.personal.host.enemies.find(m=>m.id===z.id).dropped
+  saved.shared.cache['drop/'+z.id]={cloth:1}
+  const next=await room(t,house,saved)
+  assert.equal(next.a.time,a.time)
+  assert(!next.a.enemies.some(m=>m.id===z.id))
+  assert(!next.b.enemies.some(m=>m.id===z.id))
+  assert.equal(next.a.drops.filter(f=>f.id==='drop/'+z.id).length,1)
+  assert.deepEqual(next.a.cache['drop/'+z.id],{cloth:1})
+})
+
+test('joining a restarted room preserves the age of a fall and the remaining pursuit delays',async t=>{
+  const {a,b,state}=await room(t,house)
+  a.time=b.time=82
+  const body=infected('watch/old',[8,4],a.seedInt)
+  const scout=infected('watch/return',[8,6],a.seedInt)
+  a.enemies=[body,scout];b.enemies=[body,scout]
+  b.horde.hurt(body,500)
+  a.time=b.time=94
+  scout.slowUntil=b.time+.9;scout.searchUntil=b.time+2;scout.tryAt=b.time+.15
+  scout.push=[0,1];scout.reaction={at:b.time-.12,pause:.05,length:.6,side:.1,push:.2}
+  const saved=wire(state.checkpointGroup())
+  // A new survivor opens the persisted world before the old seat rejoins.
+  saved.personal.host=null
+  const {b:g}=await room(t,house,saved)
+  const fallen=g.enemies.find(z=>z.id===body.id),living=g.enemies.find(z=>z.id===scout.id)
+  assert.equal(g.time,0)
+  assert.equal(g.time-fallen.deadTime,12)
+  assert(Math.abs(living.slowUntil-g.time-.9)<1e-6)
+  assert(Math.abs(living.tryAt-g.time-.15)<1e-6)
+  assert.equal(living.searchUntil-g.time,2)
+  assert(Math.abs(g.time-living.reaction.at-.12)<1e-6)
+  assert.equal(saved.personal.guest.enemies.find(z=>z.id===body.id).deadTime,82)
+  g.time+=34
+  g.horde.prune()
+  assert(!g.enemies.some(z=>z.id===body.id))
+  assert.equal(g.drops.filter(f=>f.id==='drop/'+body.id).length,1)
 })
 
 test('a shared group runs once per physics substep, even during an owner change or disconnect',async t=>{

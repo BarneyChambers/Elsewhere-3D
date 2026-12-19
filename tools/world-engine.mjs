@@ -85,6 +85,36 @@ function update(g,controls,dt){
   }
 }
 
+// The room can outlive its last seat. Keep world deadlines in simulation
+// seconds, including door movement and the shared guards' transient poses.
+// A newly loaded seat may carry an older observation of an active enemy.
+function joinClock(g,room){
+  const savedTime=g.time
+  if(room){
+    g.time=g.saveClock=room.time
+    g.clock=room.clock
+    g.climateControl=room.climateControl
+    if(room.weatherFlow)g.weatherFlow=room.weatherFlow.slice()
+    g.localWeather=null
+  }
+  if(g.mode!=='survival'||!g.enemies.length)return
+  const shift=g.time-savedTime
+  let bodies=false
+  g.enemies=g.enemies.filter(z=>{
+    if(z.hp>0&&Object.hasOwn(g.killed,z.id))return false
+    if(z.hp<=0)bodies=true
+    // A restarted room can have a lower time origin than a returning
+    // personal checkpoint. Never move an old death into the future.
+    // Positive elapsed room time, on the other hand, ages it normally.
+    if(shift<0){
+      for(const k of ['deadTime','searchUntil','slowUntil','tryAt'])if(z[k]!=null)z[k]+=shift
+      if(z.reaction)z.reaction.at+=shift
+    }
+    return true
+  })
+  return bodies
+}
+
 export class WorldEngine{
   constructor(settings,{bind,terrain}={}){
     this.settings=settings
@@ -215,13 +245,9 @@ export class WorldEngine{
       const other=this.games.values().next().value
       this.registerTraffic(g)
       g.trafficReplica=!!other&&dist2(g.p,other.p)<115**2
-      if(other){
-        g.clock=other.clock
-        g.time=other.time
-        g.saveClock=g.time
-        g.climateControl=other.climateControl
-      }
+      const bodies=joinClock(g,other||this.idleClock)
       g.integrateRing(tiles)
+      if(bodies)g.horde.prune()
       g.readyAtSpawn(!!saved)
       if(!saved&&role!=='host'){
         const index=this.games.size,theta=g.yaw+Math.max(0,index-1)*2.39996
@@ -234,6 +260,7 @@ export class WorldEngine{
       }
       g.wildlife.stream(g)
       this.games.set(role,g)
+      this.idleClock=null
       this.startStream(g)
       if(g.trafficReplica)this.mirrorTraffic(g,other)
       if(other)this.share(other,g)
@@ -360,8 +387,19 @@ export class WorldEngine{
     if(!g)return
     this.streams.delete(g)
     this.games.delete(role)
+    if(!this.games.size){
+      const {time,clock,climateControl,weatherFlow}=g
+      this.idleClock={time,clock,climateControl,weatherFlow:weatherFlow?.slice()}
+    }
     this.raidOwners.clear()
     g.raidActive=false
+    // The patrol can outlive the last seat. Keep its search point, but
+    // release this player and address any stand-down to a remaining witness.
+    for(const group of g.raids.groups.values()){
+      group.seen?.delete(g)
+      if(group.challenged===g)group.challenged=null
+      if(group.lastTarget===g)group.lastTarget=group.seen?.values().next().value??null
+    }
     for(const other of this.games.values()){
       other.otherSimulation=null
       if(other.streetOwner===g){
@@ -372,6 +410,7 @@ export class WorldEngine{
   }
   close(){
     this.closed=true
+    this.idleClock=null
     this.loading.clear()
     this.streams.clear()
     this.games.clear()
