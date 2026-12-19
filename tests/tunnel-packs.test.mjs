@@ -1,0 +1,131 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {chooseSpawn} from '../src/spawn.js'
+import {MAX_INFECTED} from '../src/horde.js'
+import {add,centerBox,dist,dot,heading,rect,sub,tileAt} from '../src/geo.js'
+import {supportPoint} from '../src/levels.js'
+import {Batch} from '../src/mesh.js'
+import {buildTunnel,strandedCar} from '../src/underworld-tunnel.js'
+import {populateUnderground} from '../src/underworld-encounters.js'
+import {flat,world} from './fixture.mjs'
+
+const extra=f=>f.metro?.includes('/drift')
+
+test('Northwick U12 has a visible, responsive crowd beyond the station and down the grade',()=>{
+  const w=new World('Halcyon'),land=new Land(w),start=chooseSpawn(w,47,[0,0])
+  const tiles=[0,-1].map(i=>land.generate(i,0,0,'survival'))
+  const hub=tiles[0].metroStops.find(s=>dist(s.centre,[0,0])<1)
+  const deck=hub.platforms[0],id='p0/0/0/underworld/11/bore0'
+  assert.equal(deck.line.ref,'U12')
+  for(const metres of [43,86,118]){
+    const g=new Game(start,{mode:'survival',nonce:47})
+    g.firstVisit='metro-outbreak'
+    for(const d of tiles)g.integrate({...d,spawned:new Set(),deferred:new Map()})
+    g.readyAtSpawn(false,false)
+    g.p=add(hub.centre,deck.u,metres)
+    const track=g.space.get(g.p).underground.find(f=>f.id===id&&supportPoint(f,g.p)!=null)
+    g.y=supportPoint(track,g.p)
+    g.camYaw=g.yaw=heading(deck.u);g.torch=true
+    g.horde.seedArea()
+    g.updateContext()
+    assert.ok(g.enemies.length<=MAX_INFECTED)
+    assert.ok(g.enemies.every(z=>z.metro&&Math.hypot(dist(z.p,g.p),z.floorY-g.y)>=4))
+    const near=g.enemies.filter(z=>z.metro.startsWith(id+'/')&&Math.abs(z.floorY-g.y)<2)
+    const visible=near.filter(z=>dot(sub(z.p,g.p),deck.u)>0&&dist(z.p,g.p)<44&&
+      g.space.cast(g.p,g.y+1.4,z.p,z.floorY+1.25,.08)>.99)
+    assert.ok(visible.length>=12,metres+' m · only '+visible.length+' guards in sight')
+    assert.ok(visible.filter(z=>!z.dormant).length>=5)
+    assert.ok(near.filter(z=>dist(z.p,g.p)<20).length>=8)
+    for(const z of visible){
+      const floor=g.space.metro(z.p,z.floorY)
+      assert.equal(floor.id,id)
+      assert.ok(Math.abs(floor.y-z.floorY)<.16)
+      assert.ok(!g.space.solid(z.p,z.floorY,.315,1.8))
+    }
+    if(metres!==43)continue
+    const before=visible.map(z=>dist(z.p,g.p))
+    g.horde.hear(g.p,50)
+    for(let i=0;i<12;i++){
+      g.time+=1/30
+      g.horde.update(1/30)
+    }
+    assert.ok(visible.filter((z,i)=>z.alert>0&&dist(z.p,g.p)<before[i]-.05).length>=10)
+    assert.ok(visible.every(z=>g.space.metro(z.p,z.floorY)?.id===id))
+  }
+})
+
+function build(f,i=0,explore=false){
+  const d=flat(i)
+  Object.assign(d,{seed:2,explore,box:centerBox(d.origin,64),owns:p=>tileAt(p)===d.key,
+    base:new Batch(d.origin),near:new Batch(d.origin),underground:[],lights:[],metroSites:[],label(){},
+    solid(a,b,y,h,door=null,r=.055){d.solids.push({a,b,y,h,door,r})},
+    obstacle(p,u,w,l,y,h){
+      const ps=rect(p,u,w,l)
+      for(let k=0;k<4;k++)this.solid(ps[k],ps[(k+1)%4],y,h)
+    },
+    loot(id,p,y,kind,name,room,info){d.containers.push({id,p,y,kind,name,room,...info})}})
+  buildTunnel(d,f)
+  populateUnderground(d)
+  return d
+}
+const line={id:'local',name:'West',ref:'U1',colour:'#325476',year:1910}
+
+test('track residents own their side of a sector seam without changing luggage or legacy packs',()=>{
+  const f={p:[[64,-52],[64,52]],underworld:{id:'seam',line,heights:[-20,-16],lining:'bored'}}
+  const a=build(f),b=build(f,1),spawns=[...a.spawns,...b.spawns].filter(extra)
+  assert.ok(b.containers.some(c=>c.id==='seam/bay6/slot1/bag'))
+  assert.ok(b.spawns.some(z=>z.id==='seam/pack1/z0'&&!z.dormant))
+  assert.ok(spawns.length>=32&&spawns.length<=48)
+  assert.equal(new Set(spawns.map(z=>z.id)).size,spawns.length)
+  for(const d of [a,b]){
+    const quiet=build(f,d===a?0:1,true)
+    assert.deepEqual(d.containers,quiet.containers)
+    assert.deepEqual(d.spawns.filter(z=>!extra(z)),quiet.spawns)
+    const side=d.spawns.filter(extra)
+    assert.ok(side.length>=12)
+    for(const z of side){
+      assert.equal(tileAt(z.p),d.key)
+      const offset=Math.abs(z.p[0]-64)
+      assert.ok(offset>=1.1&&offset<=3.1)
+      assert.ok(Math.abs(supportPoint(d.underground[0],z.p)-z.y)<1e-6)
+      assert.ok(side.every(q=>q===z||dist(q.p,z.p)>=1.15))
+    }
+  }
+  assert.deepEqual([build(f,1),build(f)].flatMap(d=>d.spawns.filter(extra)).sort(byId),spawns.sort(byId))
+  const tourist=world({mode:'explore'},build(f,1,true))
+  tourist.p=[64,0];tourist.y=-18
+  tourist.horde.seedArea()
+  assert.equal(tourist.enemies.length,0)
+  const g=world({},a)
+  g.integrate(b);g.p=[64,0]
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0)
+  g.y=-18
+  const dead=spawns.find(z=>dist(z.p,g.p)>10)
+  g.killed[dead.id]=true
+  g.horde.seedArea()
+  const count=g.enemies.filter(extra).length
+  assert.ok(count>=24)
+  g.horde.seedArea()
+  assert.equal(g.enemies.filter(extra).length,count)
+  assert.ok(!g.enemies.some(z=>z.id===dead.id))
+})
+function byId(a,b){return a.id.localeCompare(b.id)}
+
+test('service doors and relief stock keep clear approaches, with groups beyond both ends',()=>{
+  const branch={id:'spur/branch',i:1,side:1,type:'lab',depth:24,code:'G-07',
+    portals:[{p:[-26,0],y:-16,t:.25},{p:[26,0],y:-14,t:.75}]}
+  const d=build({p:[[-52,0],[52,0]],underworld:{id:'spur',line,heights:[-17,-13],lining:'brick',branch}})
+  const crowd=d.spawns.filter(extra)
+  assert.ok(crowd.length>=20)
+  assert.ok(crowd.every(z=>branch.portals.every(g=>Math.abs(z.p[0]-g.p[0])>2.5)))
+  const f={p:[[-59,0],[-43,0],[43,0],[59,0]],
+    underworld:{id:'service',line,heights:[-12,-12,-12,-12],lining:'box'}}
+  assert.equal(strandedCar(f.underworld,f.p).i,2)
+  const rail=build(f).spawns.filter(extra)
+  assert.ok(rail.every(z=>Math.abs(z.p[0])>11))
+  for(const side of [-1,1])assert.ok(rail.some(z=>z.p[0]*side>11&&z.p[0]*side<43))
+})

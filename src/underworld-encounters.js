@@ -51,9 +51,11 @@ export function populateUnderground(tile){
   for(const {station:s,spots} of tile.metroSites||[]){
     if(!spots.length)continue
     if(spots[0].kind==='pack'){
-      for(const [i,{p,y}] of spots.entries()){
-        const id=s.id+'/z'+i
-        tile.spawns.push({id,p,y,metro:s.id,dormant:i>0&&hash(id,tile.seed)%3!==0})
+      for(const [i,{p,y,slot}] of spots.entries()){
+        // Keep the old pack leader and IDs. In a track group the first
+        // pair watches both shoulders, even across a sector boundary.
+        const id=s.id+'/z'+(slot??i),watch=slot==null?i===0:slot<2
+        tile.spawns.push({id,p,y,metro:s.id,dormant:!watch&&hash(id,tile.seed)%3!==0})
       }
       continue
     }

@@ -152,6 +152,34 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied,open=0,split
   }
 }
 
+// Supplement the original packs and luggage, leaving occasional clear bays
+// between groups. Measure offsets perpendicular to the track
+// so each resident on a bend still stands at the surveyed grade.
+function trackPack(tile,t,index,a,b,va,vb,y,z,u){
+  const bay=index%13
+  if(bay===1||bay===6||bay===10||bay===4||bay===9)return
+  const id=t.id+'/drift'+index,seed=hash(id),v=normal(u),len=dist(a,b)
+  const first=1.1+3.1*Math.abs(dot(va,u)),last=len-1.1-3.1*Math.abs(dot(vb,u))
+  const span=last-first
+  if(span<.6)return
+  const rows=Math.min(3,1+Math.floor((span-.6)/1.5))
+  const count=2*rows-Math.floor(roll(seed)*rows)
+  const side=roll(seed,1)<.5?1:-1,spots=[]
+  for(let slot=0;slot<count;slot++){
+    // Leave at least 1.15 m within a rail and vary the rest independently
+    // on each side so the group doesn't stand in matching ranks.
+    const n=Math.ceil((count-slot%2)/2),slack=(span-1.15*(n-1))/n
+    const shift=Math.floor(slot/2)*(1.15+slack)+roll(seed,slot+2)*slack
+    const along=roll(seed,14+slot%2)<.5?first+shift:last-shift
+    const offset=side*(slot%2?1:-1)*(1.1+2*roll(seed,slot+8))
+    const p=add(add(a,u,along),v,offset)
+    // A group can straddle two sectors. Own each resident at their feet,
+    // keeping the original slot even if their neighbours load later.
+    if(tile.owns(p))spots.push({kind:'pack',slot,p,y:mix(y,z,along/len)})
+  }
+  if(spots.length)tile.metroSites.push({station:{id},spots})
+}
+
 export function buildTunnel(tile,f){
   const path=f.p,t=f.underworld,seed=hash(t.id),profile=boreSection(t)
   const box=pad(tile.box,7),wreck=strandedCar(t,path)
@@ -192,6 +220,10 @@ export function buildTunnel(tile,f){
           const h=edge===open?2.54:0
           tile.solid(add(p,left,5*edge),add(q,right,5*edge),Math.min(start,end)+h-.2,5.45-h)
         }
+        // A relief carriage occupies the middle 16 m of a run.
+        // Leave both ends and every side-passage mouth clear.
+        if(!tile.explore&&!open&&cuts.length===2&&(!occupied||(Math.abs(mid-.5)-(s-r)/2)*len>=11))
+          trackPack(tile,t,offset+j,p,q,left,right,start,end,u)
         // Never squeeze a sign, junction box or duplicate loot ID into a cut bay.
         if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u,
           occupied,open,cuts.length>2)
