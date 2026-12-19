@@ -10,6 +10,7 @@ import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {privateSignals,hearVisitor} from './raid-signals.js'
+import {observeThrows} from './raid-throws.js'
 import {guestRaids} from './coop-save.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 
@@ -170,6 +171,7 @@ export class CoopWorld{
     this.peer=null
     this.visitorPose=null
     this.signals=null
+    this.throws=null;this.throwing=false;this.nextThrow=0
     this.litUntil=0
     this.heardAt=-Infinity
     // A missing pose can be a slow tab. Keep replay guards and outstanding
@@ -254,6 +256,7 @@ export class CoopWorld{
     // Bound retries even when the simulation is paused.
     this.elapsed=Math.max(this.elapsed+dt,g.time)
     if(this.host){
+      observeThrows(this,layer===false)
       if(layer!==false||peer.dead||g.dead)this.reunion=null
       else this.reunion??=this.elapsed+reportWindow
     }

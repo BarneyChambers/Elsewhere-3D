@@ -278,6 +278,71 @@ test('a real low sword sweep and a delayed ground burst preserve contact side an
   assert.equal(b.raids.actors.get(id).hp,chief.hp)
 })
 
+function throwOverCover(height,rate=60,source='grenade',react=false){
+  const session=street(12.1,{a:[-4,-4],b:[4,-4],y:0,r:.05,h:height})
+  const {a,b,host,guest,chief}=session
+  b.camYaw=b.pitch=0
+  b.bag[source]=1
+  assert(b.effects.throw(b,source))
+  const dt=1/rate
+  let predicted=false,dodged=false
+  chief.post=chief.p.slice()
+  for(let i=0;i<rate*2.15;i++){
+    a.time+=dt;b.time+=dt
+    b.effects.update(b,dt)
+    guest.update(dt,pose(a,false));host.update(dt,pose(b,false))
+    if(host.throws?.some(t=>t.e.bounced&&t.e.p[1]<-8&&!t.done))predicted=true
+    if(react){
+      a.raids.update(dt)
+      if(chief.escape&&chief.speed>3&&chief.state==='retreat'&&!b.effects.blasts.length)dodged=true
+    }
+    if(!b.effects.blasts.length)assert.equal(chief.hp,124)
+  }
+  assert(!b.bag[source])
+  assert(b.effects.blasts.length)
+  return {...session,predicted,dodged}
+}
+
+test('host guards dodge a guest’s timed throw before detonation, leaving the host inventory and world effects alone',()=>{
+  const {a,host,predicted,dodged}=throwOverCover(1.64,30,'grenade',true)
+  assert(predicted&&dodged)
+  assert.equal(a.bag.grenade,5)
+  assert(!a.effects.flying.length&&!a.effects.blasts.length)
+  assert.equal(host.throws.length,1)
+  assert(host.throws[0].done)
+})
+
+test('the leader can follow a real guest grenade over a barrier without awarding a second blast',()=>{
+  for(const rate of [24,60,120]){
+    const {b,host,chief,id,intents,predicted}=throwOverCover(1.64,rate,rate===24?'fw151':'grenade')
+    const {p,y}=b.effects.blasts[0]
+    assert(b.space.cast(b.p,1.37,p,y,.019)<.99)
+    assert(b.space.cast(b.p,1.37,chief.p,1.1,.025)<.99)
+    assert(p[1]<-11)
+    const command=intents.flatMap(i=>i.commands).find(c=>c[1]===id&&c[3]==='blast')
+    assert(command)
+    assert(chief.hp<124)
+    assert(predicted)
+    assert.equal(b.raids.actors.get(id).hp,chief.hp)
+    const hp=chief.hp
+    command[4][0]+=100
+    host.receive({kind:'intent',seq:host.seen+1,commands:[command]})
+    assert.equal(chief.hp,hp)
+    host.stale()
+    assert(!host.throws?.length)
+  }
+})
+
+test('a tall barrier still blocks a guest grenade and an invented landing behind it',()=>{
+  const {b,host,chief,id,predicted}=throwOverCover(3.1)
+  assert(!predicted)
+  assert(b.effects.blasts[0].p[1]>-4)
+  host.receive({kind:'intent',seq:host.seen+1,commands:[
+    ['raid',id,99,'blast',[123,[trunk,'grenade',[0,.1,-14]]]]
+  ]})
+  assert.equal(chief.hp,124)
+})
+
 test('the private relay cannot infer an unseen landing from a visible target above low cover',()=>{
   const {b,chief,id,send,intents}=street(7,{a:[-4,-4],b:[4,-4],y:0,r:.05,h:.68})
   const p=[0,-5.4],y=.12

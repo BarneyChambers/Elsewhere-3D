@@ -550,7 +550,7 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Source** [Survival starts](src/encounter-visits.js)
 - **Tests** [melee and gunfire between groups](tests/raid-contact.test.mjs)
 - **Source** [infected and raider encounters](src/raid-contact.js)
-- **Source** [shared encounters](src/raid-channel.js) · [private room encounters](src/raid-relay.js) · [visitor sounds and torch](src/raid-signals.js)
+- **Source** [shared encounters](src/raid-channel.js) · [private room encounters](src/raid-relay.js) · [visitor sounds and torch](src/raid-signals.js) · [visitor grenade flight](src/raid-throws.js)
 - **Tests** [shared raiders and getaway recovery](tests/raid-network.test.mjs) · [visitor stealth](tests/raider-signals.test.mjs)
 - **Source** [holdouts](src/raids.js) · [entrances and guard positions](src/raider-sites.js) · [raider gear](src/raider-kit.js) · [defence and warnings](src/raider-ai.js) · [sight and hearing](src/raider-senses.js) · [team tactics](src/raider-tactics.js) · [falling back under cover](src/raider-support.js) · [suppression and hazards](src/raider-cover.js) · [walking routes](src/raider-route.js) · [obstacles and portals](src/raider-route-grid.js) · [shot contacts](src/raider-hit.js) · [limb injuries](src/raider-injury.js) · [persistence](src/raid-state.js) · [alerts](src/raid-alert.js) · [spoken lines](src/raid-lines.js)
 - **Source** [getaway routes](src/getaway-route.js) · [pursuing infected](src/getaway-chase.js) · [carjacking](src/getaway.js) · [raider poses](src/raider-pose.js) · [stride and aiming](src/raider-motion.js) · [raider hit reactions and fragments](src/raider-wounds.js) · [held weapons](src/raider-props.js)

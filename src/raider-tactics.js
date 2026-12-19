@@ -234,7 +234,7 @@ function challenge(g,group,site,a,t){
 export function decide(g,group,site,a,t,intruder){
   a.crouched=false
   if(group.phase!=='idle')a.patrol=null
-  const escape=!crawling(a)&&(a.escape||g.effects.flying.length)&&evade(g,group,a)
+  const escape=!crawling(a)&&(a.escape||g.effects.flying.length||g.coopWorld?.throws?.length)&&evade(g,group,a)
   if(escape){
     a.crouched=!escape.goal&&!(a.missing&legs)
     const threat=intruder||(group.phase==='hostile'&&t)

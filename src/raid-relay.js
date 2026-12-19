@@ -6,6 +6,7 @@ import {ordnance} from './ordnance.js'
 import {moves} from './combat.js'
 import {strikeBonus} from './skills.js'
 import {blastProfile} from './effects.js'
+import {landing} from './raid-throws.js'
 import {head,trunk,arms,legs,leftArm,leftLeg,limbs} from './injury.js'
 import {raiderChest,raiderHeight} from './raider-injury.js'
 import {throughCabin} from './raider-hit.js'
@@ -89,6 +90,17 @@ function damage(g,p,a,v,hit){
   const distance=Math.sqrt(dist2(a.p,p.p))
   if(distance>(melee?5:vehicle?7:v?110:72))return
   const origin=p.y+(vehicle?.77:p.crouch?.97:1.37)
+  if(blast&&weapon){
+    const evidence=landing(g,hit)
+    if(evidence){
+      if(evidence.hits.has(hit.id))return
+      hit.from=evidence.e.p
+      hit.blastY=evidence.e.y
+      const amount=blastPower(g,a,v,hit)
+      if(amount)evidence.hits.add(hit.id)
+      return amount
+    }
+  }
   const to=v?a:mark(a,part,g.time),ignore=v?.id||p.car?.id
   if(g.space.cast(p.p,origin,to.p,to.y,melee?.069:.025,ignore,false,!melee&&!vehicle)<.997)return
   if(vehicle){
@@ -98,9 +110,8 @@ function damage(g,p,a,v,hit){
   }
   if(blast){
     if(!weapon)return value<=256?value:undefined
-    // Private poses don't establish a projectile's flight path. A blast
-    // around a corner requires solo or dedicated projectile simulation.
-    // Bound the reported point by the blast radius before tracing to it.
+    // Without a witnessed flight, require a direct view of both the
+    // target and the bounded landing. Never infer a throw from damage.
     const amount=blastPower(g,a,v,hit)
     if(amount&&g.space.cast(p.p,origin,hit.from,hit.blastY,.019,ignore,false,true)>=.997)return amount
     return

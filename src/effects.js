@@ -110,6 +110,23 @@ function enemyTime(g,e,q,h,t){
   return t
 }
 
+// The private host sees the throwing pose but not the guest’s inventory.
+// Reuse the exact clearance, release height and initial motion on both.
+export function handThrow(space,actor,yaw,angle,id){
+  const style=ordnance[id]
+  const forward=facing(yaw),pitch=clamp(angle,-.86,1.1)
+  const shift=add(actor.p,forward,.29)
+  const y=actor.y+(actor.crouch?1.05:1.49)
+  const k=space.cast(actor.p,y,shift,y,.083)
+  const lob=style?.kind==='lob',rocket=style?.kind==='rocket'
+  const speed=style?.planted?4.4:rocket?28:lob?id==='fw173'?14:19:13.7
+  const lift=style?.planted?1.1:rocket?0:lob?id==='fw173'?11:7.4:4.6
+  const e={p:lerp(actor.p,shift,k*.96),y,v:forward.map(n=>n*speed*Math.cos(pitch)),
+    rise:lift-Math.sin(pitch)*(rocket?speed:10),fast:rocket,age:0}
+  if(style){e.source=id;e.heading=yaw}
+  return e
+}
+
 export class Effects{
   impacts=[]
   constructor(saved=[]){
@@ -138,18 +155,9 @@ export class Effects{
     return true
   }
   release(g){
-    const id=this.toss.id,style=ordnance[id]
+    const id=this.toss.id
     if(this.full||!g.give(id,-1))return
-    const forward=facing(g.camYaw),pitch=clamp(g.pitch,-.86,1.1)
-    const shift=add(g.p,forward,.29)
-    const y=g.y+(g.crouch?1.05:1.49)
-    const k=g.space.cast(g.p,y,shift,y,.083)
-    const lob=style?.kind==='lob',rocket=style?.kind==='rocket'
-    const speed=style?.planted?4.4:rocket?28:lob?id==='fw173'?14:19:13.7
-    const lift=style?.planted?1.1:rocket?0:lob?id==='fw173'?11:7.4:4.6
-    const e={p:lerp(g.p,shift,k*.96),y,v:forward.map(n=>n*speed*Math.cos(pitch)),
-      rise:lift-Math.sin(pitch)*(rocket?speed:10),fast:rocket,age:0}
-    if(style){e.source=id;e.heading=g.camYaw}
+    const e=handThrow(g.space,g,g.camYaw,g.pitch,id)
     this.flying.push(e)
     g.sound('throw')
   }
@@ -332,7 +340,7 @@ export class Effects{
       }
     }
   }
-  step(g,e,dt,depth=0){
+  step(g,e,dt,depth=0,trace=false){
     const style=spec(e),arc=arcing(e.source)
     const acceleration=e.fast?arc?-9.2:0:-15.8
     const q=add(e.p,e.v,dt),h=e.y+(e.rise+.5*acceleration*dt)*dt
@@ -357,7 +365,7 @@ export class Effects{
     const ground=nearFloor&&cross<=t,overhead=!nearFloor&&cross<=t
     if(cross<t&&e.source==='fw190')e.victim=e.animal=null
     t=Math.min(t,cross)
-    for(const pane of panes)if(pane.t<=t+1e-5)breakWindow(g,pane)
+    if(!trace)for(const pane of panes)if(pane.t<=t+1e-5)breakWindow(g,pane)
     e.p=lerp(e.p,q,t)
     e.y=mix(e.y,h,t)
     e.rise+=acceleration*dt*t
@@ -379,7 +387,7 @@ export class Effects{
         e.v=e.v.map(x=>-x*.39)
         e.rise*=.72
       }
-      if(bounce&&g.time>=(e.soundAt||0)){
+      if(!trace&&bounce&&g.time>=(e.soundAt||0)){
         g.sound('clang',e.p,.34,e.y)
         e.soundAt=g.time+.18
       }
@@ -389,7 +397,7 @@ export class Effects{
       if(t>.0001&&t<.9999&&depth<2){
         const rest=(1-t)*dt
         e.age-=rest
-        return this.step(g,e,rest,depth+1)
+        return this.step(g,e,rest,depth+1,trace)
       }
     }
     return e.age>=(e.fast?arc?2.65:1.72:style?.zone||style?.planted?1.71:style?.length??1.59)

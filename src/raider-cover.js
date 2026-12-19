@@ -29,7 +29,11 @@ export function incoming(g,from,to){
 // knowledge of concealed mines or the future landing of a projectile.
 function threat(g,a){
   let best,closest=Infinity
-  for(const e of g.effects.flying){
+  const live=g.effects.flying,visiting=g.coopWorld?.throws
+  for(let i=0;i<live.length+(visiting?.length||0);i++){
+    const other=i>=live.length&&visiting[i-live.length]
+    if(other?.done)continue
+    const e=other?other.e:live[i]
     if(e.fast||Math.abs(e.y-a.y)>2.4)continue
     const spec=ordnance[e.source]
     if(spec?.kind==='smoke'||spec?.category==='Mine'||spec?.kind==='remote')continue
