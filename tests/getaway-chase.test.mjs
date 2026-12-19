@@ -48,10 +48,23 @@ test('a busy street uses its existing population, no despawning or underground r
   platform.metro='rail'
   g.enemies=[platform,...Array.from({length:MAX_INFECTED},(_,i)=>infected('block/'+i,[i%10-5,-40-Math.floor(i/10)*.53],2))]
   const first=g.enemies.slice()
+  for(const z of first)z.group='orchard'
   g.getawayPursuit(car,true)
   assert.equal(g.enemies.length,first.length)
   assert.ok(first.every((z,i)=>g.enemies[i]===z))
   assert.ok(g.enemies.filter(z=>z.alert&&z.decoy).length>=18)
+  assert.equal(platform.alert,0)
+  const called=g.enemies.filter(z=>z.alert&&z.decoy)
+  car.p=[7,-18];g.getawayPursuit(car,false)
+  assert.ok(called.every(z=>dist2(z.memory,car.p)<1&&z.group==='orchard'))
+  assert.ok(g.enemies.every(z=>z.group==='orchard'))
+  const snapshot=JSON.parse(JSON.stringify(g.snapshot()))
+  validateSurvivor(snapshot)
+  const resumed=pursuit({saved:snapshot}).g
+  car.p=[18,-9];resumed.getawayPursuit(car,false)
+  assert.equal(resumed.enemies.filter(z=>z.memory&&dist2(z.memory,car.p)<1).length,called.length)
+  snapshot.enemies.find(z=>z.chasing).chasing='not-a-car'
+  assert.throws(()=>validateSurvivor(snapshot))
   assert.equal(platform.alert,0)
 })
 

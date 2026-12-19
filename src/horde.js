@@ -6,6 +6,7 @@ import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infect
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
 import {humansInView,hitHuman,throughCabin} from './raider-hit.js'
+import {nearbyRaider,spotRaider} from './raid-contact.js'
 import {guns} from './field-kit.js'
 import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
 import {processShots,sendShot} from './shot-network.js'
@@ -984,6 +985,7 @@ export class Horde{
       // The seat may leave before the fall completes. Keep the world drop
       // and terminal identity in the same authoritative checkpoint.
       if(g.seatId||split)dropBelongings(g,z)
+      if(helper?.raider)return
       if(helper){
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)
@@ -1252,6 +1254,7 @@ export class Horde{
           if(exit)remember(z,add(exit.p,exit.out,1.4),base.y,6)
         }
         if(visitor)g.coopWorld.sense(z,ground,distance)
+        if(!z.metro&&g.raids?.actors.size)spotRaider(g,z,ground,distance,openReach)
         const looking=!z.metro&&!low&&windowSense(g,z,distance)
         const opening=!z.metro&&seekWindow(g,z,distance)
         if(looking&&!z.see&&!z.decoy&&!g.effects.obscured(z.p,g.p,g.y))remember(z,g.p,g.y,3.8)
@@ -1324,14 +1327,18 @@ export class Horde{
       }
       // Farther away, reuse the staggered sight check. Always test the
       // exact contact line again in reach of the visitor or companion.
-      const friend=visitor&&g.coopWorld.pursued.has(z)?visitor:companion?.health>0?companion:null
+      const ally=visitor&&g.coopWorld.pursued.has(z)?visitor:companion?.health>0?companion:null
+      const victim=g.raids?.actors.size&&!z.metro&&nearbyRaider(g,z)
+      const friend=victim&&(!ally||dist2(z.p,victim.p)<dist2(z.p,ally.p))?victim:ally
       const friendTarget=friend&&(friend===visitor?g.coopWorld.pursued:friend)
       const range=friend?dist2(z.p,friend.p):Infinity
-      const other=friend&&(range<1.67**2?openReach(g,z,z.p,ground,friend):friend===visitor&&Math.abs(friend.y-ground)<heightLimit)
-      const nearer=other&&distance*distance>range
+      const other=friend&&(range<1.67**2?openReach(g,z,z.p,ground,friend):
+        (friend===visitor||friend===victim)&&Math.abs(friend.y-ground)<heightLimit)
+      const nearer=other&&(distance*distance>range||friend===victim&&!z.see&&!g.driving)
       if(nearer){
         u=unit(sub(friend.p,z.p))
         if(range<(close?.865:1.08)**2)speed=0
+        else if(friend===victim)speed=z.pursuit
       }
       if(z.attack>0){
         const swing=z.attack
@@ -1345,6 +1352,7 @@ export class Horde{
         if(touch&&z.onFriend){
           if(other&&range<(close?1.055:1.285)**2){
             if(friend===visitor)g.coopWorld.bite(z.id)
+            else if(friend===victim)g.raids.hurt(friend,close?12:21,{infected:true,from:z.p})
             else wound(g,friend)
           }
         }else if(touch&&g.health>0&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&openReach(g,z,z.p,ground,g,g.driving)){
@@ -1354,7 +1362,7 @@ export class Horde{
         }
       }else if(z.wait<=0&&z.stagger<=0){
         const own=survivor&&g.health>0&&chase&&distance<(close?1.18:1.46)&&Math.abs(g.y-ground)<heightLimit&&(z.see||g.driving)
-        if(own||other&&range<1.46**2){
+        if(own||other&&range<(friend===victim?(close?1.02:1.23):1.46)**2){
           z.onFriend=!own||!!nearer
           swings.set(z,z.onFriend?friendTarget:survivor)
           z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92

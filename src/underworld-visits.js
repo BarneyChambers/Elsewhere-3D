@@ -1,4 +1,5 @@
 import {stockAt} from './underworld-train.js'
+import {visitPicker} from './encounter-visits.js'
 import {supportPoint} from './levels.js'
 import {add,basis,dist2,heading,normal,unit,sub} from './geo.js'
 
@@ -25,38 +26,10 @@ const visits={
   'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413],destination:'Липинск U11 interchange'}
 }
 
-// The visit supplies only a destination. The regular New game screen owns
-// the survivor, kit and rules. Allocate the fresh run nonce on Start game.
-export function openMetroPicker(app,params,hash){
-  if(hash||app.panelId||params.get('survivor')!=='choose')return false
-  return chooseMetro(app,params.get('visit'))
-}
-
-export function chooseMetro(app,visit){
-  if(app.game||app.loading||app.online||app.panelId&&app.panelId!=='new'||!Object.hasOwn(visits,visit))return false
-  const {seed,point,mode='explore'}=visits[visit]
-  app.seed=seed;app.mode=mode;app.siege=false;app.point=point.slice()
-  app.link={seed,point:app.point,visit}
-  app.show('new')
-  return true
-}
-
-// Unpinning, pasting a new map position (even at the same coordinates)
-// or leaving setup must never carry the underground start into another run.
-export function selectedMetro({link,point,seed,mode,panelId,game,online}){
-  if(panelId!=='new'||game||online||!point||point!==link?.point||!Object.hasOwn(visits,link.visit))return
-  const site=visits[link.visit]
-  if(seed!==site.seed||mode!==(site.mode??'explore')||point[0]!==site.point[0]||point[1]!==site.point[1])return
-  return {visit:link.visit,seed,point,mode,destination:site.destination}
-}
+export const {open:openMetroPicker,choose:chooseMetro,selected:selectedMetro,run:metroVisit}=visitPicker(visits)
 
 // No arbitrary depth or teleport in a live game. Field visits start fresh
 // offline runs. Only explicit combat scenarios start Survival.
-export function metroVisit(key){
-  if(!Object.hasOwn(visits,key))return
-  return {...visits[key],point:visits[key].point.slice(),mode:visits[key].mode??'explore',visit:key,
-    nonce:crypto.getRandomValues(new Uint32Array(1))[0]}
-}
 export function enterMetro(g,key){
   if(!Object.hasOwn(visits,key))return false
   if(g.mode!==(visits[key].mode??'explore')||g.benchmark)throw Error('Incorrect mode for station visit')

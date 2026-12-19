@@ -18,7 +18,7 @@ function validEscape(a){
   const e=a.getaway
   const range=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
   return !!(e&&!a.walk&&!a.incident&&!a.stop&&!a.fault&&Number.isInteger(e.hp)&&range(e.hp,1,100)&&
-    range(e.age,0,120)&&range(e.goal,48,180)&&range(e.pause,-1,6))
+    range(e.age,0,120)&&range(e.goal,30,180)&&range(e.pause,-1,6))
 }
 
 export function validRoadLife(s){
@@ -93,6 +93,15 @@ function laneClear(space,p,u,ref){
   },bounds)
 }
 
+// The largest car draw range is 169 metres. A client can also be near
+// the car while the seat that owns the street simulation is farther away.
+function outOfView(g,v){
+  const near=actor=>actor?.p&&!actor.dead&&dist2(v.p,actor.p)<=180**2
+  if(near(g)||near(g.coopWorld?.peer))return false
+  if(g.metroParty?.size>1)for(const peer of g.metroParty.values())if(near(peer))return false
+  return true
+}
+
 export class RoadLife{
   constructor(g,saved,{preview=false}={}){
     this.seed=g.seedInt
@@ -121,6 +130,7 @@ export class RoadLife{
     // starts are even eligible during the first two minutes of street time.
     this.due=saved?.getawayDue??this.due??80+1420*roll(this.runSeed)
     this.retry=this.restoreWait=this.exitWait=0
+    this.showcase=false
     this.location={}
     this.escape=null
     if(!this.preview){
@@ -130,7 +140,7 @@ export class RoadLife{
       const a=this.sim.pending[0]
       if(a){
         this.escape={...a.getaway,id:a.id,pool:this.cars}
-        this.nextPursuit=a.getaway.age+.75
+        this.pursuitWait=.75
       }
     }
     this.resuming=new Map(this.sim.pending.filter(a=>a.walk&&a.attire).map(a=>[a.id,a.attire]))
@@ -212,8 +222,9 @@ export class RoadLife{
     }
     return snapshot
   }
-  requestGetaway(g){
+  requestGetaway(g,{showcase=false}={}){
     if(!this.active||this.preview||this.escape||g.serverReplica||g.trafficReplica||g.rules?.population===0)return false
+    this.showcase=showcase
     this.retry=this.due=0
     this.update(g,0)
     return true
@@ -226,11 +237,12 @@ export class RoadLife{
     if(!onStreet(g,this.net,this.location))return false
     this.due=Math.max(0,this.due-dt)
     if(this.due>0||(this.retry-=dt)>0)return false
-    this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'))
+    this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'),this.showcase)
+    this.showcase=false
     if(!this.escape){this.retry=2;return false}
     this.escape.pool=this.cars
     this.acc=this.exitWait=0
-    this.nextPursuit=.75
+    this.pursuitWait=.75
     this.due=900+600*roll(this.runSeed,this.sim.attempt)
     return true
   }
@@ -267,6 +279,7 @@ export class RoadLife{
       const c=this.escape&&this.sim.travellers[0]
       if(c){
         this.exitWait-=streetStep
+        this.pursuitWait-=streetStep
         panic(g,c,this.escape,this.cars.get(c.id),streetStep)
       }
       this.sim.step(streetStep,ctx)
@@ -336,17 +349,20 @@ export class RoadLife{
         this.retireGetaway(this.escape.id)
         return
       }
-      if(dist2(v.p,g.p)>streetRadius**2){
+      const stranded=c.stopped>8&&Math.abs(v.v)<.35
+      if((stranded||this.escape.age>60||dist2(v.p,g.p)>streetRadius**2)&&outOfView(g,v)){
         this.retireGetaway(v.id)
         g.reindex(false)
         return
       }
-      if((c.stopped>8||this.escape.age>60)&&this.exitWait<=0){
+      // A chase timeout alone never throws the driver out at speed. If
+      // blocked, keep the live occupant until a clear landing opens up.
+      if(stranded&&this.exitWait<=0){
         if(recoverGetaway(g,v,'flee'))return
         this.exitWait=.5
       }
-      if(fresh||this.escape.age>=this.nextPursuit){
-        this.nextPursuit=this.escape.age+.75
+      if(fresh||this.pursuitWait<=1e-9){
+        this.pursuitWait=.75
         g.getawayPursuit?.(v,fresh)
       }
     }

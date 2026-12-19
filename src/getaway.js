@@ -26,12 +26,16 @@ export function canCarjack(g,v){
   return dot(d,normal(v.u))*(Math.sign(z)||1)>.35&&Math.abs(dot(d,v.u)-x)<2.15&&!!driverExit(g,v)
 }
 
-function personAt(g,p){
+function personAt(g,p,y){
   if(dist2(g.p,p)<.72**2||g.partner?.p&&dist2(g.partner.p,p)<.72**2)return true
   if(g.coopWorld?.peer&&dist2(g.coopWorld.peer.p,p)<.72**2)return true
   if(g.metroParty?.size>1)for(const peer of g.metroParty.values()){
     if(peer!==g&&!peer.dead&&dist2(peer.p,p)<.72**2)return true
   }
+  if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
+    if(a.hp>0&&dist2(a.p,p)<.72**2&&Math.abs(a.y-y)<1.5)return true
+  }
+  if(g.enemies?.some(z=>z.hp>0&&dist2(z.p,p)<.72**2&&Math.abs((z.floorY??g.space.height(z.p))-y)<1.5))return true
   return false
 }
 
@@ -40,9 +44,9 @@ export function driverExit(g,v){
   const space=g.space
   for(const sign of [Math.sign(z)||1,-Math.sign(z)||-1])for(const dx of [0,-1,1,-1.9]){
     const p=add(add(v.p,v.u,x+dx),side,sign*offset)
-    if(!space.get(p)||personAt(g,p))continue
+    if(!space.get(p))continue
     const y=space.ground(p,v.y)
-    if(Math.abs(y-v.y)>.7||space.water(p,y)||space.room(p,y)||space.solid(p,y,.34,1.8)||
+    if(Math.abs(y-v.y)>.7||personAt(g,p,y)||space.water(p,y)||space.room(p,y)||space.solid(p,y,.34,1.8)||
       space.cast(v.p,v.y+1.15,p,y+1.1,.08,v.id)<.99)continue
     return {p,y}
   }

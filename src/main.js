@@ -94,6 +94,7 @@ import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {openMetroPicker,chooseMetro,selectedMetro} from './underworld-visits.js'
+import {encounters,chooseEncounter,unpinEncounter,needsPursuit,encounterSlot} from './encounter-visits.js'
 import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
@@ -183,7 +184,7 @@ class App{
       if(linked())return
       // Earlier shared links put the order in the query.
       if(!location.hash&&openStudioBuild(this,{boat:params.get('boat')}))return
-      if(openMetroPicker(this,params,location.hash))return
+      if(openMetroPicker(this,params,location.hash)||encounters.open(this,params,location.hash))return
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
       if(visit){
         this.start({...visit,...readStarterLook()})
@@ -440,7 +441,8 @@ class App{
     })
     try{
       if(signal)retry=startAgain(options)
-      const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      const slot=encounterSlot(options,this.online)
+      const claimed=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode,slot})))
       if(signal?.aborted){if(claimed)claimed();return}
       this.releaseSlot=claimed
       this.tileStream?.close()
@@ -460,6 +462,7 @@ class App{
           start.p=point.slice();start.town='Claymoor'
         }
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        if(slot)g.slot=slot
         if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:
           Object.hasOwn(options,'dna')?options.dna:this.dna
         if(boat&&mode==='explore'&&!saved&&!this.online){
@@ -958,6 +961,16 @@ class App{
       chooseMetro(this,'metro-infested')
       return
     }
+    if(cmd==='encounter'&&this.panelId==='new'){
+      if(chooseEncounter(this,k))$('spawnNote')?.focus()
+      return
+    }
+    if((cmd==='adjustPopulation'||cmd==='begin')&&needsPursuit(encounters.selected(this)?.visit,this.rules)){
+      const field=$('rule-population')
+      field.closest('details').open=true
+      field.focus()
+      return
+    }
     if(cmd==='startSkiff'&&this.panelId==='new'&&this.mode==='explore'&&!this.online){
       await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
       return
@@ -987,7 +1000,7 @@ class App{
       if(cmd==='retry'){
         if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
       }else{
-        const run=selectedMetro(this)??{seed:viewSeed($('seed').value)||randomSeed(),
+        const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
           mode:this.mode,siege:this.siege,point:this.point}
         await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce})
       }
@@ -1043,7 +1056,12 @@ class App{
       const {seed,point}=this.data
       await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
     }else if(cmd==='mode'){this.mode=k;panel(this)}
-    else if(cmd==='unpin'){this.point=this.link=null;panel(this)}
+    else if(cmd==='unpin'){
+      const previous=unpinEncounter(this)
+      if(!previous)this.point=this.link=null
+      panel(this)
+      if(previous)$('panel').querySelector('[data-do="encounter:'+previous+'"]')?.focus()
+    }
     else if(cmd==='roll'){this.point=this.link=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
       try{

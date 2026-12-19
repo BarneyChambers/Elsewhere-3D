@@ -4,13 +4,14 @@ import {issued} from './wardrobe/ratings.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
+import {breach,repel} from './raid-contact.js'
 import {footingClear} from './raider-sites.js'
 
 const grace=5.5
 const orders=['Back away! This house is ours.','Get off our steps. Leave now!','Turn around and leave. Last warning!']
 const warnings=['You were warned. Open fire!','They’re still here. Fire!','Get them away from the door!']
 const watchHeight=1.42
-const height=t=>t.y+(t.crouch?.84:t.driving?1.12:1.21)
+const height=t=>t.aimY??(t.y+(t.crouch?.84:t.driving?1.12:1.21))
 const alive=t=>t&&t.raidActive!==false&&!t.paused&&!t.dead&&!t.flight&&!t.pilot&&!t.trainTrip&&!t.passenger
 const awake=a=>a.hp>0&&!a.stun
 const muzzle=a=>({p:a.p,y:a.y+watchHeight})
@@ -173,6 +174,7 @@ function fire(g,group,a,t){
   g.horde.hear(a.p,74,2.7,true,a.y)
   breakCrossed(g,muzzle(a),{p:t.p,y:height(t)})
   if(roll(a.seed,500+a.shots)>chance)return
+  if(t.infected)return repel(g,a,t,power)
   if(t===g.coopWorld?.visitor)g.coopWorld.raidShot?.(a,power)
   else t.raids.receive(a,power)
 }
@@ -191,16 +193,17 @@ export function think(g,group,site){
   }
   for(const a of group.members){
     if(!awake(a))continue
-    const target=t||site
+    const intruder=breach(g,group,a)
+    const target=intruder||t||site
     a.look=heading(sub(target.p,a.p))
-    a.pitch=t?Math.atan2(a.y+watchHeight-height(t),dist(a.p,t.p)):0
-    if(!t)a.look+=Math.sin(g.time*.53+roll(a.seed,43)*6.28)*.43
-    a.state=a.reload?'reload':engaged?'aim':t?'warn':'guard'
-    if(!engaged||a.reload){
+    a.pitch=target===site?0:Math.atan2(a.y+watchHeight-height(target),dist(a.p,target.p))
+    if(target===site)a.look+=Math.sin(g.time*.53+roll(a.seed,43)*6.28)*.43
+    a.state=a.reload?'reload':intruder||engaged?'aim':t?'warn':'guard'
+    if(!(intruder||engaged)||a.reload){
       a.moveTo=a.post
       continue
     }
-    if(!sight(g.space,a,t)||!clearLine(group,a,t)){
+    if(!intruder&&(!sight(g.space,a,t)||!clearLine(group,a,t))){
       if(!a.moveTo||dist2(a.moveTo,a.p)<.15||a.blocked){
         a.moveTo=reposition(g,group,site,a,t)
         a.blocked=false
@@ -209,7 +212,7 @@ export function think(g,group,site){
       continue
     }
     a.moveTo=null
-    if(!a.delay&&!group.volley&&Math.abs(turn(a.yaw,a.look))<.15)fire(g,group,a,t)
+    if(!a.delay&&!group.volley&&Math.abs(turn(a.yaw,a.look))<.15)fire(g,group,a,target)
   }
 }
 

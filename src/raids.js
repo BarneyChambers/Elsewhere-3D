@@ -118,6 +118,7 @@ export class Raids{
     const attacker=source.visitor&&g.coopWorld?.visitor||g
     if(!source.infected)provoke(g,group,site,attacker)
     a.hp=Math.max(0,a.hp-Math.ceil(power))
+    g.coopWorld?.raidCondition?.(a,source)
     a.hitAt=g.time
     a.stun=source.stun??(source.blast?.57:.34)
     a.delay=Math.max(.54,a.delay)

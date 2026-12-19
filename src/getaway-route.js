@@ -29,17 +29,24 @@ export function onStreet(g,net,location){
   return location.open
 }
 
-function visible(g,p,y){
-  if(dist2(g.p,p)<48**2)return true
-  return spawnExposed(g,p,y)&&g.space.cast(g.p,g.y+1.5,p,y+1.55,.14)>.96
+function visible(g,p,y,e,minimum=48){
+  if(dist2(g.p,p)<minimum**2)return true
+  if(!spawnExposed(g,p,y))return false
+  // A lamp post can hide the centre of a car without hiding its body.
+  // Include the approach corners and ignore our own driver's collision hull.
+  const from=g.aim?.p??g.p,height=g.aim?.y??g.y+1.5
+  const open=q=>g.space.cast(from,height,q,y+1.55,.08,g.driving)>.97
+  if(open(p))return true
+  const nose=add(p,e.u,2.1)
+  return open(add(nose,e.n,-.94))||open(add(nose,e.n,.94))
 }
 
-function watched(g,p,y){
-  if(visible(g,p,y))return true
+function watched(g,p,y,e,close){
+  if(visible(g,p,y,e,close?30:48))return true
   const visitor=g.coopWorld?.host&&g.coopWorld.peer
   if(visitor&&!visitor.dead&&dist2(p,visitor.p)<48**2)return true
   if(g.metroParty?.size>1)for(const other of g.metroParty.values()){
-    if(other!==g&&!other.dead&&visible(other,p,y))return true
+    if(other!==g&&!other.dead&&visible(other,p,y,e))return true
   }
   return false
 }
@@ -83,7 +90,7 @@ export function getawayTrail(c){
   return trail
 }
 
-export function startGetaway(g,sim,seed,canPlace){
+export function startGetaway(g,sim,seed,canPlace,showcase=false){
   if(sim.serial>=9999999999||sim.attempt>=9999999999)return
   const targets=[]
   for(const edge of sim.net.edges.values()){
@@ -97,19 +104,32 @@ export function startGetaway(g,sim,seed,canPlace){
   }
   targets.sort((a,b)=>a.rank-b.rank||(a.edge.id<b.edge.id?-1:1))
   const start=68+roll(seed,sim.attempt)*12
+  // A curated arrival can be staged closer before the very first view.
+  // In live play, defer an exposed straight until the player turns.
+  // The rear of the pack also needs to fit inside the population ring.
+  const close=showcase&&!g.tick&&!g.aim&&!g.driving&&!g.metroParty&&!g.coopWorld
+  const distances=[start,start+10,58,98,116]
+  if(close)distances.unshift(32,41,45)
   for(const target of targets.slice(0,12)){
     const path=approach(sim.net,target)
-    for(const distance of [start,start+10,58,98,116,163]){
+    for(const distance of distances){
       const q=behind(path,target.at,distance)
       if(!q||q.at<4.25||q.edge.len-q.at<4.25||!behind(path,target.at,distance+26))continue
       const {edge,at,i}=q
       for(const shift of [0,-.87]){
         const p=point(edge,at,shift)
-        if(!canPlace(p,edge,'car')||watched(g,p,g.space.height(p)))continue
+        if(!canPlace(p,edge,'car')||watched(g,p,g.space.height(p),edge,close))continue
+        // A valid footprint against a barricade isn't a running start.
+        // Follow the bend instead of probing through the inside corner.
+        const ahead=d=>{
+          const r=behind(path,target.at,distance-d)
+          return canPlace(point(r.edge,r.at,shift),r.edge,'car')
+        }
+        if(!ahead(4)||!ahead(8))continue
         const c=sim.enter(edge,at)
         c.next=path.slice(0,i).reverse()
         c.prev=path.slice(i+1,i+7)
-        c.speed=16+roll(c.seed,342)*4
+        c.speed=Math.min(16+roll(c.seed,342)*4,Math.sqrt(7.35*(distance-2))+1)
         c.shift=shift
         c.p=p
         c.risk=1

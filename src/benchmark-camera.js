@@ -1,4 +1,5 @@
 import {metroVisit,enterMetro} from './underworld-visits.js'
+import {encounters,enterEncounter} from './encounter-visits.js'
 import {stairVisits,stairDestinations} from './stair-visits.js'
 import {stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
 import {installationCatalog} from '../Elsewhere/src/installation.js'
@@ -57,18 +58,18 @@ export function interiorRun(key){
     mode:'explore',nonce:47,benchmark:true,interior:key}
 }
 
-// A visit is an ordinary, separately saved Explore game. It shares the
+// A visit is an ordinary, separately saved game. It shares the
 // reference address, never the benchmark nonce, sweep or results panel.
 export function visitRun(key){
-  const metro=metroVisit(key)
-  if(metro)return metro
+  const start=metroVisit(key)||encounters.run(key)
+  if(start)return start
   const ref=interiorRun(key)||field.get(key)
   if(ref)return {seed:ref.seed,point:ref.point.slice(),mode:'explore',visit:key,
     nonce:crypto.getRandomValues(new Uint32Array(1))[0]}
 }
 
 export function positionVisit(g,key){
-  if(enterMetro(g,key))return
+  if(enterMetro(g,key)||enterEncounter(g,key))return
   if(g.benchmark||g.mode!=='explore'||!Object.hasOwn(scenes,key)&&!field.has(key))throw Error('Expected an Explore visit')
   enterRoom(g,key)
   g.walkView=true

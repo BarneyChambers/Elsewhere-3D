@@ -40,6 +40,9 @@ function seedPursuit(g,v,id){
   let count=0
   for(const {z} of behind){
     if(count>=target)break
+    // Existing residents keep their original streaming group, even across
+    // a checkpoint made in the middle of the pursuit.
+    z.chasing=id
     remember(z,v.p,v.y,6.8,true)
     count++
   }
@@ -85,7 +88,7 @@ export function getawayPursuit(g,v,first){
     else warn(g)
     if(g.coopWorld?.visitor)warn(g.coopWorld.visitor)
   }else{
-    for(const z of g.enemies)if(z.group===id&&z.hp>0&&!z.attack&&dist2(z.p,v.p)<130**2&&
+    for(const z of g.enemies)if((z.group===id||z.chasing===id)&&!z.metro&&z.hp>0&&!z.attack&&dist2(z.p,v.p)<130**2&&
       (!z.see||dist2(z.p,g.p)>3.6**2))remember(z,v.p,v.y,6.8,true)
   }
   g.horde.hear(v.p,82,1.72,true,v.y)

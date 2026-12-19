@@ -57,6 +57,7 @@ import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
+import {encounters,needsPursuit} from './encounter-visits.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
 import {checkpointName} from './save-status.js'
@@ -420,31 +421,43 @@ export function panel(app){
       break
     }
     case 'new':{
-      const metro=selectedMetro(app)
-      title='New game';tag=metro?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
+      const encounter=encounters.selected(app),visit=encounter||selectedMetro(app)
+      const blocked=needsPursuit(visit?.visit,app.rules)
+      title='New game';tag=encounter?'Survival encounter':visit?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
       if(app.motorRequest&&app.mode==='explore')tag='Motor Pool / '+esc(app.motorRequest)+' ready in the Motor Book'
-      const danger=app.rules?.population===0?'Infected presence is set to 0%.':
-        metro?.visit==='metro-infested'?'Infected are on the tracks. Be ready to move.':'Infected may be close by.'
-      const destination=metro?`<div class="choice selected" id="spawnNote">
-          ${icon(modes[metro.mode][2],25)}<div><strong>${esc(metro.destination)}</strong>
-          <small>${esc(modes[metro.mode][0])} · ${identifier(metro.seed)}</small></div></div>
-        <p class="note">${metro.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
+      const danger=blocked?'Getaway needs a pursuing horde. Set Infected presence above 0% to start.':
+        encounter?.visit==='raiders'?'Walk towards the front door. The crew will warn you to leave before opening fire.':
+        encounter?.visit==='getaway'?`A horde is chasing the car. When it slows, press ${cap('use')} beside the driver’s door to take it.`:
+        app.rules?.population===0?'Infected presence is set to 0%.':
+        visit?.visit==='metro-infested'?'Infected are on the tracks. Be ready to move.':'Infected may be close by.'
+      const starts=!app.game&&!app.online&&(app.mode==='survival'||app.mode==='explore')?
+        `<div class="survivalStarts" role="group" aria-labelledby="startPlaces">
+          <strong class="tiny" id="startPlaces">Survival starts · Halcyon</strong>
+          ${button('encounter:raiders','Raider house','crew')}
+          ${button('encounter:getaway','Getaway','car')}
+          ${button('metroStart','Start in the U12 tunnel','torch')}
+        </div>`:''
+      const glyph=encounter?encounter.visit==='getaway'?'car':'crew':visit&&modes[visit.mode][2]
+      const destination=visit?`<div class="choice selected" id="spawnNote" tabindex="-1" aria-describedby="visitHint">
+          ${icon(glyph,25)}<div><strong>${esc(visit.destination)}</strong>
+          <small>${esc(modes[visit.mode][0])} · ${identifier(visit.seed)}</small></div></div>
+        <p class="note" id="visitHint" role="status">${visit.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
         <button type="button" data-do="unpin" class="unpin">Choose another location or mode</button>${hr}`:
         `<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
+        ${starts}
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
-        ${!app.game&&!app.online&&(app.mode==='survival'||app.mode==='explore')?'<p class="note"><button type="button" data-do="metroStart" class="unpin">Start in the U12 tunnel</button> &nbsp; Northwick · Halcyon · Survival</p>':''}
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
         <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
-        ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
+        ${app.mode==='survival'?rulesPanel(app.rules,blocked||app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         ${app.online?'':`<label class="testKit"><input id="rememberLook" type="checkbox" ${app.rememberLook?'checked':''}> Remember this look for new games <span>This device</span></label>`}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
-        ${metro?.mode==='survival'?`<p class="note">With the combat kit, press ${cap('slot7')} to equip the Warden rifle, ${cap('attack')} to fire and ${cap('reload')} to reload.</p>`:''}
+        ${visit?.mode==='survival'?`<p class="note">With the combat kit, press ${cap('slot7')} to equip the Warden rifle, ${cap('attack')} to fire and ${cap('reload')} to reload.</p>`:''}
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
-        ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
+        ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),blocked?button('adjustPopulation','Set infected presence','settings','primary'):button('begin','Start game','arrow','primary'))}</div></div>`
       break
     }
     case 'pause':

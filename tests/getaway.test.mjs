@@ -204,7 +204,15 @@ test('an injured fleeing driver and the precise speeding route survive a file sa
   const {p,y}=out[0].pose
   assert.ok(dist(initial,p)>1&&!h.space.solid(p,y,.33))
   assert.equal(h.rolling.get(w.id),w)
-  for(let i=0;i<160;i++)looseStep(h,.05)
+  const resumed=street({saved:await portable(h)}),rolling=resumed.vehicles[w.id]
+  assert.equal(resumed.rolling.get(w.id),rolling)
+  assert.equal(rolling.v,w.v)
+  assert.equal(resumed.traffic.cars.size,0)
+  for(let i=0;i<160;i++){
+    looseStep(h,.05)
+    looseStep(resumed,.05)
+  }
+  assert.deepEqual(rolling.p,w.p)
   assert.ok(dist(initial,w.p)>5)
   assert.equal(w.v,0)
   assert(!w.rolling)
@@ -276,6 +284,53 @@ test('a blocked body drop still retires a dead driver, never a living one',()=>{
   assert.equal(g.vehicles[v.id],v)
 })
 
+test('a driver ejected from a stolen car keeps their identity and wounds after a checkpoint',async()=>{
+  const g=street()
+  assert(g.traffic.requestGetaway(g,{showcase:true}))
+  const v=car(g),driver='driver/'+v.id
+  assert(hitGetaway(g,v,18))
+  tick(g,114)
+  const threatened=driverExit(g,v)
+  const infected={hp:90,p:threatened.p,floorY:threatened.y}
+  g.enemies.push(infected)
+  assert(dist(driverExit(g,v).p,threatened.p)>.72)
+  g.enemies.pop()
+  g.updateContext()
+  assert.equal(g.prompt?.action,'carjack')
+  g.interact()
+  const person=g.raids.actors.get(driver)
+  assert.equal(g.driving,v.id)
+  assert.equal(person.hp,82)
+  assert.equal(person.state,'flee')
+  const resumed=street({saved:await portable(g)})
+  assert.equal(resumed.traffic.cars.size,0)
+  assert.equal(resumed.driving,v.id)
+  assert.equal(resumed.raids.actors.get(driver).hp,82)
+  assert.equal(resumed.raids.actors.get(driver).state,'flee')
+  assert.equal(resumed.stats.carjacks,1)
+})
+
+test('a long pursuit stays live at speed beside a spectator and retires beyond the last viewer',()=>{
+  const g=street(),calls=[]
+  g.getawayPursuit=(v,first)=>calls.push(first)
+  assert(g.traffic.requestGetaway(g))
+  const v=car(g)
+  g.traffic.escape.age=119.9
+  tick(g)
+  assert.ok(v.v>12&&v.getaway)
+  g.p=[220,4]
+  g.metroParty=new Map([['host',g],['guest',{p:[-44,12],y:0}]])
+  tick(g,32)
+  assert.equal(car(g),v)
+  assert.deepEqual(calls,[true,false,false])
+  g.metroParty.delete('guest')
+  tick(g)
+  assert.equal(g.traffic.cars.size,0)
+  assert.equal(g.traffic.snapshot().agents.length,0)
+  assert.equal(g.vehicles[v.id],undefined)
+  assert.equal(g.space.decks.has(v.id),false)
+})
+
 test('the seated driver hit volume uses the same suspension and right-side mount as the visual',()=>{
   const g=street()
   g.traffic.requestGetaway(g)
@@ -309,7 +364,7 @@ test('bad pursuit metadata cannot hide inside an otherwise valid street snapshot
   }
 })
 
-test('the chase can wait for the survivor to leave cover and never spawns in an exposed stretch of road',()=>{
+test('the chase waits for the survivor to leave cover and look away from an exposed road',()=>{
   const g=street({},[],[line('east',[[-320,0],[320,0]],{highway:'primary',oneway:'yes'})])
   g.room={id:'warehouse'}
   assert(g.traffic.requestGetaway(g))
@@ -318,13 +373,36 @@ test('the chase can wait for the survivor to leave cover and never spawns in an 
   g.room=null
   g.aim={p:g.p,y:g.y+1.45,axis:[-1,0,0]}
   tick(g)
+  assert.equal(g.traffic.cars.size,0)
+  g.aim.axis=[1,0,0]
+  tick(g,42)
   const v=car(g)
-  assert.ok(dist(v.p,g.p)>156)
+  assert.ok(dist(v.p,g.p)>48)
   assert(dot(v.u,sub(g.p,v.p))>0)
   assert.equal(v.getaway,true)
   const h=street({rules:{population:0}})
   tick(h,180*20)
   assert.equal(h.traffic.cars.size,0)
+})
+
+test('only an offline launch before the first camera can stage an approaching car close by',async()=>{
+  const g=street()
+  assert(g.traffic.requestGetaway(g,{showcase:true}))
+  const v=car(g)
+  assert.ok(dist(g.p,v.p)>30&&dist(g.p,v.p)<34)
+  assert.ok(v.v>15&&v.v<17)
+  tick(g,28)
+  assert(hitGetaway(g,v,11))
+  const h=street({saved:await portable(g)})
+  assert.deepEqual(car(h).p,v.p)
+  assert.equal(car(h).driverHP,89)
+  tick(h,90)
+  assert(canCarjack(h,car(h)))
+  for(const flags of [{aim:{p:[0,4],y:1.5,axis:[1,0,0]}},{tick:1},{metroParty:new Map()}]){
+    const live=Object.assign(street(),flags)
+    assert(live.traffic.requestGetaway(live,{showcase:true}))
+    assert(dist(live.p,car(live).p)>=48)
+  }
 })
 
 test('a blocked driver respects solid walls, stops and flees through a clear door',()=>{
@@ -385,7 +463,7 @@ test('collision ownership and interrupted streaming cannot duplicate a driver or
   assert.notEqual(car(h).id,v.id)
 })
 
-test('the real Halcyon Marham Road approach reaches the driver side across a sector seam',()=>{
+test('the real Marham Road visit brings the horde and driver door into reach at the same location',()=>{
   // Generate the actual street topology for this approach only, without
   // regenerating every building, interior and parked car in the district.
   const seed='Halcyon',p=[-20.96,-30.02],yaw=-.4633
@@ -399,12 +477,15 @@ test('the real Halcyon Marham Road approach reaches the driver side across a sec
   // Keep the emergency starter vehicle away from the tested lane.
   g.vehicles.parked={id:'parked',type:'car',model:1,p:[38,-15],u:[1,0],yaw:Math.PI/2,y:0,v:0,hp:100,fuel:30}
   g.readyAtSpawn()
-  assert(g.traffic.requestGetaway(g))
+  assert(g.traffic.requestGetaway(g,{showcase:true}))
   const v=car(g)
   assert.equal(g.traffic.sim.travellers[0].edge.name,'Marham Road')
-  assert.equal(tileAt(v.p),'0:-1')
+  assert.equal(tileAt(v.p),'0:0')
+  assert.ok(dist(g.p,v.p)>30&&dist(g.p,v.p)<34)
+  assert(g.traffic.trail(v).some(p=>tileAt(p)==='0:-1'))
   assert(g.traffic.trail(v).every(p=>g.space.get(p)))
-  tick(g,150)
+  assert.ok(g.enemies.filter(z=>z.group==='chase/'+v.id).length>=18)
+  tick(g,115)
   assert.equal(tileAt(v.p),'0:0')
   g.updateContext()
   assert.equal(g.prompt?.action,'carjack')

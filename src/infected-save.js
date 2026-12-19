@@ -18,7 +18,7 @@ const details={
 }
 for(const k of Object.keys(details))details[k]=new Set(details[k])
 const travellers=new Set(words('id outfit hp missing attire'))
-const durable=new Set([...travellers,...words('gear model scale yaw pace group metro support'),...vectors,...numbers,...flags,...Object.keys(details)])
+const durable=new Set([...travellers,...words('gear model scale yaw pace group chasing metro support'),...vectors,...numbers,...flags,...Object.keys(details)])
 const transient=words('predictedReaction blendPose netAt targetSeat ragdoll')
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const finite=Number.isFinite
@@ -69,6 +69,7 @@ export function validInfectedState(z,point,id){
   for(const k in details)if(z[k]!=null&&(!record(z[k])||!Object.keys(z[k]).every(name=>details[k].has(name))))return false
   if(z.gear!=null&&!isWearable(z.gear)||z.group!=null&&!id(z.group)||z.support!=null&&!id(z.support)||
     z.metro!=null&&typeof z.metro!=='boolean'&&!id(z.metro))return false
+  if(z.chasing!=null&&(!id(z.chasing)||!/^chase\/street\/[1-9]\d{0,14}$/.test(z.chasing)))return false
   if(z.missing!==undefined&&(!Number.isInteger(z.missing)||z.missing<0||z.missing>(z.hp>0?15:31)))return false
   const {resident,press,reaction,flight,vault,descent,ingress}=z
   if(resident&&(!id(resident.id)||!point(resident.out)))return false

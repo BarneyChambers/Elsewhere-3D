@@ -394,6 +394,12 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .creation header{margin-bottom:clamp(12px,2.5vh,26px)}
 .createGrid{display:grid;grid-template-columns:minmax(236px,35%) 1fr;gap:clamp(16px,2.4vw,40px)}
 .worldPick{min-width:0}
+.survivalStarts{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
+.survivalStarts .tiny{color:var(--warm);flex-basis:100%;overflow-wrap:anywhere}
+.survivalStarts .button{flex:1 1 120px;gap:7px;min-width:0;min-height:44px;padding:8px 10px;font-size:16px;letter-spacing:.012em;text-transform:none;white-space:normal}
+.survivalStarts .button:last-child{flex-basis:178px}
+.survivalStarts .button svg{color:var(--warm);flex-shrink:0}
+.survivalStarts .button span{min-width:0}
 .fieldLog{display:grid;grid-template-columns:1.12fr 1fr;gap:20px}
 .fieldLog section,.fieldLog input{min-width:0}
 .fieldLog .row,.fieldLog .tools{flex-wrap:wrap;margin:10px 0}
