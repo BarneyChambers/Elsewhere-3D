@@ -123,8 +123,8 @@ export class Raids{
     if(!group)return false
     const site=this.sites.get(group.id)
     const attacker=source.visitor&&g.coopWorld?.visitor||g
-    if(!source.infected)provoke(g,group,site,attacker)
     a.hp=Math.max(0,a.hp-Math.ceil(power))
+    if(!source.infected&&(a.hp||group.members.some(b=>b.hp>0)))provoke(g,group,site,attacker)
     g.coopWorld?.raidCondition?.(a,source)
     a.hitAt=g.time
     a.stun=source.stun??(source.blast?.57:.34)

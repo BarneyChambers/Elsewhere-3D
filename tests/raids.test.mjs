@@ -214,3 +214,45 @@ test('an impossible post is reconsidered when the room changes, not on each scan
   g.raids.update(.85)
   assert.equal(g.raids.actors.size,4)
 })
+
+test('a smoke screen stops aimed fire without silencing the warning or clearing hostility',()=>{
+  const g=occupied(),sounds=[]
+  g.sound=id=>sounds.push(id)
+  g.p=[0,-10]
+  g.space.open.add('willow/5')
+  g.effects.flying.push({source:'fw158',p:g.p.slice(),v:[0,0],stage:'zone',y:g.y+.1,rise:0,fast:false,age:1})
+  advance(g,9)
+  assert.ok(sounds.includes('raidWarning'))
+  assert.equal(g.raids.notice.phase,'hostile')
+  assert.equal(g.health,100)
+  assert.ok(members(g).every(a=>!a.shots))
+  advance(g,5)
+  assert.ok(members(g).some(a=>a.shots>0))
+  assert.equal(sounds.filter(id=>id==='raidWarning').length,1)
+})
+
+test('the final guard cannot shout an attack order after a lethal first hit',()=>{
+  const g=occupied(),[chief,...rest]=members(g),sounds=[]
+  g.sound=id=>sounds.push(id)
+  for(const a of rest)g.raids.hurt(a,500,{infected:true})
+  g.raids.hurt(chief,500)
+  assert.equal(g.raids.notice.phase,'clear')
+  assert.equal(g.stats.holdouts,1)
+  assert.equal(sounds.includes('raidHostile'),false)
+})
+
+test('a new ambush after the crew loses contact gets a fresh order and its own deadline',()=>{
+  const g=occupied(),sounds=[]
+  g.sound=id=>sounds.push(id)
+  const [chief]=members(g)
+  g.p=[5,3]
+  g.raids.hurt(chief,10)
+  assert.equal(g.raids.notice.phase,'hostile')
+  const end=g.raids.notice.until
+  advance(g,13)
+  assert.equal(g.raids.groups.get(chief.group).phase,'idle')
+  g.raids.hurt(chief,10)
+  assert.equal(g.raids.notice?.phase,'hostile')
+  assert.ok(g.raids.notice.until>end+10)
+  assert.equal(sounds.filter(id=>id==='raidHostile').length,2)
+})

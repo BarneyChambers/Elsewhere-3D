@@ -8,7 +8,7 @@ const rows=[
   ['Thermite grenade','Incendiary',.34,'fire',39,2.15,6.4,'A concentrated bright pool that lasts longer.'],
   ['Molotov cocktail','Incendiary',.37,'fire',17,4.2,3.6,'Glass breaks on contact and a wide pool burns briefly.'],
   ['Flashbang','Disorientation',.18,'flash',0,7.8,1.06,'A sharp pulse interrupts nearby infected without damaging them.'],
-  ['Smoke grenade','Concealment',.26,'smoke',0,4.4,11,'A drifting screen breaks the infected’s line of sight.'],
+  ['Smoke grenade','Concealment',.26,'smoke',0,4.4,11,'Smoke breaks the line of sight of raiders and infected.'],
   ['Tear gas grenade','Riot control',.27,'gas',0,4.2,7.6,'Haze stalls infected until it disperses.'],
   ['Stinger grenade','Riot control',.24,'stun',0,5.3,1.19,'A concussive thump pushes the front row back.'],
   ['Anti-personnel mine','Mine',.54,'proximity',160,4.4,90,'Settles on the ground and reacts to an approaching infected.'],

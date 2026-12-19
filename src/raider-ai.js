@@ -18,13 +18,18 @@ const muzzle=a=>({p:a.p,y:a.y+watchHeight})
 // Use the same openings as the player's ballistics, including boards,
 // repaired panes, lintels and the slab between two flats. Hitting an
 // occupied car reaches its chassis, never its protected occupant.
-function sight(space,a,t){
+function shotPath(space,a,t){
   if(Math.abs(t.y-a.y)>3.3||dist2(a.p,t.p)>36**2)return false
   return space.cast(a.p,a.y+watchHeight,t.p,height(t),.036,t.driving||null,false,true)>.998
 }
+// Smoke breaks target acquisition, never the physical path of a round
+// already fired by the owner of a shared encounter.
+function sight(g,a,t){
+  return shotPath(g.space,a,t)&&!g.effects.obscured(a.p,t.p,t.y)
+}
 export function receiveShot(g,a,power){
   if(!alive(g)||g.mode!=='survival'||g.benchmark||g.serverReplica||!a||a.hp<=0||
-    !(power>0&&power<=22)||!sight(g.space,a,g))return false
+    !(power>0&&power<=22)||!shotPath(g.space,a,g))return false
   if(g.evading&&g.evading.progress>.13&&g.evading.progress<.8)return false
   if(g.driving){
     g.damageCar(power*.68)
@@ -55,7 +60,7 @@ function trespassing(g,group,site,t,leaving){
   if(!alive(t)||Math.abs(t.y-site.y)>2.45)return false
   if(inShape(t.p,site.room))return true
   if(dist2(site.p,t.p)<(leaving?10.8:8.6)**2&&front(g,site,t))return true
-  return group.members.some(a=>a.hp>0&&dist2(a.p,t.p)<(leaving?8:5.3)**2&&sight(g.space,a,t))
+  return group.members.some(a=>a.hp>0&&dist2(a.p,t.p)<(leaving?8:5.3)**2&&sight(g,a,t))
 }
 
 function focus(g,group,site){
@@ -66,7 +71,7 @@ function focus(g,group,site){
     const d=dist2(group.p,t.p)
     if(d>36**2||d>=near||Math.abs(t.y-site.y)>3.3)return
     if(!engaging&&!trespassing(g,group,site,t,group.phase==='warn'))return
-    if(engaging&&d>14**2&&!group.members.some(a=>a.hp>0&&sight(g.space,a,t)))return
+    if(engaging&&d>14**2&&!group.members.some(a=>a.hp>0&&sight(g,a,t)))return
     actor=t;near=d
   }
   if(g.metroParty)for(const t of g.metroParty.values())consider(t)
@@ -146,6 +151,8 @@ function updateWarning(g,group,site,t){
   else if(!group.remaining){
     group.phase='idle'
     if(group.lastTarget)tell(g,group,site,group.lastTarget,'safe')
+    group.lastCall=null
+    group.heard=null
   }
   group.lastTarget=t
 }
@@ -167,7 +174,7 @@ function reposition(g,group,site,a,t){
     const p=add(add(a.p,side,x*sign),delta,z)
     if(dist2(p,a.post)>5.4**2||dist2(p,site.p)<1.57**2||occupied(group,a,p,.88)||
       !footingClear(g.space,site.room,p)||g.space.cast(a.p,a.y+.86,p,a.y+.86,.27)<.995)continue
-    if(sight(g.space,{p,y:a.y},t)&&clearLine(group,a,t,p))return p
+    if(sight(g,{p,y:a.y},t)&&clearLine(group,a,t,p))return p
   }
   return a.post
 }
@@ -218,7 +225,7 @@ export function think(g,group,site){
       a.moveTo=a.post
       continue
     }
-    if(!intruder&&(!sight(g.space,a,t)||!clearLine(group,a,t))){
+    if(!intruder&&(!sight(g,a,t)||!clearLine(group,a,t))){
       if(!a.moveTo||dist2(a.moveTo,a.p)<.15||a.blocked){
         a.moveTo=reposition(g,group,site,a,t)
         a.blocked=false
