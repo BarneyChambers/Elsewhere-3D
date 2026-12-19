@@ -3,6 +3,7 @@ import {driverLook,raiderLook} from './raider-kit.js'
 import {clearScar,rememberScar,validMissing} from './raid-state.js'
 import {patrolSignal,raiderStep} from './raid-lines.js'
 import {legs,crawling} from './injury.js'
+import {changeCrouch} from './raider-injury.js'
 
 // Identity determines the kit in both builds. Never replicate a weapon
 // definition, a bag, a target object or the group's decision state.
@@ -93,7 +94,7 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     if(dist2(p,g.p)>180**2||raids.remote&&hp>0&&Object.hasOwn(g.killed,id))continue
     seen.add(id)
     const old=raids.actors.get(id)
-    const previous=old?.state,travelled=old?.travel
+    const previous=old?.state,travelled=old?.travel,lowered=old?.crouched
     const a=old||look(g.seedInt,id)
     if((missing&legs)!==legs)a.groundedAt=undefined
     else if(old&&!crawling(old)&&hit!=null)a.groundedAt=Math.min(g.time,hit+offset)
@@ -107,6 +108,7 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
       received:now,remoteShot:shot,remoteHit:hit,
       shotAt:shot==null?undefined:shot+offset,hitAt:hit==null?undefined:hit+offset,
       deathAt:death==null?undefined:death+offset,reloadAt:reload==null?undefined:reload+offset})
+    if(old)changeCrouch(a,lowered,g.time)
     if(g.serverReplica&&a.role!=='driver'){
       if(hp>0&&(missing||hp<(a.role==='leader'?124:90)))rememberScar(raids.shared,id,hp,missing)
       else clearScar(raids.shared,id)

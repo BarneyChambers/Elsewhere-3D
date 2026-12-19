@@ -12,6 +12,8 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {leftArm,rightArm,leftLeg,rightLeg,arms,legs,head,trunk} from '../src/injury.js'
 import {recordShots,queueShot} from '../src/shot-network.js'
 import {raiderRay} from '../src/raider-hit.js'
+import {changeCrouch,raiderDuck,raiderHeight} from '../src/raider-injury.js'
+import {raidRows,receiveRaids} from '../src/raid-channel.js'
 
 function shot(g,p,y,weapon='Digit7',from=g.p){
   if(g.equip.gun!==(weapon==='Digit7'?'warden':'courier'))switchGun(g,weapon)
@@ -52,6 +54,61 @@ test('rewound follow-up fire samples the displayed recoil, even after a differen
     assert.equal(a.hp,struck?0:124)
     if(struck)assert.equal(a.hitPart,head)
   }
+})
+
+test('the server rewinds a partially ducked head after a change of orders',()=>{
+  const {g,a}=group()
+  switchGun(g,'Digit7')
+  g.cooldown=0;g.time=3
+  Object.assign(a,{p:[0,-6],yaw:Math.PI,seed:0,state:'guard',crouched:true})
+  changeCrouch(a,false,g.time)
+  const context={}
+  recordShots(g,{seq:1},context)
+  g.time+=.04
+  recordShots(g,{seq:2},context)
+  a.crouched=false
+  changeCrouch(a,true,g.time)
+  g.time+=.19
+  const ray=[0,1.37,0,0,0,-1]
+  assert.notEqual(raiderRay(g,a,{p:g.p,y:ray[1],axis:ray.slice(3)})?.part,head)
+  assert.ok(queueShot(g,{id:'warden',serial:1,view:1.75,camYaw:0,pitch:0,focus:true,eye:false,ray}))
+  assert.equal(g.shots.results.at(-1).event.rewindMs,200)
+  assert.equal(a.hitPart,head)
+})
+
+test('replicas start settled and repeated packets preserve a reversing crouch',()=>{
+  const {g,a}=group(),guest=world()
+  const receive=()=>{
+    guest.time=g.time+7
+    receiveRaids(guest,[raidRows(g,g.p),null],g.time,7)
+    const peer=guest.raids.actors.get(a.id)
+    assert.ok(Math.abs(raiderHeight(peer,guest.time)-raiderHeight(a,g.time))<1e-6)
+    return peer
+  }
+  g.time=2
+  a.crouched=true
+  const peer=receive()
+  assert.equal(raiderDuck(peer,guest.time),1)
+  a.crouched=false
+  changeCrouch(a,true,g.time)
+  receive()
+  g.time+=.027
+  receive()
+  const bend=raiderDuck(peer,guest.time)
+  assert.ok(bend>.4&&bend<.6)
+  a.crouched=true
+  changeCrouch(a,false,g.time)
+  receive()
+  assert.equal(raiderDuck(peer,guest.time),bend)
+  g.time+=.017
+  receive()
+  assert.ok(raiderDuck(peer,guest.time)>bend)
+  g.time+=.5
+  receive()
+  assert.equal(raiderDuck(peer,guest.time),1)
+  a.missing=leftLeg
+  receive()
+  assert.equal(raiderDuck(peer,guest.time),0)
 })
 
 test('aimed rifle shots remove only the exposed limb and leave a clear lane to the next target',()=>{

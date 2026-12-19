@@ -9,7 +9,7 @@ import {breakCrossed} from './windows.js'
 import {blocksGuard,repel} from './raid-contact.js'
 import {defend} from './raider-support.js'
 import {arms,crawling} from './injury.js'
-import {raiderReloadTime} from './raider-injury.js'
+import {changeCrouch,raiderReloadTime} from './raider-injury.js'
 import {canOpen} from './raider-route-grid.js'
 import {armed,decide,dispatch,secure,stride} from './raider-tactics.js'
 
@@ -206,6 +206,7 @@ export function think(g,group,site){
     const intruder=contacts?.get(a)
     const previous=a.state,lowered=a.crouched
     const clear=decide(g,group,site,a,t,intruder)
+    changeCrouch(a,lowered,g.time)
     // Wait for the visible muzzle to rise and sample the sightline again
     // on the next decision before allowing a shot over low cover.
     if(lowered&&!a.crouched)a.delay=Math.max(a.delay,.21)

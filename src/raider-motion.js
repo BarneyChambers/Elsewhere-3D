@@ -4,7 +4,7 @@ import {arms,legs,leftArm,rightArm,leftLeg,rightLeg,head} from './injury.js'
 import {soleProfile} from './treads.js'
 import {reach} from './grip.js'
 import {weaponFit} from './weapon-design.js'
-import {raiderDescent,raiderImpulse} from './raider-injury.js'
+import {raiderDescent,raiderDuck,raiderImpulse} from './raider-injury.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const up=new Vector3(0,1,0)
@@ -20,11 +20,10 @@ export class RaiderMotion{
     const ground=missing===legs
     this.limp=missing&&!ground?missing:0
     this.floor=ground
-    const low=!missing&&(a.crouched||e.folded)?1:0
     const search=a.state==='search'||a.state==='investigate'
     const turn=(a.moveYaw??a.yaw)-a.yaw
     const blend=(key,target,rate=15)=>e[key]=decay(e[key]??target,target,rate,dt)
-    const duck=this.duck=blend('duck',low,24)
+    const duck=this.duck=e.duck=e.folded&&!missing?decay(e.duck??1,1,24,dt):raiderDuck(a,time)
     const stalk=this.stalk=blend('stalk',search?1:0,10)
     const side=this.side=blend('sideStep',Math.sin(turn))
     const forward=this.forward=blend('along',Math.cos(turn))
@@ -82,14 +81,17 @@ export class RaiderMotion{
     const t=rig.time,s=limp===leftLeg?-1:1
     const land=limp?.5+.5*Math.cos(rig.phase):0
     const aim=raise*(1-duck)
-    const low=limp?.168+move*(land-.5)*.103:(e.model===1?.287:.381)*duck+.055*aim+.041*stalk*(1-raise)
+    const crouch=(e.model===1?.287:.381)*duck
+    const low=limp?.168+move*(land-.5)*.103:.055*aim+.041*stalk*(1-raise)
     const transfer=Math.sin(rig.phase)**2
     const step=limp?0:move*(1-duck)*(.016+.044*transfer+.026*Math.abs(side))
     const drop=floor?.168:low+step+this.drop
     const weight=1-sink
     const glide=Math.sin(rig.phase)*move
     hips.position.x+=weight*((limp?s*(.034+.036*land):.019*glide)+this.hipX)
-    hips.position.y+=(rig.standing.y-drop-hips.position.y)*(floor||limp?1:Math.max(f,duck,aim,stalk,move))
+    // The crouch depth is already blended. Weighting it twice leaves
+    // the visible head about a hand above the target halfway down.
+    hips.position.y+=(rig.standing.y-drop-hips.position.y)*(floor||limp?1:Math.max(f,duck,aim,stalk,move))-crouch
     hips.position.z+=weight*(this.hipZ+.016*duck+.019*stalk)+.021*aim
     if(floor){
       const bounce=Math.max(0,time-e.groundedAt-.4)
@@ -107,7 +109,7 @@ export class RaiderMotion{
     head.rotateY(peek)
     // A crouch, a stagger and a limp all shorten the leg chain. Solve
     // against the ground rather than lowering the boots through it.
-    if(!floor&&(move>.001||drop>.001))this.plant(rig,e,space)
+    if(!floor&&(move>.001||drop+crouch>.001))this.plant(rig,e,space)
   }
 
   plant(rig,e,space){

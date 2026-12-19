@@ -1,4 +1,4 @@
-import {clamp,dist2,dot,heading,mix,right,sub} from './geo.js'
+import {clamp,decay,dist2,dot,heading,mix,right,sub} from './geo.js'
 import {arms,legs,head,trunk,leftArm,rightArm,leftLeg,rightLeg,crawling} from './injury.js'
 import {exitHead,exitStance,leadSide} from './driver-exit.js'
 import {handling} from './fire-control.js'
@@ -8,6 +8,22 @@ import {blades} from './melee-kit.js'
 // importing any display assets into the simulation or the server.
 const shortRig=a=>a.role!=='driver'&&a.seed%4===1
 export const raiderReloadTime=a=>a.missing&arms?2:1.7
+
+// Pose and collision sample the same clock, independent of render rate.
+// A new arrival or a checkpoint has only the settled stance. A reversal
+// starts at the fraction already reached, not at the old endpoint.
+export function raiderDuck(a,now,lowered=a.crouched){
+  if(a.missing&legs)return 0
+  const target=lowered?1:0
+  if(a.crouchAt==null||!Number.isFinite(now)||now-a.crouchAt>=.4)return target
+  return decay(a.crouchFrom,target,24,Math.max(0,now-a.crouchAt))
+}
+
+export function changeCrouch(a,lowered,now){
+  if(!!lowered===!!a.crouched)return
+  a.crouchFrom=raiderDuck(a,now,!!lowered)
+  a.crouchAt=now
+}
 
 // The same local kick drives both the fitted skeleton and the shot pose,
 // including when the room samples an earlier frame. Resolve the incoming
@@ -50,22 +66,21 @@ export function raiderDescent(a,now){
 
 // Relative metres above the contact floor. A seated casualty remains a
 // target below the windowsill, with no standing head or shins to hit.
-export function raiderHeight(a,now){
+export function raiderHeight(a,now,duck=raiderDuck(a,now)){
   const short=shortRig(a)
   if(crawling(a))return mix(short?1.22:1.38,short?.7:.78,raiderDescent(a,now))
   if(a.missing&legs)return short?1.22:1.38
-  if(a.crouched)return short?1.06:1.14
   const exit=a.role==='driver'&&exitStance(a.pitch)
   if(exit)return exitHead(leadSide(a.seed),exit).y
-  return (a.state==='aim'?1.51:1.56)-(short?.16:0)
+  const upright=(a.state==='aim'?1.51:1.56)-(short?.16:0)
+  return mix(upright,short?1.06:1.14,duck)
 }
-export function raiderChest(a,now){
+export function raiderChest(a,now,duck=raiderDuck(a,now)){
   const short=shortRig(a)
   if(crawling(a))return mix(short?.94:1.08,short?.39:.45,raiderDescent(a,now))
   if(a.missing&legs)return short?.94:1.08
-  if(a.crouched)return short?.76:.83
   const exit=a.role==='driver'&&exitStance(a.pitch)
-  return (short?1.07:1.21)-(exit?.duck||0)*.25
+  return mix(short?1.07:1.21,short?.76:.83,duck)-(exit?.duck||0)*.25
 }
 
 export function cuttingEdge(id){

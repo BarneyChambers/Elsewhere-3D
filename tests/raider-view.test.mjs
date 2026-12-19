@@ -17,9 +17,10 @@ import {weaponMaterial} from '../src/weapon-finish.js'
 import {weaponFit} from '../src/weapon-design.js'
 import {library} from '../src/crowd.js'
 import {world as game} from './fixture.mjs'
+import {house} from './raid-house.mjs'
 import {leadSide} from '../src/driver-exit.js'
 import {humansInView,raiderRay} from '../src/raider-hit.js'
-import {raiderHeight,raiderReloadTime,woundRaider} from '../src/raider-injury.js'
+import {changeCrouch,raiderHeight,raiderReloadTime,woundRaider} from '../src/raider-injury.js'
 import {head as headPart,leftArm,rightArm,leftLeg,rightLeg,arms,legs,trunk} from '../src/injury.js'
 import {fragmentLimit} from '../src/wound-view.js'
 import {vertex,fragment,shadowFragment} from '../src/shaders.js'
@@ -172,6 +173,51 @@ function aimedPart(g,a,p,y,target){
   const axis=target.clone().sub(new Vector3(p[0],y,p[1])).normalize().toArray()
   return raiderRay(g,a,{p,y,axis})?.part
 }
+
+test('the visible head remains targetable as a wounded guard takes cover then peeks again',()=>{
+  const {street,view}=fixture(),g=game({},house())
+  g.raids.update(0)
+  const a=g.raids.groups.values().next().value.members[0]
+  g.time=2;g.p=[0,-12];g.space.open.add('willow/5')
+  Object.assign(a,{yaw:Math.PI,p:[0,-19],state:'aim',pitch:0})
+  street.sync(view,g,0)
+  assert.ok(g.raids.hurt(a,48,{part:trunk,from:g.p,weapon:'courier'}))
+  const changes=[]
+  for(let frame=1;frame<=77;frame++){
+    const was=!!a.crouched
+    g.time+=1/60
+    g.raids.update(1/60)
+    street.sync(view,g,0)
+    if(was!==!!a.crouched)changes.push(a.crouched)
+    const centre=bounds(street,a.id,undefined,'Head').getCenter(new Vector3())
+    assert.equal(aimedPart(g,a,g.p,1.57,centre),headPart,JSON.stringify({frame,centre}))
+  }
+  assert.deepEqual(changes,[true,false])
+})
+
+test('interrupted crouches blend once, including when frames are skipped',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  for(let k=0;k<4;k++){
+    const a=add(k,{seed:k,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',pitch:0})
+    sync(.6)
+    for(const duration of [.04,.03,.38,.48]){
+      const start=g.time,was=!!a.crouched,prior=raiderHeight(a,start)
+      a.crouched=!was
+      changeCrouch(a,was,start)
+      assert.ok(Math.abs(raiderHeight(a,start)-prior)<1e-8)
+      for(const age of [0,.012,.024,duration]){
+        sync(start+age-g.time)
+        const p=bounds(street,a.id,undefined,'Head').getCenter(new Vector3())
+        assert.ok(Math.abs(p.y-raiderHeight(a,g.time))<.065,JSON.stringify({k,age,p}))
+        assert.equal(aimedPart(g,a,[0,5],1.57,p),headPart)
+        assert.equal(aimedPart(g,a,[5,0],1.57,p),headPart)
+      }
+    }
+    g.raids.actors.clear()
+    sync(.1)
+  }
+})
 
 test('a follow-up round reaches the fitted head throughout a sideways kick or knee buckle',()=>{
   const {g,street,view,add,sync}=fixture()

@@ -4,7 +4,7 @@ import {driverLean,exitHand,exitHead,exitStance,leadSide} from './driver-exit.js
 import {coachPlan} from './coach/plan.js'
 import {getawayDriver,hitGetaway} from './getaway.js'
 import {head,trunk,leftArm,rightArm,leftLeg,rightLeg,legs,crawling} from './injury.js'
-import {raiderHeight,raiderChest,raiderDescent,raiderImpulse} from './raider-injury.js'
+import {raiderHeight,raiderChest,raiderDescent,raiderDuck,raiderImpulse} from './raider-injury.js'
 import {shotPower} from './fire-control.js'
 
 const sides=[[-1,leftArm,leftLeg],[1,rightArm,rightLeg]]
@@ -54,7 +54,7 @@ function silhouette(a,aim,seat,exit,minimum,now){
     check(head,top,top,a.radius)
     check(trunk,point(a.base-a.y+.17),point(-.25),.205)
   }else{
-    const down=crawling(a),limp=!!(a.missing&legs),crouched=!limp&&a.crouched
+    const down=crawling(a),limp=!!(a.missing&legs),low=raiderDuck(a,now)
     const raised=a.state==='aim'||a.state==='warn'
     const duck=exit?.duck||0,lead=exit&&leadSide(a.seed),h=exit&&exitHead(lead,exit)
     const fall=down?raiderDescent(a,now):0
@@ -62,19 +62,19 @@ function silhouette(a,aim,seat,exit,minimum,now){
     const r=recoil(a,now,duck,fall,down,driver)
     // A shooter leans over the stock. On one boot the head follows
     // the supporting leg. Keep the original radius as the body moves.
-    const lean=driver||down?0:limp?(a.missing&leftLeg?.116:-.011):crouched?.087:raised?.064:.029
-    const headReach=down?mix(.16,-.10,fall):limp?.16:crouched?.23:raised?.1:.06
-    const top=point((h?.y??raiderHeight(a,now))-r.dip,(h?.side??lean)+r.top,(h?.forward??headReach)+r.forward)
+    const lean=driver||down?0:limp?(a.missing&leftLeg?.116:-.011):mix(raised?.064:.029,.087,low)
+    const headReach=down?mix(.16,-.10,fall):limp?.16:mix(raised?.1:.06,.23,low)
+    const top=point((h?.y??raiderHeight(a,now,low))-r.dip,(h?.side??lean)+r.top,(h?.forward??headReach)+r.forward)
     check(head,top,top,.16)
-    const nominal=exit?1.21-.25*duck:raiderChest(a,now)
+    const nominal=exit?1.21-.25*duck:raiderChest(a,now,low)
     const chest=nominal-r.drop
     const start=down&&fall<1?raiderChest(a,a.groundedAt):chest
-    const hip=down?mix(start*.70,.19,fall):exit ? .85-.116*duck : nominal*(crouched?.65:.70)-r.drop
-    const forward=(down?mix(.09,-.08,fall):limp?.09:crouched?.14:.145*duck)+r.reach
+    const hip=down?mix(start*.70,.19,fall):exit ? .85-.116*duck : nominal*mix(.70,.65,low)-r.drop
+    const forward=(down?mix(.09,-.08,fall):limp?.09:mix(.145*duck,.14,low))+r.reach
     check(trunk,point(hip,r.hip,r.push),point(chest+.04,r.side,forward),down?.182:.206)
     for(const [s,arm,leg] of sides){
       if(!(a.missing&leg)){
-        const knee=point(hip*.56,s*(limp?.106:.143),crouched?.23:.063+duck*.13)
+        const knee=point(hip*.56,s*(limp?.106:.143),mix(.063+duck*.13,.23,low))
         check(leg,point(hip,s*.103+r.hip,r.push),knee,.113)
         check(leg,knee,point(.107,s*(limp?.109:.148)),.095)
       }
@@ -99,12 +99,12 @@ function silhouette(a,aim,seat,exit,minimum,now){
         // hand it takes over the trigger and the stock changes shoulders.
         const pitch=clamp((a.pitch||0)+(a.state==='warn'?.27:0)+r.kick,-.78,.92)
         const swap=a.missing&rightArm,support=s<0&&!swap
-        const reach=(support?.46:.25)-(crouched?.06:0)
+        const reach=(support?.46:.25)-.06*low
         const grip=swap?-.12:support?.08:.15
         elbow=point(chest-.104-.13*Math.sin(pitch),s*.276+r.side,forward+.127)
         // The weapon swings first. Reach then drops the support wrist
         // away from the fore-end. Keep the trigger hand attached.
-        wrist=point(chest+(crouched?.17:.14)-reach*Math.sin(pitch)+(loose?.85*r.releaseY:0),
+        wrist=point(chest+mix(.14,.17,low)-reach*Math.sin(pitch)+(loose?.85*r.releaseY:0),
           r.side+grip+(loose?r.sway*(reach+.19)-r.releaseX:0),
           forward+reach*Math.cos(pitch)+(loose?r.releaseZ-.06*r.power:0))
       }else if(loose){
