@@ -60,9 +60,9 @@ function contact(type,raw){
 // Re-test cover to the struck side and height, including a knee below a
 // windowsill, a lowered head and a seated casualty. The leader owns the
 // silhouette, current door state and true distance for damage falloff.
-function mark(a,part){
-  const chest=raiderChest(a)
-  if(part===head)return {p:a.p,y:a.y+raiderHeight(a)}
+function mark(a,part,now){
+  const chest=raiderChest(a,now)
+  if(part===head)return {p:a.p,y:a.y+raiderHeight(a,now)}
   if(part&(arms|legs)){
     const low=part&legs,side=part&(leftArm|leftLeg)?-1:1
     return {p:add(a.p,right(a.yaw),side*(low?.132:.25)),y:a.y+(low?chest*.36:chest-.066)}
@@ -75,7 +75,7 @@ function blastPower(g,target,v,hit){
   const {power,radius,kind}=blastProfile({source:weapon,fast:launcher(weapon)})
   const fire=kind==='fire'
   if(!power||fire&&v||hit.value>power)return
-  const y=v?target.y-.18:target.y+Math.min(fire?.84:.91,raiderChest(target))
+  const y=v?target.y-.18:target.y+Math.min(fire?.84:.91,raiderChest(target,g.time))
   const d=Math.sqrt(dist2(from,target.p)+(fire?0:(y-blastY)**2))
   if(d>=radius||fire&&Math.abs(y-blastY)>1.94||
     g.space.cast(from,blastY,target.p,y,.022,v?.id,false,!fire)<.999)return
@@ -89,14 +89,22 @@ function damage(g,p,a,v,hit){
   const distance=Math.sqrt(dist2(a.p,p.p))
   if(distance>(melee?5:vehicle?7:v?110:72))return
   const origin=p.y+(vehicle?.77:p.crouch?.97:1.37)
-  const to=v?a:mark(a,part),ignore=v?.id||p.car?.id
+  const to=v?a:mark(a,part,g.time),ignore=v?.id||p.car?.id
   if(g.space.cast(p.p,origin,to.p,to.y,melee?.069:.025,ignore,false,!melee&&!vehicle)<.997)return
   if(vehicle){
     if(part!==trunk||!Number.isFinite(p.speed))return
     // Allow one pose interval for the initial impact and deceleration.
     return Math.min(value,Math.max(0,Math.abs(p.speed)+3-1.2)*14)
   }
-  if(blast)return weapon?blastPower(g,a,v,hit):value<=256?value:undefined
+  if(blast){
+    if(!weapon)return value<=256?value:undefined
+    // Private poses don't establish a projectile's flight path. A blast
+    // around a corner requires solo or dedicated projectile simulation.
+    // Bound the reported point by the blast radius before tracing to it.
+    const amount=blastPower(g,a,v,hit)
+    if(amount&&g.space.cast(p.p,origin,hit.from,hit.blastY,.019,ignore,false,true)>=.997)return amount
+    return
+  }
   if(melee){
     const style=blades[weapon]
     if(Math.abs(a.y-p.y)>.84||distance>(weapon==='sword'?2.6:style?1.85+style.reach:3.2))return
@@ -261,13 +269,19 @@ export class RaidRelay{
     // Bring the local group back without a second loot roll.
     for(const a of this.local.actors.values()){
       if(Object.hasOwn(g.killed,a.id)&&a.hp>0)a.hp=0
-      if(a.hp<=0){a.state='dead';a.deathAt??=g.time}
+      if(a.hp<=0){
+        const body=this.bodies.get(a.id)
+        a.missing|=body?.missing||0
+        a.state='dead'
+        a.deathAt??=Math.min(body?.at??g.time,g.time)
+      }
     }
     for(const id of this.local.scars.keys())if(Object.hasOwn(g.killed,id))clearScar(this.local,id)
     r.shared=this.local
     r.remote=false
     r.notice=null
     this.local=null
+    this.bodies=null
     g.trafficReplica=false
     const changed=traffic.cars.size||this.cars.size
     traffic.cars=this.cars
@@ -316,15 +330,24 @@ export class RaidRelay{
     return missing
   }
   corrected(packet){
-    if(!packet.raidScars||!Array.isArray(packet.confirmed)||packet.confirmed.length>24)return
+    if(!Array.isArray(packet.confirmed)||packet.confirmed.length>24)return
     const {g,world:w}=this
-    for(const [n,hp,missing] of packet.raidScars){
+    for(const row of packet.confirmed){
+      if(!Array.isArray(row)||row.length!==2||row[1]!=='applied'&&row[1]!=='claimed')continue
+      const [n,status]=row
       const sent=this.tickets.get(n)
-      if(!sent||sent.until<=w.elapsed||w.conditions.has(sent.id)||
-        !packet.confirmed.some(row=>row?.[0]===n&&row[1]==='applied'))continue
+      if(!sent)continue
+      // A normal acknowledgement without an offscreen delta consumes
+      // this ticket too. A replay cannot attach a different wound later.
       this.tickets.delete(n)
-      if(!hp)g.killed[sent.id]??=g.clock
-      else if(!Object.hasOwn(g.killed,sent.id))this.remember(sent.id,hp,missing)
+      if(status!=='applied'||sent.until<=w.elapsed||w.conditions.has(sent.id))continue
+      const correction=packet.raidScars?.find(c=>c[0]===n)
+      if(!correction)continue
+      const [,hp,missing]=correction
+      if(!hp){
+        g.killed[sent.id]??=g.clock
+        if(this.local.actors.has(sent.id)&&!this.bodies.has(sent.id))this.bodies.set(sent.id,{missing})
+      }else if(!Object.hasOwn(g.killed,sent.id))this.remember(sent.id,hp,missing)
     }
   }
   // Build the optional channels without committing a transfer. A rejected
@@ -540,6 +563,7 @@ export class RaidRelay{
     if(packet.raids!==undefined){
       if(!this.local){
         this.local=r.shared
+        this.bodies=new Map()
         r.remote=true
         r.shared={actors:new Map(),groups:new Map(),scars:new Map()}
         this.cars=roads.cars
@@ -565,7 +589,14 @@ export class RaidRelay{
       receiveRaids(g,packet.raids,packet.raidTime,g.time-packet.raidTime)
       // A guard may leave the transmitted set before the party splits.
       // Remember an observed wound immediately, never the partial AI.
-      for(const a of r.actors.values())if(a.hp>=1&&resident(a.id)){
+      for(const a of r.actors.values())if(resident(a.id)){
+        if(a.hp<1){
+          // Preserve the last observed body even after it leaves the
+          // projection, without putting a fatal mask on a living local.
+          if(!a.hp&&this.local.actors.has(a.id)&&!this.bodies.has(a.id))
+            this.bodies.set(a.id,{missing:a.missing,at:a.deathAt})
+          continue
+        }
         const report=this.world.conditions.get(a.id)
         if(report?.origin){
           a.hp=Math.min(a.hp,report.row[2])

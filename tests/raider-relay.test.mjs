@@ -8,19 +8,22 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {leftArm,rightArm,leftLeg,rightLeg,arms,legs,head,trunk} from '../src/injury.js'
 import {pose} from '../src/peer-motion.js'
 import {switchGun} from '../src/field-kit.js'
+import {shotPower} from '../src/fire-control.js'
 import {facing,heading,sub} from '../src/geo.js'
 import {getawayDriver} from '../src/getaway.js'
 
 const wire=data=>JSON.parse(JSON.stringify(data))
-function home(){
-  const g=world({seed:'Unit',nonce:9,mode:'survival'},house())
+function home(wall){
+  const tile=house()
+  if(wall)tile.solids.push(wire(wall))
+  const g=world({seed:'Unit',nonce:9,mode:'survival'},tile)
   g.readyAtSpawn()
   g.raids.update(0)
   return g
 }
 
-function party(){
-  const a=home(),b=home(),snapshots=[],intents=[]
+function party(wall){
+  const a=home(wall),b=home(wall),snapshots=[],intents=[]
   const guest=new CoopWorld(b,{host:false,send:p=>{
     intents.push(wire(p))
     host.receive(wire(p))
@@ -176,6 +179,43 @@ test('legacy health, invalid masks and reused report tickets do not create extra
   assert(!Object.hasOwn(guest.g.killed,id))
 })
 
+test('an ordinary confirmation cannot be replayed with a new terminal correction',()=>{
+  const {b,local,id,together,guest,snapshots}=party()
+  sever(b,local,leftArm)
+  together()
+  const saved=snapshots.find(s=>s.confirmed)
+  assert(saved&&!saved.raidScars&&!guest.conditions.size)
+  guest.receive({kind:'snapshot',seq:guest.seen+1,confirmed:saved.confirmed,
+    raidScars:[[saved.confirmed[0][0],0,15]]})
+  guest.dispose()
+  assert(!Object.hasOwn(b.killed,id))
+  assert.equal(local.hp,104)
+  assert.equal(local.missing,leftArm)
+})
+
+test('the final observed limb loss and fall time survive leaving the projection before a split',()=>{
+  const {a,b,chief,local,id,guest,together,send}=party()
+  a.time=60;b.time=11
+  together()
+  for(const bit of [leftArm,rightArm,leftLeg,rightLeg]){
+    sever(a,chief,bit)
+    send()
+  }
+  const body=b.raids.actors.get(id)
+  assert.equal(body.missing,15)
+  assert.equal(body.hp,0)
+  assert(local.hp>0&&local.missing!==15)
+  a.p=[88,0];b.p=[89,0]
+  a.time+=6;b.time+=6
+  send()
+  assert(!b.raids.actors.has(id))
+  guest.dispose()
+  assert.equal(local.hp,0)
+  assert.equal(local.missing,15)
+  assert.equal(local.deathAt,body.deathAt)
+  assert(!b.stats.raiders&&!b.cache['drop/'+id])
+})
+
 function aim(g,p,y){
   if(g.equip.gun!=='warden')switchGun(g,'Digit7')
   const [x,z]=sub(p,g.p),h=g.y+1.37,d=Math.hypot(x,y-h,z)
@@ -185,8 +225,8 @@ function aim(g,p,y){
   g.horde.shoot()
   assert(g.shotFX.hit)
 }
-function street(distance=6){
-  const room=party(),{a,b,chief,send}=room
+function street(distance=6,wall){
+  const room=party(wall),{a,b,chief,send}=room
   a.p=[12,0];b.p=[0,0]
   chief.p=[0,-distance];chief.yaw=Math.PI
   send()
@@ -236,6 +276,41 @@ test('a real low sword sweep and a delayed ground burst preserve contact side an
   assert(Math.abs(chief.hitYaw+Math.PI/2)<.001)
   assert(chief.hp>0&&chief.hp<124)
   assert.equal(b.raids.actors.get(id).hp,chief.hp)
+})
+
+test('the private relay cannot infer an unseen landing from a visible target above low cover',()=>{
+  const {b,chief,id,send,intents}=street(7,{a:[-4,-4],b:[4,-4],y:0,r:.05,h:.68})
+  const p=[0,-5.4],y=.12
+  assert(b.space.cast(b.p,1.37,chief.p,1.1,.025)>.99)
+  assert(b.space.cast(p,y,chief.p,.91,.022)>.99)
+  assert(b.space.cast(b.p,1.37,p,y,.019)<.99)
+  b.effects.detonate(b,{p,y})
+  send()
+  assert(intents.at(-1).commands.some(c=>c[1]===id&&c[3]==='blast'))
+  assert.equal(chief.hp,124)
+  b.p=[4,-6]
+  send()
+  b.effects.detonate(b,{p,y})
+  send()
+  assert(chief.hp<124)
+})
+
+test('a descending head is exposed until the guard drops below the sill',()=>{
+  const {a,b,chief,id,send}=street(6,{a:[-4,-5],b:[4,-5],y:0,r:.06,h:1.1})
+  switchGun(b,'Digit6')
+  chief.missing=legs
+  chief.groundedAt=chief.hitAt=a.time
+  send()
+  const fire=()=>{
+    assert(b.raids.hurt(b.raids.actors.get(id),shotPower('courier',6,head,false),{part:head,weapon:'courier'}))
+    send()
+  }
+  fire()
+  assert(chief.hp>0&&chief.hp<124)
+  const hp=chief.hp
+  a.time+=.5;b.time+=.5
+  fire()
+  assert.equal(chief.hp,hp)
 })
 
 test('emerging from a weapon switch cannot validate an expired hit or a hit behind a closed door',()=>{
