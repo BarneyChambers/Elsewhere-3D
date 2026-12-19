@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {input,world} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {dist,tileAt} from '../src/geo.js'
+import {dist,line,tileAt} from '../src/geo.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from '../src/motor-record.js'
 import {adverts,advertAt,hasListings,readClassifieds} from '../src/classifieds.js'
 import {lookUpCars} from '../src/classifieds-world.js'
@@ -11,6 +11,16 @@ import {range} from '../src/range.js'
 import {measureStock} from '../src/handling-run.js'
 import {roadRatings} from '../src/road-ratings.js'
 import {motorPanel,motorAction} from '../src/motor-panel.js'
+
+test('classifieds respect the same long forks as parked cars in the next sector',()=>{
+  const p=[0,0],tags={highway:'tertiary',width:7,lanes:'2',maxspeed:'40'}
+  const roads=[line('left',[p,[-5,-120]],tags),line('right',[p,[5,-120]],tags)]
+  const w={s:8,query:()=>roads}
+  const listed=()=>lookUpCars(w,[0,-128]).some(v=>v.id==='left/1/22/3')
+  assert.ok(listed(),'control car beside a street with no junction')
+  roads.push(line('main',[[-120,0],[120,0]],{highway:'secondary',width:8,lanes:'2'}))
+  assert.equal(listed(),false,'the fork mouth spans the sector seam and covers the parking spot')
+})
 
 const saloon=()=>({id:'longroad/saloon',model:0,y:0,p:[2,0],u:[0,-1],v:0,yaw:0,hp:100,fuel:80})
 test('log and instruments keep the same identity, trip and speed through a save',()=>{

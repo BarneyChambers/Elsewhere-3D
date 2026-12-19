@@ -5,13 +5,13 @@ import {parkedOn} from './streets.js'
 import {planJunctions} from './junctions.js'
 import {assignFleet} from './delivery.js'
 
-// A single Elsewhere query with the same halo used by Sector. Index
+// A single Elsewhere query with the same road survey as Land. Index
 // candidate road segments by sector rather than repeatedly meshing
 // hundreds of tiles just to list the cars. The ad omits the business
 // paint job because it can depend on neighbouring furnished rooms.
 export function lookUpCars(world,p){
   const records=new Map(),ads=[]
-  const bounds=centerBox(p,bookRadius+SIZE+48)
+  const bounds=centerBox(p,bookRadius+272)
   const tiles=streetFeatures(world,bounds)
   for(const f of tiles){
     const t=f.tags
@@ -29,7 +29,7 @@ export function lookUpCars(world,p){
       let s=records.get(id)
       if(!s){
         const box=centerBox([i*SIZE,j*SIZE],HALF)
-        s={box,inner:pad(box,35),seed:world.s,fs:[],paths:[],tracks:[],blocks:[],stations:[],owns:q=>tileAt(q)===id}
+        s={box,inner:pad(box,35),seed:world.s,fs:[],junctions:[],paths:[],tracks:[],blocks:[],stations:[],owns:q=>tileAt(q)===id}
         records.set(id,s)
       }
       s.fs.push(f)
@@ -39,8 +39,14 @@ export function lookUpCars(world,p){
       if(station)s.stations.push(f)
     }
   }
+  // A parked car can be a whole sector away from the point where a
+  // fork starts. Share its shape across every affected parking sector.
+  for(const junction of planJunctions(tiles,centerBox(p,bookRadius))){
+    const [x0,z0,x1,z1]=pad(junction.box,6)
+    for(let i=tile(x0);i<=tile(x1);i++)for(let j=tile(z0);j<=tile(z1);j++)
+      records.get(tileKey(i,j))?.junctions.push(junction)
+  }
   for(const sector of records.values()){
-    sector.junctions=planJunctions(sector.fs,sector.box)
     for(const f of sector.paths){
       if(!hits(sector.inner,f.box))continue
       parkedOn(sector,f,(id,q,r)=>{

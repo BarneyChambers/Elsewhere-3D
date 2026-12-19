@@ -174,11 +174,30 @@ test('a narrow shared stem must fit both straight lengths and stay on the same l
   const clean=turn(unbroken)
   assert.ok(clean?.arms.some(a=>a.fork))
   assert.deepEqual(turn(unbroken.slice().reverse()),clean)
+  const sampled=branch()
+  sampled.p.splice(1,0,[25/24,-25],[66/24,-66])
+  const graded=turn([side,sampled,main])
+  assert.equal(graded?.p.length,clean.p.length,'a straight grade sample is not the end of an approach')
+  assert.ok(graded.p.every((p,i)=>dist(p,clean.p[i])<1e-8))
+  sampled.p[1]=[3,-25]
+  assert.ok(!turn([side,sampled,main])?.arms.some(a=>a.fork),'a real turn ends the shared approach')
   assert.ok(!turn([side,branch(28),main])?.arms.some(a=>a.fork))
   for(const t of [{tunnel:'yes'},{bridge:'yes'},{layer:'1'},{oneway:'yes'},{lanes:'3'},{surface:'dirt'}])
     assert.ok(!turn([side,branch(120,t),main])?.arms.some(a=>a.fork))
   const cut=line('crossing',[[-7,-52],[15,-52]],{highway:'residential',width:6})
   assert.ok(!turn([...unbroken,cut])?.arms.some(a=>a.fork))
+})
+
+test('two opposing long forks share their straight length across the survey boundary',()=>{
+  const tags={highway:'tertiary',width:7,lanes:'2',maxspeed:'40'}
+  const p=[0,6],end=[6.9,224.5]
+  const fs=[line('left',[p,[-end[0],end[1]]],tags),line('right',[p,end],tags),
+    line('main',[[-120,6],[120,6]],{highway:'secondary',width:8,lanes:'2'}),line('north',[p,[0,-140]],tags),
+    line('far1',[end,[11,152]],tags),line('far2',[end,[69,231]],tags)]
+  const near=(roads,z)=>planJunctions(roads,centerBox([0,z],192)).find(j=>inShape([0,-.5],j))
+  assert.ok(near(fs.slice(0,4),-192)?.arms.some(a=>a.fork))
+  assert.equal(near(fs,192),undefined)
+  assert.equal(near(fs,-192),undefined)
 })
 
 test('fork paint covers the original dividers and continues the same two outer lines across a tile boundary',t=>{

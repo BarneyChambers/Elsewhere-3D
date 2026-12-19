@@ -33,11 +33,15 @@ function approach(f,i,step,nodes){
   const t=f.tags,p=f.p[i],u=unit(sub(f.p[i+step],p)),v=normal(u)
   let span=0
   let way=f,k=i,dir=step,connector=!!f.atGrade
-  while(span<(connector?36:18)){
+  // A straight can carry survey points between the mouths of two
+  // opposing forks. Look through those grade samples to the next turn.
+  const w=width(t),one=driveDirection(t)
+  const reach=w>=6.3&&w<8&&!one&&(!t.lanes||+t.lanes===2)?2*forkReach:18
+  while(span<(connector?36:reach)){
     k+=dir
     const q=way.p[k]
     if(!q||dot(sub(q,p),u)<=0||Math.abs(dot(sub(q,p),v))>.04)break
-    if(connector&&dist2(p,q)<=span*span)break
+    if(dist2(p,q)<=span*span)break
     span=dist(p,q)
     const next=nodes.get(key(q,100))
     if(next?.length>=3){
@@ -58,8 +62,6 @@ function approach(f,i,step,nodes){
     }
   }
   const surface=f.roadSurface||roadSurface(t)
-  const one=driveDirection(t)
-  const w=width(t)
   return {u,w:w*.5,span,walk:vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
     stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
     inbound:one!==step,oneWay:!!one,lined:linedRoute(t)&&roadMaterials[surface]<24}
@@ -158,7 +160,9 @@ function layout(centre,arms,signals,crosswalks){
 // Work on full centre lines in the sector halo. The clipped traffic lanes
 // alone lose the opposite approach when a corner straddles a sector edge.
 export function planJunctions(fs,box){
-  const reach=pad(box,forkReach),limit=pad(reach,forkReach)
+  // Include the mouths and kerbs just outside the region, plus the far
+  // end of a shared straight. Stay within the 272 m Land survey margin.
+  const apron=8,reach=pad(box,forkReach+apron),limit=pad(reach,forkReach+16)
   // Only confirmed ground crossings may interrupt an expressway. The
   // atlas keeps the original deck and route graph for navigation.
   const crossings=fs.some(f=>f.atGrade&&ranks[f.tags.highway]&&hits(f.box,limit))
