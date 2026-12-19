@@ -1,6 +1,6 @@
 import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
-import {LoadControl,prepareView,startAgain,loadProblem} from './load-control.js'
+import {LoadControl,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
@@ -586,15 +586,24 @@ class App{
     // A link can change both position and time of day. Resolve its wildlife
     // only after applying the view, without advancing the simulation clock.
     if(!g.serverReplica)g.wildlife.stream(g)
-    await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
-    signal?.throwIfAborted()
-    const first=performance.now()
-    await this.graphics.present(()=>{
-      if(this.sampleGraphics){
-        this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
-        this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
-      }else this.view.draw(g,.035)
-    },signal)
+    let first
+    const unstage=stageHud($('hud'),signal)
+    try{
+      // Leave the hidden chart and camera-dependent markers for the
+      // first live pose. The static slots and gauges can paint now.
+      if(unstage)drawHud(g,this.view,this.settings,{...this.metrics,fps:0,worst:0,p95:null})
+      await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
+      signal?.throwIfAborted()
+      first=performance.now()
+      await this.graphics.present(()=>{
+        if(this.sampleGraphics){
+          this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
+          this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
+        }else this.view.draw(g,.035)
+      },signal)
+    }finally{
+      unstage?.()
+    }
     signal?.throwIfAborted()
     this.progress.finish(signal)
     this.loading=false;this.started=performance.now()

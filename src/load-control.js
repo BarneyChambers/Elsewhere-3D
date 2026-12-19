@@ -28,6 +28,27 @@ export class LoadControl{
   }
 }
 
+// Let the browser rasterise the HUD under the loading artwork. Keep
+// hidden set until control is actually handed over, and make cleanup
+// immediate on cancellation even if the in-flight draw finishes later.
+export function stageHud(hud,signal){
+  signal?.throwIfAborted()
+  if(!hud.hidden)return
+  const inert=hud.inert
+  let active=true
+  function finish(){
+    if(!active)return
+    active=false
+    signal?.removeEventListener('abort',finish)
+    hud.classList.remove('preparing')
+    hud.inert=inert
+  }
+  hud.inert=true
+  hud.classList.add('preparing')
+  signal?.addEventListener('abort',finish,{once:true})
+  return finish
+}
+
 // Retrying a storage selection must reread it under a fresh claim. An
 // imported file has no local identity to reread. Keep its original content
 // separate from the mutable game built from it.

@@ -32,6 +32,9 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 #viewLink,#reportBody,#sceneBody{display:block;box-sizing:border-box;width:100%;height:11em;resize:vertical;color:var(--paper);background:#0004;font:14px/1.45 monospace;border:1px solid #ffffff40;border-radius:7px;padding:12px}
 
 #hud{pointer-events:none;text-shadow:0 1px 5px #000a}
+/* Only paint a staged HUD behind an opaque, active loading screen. */
+#hud[hidden][inert].preparing:has(~ #loading:not([hidden])){display:block!important;z-index:0}
+#loading:not([hidden]){background-color:#071116}
 #home{background:#121819;isolation:isolate;overflow:hidden}
 #art{z-index:-2}
 #embers{z-index:-1;pointer-events:none}

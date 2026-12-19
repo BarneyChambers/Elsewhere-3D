@@ -6,7 +6,7 @@ In a timing export, **budgets.omissions** reports peak counts and affected frame
 
 Run **pnpm review:recovery** after building the offline game. It interrupts the preview, street, atlas travel, photo mode and Horde using a separate browser profile. Compare the context event and ready times in recovery.json. The overlay stays visible while programs relink. The first valid frame must survive presentation before the destination replaces the previous checkpoint. A second loss invalidates the earlier work. A failed arrival leaves the last saved game available.
 
-Before releasing control the game warms the survivor shader and each relevant outfit distance. Explore skips infected outfits, and Horde skips the street population. This shares the same materials as the first worker deliveries. Include the time from start to control in cold-load comparisons. A warm frame rate alone can miss a long first shader link.
+Before releasing control the game warms the survivor shader and each relevant outfit distance. Explore skips infected outfits, and Horde skips the street population. This shares the same materials as the first worker deliveries. The browser can also paint the hotbar and gauges under the loading artwork during the first frame. The HUD remains inert until control returns. Include the time from start to control in cold-load comparisons. A warm frame rate alone can miss a long first shader link.
 
 ## Play time and interruptions
 

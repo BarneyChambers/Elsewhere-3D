@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {LoadControl,startAgain,loadProblem,prepareView} from '../src/load-control.js'
+import {LoadControl,startAgain,loadProblem,prepareView,stageHud} from '../src/load-control.js'
 import {loading} from '../src/hud.js'
 import {panel} from '../src/panels.js'
 import {runId} from '../src/saves.js'
@@ -88,4 +88,31 @@ test('a late rig failure and one superseded start cannot replace the newest outf
   await Promise.all([assert.rejects(first,/decode failed/),middle,last])
   assert.deepEqual(seen,['old','new'])
   assert.equal(app.viewInit,null)
+})
+
+test('preparing the HUD leaves the loading screen in control through cancellation and a retry',()=>{
+  const classes=new Set()
+  const hud={hidden:true,inert:false,classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}
+  const first=new AbortController()
+  const release=stageHud(hud,first.signal)
+  assert(hud.hidden&&hud.inert)
+  assert(classes.has('preparing'))
+  first.abort()
+  assert(hud.hidden&&!hud.inert)
+  assert.equal(classes.size,0)
+  assert.throws(()=>stageHud(hud,first.signal),{name:'AbortError'})
+  // The first frame may resolve after a second load has begun.
+  const done=stageHud(hud)
+  release()
+  assert(hud.hidden&&hud.inert)
+  assert(classes.has('preparing'))
+  done()
+  assert(hud.hidden&&!hud.inert)
+  assert.equal(classes.size,0)
+  hud.inert=true
+  stageHud(hud)()
+  assert(hud.inert)
+  hud.hidden=false
+  assert.equal(stageHud(hud),undefined)
+  assert.equal(classes.size,0)
 })
