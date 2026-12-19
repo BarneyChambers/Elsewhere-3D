@@ -137,14 +137,14 @@ export function validGetaway(row){
     finite(ride,5)&&finite(pitch,Math.PI)&&finite(bank,Math.PI)
 }
 
-export function receiveStreetCar(g,row){
+export function receiveStreetCar(g,row,offset=0){
   const [id,x,z,y,yaw,v,travel,model,variant,fuel,gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil,driverHP,ride,pitch,bank]=row
   const roads=g.traffic,old=roads.cars.get(id)
   const car=old||{id,type:'car',traffic:true,hp:100}
   if(old)roads.frames.set(car,{out:Object.create(car),p:car.p,y:car.y,yaw:car.yaw,travel:car.travel,
     ride:car.ride,pitch:car.pitch,bank:car.bank,t:-1})
   Object.assign(car,{p:[x,z],u:facing(yaw),y,yaw,v,travel,model,variant,fuel,gear,wheelAngle,
-    parked,headlights,brake,signal,signalStart,signalUntil,ride})
+    parked,headlights,brake,signal,signalStart:signalStart+offset,signalUntil:signalUntil+offset,ride})
   if(driverHP!=null)Object.assign(car,{getaway:true,driverHP,pitch,bank,steer:clamp(wheelAngle/.51,-1,1)})
   else{delete car.getaway;delete car.driverHP}
   roads.acc=0

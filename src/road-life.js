@@ -336,11 +336,15 @@ export class RoadLife{
         suspension(g.space,v,vehicleFit[v.model])
       }
       v.headlights=dark&&!c.parked
-      v.brake=!!c.braking&&!c.parked
+      // An audible, visible opening at the driver door. Keep one blink
+      // phase for the whole stop, even across lane and lighting changes.
+      const stalled=v.getaway&&this.escape.pause>0
+      v.brake=stalled||!!c.braking&&!c.parked
       const travel=v.v<0?v.v*streetStep:Math.max(.09,streetStep*v.v)
       v.wheelAngle=clamp(steer*2.55/travel,-.51,.51)
       if(v.getaway)v.steer=v.wheelAngle/.51
-      if((v.signal||0)!==(c.indicator||0))indicate(v,c.indicator||0,g.time)
+      const signal=stalled?2:c.indicator||0
+      if((v.signal||0)!==signal)indicate(v,signal,g.time)
       if(v.signal)v.signalUntil=g.time+1
       v.parked=!!c.parked
       if(!changed)g.space.reposition(v)

@@ -100,8 +100,9 @@ export function getawayPursuit(g,v,first){
     g.sound('getawayHorn',v.p,1,v.y,v)
     const warn=t=>{
       if(t.dead||t.flight||dist2(t.p,v.p)>180**2||t.space?.metro(t.p,t.y))return
-      if(t.raids?.notice?.phase==='warn'&&t.raids.notice.until>t.time)return
-      announce(g,t,'chase',v.p,v.y,'A driver is fleeing the infected. Watch the road.',9)
+      const n=t.raids?.notice
+      if(n?.until>t.time&&(n.phase==='warn'||n.phase==='hostile'))return
+      announce(g,t,'chase',v.p,v.y,'A driver is fleeing the infected. Watch the road.',12)
     }
     if(g.metroParty)for(const peer of g.metroParty.values())warn(peer)
     else warn(g)

@@ -16,7 +16,8 @@ const resident=id=>raidId(id)&&id.startsWith('raid/')
 // These channels are optional deltas. Validate them before accepting the
 // snapshot sequence so a damaged update cannot consume a later correction.
 export function validRaidProjection({raids,raidTime,chase,raidRetired}){
-  return (raids==null||validRaidChannel(raids)&&Number.isFinite(raidTime)&&raidTime>=0&&raidTime<=1e9)&&
+  const time=Number.isFinite(raidTime)&&raidTime>=0&&raidTime<=1e9
+  return (raids==null?raidTime==null||time:validRaidChannel(raids)&&time)&&
     (raidRetired===undefined||Array.isArray(raidRetired)&&raidRetired.length<=32&&raidRetired.every(resident))&&
     (chase==null||validGetaway(chase))
 }
@@ -184,7 +185,7 @@ export class RaidRelay{
     const actors=[rows,notice]
     channel('raids',actors)
     if(blows.length){packet.raidHits=blows;packet.raids=actors}
-    if(packet.raids)packet.raidTime=g.time
+    if(packet.raids||packet.chase)packet.raidTime=g.time
     return {rows,car,transfer,fallen}
   }
   commit(sent){
@@ -376,7 +377,10 @@ export class RaidRelay{
       changed=true
     }
     if(valid){
-      if(receiveStreetCar(g,row))changed=true
+      // A chase delta can arrive without a raid delta. Private saves
+      // run on different clocks, including while the host is paused.
+      const offset=row[15]&&packet.raidTime!=null?g.time-packet.raidTime:0
+      if(receiveStreetCar(g,row,offset))changed=true
       roads.sim.serial=Math.max(roads.sim.serial,Number(row[0].slice(7)))
     }
     if(changed)g.reindex(false)

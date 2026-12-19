@@ -10,6 +10,7 @@ import {infected,MAX_INFECTED} from '../src/horde.js'
 import {driverMount} from '../src/coach/plan.js'
 import {canCarjack,carjack,driverExit,getawayDriver,hitGetaway,recoverGetaway} from '../src/getaway.js'
 import {looseStep} from '../src/car-impact.js'
+import {trafficMix} from '../src/audio-space.js'
 import {RoadLife} from '../src/road-life.js'
 import {relayStages} from '../src/mission-rules.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -263,6 +264,37 @@ function byDoor(v,sign=1){
   const [x,,z]=driverMount(v)
   return add(add(v.p,v.u,x),normal(v.u),Math.sign(z)*sign*1.65)
 }
+
+test('brake lights, hazards and revs signal the opening, then clear on a restart or a theft',()=>{
+  const g=street()
+  g.traffic.requestGetaway(g)
+  const v=car(g)
+  assert.notEqual(v.signal,2)
+  tick(g,150)
+  assert.ok(v.v<4&&v.brake&&v.signal===2)
+  const start=v.signalStart,now=g.time
+  const rates=Array.from({length:40},(_,i)=>{
+    g.time=now+i*.05
+    const mix=trafficMix(g)
+    assert.equal(mix.length,1)
+    return mix[0].rate
+  })
+  g.time=now
+  assert.ok(Math.max(...rates)-Math.min(...rates)>.14)
+  tick(g,6)
+  assert.equal(v.signalStart,start)
+  const h=street({saved:validateSurvivor(structuredClone(g.snapshot()))})
+  tick(h,2)
+  const w=car(h)
+  assert.equal(w.signal,2)
+  h.p=byDoor(w)
+  assert.ok(carjack(h,w))
+  assert.equal(w.signal,0)
+  assert.equal(trafficMix(h).length,0)
+  tick(g,120)
+  assert.ok(v.v>5)
+  assert.notEqual(v.signal,2)
+})
 
 test('carjacking requires a reachable driver door, slow speed and an unobstructed landing',async()=>{
   const g=street()

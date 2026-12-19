@@ -96,3 +96,13 @@ test('route preflight requires a real pack and never wakes or creates a single e
   assert.ok(g.enemies.every(z=>!z.alert&&!z.chasing&&!z.decoy))
   assert.equal(g.enemies.length,MAX_INFECTED)
 })
+
+test('a passing car cannot overwrite the immediate order to leave or take cover',()=>{
+  for(const phase of ['warn','hostile']){
+    const {g,car}=pursuit()
+    const n=g.raids.notice={phase,until:g.time+3}
+    g.getawayPursuit(car,true)
+    assert.equal(g.raids.notice,n)
+    assert.ok(g.enemies.length)
+  }
+})

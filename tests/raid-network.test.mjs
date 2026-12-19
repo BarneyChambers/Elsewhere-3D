@@ -14,6 +14,7 @@ import {CoopWorld} from '../src/coop-world.js'
 import {exchange} from '../src/car-pair.js'
 import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
 import {raiderLook,driverLook} from '../src/raider-kit.js'
+import {blink} from '../src/vehicle-electrics.js'
 import {advanceRaids} from '../src/raid-channel.js'
 import {attachShooting} from '../src/shot-network.js'
 import {selectGun} from '../src/field-state.js'
@@ -824,6 +825,27 @@ test('a stale, malformed or distant report cannot remove a household or a driver
   report(id,0)
   assert.equal(chief.hp,124)
   assert.deepEqual(a.killed,{})
+})
+
+test('a guest on a different clock sees the same hazard pulse even on a car-only update',()=>{
+  const {a,b,send,snapshots}=relay(scene)
+  a.time=64
+  b.time=701
+  const v=event(a)
+  Object.assign(v,{signal:2,signalStart:a.time-.05,signalUntil:a.time+1})
+  send()
+  const copy=b.traffic.cars.get(v.id)
+  assert.equal(blink(copy,b.time),2)
+  for(const dt of [.42,.36,1.42]){
+    a.time+=dt;b.time+=dt
+    v.signalUntil=a.time+1
+    v.travel+=dt
+    send()
+    assert.ok(snapshots.at(-1).chase)
+    assert.equal(blink(copy,b.time),blink(v,a.time))
+    assert.ok(Math.abs(copy.signalUntil-b.time-1)<.01)
+  }
+  assert.ok(snapshots.some(p=>p.raids===undefined&&p.chase))
 })
 
 test('a congested private getaway claim transfers one vehicle and one driver only after delivery',()=>{

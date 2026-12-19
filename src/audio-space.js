@@ -157,7 +157,10 @@ export function trafficMix(g){
     if(v.parked||dist2(g.p,v.p)>48**2||Math.abs(g.y-v.y)>13)continue
     const {distance:d,pan,cutoff,gain}=distant(g,v.p)
     const approach=((g.p[0]-v.p[0])*v.u[0]+(g.p[1]-v.p[1])*v.u[1])*v.v/Math.max(d,1)
-    const moving=clamp(Math.abs(v.v)/16)
+    // The driver fights a faltering engine while creeping forward.
+    // Modulate the existing voice, retaining road speed for Doppler.
+    const rev=v.getaway&&v.signal===2?.61*Math.max(0,Math.sin(4.75*g.time))**2:0
+    const moving=clamp(Math.abs(v.v)/16+rev)
     const level=gain*(.029+.095*moving)*(1-d/48)**2/(1+.053*d)
     if(level<.0025)continue
     const rate=(.68+.52*moving)*(engineNotes[v.model]||1)*clamp(339/(339-approach),.88,1.14)

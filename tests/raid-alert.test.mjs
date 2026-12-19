@@ -48,3 +48,19 @@ test('chase points to the actual vehicle, disappears in travel, and never takes 
   assert.equal(raidBeacon(g),null)
   assert.deepEqual(g.marker,[100,100])
 })
+
+test('the theft tip follows the hazard lights and respects the current control mode',()=>{
+  const {g,get}=fixture()
+  const v={p:[12,11],getaway:true,v:12,signal:0}
+  Object.assign(g.raids.notice,{phase:'chase',text:'Watch the road.'})
+  g.traffic={cars:new Map([['street/1',v]])}
+  const line=()=>{drawRaidAlert(g,get);return get('raidText').textContent}
+  assert.equal(line(),'Watch the road.')
+  Object.assign(v,{signal:2,v:.7})
+  assert.match(line(),/driver’s door/i)
+  g.driving='own-car'
+  assert.equal(line(),'Watch the road.')
+  g.driving=null
+  v.signal=0
+  assert.equal(line(),'Watch the road.')
+})
