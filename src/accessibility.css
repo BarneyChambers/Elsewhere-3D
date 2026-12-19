@@ -564,3 +564,37 @@ label.setting+.note{margin-top:9px}
  #hud #raidAlert{top:calc(6% + 82px);font-size:14px;max-width:95%}
  #hud #raidAlert:not([hidden])~#soundCaptions{top:calc(6% + 171px)}
 }
+
+/* A low shot puts the guard's head directly under the usual warning.
+   Stack the same live elements below the objective while aiming. Let
+   wrapped objectives and resized captions push the next line down. */
+#hud:has(> #reticle:is(.eye,.shoulder)){
+ .hud-top{position:relative;inset:auto;margin:3.65vh 2.8vw 0}
+ #intro{display:none}
+ #raidAlert,#soundCaptions{
+  position:relative;inset:auto;transform:none;margin:10px 0 0 2.8vw;
+  width:max-content;max-width:min(39%,470px);overflow-wrap:anywhere
+ }
+ #soundCaptions{margin-top:6px;justify-items:start;text-align:left}
+ #soundCaptions li{justify-content:start}
+ #raidGlance{left:calc(50% + clamp(57px,7%,114px));bottom:50%;transform:translateY(50%)}
+}
+@container hud (width>0px){
+ #hud:has(> #reticle:is(.eye,.shoulder)){
+  .hud-top{margin:3cqh 2% 0}
+  #raidAlert,#soundCaptions{margin-left:2%}
+ }
+}
+@container hud (max-width:545px){
+ #hud:has(> #reticle:is(.eye,.shoulder)) #raidAlert:not([hidden]){
+  display:grid;grid-template-columns:auto 1fr;gap:4px;padding:5px 6px 8px;
+  .raidSignal{display:flex;align-items:center}
+  #raidBearing{width:17px;height:17px}
+  .raidWords{grid-column:1/-1;grid-row:2}
+  #raidTitle{letter-spacing:.05em}
+ }
+}
+@container hud (max-width:490px) or (max-height:490px){
+ /* Defer the route while sighted if a warning needs the space. */
+ #hud:has(> #reticle:is(.eye,.shoulder)):has(> #raidAlert:not([hidden])) #directions{display:none}
+}

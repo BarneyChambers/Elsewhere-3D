@@ -174,6 +174,35 @@ try{
   await click('loadRun:2')
   await pause()
   await snap('resumed')
+  // Isolate the real patrol from wandering infected. Call the sentry out
+  // from the pavement and check that the warning leaves the sights clear.
+  await p.goto(url+'&visit=raiders&survivor=choose',{timeout:120000})
+  await p.locator('#testKit').check()
+  const population=p.locator('#rule-population')
+  if(!await population.isVisible())await p.locator('details.journey>summary').click()
+  await population.selectOption('0')
+  await click('begin')
+  await p.locator('#hotbar .slot').first().waitFor({timeout:120000})
+  await p.keyboard.press('c')
+  await p.keyboard.press('7')
+  await p.keyboard.press('q')
+  const warning=p.locator('#raidAlert[data-phase="warn"]:not([hidden])')
+  await warning.waitFor({timeout:60000})
+  await p.keyboard.press('y')
+  await p.locator('#reticle.eye').waitFor({state:'attached'})
+  const {left,right,top,bottom,range,seconds}=await warning.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,
+      range:parseFloat(el.querySelector('#raidDistance').innerText),
+      seconds:parseInt(el.querySelector('#raidClock').innerText,10)}
+  })
+  const viewport=p.viewportSize()
+  assert.ok(left>=0&&right>left&&right<viewport.width*.43&&top>=0&&bottom<=viewport.height)
+  assert.ok(range>0&&range<8&&seconds>0&&seconds<=6)
+  assert.equal(await p.evaluate(()=>!!document.pointerLockElement),false)
+  await snap('sighted-warning')
+  record('the scout left the house and the warning cleared the gun sights',{range,seconds})
+  await p.keyboard.press('Escape')
   for(const name of ['Elsewhere','Motor Pool','Wardrobe']){
     const study=await context.newPage()
     study.setDefaultTimeout(30000)
