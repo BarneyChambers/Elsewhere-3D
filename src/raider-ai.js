@@ -4,7 +4,7 @@ import {issued} from './wardrobe/ratings.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
-import {breach,repel} from './raid-contact.js'
+import {blocksGuard,breach,repel} from './raid-contact.js'
 import {footingClear} from './raider-sites.js'
 
 const grace=5.5
@@ -224,7 +224,7 @@ export function moveGuard(g,group,site,a,dt){
   if(!dest||dist2(dest,a.p)<.075**2)return
   const step=Math.min(dt*1.67,dist(a.p,dest))
   const q=g.space.move(a.p,add([0,0],unit(sub(dest,a.p)),step),a.y,.34,1.78)
-  if(occupied(group,a,q,.7)||!inShape(q,site.room)||Math.abs(g.space.ground(q,a.y)-a.y)>.12||
+  if(occupied(group,a,q,.7)||blocksGuard(g,a,q)||!inShape(q,site.room)||Math.abs(g.space.ground(q,a.y)-a.y)>.12||
     dist2(q,site.p)<1.5**2||dist2(q,a.p)<step*step*.03){a.blocked=true;return}
   const moved=dist(a.p,q)
   a.travel+=moved;a.speed=moved/dt;a.p=q
@@ -239,7 +239,7 @@ export function flee(g,a,dt){
     const yaw=away+first*bias
     const q=add(a.p,facing(yaw),4.82*dt)
     const y=g.space.ground(q,a.y)
-    if(!g.space.get(q)||Math.abs(y-a.y)>.34||g.space.water(q,y)||g.space.room(q,y)||g.space.solid(q,y,.34))continue
+    if(blocksGuard(g,a,q)||!g.space.get(q)||Math.abs(y-a.y)>.34||g.space.water(q,y)||g.space.room(q,y)||g.space.solid(q,y,.34))continue
     a.p=q;a.y=y;a.travel+=4.82*dt;a.speed=4.82;a.yaw=yaw
     return
   }

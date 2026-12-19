@@ -85,6 +85,7 @@ import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
 import {restoreBreaks,settleBreaks} from './breakage.js'
 import {RoadLife} from './road-life.js'
+import {aroundRaiders} from './raid-contact.js'
 import {Raids} from './raids.js'
 import {canCarjack,carjack} from './getaway.js'
 import {getawayPursuit} from './getaway-chase.js'
@@ -982,7 +983,8 @@ export class Game extends Survival{
     const delta=2.27*(Math.cos(Math.PI*f.progress)-Math.cos(Math.PI*next))*.5
     this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*16)
     const offset=f.u.map(x=>x*delta)
-    const p=this.support?deckMove(this.space,this,offset,this.y,.334,1.54):this.space.move(this.p,offset,this.y,.334,1.54,null,this)
+    let p=this.support?deckMove(this.space,this,offset,this.y,.334,1.54):this.space.move(this.p,offset,this.y,.334,1.54,null,this)
+    p=aroundRaiders(this,this.p,p,1.54)
     if(this.descent){this.evading=null;landStep(this,dt);return}
     const path=dist(p,this.p)
     this.p=p;this.stats.distance+=path
@@ -1051,6 +1053,7 @@ export class Game extends Survival{
     if(afloat)carrySwimmer(this.space,previous,delta,dt)
     const h=this.crouch?1.24:1.74
     this.p=this.support?deckMove(this.space,this,delta,this.y,.33,h):this.space.move(previous,delta,this.y,.33,h,null,a||b?this:null)
+    this.p=aroundRaiders(this,previous,this.p,h)
     if(this.descent){landStep(this,dt);return}
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path

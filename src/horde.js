@@ -6,7 +6,7 @@ import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infect
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
 import {humansInView,hitHuman,throughCabin} from './raider-hit.js'
-import {nearbyRaider,spotRaider} from './raid-contact.js'
+import {nearbyRaider,spotRaider,vehicleImpacts} from './raid-contact.js'
 import {guns} from './field-kit.js'
 import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
 import {processShots,sendShot} from './shot-network.js'
@@ -1139,6 +1139,11 @@ export class Horde{
     if(!this.shared)this.sounds.sample(g)
     this.tick++
     if(g.attack>0)this.impact()
+    const occupiedRoad=!g.serverReplica&&(g.driving||g.rolling?.size)&&g.raids?.actors.size
+    if(occupiedRoad){
+      this.contacts.begin(g,dt)
+      vehicleImpacts(g,this.contacts,dt)
+    }
     if(g.coopWorld?.following)return
     const underground=!!g.space.metro?.(g.p,g.y)
     if(underground!==this.underground){
@@ -1154,7 +1159,7 @@ export class Horde{
       this.releaseClears()
       this.seedArea()
     }
-    const vehicle=g.driving||g.rolling?.size
+    const vehicle=g.driving||g.rolling?.size||(!g.trafficReplica&&g.traffic?.escape)
     if(!g.enemies.length||g.simulatedCount===0&&g.otherSimulation&&!vehicle){
       this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity
       if(this.shared)Object.assign(this,this.observed)
@@ -1165,7 +1170,7 @@ export class Horde{
       if(flowPending)this.flow.prepare(g)
       else this.flow.update(g)
     }
-    this.contacts.begin(g,dt)
+    if(!occupiedRoad)this.contacts.begin(g,dt)
     if(!this.shared)this.organize()
     else if(vehicle){
       // An occupied or coasting car can cross another survivor's actors.

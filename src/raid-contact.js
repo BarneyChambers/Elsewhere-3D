@@ -1,4 +1,5 @@
-import {dist2,segDist2} from './geo.js'
+import {infectedWear} from './vehicle-contact.js'
+import {add,dist2,dot,segDist2,sub,unit} from './geo.js'
 import {heightOf,trunk} from './injury.js'
 import {remember} from './infected-perception.js'
 
@@ -55,4 +56,53 @@ export function breach(g,group,a){
 export function repel(g,a,t,power){
   const shot={id:a.gun,part:trunk,contact:{p:t.p,y:t.aimY},from:a.p}
   g.horde.hurt(t.infected,power*3.6,.83,{raider:true,p:a.p},false,false,shot)
+}
+
+const clearance=.64**2
+const blocking=(a,y,from,to)=>a.hp>0&&Math.abs(a.y-y)<1.52&&dist2(a.p,to)<clearance&&
+  dist2(a.p,to)<dist2(a.p,from)-1e-9
+
+// Project an attempted step onto an actor's tangent, and resolve the new
+// path against the world. Never push the player through a jamb, or lock a
+// player in place after a late pose arrives overlapping them.
+export function aroundRaiders(g,from,to,h){
+  if(!g.raids.actors.size||g.support||g.descent||from===to)return to
+  for(const a of g.raids.actors.values())if(blocking(a,g.y,from,to)){
+    const outward=unit(sub(from,a.p))
+    const step=sub(to,from),slide=add(step,outward,-dot(step,outward))
+    const q=g.space.move(from,slide,g.y,.33,h)
+    for(const b of g.raids.actors.values())if(blocking(b,g.y,from,q))return from
+    return q
+  }
+  return to
+}
+
+export function blocksGuard(g,a,p){
+  const blocks=t=>t&&!t.dead&&!t.driving&&!t.flight&&Math.abs(t.y-a.y)<1.52&&
+    dist2(t.p,p)<clearance&&dist2(t.p,p)<dist2(t.p,a.p)
+  if(blocks(g)||blocks(g.coopWorld?.visitor))return true
+  if(g.metroParty)for(const t of g.metroParty.values())if(blocks(t))return true
+  return false
+}
+
+function collide(g,hull,dt,trailer){
+  if(!hull||hull.speed<3.4)return
+  const v=trailer?g.vehicles[g.driving]:g.vehicles[hull.id]||g.wreckage[hull.id]
+  if(!v)return
+  for(const a of g.raids.actors.values()){
+    if(a.hp<=0||a.ramUntil>g.time||dist2(a.p,hull.p)>(hull.length+2.5+hull.speed*dt)**2)continue
+    const hit=hull.sweep(a,a.y)
+    if(!hit||hit.speed<3.4||g.space.cast(hull.p,hull.y+.77,a.p,a.y+.88,.04,hull.id)<.994)continue
+    if(!g.raids.hurt(a,(hit.speed-1.2)*14,{vehicle:true,from:hull.p,stun:.82}))continue
+    a.ramUntil=g.time+.84
+    const wear=infectedWear(v,hit.speed)
+    if(v.id===g.driving)g.damageCar(wear)
+    else if(!v.wreck)v.hp=Math.max(0,v.hp-wear)
+    v.v*=.967
+  }
+}
+export function vehicleImpacts(g,contacts,dt){
+  collide(g,contacts.car,dt)
+  collide(g,contacts.trailer,dt,true)
+  if(contacts.loose)for(const hull of contacts.loose)collide(g,hull,dt)
 }

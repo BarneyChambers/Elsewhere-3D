@@ -255,7 +255,7 @@ export class Wildlife{
     const noise=g.horde.noise,moving=!g.flight&&(g.driving||g.rolling.size)
     // Reuse the vehicle poses from the horde pass. Peaceful roads skip
     // that pass entirely, so take one shared sample for the whole herd.
-    if(moving&&this.animals.length&&!g.enemies.length)g.horde.contacts.begin(g,dt)
+    if(moving&&this.animals.length&&!g.enemies.length&&!g.raids?.actors.size)g.horde.contacts.begin(g,dt)
     for(const a of this.animals){
       if(g.otherSimulation?.has(a))continue
       if(!g.space.get(a.p))continue
