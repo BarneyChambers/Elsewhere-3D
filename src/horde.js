@@ -469,7 +469,8 @@ export class Horde{
     const g=this.g
     if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
     const sectors=sector?[sector]:g.space.sectors.values()
-    const underground=!!g.space.metro?.(g.p,g.y)
+    const floor=g.space.metro?.(g.p,g.y),underground=!!floor
+    const forward=floor?.tunnel&&facing(g.camYaw)
     // A crowded intersection can already fill every slot before descent.
     // Keep the inactive layer for the return trip, outside this layer's budget.
     let remaining=MAX_INFECTED
@@ -484,7 +485,7 @@ export class Horde{
         return
       }
       const distance=dist2(f.p,g.p)
-      if(distance>(f.metro?108:populateAt)**2||!g.space.get(f.p))return
+      if(distance>populateAt**2||!g.space.get(f.p))return
       if(d.deferred?.get(f.id)>g.time)return
       if(f.metro&&g.metroClears.some(a=>Math.abs(a.y-f.y)<=4&&dist2(a.p,f.p)<=48**2))return
       if(Object.hasOwn(g.killed,f.id)||f.wreck&&g.wreckage[f.wreck]||
@@ -517,7 +518,7 @@ export class Horde{
       // Check the final offset too. Retry a watched spot after the player
       // looks away instead of deleting an entire gathering or popping it in.
       const visible=f.metro?(distance+(f.y-g.y)**2<4**2||
-        g.aim&&g.space.cast(g.p,g.y+1.4,q,f.y+1.25,.08)>.99&&spawnExposed(g,q,f.y)):spawnExposed(g,q)
+        g.aim&&spawnExposed(g,q,f.y)&&g.space.cast(g.p,g.y+1.4,q,f.y+1.25,.08)>.99):spawnExposed(g,q)
       if(visible){
         d.deferred??=new Map()
         d.deferred.set(f.id,g.time+1.15)
@@ -552,7 +553,11 @@ export class Horde{
         for(const f of d.spawns){
           if(!f.metro||d.spawned.has(f.id))continue
           const range=dist2(f.p,g.p)
-          if(range>108**2)continue
+          // 108 m is already inside the watched cone. On a long straight,
+          // admit the next group before it reaches draw distance. Only look
+          // ahead on this bore, never through to stations or stacked lines.
+          if(range>108**2&&(!forward||range>populateAt**2||dot(sub(f.p,g.p),forward)<=0||
+            g.space.metro(f.p,f.y)?.id!==floor.id))continue
           const dy=Math.abs(f.y-g.y)
           queue.push({d,f,rank:range+dy*dy*4+(dy>4?32**2:0)})
         }

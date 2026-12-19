@@ -5,6 +5,7 @@ import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {MAX_INFECTED} from '../src/horde.js'
+import {lastVisible} from '../src/population.js'
 import {add,centerBox,dist,dot,heading,rect,sub,tileAt} from '../src/geo.js'
 import {supportPoint} from '../src/levels.js'
 import {Batch} from '../src/mesh.js'
@@ -72,6 +73,40 @@ function build(f,i=0,explore=false){
   return d
 }
 const line={id:'local',name:'West',ref:'U1',colour:'#325476',year:1910}
+
+test('a survivor watching down a long grade never outruns the initial tunnel population',()=>{
+  const f={p:[[-190,0],[435,0]],underworld:{id:'long',line,heights:[-22,-12],lining:'box'}}
+  const tiles=[0,-1,-2,1,2,3].map(i=>build(f,i))
+  const g=world({},tiles[0]),floor=tiles[0].underground[0]
+  tiles[3].underground.push({...floor,id:'lower',structure:{start:-36}})
+  tiles[3].spawns.push({id:'lower/z0',p:[169,0],y:-36,metro:'lower'})
+  for(const tile of tiles.slice(1))g.integrate(tile)
+  g.camYaw=g.yaw=Math.PI/2
+  const seen=new Set()
+  // Sample one continuous run at population refresh intervals. Hold the
+  // guards still so a pursuing group cannot fill in for a missing one.
+  for(let x=0;x<=240;x+=6){
+    g.p=[x,0];g.y=supportPoint(floor,g.p)
+    if(x){
+      g.time+=1.25
+      g.aim={p:g.p,y:g.y+1.5,axis:[1,0,0],fov:76,aspect:1.8}
+    }
+    g.horde.prune()
+    g.horde.seedArea()
+    assert.ok(g.enemies.length<=MAX_INFECTED)
+    if(!x)assert.ok(g.enemies.every(z=>z.p[0]>=-108&&z.metro!=='lower'))
+    let ahead=0
+    for(const z of g.enemies){
+      if(z.p[0]>x&&z.metro!=='lower'){
+        const d=dist(g.p,z.p)
+        if(x&&!seen.has(z.id))assert.ok(d>lastVisible+6,'popped into view '+z.id)
+        if(d<44)ahead++
+      }
+      seen.add(z.id)
+    }
+    assert.ok(ahead>=10,x+' m · only '+ahead+' guards ahead')
+  }
+})
 
 test('track residents own their side of a sector seam without changing luggage or legacy packs',()=>{
   const f={p:[[64,-52],[64,52]],underworld:{id:'seam',line,heights:[-20,-16],lining:'bored'}}
