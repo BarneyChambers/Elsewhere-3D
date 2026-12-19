@@ -1414,7 +1414,7 @@ class App{
     // draw again, even if the browser keeps sending animation frames.
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
-      this.graphics.suspend(this.view)
+      this.graphics.suspend(this.view,this)
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
       this.clock.interrupt(this,'Graphics context lost')

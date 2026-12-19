@@ -76,7 +76,10 @@ export class RoomShadow{
     let slot=this.cache.get(source)
     if(!slot){
       slot={source,bounds:new Box3()}
-      source.addEventListener('dispose',()=>release(slot,true))
+      source.addEventListener('dispose',event=>{
+        if(event.contextLost)slot.part?.dispose()
+        else release(slot,true)
+      })
       this.cache.set(source,slot)
     }
     const data=source.attributes.position.data

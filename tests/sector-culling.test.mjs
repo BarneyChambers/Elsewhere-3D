@@ -7,6 +7,7 @@ import {Batch,T,batchSphere,panoramaBlocks,panoramaIndices,sectorBlocks} from '.
 import {geometry} from '../src/actors.js'
 import {sectorGeometry,installSectorCulling} from '../src/sector-culling.js'
 import {View,ground} from '../src/renderer.js'
+import {GraphicsRecovery} from '../src/graphics-recovery.js'
 import {GRID,SIZE} from '../src/geo.js'
 import {coverSize} from '../src/ground-cover.js'
 
@@ -239,6 +240,10 @@ test('an upstairs lamp submits the local stair and drops geometry beyond the rec
   })
   let last
   pass(scene,light,()=>{last=base.geometry})
+  const before=trackUploads([last])
+  new GraphicsRecovery().suspend({scene})
+  before()
+  pass(scene,light,()=>assert.equal(base.geometry,last))
   released=false
   last.addEventListener('dispose',()=>{released=true})
   const check=trackUploads([last])
@@ -356,6 +361,30 @@ test('packed street cuts retain order and use separate, reusable camera, reflect
     assert.equal(cuts.bytes,0)
     assert(source.attributes.position)
   }
+})
+
+test('losing WebGL releases both uploaded and cut-only bindings without retiring the source or regenerating indices',()=>{
+  const {base,source,scene,cuts}=denseStreet(false)
+  const camera=new PerspectiveCamera(46,1,.05,140)
+  camera.position.set(0,1,16)
+  let part
+  pass(scene,camera,()=>{part=base.geometry})
+  assert.notEqual(part,source)
+  const bytes=cuts.bytes,index=part.index
+  const recovery=new GraphicsRecovery()
+  for(const upload of [[part],[part,source]]){
+    const empty=trackUploads(upload)
+    recovery.suspend({scene})
+    empty()
+    assert.equal(cuts.bytes,bytes)
+    pass(scene,camera,()=>assert.equal(base.geometry,part))
+    assert.equal(part.index,index)
+    assert.equal(part.attributes,source.attributes)
+  }
+  const final=trackUploads([part,source])
+  source.dispose()
+  final()
+  assert.equal(cuts.bytes,0)
 })
 
 test('moving the camera across a cached cut keeps every intersecting triangle, including wide spans',()=>{
@@ -517,6 +546,13 @@ test('panorama cuts preserve order, share vertices and keep the mirror independe
     assert.equal(draw(camera),main)
     assert.equal(draw(mirror),reflection)
     assert.equal(main.index.version,version)
+    const bytes=cuts.bytes
+    const empty=trackUploads([main,reflection,source])
+    new GraphicsRecovery().suspend(view)
+    empty()
+    assert.equal(cuts.bytes,bytes)
+    assert.equal(draw(camera),main)
+    assert.equal(draw(mirror),reflection)
     camera.rotation.y=Math.PI
     pass(scene,camera,()=>assert.equal(mesh.geometry,source))
     assert.equal(main.index.version,version)

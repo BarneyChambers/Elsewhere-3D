@@ -2,6 +2,66 @@
 // the next valid render still have to finish before the simulation resumes.
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 
+// Three installs disposal listeners on the resources it uploads. A new
+// context has new caches, but the old listeners still hold the old handles.
+// Retire them while the old context is lost, before a later batch expansion
+// or sector unload tries to delete those handles from the new context.
+function releaseBindings(view,app){
+  const resources=new Set(),materials=new Set()
+  const texture=t=>{if(t?.isTexture&&!t.isRenderTargetTexture)resources.add(t)}
+  const geometry=g=>{if(g?.isBufferGeometry)resources.add(g)}
+  function uniforms(values){
+    if(values)for(const u of Object.values(values))texture(u?.value)
+  }
+  function material(m){
+    if(!m||materials.has(m))return
+    materials.add(m)
+    uniforms(m.uniforms)
+    texture(m.map)
+  }
+  function visit(mesh){
+    geometry(mesh.geometry)
+    if(mesh.isInstancedMesh){
+      resources.add(mesh)
+      texture(mesh.morphTexture)
+    }
+    if(mesh.isBatchedMesh){
+      // Three stores these data textures on BatchedMesh, outside its
+      // material. Calling mesh.dispose() would destroy the live batch.
+      texture(mesh._matricesTexture)
+      texture(mesh._indirectTexture)
+      texture(mesh._colorsTexture)
+    }
+    texture(mesh.skeleton?.boneTexture)
+    if(Array.isArray(mesh.material))mesh.material.forEach(material)
+    else material(mesh.material)
+  }
+  // Include invisible batches and off-screen studios using this renderer.
+  // The fitting room has a different WebGL context and owns its resources.
+  for(const root of [view.scene,view.effect,view.eyeView?.scene,view.player?.root,view.friend?.root,
+    app?.weaponStudio?.scene,app?.packStage?.actor?.root,app?.yardPreview?.scene])root?.traverse?.(visit)
+  for(const entry of view.peerView?.entries?.values()||[])entry.actor?.root?.traverse(visit)
+  // Cached train bodies and door leaves may have no attached instance.
+  geometry(view.trainGeo)
+  geometry(view.boatGeo)
+  for(const pool of [view.doorGeo,view.shutters,view.entranceGeo,view.bulkheads])
+    if(pool)for(const item of Object.values(pool))geometry(item)
+  view.carriages?.forEach(geometry)
+  texture(view.cockpit?.sleeves?.skin?.boneTexture)
+  uniforms(view.uniforms)
+  for(const target of [view.frame,view.bodyPass,view.reflect,view.depth,view.roomDepth,
+    view.cockpit?.fascia?.target,app?.weaponStudio?.target,app?.packStage?.target,
+    app?.garageStage?.target,app?.yardPreview?.target]){
+    if(!target?.isWebGLRenderTarget)continue
+    // The render target frees its attached depth texture itself.
+    resources.delete(target.depthTexture)
+    target.dispose()
+  }
+  // Only release GPU bindings. The cut indices, shared attributes and
+  // decoded textures remain valid and will be uploaded on demand.
+  for(const r of resources)r.dispatchEvent({type:'dispose',contextLost:true})
+}
+
 export class GraphicsRecovery{
   constructor(waitFrame=frame){
     this.frame=waitFrame
@@ -10,12 +70,15 @@ export class GraphicsRecovery{
     this.pendingView=null
     this.waiters=new Set()
   }
-  suspend(view){
+  suspend(view,app){
     this.lost=true
     this.epoch++
     // The menu can retain a renderer after releasing its world.
     this.pendingView=view
-    if(view)view.programsReady=false
+    if(view){
+      view.programsReady=false
+      releaseBindings(view,app)
+    }
   }
   async warm(view,mode,active=()=>true){
     const token=this.epoch,current=()=>token===this.epoch&&active()

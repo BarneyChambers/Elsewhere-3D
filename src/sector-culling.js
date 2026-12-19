@@ -52,6 +52,12 @@ function releasePart(slot,owner,retiring=false){
   slot.part=null
 }
 
+// A cut may be the only geometry Three ever uploaded. Keep the
+// selection and the byte count until the source is actually retired.
+function releaseUploads(cuts){
+  for(const slot of cuts)slot?.part?.dispose()
+}
+
 function updateCut(slot,source,bounds,planes,owner,step=blockIndices,limit=source.index.count*owner.fullFraction,maxSize=Infinity){
   slot.planes.set(planes)
   const {selected}=slot,indices=source.index.array
@@ -134,7 +140,8 @@ class SectorCuts{
     const source=mesh.geometry,{index,attributes:{position,tone}}=source
     if(!bounds||bounds.length!==6*Math.ceil(index.count/panoramaIndices))return
     const entry=this.skyline={mesh,source,index,position,tone,bounds,cuts:[]}
-    source.addEventListener('dispose',()=>{
+    source.addEventListener('dispose',event=>{
+      if(event.contextLost)return releaseUploads(entry.cuts)
       if(this.skyline===entry)this.skyline=null
       for(const slot of entry.cuts)if(slot)releasePart(slot,this,true)
     })
@@ -203,7 +210,8 @@ class SectorCuts{
         slot=batch.cuts[this.layer]={planes:new Float64Array(24),selected:new Uint8Array(batch.bounds.length/6)}
         if(!batch.owner){
           batch.owner=this
-          source.addEventListener('dispose',()=>{
+          source.addEventListener('dispose',event=>{
+            if(event.contextLost)return releaseUploads(batch.cuts)
             for(const cut of batch.cuts)if(cut)releasePart(cut,batch.owner,true)
             batches.delete(source)
           })

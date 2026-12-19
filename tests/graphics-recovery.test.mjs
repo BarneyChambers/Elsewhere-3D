@@ -1,6 +1,44 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {BatchedMesh,BoxGeometry,DepthTexture,InstancedMesh,Mesh,Scene,ShaderMaterial,Texture,WebGLRenderTarget} from 'three'
 import {GraphicsRecovery,linkedPrograms} from '../src/graphics-recovery.js'
+
+test('a lost context releases hidden motor batches, uniforms and off-scene buffers without discarding the models',()=>{
+  const state=new GraphicsRecovery()
+  const scene=new Scene(),shader=new ShaderMaterial(),chart=new Texture()
+  shader.uniforms.chart={value:chart}
+  const group=new BatchedMesh(8,96,240,shader),box=new BoxGeometry(),effect=new Scene()
+  group.addInstance(group.addGeometry(box))
+  group.visible=false
+  const crowd=new InstancedMesh(box,shader,2)
+  scene.add(group,crowd)
+  effect.add(new Mesh(box,shader))
+  const guest=new Mesh(new BoxGeometry(),shader)
+  const actor=new Mesh(new BoxGeometry(),shader)
+  const yard=new Scene(),boat=new Mesh(new BoxGeometry(),shader)
+  yard.add(boat)
+  const target=new WebGLRenderTarget(5,5),other=new WebGLRenderTarget(8,8)
+  target.depthTexture=new DepthTexture(5,5)
+  const view={scene,effect,frame:target,programsReady:true,peerView:{entries:new Map([[2,{actor:{root:guest}}]])}}
+  const stages={packStage:{actor:{root:actor}},yardPreview:{scene:yard,target:other}}
+  const before=group.geometry,matrices=group._matricesTexture
+  const resources=[box,crowd,before,matrices,group._indirectTexture,chart,target,other,actor.geometry,guest.geometry,boat.geometry]
+  const events=new Map()
+  for(const r of resources)r.addEventListener('dispose',()=>events.set(r,1+(events.get(r)||0)))
+  state.suspend(view,stages)
+  for(const r of resources)assert.equal(events.get(r),1,r.type)
+  assert.equal(group.geometry,before)
+  assert.equal(group._matricesTexture,matrices)
+  assert.equal(group.instanceCount,1)
+  assert.equal(crowd.count,2)
+  assert.equal(shader.uniforms.chart.value,chart)
+  // Adding another type of car can replace the batch's original buffers.
+  group.setGeometrySize(192,480)
+  assert.notEqual(group.geometry,before)
+  assert.equal(group.instanceCount,1)
+  group.dispose()
+  crowd.dispose()
+})
 
 const frame=()=>Promise.resolve()
 test('a lost context cannot publish a new checkpoint until a replacement frame survives presentation',async()=>{

@@ -10,6 +10,8 @@ Before releasing control the game warms the survivor shader and each relevant ou
 
 A WebGL reset invalidates the prepared programs even in the menu. During play the current view rebuilds them before resuming. During loading the first sector or the first complete frame prepares them when the world is ready. A second reset invalidates any unfinished compile. Only a fully presented frame can complete the arrival and save it.
 
+Three keeps disposal listeners on previously uploaded objects. On context loss the game releases those bindings for the world, hidden vehicles, detached characters, studio previews and render targets. It retains the source data and the visibility indices. The first new draw uploads them again. When testing more than one reset, also trigger a vehicle batch resize and return to the menu. A stale listener may attempt to delete a buffer from an earlier context long after drawing has resumed.
+
 ## Play time and interruptions
 
 The [play clock](../src/play-clock.js) measures elapsed time between animation frames. The performance display keeps the full gap. A foreground frame advances at most 82 ms of play. The clock divides that time evenly into steps no longer than 1/35 s. At 30 Hz it normally takes two steps per frame. At 60 and 120 Hz it takes one. A 500 ms stall advances three steps of about 27.33 ms each and discards the remaining 418 ms immediately. The next frame has no catch-up work.

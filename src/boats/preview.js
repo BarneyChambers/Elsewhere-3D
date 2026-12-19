@@ -87,7 +87,7 @@ export function showBoatStage(app){
     book.angle+=id==='modelLeft'?.28:-.28
     schedule()
   }
-  app.yardPreview={close(){
+  app.yardPreview={scene,target,close(){
     resize.disconnect()
     cancelAnimationFrame(frame)
     disposeBoat(root)
