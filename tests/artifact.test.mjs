@@ -33,6 +33,19 @@ test('unreviewed worlds, codecs or migration behaviour block the build',()=>{
 
 const bytes=path=>readFileSync(new URL('../'+path,import.meta.url))
 
+test('the release inventory includes all recorded dialogue, offsets and credits',()=>{
+  const assets=JSON.parse(bytes('tools/runtime-assets.json'))
+  const calls=JSON.parse(bytes('assets/audio/calls.json'))
+  const files=new Set(['calls.json','credits.txt'])
+  for(const takes of Object.values(calls))for(const [bank] of takes)files.add(bank+'.mp3')
+  assert.ok(files.has('calls.mp3'))
+  for(const name of files){
+    const path='assets/audio/'+name,data=bytes(path)
+    assert.equal(sha256(data),assets[path],path)
+    assert.ok(inspectAsset(path,data))
+  }
+})
+
 test('the fitted character textures meet import limits and match their UV maps and art records',()=>{
   const {generatedArtwork}=JSON.parse(bytes('docs/Character-provenance.json'))
   const manifest=JSON.parse(bytes('tools/runtime-assets.json'))
