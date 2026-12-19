@@ -3,6 +3,7 @@ import {assemble} from './assembly.js'
 import {stateTable,writeState,columns} from './finish.js'
 import {coachPlan} from './plan.js'
 import {coachID} from './catalogue.js'
+import {plateIndex} from '../motor-record.js'
 
 // A geometry can be unique for every car in a street. Batch by detail and
 // transparency, not by make. Three uses multi-draw where available. The row
@@ -84,6 +85,7 @@ class Bin{
 
 export class MotorBand{
   records=new Map()
+  identities=new WeakMap()
   frame=0
   state=new Float32Array(columns*4)
   constructor(view,textures,capacity,lod){
@@ -99,7 +101,13 @@ export class MotorBand{
     if(this.glass)this.glass.mesh.visible=false
   }
   key(v,wreck){
-    return [wreck?'wreck':v.source?'peer':'local',coachID(v),v.model,v.variant,v.operator,!!v.fleet].join('|')
+    const id=coachID(v),kind=wreck?'wreck':v.source?'peer':'local',fleet=!!v.fleet
+    const last=this.identities.get(v)
+    if(last&&last.id===id&&last.kind===kind&&last.fleet===fleet&&last.model===v.model&&
+      last.variant===v.variant&&last.operator===v.operator)return last.key
+    const key=[kind,id,v.model,v.variant,v.operator,fleet].join('|')
+    this.identities.set(v,{id,kind,model:v.model,variant:v.variant,operator:v.operator,fleet,key})
+    return key
   }
   create(key,v,wreck){
     const {solid,glass,records}=this
@@ -109,7 +117,7 @@ export class MotorBand{
       records.delete(oldest.key)
     }
     const p=coachPlan(v,wreck),geom=assemble(p,this.lod)
-    const record={key,p,frame:-1,matrix:new Matrix4(),active:true,
+    const record={key,p,plate:plateIndex(v),frame:-1,matrix:new Matrix4(),active:true,
       solid:solid.put(geom.solid,oldest?.solid),glass:glass?.put(geom.glass,oldest?.glass),
       shadow:{axle:[p.axles[0],p.axles.at(-1)],cycle:p.cycle,sidecar:p.sidecar,z:p.cycle?p.pedal?.094:.182:p.track+p.tyreWidth*.5,centreWheel:p.key==='trike',span:p.L*.5-.46}}
     records.set(key,record)
@@ -125,7 +133,7 @@ export class MotorBand{
     const moved=record.frame<0||!record.matrix.equals(matrix)
     if(moved)record.matrix.copy(matrix)
     record.frame=this.frame
-    writeState(this.state,0,record.p,v,options)
+    writeState(this.state,0,record.p,v,options,record.plate)
     this.solid.write(record.solid,moved&&matrix,this.state)
     this.glass?.write(record.glass,moved&&matrix,this.state)
     this.count++

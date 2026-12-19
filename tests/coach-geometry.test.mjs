@@ -200,6 +200,37 @@ test('the driver has a forward sight line past the fitted dash, engine and scree
   material.dispose()
 })
 
+test('a reused chassis keeps the right plate and every live light, panel, door and tyre state',()=>{
+  const band=new MotorBand(renderer(),{},12,1),v={id:'city/27',model:0,variant:0,yaw:0}
+  const m=new Matrix4(),expected=new Float32Array(columns*4)
+  const paint=(wreck,options)=>{
+    band.begin()
+    const key=band.key(v,wreck)
+    assert.equal(key,[wreck?'wreck':v.source?'peer':'local',v.source??v.id,v.model,v.variant,v.operator,!!v.fleet].join('|'))
+    band.add(key,v,wreck,m,options);band.flush()
+    const rec=band.records.get(key)
+    writeState(expected,0,rec.p,v,options)
+    const start=rec.solid.row*expected.length
+    assert.deepEqual(band.solid.states.image.data.slice(start,start+expected.length),expected)
+    return rec
+  }
+  const parked=paint(false,{})
+  for(const time of [.1,.5,.7]){
+    Object.assign(v,{indicator:2,brake:true,dents:[time,0,0,.3],flats:[time],sweep:time,travel:2*time})
+    assert.equal(paint(false,{running:true,left:time,loaded:true,time}),parked)
+  }
+  v.source='remote/33';v.id='peer/remote/33'
+  const remote=paint(false,{time:.3})
+  assert.notEqual(remote,parked)
+  for(const update of [{source:'other/47'},{model:1},{variant:1},{operator:2},{fleet:true}]){
+    const prev=band.key(v,false)
+    Object.assign(v,update)
+    assert.notEqual(band.key(v,false),prev)
+    paint(false,{})
+  }
+  paint(true,{})
+})
+
 test('streaming reuses and compacts bounded batches, keeping colors and transforms with each active car',()=>{
   const view=renderer(),band=new MotorBand(view,{},8,0)
   const vehicles=Array.from({length:80},(_,i)=>orderVehicle(buildOrder(i,bodies[(i*19)%bodies.length].key),String(i)))

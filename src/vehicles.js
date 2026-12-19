@@ -36,7 +36,8 @@ export class Fleet{
     const bands=this.bands,steady=!flashesAllowed(view.settings),still=view.settings?.motion===false
     for(const b of bands)b.begin()
     const list=this.candidates
-    list.length=0
+    const selected=g.prompt?.item?.id
+    let count=0
     const doors=this.passengerDoors
     doors.clear()
     if(g.rideBoard?.door)doors.set(g.rideBoard.id,g.rideBoard)
@@ -45,8 +46,11 @@ export class Fleet{
       const d=dist2(g.p,v.p)
       if(d>far)return
       const priority=v.id!=null&&(v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
-        v.id===g.prompt?.item?.id||'boot/'+v.id===g.prompt?.item?.id)
-      list.push({v,d,drivable,priority})
+        v.id===selected||selected!=null&&'boot/'+v.id===selected)
+      // Rewrite slots in encounter order before sorting. Equal distances
+      // must never inherit the previous frame's boarding priority.
+      const item=list[count++]??={}
+      item.v=v;item.d=d;item.drivable=drivable;item.priority=priority
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
     // At the shared spawn, avoid drawing a second body over the same car.
@@ -63,9 +67,13 @@ export class Fleet{
       }
       addCandidate(car,true)
     }
-    for(const v of Object.values(g.vehicles))if(!remote.has(v))addCandidate(v,true)
+    for(const id in g.vehicles)if(Object.hasOwn(g.vehicles,id)){
+      const v=g.vehicles[id]
+      if(!remote.has(v))addCandidate(v,true)
+    }
     if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
+    list.length=count
     list.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.d-b.d)
     const shadows=this.shadows
     shadows.begin(origin,g.p)
@@ -96,8 +104,9 @@ export class Fleet{
       const rolling=!!v.source&&v.id==='peer/'+v.source
       const running=driver||!!v.traffic&&!v.parked||rolling
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
+      const cargo=g.cache?.['boot/'+v.id]
       const options={running,driver,rolling,steady,still,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
-        loaded:!!Object.keys(g.cache?.['boot/'+v.id]||{}).length}
+        loaded:!!cargo&&Object.keys(cargo).length>0}
       for(const door of [g.board,g.partner?.board,v.peerDoor]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle
       }

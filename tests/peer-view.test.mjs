@@ -311,6 +311,35 @@ test('two remote passengers and drivers share one physical body per vehicle with
   assert(drawn.every(d=>d.options.left===undefined))
 })
 
+test('parked candidates reuse their storage but retain current order, cargo and selection',()=>{
+  const fleet=new Fleet(),drawn=[]
+  fleet.bands=[15,31,240].map(capacity=>({
+    capacity,records:{has:()=>true},key:v=>v.id,
+    begin(){this.count=0},flush(){},
+    add(key,v,w,m,opts){this.count++;drawn.push([key,opts.loaded])}
+  }))
+  fleet.touring={sync(){}}
+  const vehicles=['one','two'].map((id,i)=>({id,p:[i?20:-20,0],y:0,u:[1,0],yaw:0,ride:0,pitch:0,bank:0,model:1}))
+  const g={p:[0,0],space:{sectors:new Map()},vehicles,wreckage:{},cache:{'boot/one':{tin:1}}}
+  const view={quality:2,origin:[0,0]}
+  fleet.sync(view,g)
+  const slots=new Set(fleet.candidates)
+  assert.deepEqual(drawn,[['one',true],['two',false]])
+  drawn.length=0
+  g.prompt={item:{id:'boot/two'}}
+  delete g.cache['boot/one'].tin
+  g.cache['boot/two']={torch:1}
+  fleet.sync(view,g)
+  assert.deepEqual(drawn,[['two',true],['one',false]])
+  assert(fleet.candidates.every(slot=>slots.has(slot)))
+  drawn.length=0
+  g.prompt=null
+  vehicles[1].p=[400,400]
+  fleet.sync(view,g)
+  assert.deepEqual(drawn,[['one',false]])
+  assert.equal(fleet.candidates.length,1)
+})
+
 test('vehicle display limits count deferred assemblies separately and keep the chosen boot',()=>{
   const fleet=new Fleet(),drawn=[]
   let warm=true
