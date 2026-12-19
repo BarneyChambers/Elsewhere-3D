@@ -56,7 +56,7 @@ export class Fleet{
         item.boot='boot/'+v.id
       }
       item.v=v;item.d=d;item.drivable=drivable
-      item.priority=v.id!=null&&(v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
+      item.priority=v.id!=null&&(v.getaway||v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
         v.id===selected||item.boot===selected)
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)

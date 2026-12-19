@@ -1,0 +1,284 @@
+import {dist2} from './geo.js'
+import {resetCar} from './car-impact.js'
+import {canCarjack,driverExit,getawayDriver,hitGetaway,recoverGetaway} from './getaway.js'
+import {roleName} from './raider-kit.js'
+import {advanceRaids,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow,validGetaway,validRaidChannel} from './raid-channel.js'
+
+// The private two-seat relay has a 16 KiB envelope. Infected, doors and
+// loot receipts keep their existing budgets. Trim the farthest guards first.
+const encoder=new TextEncoder()
+const bytes=v=>encoder.encode(JSON.stringify(v)).length
+const power=n=>Number.isFinite(n)&&n>0&&n<=400
+const ticket=n=>Number.isSafeInteger(n)&&n>0
+
+// Both channels are optional deltas. Validate them before accepting the
+// snapshot sequence so a damaged update cannot consume a later correction.
+export function validRaidProjection({raids,raidTime,chase}){
+  return (raids==null||validRaidChannel(raids)&&Number.isFinite(raidTime)&&raidTime>=0&&raidTime<=1e9)&&
+    (chase==null||validGetaway(chase))
+}
+
+function carOf(g,peer){
+  for(const v of g.traffic.cars.values())if(v.getaway&&v.driverHP>0&&dist2(peer.p,v.p)<110**2)return v
+}
+
+// Re-evaluate the same driver-side reach and wall checks as solo play,
+// using the visitor's last accepted pose and the leader's collision grid.
+function canClaim(g,peer,v){
+  if(!peer||peer.car||peer.dead||peer.paused||peer.air||!v)return false
+  return !!driverExit(g,v)&&canCarjack({space:g.space,traffic:g.traffic,p:peer.p,y:peer.y,
+    room:g.space.room(peer.p,peer.y),canReachCar:g.canReachCar},v)
+}
+
+export class RaidRelay{
+  constructor(world){
+    this.world=world
+    this.g=world.g
+    this.hits=new Map()
+    this.visible=new Set()
+    this.strikes=new Map()
+    this.defeats=[]
+  }
+  release(){
+    this.notice=this.claim=this.request=this.sentCar=null
+    this.hits.clear()
+    this.visible.clear()
+    this.strikes.clear()
+    this.defeats.length=0
+    if(!this.local)return
+    const g=this.g,r=g.raids,traffic=g.traffic
+    // Bring the local group back without a second loot roll.
+    for(const a of this.local.actors.values()){
+      if(Object.hasOwn(g.killed,a.id)&&a.hp>0)a.hp=0
+      if(a.hp<=0){a.state='dead';a.deathAt??=g.time}
+    }
+    for(const id of this.local.scars.keys())if(Object.hasOwn(g.killed,id))this.local.scars.delete(id)
+    r.shared=this.local
+    r.remote=false
+    r.notice=null
+    this.local=null
+    g.trafficReplica=false
+    const changed=traffic.cars.size||this.cars.size
+    traffic.cars=this.cars
+    this.cars=null
+    if(changed)g.reindex(false)
+  }
+  update(dt,joined){
+    if(!joined){this.release();return}
+    if(this.local){
+      advanceRaids(this.g,performance.now())
+      this.g.traffic.advanceReplica(dt)
+    }
+  }
+  raidShot(a,amount){
+    if(this.world.host&&this.visible.has(a.id)&&power(amount)&&amount<=22)
+      this.hits.set(a.id,{time:this.g.time,amount})
+  }
+  // Build the optional channels without committing a transfer. A rejected
+  // send must leave the driver and car exactly where they are.
+  prepare(packet,channel,joined){
+    const {g,world:w}=this
+    if(!g.raids||g.mode!=='survival')return
+    if(!joined){
+      this.release()
+      channel('raids',null)
+      channel('chase',null)
+      return
+    }
+    const p=w.peer,car=carOf(g,p)
+    const transfer=this.claim&&this.claim.car===car&&this.claim.until>=w.elapsed&&canClaim(g,p,car)
+    if(this.claim)packet.carjack=[this.claim.ticket,transfer?streetRow(car):null]
+    if(this.defeats.length)packet.raidDefeats=this.defeats.slice()
+    channel('chase',car&&!transfer?streetRow(car):null)
+    const rows=raidRows(g,p.p,72,32),notice=raidNotice(g,this.notice)
+    if(rows.length){
+      const left=16000-bytes({type:'world',data:packet})-bytes(notice)
+      let used=0
+      rows.sort((a,b)=>(a[1]-p.p[0])**2+(a[2]-p.p[1])**2-(b[1]-p.p[0])**2-(b[2]-p.p[1])**2)
+      for(const [i,row] of rows.entries()){
+        used+=JSON.stringify(row).length+1
+        if(used>left){rows.length=i;break}
+      }
+    }
+    const blows=[]
+    for(const [id] of rows){
+      const hit=this.hits.get(id)
+      if(hit&&g.time-hit.time<.4&&blows.length<6)blows.push([id,hit.amount])
+    }
+    const actors=[rows,notice]
+    channel('raids',actors)
+    if(blows.length){packet.raidHits=blows;packet.raids=actors}
+    if(packet.raids)packet.raidTime=g.time
+    return {rows,car,transfer}
+  }
+  commit(sent){
+    if(!sent)return
+    this.visible=new Set(sent.rows.map(row=>row[0]))
+    this.sentCar=sent.transfer?null:sent.car
+    this.hits.clear()
+    this.defeats.length=0
+    this.claim=null
+    if(!sent.transfer)return
+    // Private fleets belong to a seat. Leave the driver and belongings
+    // with the leader and the newly parked car with the approved visitor.
+    const g=this.g,v=sent.car
+    if(!recoverGetaway(g,v,'carjack',true))return
+    delete g.vehicles[v.id]
+    g.reindex(false)
+    g.onSave()
+  }
+  command([kind,id,value,attack,receipt]){
+    const {g,world:w}=this,p=w.peer
+    if(g.mode!=='survival'||!p||p.dead||p.paused||!w.nearby||!g.raids)return
+    if(kind==='jack'){
+      if(this.claim||!ticket(value)||this.sentCar?.id!==id)return
+      this.claim={car:this.sentCar,ticket:value,until:w.elapsed+1}
+    }else if(kind==='driver'&&power(value)&&ticket(attack)){
+      const v=this.sentCar
+      if(!v||v.id!==id||p.car||g.traffic.cars.get(id)!==v||dist2(v.p,p.p)>110**2)return
+      const seat=getawayDriver(v)
+      if(g.space.cast(p.p,p.y+1.25,seat.p,seat.y,.025,id,false,true)>.99&&hitGetaway(g,v,value,true)&&
+        Object.hasOwn(g.killed,'driver/'+id)&&this.defeats.length<24)this.defeats.push([attack,false])
+    }else if(kind==='raid'&&this.visible.has(id)&&power(value)){
+      const a=g.raids.actors.get(id)
+      const melee=attack==='melee',vehicle=attack==='vehicle',blast=attack==='blast'
+      if(!a||a.hp<=0||!Array.isArray(receipt)||receipt.length!==2||!ticket(receipt[0])||
+        !['shot','melee','vehicle','blast'].includes(attack)||vehicle!==!!p.car||
+        dist2(a.p,p.p)>(melee?5:vehicle?7:72)**2||g.space.cast(p.p,p.y+1.25,a.p,a.y+1.15,.025,null,false,!melee&&!vehicle)<.99)return
+      if(g.raids.hurt(a,value,{from:p.p,part:receipt[1]==='head'?'head':'body',melee,vehicle,blast,visitor:true})&&
+        a.hp<=0&&this.defeats.length<24){
+        const site=g.raids.sites.has(a.group)&&g.raids.groups.get(a.group)?.members.every(m=>m.hp<=0)
+        this.defeats.push([receipt[0],!!site])
+      }
+    }
+  }
+  track(id,role,melee){
+    const w=this.world,n=++w.ticket
+    if(this.strikes.size>=48)this.strikes.delete(this.strikes.keys().next().value)
+    this.strikes.set(n,{id,role,melee,until:w.elapsed+5})
+    return n
+  }
+  sent(c){
+    if(c[0]==='jack'&&this.request?.ticket===c[2])this.request.sent=true
+    const r=this.strikes.get(c[0]==='driver'?c[3]:c[0]==='raid'?c[4][0]:0)
+    if(r)r.sent=true
+  }
+  // Only a live acknowledgement of our own attack can award credit.
+  // The leader retains the one bag and settles withdrawals via stock.
+  confirm(rows){
+    if(!Array.isArray(rows)||rows.length>24)return
+    const g=this.g
+    let changed=false
+    for(const row of rows){
+      if(!Array.isArray(row)||row.length!==2||typeof row[1]!=='boolean')continue
+      const hit=this.strikes.get(row[0])
+      if(!hit?.sent||hit.until<this.world.elapsed)continue
+      this.strikes.delete(row[0])
+      const key=hit.role==='driver'?'drivers':'raiders'
+      g.killed[hit.id]??=g.clock
+      g.stats[key]=(g.stats[key]||0)+1
+      if(hit.melee)g.train('fight',1.7)
+      if(row[1]&&key==='raiders')g.stats.holdouts=(g.stats.holdouts||0)+1
+      g.message(roleName(hit.role)+' down',1.8)
+      changed=true
+    }
+    if(changed)g.onSave()
+  }
+  hit(a,value,source={}){
+    if(!this.local||source.infected)return false
+    const w=this.world
+    if(this.g.raids.actors.get(a.id)===a&&w.outbox.length<24&&Number.isFinite(value)&&value>0){
+      const type=source.melee?'melee':source.blast?'blast':source.vehicle?'vehicle':'shot'
+      const n=this.track(a.id,a.role,!!source.melee)
+      w.outbox.push(['raid',a.id,Math.min(value,400),type,[n,source.part==='head'?'head':'body']])
+    }
+    return true
+  }
+  projected(v){
+    return !!this.local&&v?.getaway&&this.g.traffic.cars.get(v.id)===v
+  }
+  driverHit(v,value){
+    if(!this.projected(v))return false
+    if(this.world.outbox.length<24&&Number.isFinite(value)&&value>0)
+      this.world.outbox.push(['driver',v.id,Math.min(value,400),this.track('driver/'+v.id,'driver',false)])
+    return true
+  }
+  requestCar(v){
+    if(!this.projected(v))return false
+    const w=this.world
+    if(w.outbox.length<24&&(!this.request||this.request.until<w.elapsed)){
+      this.request={v,ticket:++w.ticket,until:w.elapsed+2}
+      w.outbox.push(['jack',v.id,this.request.ticket])
+    }
+    return true
+  }
+  acceptCar(receipt){
+    if(!this.request?.sent||!Array.isArray(receipt)||receipt.length!==2||receipt[0]!==this.request.ticket)return
+    const {v}=this.request,g=this.g,row=receipt[1]
+    this.request=null
+    if(!validGetaway(row)||!this.projected(v)||row[0]!==v.id||row[7]!==v.model||row[8]!==v.variant||
+      dist2(v.p,[row[1],row[2]])>6**2||Object.hasOwn(g.vehicles,v.id))return
+    receiveStreetCar(g,row)
+    const board=canCarjack(g,v)
+    if(!g.traffic.recover(g,v,'carjack'))return
+    this.cars.delete(v.id)
+    resetCar(v)
+    v.parked=true;v.signal=0
+    g.stats.carjacks=(g.stats.carjacks||0)+1
+    g.reindex(false)
+    if(board)g.drive(v)
+    g.onSave()
+  }
+  receive(packet,joined){
+    const g=this.g,r=g.raids,roads=g.traffic
+    if(!r||g.mode!=='survival'||!joined||packet.raids===null){this.release();return}
+    if(packet.raids!==undefined){
+      if(!this.local){
+        this.local=r.shared
+        r.remote=true
+        r.shared={actors:new Map(),groups:new Map(),scars:new Map()}
+        this.cars=roads.cars
+        roads.cars=new Map()
+        g.trafficReplica=true
+        if(this.cars.size)g.reindex(false)
+      }
+      receiveRaids(g,packet.raids,packet.raidTime,g.time-packet.raidTime)
+      // A guard may leave the transmitted set before the party splits.
+      // Remember an observed wound immediately, never the partial AI.
+      for(const a of r.actors.values())if(a.hp>=1){
+        const own=this.local.actors.get(a.id)
+        if(own)own.hp=Math.min(own.hp,a.hp)
+        else if(r.sites.has(a.group)&&a.hp<(a.role==='leader'?124:90))
+          this.local.scars.set(a.id,Math.min(a.hp,this.local.scars.get(a.id)??a.hp))
+      }
+      if(Array.isArray(packet.raidHits)&&packet.raidHits.length<=6)for(const row of packet.raidHits){
+        if(!Array.isArray(row)||row.length!==2)continue
+        const [id,damage]=row,a=r.actors.get(id)
+        if(a?.hp>0&&power(damage)&&damage<=22&&a.shotAt!=null&&Math.abs(a.shotAt-g.time)<.4&&a.appliedShot!==a.remoteShot){
+          a.appliedShot=a.remoteShot
+          r.receive(a.motion?{...a,p:a.motion.p}:a,damage)
+        }
+      }
+    }
+    if(!this.local)return
+    this.confirm(packet.raidDefeats)
+    this.acceptCar(packet.carjack)
+    // Two private drives may allocate the same plate. A projection alone
+    // must not discard the visitor's drive. A dismount or death retires it.
+    const id=roads.escape?.id
+    if(id&&(r.actors.has('driver/'+id)||Object.hasOwn(g.killed,'driver/'+id)))roads.retireGetaway(id)
+    const row=packet.chase
+    if(row===undefined)return
+    const valid=row&&!g.vehicles[row[0]]&&!Object.hasOwn(g.killed,'driver/'+row[0])&&dist2(g.p,[row[1],row[2]])<=125**2
+    let changed=false
+    for(const id of roads.cars.keys())if(!valid||row[0]!==id){
+      roads.cars.delete(id)
+      changed=true
+    }
+    if(valid){
+      if(receiveStreetCar(g,row))changed=true
+      roads.sim.serial=Math.max(roads.sim.serial,Number(row[0].slice(7)))
+    }
+    if(changed)g.reindex(false)
+  }
+}

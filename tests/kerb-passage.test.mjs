@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
+import {RoadLife} from '../src/road-life.js'
 import {startingSectors} from '../src/travel-load.js'
 import {add,dot,facing,right,sub} from '../src/geo.js'
 import {carPair} from '../src/car-pair.js'
@@ -24,9 +25,10 @@ function sweep(deck,tune,side){
   return hits
 }
 
-test('A57 traffic passes the angled kerbside cars and resumes when sector 4:10 arrives',t=>{
+test('A57 preview traffic passes the angled kerbside cars and resumes when sector 4:10 arrives',t=>{
   const land=new Land(new World(seed))
   const g=new Game({seed,p:p.slice(),town:'street',centre:p.slice(),yaw},{mode:'explore',nonce:1701,testKit:false})
+  g.traffic=new RoadLife(g,null,{preview:true})
   for(const [i,j] of startingSectors(p))g.integrate(land.generate(i,j,0,'explore'))
   g.readyAtSpawn()
   const {traffic,space}=g,{sim,cars}=traffic

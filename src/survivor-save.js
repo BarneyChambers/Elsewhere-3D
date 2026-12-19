@@ -1,6 +1,7 @@
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
+import {validRaidState} from './raid-state.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
@@ -376,6 +377,8 @@ function validate(state,seed,cache){
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
     finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0&&
     ['cycled','motorcycled'].every(k=>stats[k]===undefined||Number.isFinite(stats[k])&&stats[k]>=0),'statistics')
+  if(state.raids!==undefined)check(validRaidState(state),'raider encounters')
+  for(const k of ['raiders','drivers','carjacks','holdouts'])if(stats[k]!==undefined)check(integer(stats[k]),'raider statistics')
   checkInventory(state)
   checkTransport(state)
   checkActors(state,cache?.actors,cache?.wounds)

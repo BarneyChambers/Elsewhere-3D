@@ -95,6 +95,23 @@ export class WorldEngine{
     this.loading=new Map()
     this.streetSerial=0
     this.roadSimulations=new WeakSet()
+    this.raidOwners=new Map()
+  }
+  // Pick once for the entire simulation step. Moving past the midpoint
+  // between two players must not tick the same warning or weapon twice.
+  raidOwner(group){
+    const key=group.id??group
+    if(this.raidOwners.has(key))return this.raidOwners.get(key)
+    const p=group.phase==='flee'?group.members[0].p:group.p
+    let best=Infinity,owner
+    for(const g of this.games.values()){
+      if(!g.raidActive||g.dead||g.flight||g.passenger||g.trainTrip)continue
+      const d=dist2(g.p,p)
+      if(d>=best||!g.space.get(p)||group.id?.startsWith('raid/')&&!g.raids.sites.has(group.id))continue
+      best=d;owner=g
+    }
+    this.raidOwners.set(key,owner)
+    return owner
   }
   // All street simulations allocate from a single room sequence. Even
   // distant cars may later become permanent vehicles after a collision.
@@ -122,8 +139,11 @@ export class WorldEngine{
       g.streetOwner=owner
       roads.snapshot=()=>source.snapshot()
       roads.recover=(_,v,kind)=>{
-        source.recover(owner,v,kind)
+        if(!v?.traffic||roads.cars.get(v.id)!==v||source.cars.get(v.id)!==v)return false
+        const result=source.recover(owner,v,kind)
+        if(source.cars.has(v.id))return false
         roads.cars.delete(v.id)
+        return result
       }
     }
     let changed=roads.cars.size!==source.cars.size
@@ -189,6 +209,8 @@ export class WorldEngine{
       await loadRing(this.terrain,g.seed,ring(g.p),0,d=>tiles.push(d),1)
       if(this.loading.get(role)!==ticket)throw Error('Seat load cancelled.')
       g.seatId=role
+      g.raidActive=false
+      g.raiderOwner=group=>this.raidOwner(group)===g
       this.bind?.(role,g)
       const other=this.games.values().next().value
       this.registerTraffic(g)
@@ -295,10 +317,12 @@ export class WorldEngine{
   }
   step(dt,inputs){
     if(!(dt>0&&dt<=.25)||this.closed)return
+    this.raidOwners.clear()
     const active=[]
     for(const [role,g] of this.games){
       const controls=inputs.get(role)
-      if(controls&&g.ready&&!this.loading.has(role))active.push({g,controls})
+      g.raidActive=!!controls&&g.ready&&!this.loading.has(role)
+      if(g.raidActive)active.push({g,controls})
     }
     if(!active.length)return
     const traffic=this.trafficGroups(active)
@@ -336,6 +360,8 @@ export class WorldEngine{
     if(!g)return
     this.streams.delete(g)
     this.games.delete(role)
+    this.raidOwners.clear()
+    g.raidActive=false
     for(const other of this.games.values()){
       other.otherSimulation=null
       if(other.streetOwner===g){
@@ -349,6 +375,7 @@ export class WorldEngine{
     this.loading.clear()
     this.streams.clear()
     this.games.clear()
+    this.raidOwners.clear()
     this.terrain.close?.()
   }
 }

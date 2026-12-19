@@ -1,20 +1,34 @@
 import {StreetNetwork} from '../Elsewhere/src/traffic-network.js'
 import {StreetLife,streetRadius,streetStep} from '../Elsewhere/src/street-life.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
-import {add,centerBox,clamp,facing,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
+import {add,centerBox,clamp,dist2,facing,hash,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
 import {indicate} from './vehicle-electrics.js'
 import {validAttire,spawnAttire} from './wardrobe/encounters.js'
+import {suspension,vehicleFit} from './vehicle-surface.js'
+import {driverExit,recoverGetaway} from './getaway.js'
+import {getawayTrail,onStreet,panic,startGetaway} from './getaway-route.js'
 
 // Every traveller is owned by exactly one of the ambient simulation and
 // the player's persistent vehicle collection. Never store references to a
 // lane, its neighbours or the physics world on a recoverable vehicle.
+function validEscape(a){
+  const e=a.getaway
+  const range=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
+  return !!(e&&!a.walk&&!a.incident&&!a.stop&&!a.fault&&Number.isInteger(e.hp)&&range(e.hp,1,100)&&
+    range(e.age,0,120)&&range(e.goal,48,180)&&range(e.pause,-1,6))
+}
+
 export function validRoadLife(s){
-  return validStreetSnapshot(s.roadLife)&&s.roadLife.agents.every(a=>
+  const r=s.roadLife
+  if(!validStreetSnapshot(r))return false
+  if(r.getawayDue!==undefined&&(!Number.isFinite(r.getawayDue)||r.getawayDue<0||r.getawayDue>1500))return false
+  return r.agents.every(a=>
     /^street\/[1-9]\d*$/.test(a.id)&&!Object.hasOwn(s.vehicles,a.id)&&
-    (a.attire===undefined||a.walk&&validAttire(a.attire)))
+    (a.attire===undefined||a.walk&&validAttire(a.attire))&&
+    (a.getaway===undefined||r.agents.length===1&&validEscape(a)))
 }
 
 function traveller(c,seed){
@@ -45,7 +59,12 @@ function blockers(g){
     const curb=!!t.puller&&t.puller!==g.driving&&!t.rolling
     list.push({p:t.p,u:t.u,y:t.y,curb,length:camper.x*2,width:camper.z*2})
   }
-  if(!g.driving&&!g.pilot&&!g.helm)list.push({walk:true,p:g.p,y:g.y})
+  const walker=a=>{
+    if(!a.dead&&!a.driving&&!a.pilot&&!a.helm)list.push({walk:true,p:a.p,y:a.y})
+  }
+  walker(g)
+  if(g.metroParty?.size>1)for(const peer of g.metroParty.values())if(peer!==g)walker(peer)
+  if(g.coopWorld?.host&&g.coopWorld.peer)walker(g.coopWorld.peer)
   const a=g.partner
   if(a&&!a.ride&&a.p)list.push({walk:true,p:a.p,y:a.y})
   return list
@@ -75,14 +94,20 @@ function laneClear(space,p,u,ref){
 }
 
 export class RoadLife{
-  constructor(g,saved){
+  constructor(g,saved,{preview=false}={}){
     this.seed=g.seedInt
-    this.active=g.mode!=='horde'&&!g.benchmark
+    this.runSeed=hash('getaway/'+g.nonce,g.seedInt)
+    // Only explicit atlas traffic previews use the old commuter simulation.
+    this.preview=preview
+    this.active=!g.benchmark&&(preview?g.mode!=='horde':g.mode==='survival')
     this.cars=new Map()
     this.people=new Map()
     this.reset(saved?.roadLife)
+    for(const id of Object.keys(g.vehicles))if(/^street\/[1-9]\d{0,9}$/.test(id))
+      this.sim.serial=Math.max(this.sim.serial,Number(id.slice(7)))
   }
   reset(saved){
+    if(this.escape)this.retireGetaway(this.escape.id)
     this.cars.clear()
     this.people.clear()
     this.net=new StreetNetwork()
@@ -92,21 +117,55 @@ export class RoadLife{
       return {length:w,width:d}
     })
     this.sim.serial=Math.max(serial,this.sim.serial)
+    // Stagger the first sighting across the run. Only 40 / 1420 of
+    // starts are even eligible during the first two minutes of street time.
+    this.due=saved?.getawayDue??this.due??80+1420*roll(this.runSeed)
+    this.retry=this.restoreWait=this.exitWait=0
+    this.location={}
+    this.escape=null
+    if(!this.preview){
+      // Pre-overhaul saves retain recovered cars and reserved IDs, never
+      // the old background walkers or commuter fleet.
+      this.sim.pending=this.sim.pending.filter(validEscape)
+      const a=this.sim.pending[0]
+      if(a){
+        this.escape={...a.getaway,id:a.id,pool:this.cars}
+        this.nextPursuit=a.getaway.age+.75
+      }
+    }
     this.resuming=new Map(this.sim.pending.filter(a=>a.walk&&a.attire).map(a=>[a.id,a.attire]))
     this.frames=new WeakMap()
     this.acc=0
   }
   attach(d){
-    if(this.active&&d.streets)this.net.attach(d.key,d.streets)
+    if(!this.active||!d.streets)return
+    this.net.attach(d.key,d.streets)
+    // Only the fleeing driver's private graph runs red lights. Leave the
+    // shared map, signal renderer and atlas traffic previews untouched.
+    if(!this.preview)for(const e of this.net.patches.get(d.key).edges)e.signal=null
   }
   detach(key){
     if(!this.active)return
     this.net.detach(key)
     for(const c of this.sim.travellers.slice()){
       if(this.net.edges.get(c.edge.id)===c.edge&&tileAt(c.p)!==key)continue
+      if(this.retireGetaway(c.id))continue
       this.sim.remove(c)
       ;(c.walk?this.people:this.cars).delete(c.id)
     }
+  }
+  // A guest can temporarily display a leader's different street car under
+  // the same plate. Retire only the local event, even if its sector unloads
+  // while the on-screen fleet belongs to the relay.
+  retireGetaway(id){
+    const e=this.escape
+    if(!e||e.id!==id)return false
+    const c=this.sim.travellers.find(a=>a.id===id)
+    if(c)this.sim.remove(c)
+    if(this.sim.pending.length)this.sim.pending=this.sim.pending.filter(a=>a.id!==id)
+    e.pool.delete(id)
+    this.escape=null
+    return true
   }
   // Interpolate the rendered body and its occupant together. The
   // collision deck and the save always use the completed simulation step.
@@ -125,12 +184,26 @@ export class RoadLife{
       out.u=facing(out.yaw)
       out.y=mix(f.y,v.y,t)
       out.travel=mix(f.travel,v.travel,t)
-      out.ride=undefined
+      if(v.getaway){
+        out.ride=mix(f.ride??v.ride??0,v.ride??0,t)
+        out.pitch=mix(f.pitch??v.pitch??0,v.pitch??0,t)
+        out.bank=mix(f.bank??v.bank??0,v.bank??0,t)
+        out.steer=mix(f.steer??v.steer??0,v.steer??0,t)
+      }else out.ride=undefined
     }
     return f.out
   }
   snapshot(){
     const snapshot=this.sim.snapshot()
+    if(!this.preview){
+      snapshot.getawayDue=this.due
+      const e=this.escape
+      if(e&&!this.sim.pending.length)for(const a of snapshot.agents)if(a.id===e.id){
+        const hp=e.pool.get(e.id)?.driverHP??e.hp
+        a.getaway={hp,age:e.age,goal:e.goal,pause:e.pause}
+      }
+      return snapshot
+    }
     // Extend only the game's save. The atlas restores the exact same path
     // and IDs, and never needs to know how the renderer dresses a walker.
     for(const a of snapshot.agents)if(a.walk){
@@ -139,18 +212,63 @@ export class RoadLife{
     }
     return snapshot
   }
+  requestGetaway(g){
+    if(!this.active||this.preview||this.escape||g.serverReplica||g.trafficReplica||g.rules?.population===0)return false
+    this.retry=this.due=0
+    this.update(g,0)
+    return true
+  }
+  trail(v){
+    const c=this.sim.travellers.find(a=>a.id===v.id)
+    return c&&this.cars.get(v.id)===v?getawayTrail(c):[]
+  }
+  schedule(g,dt){
+    if(!onStreet(g,this.net,this.location))return false
+    this.due=Math.max(0,this.due-dt)
+    if(this.due>0||(this.retry-=dt)>0)return false
+    this.escape=startGetaway(g,this.sim,this.runSeed,(p,e)=>clear(g.space,p,e,'car'))
+    if(!this.escape){this.retry=2;return false}
+    this.escape.pool=this.cars
+    this.acc=this.exitWait=0
+    this.nextPursuit=.75
+    this.due=900+600*roll(this.runSeed,this.sim.attempt)
+    return true
+  }
   update(g,dt){
-    if(!this.active||!this.net.patches.size)return
+    if(!this.active||!this.net.patches.size||g.serverReplica||g.trafficReplica)return
+    if(this.escape&&this.sim.pending.length&&!this.net.edges.has(this.sim.pending[0].edge)){
+      // A save at a streaming fringe can reference a sector that is no
+      // longer in the load ring. Don't stall all future encounters there.
+      this.restoreWait+=dt
+      if(this.restoreWait>8)this.retireGetaway(this.escape.id)
+      return
+    }
+    const fresh=!this.preview&&!this.escape
+    if(fresh&&!this.schedule(g,dt))return
     this.acc+=dt
-    if(dt&&this.acc<streetStep-1e-9)return
+    if(!fresh&&dt&&this.acc<streetStep-1e-9)return
     const ctx={mode:g.mode,focus:g.p,minute:g.clock,radius:streetRadius,
-      clearLane:(p,u,y)=>laneClear(g.space,p,u,y),
+      auto:this.preview,
+      clearLane:(p,u,y)=>(this.preview||g.space.get(p)&&!g.space.water(p,g.space.height(p,y)))&&laneClear(g.space,p,u,y),
       walkable:(p,y)=>g.space.get(p)&&!g.space.solid(p,g.space.height(p,y),.28),
       obstacles:blockers(g),canPlace:(p,e,kind,u)=>clear(g.space,p,e,kind,u)}
-    if(!dt)this.sim.step(0,{...ctx,time:g.time,auto:!this.sim.pending.length})
+    if(!dt||this.sim.pending.length){
+      const pending=this.sim.pending[0]
+      this.sim.step(0,{...ctx,time:g.time,auto:this.preview&&!pending})
+      if(this.escape&&pending&&!this.sim.pending.length){
+        // Atlas commuters normally resume within the posted speed limit.
+        const c=this.sim.travellers[0]
+        if(c){c.speed=pending.speed;c.risk=1}
+      }
+    }
     while(this.acc>=streetStep-1e-9){
       this.acc-=streetStep
       ctx.time=g.time-this.acc
+      const c=this.escape&&this.sim.travellers[0]
+      if(c){
+        this.exitWait-=streetStep
+        panic(g,c,this.escape,this.cars.get(c.id),streetStep)
+      }
       this.sim.step(streetStep,ctx)
     }
     const dark=g.dark||g.rain>.46
@@ -173,6 +291,7 @@ export class RoadLife{
         let f=this.frames.get(v)
         if(!f){f={out:Object.create(v)};this.frames.set(v,f)}
         f.p=v.p;f.y=v.y;f.yaw=v.yaw;f.travel=v.travel;f.t=-1
+        if(v.getaway){f.ride=v.ride;f.bank=v.bank;f.pitch=v.pitch;f.steer=v.steer}
       }
       const yaw=heading(c.u),steer=turn(v.yaw??yaw,yaw)
       v.p=c.p;v.yaw=yaw;v.u=c.u;v.v=c.speed
@@ -190,10 +309,16 @@ export class RoadLife{
       }
       v.y=g.space.height(c.p,c.y??v.y)
       v.ride=undefined
+      if(this.escape?.id===v.id){
+        v.getaway=true
+        v.driverHP??=this.escape.hp
+        suspension(g.space,v,vehicleFit[v.model])
+      }
       v.headlights=dark&&!c.parked
       v.brake=!!c.braking&&!c.parked
       const travel=v.v<0?v.v*streetStep:Math.max(.09,streetStep*v.v)
       v.wheelAngle=clamp(steer*2.55/travel,-.51,.51)
+      if(v.getaway)v.steer=v.wheelAngle/.51
       if((v.signal||0)!==(c.indicator||0))indicate(v,c.indicator||0,g.time)
       if(v.signal)v.signalUntil=g.time+1
       v.parked=!!c.parked
@@ -205,23 +330,52 @@ export class RoadLife{
       this.recover(g,this.cars.get(c.id),c.incident)
     }
     if(changed)g.reindex(false)
+    if(this.escape&&!this.sim.pending.length){
+      const c=this.sim.travellers[0],v=this.cars.get(this.escape.id)
+      if(!c||!v){
+        this.retireGetaway(this.escape.id)
+        return
+      }
+      if(dist2(v.p,g.p)>streetRadius**2){
+        this.retireGetaway(v.id)
+        g.reindex(false)
+        return
+      }
+      if((c.stopped>8||this.escape.age>60)&&this.exitWait<=0){
+        if(recoverGetaway(g,v,'flee'))return
+        this.exitWait=.5
+      }
+      if(fresh||this.escape.age>=this.nextPursuit){
+        this.nextPursuit=this.escape.age+.75
+        g.getawayPursuit?.(v,fresh)
+      }
+    }
   }
   recover(g,v,kind){
-    if(!v?.traffic)return
-    const c=this.sim.travellers.find(a=>a.id===v.id)
-    if(c)this.sim.remove(c)
+    if(!v?.traffic||this.cars.get(v.id)!==v||Object.hasOwn(g.vehicles,v.id))return false
+    const eject=v.getaway&&kind==='collision',hp=v.driverHP
+    const pose=eject&&driverExit(g,v)
+    if(eject&&!pose)return false
+    if(!this.retireGetaway(v.id)){
+      const c=this.sim.travellers.find(a=>a.id===v.id)
+      if(c)this.sim.remove(c)
+    }
     this.cars.delete(v.id)
+    delete v.getaway
+    delete v.driverHP
     delete v.traffic
     // A moving car invalidates its suspension every tick. A persistent
     // car must omit that cache until it has a measured ride height.
     if(v.ride===undefined)delete v.ride
     v.modified=true
-    v.incident=kind
+    if(['breakdown','abandoned','collision'].includes(kind))v.incident=kind
     if(kind==='breakdown')v.hp=0
     if(kind==='abandoned')v.fuel=0
     v.brake=v.headlights=false
     v.signal=0
     indicate(v,2,g.time)
     g.vehicles[v.id]=v
+    if(eject)g.getawayDriverOut?.(v,pose,'flee',hp)
+    return true
   }
 }

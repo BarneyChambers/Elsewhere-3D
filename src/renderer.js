@@ -941,6 +941,7 @@ export class View {
     this.player?.reset()
     this.friend?.reset()
     this.peerView.reset()
+    this.citizens?.reset?.()
     this.teamRig?.dispose()
     this.teamRig=this.teamRequest=null
     for(const entry of this.interiors.values())disposeRoom(entry)

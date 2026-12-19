@@ -1,11 +1,15 @@
 import {selectedQuality} from './display-options.js'
 import {identity} from './wardrobe/identity.js'
 import {FittingRoom} from './wardrobe/live.js'
+import {actorOutfit} from './wardrobe/population.js'
+import {garments} from './wardrobe/catalogue.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
-import {carRotation} from './driver.js'
-import {coachPlan} from './coach/plan.js'
-import {dist2,hash,roll,clamp} from './geo.js'
+import {dist2,clamp} from './geo.js'
+import {driverLook} from './raider-kit.js'
+import {RaiderPose,posture} from './raider-pose.js'
+import {RaiderProps} from './raider-props.js'
+import {guns} from './field-kit.js'
 
 // Reuse the four town outfits, their three detail meshes and the survivor's
 // healthy locomotion. Retarget rotations only so each body's proportions
@@ -19,11 +23,13 @@ const samples=[['Driving_Loop',0],['Jump_Loop',.2],['Crouch_Fwd_Loop',.2],['Deat
 const keys=7,climb=seat+samples.length,enter=climb+keys,leave=enter+keys,rest=leave+keys,rows=rest+1
 const clipsToBake=[['walk',0,stride],['Idle_Loop',0,stride],...samples,
   ['ClimbUp_1m',0,keys],['Sitting_Enter',0,keys],['Sitting_Exit',0,keys],['Sitting_Idle_Loop',.33]]
-const capacity=256
+// The host can send 48 raiders plus a live driver. Each gets one stable
+// row after the immutable teammate samples, even if draw order changes.
+const capacity=256,liveRows=49
 function townPoses({root,mesh},clips){
   const sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const hips=root.getObjectByName('Hips'),anchor=new THREE.Vector3()
-  const data=new Float32Array(sk.bones.length*16*rows)
+  const data=new Float32Array(sk.bones.length*16*(rows+liveRows))
   const standing=hips.position.clone()
   let neutral,row=0
   for(const [name,phase,count=1] of clipsToBake){
@@ -58,7 +64,13 @@ function townPoses({root,mesh},clips){
     action.stop()
   }
   mixer.uncacheRoot(root)
-  const poses=new THREE.DataTexture(data,sk.bones.length*4,rows,THREE.RGBAFormat,THREE.FloatType)
+  const poses=new THREE.DataTexture(data,sk.bones.length*4,rows+liveRows,THREE.RGBAFormat,THREE.FloatType)
+  // A partial upload is only safe once the immutable rows are resident.
+  poses.onUpdate=()=>{poses.userData.resident=true}
+  poses.addEventListener('dispose',()=>{
+    poses.userData.resident=false
+    poses.clearUpdateRanges()
+  })
   poses.needsUpdate=true
   return poses
 }
@@ -101,60 +113,145 @@ function citizens(view,source,poses,lod){
 export class StreetActors{
   constructor(view,rigs){
     this.fittings=new FittingRoom(view,rigs,false)
-    this.bands=rigs.flatMap(rig=>{
-      const poses=townPoses(rig,view.player.clips)
-      return rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j))
-    })
+    this.models=rigs.map(rig=>({rig,poses:townPoses(rig,view.player.clips)}))
+    this.bands=this.models.flatMap(({rig,poses})=>rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j)))
+    this.actors=new Map()
+    this.drivers=new WeakMap()
+    this.slots=Array.from({length:liveRows},(_,i)=>rows+i)
+    this.order=[]
+    this.props=new RaiderProps()
     this.frame=new THREE.Matrix4()
-    this.seated=new THREE.Matrix4().makeRotationY(Math.PI/2)
-    this.euler=new THREE.Euler()
-    this.scale=new THREE.Vector3()
     this.point=new THREE.Vector3()
     this.colour=new THREE.Color()
+  }
+  retire(e){
+    if(e.slot!=null)this.slots.push(e.slot)
+    this.props.release(e)
+    this.actors.delete(e.key)
+  }
+  reset(){
+    this.order.length=0
+    for(const e of this.actors.values())this.retire(e)
+    this.props.begin();this.props.end()
+    this.drivers=new WeakMap()
+    for(const [id,entry] of this.fittings.cache)this.fittings.release(id,entry)
+    this.fittings.pending.clear()
+    for(const b of this.bands){
+      b.visible=false
+      b.count=b.fittedCount=0
+    }
+  }
+  present(g,a,car,d){
+    const key=car?'seated/'+a.id:a.id
+    let e=this.actors.get(key)
+    if(e&&(e.seed!==a.seed||e.attire!==a.attire)){
+      this.retire(e)
+      e=null
+    }
+    if(!e){
+      const look=actorOutfit(g,a)
+      const seated=car?{...look,items:look.items.filter(({id})=>
+        garments[id].slot!=='backpack'&&id!=='ropeCoil'&&id!=='bushHat')}:null
+      e={key,seed:a.seed,attire:a.attire,...posture(a.seed),
+        body:car?{...a,id:key}:a,clothes:seated||look,
+        pack:look.items.some(({id})=>garments[id].slot==='backpack')?1:0,
+        model:a.role==='driver'?0:a.seed%this.models.length,
+        mount:car?new THREE.Matrix4():null,position:new THREE.Vector3(0,1.32,.38),
+        rotation:new THREE.Quaternion(),mechanics:{}}
+      this.actors.set(key,e)
+    }
+    e.actor=a;e.car=car;e.d=d;e.seen=true
+    e.dead=a.state==='dead'||a.hp<=0
+    e.gun=!car&&Object.hasOwn(guns,a.gun)?a.gun:null
+    this.order.push(e)
+  }
+  sample(view,e,time,lod){
+    const a=e.actor,elapsed=time-e.sampled
+    // Animate the actual encounter every frame. Sample distant idles at
+    // lower frequency, without delaying a shot, reaction or state change.
+    if(!e.car&&elapsed>=0&&e.state===a.state&&e.shot===a.shotAt&&e.hit===a.hitAt&&
+      e.lastGun===e.gun&&e.death===a.deathAt&&e.wasDead===e.dead){
+      if(!elapsed||e.dead&&e.sampled>=(a.deathAt??-Infinity)+1.47)return
+      if(e.d>34**2&&time<e.next)return
+    }
+    e.state=a.state;e.shot=a.shotAt;e.hit=a.hitAt;e.death=a.deathAt;e.wasDead=e.dead;e.lastGun=e.gun
+    const model=this.models[e.model],tex=model.poses
+    const solver=model.solver??=new RaiderPose(model.rig,view.player.clips,e.model)
+    const bones=solver.solve(e,time,e.car)
+    // Stagger distant updates when a whole district streams in together.
+    e.next=time+(lod===2?.1:1/24)*(elapsed>=0?1:.5+e.phase*.5)
+    const start=e.slot*bones.length
+    tex.image.data.set(bones,start)
+    if(tex.userData.resident){
+      if(tex.updateRanges.length<liveRows)tex.addUpdateRange(start,bones.length)
+      else{
+        tex.clearUpdateRanges()
+        tex.userData.resident=false
+      }
+    }
+    tex.needsUpdate=true
+  }
+  encounters(view,g,n,near,mid,far){
+    const list=this.order,m=this.frame,origin=view.origin
+    list.length=0
+    for(const e of this.actors.values())e.seen=false
+    if(g.raids)for(const a of g.raids.actors.values()){
+      const d=dist2(g.p,a.p)
+      if(d<=far)this.present(g,a,null,d)
+    }
+    if(g.traffic)for(const v of g.traffic.cars.values()){
+      if(!v.getaway||!(v.driverHP>0))continue
+      const car=g.traffic.pose(v),d=dist2(g.p,car.p)
+      if(d>far)continue
+      let driver=this.drivers.get(v)
+      if(!driver){
+        driver=driverLook(g.seedInt,v.id)
+        this.drivers.set(v,driver)
+      }
+      if(!g.raids?.actors.has(driver.id))this.present(g,driver,car,d)
+    }
+    list.sort((a,b)=>a.d-b.d)
+    while(list.length>liveRows){list.pop().seen=false;this.omitted++}
+    for(const e of this.actors.values())if(!e.seen)this.retire(e)
+    this.props.begin()
+    for(const e of list){
+      const {actor:a,car,d,model}=e,lod=d<near?0:d<mid?1:2
+      const b=this.bands[model*3+lod]
+      if(!b||b.count>=capacity){this.omitted++;continue}
+      e.slot??=this.slots.pop()
+      this.sample(view,e,g.time,lod)
+      if(car){
+        m.copy(e.mount)
+        m.elements[12]+=car.p[0]-origin[0]
+        m.elements[13]+=car.y
+        m.elements[14]+=car.p[1]-origin[1]
+      }else{
+        m.makeRotationY(Math.PI-a.yaw).setPosition(a.p[0]-origin[0],a.y,a.p[1]-origin[1])
+        this.props.show(view,g,e,m,lod===0||g.focus&&lod===1)
+        if(n<10&&d<15**2)view.uniforms.soles.value[n++].set(m.elements[12],a.y,m.elements[14],1)
+      }
+      const i=b.count++
+      m.elements[3]=e.slot
+      b.setMatrixAt(i,m)
+      b.geometry.attributes.crossPose.setXY(i,0,0)
+      this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes)
+      // Subdued fallback while the fitted, individually dyed pieces are
+      // in the assembly worker. Keep allies visually distinct.
+      b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):
+        a.role==='leader'?this.colour.setRGB(1.08,.64,.42):this.colour.setRGB(.76,.64,.58))
+    }
+    this.props.end()
+    return n
   }
   sync(view,g,n,peers){
     this.omitted=this.peersOmitted=0
     this.fittings?.begin()
     for(const b of this.bands)b.count=b.fittedCount=0
-    const q=view.quality,traffic=g.traffic
+    const q=view.quality
     const near=[13,19,24][q]**2,mid=[25,42,56][q]**2
     const far=[54,84,118][selectedQuality(view)]**2
     const m=this.frame,origin=view.origin
-    const show=(body,driver)=>{
-      const d=dist2(g.p,body.p)
-      if(d>far||driver&&(body.parked||d>mid))return
-      const v=traffic.pose(body),seed=hash(v.id,g.seedInt)
-      const model=seed%4,lod=d<near?0:d<mid?1:2
-      const b=this.bands[model*3+lod]
-      if(!b||b.count>=capacity){this.omitted++;return}
-      let frame
-      if(driver){
-        const cabin=coachPlan(v)
-        m.makeRotationFromEuler(carRotation(v,this.euler))
-        this.point.fromArray(cabin.hip).applyMatrix4(m)
-        this.point.x+=v.p[0]-origin[0]
-        this.point.y+=v.y+(v.ride||0)
-        this.point.z+=v.p[1]-origin[1]
-        const fit=Math.min(1,(cabin.roof-cabin.hip[1]-.04)/.88)
-        m.multiply(this.seated).scale(this.scale.set(.96,fit,.96)).setPosition(this.point)
-        frame=seat
-      }else{
-        const scale=.954+roll(seed,52)*.09
-        m.makeRotationY(Math.PI-v.yaw).scale(this.scale.setScalar(scale))
-        m.setPosition(v.p[0]-origin[0],v.y,v.p[1]-origin[1])
-        const phase=roll(seed,57)
-        frame=v.v>.09?(phase+v.travel/(1.46*scale))%1*frames:stride+(phase+g.time*.31)%1*frames
-        if(n<10&&d<15**2)view.uniforms.soles.value[n++].set(m.elements[12],v.y,m.elements[14],1)
-      }
-      const a=m.elements,i=b.count++
-      a[3]=Math.floor(frame);a[7]=frame-a[3];a[11]=0;a[15]=1
-      b.setMatrixAt(i,m)
-      b.geometry.attributes.crossPose.setXY(i,0,0)
-      if(!driver)this.fittings?.show(g,body,model,lod,b,i,m)
-      const light=driver?.76:1
-      b.setColorAt(i,this.colour.setRGB(light*(.84+.26*roll(seed,21)),light*(.87+.2*roll(seed,22)),light*(.84+.25*roll(seed,23))))
-    }
-    // Distant teammates share the healthy skinning palette with traffic.
+    // Distant teammates share the healthy skinning palette with raiders.
     // Stable stride and identity survive a quality change or origin shift.
     if(peers)for(const entry of peers){
       const a=entry.sample
@@ -190,19 +287,7 @@ export class StreetActors{
       const clothes=a.wardrobe??entry.identity?.state
       if(clothes)this.fittings.show(g,a,model,lod,b,i,m,clothes,entry.identity?.traits)
     }
-    if(traffic){
-      if(traffic.people.size+traffic.cars.size<=capacity){
-        for(const car of traffic.cars.values())show(car,true)
-        for(const person of traffic.people.values())show(person,false)
-      }else{
-        const list=this.candidates??=[]
-        for(const person of traffic.people.values())list.push({body:person,d:dist2(g.p,person.p)})
-        for(const car of traffic.cars.values())list.push({body:car,d:dist2(g.p,car.p),driver:true})
-        list.sort((a,b)=>a.d-b.d)
-        for(const entry of list)show(entry.body,!!entry.driver)
-        list.length=0
-      }
-    }
+    n=this.encounters(view,g,n,near,mid,far)
     for(const b of this.bands){
       b.visible=b.count>b.fittedCount
       if(!b.count)continue

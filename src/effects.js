@@ -1,6 +1,7 @@
 import {crawling,trunk} from './injury.js'
 import {metroVolume} from './underworld-space.js'
 import {animalBody,animalDepth,animalTime} from './cattle.js'
+import {getawayDriver,hitGetaway} from './getaway.js'
 import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
@@ -82,6 +83,15 @@ function enemyTime(g,e,q,h,t){
       if(e.source==='fw190')e.victim=z
       t=f
     }
+  }
+  if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
+    if(a.hp<=0||dist2(a.p,e.p)>len*2+1.39)continue
+    const f=clamp(dot(sub(a.p,e.p),v)/(len||1))
+    if(f>=t||dist2(a.p,lerp(e.p,q,f))>.33**2)continue
+    const y=mix(e.y,h,f)-a.y
+    if(y<-.04||y>1.81)continue
+    if(e.source==='fw190')e.victim=a
+    t=f
   }
   return t
 }
@@ -192,6 +202,12 @@ export class Effects{
         else this.stun(g,z,.61)
         this.lastHit=g.time
       }
+      if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
+        if(a.hp<=0||dist2(a.p,e.p)>radius*radius||Math.abs(a.y+.84-e.y)>1.94||!visible(g,e,a.p,a.y+.84))continue
+        if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p})
+        else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,.61)
+        this.lastHit=g.time
+      }
       if(burning&&!g.serverReplica&&!g.benchmark&&g.mode!=='explore'&&!g.dead&&
          dist2(g.p,e.p)<radius*radius&&Math.abs(g.y-e.y)<1.9&&visible(g,e,g.p,g.y+.85)){
         g.health=Math.max(0,g.health-style.power*.28)
@@ -239,7 +255,8 @@ export class Effects{
     }
     if(e.source==='fw190'){
       const id=e.source,z=e.victim
-      if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,{id,part:trunk,contact:e})
+      if(z&&g.raids?.actors.get(z.id)===z)g.raids.hurt(z,guns[id].power,{from:g.p})
+      else if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,{id,part:trunk,contact:e})
       if(e.animal)g.wildlife.strike(g,e.animal,guns[id].power)
       if(z||e.animal)this.lastHit=g.time
       if(e.age<1.72)g.sound('boltStrike',e.p,.83,e.y)
@@ -382,6 +399,25 @@ export class Effects{
       const k=probe(z.p,(z.floorY??g.space.height(z.p))+z.scale*(crawling(z)?.31:.875))
       if(k>.001)hits.push({z,k})
     }
+    let humanHits=0,humanDown=0
+    if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
+      if(a.hp<=0)continue
+      const k=probe(a.p,a.y+.91)
+      if(k<=.001)continue
+      if(power)g.raids.hurt(a,power*Math.pow(k,.724),{blast:true,from:p})
+      else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,kind==='flash'?1.89+1.84*k:.74+.71*k)
+      humanHits++
+      if(!a.hp)humanDown++
+    }
+    if(power&&g.traffic?.cars.size)for(const car of g.traffic.cars.values()){
+      if(!car.getaway||dist2(car.p,p)>(radius+3)**2)continue
+      const driver=getawayDriver(car),k=probe(driver.p,driver.y-.18,car.id)
+      if(k<=.001)continue
+      hitGetaway(g,car,power*Math.pow(k,.724))
+      humanHits++
+      if(!car.driverHP)humanDown++
+    }
+    if(humanHits)this.lastHit=g.time
     if(!power){
       for(const {z,k} of hits){
         if(!g.serverReplica)z.push=unit(sub(z.p,p))
@@ -421,7 +457,7 @@ export class Effects{
     }
     if(hits.length)this.lastHit=g.time
     const down=g.stats.kills-before
-    finishProjectile(g,e,'blast',hits.length+animalsHit,down)
+    finishProjectile(g,e,'blast',hits.length+animalsHit+humanHits,down+humanDown)
     if(down)g.message(down===1?'Infected down':down+' infected down',1.68)
     if(g.serverReplica||g.mode==='explore'||g.benchmark||g.dead)return
     const k=probe(g.p,g.y+.91,g.driving)

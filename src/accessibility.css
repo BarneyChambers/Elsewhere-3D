@@ -511,3 +511,31 @@ label.setting+.note{margin-top:9px}
 :root[data-contrast=high] #hud #compass{background:#020d14}
 :root[data-contrast=high] #hud #minimap{border:2px solid white;opacity:1}
 :root[data-contrast=high] #hud :is(kbd,#prompts kbd,#loadNotice kbd){background:#ffdf60;color:#07131a;border-color:#fff;text-shadow:none}
+
+/* Keep spoken warnings separate from ambient sound captions and objectives. */
+#raidAlert{
+ --signal:#ffd172;position:absolute;z-index:4;top:calc(4% + min(4.5vw,72px) + 7px);left:50%;
+ transform:translateX(-50%);display:flex;gap:14px;align-items:center;max-width:min(470px,43%);
+ color:#ffefd9;background:linear-gradient(105deg,#0a1920f7,#0c1518ed);text-shadow:none;
+ border-left:3px solid var(--signal);padding:10px 17px 12px 13px;box-shadow:0 4px 12px #0004;
+ text-transform:none;letter-spacing:normal;font:600 clamp(16px,1.05vw,21px)/1.2 Barlow,sans-serif
+}
+#raidAlert[hidden],#raidAlert:not([data-phase="warn"]) :is(#raidMeter,#raidClock){display:none}
+#raidAlert[data-phase="hostile"]{--signal:#ff8766}
+#raidAlert:is([data-phase="safe"],[data-phase="clear"]){--signal:#94e4ca}
+#raidAlert .raidSignal{text-align:center;display:grid;min-width:36px;justify-items:center;gap:3px}
+#raidAlert :is(#raidTitle,#raidClock,#raidBearing){color:var(--signal)}
+#raidTitle{display:block;text-transform:uppercase;font-size:.78em;letter-spacing:.11em;margin-bottom:3px}
+#raidDistance{white-space:nowrap;font:var(--mono);font-size:12px}
+#raidClock{min-width:1.42em;text-align:right;font-size:1.33em;font-variant-numeric:tabular-nums}
+#raidMeter{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--signal);transform-origin:left}
+#hud #raidAlert:not([hidden])~#soundCaptions{top:calc(4% + min(4.5vw,72px) + 104px)}
+:root[data-contrast=high] #raidAlert{background:#020d14;color:white;border:2px solid var(--signal)}
+@container hud (max-width:860px){
+ #hud #raidAlert{top:calc(5% + 83px);font-size:15px;max-width:78%;width:max-content;gap:9px;padding:6px 10px 9px}
+ #hud #raidAlert:not([hidden])~#soundCaptions{top:calc(5% + 174px)}
+}
+@container hud (max-width:490px){
+ #hud #raidAlert{top:calc(6% + 82px);font-size:14px;max-width:95%}
+ #hud #raidAlert:not([hidden])~#soundCaptions{top:calc(6% + 171px)}
+}

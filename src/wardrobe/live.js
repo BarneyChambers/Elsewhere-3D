@@ -150,16 +150,18 @@ export class FittingRoom{
     if(this.infected)material.defines.TAILORED_HORDE=1
     return this.materials[key]=material
   }
-  show(game,actor,model,lod,band,index,matrix,peer,traits){
+  show(game,actor,model,lod,band,index,matrix,peer,traits,fittedLook){
     if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
     // Preserve large, otherwise unmistakable silhouettes into the far
     // band. Most distant workers can use the existing occupation atlas.
     const preset=peer?peer.preset:actor.attire&1023
-    if(lod===2&&!detail.silhouettes.has(preset))return false
+    if(lod===2&&!fittedLook&&!detail.silhouettes.has(preset))return false
     const id=peer?'remote/'+actor.role:actor.id
     const gear=this.infected?wornGear(game,actor):null
     const blood=this.view.settings?.blood!==false
-    const state=peer||actorOutfit(game,actor,this.infected)
+    // Threats retain a readable silhouette at range. A seated variant can
+    // stow bulky pieces without opting into a peer's synchronous rebuild.
+    const state=peer||fittedLook||actorOutfit(game,actor,this.infected)
     let entry=this.cache.get(id)
     if(entry&&(peer&&(entry.state!==peer||entry.traits!==traits)||entry.model!==model||entry.blood!==blood||entry.gear!==gear||
       entry.state.seed!==state.seed||entry.state.stage!==state.stage||entry.code!==actor.attire)){

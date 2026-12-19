@@ -1,6 +1,6 @@
 import {guns} from './field-kit.js'
 import {fieldReady,reconcileLoads} from './field-state.js'
-import {dist2,mix,turn} from './geo.js'
+import {dist2,facing,mix,turn} from './geo.js'
 import {captureCover,sampledCover} from './shot-cover.js'
 
 // The observer names a frame that this seat actually received, rather than
@@ -70,6 +70,14 @@ export function recordShots(g,frame,context,batch){
     }
     poses.set(actor,pose)
   }
+  // Never rewind a parked vehicle into an occupied one. These samples
+  // belong to the live target object, not to a reusable street ID.
+  if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
+    if(a.hp>0&&dist2(g.p,a.p)<=140**2)poses.set(a,{p:a.p.slice(),y:a.y,yaw:a.yaw})
+  }
+  for(const v of g.traffic.cars.values())if(v.getaway&&v.driverHP>0&&dist2(g.p,v.p)<=180**2){
+    poses.set(v,{p:v.p.slice(),y:v.y,yaw:v.yaw,ride:v.ride||0,pitch:v.pitch||0,bank:v.bank||0,getaway:true})
+  }
   history.push({poses,seq:frame.seq,at,time:g.time,p:g.p.slice(),cover:captureCover(g,batch)})
   if(s.results.length){
     frame.shots=s.results.map(r=>r.event)
@@ -94,7 +102,18 @@ function rewind(g,s,view){
     get cover(){return sampledCover(g.space,a,b,t)},
     get(actor){
       const from=a.poses.get(actor),to=b.poses.get(actor)
-      if(!from||actor.ragdoll||dist2(from.p,actor.p)>3**2)return actor
+      if(!from||actor.ragdoll)return actor
+      if(from.getaway&&(!actor.getaway||!actor.traffic||!(actor.driverHP>0)))return actor
+      const limit=from.getaway?Math.max(3,.5+80*(g.time-a.time)):3
+      if(dist2(from.p,actor.p)>limit**2)return actor
+      if(from.y!==undefined){
+        const span=from.getaway?Math.max(3,.5+80*(b.time-a.time)):3
+        const end=t&&to&&dist2(from.p,to.p)<=span**2?to:from
+        const yaw=from.yaw+turn(from.yaw,end.yaw)*t
+        return {...actor,p:[mix(from.p[0],end.p[0],t),mix(from.p[1],end.p[1],t)],
+          y:mix(from.y,end.y,t),yaw,...from.getaway&&{u:facing(yaw),
+            ride:mix(from.ride,end.ride,t),bank:mix(from.bank,end.bank,t),pitch:mix(from.pitch,end.pitch,t)}}
+      }
       if(!to||!t||dist2(from.p,to.p)>3**2)return from
       return {...from,p:[mix(from.p[0],to.p[0],t),mix(from.p[1],to.p[1],t)],
         yaw:from.yaw+turn(from.yaw,to.yaw)*t,

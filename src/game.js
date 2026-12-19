@@ -85,6 +85,9 @@ import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
 import {restoreBreaks,settleBreaks} from './breakage.js'
 import {RoadLife} from './road-life.js'
+import {Raids} from './raids.js'
+import {canCarjack,carjack} from './getaway.js'
+import {getawayPursuit} from './getaway-chase.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
@@ -180,6 +183,7 @@ export class Game extends Survival{
       seedClimate(this)
     }
     this.traffic=new RoadLife(this,saved)
+    this.raids=new Raids(this,saved)
     this.actionBar=restoreBar(this,saved?.actionBar)
     this.gunOptics=cleanOptics(saved?.gunOptics)
     restoreAircraft(this,saved)
@@ -212,6 +216,7 @@ export class Game extends Survival{
     restoreBreaks(this,d)
     this.space.add(d)
     this.traffic.attach(d)
+    this.raids.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
     for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)
@@ -258,6 +263,7 @@ export class Game extends Survival{
   unload(key,rebuild=true){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.traffic.detach(key)
+    this.raids.detach(key)
     this.space.remove(key)
     unloadAircraft(this,key)
     unloadBoats(this,key)
@@ -372,6 +378,7 @@ export class Game extends Survival{
     }
     // A field visit chooses its actual elevation after the street is ready.
     else if(this.mode==='survival'&&!this.flight&&!this.serverReplica&&!this.firstVisit){
+      this.raids.update(0)
       this.horde.seedArea()
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
@@ -432,6 +439,8 @@ export class Game extends Survival{
     }
     // Untouched vehicles have stable IDs and regenerate with the same fuel.
     state.caravans=Object.fromEntries(Object.entries(this.caravans).filter(([,t])=>t.modified||!t.generated||this.vehicles[t.puller]?.modified))
+    const raids=this.raids.snapshot()
+    if(raids)state.raids=raids
     if(this.traffic.active&&(this.traffic.net.patches.size||this.traffic.sim.serial))state.roadLife=this.traffic.snapshot()
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     // A lift is transient. Resume a paused pickup on foot, at a spot
@@ -455,6 +464,7 @@ export class Game extends Survival{
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
     this.traffic.reset()
+    this.raids.relocate()
     this.effects=new Effects()
     cancelField(this)
     this.flight=null
@@ -673,6 +683,10 @@ export class Game extends Survival{
       const badge=paint?'  ·  '+paintName(paint):''
       push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+fuelPercent(car)+'% fuel',3.74)
     }
+    if(!this.room)for(const v of this.traffic.cars.values())if(v.getaway&&canCarjack(this,v)){
+      const d=Math.sqrt(dist2(this.p,v.p))
+      choices.push({item:v,action:'carjack',label:'Pull driver out · Steal car',tier:0,score:d,d})
+    }
     if(!this.room&&this.bag.empty&&this.nearWater())push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=resolveChoices(this,choices,pin)
   }
@@ -732,6 +746,11 @@ export class Game extends Survival{
       }else this.sleep(obj.type==='bed'?240:30)
     }
     if(f.action==='water')this.use('empty')
+    if(f.action==='carjack'&&!carjack(this,obj)){
+      this.message('Move to the driver’s door while the car is slow',2.3)
+      this.updateContext()
+      return false
+    }
     if(f.action==='car'||f.action==='exit')this.drive(obj,kickstand)
     if(f.action==='build'){
       const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
@@ -928,6 +947,10 @@ export class Game extends Survival{
     if(t){t.modified=true;settleCaravan(this.space,t,v)}
     noteTapes(this)
     this.sound(bike?this.driving&&!bike.pedal&&!bike.electric?'bikeStart':'mountBike':this.board?'carOpen':'carClose');this.reindex()
+  }
+  getawayPursuit(v,first){getawayPursuit(this,v,first)}
+  getawayDriverOut(v,pose,kind,hp,visitor=false){
+    this.raids.driverOut(v,pose,kind,hp,visitor)
   }
   damageCar(n){
     const v=this.vehicles[this.driving]
@@ -1169,6 +1192,7 @@ export class Game extends Survival{
       return
     }
     if(this.partner&&!this.pilot?.crew&&!this.helm?.crew)updatePartner(this,dt)
+    this.raids.update(dt)
     this.horde.update(dt)
     if(this.driving||this.roadClock)trackDrive(this,this.vehicles[this.driving],dt)
     this.wildlife.update(this,dt)
@@ -1227,6 +1251,7 @@ export class Game extends Survival{
     if(this.mission&&dist2(this.mission.tower,this.p)<270**2)out.push({id:'relay',type:'tower',p:this.mission.tower,u:[1,0],y:this.mission.y})
     for(const b of this.structures)out.push(b)
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected'&&
+      !(d.kind==='raider'&&this.raids.actors.has(d.id.slice(5)))&&
       !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===(d.animal||d.cow)?.id)))
       out.push({...d,y:d.y-.12,u:[1,0],type:'dropped'})
     return out

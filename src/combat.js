@@ -20,7 +20,7 @@ export const moves={
 }
 const chain=['jab','cross','hook']
 const cuts=['rising','return','turn']
-const floor=(g,z)=>z.floorY??g.space.height(z.p)
+const floor=(g,z)=>z.floorY??z.y??g.space.height(z.p)
 // The mechanic has a shorter arm span and a different hip origin. These
 // distances include the depth of the infected's animated upper body.
 const range=g=>g.outfit==='female-mechanic'?.878:g.outfit==='fisherman'?.937:.981
@@ -36,6 +36,7 @@ function toolReach(g,style){
   return Math.max(.748,span+style.reach-inset-crouch)
 }
 function mark(g,z){
+  if(g.raids?.actors.get(z.id)===z)return {p:z.p,y:z.y+(g.crouch?.93:1.21)}
   if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
   const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
   // From a low stance the same weapon meets the waist rather than
@@ -45,16 +46,18 @@ function mark(g,z){
 }
 function candidates(g,yaw,r,cone,preferred){
   const u=facing(yaw),out=[]
-  for(const z of g.enemies){
-    if(z.hp<=0||dist2(g.p,z.p)>r*r)continue
+  const consider=z=>{
+    if(z.hp<=0||dist2(g.p,z.p)>r*r)return
     const dy=floor(g,z)-g.y
-    if(Math.abs(dy)>.598)continue
+    if(Math.abs(dy)>.598)return
     const delta=sub(z.p,g.p),d=Math.hypot(...delta),front=dot(delta,u)/(d||1)
-    if(front<cone)continue
-    if(g.space.cast(g.p,g.y+(g.crouch?.94:1.26),z.p,mark(g,z).y,.069)<.997)continue
+    if(front<cone)return
+    if(g.space.cast(g.p,g.y+(g.crouch?.94:1.26),z.p,mark(g,z).y,.069)<.997)return
     const score=d+.91*(1-front)+Math.abs(dy)*.57-(z.attack>.46?.19:0)-(z===preferred?.17:0)
     out.push({z,d,score})
   }
+  for(const z of g.enemies)consider(z)
+  if(g.raids?.actors.size)for(const a of g.raids.actors.values())consider(a)
   return out.sort((a,b)=>a.score-b.score)
 }
 
@@ -198,7 +201,12 @@ export class Melee{
     const hits=Math.min(targets.length,move.limit??(shove?4:blade?kind==='turn'?4:3:sweep?2:1))
     for(let i=0;i<hits;i++){
       const target=targets[i].z
-      g.horde.hurt(target,damage*(i===0?1:shove?.76:blade?.72:.48),1,null,true)
+      const power=damage*(i===0?1:shove?.76:blade?.72:.48)
+      if(g.raids?.actors.get(target.id)===target){
+        g.raids.hurt(target,power,{melee:true,from:g.p,stun:move.hold+move.stun})
+        continue
+      }
+      g.horde.hurt(target,power,1,null,true)
       if(!g.serverReplica)recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
     }
     this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0,weapon:a.style?g.equip.blade:null}

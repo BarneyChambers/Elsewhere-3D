@@ -28,7 +28,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 const refs=['cache','storedExpiry','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
-  'shelter','livestock','boats']
+  'shelter','livestock','boats','raids']
 const allowed=new Set([...worldKeys,'version','seed','nonce','mode'])
 const legacy=new WeakMap()
 const loaded=new WeakSet()
@@ -116,7 +116,8 @@ function streets(vehicles,roadLife){
   for(const id of Object.keys(vehicles))if(/^street\/[1-9]\d{0,9}$/.test(id))
     serial=Math.max(serial,Number(id.slice(7)))
   if(!roadLife&&!serial)return
-  return {serial,attempt:roadLife?.attempt??0,agents:(roadLife?.agents||[]).filter(a=>!Object.hasOwn(vehicles,a.id))}
+  return {serial,attempt:roadLife?.attempt??0,agents:(roadLife?.agents||[]).filter(a=>!Object.hasOwn(vehicles,a.id)),
+    ...roadLife?.getawayDue!=null&&{getawayDue:roadLife.getawayDue}}
 }
 function normalize(s){
   const snapshot=streets(s.vehicles,s.roadLife)
@@ -263,7 +264,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!Object.hasOwn(personal,'helm')&&!Object.hasOwn(personal,'boats')&&!Object.hasOwn(personal,'helmSeat')&&!Object.hasOwn(personal,'injuredInfected'))
+  check(!['helm','boats','helmSeat','injuredInfected','raids'].some(key=>Object.hasOwn(personal,key)))
   check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -318,6 +319,7 @@ export function applyState(g,shared){
   g.indexBarricades()
   restoreAircraft(g,s)
   restoreBoats(g,s)
+  if(s.raids)g.raids.restore(s.raids)
   reserveStreets(g)
 }
 
@@ -368,7 +370,7 @@ export class SharedState{
       this.initial=null
       this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
         patches:g.space.patches,planes:g.planes,boats:g.boats,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
-        glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,
+        glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,raids:g.raids?.shared,
         shelter:g.mode==='survival'?g.shelter||[]:undefined}
       for(const key of refs)this.body[key]=g[key]||{}
     }else{
@@ -401,6 +403,9 @@ export class SharedState{
     if(g.boats!==b.boats)for(const [id,boat] of g.boats)if(!boat.modified&&!b.boats.has(id))b.boats.set(id,boat)
     g.boats=b.boats
     this.boatParty.bind(g)
+    // The group, its injuries and its reward are room state. Keep the
+    // simulation facade and warning clock private to the observing seat.
+    if(g.raids)g.raids.shared=b.raids
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
@@ -413,7 +418,14 @@ export class SharedState{
     // Native spawn, towing, workshop and eviction paths all invalidate
     // dynamic collision via reindex. Batch the other player's refresh,
     // including when a new vehicle appears in an already loaded sector.
-    const index=g.reindex.bind(g)
+    const rebuild=g.reindex.bind(g)
+    const index=changed=>{
+      // A takeover in another seat converts the shared object immediately.
+      // Prune its stale street mirror before indexing the permanent fleet.
+      if(g.streetOwner&&g.traffic.cars.size)for(const [id,v] of g.traffic.cars)
+        if(!v.traffic)g.traffic.cars.delete(id)
+      rebuild(changed)
+    }
     g.indexStreet=index
     this.indexes.set(g,index)
     g.reindex=changed=>{
@@ -436,7 +448,9 @@ export class SharedState{
     g.canReachCar=v=>{
       // Most cars in the room are out of reach. Only check every seat
       // for the few the player can actually touch, once per candidate.
-      if(g.passenger||!v||g.vehicles[v.id]!==v||!reach(v))return false
+      if(g.passenger||!v)return false
+      const getaway=v.getaway&&v.traffic&&v.driverHP>0&&g.traffic.cars.get(v.id)===v
+      if(!getaway&&g.vehicles[v.id]!==v||!reach(v))return false
       const driver=g.driverOf(v.id)
       return !driver||driver===role
     }
@@ -686,7 +700,12 @@ export class SharedState{
         personal=structuredClone(personal)
         personal.enemies=raw.enemies
       }
-      if(personal.roadLife)personal.roadLife=streets(copy.vehicles,personal.roadLife)
+      // Exploration no longer runs a street population, but legacy saves
+      // can still own recovered cars. Reserve their sequence without ever
+      // restoring old ambient traffic into an inactive simulation.
+      const sim=g.traffic.sim
+      if(personal.roadLife||sim.serial)personal.roadLife=streets(copy.vehicles,personal.roadLife??
+        {serial:sim.serial,attempt:sim.attempt,agents:[]})
       if(g.driving)personal.p=releasePosition(g,g.vehicles[g.driving])
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)
       if(g.pilot)personal.p=copy.planes.find(p=>p.id===g.pilot.id).p.slice()

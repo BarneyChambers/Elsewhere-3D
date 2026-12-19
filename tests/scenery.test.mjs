@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,Euler,Color,InstancedMesh,InstancedBufferAttribute,BufferGeometry,MeshBasicMaterial,BoxGeometry,Frustum,Plane,Vector3,Scene} from 'three'
+import {Matrix4,Euler,Color,InstancedMesh,BufferGeometry,MeshBasicMaterial,BoxGeometry,Frustum,Plane,Vector3,Scene} from 'three'
 import {Scenery} from '../src/scenery.js'
 import {StreetActors} from '../src/street-actors.js'
 
@@ -40,29 +40,18 @@ test('automatic detail changes keep street obstacles in the same GPU slots until
   assert.equal(group.count,1)
 })
 
-test('cheaper street actors still show pedestrians at the selected distance',()=>{
+test('legacy walkers, ordinary cars and abandoned getaway cars never draw occupants',()=>{
   const {view,game:g}=sample()
-  const bands=Array.from({length:12},()=>{
-    const geo=new BufferGeometry()
-    geo.setAttribute('crossPose',new InstancedBufferAttribute(new Float32Array(4),2))
-    return new InstancedMesh(geo,new MeshBasicMaterial(),2)
-  })
-  const actors=Object.assign(Object.create(StreetActors.prototype),{bands,frame:new Matrix4(),colour:new Color(),scale:new Vector3()})
+  const actors=new StreetActors(view,[])
   const people=new Map([20,96].map(x=>[x,{id:'walk'+x,p:[x,0],y:0,yaw:0,v:0}]))
   g.seedInt=7
-  g.traffic={cars:new Map(),people,pose:body=>body}
-  const draw=()=>{
-    actors.sync(view,g,0)
-    const counts=[0,0,0]
-    bands.forEach((b,i)=>{counts[i%3]+=b.count})
-    return counts
+  const cars=new Map([[1,{p:[1,0],driverHP:100}],[2,{p:[2,0],getaway:true,driverHP:0}]])
+  g.traffic={cars,people,pose:()=>assert.fail('requested pose for a retired street actor')}
+  for(const quality of [0,1,2]){
+    view.quality=quality
+    assert.equal(actors.sync(view,g,0),0)
+    assert.equal(actors.actors.size,0)
   }
-  view.settings={quality:2}
-  assert.deepEqual(draw(),[1,0,1])
-  view.quality=0
-  assert.deepEqual(draw(),[0,1,1])
-  view.settings.quality=0
-  assert.deepEqual(draw(),[0,1,0])
 })
 
 test('stationary street and room props keep their GPU data until a slot or origin changes',()=>{

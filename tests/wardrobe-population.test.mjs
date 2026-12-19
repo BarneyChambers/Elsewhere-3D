@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {RoadLife} from '../src/road-life.js'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {householdBrief} from '../Elsewhere/src/dwellings.js'
@@ -304,13 +305,15 @@ test('a gathering keeps its clothes through sector reload, private relay, save a
   for(const a of peer.enemies)assert.equal(a.attire,before.get(a.id))
 })
 
-test('walkers retain attire across the atlas street snapshot and dedicated frames',()=>{
+test('atlas preview walkers retain attire across the street snapshot and dedicated frames',()=>{
   function streets(saved){
     const d=flat()
     const ways=[-2,-1,0,1,2].map(i=>line('path/'+i,[[-64,24*i],[64,24*i]],{highway:'footway'}))
     d.streets=streetPatch(ways,centerBox(d.origin,64))
     d.streets.residents=920
     const g=world({mode:'explore',saved},d)
+    g.traffic=new RoadLife(g,saved,{preview:true})
+    g.traffic.attach(d)
     g.readyAtSpawn(!!saved)
     return g
   }

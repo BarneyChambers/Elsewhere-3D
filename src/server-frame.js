@@ -13,6 +13,7 @@ import {showerRunning} from './shower.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {cleanOptics} from './weapon-design.js'
 import {recordShots,reconcileShots} from './shot-network.js'
+import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} from './raid-channel.js'
 
 // Generate geometry and rigs independently. Only simulation results cross
 // the wire. A channel is a replacement within the current area of interest.
@@ -67,7 +68,7 @@ function stock(g,source,drops=[]){
   for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
   }
-  for(const d of drops)if(d.outfit)ids.add(d.id)
+  for(const d of drops)if(d.outfit||raidDrop(d))ids.add(d.id)
   return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
     g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
 }
@@ -79,9 +80,7 @@ function streets(g,batch){
   const rows=(pool,r,n)=>nearest(g.p,[...pool.values()].filter(near(g.p,r)),n).map(v=>{
     const cached=shared?.get(v)
     if(cached)return cached
-    const pose=[v.id,...point(v.p),round(v.y),round(v.yaw),round(v.v),round(v.travel)]
-    const row=v.walk?[...pose,v.seed,v.attire??null]:[...pose,v.model,v.variant,round(v.fuel),v.gear,round(v.wheelAngle),
-      !!v.parked,!!v.headlights,!!v.brake,v.signal||0,v.signalStart||0,v.signalUntil||0]
+    const row=streetRow(v)
     shared?.set(v,row)
     return row
   })
@@ -89,34 +88,27 @@ function streets(g,batch){
 }
 function receiveStreets(g,[cars,people]){
   const roads=g.traffic
+  const vehicles=new Set(),walkers=new Set()
   let rebuild=false
-  function update(pool,rows,walk){
-    const ids=new Set()
-    for(const [id,x,z,y,yaw,v,travel,key,variant,fuel,gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil] of rows){
-      if(!walk&&g.vehicles[id])continue
-      ids.add(id)
-      let a=pool.get(id)
-      if(!a){
-        a=walk?{id,walk,seed:key}:{id,model:key,type:'car',traffic:true,hp:100,variant,fuel}
-        pool.set(id,a)
-        if(!walk)rebuild=true
-      }else{
-        roads.frames.set(a,{out:Object.create(a),p:a.p,y:a.y,yaw:a.yaw,travel:a.travel,t:-1})
-      }
-      Object.assign(a,{p:[x,z],u:facing(yaw),y,yaw,v,travel})
-      if(walk)a.attire=variant??undefined
-      if(!walk){
-        Object.assign(a,{gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil,ride:undefined})
-        if(!rebuild)g.space.reposition(a)
-      }
-    }
-    for(const id of pool.keys())if(!ids.has(id)){
-      pool.delete(id)
-      if(!walk)rebuild=true
-    }
+  for(const row of cars){
+    const id=row[0]
+    if(g.vehicles[id])continue
+    vehicles.add(id)
+    if(receiveStreetCar(g,row))rebuild=true
   }
-  update(roads.cars,cars,false)
-  update(roads.people,people,true)
+  for(const id of roads.cars.keys())if(!vehicles.has(id)){
+    roads.cars.delete(id)
+    rebuild=true
+  }
+  for(const [id,x,z,y,yaw,v,travel,seed,attire] of people){
+    walkers.add(id)
+    const old=roads.people.get(id)
+    const a=old||{id,walk:true,seed}
+    if(old)roads.frames.set(a,{out:Object.create(a),p:a.p,y:a.y,yaw:a.yaw,travel:a.travel,t:-1})
+    Object.assign(a,{p:[x,z],u:facing(yaw),y,yaw,v,travel,attire:attire??undefined})
+    if(!old)roads.people.set(id,a)
+  }
+  for(const id of roads.people.keys())if(!walkers.has(id))roads.people.delete(id)
   roads.acc=0
   return rebuild
 }
@@ -223,6 +215,13 @@ function buildFrame(g,context,batch,channels){
       if(channel('transport',{...vehicles,cars,drivers,trailers,planes,partial:true},75000)!==false)break
     }
   }
+  // Send the moving target and driver together, even when distant scenery
+  // updates are thinned. Also send the first empty row after a dismount.
+  const chase=g.traffic.cars.size>0
+  if(chase||context.chase||full||!batch?.dense||seq%2===0)channel('traffic',streets(g,batch),24000)
+  context.chase=chase
+  if(g.raids&&g.mode==='survival'&&(full||g.raids.actors.size||g.raids.notice||previous.raids))
+    channel('raids',[raidRows(g,g.p),raidNotice(g,g.raids.notice)],16000)
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
@@ -232,7 +231,6 @@ function buildFrame(g,context,batch,channels){
   for(const key of journalFields)channel(key,g[key]??null,36000)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
-  if(full||!batch?.dense||seq%2===0)channel('traffic',streets(g,batch),24000)
   channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{
     const row=[d.id,g.space.open.has(d.id)],timer=g.doorTimers[d.id]
     // A sliding panel's occupied span changes throughout its travel.
@@ -281,6 +279,7 @@ function receiveTransport(g,t){
     }
   }
   for(const data of t.cars){
+    if(g.traffic.cars.delete(data.id))rebuild=true
     const old=g.vehicles[data.id]
     if(!old){g.vehicles[data.id]=data;rebuild=true;continue}
     // Preserve references held by the renderer, a boot panel and collision
@@ -358,6 +357,7 @@ export function applyFrame(g,f,context={}){
   const prediction=context.prediction??=new MovementHistory()
   if(!g.driving&&!g.helm)prediction.reconcile(g,f,context.ack??0,context.held,reset)
   g.clock=f.clock;g.time=f.time
+  if(f.raids)receiveRaids(g,f.raids,f.time)
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)
   g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
@@ -410,7 +410,7 @@ export function applyFrame(g,f,context={}){
     const ids=new Set(f.drops.map(d=>d.id))
     // A late joiner can see belongings after the actor has left the
     // network view. The same identity cannot spawn again in a solo copy.
-    if(g.mode==='survival')for(const d of f.drops)if(d.outfit&&d.id.startsWith('drop/')){
+    if(g.mode==='survival')for(const d of f.drops)if((d.outfit||raidDrop(d))&&d.id.startsWith('drop/')){
       const id=d.id.slice(5)
       g.killed[id]??=g.clock
       delete g.injuredInfected[id]

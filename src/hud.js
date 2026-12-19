@@ -1,3 +1,4 @@
+import {drawRaidAlert} from './raid-alert.js'
 import {choiceCaption} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
 import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
@@ -257,6 +258,7 @@ export function drawReticle(g){
 export function drawHud(g,view,settings,metrics,activeControls=''){
   const scope=!!view.eyeView?.scoped
   $('hud').classList.toggle('scoped',scope)
+  drawRaidAlert(g,$)
   const visible=!scope&&!$('hud').hidden
   const chart=settings.minimap!==false&&visible
   const quiet=quietControls(g,settings)

@@ -13,6 +13,7 @@ import {NetworkMonitor} from './network-monitor.js'
 import {MovementHistory} from './prediction.js'
 import {rideCandidate} from './passenger-motion.js'
 import {advanceCrowd} from './horde-wire.js'
+import {advanceRaids} from './raid-channel.js'
 export {pose,PeerMotion}
 
 const tick=1000/15
@@ -404,7 +405,9 @@ export class CoopSession{
     const g=this.game
     if(!g)return
     if(this.dedicated){
-      advanceCrowd(g,this.replica,performance.now())
+      const at=performance.now()
+      advanceCrowd(g,this.replica,at)
+      if(g.raids?.actors.size)advanceRaids(g,at)
       this.monitor.frame(this,now,dt)
       const peers=g.peers=[]
       let driver

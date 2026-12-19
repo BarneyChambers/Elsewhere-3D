@@ -42,6 +42,19 @@
       <circle cx="60" cy="60" r="4.5" fill="#ffc45a" stroke="#172332"/>
     </svg>
   </div>
+  <div id="raidAlert" hidden>
+    <div class="raidSignal" aria-hidden="true">
+      <svg id="raidBearing" width="22" height="22" viewBox="0 0 24 24">
+        <path d="M12 1 22 22 12 17 2 22Z" fill="currentColor"/>
+      </svg>
+      <span id="raidDistance"></span>
+    </div>
+    <div class="raidWords" role="alert" aria-atomic="true">
+      <b id="raidTitle"></b><span id="raidText"></span>
+    </div>
+    <strong id="raidClock" aria-hidden="true"></strong>
+    <i id="raidMeter" aria-hidden="true"></i>
+  </div>
   <ol id="soundCaptions" aria-label="Recent sounds"></ol>
   <div class="srOnly" role="status" id="soundNotice"></div>
   <div class="readouts">

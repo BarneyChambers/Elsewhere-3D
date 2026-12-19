@@ -5,6 +5,7 @@ import {steerPursuit,pursuitStep} from './infected-steering.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
+import {humansInView,hitHuman,throughCabin} from './raider-hit.js'
 import {guns} from './field-kit.js'
 import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
 import {processShots,sendShot} from './shot-network.js'
@@ -567,6 +568,7 @@ export class Horde{
       const spawned=d.spawned
       if(spawned.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
+      if(f.room&&g.raids?.holds(f.room))return
       if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
@@ -1020,7 +1022,7 @@ export class Horde{
     let depth=horizon
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
-    const history=!projectile&&request?.history,cover=history?.cover
+    const history=projectile?null:request?.history,cover=history?.cover
     // A ray can pass well above the walking-height tolerance inside a
     // station. Sample the full clearance before testing the ground above.
     const groundAt=(p,y)=>world.metroSectors?.size?
@@ -1046,10 +1048,12 @@ export class Horde{
     // candidate incurs a longer world ray. Empty lanes retain the short
     // terrain sweep and no shot asks the streamer for more ground.
     const self={p:g.p,y:height}
-    const canReach=(from,to)=>{
+    const canReach=(from,to,vehicle)=>{
       const span=dist(from.p,to.p)
       if(scoped&&!world.get(to.p))return false
-      if((1-world.project(from.p,from.y,to.p,to.y,.031,true,cover))*span>.025)return false
+      const fraction=vehicle?world.cast(from.p,from.y,to.p,to.y,.031,vehicle.id,false,true,null,cover):
+        world.project(from.p,from.y,to.p,to.y,.031,true,cover)
+      if((1-fraction)*span>.025)return false
       for(let m=.5;m<span-.12;m+=.5){
         const q=lerp(from.p,to.p,m/span)
         const y=from.y+(to.y-from.y)*m/span
@@ -1060,6 +1064,7 @@ export class Horde{
     const hits=[]
     const open=!control.range&&depth===horizon
     animalsInView(g,aim,self,open?229:depth,canReach,hits)
+    humansInView(g,aim,scoped&&open?lastVisible:depth,scoped?lastVisible:horizon,hits,history)
     infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped,history)
     hits.sort((a,b)=>a.score-b.score)
     const clear=hit=>{
@@ -1068,6 +1073,8 @@ export class Horde{
       const p=hit.contact.p
       if(control.range&&dist2(g.p,p)+(height-hit.contact.y)**2>control.range**2)return false
       if((p[0]-g.p[0])*ax+(p[1]-g.p[1])*az<-.15)return false
+      if(hit.driver)return throughCabin(hit.vehicle,self,hit.contact)&&canReach(self,hit.contact,hit.vehicle)&&
+        canReach(aim,hit.contact,hit.vehicle)
       return hit.animal||canReach(self,hit.contact)&&canReach(aim,hit.contact)
     }
     if(projectile){
@@ -1086,7 +1093,8 @@ export class Horde{
         fx.point??=contact
         fx.count++
         breakCrossed(g,self,contact,.031,cover)
-        if(animal){
+        if(hit.person||hit.driver)hitHuman(g,hit,id,fx)
+        else if(animal){
           g.wildlife.strike(g,animal,style.power)
           if(animal.down)fx.down++
         }else{

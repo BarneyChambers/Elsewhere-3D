@@ -524,7 +524,7 @@ export class Survival {
   }
   sleep(minutes){
     if(this.dead||this.health<=0||!Number.isFinite(minutes)||minutes<=0)return 0
-    if(this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return 0}
+    if(this.raids?.danger()||this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return 0}
     if(this.restWarning){this.message(this.restWarning,5);return 0}
     const start=this.clock,ring=nextRing(this),end=Math.min(ring,start+minutes)
     // Stop time itself on waking. Weather, food spoilage, fires and growing

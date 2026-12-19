@@ -82,7 +82,7 @@ export function sampledCover(space,a,b,t){
     const {corners,y,h,r}=to&&to!==shape?between(shape,to,t,b.time-a.time):shape
     for(let i=0;i<4;i++){
       const p=corners[i],q=corners[(i+1)%4]
-      dynamic.push({a:p,b:q,y,h,r,x0:Math.min(p[0],q[0])-r,x1:Math.max(p[0],q[0])+r,
+      dynamic.push({entity:shape.id,a:p,b:q,y,h,r,x0:Math.min(p[0],q[0])-r,x1:Math.max(p[0],q[0])+r,
         z0:Math.min(p[1],q[1])-r,z1:Math.max(p[1],q[1])+r})
     }
   }

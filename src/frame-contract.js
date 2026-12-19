@@ -3,6 +3,7 @@ import {validBar} from './action-bar.js'
 import {airframes,liveries} from './airframes.js'
 import {cars} from './car-models.js'
 import {validCall} from './pursuit-cues.js'
+import {validGetaway,validRaidChannel} from './raid-channel.js'
 
 // These two channels directly update a Game. Keep the sender and receiver
 // on the same field lists so optional future metadata cannot change seats,
@@ -120,6 +121,18 @@ export function validateFrame(f,g){
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
   if(f.call!==undefined)check(validCall(f.call))
+  if(f.raids!==undefined)check(g.mode==='survival'&&validRaidChannel(f.raids))
+  if(f.traffic!==undefined){
+    check(Array.isArray(f.traffic)&&f.traffic.length===2)
+    const [cars,people]=f.traffic
+    check(Array.isArray(cars)&&cars.length<=48&&Array.isArray(people)&&people.length<=64)
+    const seen=new Set()
+    for(const row of cars){
+      check(Array.isArray(row)&&!seen.has(row[0])&&(row.length===18||validGetaway(row)))
+      seen.add(row[0])
+    }
+    for(const row of people)check(Array.isArray(row)&&row.length===9)
+  }
   if(f.transport!==undefined)vehicleTransition(f.transport,f.dead)
   if(f.flight!=null){
     const t=f.transport??g

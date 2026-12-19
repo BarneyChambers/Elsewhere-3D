@@ -82,6 +82,29 @@ function localChanges(s){
   return {stock:new Set(Object.keys(s.cache).filter(k=>publicStock(s,k))),doors:new Set([...s.open,...s.closed])}
 }
 
+// A newer leader checkpoint can know the fate of a resident who was
+// still standing in the other seat's private save. Never keep both the
+// living record and its death, including a remembered off-screen injury.
+function retireRaids(g){
+  const killed=id=>Object.hasOwn(g.killed,id)
+  const escape=g.traffic?.escape
+  if(escape&&killed('driver/'+escape.id)&&g.traffic.retireGetaway(escape.id))g.reindex(false)
+  if(g.roadLife)g.roadLife.agents=g.roadLife.agents.filter(a=>!a.getaway||!killed('driver/'+a.id))
+  const r=g.raids
+  if(!r)return
+  if(r.shared){
+    for(const id of r.shared.scars.keys())if(killed(id))r.shared.scars.delete(id)
+    for(const a of r.actors.values())if(a.hp>0&&killed(a.id)){
+      a.hp=0;a.state='dead';a.deathAt=g.time
+    }
+  }else{
+    for(const group of r.groups)group.members=group.members.filter(a=>!killed(a.id))
+    r.groups=r.groups.filter(group=>group.members.length)
+    r.scars=r.scars.filter(([id])=>!killed(id))
+    if(!r.groups.length&&!r.scars.length)delete g.raids
+  }
+}
+
 // A follower can act beyond the leader's streamed area. Keep those changes
 // until a live row replaces them. In a conflict a take must not refill a bag.
 function merge(g,shared,dirty,live){
@@ -112,6 +135,7 @@ function merge(g,shared,dirty,live){
     if(s.finishedShelves[k])g.finishedShelves[k]=s.finishedShelves[k]
   }
   Object.assign(g.killed,s.killed)
+  retireRaids(g)
   if(g.injuredInfected)for(const key in s.killed)delete g.injuredInfected[key]
   // Do not resurrect an actor from the other player's older personal save.
   g.enemies=g.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))

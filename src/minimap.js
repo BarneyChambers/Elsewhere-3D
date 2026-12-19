@@ -1,3 +1,4 @@
+import {raidBeacon} from './raid-alert.js'
 import {keyName} from './key-bindings.js'
 import {isBike} from './cycles/catalogue.js'
 import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle,dot} from './geo.js'
@@ -433,6 +434,8 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   const route=pin&&g.route,next=route&&g.directions?.next
   const index=route&&g.navigator?.path===route?Math.max(1,g.navigator.index):1
   const team=localPixel(partner,px,x,z),rally=localPixel(meeting,px,x,z)
+  const danger=!metro&&localPixel(raidBeacon(g),px,x,z)
+  const dangerPhase=danger&&g.raids.notice.phase
   const peer=g.peer&&!g.peer.passenger&&!g.passenger?localPixel(g.peer.p,px,x,z):0
   // Nearby players get dots. Keep the larger, labelled marker for the
   // current partner only, and reuse the canvas when no dot crossed a pixel.
@@ -446,7 +449,7 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
     dots[count++]=pixel
   }
   if(dots.length!==count){moved=true;dots.length=count}
-  if(!changed&&!moved&&chart.ready&&chart.peer===peer&&chart.team===team&&chart.rally===rally&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
+  if(!changed&&!moved&&chart.ready&&chart.danger===danger&&chart.dangerPhase===dangerPhase&&chart.peer===peer&&chart.team===team&&chart.rally===rally&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
     chart.route===route&&chart.index===index&&chart.nextX===next?.[0]&&chart.nextZ===next?.[1]&&
     chart.pin===pin&&chart.goalX===goal?.[0]&&chart.goalZ===goal?.[1])return
   c.fillStyle=ink;c.fillRect(0,0,side,side)
@@ -462,6 +465,15 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
     key(c,wide,mx,my)
     beacon(c,mx,my,pin?cyan:'#ff9a5b',k>1?Math.atan2(dx,-dz):null)
   }else key(c,wide,undefined,undefined,metro)
+  if(danger&&dangerPhase!=='safe'){
+    c.save();c.translate(danger%side,Math.floor(danger/side))
+    c.beginPath();c.moveTo(0,-12);c.lineTo(12,0);c.lineTo(0,12);c.lineTo(-12,0);c.closePath()
+    c.strokeStyle=ink;c.lineWidth=3;c.stroke()
+    c.fillStyle=dangerPhase==='clear'?'#93f3c4':dangerPhase==='hostile'?'#ff7855':'#ffcd64';c.fill()
+    c.fillStyle=ink;c.fillRect(-1.6,-6,3.2,7);c.fillRect(-1.6,3,3.2,3)
+    c.restore()
+  }
+  chart.danger=danger;chart.dangerPhase=dangerPhase
   if(rally)expeditionMark(c,rally,true)
   if(team)expeditionMark(c,team,false)
   if(dots.length){

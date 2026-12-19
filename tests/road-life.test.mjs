@@ -8,6 +8,7 @@ import {tile,tileAt,centerBox,dist,dist2,line} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {STRIDE} from '../src/mesh.js'
 import {Game} from '../src/game.js'
+import {RoadLife} from '../src/road-life.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {trafficWheels} from '../src/vehicle-finish.js'
 import {trafficMix} from '../src/audio-space.js'
@@ -17,7 +18,13 @@ import {flat,advance} from './fixture.mjs'
 
 const seed='Briar-AFCQWT',p=[11945503.376,6504345.685]
 const start={seed,town:'Briar',centre:p,p,yaw:0}
-const at=(q,options={})=>new Game({...start,p:q,centre:q},{mode:'explore',testKit:false,...options})
+// Exercise the atlas traffic solver in isolation. The normal game no
+// longer populates this commuter fleet or its pedestrian paths.
+function at(q,options={}){
+  const g=new Game({...start,p:q,centre:q},{mode:'explore',testKit:false,...options})
+  g.traffic=new RoadLife(g,options.saved,{preview:true})
+  return g
+}
 test('the 3D worker sends the same Briar lanes, bays, pedestrian paths and timings as the atlas',()=>{
   const w=new World(seed),land=new Land(w)
   const patches=streetTiles(w,p)
@@ -128,7 +135,7 @@ test('lane probes skip distant furniture in the same cell without losing a turni
   assert.ok(bounded.visits*10<full.visits)
 })
 
-test('moving cars have physical hulls, walkers stay on paths and saves restore the same crowd once',async()=>{
+test('atlas preview fleet has physical hulls and restores the same walkers on their paths once',async()=>{
   const g=localGame()
   const fleet=g.traffic.cars
   const people=g.traffic.people

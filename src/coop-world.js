@@ -8,6 +8,7 @@ import {observeCondition,populateAt,restoreMetro,withInjury} from './population.
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
+import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 
 // Here "host" means the current simulation leader. Either seat can lead.
@@ -150,6 +151,7 @@ export class CoopWorld{
     this.conditions=new Map()
     this.confirmations=new Map()
     this.localKills=new Map()
+    this.raids=new RaidRelay(this)
     this.elapsed=0
     // Survive transport resets and replacement of the simulation leader.
     // Save reconciliation consumes these before applying an older checkpoint.
@@ -159,6 +161,7 @@ export class CoopWorld{
     game.coopWorld=this
   }
   stale(){
+    this.raids.release()
     this.release()
     const changed=this.clearDrops()
     this.waiting=true
@@ -193,6 +196,12 @@ export class CoopWorld{
     const p=this.peer
     return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?p:null
   }
+  raidHit(a,power,source){return this.raids.hit(a,power,source)}
+  raidShot(a,power){this.raids.raidShot(a,power)}
+  raidNotice(notice){if(this.host)this.raids.notice=notice}
+  projectedCar(v){return this.raids.projected(v)}
+  getawayHit(v,power){return this.raids.driverHit(v,power)}
+  carjack(v){return this.raids.requestCar(v)}
   update(dt,peer){
     if(!peer||this.g.ready===false){
       if(this.peer)this.stale()
@@ -222,6 +231,7 @@ export class CoopWorld{
         split.until=g.time+reportWindow
       }
     }
+    if(this.raids.local)this.raids.update(dt,this.nearby&&!g.dead&&!peer.dead&&sharedLayer(g,peer)===false)
     // Bound retries even when the simulation is paused.
     this.elapsed=Math.max(this.elapsed+dt,g.time)
     this.cooldown-=dt
@@ -246,6 +256,7 @@ export class CoopWorld{
     }
     if(!commands.length||this.send(packet)===false)return
     for(const [i,c] of commands.entries()){
+      this.raids.sent(c)
       if(c[0]==='take')this.pending.get(c[4]).sent=true
       if(i<ordinary)continue
       const r=this.conditions.get(c[1])
@@ -283,8 +294,10 @@ export class CoopWorld{
       packet.actors=crowd
     }
     if(packet.actors)packet.actorMetro=actorMetro
+    const raid=this.raids.prepare(packet,channel,layer===false&&!peer.dead&&!g.dead)
     if(Object.keys(packet).length===2||this.send(packet)===false)return
     this.sent++
+    this.raids.commit(raid)
     this.confirmations.clear()
     if(call)this.lastCall=call
     this.previous=next
@@ -304,6 +317,7 @@ export class CoopWorld{
   }
   receive(packet){
     if(packet?.kind!==(this.host?'intent':'snapshot')||!sequence(packet.seq)||packet.seq<=this.seen)return
+    if(!this.host&&!validRaidProjection(packet))return
     const live=!this.host&&this.g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
     if(!this.host&&packet.actorMetro!==undefined&&(!live||!validActorMetro(packet.actorMetro,packet.actors.length)))return
     this.seen=packet.seq
@@ -336,6 +350,7 @@ export class CoopWorld{
       const layer=live?sharedLayer(g,this.peer):null
       if(layer!==null)this.follow(packet.actors,packet.actorMetro,layer)
       else if(live||packet.actors===null)this.release()
+      this.raids.receive(packet,!this.peer.dead&&!g.dead&&sharedLayer(g,this.peer)===false)
       if(packet.call&&this.following)hearCall(g,packet.call)
       if(layer!==null&&key(packet.bite)&&exposedSurvivor(g)&&g.time>=this.lastBite){
         const t=this.targets.get(packet.bite),z=t?.actor
@@ -381,7 +396,9 @@ export class CoopWorld{
       return
     }
     if(!this.nearby||p.dead)return
-    if(kind==='condition'&&g.mode==='survival'){
+    if(kind==='raid'||kind==='driver'||kind==='jack'){
+      if(!g.dead&&sharedLayer(g,p)===false)this.raids.command(c)
+    }else if(kind==='condition'&&g.mode==='survival'){
       return applyCondition(g,this.separated,id,value,c[3],c[4],this.localKills.get(id)>this.elapsed)
     }else if(kind==='door'&&typeof value==='boolean'){
       const f=nearbyDoors(g.space,p,6).find(d=>d.id===id)

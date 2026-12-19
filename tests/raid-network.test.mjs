@@ -1,0 +1,631 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {flat,world} from './fixture.mjs'
+import {house} from './raid-house.mjs'
+import {streetPatch} from '../Elsewhere/src/traffic-network.js'
+import {Game} from '../src/game.js'
+import {infected} from '../src/horde.js'
+import {items} from '../src/items.js'
+import {WorldEngine} from '../tools/world-engine.mjs'
+import {SharedState,restoreState} from '../src/shared-state.js'
+import {checkpoint,restoreCheckpoint,applyShared} from '../src/coop-save.js'
+import {CoopWorld} from '../src/coop-world.js'
+import {exchange} from '../src/car-pair.js'
+import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
+import {raiderLook,driverLook} from '../src/raider-kit.js'
+import {advanceRaids} from '../src/raid-channel.js'
+import {attachShooting} from '../src/shot-network.js'
+import {selectGun} from '../src/field-state.js'
+import {action,keyAction} from '../src/server-actions.js'
+import {choiceIntent} from '../src/interaction-choice.js'
+import {carjack,canCarjack,hitGetaway,getawayDriver} from '../src/getaway.js'
+import {driverMount} from '../src/coach/plan.js'
+import {carBounds} from '../src/range.js'
+import {add,centerBox,facing,line,normal} from '../src/geo.js'
+
+const wire=data=>JSON.parse(JSON.stringify(data))
+const settings={seed:'Unit',nonce:9,mode:'survival'}
+function scene(){
+  const g=world(settings)
+  g.readyAtSpawn()
+  g.time=12
+  return g
+}
+function home(){
+  const g=world(settings,house())
+  g.readyAtSpawn()
+  g.raids.update(0)
+  assert.equal(g.raids.actors.size,4)
+  return g
+}
+function relay(create=home){
+  const a=create(),b=create(),snapshots=[]
+  const guest=new CoopWorld(b,{host:false,send:p=>host.receive(wire(p))})
+  const host=new CoopWorld(a,{host:true,send:p=>{
+    snapshots.push(wire(p))
+    guest.receive(wire(p))
+  }})
+  const player=g=>({p:g.p.slice(),y:g.y,dead:g.dead,paused:false,car:g.driving?{id:g.driving}:null})
+  function send(){
+    guest.update(.13,player(a))
+    host.update(.13,player(b))
+  }
+  return {a,b,guest,host,snapshots,send}
+}
+function guard(g,n=0){
+  const look=n===-1?driverLook(g.seedInt,'street/9'):raiderLook(g.seedInt,'raid/unit/'+Math.floor(n/4).toString(36),n%4)
+  const a={...look,p:[0,-5],y:0,yaw:Math.PI,state:'guard',hp:100,pitch:0,speed:0,travel:0}
+  g.raids.actors.set(a.id,a)
+  return a
+}
+function event(g){
+  const v={id:'street/9',model:0,variant:10,p:[0,-3],y:0,yaw:0,u:facing(0),v:1.2,travel:11,
+    gear:1,wheelAngle:.04,fuel:33,hp:100,type:'car',traffic:true,getaway:true,driverHP:100}
+  g.traffic.cars.set(v.id,v)
+  g.traffic.sim.serial=9
+  g.reindex(false)
+  return v
+}
+const docks={seed:'Escape',nonce:7,mode:'survival'}
+function street(){
+  const g=new Game({seed:docks.seed,town:'Docks',centre:[0,0],p:[0,4],yaw:0},docks)
+  const ways=[line('escape',[[-320,0],[320,0]],{highway:'primary',maxspeed:'60'}),
+    line('return',[[-320,24],[320,24]],{highway:'residential'})]
+  for(let i=-2;i<=2;i++){
+    const d=flat(i,0)
+    d.streets=streetPatch(ways,centerBox(d.origin,64))
+    g.integrate(d)
+  }
+  g.readyAtSpawn()
+  assert(g.traffic.requestGetaway(g))
+  assert.equal(g.traffic.cars.size,1)
+  return g
+}
+function approach(g,v){
+  const [x,,z]=driverMount(v)
+  g.p=add(add(v.p,v.u,x),normal(v.u),Math.sign(z)*(carBounds(v).d*.5+.6))
+  g.y=v.y;g.camYaw=Math.atan2(v.p[0]-g.p[0],g.p[1]-v.p[1])
+  g.updateContext()
+}
+
+async function room(t,centre=flat){
+  const state=new SharedState(settings)
+  const terrain={async ask(op,{i,j}){
+    return op==='start'?{seed:'Unit',town:'Field',p:[0,0],centre:[0,0],yaw:0}:i||j?flat(i,j):centre()
+  }}
+  const engine=new WorldEngine(settings,{terrain,bind:(role,g)=>state.bind(role,g)})
+  t.after(()=>engine.close())
+  const a=await engine.add('host',{outfit:'hiker'})
+  const b=await engine.add('guest',{outfit:'fisherman'})
+  const inputs=new Map([['host',{input:{}}],['guest',{input:{}}]])
+  return {a,b,engine,state,inputs}
+}
+
+test('a guest drawing fire from a shared house receives the warning and damage on their own seat',async t=>{
+  const {a,b,engine,state,inputs}=await room(t,house)
+  const run=n=>{
+    for(let i=0;i<n;i++){engine.step(.1,inputs);state.sync()}
+  }
+  run(2)
+  assert.equal(a.raids.actors.size,4)
+  b.p=[0,-11]
+  run(4)
+  assert.equal(b.raids.notice.phase,'warn')
+  assert(!a.raids.notice)
+  const stop=b.raids.notice.end
+  run(40)
+  assert(b.time<stop)
+  assert.equal(b.health,100)
+  run(58)
+  assert.equal(a.health,100)
+  assert.ok(b.health<100&&b.health>0)
+  assert.equal(b.raids.notice.phase,'hostile')
+  const replica=scene()
+  replica.serverReplica=true
+  assert(applyFrame(replica,wire(makeFrame(b))))
+  assert.equal(replica.health,b.health)
+  assert.equal(replica.raids.notice.phase,'hostile')
+})
+
+test('a shared group runs once per physics substep, even during an owner change or disconnect',async t=>{
+  const {a,b,engine,state,inputs}=await room(t)
+  assert.equal(a.raids.shared,b.raids.shared)
+  const site={p:[0,-2]},ticks=[]
+  a.p=[0,0];b.p=[6,0]
+  for(const g of [a,b])g.raids.update=()=>{
+    if(g.raiderOwner(site)){
+      ticks.push(g.seatId)
+      a.p=[10,0];b.p=[0,0]
+    }
+  }
+  engine.step(1/30,inputs)
+  assert.deepEqual(ticks,['host','host'])
+  engine.step(1/30,inputs)
+  assert.deepEqual(ticks.slice(2),['guest','guest'])
+  inputs.delete('guest')
+  engine.step(1/30,inputs)
+  assert.deepEqual(ticks.slice(4),['host','host'])
+  state.unbind('guest')
+  engine.remove('guest')
+  state.unbind('host')
+  engine.remove('host')
+  const returned=await engine.add('guest',{outfit:'fisherman'})
+  assert.equal(returned.raids.shared,b.raids.shared)
+  assert.notEqual(returned.raids,b.raids)
+})
+
+test('replicas reconstruct stable kits, warn, interpolate and hear each new shot or death once',()=>{
+  const host=scene(),guest=scene(),tx={},rx={},sounds=[]
+  guest.serverReplica=true
+  guest.sound=(...args)=>sounds.push(args)
+  const a=guard(host),driver=guard(host,-1)
+  a.state='warn'
+  host.raids.notice={phase:'warn',text:'Stay back',p:[0,-3],y:0,until:15,since:12,end:14}
+  const frame=()=>JSON.parse(encodeFrame(host,tx).raw)
+  assert(applyFrame(guest,frame(),rx))
+  assert.deepEqual(guest.raids.notice,host.raids.notice)
+  const copy=guest.raids.actors.get(a.id)
+  for(const key of ['seed','group','role','gun','attire'])assert.equal(copy[key],a[key])
+  assert.equal(guest.raids.actors.get(driver.id).role,'driver')
+  assert(!frame().raids)
+  host.time+=.1
+  Object.assign(a,{p:[1,-5],hp:51,state:'aim',shotAt:host.time})
+  const shot=frame()
+  assert(applyFrame(guest,shot,rx))
+  assert(!applyFrame(guest,shot,rx))
+  assert.equal(copy.hp,51)
+  assert.equal(sounds.filter(([id])=>id===a.gun).length,1)
+  advanceRaids(guest,performance.now()+200)
+  assert.deepEqual(copy.p,a.p)
+  host.time+=.2
+  Object.assign(a,{state:'dead',hp:0,deathAt:host.time})
+  host.raids.notice=null
+  const dead=frame()
+  assert(applyFrame(guest,dead,rx))
+  assert.equal(copy.hp,0)
+  assert(Object.hasOwn(guest.killed,a.id))
+  assert(!guest.raids.notice)
+  assert(applyFrame(guest,{...dead,seq:dead.seq+1},rx))
+  assert.equal(sounds.filter(([id])=>id===a.gun).length,1)
+  assert.equal(sounds.filter(([id])=>id==='bodyFall').length,1)
+  host.raids.actors.clear()
+  tx.seq++
+  assert(applyFrame(guest,frame(),rx))
+  assert.equal(guest.raids.actors.size,0)
+})
+
+test('the closest 48 visible actors fit the budget and malformed updates cannot consume a sequence',()=>{
+  const host=scene(),guest=scene(),rx={}
+  for(let n=0;n<55;n++)guard(host,n).p=[55-n,-2]
+  guard(host,55).p=[141,0]
+  const good=wire(makeFrame(host))
+  assert.equal(good.raids[0].length,48)
+  assert(good.raids[0].every(row=>row[1]<=48))
+  for(const mutate of [
+    rows=>rows[0][0]='constructor',rows=>rows[1]=rows[0],rows=>rows[0][5]='charge',
+    rows=>rows[0][1]=NaN,rows=>rows[0][6]=129,rows=>rows[0][10]={},rows=>rows.push(rows[0])
+  ]){
+    const bad=wire(good)
+    mutate(bad.raids[0])
+    assert.throws(()=>applyFrame(guest,bad,rx),/Invalid actor/)
+    assert(!rx.last&&!guest.raids.actors.size)
+  }
+  assert(applyFrame(guest,good,rx))
+  assert.equal(guest.raids.actors.size,48)
+})
+
+test('an occupied getaway changes hands exactly once from a mirrored street to the persistent fleet',async t=>{
+  const {a,b,engine,state}=await room(t)
+  const c=await engine.add('guest2',{outfit:'hiker'})
+  a.p=[15,4]
+  const v=event(a),client=scene(),tx={},rx={}
+  engine.mirrorTraffic(b,a)
+  engine.mirrorTraffic(c,a)
+  assert.equal(b.traffic.cars.get(v.id),v)
+  approach(b,v)
+  assert(canCarjack(b,v))
+  assert(!canCarjack(b,{...v}))
+  assert.equal(b.prompt?.action,'carjack')
+  client.serverReplica=true
+  const frame=()=>wire(makeFrame(b,tx,{dense:true}))
+  const first=frame()
+  const poisoned=wire(first)
+  poisoned.traffic[0][0][18]=0
+  assert.throws(()=>applyFrame(client,poisoned,rx),/Invalid actor/)
+  assert(!client.traffic.cars.size)
+  assert(applyFrame(client,first,rx))
+  const copy=client.traffic.cars.get(v.id)
+  assert(copy.getaway&&copy.driverHP===100)
+  assert(!hitGetaway(client,copy,80))
+  assert(hitGetaway(b,v,27))
+  assert(applyFrame(client,frame(),rx))
+  assert.equal(copy.driverHP,73)
+  const intent=keyAction('KeyE',false,choiceIntent(b))
+  assert(action(b,intent))
+  state.sync()
+  assert.equal(b.driving,v.id)
+  for(const peer of [a,b,c])assert(!peer.traffic.cars.has(v.id))
+  assert.equal(a.vehicles[v.id],b.vehicles[v.id])
+  assert(!v.traffic&&!v.getaway&&!v.driverHP)
+  assert(!carjack(a,v)&&!hitGetaway(a,v,90))
+  assert(applyFrame(client,frame(),rx))
+  assert.equal(client.driving,v.id)
+  assert(!client.traffic.cars.has(v.id))
+  assert.equal(client.space.decks.get(v.id).v,client.vehicles[v.id])
+})
+
+test('an empty authority on reconnect clears residents from a previous full frame',()=>{
+  const client=home()
+  client.serverReplica=true
+  assert(applyFrame(client,wire(makeFrame(scene()))))
+  assert.equal(client.raids.actors.size,0)
+})
+
+test('a shared getaway keeps its driver, health and cooldown when its authority disconnects',()=>{
+  const engine=new WorldEngine(docks,{terrain:{}}),state=new SharedState(docks)
+  const a=street(),b=street()
+  for(const [role,g] of [['host',a],['guest',b]]){
+    state.bind(role,g)
+    engine.games.set(role,g)
+    engine.registerTraffic(g)
+  }
+  engine.mirrorTraffic(b,a)
+  const [v]=a.traffic.cars.values()
+  assert(hitGetaway(b,v,33))
+  const {personal,shared}=wire(state.checkpointGroup())
+  const {roadLife}=restoreState(docks,personal.guest,shared)
+  assert.equal(roadLife.agents.length,1)
+  assert.equal(roadLife.agents[0].getaway.hp,67)
+  assert.equal(roadLife.getawayDue,a.traffic.due)
+  state.unbind('host')
+  engine.remove('host')
+  assert(!b.trafficReplica)
+  assert.equal(b.traffic.cars.get(v.id)?.driverHP,67)
+  assert.equal(b.traffic.due,roadLife.getawayDue)
+  engine.close()
+})
+
+test('one dedicated checkpoint carries the group, wounds, drops and remaining loot across a fresh first seat',()=>{
+  const a=home(),b=home(),state=new SharedState(settings)
+  state.bind('host',a);state.bind('guest',b)
+  const [chief,sentry]=a.raids.actors.values()
+  assert(b.raids.hurt(sentry,27))
+  assert(a.raids.hurt(chief,220))
+  assert(!b.raids.hurt(chief,220))
+  const id='drop/'+chief.id
+  assert.equal(b.drops.filter(d=>d.id===id).length,1)
+  assert.equal(a.cache[id][chief.gun],1)
+  delete b.cache[id][chief.gun]
+  const {personal,shared}=wire(state.checkpointGroup())
+  assert(!personal.host.raids&&!personal.guest.raids)
+  assert.equal(shared.raids.groups.length,1)
+  assert(!shared.raids.groups[0].members.some(m=>m.id===chief.id))
+  assert.throws(()=>restoreState(settings,{...personal.host,raids:shared.raids},shared),/Invalid dedicated/)
+  const saved=restoreState(settings,personal.guest,shared)
+  const next=new SharedState(settings,shared),fresh=world(settings,house()),returning=world({...settings,saved},house())
+  next.bind('guest2',fresh);next.bind('guest',returning)
+  assert.equal(fresh.raids.shared,returning.raids.shared)
+  assert.equal(fresh.raids.actors.get(sentry.id).hp,sentry.hp)
+  assert(!returning.raids.actors.has(chief.id))
+  assert.equal(fresh.drops.filter(d=>d.id===id).length,1)
+  assert(!fresh.cache[id][chief.gun])
+  const copy=scene()
+  copy.serverReplica=true
+  assert(applyFrame(copy,wire(makeFrame(fresh))))
+  assert.deepEqual(copy.cache[id],fresh.cache[id])
+  assert(Object.hasOwn(copy.killed,chief.id))
+})
+
+test('a newer private world retires both a living copy and an offscreen wound in an older checkpoint',()=>{
+  const a=home(),b=home(),[chief]=a.raids.actors.values()
+  const stale=checkpoint(b,false).personal
+  assert(a.raids.hurt(chief,140))
+  const {shared}=checkpoint(a,true)
+  const saved=restoreCheckpoint(settings,stale,shared)
+  assert(saved.raids.groups.every(group=>group.members.every(m=>m.id!==chief.id)))
+  assert(Object.hasOwn(saved.killed,chief.id))
+  const old=wire(stale)
+  old.raids.groups[0].members=old.raids.groups[0].members.filter(m=>m.id!==chief.id)
+  old.raids.scars.push([chief.id,40])
+  assert.deepEqual(restoreCheckpoint(settings,old,shared).raids.scars,[])
+  applyShared(b,shared)
+  assert(!b.raids.actors.get(chief.id)?.hp)
+  assert.doesNotThrow(()=>checkpoint(b,true))
+})
+
+test('the relay checks cover both ways, shifts warning times and applies each incoming hit once',()=>{
+  const {a,b,host,guest,send,snapshots}=relay()
+  a.time=42;b.time=12
+  const [chief]=a.raids.actors.values()
+  chief.p=[0,-19]
+  b.p=[0,-12]
+  host.raidNotice({phase:'warn',text:'Stay back',p:[0,-16],y:0,until:47,end:47,since:42})
+  send()
+  assert(b.raids.remote)
+  assert(!b.snapshot().raids)
+  assert.equal(b.raids.notice.end,17)
+  assert.equal(b.raids.notice.since,12)
+  const copy=b.raids.actors.get(chief.id)
+  b.raids.hurt(copy,50)
+  chief.shotAt=a.time
+  host.raidShot(chief,12)
+  send()
+  assert.equal(chief.hp,124)
+  assert.equal(b.health,100)
+  a.space.open.add('willow/5')
+  b.space.open.add('willow/5')
+  a.time+=.25;b.time+=.25
+  chief.shotAt=a.time
+  host.raidShot(chief,12)
+  b.raids.hurt(copy,24)
+  send()
+  assert.equal(chief.hp,100)
+  assert.equal(copy.hp,100)
+  assert.equal(b.health,88)
+  const prior=snapshots.at(-1)
+  guest.receive({...prior,seq:prior.seq+1})
+  assert.equal(b.health,88)
+  a.p=[200,0]
+  send()
+  assert(!b.raids.remote)
+  assert.equal(b.raids.actors.get(chief.id).hp,100)
+})
+
+test('a malformed private chase cannot consume a correction or leave a wound behind on departure',()=>{
+  const {a,b,guest,host,send,snapshots}=relay()
+  const [chief]=a.raids.actors.values()
+  assert(a.raids.hurt(chief,31))
+  event(a)
+  host.send=packet=>snapshots.push(wire(packet))
+  send()
+  const [good]=snapshots,bad=wire(good)
+  bad.chase[18]=-20
+  guest.receive(bad)
+  assert(!guest.seen&&!b.raids.remote)
+  guest.receive(good)
+  assert.equal(b.raids.actors.get(chief.id).hp,93)
+  guest.receive({kind:'snapshot',seq:good.seq+1,raids:[[],null],raidTime:a.time})
+  assert(!b.raids.actors.has(chief.id))
+  guest.dispose()
+  assert.equal(b.raids.actors.get(chief.id).hp,93)
+})
+
+test('only the confirmed private attacker receives credit and the leader settles a single bag',()=>{
+  const {a,b,guest,send,snapshots}=relay()
+  const [chief]=a.raids.actors.values()
+  chief.p=[0,-19]
+  b.p=[0,-18]
+  send()
+  assert(b.raids.hurt(b.raids.actors.get(chief.id),180))
+  assert(!b.stats.raiders&&!a.stats.raiders)
+  send()
+  assert.equal(b.stats.raiders,1)
+  assert(!a.stats.raiders)
+  const source='drop/'+chief.id,mirrored='drop/party/'+chief.id
+  const f=b.drops.find(d=>d.id===mirrored)
+  assert(f)
+  assert.equal(a.cache[source][chief.gun],1)
+  assert.equal(b.cache[mirrored][chief.gun],1)
+  const count=b.bag.ammo||0,stock=a.cache[source].ammo
+  assert(guest.requestLoot(f,'ammo',2,false))
+  const kill=snapshots.at(-1)
+  send()
+  assert.equal(b.bag.ammo,count+2)
+  assert.equal(a.cache[source].ammo,stock-2)
+  guest.receive({...kill,seq:snapshots.at(-1).seq+1})
+  assert.equal(b.stats.raiders,1)
+  guest.dispose()
+  assert(!b.drops.some(d=>d.id===mirrored))
+  assert(!b.raids.actors.get(chief.id)?.hp)
+  assert.doesNotThrow(()=>checkpoint(b,false))
+})
+
+test('a congested private getaway claim transfers one vehicle and one driver only after delivery',()=>{
+  const {a,b,host,send}=relay(scene)
+  a.p=[12,0]
+  const v=event(a)
+  send()
+  const copy=b.traffic.cars.get(v.id)
+  assert.equal(copy.steer,v.wheelAngle/.51)
+  exchange(b,{id:'local'},{inertia:2,kg:950},{other:copy,arm:0,lever:0,side:0,forward:1},4,0)
+  assert(!b.rolling.has(v.id)&&!b.vehicles[v.id])
+  approach(b,copy)
+  assert(carjack(b,copy))
+  const deliver=host.send
+  host.send=()=>false
+  send()
+  assert(a.traffic.cars.has(v.id)&&!a.vehicles[v.id]&&!b.driving)
+  host.send=deliver
+  send()
+  assert.equal(b.driving,v.id)
+  assert(!a.vehicles[v.id]&&!a.traffic.cars.has(v.id))
+  assert.equal(b.stats.carjacks,1)
+  assert(!a.stats.carjacks)
+  const driver='driver/'+v.id
+  assert.equal(a.raids.actors.get(driver).role,'driver')
+  send()
+  assert.equal(b.raids.actors.get(driver).role,'driver')
+  assert(!b.traffic.cars.has(v.id))
+})
+
+test('a driver killed before a pending transfer cannot also be carjacked',()=>{
+  const {a,b,send}=relay(scene)
+  a.p=[12,0]
+  const v=event(a)
+  send()
+  const copy=b.traffic.cars.get(v.id)
+  approach(b,copy)
+  assert(carjack(b,copy))
+  assert(hitGetaway(b,copy,180))
+  send()
+  assert(!b.driving&&!b.vehicles[v.id]&&!b.stats.carjacks)
+  assert.equal(b.stats.drivers,1)
+  assert(!a.stats.drivers)
+  assert.equal(a.vehicles[v.id],v)
+  assert.equal(a.drops.filter(d=>d.id==='drop/driver/'+v.id).length,1)
+})
+
+test('a projected getaway with the same plate cannot change a frozen local drive or its save',()=>{
+  const {a,b,guest,send}=relay(street)
+  const [v]=a.traffic.cars.values(),own=b.traffic.cars.get(v.id)
+  assert(own&&hitGetaway(b,own,12))
+  assert(hitGetaway(a,v,40))
+  send()
+  assert.equal(b.traffic.cars.get(v.id)?.driverHP,60)
+  assert.equal(checkpoint(b,false).personal.roadLife.agents[0].getaway.hp,88)
+  guest.dispose()
+  assert.equal(b.traffic.cars.get(v.id),own)
+  assert.equal(own.driverHP,88)
+})
+
+test('a confirmed carjack retires the hidden local drive with that plate, including on departure',()=>{
+  const {a,b,guest,send}=relay(street)
+  const [v]=a.traffic.cars.values()
+  v.v=0
+  approach(b,v)
+  a.p=add(v.p,v.u,-8)
+  send()
+  assert(carjack(b,b.traffic.cars.get(v.id)))
+  send()
+  assert.equal(b.driving,v.id)
+  guest.dispose()
+  assert.equal(b.traffic.cars.size,0)
+  assert(!b.traffic.escape)
+  assert.equal(checkpoint(b,false).personal.roadLife.agents.length,0)
+  assert(b.vehicles[v.id])
+})
+
+test('a known dead driver cannot return from a frozen drive or an older private checkpoint',()=>{
+  const {a,b,guest,send}=relay(street)
+  const [v]=a.traffic.cars.values(),old=checkpoint(b,false).personal
+  a.p=b.p=add(v.p,v.u,-8)
+  send()
+  assert(hitGetaway(a,v,200))
+  send()
+  guest.dispose()
+  assert(Object.hasOwn(b.killed,'driver/'+v.id))
+  assert.equal(b.traffic.cars.size,0)
+  assert(!b.traffic.escape)
+  const {shared}=checkpoint(a,true)
+  assert.equal(restoreCheckpoint(docks,old,shared).roadLife.agents.length,0)
+  const fresh=street()
+  applyShared(fresh,shared)
+  assert.equal(fresh.traffic.cars.size,0)
+  assert(!fresh.traffic.escape)
+})
+
+test('a dense private street keeps the closest guards, driver, horde and stock in one relay message',()=>{
+  const {a,b,snapshots,send}=relay(scene),tile=a.space.get(a.p)
+  event(a)
+  for(let i=0;i<250;i++){
+    const id=String(i).padStart(96,'a')
+    a.enemies.push(infected(id,[i%21,i%9],a.seedInt))
+    if(i<25)tile.doors.push({id,p:[1,1],y:0})
+    if(i<16){
+      tile.containers.push({id,p:[1,0],y:1,kind:'crate'})
+      a.cache[id]=Object.fromEntries(Object.keys(items).slice(0,32).map(k=>[k,9999]))
+    }
+    if(i<48)guard(a,i).p=[i,-3]
+  }
+  send()
+  const [packet]=snapshots
+  assert.equal(packet.actors.length,40)
+  assert.equal(packet.doors.length,20)
+  assert(packet.stock.length&&packet.chase)
+  assert(Buffer.byteLength(JSON.stringify({type:'world',data:packet}))<16384)
+  assert(b.raids.remote&&b.raids.actors.has('raid/unit/0/0'))
+})
+
+function fire(server,client,p,y,weapon='warden'){
+  const tx={},rx={},out=[]
+  assert(selectGun(server,weapon))
+  client.serverReplica=true
+  attachShooting(client,data=>{
+    out.push(wire({...data,camYaw:client.camYaw,pitch:client.pitch}))
+    return true
+  })
+  const send=()=>applyFrame(client,wire(makeFrame(server,tx)),rx)
+  assert(send())
+  const h=client.y+1.37,x=p[0]-client.p[0],z=p[1]-client.p[1],l=Math.hypot(x,y-h,z)
+  client.camYaw=Math.atan2(x,-z)
+  client.pitch=Math.atan2(h-y,Math.hypot(x,z))
+  client.aim={p:client.p.slice(),y:h,axis:[x/l,(y-h)/l,z/l]}
+  client.horde.shoot()
+  assert.equal(out.length,1)
+  return {request:out[0],send}
+}
+
+test('a delayed hit uses the displayed guard and door, with one server-owned death and drop',()=>{
+  const g=home(),client=home(),[chief]=g.raids.actors.values()
+  g.p=[0,-12];chief.p=[0,-19]
+  g.space.open.add('willow/5')
+  const {request,send}=fire(g,client,chief.p,1.22)
+  assert(client.shotFX.hit)
+  assert.equal(client.raids.actors.get(chief.id).hp,124)
+  assert(!client.stats.raiders)
+  chief.p=[1.42,-19]
+  g.space.open.delete('willow/5')
+  g.time+=.18
+  assert(action(g,request))
+  assert(!action(g,request))
+  assert.equal(chief.hp,0)
+  assert.deepEqual(chief.p,[1.42,-19])
+  assert.equal(g.stats.raiders,1)
+  assert(send())
+  const receipt=client.shots.trace.at(-1)
+  assert.equal(receipt.rewindMs,180)
+  assert.equal(receipt.down,1)
+  assert.equal(client.drops.filter(d=>d.id==='drop/'+chief.id).length,1)
+  assert.deepEqual(client.cache['drop/'+chief.id],g.cache['drop/'+chief.id])
+})
+
+test('the historical cabin follows a speeding car but never opens another vehicle as a firing lane',()=>{
+  for(const blocked of [false,true]){
+    const g=scene(),client=scene(),v=event(g)
+    Object.assign(v,{p:[0,-9],v:25,pitch:.035,bank:-.04,ride:.05})
+    g.reindex(false)
+    if(blocked){
+      const shield={id:'van',model:0,p:[0,-5],y:0,u:[1,0]}
+      g.space.setDynamic([{...v,w:4.3,d:1.8,h:1.65,vehicle:v},{...shield,w:4.8,d:2.1,h:2.6,vehicle:shield}])
+    }
+    const seat=getawayDriver(v)
+    const {request,send}=fire(g,client,seat.p,seat.y)
+    assert(client.shotFX.hit)
+    assert.equal(client.traffic.cars.get(v.id).driverHP,100)
+    v.p=[5,-9]
+    g.reindex(false)
+    g.time+=.2
+    assert(action(g,request))
+    assert(send())
+    assert.deepEqual(v.p,[5,-9])
+    const receipt=client.shots.trace.at(-1)
+    assert.equal(receipt.rewindMs,200)
+    assert.equal(receipt.down,blocked?0:1)
+    if(blocked){
+      assert.equal(v.driverHP,100)
+      assert(!g.stats.drivers)
+      assert.equal(client.shotFX.hit,false)
+    }else{
+      assert.equal(g.vehicles[v.id],v)
+      assert.equal(g.stats.drivers,1)
+      assert(!client.traffic.cars.size)
+      assert.equal(client.drops.filter(d=>d.id==='drop/driver/'+v.id).length,1)
+    }
+  }
+})
+
+test('a projectile with humans and a getaway in view uses current geometry and no hit rewind',()=>{
+  const g=home(),client=home(),[chief]=g.raids.actors.values()
+  chief.p=[0,-19]
+  g.space.open.add('willow/5')
+  const v=event(g)
+  v.p=[6,-9]
+  g.reindex(false)
+  const {request,send}=fire(g,client,chief.p,1.23,'comet')
+  assert(action(g,request))
+  assert(send())
+  assert.equal(g.effects.flying.length,1)
+  assert.equal(client.shots.trace.at(-1).rewindMs,0)
+  assert.equal(chief.hp,124)
+  assert.equal(v.driverHP,100)
+})
