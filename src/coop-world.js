@@ -192,6 +192,7 @@ export class CoopWorld{
     this.raids.reset()
     this.waiting=false
     this.seen=this.lastTicket=0
+    this.heardLine=null
     this.pending=new Map()
     this.requests=[]
   }
