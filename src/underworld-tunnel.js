@@ -155,9 +155,11 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied,open=0,split
 // Supplement the original packs and luggage, leaving occasional clear bays
 // between groups. Measure offsets perpendicular to the track
 // so each resident on a bend still stands at the surveyed grade.
-function trackPack(tile,t,index,a,b,va,vb,y,z,u){
+function trackPack(tile,t,index,a,b,va,vb,y,z,u,occupied){
   const bay=index%13
-  if(bay===1||bay===6||bay===10||bay===4||bay===9)return
+  // A rescue car suppresses the usual packs and luggage along the whole
+  // run. Only the clearance around the car itself needs to stay empty.
+  if(!occupied&&(bay===1||bay===6||bay===10||bay===4||bay===9))return
   const id=t.id+'/drift'+index,seed=hash(id),v=normal(u),len=dist(a,b)
   const first=1.1+3.1*Math.abs(dot(va,u)),last=len-1.1-3.1*Math.abs(dot(vb,u))
   const span=last-first
@@ -224,7 +226,7 @@ export function buildTunnel(tile,f){
         // A relief carriage occupies the middle 16 m of a run.
         // Leave both ends and every side-passage mouth clear.
         if(!tile.explore&&!open&&cuts.length===2&&(!occupied||(Math.abs(mid-.5)-(s-r)/2)*len>=11))
-          trackPack(tile,t,offset+j,p,q,left,right,start,end,u)
+          trackPack(tile,t,offset+j,p,q,left,right,start,end,u,occupied)
         // Never squeeze a sign, junction box or duplicate loot ID into a cut bay.
         if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u,
           occupied,open,cuts.length>2)

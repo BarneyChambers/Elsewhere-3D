@@ -59,6 +59,8 @@ Use `node tools/underworld-expedition.mjs` to replay a static round trip in the 
 
 The Halcyon station survey found **27,614 potential occupants** across 348 stations, up from 18,612. There were 75 stations with at least 100 positions and 17 with the full 176. This excludes the running tunnels and hidden complexes. The 3,994 station containers and their combined contents were unchanged.
 
+A stopped rescue car keeps an eleven-metre buffer in both directions from its centre. Infected can gather on the remaining approaches, including bays that would normally be reserved for luggage or another group. Side entrances stay clear.
+
 **Approaching the tunnel.** A platform can prepare guards beyond the usual 108 m radius only through an open end that leads into that deck's line. The next group can enter between 108 and 180 m while it is out of sight. Walking backwards uses your travel direction to choose the approach and your camera to decide which positions are visible.
 
 A different line crossing above or below the track waits until someone reaches it. When there is an open approach, up to 44 of the 250 places are reserved for the track ahead. This prevents an adjacent laboratory or a busy station from using up the whole budget before the next bend. The current platform can use half that reserve while the next sector loads. Passing a closed exit does not reserve any places.

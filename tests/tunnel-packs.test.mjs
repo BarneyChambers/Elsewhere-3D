@@ -297,3 +297,26 @@ test('service doors and relief stock keep clear approaches, with groups beyond b
   assert.ok(rail.every(z=>Math.abs(z.p[0])>11))
   for(const side of [-1,1])assert.ok(rail.some(z=>z.p[0]*side>11&&z.p[0]*side<43))
 })
+
+test('both approaches to a rescue car stay populated across every phase of the bay pattern',()=>{
+  // The middle run has no ordinary groups or luggage anywhere along it.
+  // Vary the preceding length to shift the 13-bay pattern under the car.
+  for(let offset=1;offset<=13;offset++){
+    const f={p:[[-52-offset*8,0],[-52,0],[52,0],[68,0]],
+      underworld:{id:'service',line,heights:[-12,-12,-11.6,-11.6],lining:'box'}}
+    assert.equal(strandedCar(f.underworld,f.p)?.i,2)
+    const d=build(f)
+    const guards=d.spawns.filter(s=>extra(s)&&Math.abs(s.p[0])<52)
+    const g=world({},d)
+    for(const z of guards){
+      assert.ok(Math.abs(z.p[0])>11,'keep the whole car, doors and couplings clear')
+      assert.ok(!g.space.solid(z.p,z.y,.315,1.8))
+      assert.ok(Math.abs(g.space.publicFloor(z.p,z.y).y-z.y)<.002)
+    }
+    for(const side of [-1,1]){
+      const closest=Math.min(...guards.map(z=>side*z.p[0]).filter(d=>d>0))
+      assert.ok(closest<22,'phase '+offset+', side '+side+' has no guard for '+closest.toFixed(1)+' m')
+    }
+    assert.equal(new Set(guards.map(z=>z.id)).size,guards.length)
+  }
+})
