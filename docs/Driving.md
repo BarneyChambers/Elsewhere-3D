@@ -26,11 +26,13 @@ Start with **Postcards → On the road → Motor Club** to try six cars at the s
 
 During driving, a standard gamepad can steer and look with the two sticks. Use RT and LT for throttle and brake, A for the handbrake, B to creep, X for the transmission, LB and RB to shift and Y for the camera. Click the left stick for the horn and hold the right stick to look back. The D-pad controls the headlights, indicators and hazards. Use the keyboard and mouse to board, leave and use menus.
 
-## Live streets
+## The streets after the outbreak
 
-Start [in Loma Alta at the morning peak](http://127.0.0.1:4173/#seed=Briar-AFCQWT&x=11945503.376&y=6504345.685&z=18.1) in Exploration. Drivers follow the generated streets, negotiate junctions and pull into surveyed bays. Watch the signals when you cross. Press **M** and zoom in to see traffic direction, or press **N** and select **Live streets** to inspect the paused vehicles and walkers. In the standalone atlas, press **T** to compare rush hour with the same roads at night.
+[Visit Loma Alta at eight in the morning](http://127.0.0.1:4173/#seed=Briar-AFCQWT&x=11945503.376&y=6504345.685&z=18.1) in Exploration. Parked cars, wrecks and junctions remain in place. The commuter crowd is gone. In the standalone Elsewhere atlas, press **T** to compare the original morning rush with the same roads at night.
 
-Survival has fewer drivers, more breakdowns and the usual roadside wrecks. Orange markers identify stranded vehicles. Refuel an abandoned car or repair a broken one before driving it. A collision transfers the car to the normal vehicle physics. The game saves recovered vehicles along with nearby traffic and queues. Horde and the performance benchmark keep their existing populations.
+In Survival, listen for the double horn of a rare getaway. A driver is trying to outrun a horde. Keep clear of the bonnet. At a crawl, approach the driver's door and press **E** to take the wheel. A living driver flees on foot and the infected can catch them. A shot through exposed glass can hit the driver. Bodywork protects them. Give a driverless vehicle room to coast before approaching.
+
+The car you take becomes part of your regular fleet, with its fuel, wear and contents. Check the boot and the driver's belongings. Your journal counts car thefts and driver deaths separately from infected kills. For an immediate encounter, choose **Getaway** in New game. The game creates a separate Survival save on Marham Road in Halcyon.
 
 ### Reading the road edge
 

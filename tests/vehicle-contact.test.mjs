@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {DataTexture,FloatType,Matrix4,RGBAFormat,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {world,input,flat} from './fixture.mjs'
-import {dist,add,facing,normal,GRID,SIZE} from '../src/geo.js'
+import {dist,add,facing,normal,centerBox,line,GRID,SIZE} from '../src/geo.js'
 import {infected,MAX_INFECTED} from '../src/horde.js'
+import {hitGetaway} from '../src/getaway.js'
 import {bake,library,rows} from '../src/crowd.js'
 import {RagdollAtlas} from '../src/ragdoll-pose.js'
 import {VehicleHull} from '../src/vehicle-contact.js'
@@ -22,6 +24,117 @@ function scenario({speed=13,model=0,side=0,offset=4,yaw=0,tile=flat()}={}){
   return {g,v,z}
 }
 const tick=(g,rate=60,buttons={w:true})=>g.update(1/rate,{...input,...buttons})
+
+function escapeStreet(){
+  const road=line('escape',[[-192,-4],[192,-4]],{highway:'primary',maxspeed:'60'})
+  const patch=i=>{
+    const d=flat(i)
+    d.streets=streetPatch([road],centerBox(d.origin,64))
+    return d
+  }
+  const g=world({nonce:7},patch(0))
+  g.integrate(patch(-1))
+  g.integrate(patch(1))
+  g.readyAtSpawn()
+  assert(g.traffic.requestGetaway(g,{showcase:true}))
+  const v=[...g.traffic.cars.values()][0]
+  assert.ok(v?.getaway&&v.v>14)
+  return {g,v}
+}
+
+test('an occupied getaway sweeps a real infected once without rewarding or damaging the survivor',()=>{
+  for(const rate of [30,60,120]){
+    const {g,v}=escapeStreet()
+    const z=infected('crossing',add(v.p,v.u,10),g.seedInt)
+    z.dormant=true
+    g.enemies.push(z)
+    const before=[g.stats.kills,g.stats.assists,g.health,v.hp,v.driverHP]
+    let sounds=0
+    g.sound=id=>{if(id==='runover')sounds++}
+    for(let i=0;i<rate*1.2&&!z.ragdoll;i++)tick(g,rate,{})
+    assert.ok(z.ragdoll&&z.hp<=0,'impact at '+rate+' Hz')
+    assert.equal(g.horde.contacts.getaway.id,v.id)
+    assert.equal(g.horde.contacts.car,null)
+    assert.equal(g.horde.contacts.loose,null)
+    assert.equal(g.traffic.sim.travellers[0].speed,v.v)
+    for(let i=0;i<rate;i++)tick(g,rate,{})
+    assert.equal(sounds,1)
+    assert.deepEqual([g.stats.kills,g.stats.assists,g.health,v.hp,v.driverHP],before)
+    assert(Object.hasOwn(g.killed,z.id))
+    assert.equal(g.traffic.cars.get(v.id),v)
+    assert.equal(g.vehicles[v.id],undefined)
+  }
+})
+
+test('the getaway only owns contacts on its authoritative seat and relinquishes them immediately on driver death',()=>{
+  const {g,v}=escapeStreet(),contacts=g.horde.contacts
+  const z=infected('balcony',add(v.p,v.u,2.28),g.seedInt)
+  const hp=z.hp
+  for(const flag of ['trafficReplica','serverReplica']){
+    g[flag]=true
+    contacts.begin(g,1/60)
+    assert(!contacts.getaway)
+    assert.equal(contacts.update(g.horde,z,1/60),false)
+    g[flag]=false
+  }
+  z.floorY=4
+  contacts.begin(g,1/60)
+  assert.equal(contacts.getaway.id,v.id)
+  assert.equal(contacts.update(g.horde,z,1/60),false)
+  assert.equal(z.hp,hp)
+  assert(hitGetaway(g,v,100))
+  contacts.begin(g,1/60)
+  assert(!contacts.getaway)
+  assert.deepEqual(contacts.loose.map(c=>c.id),[v.id])
+})
+
+test('a closer stationary player car cannot mask a strike from the escaping bumper',()=>{
+  const {g,v}=escapeStreet()
+  const z=infected('between',add(v.p,v.u,2.35),g.seedInt)
+  const p=add(z.p,normal(v.u),2.1)
+  const own={id:'waiting',type:'car',model:0,u:v.u,yaw:v.yaw,p,y:v.y,v:0,hp:100,fuel:80}
+  g.vehicles[own.id]=own
+  g.driving=own.id
+  g.p=own.p.slice()
+  g.reindex(false)
+  const contacts=g.horde.contacts
+  contacts.begin(g,.05)
+  assert(dist(z.p,own.p)<dist(z.p,v.p))
+  assert(!contacts.car.sweep(z,v.y))
+  assert(contacts.update(g.horde,z,.05))
+  assert(z.ragdoll)
+  assert.equal(g.stats.kills,0)
+  assert.equal(own.hp,100)
+  assert.equal(own.v,0)
+  assert.equal(g.driving,own.id)
+})
+
+test('the crawling getaway moves a nearby infected clear without inflicting a second impact',()=>{
+  const {g,v}=escapeStreet(),contacts=g.horde.contacts
+  v.v=g.traffic.sim.travellers[0].speed=1.8
+  const z=infected('shoulder',add(v.p,v.u,2.16),g.seedInt),hp=z.hp
+  const start=z.p.slice()
+  for(let i=0;i<5;i++){
+    contacts.begin(g,.05)
+    assert(!contacts.update(g.horde,z,.05))
+  }
+  assert(dist(z.p,start)>.12)
+  assert.equal(z.hp,hp)
+  assert(!z.ragdoll)
+})
+
+test('the fleeing driver still brakes for a survivor stepping directly into the lane',()=>{
+  const {g,v}=escapeStreet()
+  g.p=add(v.p,v.u,3)
+  for(let i=0;i<30;i++){
+    tick(g,60,{})
+    assert(dist(g.p,v.p)>2.5)
+  }
+  assert.equal(v.v,0)
+  assert.equal(g.health,100)
+  assert(!g.dead)
+})
+
 function validJoints(body,car){
   assert.equal(body.joints.length,19)
   for(const [i,p] of body.joints.entries()){

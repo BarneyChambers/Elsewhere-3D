@@ -155,7 +155,10 @@ function journal(app,g){
   }else if(group==='Skills')html=skillPanel(g)+practicePanel(g,app.selected)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
-  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
+  else html=Object.entries({Infected:g.stats.kills,
+    ...(g.mode==='survival'?{'Raiders defeated':g.stats.raiders||0,'Holdouts cleared':g.stats.holdouts||0,
+      'Cars taken from drivers':g.stats.carjacks||0,'Drivers killed':g.stats.drivers||0}:{}),
+    Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
     Cycled:readableDistance(g.stats.cycled||0),'By motorbike':readableDistance(g.stats.motorcycled||0),
     'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
   const remote=remoteSignal(g)

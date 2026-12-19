@@ -6,7 +6,12 @@ const title={warn:'Raiders · Back away',hostile:'Raiders · Take cover',safe:'O
 export function raidBeacon(g){
   const n=g.raids?.notice
   if(!n||n.until<=g.time||g.photo||g.dead||g.flight||g.trainTrip)return null
-  if(n.phase==='chase'&&g.traffic)for(const v of g.traffic.cars.values())if(v.getaway)return v.p
+  if(n.phase==='chase'&&g.traffic){
+    for(const v of g.traffic.cars.values())if(v.getaway)return v.p
+    // The player took the car, its driver died, or the pursuit left view.
+    // Never point back to the lane where the car originally entered.
+    return null
+  }
   return n.p
 }
 

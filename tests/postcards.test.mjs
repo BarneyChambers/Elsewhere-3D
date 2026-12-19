@@ -285,16 +285,16 @@ function visitStreet(id){
   return g
 }
 
-test('Morning rush starts on dry pavement with moving cars and pedestrians',()=>{
+test('After rush hour keeps the Loma Alta morning and parked cars, without civilian traffic',()=>{
   const g=visitStreet('rushhour')
   assert.equal(g.clock,480)
   assert(!g.space.water(g.p)&&!g.space.solid(g.p,g.y,.32))
+  assert.ok(Object.keys(g.vehicles).length>0)
   const street=g.traffic
-  assert(street.cars.size>3&&street.people.size>1)
-  const before=new Map([...street.cars,...street.people].map(([id,v])=>[id,v.p.slice()]))
+  assert.equal(street.cars.size,0)
+  assert.equal(street.people.size,0)
   advance(g,1)
-  for(const group of [street.cars,street.people])
-    assert([...group.values()].some(v=>before.has(v.id)&&dist(before.get(v.id),v.p)>.5))
+  assert.equal(street.cars.size+street.people.size,0)
 })
 
 test('Through the pass drives onto the actual N-297 tunnel floor from the viaduct',()=>{

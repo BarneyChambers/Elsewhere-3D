@@ -42,5 +42,9 @@ test('chase points to the actual vehicle, disappears in travel, and never takes 
     assert.equal(raidBeacon(g),null)
     g[property]=false
   }
+  g.traffic.cars.clear()
+  drawRaidAlert(g,get)
+  assert.equal(get('raidAlert').hidden,true)
+  assert.equal(raidBeacon(g),null)
   assert.deepEqual(g.marker,[100,100])
 })

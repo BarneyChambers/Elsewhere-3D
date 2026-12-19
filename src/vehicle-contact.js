@@ -6,6 +6,7 @@ import {Vector3 as V,Euler} from 'three'
 import {add,clamp,dist2,hash,normal,turn} from './geo.js'
 import {linked,camper} from './caravan.js'
 import {Ragdoll} from './ragdoll.js'
+import {streetStep} from '../Elsewhere/src/street-life.js'
 
 // Longitudinal sections through the drivable meshes, in metres.
 // Local +X points toward the bonnet, +Z toward the passenger side.
@@ -167,6 +168,13 @@ export class VehicleContacts{
     this.car=v?new VehicleHull(v,this.car,dt):null
     const trailer=linked(g,v)
     this.trailer=trailer?new VehicleHull(trailer,this.trailer,dt):null
+    // Street poses advance at 20 Hz even when the survivor renders faster.
+    // Give the fleeing driver a separate sweep on the authoritative seat.
+    // It never becomes one of the player's driven or rolling vehicles here.
+    const roads=g.traffic
+    const chase=!g.trafficReplica&&!g.serverReplica&&roads?.escape&&roads.cars.get(roads.escape.id)
+    this.getaway=chase?.traffic&&chase.getaway&&chase.driverHP>0?
+      new VehicleHull(chase,this.getaway,Math.max(streetStep,dt)):null
     if(g.rolling?.size){
       const previous=this.loose
       this.loose=[]
@@ -190,26 +198,49 @@ export class VehicleContacts{
       }
     }
     let body=z.ragdoll
-    const nearby=car&&dist2(car.p,z.p)<(4.68+car.speed*dt)**2
+    let nearby=car&&dist2(car.p,z.p)<(4.68+car.speed*dt)**2
+    const fleeing=this.getaway
+    const close=fleeing&&dist2(fleeing.p,z.p)<(4.68+fleeing.speed*Math.max(streetStep,dt))**2
+    if(close&&(!nearby||body&&dist2(fleeing.p,z.p)<dist2(car.p,z.p))){
+      car=fleeing
+      nearby=true
+    }
     if(!body&&nearby){
       const floor=z.floorY??g.space.height(z.p)
-      const hit=car.sweep(z,floor)
+      let hit=car.sweep(z,floor)
+      // A nearby stationary player car can be closer to an actor's feet
+      // than the moving bumper which actually struck them.
+      if(close&&car!==fleeing){
+        const other=fleeing.sweep(z,floor)
+        if(other&&(!hit||hit.speed<startSpeed&&other.speed>=startSpeed)){
+          hit=other
+          car=fleeing
+        }
+      }
       if(hit&&hit.speed>=startSpeed&&g.space.cast(car.p,car.y+.769,z.p,floor+.873,.041,car.id)>.994){
         const source=this.palette?.capture(z)
         body=new Ragdoll(z,floor,source,car,hit)
         // A snapshot stores the position, health and fall state. Transient
         // physics buffers and renderer references never enter a save file.
         Object.defineProperty(z,'ragdoll',{value:body,writable:true,configurable:true})
-        horde.hurt(z,(hit.speed-1.2)*14,1,null,true)
+        horde.hurt(z,(hit.speed-1.2)*14,1,car===fleeing?{raider:true,p:car.p}:null,true)
         z.speed=z.stagger=0;z.wait=.75;z.stuck=0;z.reaction=null
         delete z.flight;delete z.floorY
-        const v=car===this.trailer?g.vehicles[g.driving]:g.vehicles[car.id]||g.wreckage[car.id]
-        const damage=infectedWear(v,hit.speed)
-        if(v.id===g.driving)g.damageCar(damage)
-        else if(!v.wreck)v.hp=Math.max(0,v.hp-damage)
-        v.v*=.967
-        if(v.lateral)v.lateral*=.967
-        if(v.id===g.driving)g.speed=Math.hypot(v.v,v.lateral||0)
+        if(car===fleeing){
+          // The lane traveller owns the speed across steps and saves.
+          // Slow the real chase without damaging an unrelated player car.
+          const c=g.traffic.sim.travellers.find(a=>a.id===car.id)
+          if(c)c.speed*=.967
+          g.traffic.cars.get(car.id).v*=.967
+        }else{
+          const v=car===this.trailer?g.vehicles[g.driving]:g.vehicles[car.id]||g.wreckage[car.id]
+          const damage=infectedWear(v,hit.speed)
+          if(v.id===g.driving)g.damageCar(damage)
+          else if(!v.wreck)v.hp=Math.max(0,v.hp-damage)
+          v.v*=.967
+          if(v.lateral)v.lateral*=.967
+          if(v.id===g.driving)g.speed=Math.hypot(v.v,v.lateral||0)
+        }
         if(g.time>=(this.soundAt||0)){
           g.sound('runover',z.p,clamp(.31+hit.speed*.041,.37,.96))
           this.soundAt=g.time+.126

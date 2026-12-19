@@ -420,9 +420,9 @@ export const postcards=[
   {id:'viaduct',shelf:0,title:'Through the pass',
     body:'The N-297 climbs out of the valley on a long viaduct. Follow the lit tunnel for 2.4 km through the mountain and slow down for the tight bends.',
     get hint(){return `Drive uphill in the Acorn Mini. Press ${keyName('lights')} for lights and ${keyName('cockpit')} for the view from the wheel.`}},
-  {id:'rushhour',shelf:1,title:'Morning rush',
-    body:'It’s eight in Loma Alta. Cars are pulling away from the kerb as pedestrians head for the crossings.',
-    get hint(){return `Press ${keyName('atlas')} and choose Live streets to inspect the crossing from above.`}},
+  {id:'rushhour',shelf:1,title:'After rush hour',
+    body:'It’s eight in Loma Alta. The lights still change, but nobody’s waiting to cross.',
+    get hint(){return `Follow the kerb to a parked car. Press ${keyName('use')} by the door to get in.`}},
   {id:'broadcast',shelf:1,title:'First broadcast',
     body:'A weak signal on Prince Road. In Survival, search the letterbox, bring the parts to the mast and hold the line for a minute.',
     hint:'Start in Survival. Take a spare bottle of water for whoever answers the call.'}
