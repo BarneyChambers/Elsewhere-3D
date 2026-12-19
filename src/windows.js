@@ -1,4 +1,4 @@
-import {add,sub,dot,clamp,hash,roll,dist2,nearest} from './geo.js'
+import {add,sub,dot,clamp,hash,roll,dist2,nearest,centerBox} from './geo.js'
 
 // IDs depend on generator features and wall coordinates, not mesh slots.
 // They survive streaming, changes to nearby plots and a saved expedition.
@@ -57,9 +57,9 @@ export function windowSense(g,z,d){
   if(!g.room||g.room.level>0||d>14||z.decoy||z.vault||z.support||z.hp<=0){
     contacts.delete(z);return false
   }
-  const floor=z.floorY??g.space.height(z.p),room=g.room
+  const floor=z.floorY??g.space.height(z.p),room=g.room,radius=1.16
   let best=1.152**2,next
-  g.space.each(z.p,1.16,s=>{
+  g.space.each(z.p,radius,s=>{
     const w=s.glazing
     if(!w||w.room!==(room.stairs?.id||room.id)||s.y>floor+1.7||s.y+s.h<floor+.6)return
     const q=nearest(z.p,s.a,s.b),d2=dist2(q,z.p)
@@ -78,7 +78,7 @@ export function windowSense(g,z,d){
     const foot=add(q,w.out,step*clamp(z.scale||1,.926,1.078))
     const shift=pane?clamp(pane.x-x,-.068,.068):0
     next={w,foot:add(foot,w.u,shift),q,pane,level,floor}
-  })
+  },centerBox(z.p,radius))
   if(!next){contacts.delete(z);return false}
   const prior=contacts.get(z)
   if(prior?.w===next.w&&prior.pane===next.pane){
@@ -98,8 +98,10 @@ export function windowSense(g,z,d){
 // segment so the end of a door jamb cannot extend across an open passage.
 function solidContact(space,z,y,plane,opening,index){
   let x1=0,z1=0,r1=Infinity,x2=0,z2=0,r2=Infinity
-  const reach=1.32*z.scale
-  space.each(z.p,reach+.2,s=>{
+  // The margin covers the door and hand offsets. The indexed extents
+  // include each wall's own thickness, even on a wide pier.
+  const reach=1.32*z.scale,radius=reach+.2
+  space.each(z.p,radius,s=>{
     if(s.glazing||s.entity||s.fence||s.y>=y+1.8||s.y+s.h<=y+.65)return
     const q=nearest(z.p,s.a,s.b)
     const dx=z.p[0]-q[0],dz=z.p[1]-q[1],len=Math.hypot(dx,dz)
@@ -115,7 +117,7 @@ function solidContact(space,z,y,plane,opening,index){
     }else{
       x2=x;z2=v;r2=gap
     }
-  })
+  },centerBox(z.p,radius))
   if(r1===Infinity)plane.setXYZW(index,0,0,0,0)
   else plane.setXYZW(index,x1,z1,r1,-2)
   opening.setXYZW(index,x2,z2,r2===Infinity?1:r2,0)

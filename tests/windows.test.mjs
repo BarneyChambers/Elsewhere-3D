@@ -19,6 +19,37 @@ function shop(extra=[]){
   return {g,s:g.space,cut,wall,z,audio}
 }
 
+test('crowd probes prune dense cells while retaining a thick pier, a door jamb and a distant pane',t=>{
+  const clutter=Array.from({length:48},(_,i)=>({
+    a:[7.1,-7.3+i*.1],b:[7.5,-7.3+i*.1],r:.04,y:0,h:2
+  }))
+  const {g,s,z}=shop([...clutter,
+    {a:[5.61,-4.2],b:[5.61,-3.8],r:.32,y:0,h:2},
+    {a:[3.8,-2.55],b:[4.2,-2.55],r:.015,y:0,h:2,door:'hall'}
+  ])
+  const each=s.each.bind(s)
+  function probe(prune){
+    let visits=0
+    s.each=(p,r,fn,bounds,...rest)=>p!==z.p?each(p,r,fn,bounds,...rest):
+      each(p,r,w=>{visits++;return fn(w)},prune?bounds:undefined)
+    z.p=[4,-4];z.scale=1
+    const planes=[],out={setXYZW:(i,...v)=>planes.push(v)}
+    wallContact(g,z,0,out,out,0)
+    const walls=visits
+    z.p=[0,-2.15]
+    const seen=windowSense(g,z,2.15)
+    return {planes,seen,walls,panes:visits-walls}
+  }
+  const full=probe(false),bounded=probe(true)
+  assert.ok(Math.abs(full.planes[0][2]-1.265)<1e-8)
+  assert.ok(Math.abs(full.planes[1][2]-1.315)<1e-8)
+  assert.deepEqual(bounded.planes,full.planes)
+  assert.ok(full.seen&&bounded.seen)
+  t.diagnostic(`Wall callbacks fell from ${full.walls} to ${bounded.walls}, pane callbacks from ${full.panes} to ${bounded.panes}`)
+  assert.ok(bounded.walls*10<full.walls)
+  assert.ok(bounded.panes*10<full.panes)
+})
+
 test('a security wall stops arms on both sides, around a corner and only on its own floor',()=>{
   const wall=(a,b,door)=>({a,b,y:-24,h:3,r:.095,metro:true,door})
   const g=world({},flat(0,0,[

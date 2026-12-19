@@ -23,6 +23,43 @@ test('collision lookup keeps moving and parked vehicle sides in resolution order
   assert.equal(space.vehicleCells.size,0)
 })
 
+test('short sweeps skip distant vehicle walls without losing their insertion order, history or cell edges',()=>{
+  const space=new Space(),r=random(732)
+  const cars=Array.from({length:360},(_,i)=>({id:'car-'+i,p:[r(-200,200),r(-200,200)],u:dir(r(-3,3)),y:1}))
+  space.setDynamic(cars.map(vehicle=>({...vehicle,vehicle,w:4.6,d:1.9,h:1.65})))
+  const past=structuredClone(space.dynamic)
+  for(let k=0;k<70;k++){
+    const car=cars[k%15]
+    car.p=[r(-18,18),r(-18,18)];car.u=dir(r(-3,3));space.reposition(car)
+    for(const radius of [2.750001,3.1,6.75,10.75,23,330]){
+      const p=k%3?car.p:[8,-8],seen=[]
+      const cover=k%7===6?{dynamic:past}:null
+      const expected=(cover?past:space.dynamic).filter(s=>s.x0<=p[0]+radius&&s.x1>=p[0]-radius&&s.z0<=p[1]+radius&&s.z1>=p[1]-radius)
+      space.each(p,radius,s=>{seen.push(s.order)},null,null,cover)
+      assert.deepEqual(seen,expected.map(s=>s.order))
+    }
+  }
+  const far=space.dynamic.find(s=>s.x0>95),x=far.x0
+  let visits=0
+  Object.defineProperty(far,'x0',{get:()=>{visits++;return x}})
+  space.each([0,0],9,()=>false)
+  assert.equal(visits,0)
+})
+
+test('outdoor ground resolves a given storey only once and still honours doorsteps',()=>{
+  const space=new Space()
+  let lookups=0
+  space.publicFloor=()=>null
+  space.height=()=>5
+  space.room=()=>{lookups++;return null}
+  assert.equal(space.ground([1,2],5),5)
+  assert.equal(lookups,1)
+  space.stepAt=()=>({y:6})
+  assert.equal(space.ground([1,2],5),6.01)
+  assert.equal(space.ground([1,2]),6.01)
+  assert.equal(lookups,2)
+})
+
 test('nearby containers follow a rolling wreck and disappear on removal',()=>{
   const space=new Space()
   const v={id:'wreck',model:1,p:[2,0],y:0,u:[1,0],wreck:true}

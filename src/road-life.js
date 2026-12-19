@@ -1,7 +1,7 @@
 import {StreetNetwork} from '../Elsewhere/src/traffic-network.js'
 import {StreetLife,streetRadius,streetStep} from '../Elsewhere/src/street-life.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
-import {add,clamp,facing,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
+import {add,centerBox,clamp,facing,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
@@ -64,11 +64,14 @@ function clear(space,p,e,kind,u=e.u){
 }
 
 function laneClear(space,p,u,ref){
-  const y=space.height(p,ref)
-  return !space.each(p,2.58,s=>{
+  const y=space.height(p,ref),radius=2.58
+  // The 2.54 m half-diagonal fits at any heading. Space pads wall
+  // extents for both axes. Keep the full scan for a degenerate turn.
+  const bounds=u[0]*u[0]+u[1]*u[1]>.999999?centerBox(p,radius):undefined
+  return !space.each(p,radius,s=>{
     if(s.entity&&space.decks.has(s.entity)||s.y>y+1.42||s.y+s.h<y+.04)return false
     return bodyContact(p,u,s,2.34,.985)
-  })
+  },bounds)
 }
 
 export class RoadLife{

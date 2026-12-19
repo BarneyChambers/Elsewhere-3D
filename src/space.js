@@ -68,6 +68,30 @@ function cacheVehicleWall(index,s,move=false){
     else cell.splice(cell.findIndex(other=>other.order>s.order),0,s)
   }
 }
+// Vehicle walls are already indexed with vehicleRange of padding. A longer
+// sweep only has to visit the cells covered by its remaining radius. Return
+// walls in resolution order even when a long side spans several cells.
+function vehicleWalls(space,p,r){
+  const cells=space.vehicleCells
+  if(r<=vehicleRange)return cells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
+  const pad=r-vehicleRange+.00001
+  const left=Math.floor((p[0]-pad)/cellSize),right=Math.floor((p[0]+pad)/cellSize)
+  const near=Math.floor((p[1]-pad)/cellSize),far=Math.floor((p[1]+pad)/cellSize)
+  if(left===right&&near===far)return cells.get(key(left,near))
+  // For wide searches or a small fleet, a linear sweep costs less.
+  if((right-left+1)*(far-near+1)*12>=space.dynamic.length)return space.dynamic
+  const found=[]
+  for(let x=left;x<=right;x++)for(let z=near;z<=far;z++){
+    const cell=cells.get(key(x,z))
+    if(!cell)continue
+    for(const s of cell){
+      // Visit each wall in its first shared cell. No stamps to invalidate
+      // when a collision callback does another query.
+      if(x===Math.max(left,s.left)&&z===Math.max(near,s.near))found.push(s)
+    }
+  }
+  return found.length>1?found.sort((a,b)=>a.order-b.order):found
+}
 export function stepUnder(f,x,z,pad=0){
   const dx=x-f.p[0],dz=z-f.p[1]
   const along=dx*f.u[0]+dz*f.u[1],out=dx*f.out[0]+dz*f.out[1]
@@ -379,7 +403,8 @@ export class Space{
     if(list)for(const s of list)if(s.step&&stepUnder(s.step,p[0],p[1],pad))return s.step
   }
   ground(p,ref){
-    if(Number.isFinite(ref)){
+    const hasLevel=Number.isFinite(ref)
+    if(hasLevel){
       const floor=this.publicFloor(p,ref)
       if(floor)return floor.y
       const room=this.room(p,ref)
@@ -390,9 +415,12 @@ export class Space{
     }
     const step=this.stepAt(p)
     if(step&&!step.roller)return Math.max(this.height(p),step.y+.01)
-    const room=this.room(p,ref)
-    if(room?.garage&&inGarage(room,p))return room.y-garageDrop
-    return room?.y??walkHeight(this.get(p)?.surfaces,p,ref,this.height(p,ref))
+    if(!hasLevel){
+      const room=this.room(p,ref)
+      if(room?.garage&&inGarage(room,p))return room.y-garageDrop
+      if(room?.y!=null)return room.y
+    }
+    return walkHeight(this.get(p)?.surfaces,p,ref,this.height(p,ref))
   }
   water(p,ref){
     const d=this.get(p)
@@ -524,7 +552,7 @@ export class Space{
         }
       }
     }
-    const nearby=cover?cover.dynamic:r<=vehicleRange?this.vehicleCells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize))):this.dynamic
+    const nearby=cover?cover.dynamic:vehicleWalls(this,p,r)
     if(!nearby)return false
     for(let k=0;k<nearby.length;k++){
       const s=nearby[k]

@@ -95,6 +95,39 @@ function localGame(options={}){
   return g
 }
 
+test('lane probes skip distant furniture in the same cell without losing a turning corner',t=>{
+  const g=at([4,4]),space=g.space
+  const walls=Array.from({length:48},(_,i)=>({
+    a:[.4+i*.1,.3],b:[.4+i*.1,.6],r:.04,y:0,h:2
+  }))
+  // The post centre lies beyond the search radius. Its near face
+  // touches the rotated front corner, but clears a straight bonnet.
+  walls.push({a:[6.635,3.9],b:[6.635,4.1],r:.12,y:0,h:2,door:'gate'})
+  const d=flat(0,0,walls)
+  d.streets=streetPatch([line('lane',[[-80,4],[80,4]],{highway:'secondary'})],centerBox(d.origin,64))
+  g.integrate(d)
+  let clear
+  g.traffic.sim.step=(dt,ctx)=>{clear=ctx.clearLane}
+  g.traffic.update(g,.05)
+  const each=space.each.bind(space),turn=[2.34,-.985].map(x=>x/Math.hypot(2.34,.985))
+  function probe(prune){
+    let visits=0
+    space.each=(p,r,fn,bounds)=>each(p,r,s=>{visits++;return fn(s)},prune?bounds:undefined)
+    const lanes=[clear(g.p,[1,0],0),clear(g.p,turn,0)]
+    space.open.add('gate')
+    lanes.push(clear(g.p,turn,0),clear(g.p,[0,0],0))
+    space.blocked.add('gate')
+    lanes.push(clear(g.p,turn,0))
+    space.open.delete('gate');space.blocked.delete('gate')
+    return {lanes,visits}
+  }
+  const full=probe(false),bounded=probe(true)
+  assert.deepEqual(full.lanes,[true,false,true,false,false])
+  assert.deepEqual(bounded.lanes,full.lanes)
+  t.diagnostic(`Lane wall callbacks fell from ${full.visits} to ${bounded.visits}`)
+  assert.ok(bounded.visits*10<full.visits)
+})
+
 test('moving cars have physical hulls, walkers stay on paths and saves restore the same crowd once',async()=>{
   const g=localGame()
   const fleet=g.traffic.cars
