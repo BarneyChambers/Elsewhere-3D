@@ -644,6 +644,10 @@ export class Game extends Survival{
       if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73)
       else if(cleared)push(f,'search','Store  ·  '+f.name,2.73)
       else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73)
+      else if(f.kind==='raider'){
+        const weapon=Object.keys(this.cache[f.id]||{}).find(k=>items[k]?.slot==='gun')
+        push(f,'search','Search  ·  '+f.name+(weapon?'  ·  '+items[weapon].name:''),2.75)
+      }
       else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
       else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73)
     }

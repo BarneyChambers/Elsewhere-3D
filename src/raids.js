@@ -70,7 +70,8 @@ export class Raids{
     const g=this.g
     let count=0
     for(const group of this.groups.values()){
-      if(!nearParty(g,group.p,retireAt)){this.forget(group);continue}
+      const centre=group.phase==='flee'?group.members[0].p:group.p
+      if(!nearParty(g,centre,retireAt)){this.forget(group);continue}
       if(dist2(g.p,group.p)<retireAt**2)count++
     }
     if(!this.sites.size||count>=8||g.space.metro(g.p,g.y))return
@@ -84,9 +85,9 @@ export class Raids{
     available.sort((a,b)=>dist2(g.p,a.p)-dist2(g.p,b.p))
     for(const site of available){
       if(count>=8)break
-      if(this.neighbour(site))continue
+      if(site.blockedAt===g.navVersion||this.neighbour(site))continue
       const posts=findPosts(g.space,site)
-      if(!posts.length)continue
+      if(!posts.length){site.blockedAt=g.navVersion;continue}
       const group=newGroup(site.id,site.p,site.y)
       for(let i=0;i<posts.length;i++){
         const a=postGuard(g.seedInt,site,posts[i],i)
@@ -148,7 +149,8 @@ export class Raids{
         g.stats.holdouts=(g.stats.holdouts||0)+1
         g.log('Cleared the raider holdout at '+site.door.name+'.')
       }
-      announce(g,attacker,'clear',site.p,site.y,'House clear. Search the fallen raiders.',4.6)
+      const text=source.infected?'The crew fell to the infected. Watch the entrance.':'Raiders down. Search their belongings.'
+      announce(g,attacker,'clear',site.p,site.y,text,4.6)
     }
     return true
   }
@@ -173,6 +175,23 @@ export class Raids{
     group.phase='flee';group.remaining=48
     const a=newMember(look,p,y,heading(sub(p,v.p)))
     a.hp=hp
+    if(kind==='carjack'){
+      // The open exit can be a step behind the seat or on the far side.
+      // Start across the sill, never along the path of the moving bumper.
+      if(v.u){
+        const side=(p[1]-v.p[1])*v.u[0]-(p[0]-v.p[0])*v.u[1]
+        a.yaw=heading(v.u)+(side<0?-Math.PI/2:Math.PI/2)
+      }
+      // The landing itself is clear. Near a wall, brace along it rather
+      // than reaching head-first into it on the first visible frame.
+      for(const angle of [0,.78,-.78,1.49,-1.49]){
+        const yaw=a.yaw+angle,q=[p[0]+Math.sin(yaw)*.31,p[1]-Math.cos(yaw)*.31]
+        if(g.space.get(q)&&!g.space.solid(q,y,.36,1.65)){a.yaw=yaw;break}
+      }
+      // The driver group never fires. Its saved readiness timer is
+      // independent of the hit delay, so a wound cannot restart the exit.
+      group.volley=a.pitch=.84
+    }
     group.members.push(a)
     this.groups.set(group.id,group);this.actors.set(a.id,a)
     if(kind==='dead')this.hurt(a,300,{visitor})
@@ -222,8 +241,11 @@ export class Raids{
       }
       if(outside){
         const a=group.members[0]
-        if(!group.remaining||dist2(a.p,group.p)>120**2||!g.space.get(a.p))this.forget(group)
-        else if(dt>0)flee(g,a,dt)
+        // A fleeing driver can cross a whole sector while a player is
+        // following. Keep the checkpoint and retirement origin with them.
+        if(!group.remaining&&!nearParty(g,a.p,130)){this.forget(group);continue}
+        if(dt>0&&g.space.get(a.p))flee(g,a,dt)
+        group.p=a.post=a.p;group.y=a.y
         continue
       }
       if(!close&&group.phase==='idle')continue

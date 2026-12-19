@@ -2,6 +2,7 @@ import {guns} from './field-kit.js'
 import {fieldReady,reconcileLoads} from './field-state.js'
 import {dist2,facing,mix,turn} from './geo.js'
 import {captureCover,sampledCover} from './shot-cover.js'
+import {driverLean} from './driver-exit.js'
 
 // The observer names a frame that this seat actually received, rather than
 // setting the room clock, requesting damage or nominating a victim.
@@ -73,7 +74,10 @@ export function recordShots(g,frame,context,batch){
   // Never rewind a parked vehicle into an occupied one. These samples
   // belong to the live target object, not to a reusable street ID.
   if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
-    if(a.hp>0&&dist2(g.p,a.p)<=140**2)poses.set(a,{p:a.p.slice(),y:a.y,yaw:a.yaw})
+    if(a.hp<=0||dist2(g.p,a.p)>140**2)continue
+    const pose={p:a.p.slice(),y:a.y,yaw:a.yaw}
+    if(a.role==='driver')pose.pitch=driverLean(g,a)
+    poses.set(a,pose)
   }
   for(const v of g.traffic.cars.values())if(v.getaway&&v.driverHP>0&&dist2(g.p,v.p)<=180**2){
     poses.set(v,{p:v.p.slice(),y:v.y,yaw:v.yaw,ride:v.ride||0,pitch:v.pitch||0,bank:v.bank||0,getaway:true})
@@ -111,7 +115,8 @@ function rewind(g,s,view){
         const end=t&&to&&dist2(from.p,to.p)<=span**2?to:from
         const yaw=from.yaw+turn(from.yaw,end.yaw)*t
         return {...actor,p:[mix(from.p[0],end.p[0],t),mix(from.p[1],end.p[1],t)],
-          y:mix(from.y,end.y,t),yaw,...from.getaway&&{u:facing(yaw),
+          y:mix(from.y,end.y,t),yaw,...actor.role==='driver'&&{pitch:mix(from.pitch,end.pitch,t)},
+          ...from.getaway&&{u:facing(yaw),
             ride:mix(from.ride,end.ride,t),bank:mix(from.bank,end.bank,t),pitch:mix(from.pitch,end.pitch,t)}}
       }
       if(!to||!t||dist2(from.p,to.p)>3**2)return from

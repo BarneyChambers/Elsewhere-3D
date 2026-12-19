@@ -319,6 +319,35 @@ test('a blocked body drop still retires a dead driver, never a living one',()=>{
   assert.equal(g.vehicles[v.id],v)
 })
 
+test('the car takes throttle immediately while the former driver catches their step and runs clear',()=>{
+  for(const rate of [30,120]){
+    const g=street()
+    assert(g.traffic.requestGetaway(g,{showcase:true}))
+    const v=car(g)
+    tick(g,114)
+    g.updateContext()
+    assert.equal(g.prompt?.action,'carjack')
+    g.interact()
+    const a=g.raids.actors.get('driver/'+v.id),start=a.p.slice()
+    assert.equal(g.driving,v.id)
+    assert.equal(a.speed,0)
+    assert(a.pitch>.7)
+    for(let i=0;i<rate;i++){
+      g.update(1/rate,{w:true})
+      assert.equal(g.driving,v.id)
+      assert(!g.space.solid(a.p,a.y,.335,1.77),'live car clearance at step '+i)
+      assert.equal(a.y,g.space.ground(a.p,a.y))
+      assert(a.hp>0)
+      if(i<rate*.3)assert(a.speed<2)
+      if(i===Math.ceil(rate*.3))assert(v.v>.1)
+    }
+    assert(v.v>1)
+    assert(a.speed>4.7)
+    assert.equal(a.pitch,0)
+    assert(dist(a.p,start)>2&&dist(a.p,start)<3)
+  }
+})
+
 test('a driver ejected from a stolen car keeps their identity and wounds after a checkpoint',async()=>{
   const g=street()
   assert(g.traffic.requestGetaway(g,{showcase:true}))
@@ -337,11 +366,14 @@ test('a driver ejected from a stolen car keeps their identity and wounds after a
   assert.equal(g.driving,v.id)
   assert.equal(person.hp,82)
   assert.equal(person.state,'flee')
+  g.raids.update(.27)
   const resumed=street({saved:await portable(g)})
   assert.equal(resumed.traffic.cars.size,0)
   assert.equal(resumed.driving,v.id)
   assert.equal(resumed.raids.actors.get(driver).hp,82)
   assert.equal(resumed.raids.actors.get(driver).state,'flee')
+  resumed.raids.update(.03)
+  assert(Math.abs(resumed.raids.actors.get(driver).pitch-(person.pitch-.03))<1e-6)
   assert.equal(resumed.stats.carjacks,1)
 })
 

@@ -99,6 +99,16 @@ export function objectTarget(g,view,item,action,range){
   // standing on it, even when facing away from that point.
   if(action==='water'||action==='transit'&&d<=(item.levels?2.45:1.16))return {tier:3,score:d,d}
   const y=item.y??g.space.height(p)
+  // A slumped body extends beyond its feet. The caller has already
+  // checked reach, including walls and floors. Give a precise aim priority
+  // and a nearby body a secondary offer when no other object is aimed at.
+  if(action==='search'&&item.kind==='raider'){
+    const rank=hit(g,view,d,boxDepth(view,p,y-.12,[1,0],1.01,.49,1.01))
+    if(rank)return rank
+    const [x,,z]=view.axis,toward=x*(p[0]-g.p[0])+z*(p[1]-g.p[1])
+    if(d<=1.56||toward>d*.43)return {tier:2,score:d-.28*toward,d}
+    return
+  }
   if(item.type==='shower'){
     if(!reachesShower(g,item))return
     return hit(g,view,d,boxDepth(view,p,y-.593,item.u,.374,1.209,.179))

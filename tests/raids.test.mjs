@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advance,world} from './fixture.mjs'
+import {advance,flat,world} from './fixture.mjs'
 import {house} from './raid-house.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {dist2} from '../src/geo.js'
@@ -174,4 +174,43 @@ test('checkpoint validation rejects malformed identities, duplicate actors and f
   }
   delete s.raids
   assert.doesNotThrow(()=>validateSurvivor(s))
+})
+
+test('a driver remains tangible when followed beyond the former retirement time and distance',()=>{
+  const g=world()
+  g.raids.driverOut({id:'street/3',p:[0,1],u:[0,1]},{p:[2,1],y:0},'carjack',74)
+  const a=members(g)[0],group=g.raids.groups.get(a.group)
+  group.remaining=.01
+  // The next road tile was entered with the driver still in sight.
+  g.integrate(flat(1,0))
+  g.p=[126,3];a.p=[132,3]
+  g.raids.update(.16)
+  assert.ok(g.raids.actors.has(a.id))
+  assert.equal(a.hp,74)
+  validateSurvivor(copy(g))
+  const loaded=world({saved:copy(g)})
+  loaded.integrate(flat(1,0))
+  loaded.raids.update(.01)
+  assert.equal(loaded.raids.actors.get(a.id).hp,74)
+  loaded.p=[-75,-75]
+  loaded.raids.update(.9)
+  assert.equal(loaded.raids.actors.size,0)
+  assert.equal(loaded.drops.length,0)
+})
+
+test('an impossible post is reconsidered when the room changes, not on each scan',()=>{
+  const g=world({},house())
+  const solid=g.space.solid.bind(g.space)
+  let count=0
+  g.space.solid=()=>{count++;return true}
+  g.raids.update(0)
+  assert.ok(count>0)
+  const once=count
+  g.raids.update(.85)
+  assert.equal(count,once)
+  assert.equal(g.raids.actors.size,0)
+  g.space.solid=solid
+  g.navVersion++
+  g.raids.update(.85)
+  assert.equal(g.raids.actors.size,4)
 })

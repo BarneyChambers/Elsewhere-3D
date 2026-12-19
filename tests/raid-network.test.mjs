@@ -52,7 +52,14 @@ function relay(create=home){
     guest.update(.13,player(a))
     host.update(.13,player(b))
   }
-  return {a,b,guest,host,snapshots,send}
+  function advance(steps){
+    for(let i=0;i<steps;i++){
+      a.time+=.13;b.time+=.13
+      send()
+      a.raids.update(.13)
+    }
+  }
+  return {a,b,guest,host,snapshots,send,advance}
 }
 function guard(g,n=0){
   const look=n===-1?driverLook(g.seedInt,'street/9'):raiderLook(g.seedInt,'raid/unit/'+Math.floor(n/4).toString(36),n%4)
@@ -521,17 +528,10 @@ test('the relay checks cover both ways, shifts warning times and applies each in
 })
 
 test('fresh visitor poses produce one warning and a safe retreat, then a new challenge on return',()=>{
-  const {a,b,send}=relay(),calls=[]
+  const {a,b,advance:run}=relay(),calls=[]
   a.sound=key=>{if(key==='raidWarning')calls.push(a.time)}
   const heard=[]
   b.sound=key=>{if(key==='raidWarning'||key==='raidHostile')heard.push(key)}
-  function run(steps){
-    for(let i=0;i<steps;i++){
-      a.time+=.13;b.time+=.13
-      send()
-      a.raids.update(.13)
-    }
-  }
   b.p=[0,-11]
   run(12)
   assert.equal(b.raids.notice.phase,'warn')
@@ -554,6 +554,33 @@ test('fresh visitor poses produce one warning and a safe retreat, then a new cha
   assert.equal(a.health,100)
   assert(b.health<100&&b.health>0)
 })
+
+for(const nearest of ['host','guest'])for(const late of [false,true]){
+  test('a private house warns both survivors with the '+nearest+' closest and the other arriving '+(late?'later':'together'),()=>{
+    const {a,b,advance}=relay()
+    const [first,second]=nearest==='host'?[a,b]:[b,a]
+    first.p=[0,-11]
+    if(!late)second.p=[0,-10]
+    advance(12)
+    assert.equal(first.raids.notice?.phase,'warn')
+    const deadline=first.raids.notice.end
+    if(late){
+      assert(!second.raids.notice)
+      second.p=[0,-10]
+    }
+    advance(8)
+    assert.equal(second.raids.notice?.phase,'warn')
+    assert(Math.abs(second.raids.notice.end-deadline)<.001)
+    assert.equal(first.health,100)
+    assert.equal(second.health,100)
+    advance(30)
+    assert.equal(first.raids.notice?.phase,'hostile')
+    assert.equal(second.raids.notice?.phase,'hostile')
+    first.p=[0,0]
+    advance(36)
+    assert(second.health<100)
+  })
+}
 
 test('a malformed private chase cannot consume a correction or leave a wound behind on departure',()=>{
   const {a,b,guest,host,send,snapshots}=relay()
@@ -933,6 +960,24 @@ function fire(server,client,p,y,weapon='warden'){
   assert.equal(out.length,1)
   return {request:out[0],send}
 }
+
+test('a delayed shot uses the ejected driver’s displayed lean even after they recover',()=>{
+  for(const high of [true,false]){
+    const g=scene(),client=scene()
+    g.raids.driverOut({id:'street/6',p:[0,-4.4],u:[1,0]},{p:[0,-6],y:0},'carjack')
+    g.raids.update(.18)
+    const [a]=g.raids.actors.values()
+    const z=a.p[1]-(high?.055:.31)
+    g.p=[-7,z]
+    const {request,send}=fire(g,client,[a.p[0],z],high?1.59:1.22)
+    assert.equal(!!client.shotFX.hit,!high)
+    g.time+=.32;g.raids.update(.32)
+    assert(action(g,request))
+    assert.equal(a.hp===0,!high)
+    assert(send())
+    assert.equal(client.shots.trace.at(-1).rewindMs,320)
+  }
+})
 
 test('a delayed hit uses the displayed guard and door, with one server-owned death and drop',()=>{
   const g=home(),client=home(),[chief]=g.raids.actors.values()

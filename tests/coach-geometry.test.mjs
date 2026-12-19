@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,Matrix4,Mesh,MeshBasicMaterial,Raycaster,Scene,ShaderMaterial,Vector3} from 'three'
 import {bodies,buildOrder,orderVehicle,orderCode,readOrder} from '../src/coach/catalogue.js'
-import {draft} from '../src/coach/plan.js'
+import {coachPlan,draft} from '../src/coach/plan.js'
+import {getawayDriver} from '../src/getaway.js'
 import {cycles} from '../src/cycles/catalogue.js'
 import {wheelTurns} from '../src/cycles/rig.js'
 import {assemble} from '../src/coach/assembly.js'
@@ -198,6 +199,55 @@ test('the driver has a forward sight line past the fitted dash, engine and scree
     solid.dispose();glass?.dispose();trim.geometry.dispose()
   }
   material.dispose()
+})
+
+test('only an occupied getaway lightens the windscreen and front side panes in the existing coach batch',()=>{
+  // The Marham Road car, at both detail levels where the cabin is visible.
+  const v={id:'street/1',model:6,variant:126,p:[0,0],u:[1,0],y:0,yaw:Math.PI/2,traffic:true}
+  const plan=coachPlan(v),head=getawayDriver(v),material=new MeshBasicMaterial({side:DoubleSide})
+  for(const lod of [0,1]){
+    const {solid,glass}=assemble(plan,lod)
+    const hull=new Mesh(solid,material),pane=new Mesh(glass,material)
+    for(const dy of [-.11,0,.11])for(const side of [false,true]){
+      const start=new Vector3(head.p[0],head.y+dy,head.p[1])
+      const eye=side?new Vector3(start.x,1.56,6):new Vector3(8,1.56,start.z)
+      const hits=new Raycaster(start,eye.sub(start).normalize(),head.radius).intersectObjects([hull,pane],false)
+      assert.equal(hits.length,1)
+      const hit=hits[0]
+      assert.equal(hit.object,pane)
+      assert.equal(glass.attributes.surfaceData.getX(hit.face.a),side?M.glass:M.screen)
+      if(side){
+        assert.ok(hit.point.x>plan.doorB+.04)
+        assert.ok(Math.abs(hit.face.normal.z)>.72)
+      }
+    }
+    solid.dispose();glass.dispose()
+  }
+  material.dispose()
+  const view=renderer(),band=new MotorBand(view,{},3,1),pose=Object.create(v)
+  const matrix=new Matrix4(),key=band.key(pose,false)
+  const render=options=>{
+    band.begin()
+    band.add(key,pose,false,matrix,{running:true,...options})
+    band.flush()
+    const start=band.records.get(key).glass.row*columns*4
+    return band.glass.states.image.data.slice(start,start+columns*4)
+  }
+  const normal=render()
+  v.getaway=true;v.driverHP=100
+  const occupied=render()
+  assert.ok(-occupied[55]>.2&&-occupied[55]<.35)
+  occupied[55]=0
+  assert.deepEqual(occupied,normal)
+  assert.equal(render({driver:true})[55],1)
+  assert.equal(render({driver:true,cockpit:true})[55],2)
+  v.driverHP=0
+  assert.deepEqual(render(),normal)
+  delete v.getaway
+  v.driverHP=100
+  assert.deepEqual(render(),normal)
+  assert.equal(view.scene.children.length,2)
+  assert.equal(band.records.size,1)
 })
 
 test('a reused chassis keeps the right plate and every live light, panel, door and tyre state',()=>{

@@ -2,6 +2,7 @@ import {selectedQuality} from './display-options.js'
 import {identity} from './wardrobe/identity.js'
 import {FittingRoom} from './wardrobe/live.js'
 import {actorOutfit} from './wardrobe/population.js'
+import {driverLean} from './driver-exit.js'
 import {garments} from './wardrobe/catalogue.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
@@ -162,22 +163,25 @@ export class StreetActors{
     }
     e.actor=a;e.car=car;e.d=d;e.seen=true
     e.dead=a.state==='dead'||a.hp<=0
-    e.gun=!car&&Object.hasOwn(guns,a.gun)?a.gun:null
+    e.lean=driverLean(g,a)
+    // A driver's pistol is stowed loot, never a raised weapon during flight.
+    e.gun=!car&&a.role!=='driver'&&Object.hasOwn(guns,a.gun)?a.gun:null
     this.order.push(e)
   }
-  sample(view,e,time,lod){
+  sample(view,e,time,lod,space){
     const a=e.actor,elapsed=time-e.sampled
     // Animate the actual encounter every frame. Sample distant idles at
     // lower frequency, without delaying a shot, reaction or state change.
-    if(!e.car&&elapsed>=0&&e.state===a.state&&e.shot===a.shotAt&&e.hit===a.hitAt&&
+    if(!e.car&&elapsed>=0&&e.state===a.state&&e.lastLean===e.lean&&e.shot===a.shotAt&&e.hit===a.hitAt&&
       e.lastGun===e.gun&&e.death===a.deathAt&&e.wasDead===e.dead){
       if(!elapsed||e.dead&&e.sampled>=(a.deathAt??-Infinity)+1.47)return
       if(e.d>34**2&&time<e.next)return
     }
     e.state=a.state;e.shot=a.shotAt;e.hit=a.hitAt;e.death=a.deathAt;e.wasDead=e.dead;e.lastGun=e.gun
+    e.lastLean=e.lean
     const model=this.models[e.model],tex=model.poses
     const solver=model.solver??=new RaiderPose(model.rig,view.player.clips,e.model)
-    const bones=solver.solve(e,time,e.car)
+    const bones=solver.solve(e,time,e.car,space)
     // Stagger distant updates when a whole district streams in together.
     e.next=time+(lod===2?.1:1/24)*(elapsed>=0?1:.5+e.phase*.5)
     const start=e.slot*bones.length
@@ -219,7 +223,7 @@ export class StreetActors{
       const b=this.bands[model*3+lod]
       if(!b||b.count>=capacity){this.omitted++;continue}
       e.slot??=this.slots.pop()
-      this.sample(view,e,g.time,lod)
+      this.sample(view,e,g.time,lod,g.space)
       if(car){
         m.copy(e.mount)
         m.elements[12]+=car.p[0]-origin[0]

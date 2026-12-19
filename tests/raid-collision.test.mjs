@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advance,world} from './fixture.mjs'
+import {advance,flat,world} from './fixture.mjs'
 import {house} from './raid-house.mjs'
 import {dist2} from '../src/geo.js'
 
@@ -43,6 +43,23 @@ test('a player within reach can slide past a shoulder or separate after a resync
   advance(g,.6,{w:true,d:true})
   assert.ok(g.p[0]>1&&g.p[1]<-19)
 })
+test('a close wall turns the braced driver along a raised pavement without tunnelling on a long step',()=>{
+  const d=flat(0,0,[{a:[-16,-6],b:[16,-6],r:.08,y:.24,h:2.4}])
+  d.heights.fill(.24)
+  const g=world({},d)
+  g.p=[0,-3.9];g.y=.24
+  g.raids.driverOut({id:'street/5',p:g.p,u:[1,0]},{p:[0,-5.44],y:.24},'carjack')
+  const [a]=g.raids.actors.values()
+  assert(Math.abs(a.yaw)>1.4)
+  for(const dt of [.05,.1,.2,.08,.31,.17,.4,.35,.24]){
+    g.time+=dt;g.raids.update(dt)
+    assert(a.p[1]>=-5.581)
+    assert(Math.abs(a.y-.24)<.001)
+    assert(!g.space.solid(a.p,a.y,.339,1.76))
+  }
+  assert(Math.abs(a.p[0])>2)
+})
+
 test('a driver can be hit on foot by a vehicle even on an otherwise empty road',()=>{
   for(const sign of [1,-1]){
     const {g,v,a}=collision(sign*14,2.95)

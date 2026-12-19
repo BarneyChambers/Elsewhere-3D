@@ -90,16 +90,29 @@ function tell(g,group,site,t,phase){
   const warn=phase==='warn',safe=phase==='safe',line=pick(warn?orders:warnings,a.seed,12)
   const text=safe?'Keep moving. We’re done here.':line
   const duration=warn?group.remaining:safe?2.7:6.2
-  announce(g,t,phase,site.p,site.y,text,duration,warn?group.remaining:null)
-  if(g.metroParty)for(const peer of g.metroParty.values()){
-    if(peer!==t&&trespassing(g,group,site,peer,true))
-      announce(g,peer,phase,site.p,site.y,text,duration,warn?group.remaining:null)
+  const fresh=phase!==group.lastCall
+  const previous=group.heard
+  if(fresh){
+    group.heard=new WeakSet()
+    group.lastCall=phase
   }
-  if(!safe){
+  // Focus chooses the closest threat. Everyone at the entrance still has
+  // to hear the same order, even when joining halfway through a warning.
+  const notify=peer=>{
+    if(!peer||group.heard.has(peer))return
+    if(peer!==t&&!(safe?previous?.has(peer):trespassing(g,group,site,peer,true)))return
+    group.heard.add(peer)
+    announce(g,peer,phase,site.p,site.y,text,duration,warn?group.remaining:null)
+    if(warn)peer.log?.('Armed raiders at '+site.door.name+'. They warned me to leave.')
+  }
+  notify(t)
+  if(g.metroParty)for(const peer of g.metroParty.values())notify(peer)
+  else notify(g)
+  notify(g.coopWorld?.visitor)
+  if(fresh&&!safe){
     g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y)
     g.horde.hear(site.p,22,1.6,false,site.y)
   }
-  if(warn)t.log?.('Armed raiders at '+site.door.name+'. They warned me to leave.')
 }
 
 export function provoke(g,group,site,t=g){
@@ -126,8 +139,11 @@ function updateWarning(g,group,site,t){
       group.phase='idle';group.remaining=0
       tell(g,group,site,group.lastTarget||g,'safe')
     }else if(!group.remaining)provoke(g,group,site,t)
-    else if(t!==group.lastTarget)tell(g,group,site,t,'warn')
-  }else if(t&&dist2(t.p,site.p)<14**2)group.remaining=12
+    else if(t!==group.lastTarget||g.metroParty||g.coopWorld?.visitor)tell(g,group,site,t,'warn')
+  }else if(t&&dist2(t.p,site.p)<14**2){
+    if(t!==group.lastTarget||g.metroParty||g.coopWorld?.visitor)tell(g,group,site,t,'hostile')
+    group.remaining=12
+  }
   else if(!group.remaining){
     group.phase='idle'
     if(group.lastTarget)tell(g,group,site,group.lastTarget,'safe')
@@ -232,15 +248,26 @@ export function moveGuard(g,group,site,a,dt){
 
 export function flee(g,a,dt){
   a.speed=0
+  // A shove out of the seat, a catching step, then a full sprint. The
+  // timer survives a checkpoint. The forward lean reaches spectators
+  // without making them replay an exit when they join a chase in progress.
+  a.pitch=clamp(g.raids.groups.get(a.group).volley,0,.84)
   if(!awake(a))return
-  const away=dist2(a.p,g.p)<100?heading(sub(a.p,g.p)):a.yaw
+  const t=1-a.pitch/.84,run=clamp((t-.25)/.75)
+  const speed=.96+.91*clamp(1-t/.27)**2+3.86*run*run*(3-2*run)
+  const away=a.pitch>.44||dist2(a.p,g.p)>=100?a.yaw:heading(sub(a.p,g.p))
   const first=roll(a.seed,12)<.5?1:-1
   for(const bias of [0,.67,-.67,1.38,-1.38,2.3]){
     const yaw=away+first*bias
-    const q=add(a.p,facing(yaw),4.82*dt)
+    const q=g.space.move(a.p,add([0,0],facing(yaw),speed*dt),a.y,.34,1.78)
+    const step=dist(q,a.p)
+    if(step<speed*dt*.29||step>speed*dt+.08)continue
     const y=g.space.ground(q,a.y)
-    if(blocksGuard(g,a,q)||!g.space.get(q)||Math.abs(y-a.y)>.34||g.space.water(q,y)||g.space.room(q,y)||g.space.solid(q,y,.34))continue
-    a.p=q;a.y=y;a.travel+=4.82*dt;a.speed=4.82;a.yaw=yaw
+    if(blocksGuard(g,a,q)||!g.space.get(q)||Math.abs(y-a.y)>.34||g.space.water(q,y)||g.space.room(q,y)||g.space.solid(q,y,.34,1.78))continue
+    const direction=unit(sub(q,a.p))
+    if(a.pitch>.28&&g.space.solid(add(q,direction,.31),y,.36,1.65))continue
+    a.yaw=heading(direction)
+    a.p=q;a.y=y;a.travel+=step;a.speed=Math.min(4.82,step/dt)
     return
   }
 }

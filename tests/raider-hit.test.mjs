@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat,advance} from './fixture.mjs'
 import {house} from './raid-house.mjs'
+import {items} from '../src/items.js'
 import {switchGun} from '../src/field-kit.js'
 import {getawayDriver} from '../src/getaway.js'
 import {choiceIntent} from '../src/interaction-choice.js'
@@ -98,6 +99,28 @@ test('the driver is targetable through the glass, not the engine, a wall or a di
   validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
 })
 
+test('a wound interrupts a catching step without resetting its clock or disabling another hit',()=>{
+  const g=world()
+  g.raids.driverOut({id:'street/5',p:[0,-4],u:[1,0]},{p:[0,-5.6],y:0},'carjack',70)
+  const [a]=g.raids.actors.values()
+  advance(g,.43)
+  assert(a.pitch>0&&a.pitch<.47)
+  const before=a.pitch,p=a.p.slice()
+  assert(g.raids.hurt(a,10))
+  advance(g,.17)
+  assert.deepEqual(a.p,p)
+  assert(a.pitch<before-.15)
+  assert.equal(a.hp,60)
+  advance(g,.33)
+  assert.equal(a.pitch,0)
+  assert(g.raids.hurt(a,10))
+  advance(g,.05)
+  assert.equal(a.pitch,0)
+  assert(g.raids.hurt(a,55))
+  assert.equal(a.hp,0)
+  assert.equal(g.drops.length,1)
+})
+
 test('a moving carjack revalidates the prompt, preserves wounds and allows the former driver to be killed',()=>{
   const {g,v}=driver(),[x,,z]=driverMount(v)
   g.p=add(add(v.p,v.u,x),normal(v.u),Math.sign(z)*1.61)
@@ -123,4 +146,46 @@ test('a moving carjack revalidates the prompt, preserves wounds and allows the f
   assert.equal(g.vehicles[v.id].fuel,56)
   assert.equal(g.vehicles[v.id].hp,94)
   validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+})
+
+test('the nearest fallen guard has a usable search prompt and a single, transferable weapon',()=>{
+  const {g,a}=group()
+  for(const guard of g.raids.actors.values())guard.stun=5
+  g.p=[0,-18.7];g.camYaw=0;g.pitch=.02
+  a.p=[.26,-19.83]
+  g.raids.hurt(a,999)
+  const bag=g.drops[0]
+  g.updateContext()
+  assert.equal(g.prompt?.item,bag)
+  assert.ok(g.prompt.label.includes(items[a.gun].name))
+  let opened
+  g.onPanel=(name,f)=>{if(name==='loot')opened=f}
+  g.interact()
+  advance(g,1.7)
+  assert.equal(opened,bag)
+  const n=g.bag[a.gun]||0
+  assert.equal(g.transfer(bag,a.gun),1)
+  assert.equal(g.transfer(bag,a.gun),0)
+  assert.equal(g.bag[a.gun],n+1)
+  g.updateContext()
+  assert.ok(!g.prompt?.label.includes(items[a.gun].name))
+  const state=JSON.parse(JSON.stringify(g.snapshot()))
+  validateSurvivor(state)
+  const copy=world({saved:state},house())
+  copy.raids.update(0)
+  assert.equal(copy.bag[a.gun],n+1)
+  assert.equal(copy.cache[bag.id][a.gun],undefined)
+  assert.ok(!copy.raids.actors.has(a.id))
+})
+test('a search prompt for a raider cannot reach through a wall or override the aimed door',()=>{
+  const {g,a}=group()
+  g.p=[0,-15.3];g.camYaw=0;g.pitch=.02
+  a.p=[0,-16.6]
+  g.raids.hurt(a,999);g.updateContext()
+  assert.equal(g.prompt?.action,'door')
+  assert.ok(!g.interactionChoices.some(f=>f.item===g.drops[0]))
+  g.drops[0].p=[.7,-15.3]
+  g.updateContext()
+  assert.equal(g.prompt?.action,'door')
+  assert.ok(g.interactionChoices.some(f=>f.item===g.drops[0]))
 })

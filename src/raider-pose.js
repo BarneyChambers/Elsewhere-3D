@@ -3,11 +3,13 @@ import {clamp,decay,roll,TAU} from './geo.js'
 import {Driver} from './driver.js'
 import {FieldPose} from './field-pose.js'
 import {reach} from './grip.js'
+import {sole} from './footing.js'
+import {exitHand,exitStance,leadSide} from './driver-exit.js'
 
 // One solver per town skeleton, not per actor. Write a complete local
 // pose on each visit. Only small timing and attachment records live with
 // individual raiders, so two people can share the rig in the same draw.
-const names=['Idle_Loop','walk','run','Driving_Loop','Death01']
+const names=['Idle_Loop','walk','run','Driving_Loop','Death01','Crouch_Fwd_Loop']
 const reset=()=>{}
 export class RaiderPose{
   constructor({root,mesh},clips,model){
@@ -69,17 +71,59 @@ export class RaiderPose{
     e.mount.copy(this.root.matrix)
     this.root.position.set(0,0,0);this.root.quaternion.identity()
   }
+  scramble(e,stride,{duck,brace}){
+    // Stay over the checked landing, not an interpolated spot through
+    // the door. The leading knee takes the weight as the hands come up.
+    this.sample('Crouch_Fwd_Loop',(stride+.402)%1,(.64+.12*brace)*duck)
+    this.lowerBack.rotateX(.085*duck+.18*brace)
+    this.chest.rotateZ(e.side*(.19*duck-.35*brace))
+    this.head.rotateY(e.side*(.6*duck-.48*brace))
+    this.head.rotateX(-.07*duck-.135*brace)
+    this.root.updateMatrixWorld(true)
+    for(const {upper,wrist,hand,side,goal} of this.driver.arms){
+      const contact=exitHand(side,e.side===side,brace)
+      goal.set(-contact.side,contact.y,contact.forward)
+      goal.lerp(new Vector3().setFromMatrixPosition(hand.matrixWorld),1-duck)
+      reach(upper,wrist,hand,goal,new Vector3(-side*.19,-.25,-.14),duck)
+    }
+  }
+  landing(a,space){
+    // The crouch and sprint have different stride lengths. Measure the
+    // skinned soles during the blend so neither cuts through the roadway.
+    const point=this.solePoint??=new Vector3(),mesh=this.mesh,p=mesh.geometry.attributes.position
+    this.contacts??=[sole(mesh,true),sole(mesh,false)]
+    this.root.updateMatrixWorld(true)
+    const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+    let lift=0
+    for(const boot of this.contacts){
+      let x,y=Infinity,z
+      for(const i of boot){
+        mesh.applyBoneTransform(i,point.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld)
+        if(point.y<y){x=point.x;y=point.y;z=point.z}
+      }
+      if(!Number.isFinite(y))continue
+      const floor=space?space.ground([a.p[0]-c*x+s*z,a.p[1]-s*x-c*z],a.y)-a.y:0
+      lift=Math.max(lift,clamp(floor,0,.24)+.016-y)
+    }
+    this.hips.position.y+=lift
+  }
   carry(e,time,dt){
     const a=e.actor,s=this.scene,id=e.gun
     const speed=a.speed||0,run=clamp((speed-1.8)/1.35)
-    const stride=(e.phase+(a.travel??time*speed)/(1.46+run*1.26))%1
+    const travel=a.travel??time*speed,driver=a.role==='driver'
+    // Short catching steps lengthen smoothly. Rescaling all previous travel
+    // by the current speed would make the planted boot slide backwards.
+    const stride=driver?((e.side<0?.5:0)+travel/2.72+.325*(1-Math.exp(-1.43*travel)))%1:
+      (e.phase+travel/(1.46+run*1.26))%1
     this.phase=stride*TAU;this.sprint=run;this.move=clamp(speed/.85)
     this.breath=this.time*1.87;this.exertion=this.move*.75
     this.sample('Idle_Loop',this.time/this.poses.Idle_Loop.duration%1)
     if(this.move)this.sample('walk',stride,this.move)
     if(run)this.sample('run',(stride+.366)%1,run)
+    const exit=driver&&exitStance(e.lean)
+    if(exit)this.scramble(e,stride,exit)
     const hit=time-(a.hitAt??-Infinity)
-    const flinch=hit>=0&&hit<.46?Math.sin(Math.PI*Math.sqrt(hit/.46))*(1-hit/.46):0
+    const flinch=hit>=0&&hit<.46?Math.sin(Math.PI*Math.sqrt(hit/.46))*(1-hit/.46)*(1-(exit?.duck||0)):0
     const warn=a.state==='warn'
     if(id){
       const pose=this.field
@@ -131,7 +175,7 @@ export class RaiderPose{
       reach(upper,wrist,hand,target,new Vector3(-side*.33,-.13,.066),settle)
     }
   }
-  solve(e,time,v){
+  solve(e,time,v,space){
     const a=e.actor,elapsed=time-e.sampled
     const dt=elapsed>=0?Math.min(.6,elapsed):.6
     this.time=time+e.phase*7
@@ -141,6 +185,7 @@ export class RaiderPose{
     else{
       const age=e.dead?Math.max(0,time-(a.deathAt??-Infinity)):0
       if(age<.16)this.carry(e,time,dt)
+      if(e.lean&&!e.dead)this.landing(a,space)
       if(e.dead)this.fall(e,age)
     }
     this.root.updateMatrixWorld(true)
@@ -151,5 +196,5 @@ export class RaiderPose{
 }
 
 export function posture(seed){
-  return {phase:roll(seed,57),side:roll(seed,64)<.5?-1:1}
+  return {phase:roll(seed,57),side:leadSide(seed)}
 }

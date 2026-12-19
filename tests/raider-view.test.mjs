@@ -16,6 +16,10 @@ import {facing} from '../src/geo.js'
 import {weaponMaterial} from '../src/weapon-finish.js'
 import {weaponFit} from '../src/weapon-design.js'
 import {library} from '../src/crowd.js'
+import {world as game} from './fixture.mjs'
+import {leadSide} from '../src/driver-exit.js'
+import {humansInView} from '../src/raider-hit.js'
+import {head as headPart} from '../src/injury.js'
 
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -158,9 +162,50 @@ test('getaway head follows the pitched moving car and the driver keeps their clo
   assert.ok(!street.actors.has(key))
   assert.equal(street.fittings.cache.get(key).mesh.visible,false)
   const fled=street.actors.get(driver.id)
-  assert.ok(fled.weapon.visible)
+  assert.equal(fled.weapon,undefined)
+  assert.equal(fled.actor.gun,driver.gun)
   assert.equal(fled.clothes.seed,badge)
   assert.equal(fled.clothes.preset,driver.attire&1023)
+})
+
+for(const lead of [-1,1])test('a driver braces over the clear landing and flees empty handed · lead '+lead,()=>{
+  const {street,g,sync}=fixture(),sim=game()
+  sim.p=[0,1.56]
+  const serial=Array.from({length:32},(_,i)=>'street/'+(i+1)).find(id=>leadSide(driverLook(sim.seedInt,id).seed)===lead)
+  const v={id:serial,p:sim.p,u:[1,0]}
+  sim.raids.driverOut(v,{p:[0,0],y:0},'carjack')
+  const [a]=sim.raids.actors.values()
+  g.raids.actors.set(a.id,a)
+  g.space=sim.space
+  const samples=[]
+  function ray(p,y,axis){
+    const hits=[]
+    humansInView(g,{p,y,axis},12,12,hits)
+    return hits[0]
+  }
+  for(let i=0;i<=60;i++){
+    if(i)sim.raids.update(1/60)
+    sync()
+    const e=street.actors.get(a.id)
+    assert(!e.weapon&&!e.gun)
+    const local=new Matrix4().makeTranslation(-a.p[0],0,-a.p[1])
+    const box=bounds(street,a.id,local)
+    const head=bounds(street,a.id,local,'Head').getCenter(new Vector3())
+    const hands=street.models[e.model].solver.driver.arms.map(h=>new Vector3().setFromMatrixPosition(h.hand.matrixWorld))
+    assert(box.min.y>=-.004,'ground at '+i+' · '+box.min.y)
+    assert(box.max.z+a.p[1]<.55,'clear of the car')
+    assert.equal(ray([-4,a.p[1]+head.z],head.y,[1,0,0])?.part,headPart,'head at '+i)
+    if(i<15){
+      assert(!ray([-4,a.p[1]],1.61,[1,0,0]),'no standing hitbox above the duck')
+      for(const hand of hands)assert(ray([-hand.x,-6],hand.y,[0,0,1]),'reaching hand at '+i)
+    }
+    if(i)assert(head.distanceTo(samples.at(-1).head)<.1,'no pop at '+i)
+    samples.push({head,span:hands[0].distanceTo(hands[1])})
+  }
+  assert.equal(a.hp,100)
+  assert(samples[10].span>.8)
+  assert(samples[10].head.y<samples[0].head.y-.024)
+  assert(samples[60].head.y>samples[10].head.y+.3)
 })
 
 test('all driver costumes stow bulky gear and fit the lowest street car roofs',()=>{

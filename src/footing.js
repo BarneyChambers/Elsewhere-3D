@@ -12,7 +12,7 @@ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 
 // Find the support points of each boot from its own skinned vertices. These
 // stay valid when the toe bends and work with differently proportioned rigs.
-function sole(mesh,left){
+export function sole(mesh,left){
   const a=mesh.geometry.attributes.position
   const indices=new Set(),candidates=[]
   for(let i=0;i<a.count;i++)if(a.getY(i)<.053&&(a.getX(i)>0)===left)candidates.push(i)

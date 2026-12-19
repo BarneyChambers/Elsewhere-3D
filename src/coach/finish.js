@@ -159,7 +159,9 @@ export function writeState(data,i,p,v,options={},plate=plateIndex(v),enamel=colo
   data[base+52]=p.panel?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
   data[base+53]=p.panel?(p.sill+p.top)*.5:p.sill-.323
   data[base+54]=p.panel?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
-  data[base+55]=options.cockpit?2:options.driver?1:0
+  // A negative value carries the base opacity of the fleeing driver's
+  // front glass. The same chassis reverts as soon as the seat changes.
+  data[base+55]=options.cockpit?2:options.driver?1:v.getaway&&v.driverHP>0&&!p.wreck?-.27:0
   data[base+56]=p.doorB;data[base+57]=p.doorA;data[base+58]=p.floor;data[base+59]=p.arch
   four(data,base+60,p.motion??sideHinge)
   if(p.cycle){

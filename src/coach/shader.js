@@ -219,7 +219,15 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     gloss=.227;spec=.445;
     #ifdef MOTOR_GLASS
      opacity=bike?.47+.391*f:clamp(.774+.183*f+age*dirt*.16,.452,.976);
-     if(station(13).w>.5&&length(cameraPosition-vp)<1.98){
+     float occupant=station(13).w;
+     if(occupant<0.){
+       // Keep the rear glass dark and the same sky reflection on the
+       // windscreen and front doors. Tint builds towards grazing angles.
+       float post=station(14).x;
+       float front=id==131?1.:smoothstep(post-.13,post+.04,p.x)*smoothstep(.45,.72,sn.z);
+       float film=-occupant+.51*f+(.04+.08*age)*dirt;
+       opacity=mix(opacity,min(opacity,film),front);
+     }else if(occupant>.5&&length(cameraPosition-vp)<1.98){
        opacity=.058+.083*dirt;
        #ifdef GLAZING
          onGlass(base,emission,opacity,gloss,dirt);
