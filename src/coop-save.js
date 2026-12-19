@@ -64,14 +64,6 @@ export function checkpoint(g,leader){
     closed:[...dirty?.doors||[]].filter(k=>!doors.has(k))
   }
   if(personal){
-    // The relay's visible actors lack a complete AI state. Persist the
-    // suspended local groups with confirmed wounds and deaths instead.
-    const local=g.coopWorld?.raids?.local
-    if(!leader&&local){
-      const raids=saveRaidState(local)
-      if(raids)personal.raids=raids
-      retireRaids(personal)
-    }
     delete personal.prints
     delete personal.slot
   }
@@ -89,6 +81,16 @@ export function checkpoint(g,leader){
 
 function localChanges(s){
   return {stock:new Set(Object.keys(s.cache).filter(k=>publicStock(s,k))),doors:new Set([...s.open,...s.closed])}
+}
+
+// Both a private checkpoint and an immediate solo export use Game.snapshot.
+// The displayed guards carry poses only. Save the visitor's complete local
+// groups and retire confirmed deaths on the copy, leaving live play alone.
+export function guestRaids(local,killed){
+  if(!local)return
+  const copy={raids:saveRaidState(local),killed}
+  retireRaids(copy)
+  return copy.raids
 }
 
 // A newer leader checkpoint can know the fate of a resident who was

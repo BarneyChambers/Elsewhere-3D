@@ -9,6 +9,7 @@ import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
+import {guestRaids} from './coop-save.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 
 // Here "host" means the current simulation leader. Either seat can lead.
@@ -199,6 +200,7 @@ export class CoopWorld{
     return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?this.visitorPose:null
   }
   raidHit(a,power,source){return this.raids.hit(a,power,source)}
+  raidSnapshot(){return guestRaids(this.raids.local,this.g.killed)}
   raidCondition(a,source){this.raids.condition(a,source)}
   raidShot(a,power){this.raids.raidShot(a,power)}
   raidNotice(notice){if(this.host)this.raids.notice=notice}

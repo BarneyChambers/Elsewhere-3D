@@ -456,6 +456,33 @@ test('an older room cannot revive cleared residents or lose the only stored offs
   assert.doesNotThrow(()=>state.checkpointGroup())
 })
 
+test('a private guest exports suspended household state with observed injuries and deaths, never display poses',()=>{
+  const {a,b,send,guest}=relay()
+  const [chief,sentry]=a.raids.actors.values()
+  const local=b.raids.actors.get(chief.id),fallen=b.raids.actors.get(sentry.id)
+  chief.p=[0,-19]
+  assert(a.raids.hurt(chief,31))
+  assert(a.raids.hurt(sentry,110))
+  send()
+  assert(b.raids.remote)
+  const saved=validateSurvivor(wire(b.snapshot()))
+  assert.deepEqual(saved.raids,wire(checkpoint(b,false).personal.raids))
+  const copy=soloCopy(b),fresh=copy.raids.actors.get(chief.id)
+  assert.equal(fresh.hp,93)
+  assert.deepEqual(fresh.p,local.p)
+  assert.notDeepEqual(fresh.p,chief.p)
+  assert(!copy.raids.actors.has(sentry.id))
+  assert.equal(guest.raids.local.actors.get(sentry.id),fallen)
+  assert(fallen.hp>0)
+  assert.equal(b.raids.actors.get(sentry.id).hp,0)
+
+  const empty=relay(scene)
+  guard(empty.a)
+  empty.send()
+  assert.equal(empty.b.raids.actors.size,1)
+  assert(!empty.b.snapshot().raids)
+})
+
 test('the relay checks cover both ways, shifts warning times and applies each incoming hit once',()=>{
   const {a,b,host,guest,send,snapshots}=relay()
   a.time=42;b.time=12
@@ -465,7 +492,6 @@ test('the relay checks cover both ways, shifts warning times and applies each in
   host.raidNotice({phase:'warn',text:'Stay back',p:[0,-16],y:0,until:47,end:47,since:42})
   send()
   assert(b.raids.remote)
-  assert(!b.snapshot().raids)
   assert.equal(b.raids.notice.end,17)
   assert.equal(b.raids.notice.since,12)
   const copy=b.raids.actors.get(chief.id)

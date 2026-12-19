@@ -31,7 +31,8 @@ export class Raids{
     this.scanIn=0;this.notice=null
   }
   snapshot(){
-    if(!this.enabled||this.remote)return
+    if(!this.enabled)return
+    if(this.remote)return this.g.coopWorld?.raidSnapshot?.()
     if(!this.g.serverReplica)return saveRaidState(this.shared)
     // Exports have only poses and previously observed injuries. Rebuild
     // posts on the next visit, never guess a squad's timers or positions.
