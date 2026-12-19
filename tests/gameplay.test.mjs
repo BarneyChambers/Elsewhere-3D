@@ -7,6 +7,23 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {World} from '../Elsewhere/src/world.js'
 import {readLocation} from '../src/location.js'
 
+test('the shore prompt probes the current water only while a bottle can be filled',()=>{
+  const g=world()
+  let samples=0,wet=true
+  g.nearWater=()=>{samples++;return wet}
+  delete g.bag.empty
+  g.updateContext()
+  assert.equal(samples,0)
+  g.bag.empty=1
+  g.updateContext()
+  assert.equal(samples,1)
+  assert.equal(g.prompt?.action,'water')
+  wet=false
+  g.updateContext()
+  assert.equal(samples,2)
+  assert.notEqual(g.prompt?.action,'water')
+})
+
 test('walking, sprinting and crouching are frame-rate independent',()=>{
   const runs=[30,60,120].map(fps=>{
     const g=world()

@@ -562,7 +562,7 @@ export class Game extends Survival{
     const a=this.space,p=this.p
     this.room=a.room(p,this.y)
     if(this.room?.company!=null)stampShop(this,this.room)
-    const road=a.road(p)
+    const road=!this.room?.stairs&&a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
     if(this.shower&&!showerRunning(this))this.shower=null
     const flat=unitAt(this.room,p)
@@ -668,7 +668,7 @@ export class Game extends Survival{
       const badge=paint?'  ·  '+paintName(paint):''
       push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+fuelPercent(car)+'% fuel',3.74)
     }
-    if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
+    if(!this.room&&this.bag.empty&&this.nearWater())push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=resolveChoices(this,choices,pin)
   }
   // Live key presses include an offer. Direct simulation actions without a

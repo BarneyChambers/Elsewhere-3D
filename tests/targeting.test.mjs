@@ -2,9 +2,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,world,advance} from './fixture.mjs'
 import {add,heading,sub} from '../src/geo.js'
-import {cycleChoice,cancelChoice,choiceIntent,choiceCaption} from '../src/interaction-choice.js'
+import {objectTarget} from '../src/targeting.js'
+import {sideTarget,cycleChoice,cancelChoice,choiceIntent,choiceCaption} from '../src/interaction-choice.js'
 import {action,keyAction} from '../src/server-actions.js'
 import {doorHandle} from '../src/interaction.js'
+
+test('missed fittings skip reach casts while centre and side candidates still check obstructions',()=>{
+  const p=[0,-1.6],u=[1,0],view={p:[0,0],y:.75,axis:[0,0,-1]}
+  for(const fixture of [{type:'switch'},{type:'seat',front:[0,1],floor:0,stand:[0,0],depth:.5},{type:'water'},{type:'desk'}]){
+    const item={p,u,y:.75,id:'f',...fixture},room={y:0}
+    if(item.type==='desk')room.fittings=[{...item,w:1,h:1,d:1.45,chair:true}]
+    const calls=[]
+    let blocked=false
+    const g={p:view.p,y:0,room,space:{cast:(a,b,to)=>{calls.push(to);return blocked?0:1}}}
+    const side={...view,axis:[.8,0,-.6]}
+    assert.equal(objectTarget(g,side,item,'fixture',2.5),undefined)
+    assert.equal(calls.length,0)
+    assert.equal(objectTarget(g,view,item,'fixture',2.5).tier,0)
+    assert.deepEqual(calls,[p])
+    assert.equal(sideTarget(g,side,item,'fixture',2.5).tier,4)
+    blocked=true
+    assert.equal(objectTarget(g,view,item,'fixture',2.5),undefined)
+    assert.equal(sideTarget(g,side,item,'fixture',2.5),undefined)
+  }
+})
 
 function entrance(t,id,p,w=1.42,sign=1){
   const u=[sign,0],a=add(p,u,-w/2),b=add(p,u,w/2)

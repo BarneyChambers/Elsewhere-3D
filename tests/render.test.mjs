@@ -11,6 +11,29 @@ import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
 
+test('marker projection uses one view transform and returns independent results after origin shifts',()=>{
+  const view=Object.create(View.prototype),cam=view.cam=new PerspectiveCamera(67,1.6,.065,400)
+  cam.position.set(4,12,-3);cam.lookAt(4,12,-6);cam.updateMatrixWorld()
+  const expected=[],actual=[],set=view.pos.bind(view)
+  const probes=new Set()
+  view.pos=(...args)=>{
+    const v=set(...args)
+    probes.add(v)
+    return v
+  }
+  for(const origin of [[0,0],[2e6,-6e6]]){
+    view.origin=origin
+    for(const [x,y,z] of [[4,12,2],[4,12,-3.08],[4,12,-3.11],[-15,9,-53],[105,28,-120]]){
+      const p=[origin[0]+x,origin[1]+z],v=set(p,y),d=-v.clone().applyMatrix4(cam.matrixWorldInverse).z
+      v.project(cam)
+      expected.push(d<.1?null:{x:(v.x+1)*.5,y:(1-v.y)*.5,d})
+      actual.push(view.project(p,y))
+    }
+  }
+  assert.deepEqual(actual,expected)
+  assert.equal(probes.size,1)
+})
+
 test('both faces of a swinging entrance present a real lever at the hand target',()=>{
   for(const store of [false,true]){
     const f={w:store?1.83:1.42,a:[0,0],out:[0,1],u:[1,0],y:0}

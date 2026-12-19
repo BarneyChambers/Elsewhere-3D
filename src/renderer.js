@@ -929,10 +929,10 @@ export class View {
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
   project(p,y){
-    const v=this.pos(p,y)
-    const depth=-v.clone().applyMatrix4(this.cam.matrixWorldInverse).z
+    const v=this.pos(p,y,this.screenPoint??=new V3()).applyMatrix4(this.cam.matrixWorldInverse)
+    const depth=-v.z
     if(depth<.1)return null
-    v.project(this.cam)
+    v.applyMatrix4(this.cam.projectionMatrix)
     return {x:(v.x+1)*.5,y:(1-v.y)*.5,d:depth}
   }
   // The player cache (Space.level) also registers collision geometry. A
@@ -1420,9 +1420,11 @@ export class View {
       reach*=Math.max(.016,ratio)
       const low=g.space.ground(lerp(center,desired,ratio),g.y)+.23
       if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
-      if(room&&high>0)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
-      const floor=g.space.publicFloor(center,g.y)
-      if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&floor.kind!=='observation'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
+      if(high>0){
+        if(room)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
+        const floor=g.space.publicFloor(center,g.y)
+        if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&floor.kind!=='observation')reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
+      }
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))

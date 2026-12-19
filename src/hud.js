@@ -257,7 +257,8 @@ export function drawReticle(g){
 export function drawHud(g,view,settings,metrics,activeControls=''){
   const scope=!!view.eyeView?.scoped
   $('hud').classList.toggle('scoped',scope)
-  const chart=settings.minimap!==false&&!scope&&!$('hud').hidden
+  const visible=!scope&&!$('hud').hidden
+  const chart=settings.minimap!==false&&visible
   const quiet=quietControls(g,settings)
   const bottom=$('bottom')
   bottom.classList.toggle('quiet',quiet)
@@ -288,7 +289,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   compass(g)
   const coords=g.flight?`<div class="flightFix" dir="ltr" translate="no"><span><i>X</i> ${metres(g.p[0])} m</span><span><i>Y</i> ${metres(g.p[1])} m</span><span><i>ALT</i> ${metres(g.flight.y)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${identifier(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
-  update('directions',metro?
+  update('directions',g.glasses||cockpit||g.flight?'':metro?
     `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>Ⓜ</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:
     g.directions?`<b>${g.directions.arrow}</b> ${esc(g.directions.text)}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
   const rate=g.mode==='explore'?g.climateControl?.rate:undefined
@@ -311,18 +312,18 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   if(lift)$('prompts').style.setProperty('--liftProgress',pct(100*lift.elapsed/(lift.travel+lift.pickup.time+lift.duration))+'%')
   const animal=throughGlasses(g)
   if(g.glasses){
-    for(const id of ['needs','condition','directions','prompts','hints'])update(id,'')
+    for(const id of ['needs','condition','prompts','hints'])update(id,'')
     update('hotbar','<div class="action">'+cap('zoomLens')+' '+cap('wideLens')+' Zoom &nbsp; '+cap('mark')+' '+(animal?'Log sighting':'Mark')+' &nbsp; '+cap('photo')+' Photo &nbsp; '+cap('lower')+' Lower</div>')
     $('reticle').className='hide'
   }else if(cockpit){
     drawNeeds($('needs'),g,settings.motion)
-    update('condition','');update('directions','')
+    update('condition','')
     $('reticle').className='hide'
     update('prompts',cockpit.guide)
     update('hotbar',cockpit.gauge)
     update('hints',settings.hints?cockpit.hints:'')
   }else if(g.flight){
-    update('needs','');update('condition','');update('directions','');update('prompts','')
+    update('needs','');update('condition','');update('prompts','')
     update('hotbar','<div class="action">'+cap('rise')+' Up &nbsp; '+cap('sink')+' Down &nbsp; '+cap('fast')+' Fast &nbsp; '+cap('slow')+' Slow &nbsp; '+cap('flight')+' Land</div>')
     $('reticle').className=''
     update('hints',settings.hints?'<div>Speed '+cap('faster')+' '+cap('slower')+'</div>'+hint('Level flight','level')+hint('Return','return')+hint('Share view','share')+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Map','map')+hint('Pause','back'):'')
@@ -358,17 +359,37 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     }
     else update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / '+cap('attack')+'</div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
+  update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
+  let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''
+  if(settings.fps&&metrics.p95!=null){
+    timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
+    if(metrics.inputP95!=null)timing+='<br>Input → draw P95 '+metrics.inputP95+' ms'+(metrics.input==null?'':' · Peak '+metrics.input+' ms')
+  }
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${timing}`:'')
+  // Once the action starts, keep the reticle and approaching actors visible.
+  if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
+  $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
+
+  // A scope hides this entire layer. Keep the reticle, messages and sound
+  // cues above independent of marker visibility and interaction choice.
+  if(!visible){update('markers','');return}
   let markers=''
+  const positions=[]
+  const offscreen=v=>!v||v.x<.04||v.x>.96||v.y<.16||v.y>.77
+  function badge(x,y,d,cls,type,label=''){
+    positions.push(x,y)
+    markers+=`<span class="target ${cls}">${icon(type,19)}${label}${readableDistance(d)}</span>`
+  }
   function mark(p,y,cls,type,showOff=false,label=''){
     const projected=view.project(p,y)
     let x=projected?.x,y0=projected?.y
-    const off=!projected||x<.04||x>.96||y0<.16||y0>.77
+    const off=offscreen(projected)
     if(off&&!showOff)return
     if(off){
       x=turn(g.camYaw,heading(sub(p,g.p)))<0?.055:.935
       y0=cls==='teammate'?.34:cls==='rally'?.58:.46
     }
-    markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${label}${readableDistance(dist(g.p,p))}</span>`
+    badge(x,y0,dist(g.p,p),cls,type,label)
   }
   if(g.pinnedChoice&&g.prompt?.item?.p&&!g.interaction&&!g.placement){
     const item=g.prompt.item
@@ -395,28 +416,32 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     }
     if(nearest&&range>4.2)mark(nearest.p,nearest.y+airframes[nearest.type].height+.66,'waypoint','plane')
   }
-  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.helm&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
+  const nearby=!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.helm&&!g.driving&&!g.firstPerson
+  if(nearby)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
-    if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
-      mark(car.p,car.y+(isBike(car)?1.71:2.17),'waypoint',bikeType(car)?.kind||'car')
+    if(!(d>3.3&&d<(g.focus?44:15)))continue
+    const bike=bikeType(car),v=view.project(car.p,car.y+(bike?1.71:2.17))
+    if(!offscreen(v)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
+      badge(v.x,v.y,d,'waypoint',bike?.kind||'car')
   }
-  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.helm&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(nearby)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
-    if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)
-      markers+=`<i class="spark" style="left:${v.x*100}%;top:${v.y*100}%"></i>`
+    if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d){
+      positions.push(v.x,v.y)
+      markers+='<i class="spark"></i>'
+    }
   }
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   if(g.peer)markers+=peerMarker(g,view)
+  // Position alone can change on every paint. Keep the SVGs and text
+  // mounted until their content changes. Glass and peer overlays follow
+  // the positioned nodes and keep their own layout.
   update('markers',markers)
-  update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
-  let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''
-  if(settings.fps&&metrics.p95!=null){
-    timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
-    if(metrics.inputP95!=null)timing+='<br>Input → draw P95 '+metrics.inputP95+' ms'+(metrics.input==null?'':' · Peak '+metrics.input+' ms')
+  const layer=$('markers')
+  for(let i=0;i<positions.length;i+=2){
+    const node=layer.children[i/2],x=positions[i],y=positions[i+1]
+    if(node.anchorX!==x){node.anchorX=x;node.style.left=x*100+'%'}
+    if(node.anchorY!==y){node.anchorY=y;node.style.top=y*100+'%'}
   }
-  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${timing}`:'')
-  // Once the action starts, keep the reticle and approaching actors visible.
-  if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
-  $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
 }

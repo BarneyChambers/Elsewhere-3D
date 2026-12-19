@@ -104,26 +104,25 @@ export function objectTarget(g,view,item,action,range){
     return hit(g,view,d,boxDepth(view,p,y-.593,item.u,.374,1.209,.179))
   }
   if(item.type==='switch'){
-    if(g.space.cast(g.p,g.y+1.2,p,y,.018)<.98)return
-    return hit(g,view,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
+    const rank=hit(g,view,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
+    if(!rank||g.space.cast(g.p,g.y+1.2,p,y,.018)<.98)return
+    return rank
   }
   if(item.type==='seat'&&item.stand){
     // Stand behind the chair, never reach through a table or a wall.
-    if(dist2(item.stand,g.p)>1.15**2||g.space.cast(g.p,g.y+1.2,p,y,.026,item.unit)<.99)return
+    if(dist2(item.stand,g.p)>1.15**2)return
     const desk=item.place==='desk'
-    return hit(g,view,d,boxDepth(view,p,item.floor+.33,normal(item.front),desk?.552:.448,desk?.763:.586,item.depth))
-  }
-  if(!['car','build','search','exchange'].includes(action)&&d>.76){
-    const ratio=g.space.cast(g.p,g.y+1.2,p,y+.41,.026,item.id)
-    if(ratio<1-.69/d)return
+    const rank=hit(g,view,d,boxDepth(view,p,item.floor+.33,normal(item.front),desk?.552:.448,desk?.763:.586,item.depth))
+    if(!rank||g.space.cast(g.p,g.y+1.2,p,y,.026,item.unit)<.99)return
+    return rank
   }
   const piece=g.room?.fittings?.find(f=>dist2(f.p,p)<1e-6)
-  let base=y-.22,h=.48,w=.49,depth=.49,u=item.u||[1,0]
+  let center=p,base=y-.22,h=.48,w=.49,depth=.49,u=item.u||[1,0]
   if(piece){
     base=g.room.y;h=piece.h;w=piece.w;depth=piece.d;u=piece.u
     if(piece.type==='desk'&&piece.chair){
       const top=writingDepth(piece)
-      return hit(g,view,d,boxDepth(view,add(p,normal(u),(top-depth)/2),base,u,w,h,top))
+      center=add(p,normal(u),(top-depth)/2);depth=top
     }
   }else if(action==='car'&&commissioned(item)){
     const bounds=footprint(item)
@@ -163,5 +162,13 @@ export function objectTarget(g,view,item,action,range){
     base=item.floor??y-.5;h=1;w=.64+2*(item.span||0);depth=item.depth||.61
     if(item.front)u=normal(item.front)
   }
-  return hit(g,view,d,boxDepth(view,p,base,u,w,h,depth))
+  // Both the centre ray and an explicit side choice must hit the object.
+  // Only then trace the separate reach from the actor to the fitting.
+  const rank=hit(g,view,d,boxDepth(view,center,base,u,w,h,depth))
+  if(!rank)return
+  if(!['car','build','search','exchange'].includes(action)&&d>.76){
+    const ratio=g.space.cast(g.p,g.y+1.2,p,y+.41,.026,item.id)
+    if(ratio<1-.69/d)return
+  }
+  return rank
 }
