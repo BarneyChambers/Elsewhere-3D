@@ -104,11 +104,11 @@ export function stationKit(tile,s){
   const style=palette(s.style,s.lines[0])
   const dark=s.history==='disused',seed=hash(s.id,tile.seed)
   let serial=0,fixture=0
-  function surface(p,y,clearance=3.5,holes){
+  function surface(p,y,clearance=3.5,holes,rail){
     const box=bounds(p),id=s.id+'/floor'+serial++
     if(!hits(tile.box,box))return
     tile.underground.push({id,kind:'metro',stacked:true,p,r:0,box,holes,
-      structure:typeof y==='number'?{start:y}:y,clearance})
+      structure:typeof y==='number'?{start:y}:y,clearance,...(rail&&{rail})})
   }
   function barrier(a,b,y,h,c=style.wall,tex=style.texture,d=.16){
     m.box(middle(a,b),y,dist(a,b)+.02,h,d,c,tex,unit(sub(b,a)),true)

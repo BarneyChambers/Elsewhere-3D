@@ -471,21 +471,23 @@ function platformFurniture(kit,level,q,style){
 export function buildPlatform(kit,level,hole,index){
   const {m,s,surface,owner}=kit,{u,y,line}=level
   const q=basis(s.centre,u),footprint=rect(s.centre,u,64.03,24)
+  // The active deck identifies one line, even in a stacked interchange.
+  const rail={station:s.id,line:line.id,u,open:level.open}
   const island=inner.map(([x,z])=>q(x,z))
   const cuts=[island]
   for(const side of [-1,1]){
     const p=rect(q(side*31,0),u,2.02,2.6)
     cuts.push(p)
-    surface(p,{a:q(side*30,0),b:q(side*32,0),start:y+.3,end:y},4.56)
+    surface(p,{a:q(side*30,0),b:q(side*32,0),start:y+.3,end:y},4.56,undefined,rail)
     if(owner){
       const v=(x,z,h)=>at(q(side*x,z),y+h)
       m.quad(v(30,-1.3,.3),v(30,1.3,.3),v(32,1.3,0),v(32,-1.3,0),
         kit.style.floor,T.treadPlate,1,1,[0,1,0])
     }
   }
-  surface(island,y+.3,4.98,[hole])
+  surface(island,y+.3,4.98,[hole],rail)
   rollingStock(kit,level,cuts)
-  surface(footprint,y,5.28,cuts)
+  surface(footprint,y,5.28,cuts,rail)
   if(!owner)return
   const family=index&&line.year>s.year+35?line.year<1985?'concrete':'glass':s.style
   const style=kit.palette(family,line)

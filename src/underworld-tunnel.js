@@ -183,6 +183,7 @@ function trackPack(tile,t,index,a,b,va,vb,y,z,u){
 export function buildTunnel(tile,f){
   const path=f.p,t=f.underworld,seed=hash(t.id),profile=boreSection(t)
   const box=pad(tile.box,7),wreck=strandedCar(t,path)
+  const rail={line:t.line.id,from:t.from,to:t.to}
   if(t.branch)buildBranch(tile,f)
   let serial=0
   for(let i=1;i<path.length;i++){
@@ -202,7 +203,7 @@ export function buildTunnel(tile,f){
       const kit=stationKit(tile,wreck.station)
       rollingStock(kit,wreck.level,holes,2.8)
     }
-    tile.underground.push({id:t.id,kind:'metro',tunnel:true,p:floor,box:bounds(floor),holes,
+    tile.underground.push({id:t.id,kind:'metro',tunnel:true,rail,p:floor,box:bounds(floor),holes,
       stacked:true,structure:{a,b,start:y,end:z},clearance:t.lining==='box'?4.84:5})
     for(let j=Math.floor(visible[0]*count);j<Math.ceil(visible[1]*count);j++){
       const lo=j/count,hi=(j+1)/count,branch=t.branch?.i===i?t.branch:null

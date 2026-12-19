@@ -6,7 +6,7 @@ import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {MAX_INFECTED} from '../src/horde.js'
 import {lastVisible} from '../src/population.js'
-import {add,centerBox,dist,dot,heading,rect,sub,tileAt} from '../src/geo.js'
+import {add,bounds,centerBox,dist,dot,heading,rect,sub,tileAt} from '../src/geo.js'
 import {supportPoint} from '../src/levels.js'
 import {Batch} from '../src/mesh.js'
 import {buildTunnel,strandedCar} from '../src/underworld-tunnel.js'
@@ -21,6 +21,18 @@ test('Northwick U12 has a visible, responsive crowd beyond the station and down 
   const hub=tiles[0].metroStops.find(s=>dist(s.centre,[0,0])<1)
   const deck=hub.platforms[0],id='p0/0/0/underworld/11/bore0'
   assert.equal(deck.line.ref,'U12')
+  // An ordinary descent reaches the island with the camera already live.
+  // Preload the far end of the sight line before stepping into the bore.
+  const exit=new Game(start,{mode:'survival',nonce:47})
+  for(const d of tiles)exit.integrate({...d,spawned:new Set(),deferred:new Map()})
+  exit.p=add(hub.centre,deck.u,10);exit.y=deck.y+.3
+  exit.camYaw=heading(deck.u)
+  exit.aim={p:exit.p,y:exit.y+1.5,axis:[deck.u[0],0,deck.u[1]],fov:76,aspect:1.8}
+  assert.equal(exit.space.metro(exit.p,exit.y).rail.station,hub.id)
+  exit.horde.seedArea()
+  const staged=exit.enemies.filter(z=>dist(z.p,exit.p)>108)
+  assert.ok(staged.some(z=>dist(z.p,exit.p)>lastVisible+6))
+  assert.ok(staged.every(z=>exit.space.metro(z.p,z.floorY)?.id===id))
   for(const metres of [43,86,118]){
     const g=new Game(start,{mode:'survival',nonce:47})
     g.firstVisit='metro-outbreak'
@@ -106,6 +118,71 @@ test('a survivor watching down a long grade never outruns the initial tunnel pop
     }
     assert.ok(ahead>=10,x+' m · only '+ahead+' guards ahead')
   }
+})
+
+test('backing down a bore then turning reveals the group already on the track',()=>{
+  const f={p:[[-190,0],[435,0]],underworld:{id:'long',line,heights:[-22,-12],lining:'box'}}
+  const tiles=[0,-1,-2,1,2,3].map(i=>build(f,i))
+  const g=world({},tiles[0]),floor=tiles[0].underground[0]
+  for(const tile of tiles.slice(1))g.integrate(tile)
+  const seen=new Set()
+  for(let x=0;x<=210;x+=6){
+    const look=x<72?-1:1
+    g.p=[x,0];g.y=supportPoint(floor,g.p)
+    g.camYaw=g.yaw=look*Math.PI/2
+    if(x){
+      g.time+=1.25;g.velocity=[4.8,0];g.speed=4.8
+      g.aim={p:g.p,y:g.y+1.5,axis:[look,0,0],fov:76,aspect:1.8}
+    }
+    g.horde.prune()
+    g.horde.seedArea()
+    if(!x)assert.ok(g.enemies.every(z=>z.p[0]<=108),'no initial rear extension')
+    if(x===66)assert.ok(g.enemies.filter(z=>z.p[0]>180&&z.p[0]<224).length>=10)
+    if(x>=156)assert.ok(g.enemies.filter(z=>z.p[0]>x&&dist(z.p,g.p)<44).length>=10)
+    for(const z of g.enemies){
+      if(look>0&&z.p[0]>x&&!seen.has(z.id))assert.ok(dist(z.p,g.p)>lastVisible+6)
+      seen.add(z.id)
+    }
+    assert.ok(g.enemies.length<=MAX_INFECTED)
+  }
+})
+
+test('platform staging requires a connected bore at the open end of this line',()=>{
+  const t=flat(),d=flat(1),p=rect([0,0],[1,0],64,10)
+  const rail={station:'south',line:line.id,u:[1,0],open:[true,false]}
+  t.underground=[{id:'platform',p,box:bounds(p),structure:{start:-16},clearance:5,rail}]
+  d.underground=[]
+  for(const [i,id] of ['correct','passing','other line','opposite','station'].entries()){
+    const x=160+i*4,p=rect([x,0],[1,0],3,10)
+    const link={line:id==='other line'?'other':line.id,
+      from:id==='passing'||id==='opposite'?'north':'south',to:id==='opposite'?'south':'central'}
+    d.underground.push({id,p,box:bounds(p),tunnel:id!=='station',rail:link,
+      structure:{start:-16},clearance:5})
+    d.spawns.push({p:[x,0],id,metro:id,y:-16})
+  }
+  const g=world({},t)
+  g.integrate(d)
+  g.y=-16;g.camYaw=Math.PI/2
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0)
+  delete rail.open
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0,'an unsurveyed exit keeps the normal radius')
+  rail.open=[false,true]
+  g.horde.seedArea()
+  assert.deepEqual(g.enemies.map(z=>z.id),['correct'])
+  // Reverse both the viewing direction and the end of the line.
+  const west=flat(-1),q=rect([-164,0],[1,0],8,10)
+  west.underground=[{id:'return',tunnel:true,p:q,box:bounds(q),structure:{start:-16},
+    clearance:5,rail:{line:line.id,from:'north',to:'south'}}]
+  west.spawns.push({p:[-164,0],id:'behind',metro:'return',y:-16})
+  g.integrate(west)
+  g.camYaw=-Math.PI/2
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,1,'the inbound exit is closed')
+  rail.open=[true,false]
+  g.horde.seedArea()
+  assert.deepEqual(g.enemies.map(z=>z.id),['correct','behind'])
 })
 
 test('track residents own their side of a sector seam without changing luggage or legacy packs',()=>{

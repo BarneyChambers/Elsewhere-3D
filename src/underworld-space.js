@@ -18,6 +18,7 @@ export function metroFloor(d,p,ref,volume=false){
     delta=Math.abs(diff)
     best={id:s.id,y,kind:'metro',clearance:s.clearance??4}
     if(s.tunnel)best.tunnel=true
+    if(s.rail)best.rail=s.rail
   }
   return best
 }

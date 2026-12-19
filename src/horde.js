@@ -446,6 +446,17 @@ function distantStep(g,z,dt){
   return step
 }
 
+// Positive along the deck leads into a bore starting at this station.
+// Negative leads into one ending here. A passing tunnel on the same line
+// still needs a matching endpoint and an open portal on this deck.
+function onRailApproach(floor,target,forward){
+  if(!target?.tunnel)return false
+  if(floor.tunnel)return target.id===floor.id
+  const {rail}=floor,along=dot(rail.u,forward)
+  return rail.line!=null&&Math.abs(along)>.1&&rail.open?.[along>0?1:0]&&target.rail?.line===rail.line&&
+    target.rail?.[along>0?'from':'to']===rail.station
+}
+
 export class Horde{
   constructor(g){
     this.g=g;this.flow=new Flow();this.tick=0
@@ -496,7 +507,10 @@ export class Horde{
     if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
     const sectors=sector?[sector]:g.space.sectors.values()
     const floor=g.space.metro?.(g.p,g.y),underground=!!floor
-    const forward=floor?.tunnel&&facing(g.camYaw)
+    // Backing away from a fight still approaches the next group. Only
+    // look one way at a time. The exposure check uses the actual camera.
+    const forward=(floor?.tunnel||floor?.rail?.station)&&
+      (g.speed>=.36&&dot(g.velocity,g.velocity)>.09?unit(g.velocity):facing(g.camYaw))
     // A crowded intersection can already fill every slot before descent.
     // Keep the inactive layer for the return trip, outside this layer's budget.
     let remaining=MAX_INFECTED
@@ -605,9 +619,9 @@ export class Horde{
           const range=dist2(f.p,g.p)
           // 108 m is already inside the watched cone. On a long straight,
           // admit the next group before it reaches draw distance. Only look
-          // ahead on this bore, never through to stations or stacked lines.
+          // ahead on this bore or the open exit of the current platform.
           if(range>108**2&&(!forward||range>populateAt**2||dot(sub(f.p,g.p),forward)<=0||
-            g.space.metro(f.p,f.y)?.id!==floor.id))continue
+            !onRailApproach(floor,g.space.metro(f.p,f.y),forward)))continue
           const dy=Math.abs(f.y-g.y)
           queue.push({d,f,rank:range+dy*dy*4+(dy>4?32**2:0)})
         }

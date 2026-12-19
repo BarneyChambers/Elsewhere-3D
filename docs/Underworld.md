@@ -59,6 +59,8 @@ Use `node tools/underworld-expedition.mjs` to replay a static round trip in the 
 
 The Halcyon station survey found **27,614 potential occupants** across 348 stations, up from 18,612. There were 75 stations with at least 100 positions and 17 with the full 176. This excludes the running tunnels and hidden complexes. The 3,994 station containers and their combined contents were unchanged.
 
+**Approaching the tunnel.** A platform can prepare guards beyond the usual 108 m radius only through an open end that leads into that deck's line. The next group can enter between 108 and 180 m while it is out of sight. Walking backwards uses your travel direction to choose the approach and your camera to decide which positions are visible.
+
 **Doubling back.** Living guards can return when you revisit a section that stayed loaded. Their wounds persist. In co-op, a guard still chasing someone else keeps that position and cannot reappear at its original post. Nobody gets a returning guard within four metres. A solo player looking down the track will see existing groups approach, and new arrivals must wait for a clear chance to enter out of sight.
 
 **Private co-op.** A guest below ground can face a local group while the host stays on the street. When you reunite on the same layer, the host shares nearby infected again. A full relay packet gives positions on the guest's deck priority over a crowd on another floor. Doors and supplies still use the normal sharing rules.
