@@ -503,8 +503,9 @@ export class Horde{
     this.sounds.last=event
     if(!event){this.sounds.events.length=0;this.sounds.step=null;this.sounds.nextStep=0}
   }
-  hear(p,r,seconds=1,decoy=false,y=this.g.y){
+  hear(p,r,seconds=1,decoy=false,y=this.g.y,squad){
     const sound=this.sounds.emit(this.g,p,r,seconds,decoy,y)
+    if(squad)sound.squad=squad
     // Wildlife and instrument panels still consume the last explicit cue.
     if(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
     this.noise=sound

@@ -68,7 +68,7 @@ function tell(g,group,site,t,phase){
   notify(g.coopWorld?.visitor)
   if(fresh&&!safe){
     g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y,{line:text})
-    g.horde.hear(site.p,22,1.6,false,site.y)
+    g.horde.hear(site.p,22,1.6,false,site.y,group.id)
   }
 }
 
@@ -146,7 +146,7 @@ function fire(g,group,a,t){
     a.reloadAt=g.time
   }
   g.sound(a.gun,a.p,1,a.y,a)
-  g.horde.hear(a.p,74,2.7,true,a.y)
+  g.horde.hear(a.p,74,2.7,true,a.y,group.id)
   breakCrossed(g,muzzle(a),{p:t.p,y:height(t)})
   if(roll(a.seed,500+a.shots)>chance)return
   if(t.infected)return repel(g,a,t,power)
@@ -163,7 +163,7 @@ export function think(g,group,site){
   if(engaged&&!g.space.open.has(site.door.id)&&!g.space.blocked.has(site.door.id)&&
     dist2(t.p,site.p)<12**2&&front(g,site,t)&&group.members.some(a=>awake(a)&&
       g.space.cast(a.p,a.y+1.3,site.p,site.y+1.3,.06,site.door)>.997)){
-    useDoor(g,site.door)
+    useDoor(g,site.door,group.id)
     group.volley=Math.max(group.volley,.52)
   }
   for(const a of group.members){

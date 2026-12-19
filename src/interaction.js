@@ -45,7 +45,7 @@ function obstructed(g,f){
   return false
 }
 
-export function useDoor(g,f){
+export function useDoor(g,f,squad){
   const before=openAmount(g,f)
   const open=g.space.open.has(f.id)
   if(g.space.blocked.has(f.id))return false
@@ -60,6 +60,7 @@ export function useDoor(g,f){
     else g.closingPanels.delete(f.id)
   }
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
+  g.horde?.hear(f.p,f.roller?24:12,.74,false,f.y,squad)
   g.coopWorld?.door(f.id,!open)
   return true
 }

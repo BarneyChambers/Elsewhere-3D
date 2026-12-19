@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {house} from './raid-house.mjs'
 import {advance,world} from './fixture.mjs'
+import {listenOut} from '../src/raider-senses.js'
+import {useDoor} from '../src/interaction.js'
 
 function scene(){
   const g=world({},house())
@@ -52,4 +54,49 @@ test('a solid return wall hides a crouched player even with their torch on',()=>
   advance(g,1.8)
   assert(!g.raids.notice)
   assert.equal(g.health,100)
+})
+
+test('a listener hears a real sprint through the wall, never tracks the survivor from that clue',()=>{
+  for(const crouch of [true,false]){
+    const {g,team}=scene()
+    g.p=[-7.1,-20]
+    g.crouch=crouch
+    g.speed=crouch?1.2:5
+    g.volume=crouch?2.7:25
+    g.horde.sounds.sample(g)
+    const clue=listenOut(g,team)
+    if(crouch)assert.equal(clue,undefined)
+    else{
+      assert.equal(clue.kind,'step')
+      g.p[0]-=8
+      assert.deepEqual(clue.p,[-7.1,-20])
+      assert.equal(listenOut(g,team),undefined,'a single footfall is spent')
+    }
+  }
+})
+
+test('a live distraction wins over weaker sound and spent, underground or friendly noise is ignored',()=>{
+  const {g,team}=scene()
+  const heard=()=>listenOut(g,team)
+  g.horde.hear([0,-16],74,1,true,0,team.id)
+  g.horde.hear([-1,-14],130,.1)
+  g.time+=.3
+  g.horde.hear([0,-17],98,1,true,-6)
+  g.horde.sounds.events.at(-1).metro=true
+  assert.equal(heard(),undefined)
+  g.horde.hear([0,-13],47,8,true)
+  g.horde.hear([0,-16],14,.6)
+  const clue=heard()
+  assert.deepEqual(clue.p,[0,-13])
+  assert.equal(clue.kind,'lure')
+  assert.equal(heard(),undefined)
+})
+
+test('a latch carries inside the house but a scout opening their own door generates no new lead',()=>{
+  const {g,team}=scene()
+  const {door}=g.raids.sites.get(team.id)
+  assert(useDoor(g,door))
+  assert.deepEqual(listenOut(g,team).p,door.p)
+  assert(useDoor(g,door,team.id))
+  assert.equal(listenOut(g,team),undefined)
 })

@@ -1,5 +1,6 @@
 import {add,clamp,dist2,dot,facing,inShape,sub} from './geo.js'
 import {raiderHeight} from './raider-injury.js'
+import {listen} from './infected-perception.js'
 
 export const height=t=>t.aimY??(t.y+(t.crouch?.84:t.driving?1.12:1.21))
 export const alive=t=>t&&t.raidActive!==false&&!t.paused&&!t.dead&&!t.flight&&!t.pilot&&!t.trainTrip&&!t.passenger
@@ -98,4 +99,37 @@ export function focus(g,group,site){
   else consider(g)
   consider(g.coopWorld?.visitor)
   return actor
+}
+
+// Listen to the same simulated footsteps, lures, gunfire and impacts as
+// the infected. Voices and gunfire from this crew still attract infected.
+// Each event is consumed once per crew and carries no reference to a player.
+export function listenOut(g,group){
+  const spent=group.consumed??=new WeakSet()
+  let batch
+  const collect=e=>{
+    if(!e||spent.has(e))return
+    spent.add(e)
+    if(e.squad===group.id||e.until<=g.time||e.metro||Math.abs(e.y-group.y)>13||
+      dist2(e.p,group.p)>45**2||e.radius<1.5)return
+    ;(batch??=[]).push(e)
+  }
+  const shared=g.horde.shared?.sounds
+  if(shared){for(const e of shared)collect(e)}
+  else{
+    for(const e of g.horde.sounds.events)collect(e)
+    collect(g.horde.sounds.step)
+  }
+  if(!batch)return
+  let best=0,clue
+  for(const a of group.members){
+    if(!a.hp||a.stun)continue
+    const e=listen(g,a,a.y,batch)
+    if(!e)continue
+    const strength=(e.decoy?10:0)+Math.min(8,e.radius/(4+Math.sqrt(dist2(a.p,e.p))))
+    if(strength>best){clue=e;best=strength}
+  }
+  if(!clue)return
+  const {p,y,motion,decoy,squad}=clue
+  return {p:p.slice(),y,kind:motion?'step':decoy&&!squad?'lure':'noise'}
 }
