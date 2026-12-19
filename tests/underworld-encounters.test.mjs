@@ -109,6 +109,100 @@ function railRun(){
   return g
 }
 
+function crowdedTrack(y=-24){
+  const g=railRun(),side=g.space.get([-128,0]),offset=y===-16?24:0
+  const p=rect([-128,offset],[1,0],90,24)
+  side.underground.push({p,box:bounds(p),id:'side',structure:{start:y},clearance:4})
+  if(offset)g.space.index(side,[{a:[-192,8],b:[60,8],r:.055,y:-16,h:4}])
+  const arrivals=g.space.get([168,0])
+  arrivals.spawns.push({id:'run/pack2/z0',p:[168,1],y:-16,metro:'run/pack2'})
+  for(let i=0;i<MAX_INFECTED;i++){
+    const p=[-146+1.5*(i%25),offset-6.75+1.5*Math.floor(i/25)]
+    assert.equal(g.space.publicFloor(p,y)?.id,'side')
+    g.enemies.push(Object.assign(infected('side/z'+i,p,g.seedInt),{metro:'side',floorY:y,dormant:true}))
+  }
+  g.speed=4;g.velocity=[4,0]
+  g.aim={p:g.p,y:-14.5,axis:[1,0,0],fov:76,aspect:2.5}
+  return g
+}
+
+test('a full legacy crowd can yield a hidden sleeping guard without interrupting combat or losing a drop',()=>{
+  for(const y of [-24,-16]){
+    const g=crowdedTrack(y)
+    const keep=g.enemies.slice(0,7)
+    keep[0].hp=0;keep[0].deadTime=g.time
+    keep[1].alert=5;keep[2].attack=.7;keep[3].dormant=false
+    keep[4].stagger=.5
+    g.injuredInfected[keep[5].id]={hp:keep[5].hp=12}
+    keep[6].p=[30,1];keep[6].floorY=-16;keep[6].metro='run'
+    g.horde.prune()
+    g.horde.seedArea()
+    assert.equal(g.enemies.length,MAX_INFECTED)
+    assert.ok(keep.every(z=>g.enemies.includes(z)))
+    assert.ok(!g.enemies.some(z=>z.id==='run/pack1/z0'),'do not refill inside the watched corridor')
+    const staged=g.enemies.find(z=>z.id==='run/pack2/z0')
+    assert.ok(staged,'reserve a place on the approaching rail')
+    assert.equal(keep[0].dropped,undefined)
+    assert.equal(g.injuredInfected[keep[5].id].hp,12)
+    for(let x=4;x<=132;x+=4){
+      g.p=[x,0];g.aim.p=g.p;g.time++
+      g.horde.prune()
+      g.horde.seedArea()
+      assert.ok(g.enemies.length<=MAX_INFECTED)
+    }
+    assert.equal(g.drops.filter(d=>d.id==='drop/'+keep[0].id).length,1)
+    assert.deepEqual(g.enemies.filter(z=>z.id===staged.id),[staged])
+    assert.equal(g.space.publicFloor(staged.p,staged.floorY)?.id,'run')
+    assert.ok(g.space.cast(g.p,g.y+1.4,staged.p,staged.floorY+1.25,.08)>.99)
+  }
+})
+
+test('failed staging, deaths, active rooms and private players keep the entire resident list',()=>{
+  for(const flag of ['killed','deferred','occupied','awake','watch','disabled','room','alone','guest','claim']){
+    const g=crowdedTrack(),all=g.enemies.slice()
+    const id='run/pack2/z0'
+    if(flag==='killed')g.killed[id]=0
+    if(flag==='deferred')g.space.get([168,0]).deferred=new Map([[id,g.time+6]])
+    if(flag==='occupied')Object.assign(all[0],{p:[168,1],floorY:-16,metro:'run'})
+    if(flag==='awake')for(const z of all)z.dormant=false
+    if(flag==='watch')g.aim.axis=[-1,0,0]
+    if(flag==='disabled')g.rules={...standardRules,population:0}
+    if(flag==='room')g.metroParty=new Map([['host',g],['guest',{p:[-126,0],y:-24,enemies:all}]])
+    if(flag==='alone'){
+      g.seatId='host'
+      new SharedState({seed:'Unit',nonce:0,mode:'survival'}).bind(g.seatId,g)
+    }
+    if(flag==='guest')g.coopWorld={host:true,peer:{p:[-115,1],y:-24}}
+    if(flag==='claim')g.coopWorld={host:true,shared:new Set(all.map(z=>z.id))}
+    g.horde.seedArea()
+    assert.ok(g.enemies.length===all.length&&g.enemies.every((z,i)=>z===all[i]),flag)
+  }
+})
+
+test('a late sector honours reserved track places without evicting a shared crowd',()=>{
+  const g=crowdedTrack(),guest=railRun()
+  const state=new SharedState({seed:'Unit',nonce:0,mode:'survival'})
+  state.bind('host',g);state.bind('guest',guest)
+  guest.p=[-125,0];guest.y=-24
+  const guards=g.enemies.slice(0,-1)
+  g.enemies=guards.slice()
+  const sector=g.space.get([168,0])
+  // Non-track residents arrive in a separate delivery first.
+  const side=g.space.get([-128,0])
+  side.spawns.push({id:'side/extra',metro:'side',p:[-100,3],y:-24})
+  g.horde.seedArea(side)
+  assert.equal(g.enemies.length,guards.length)
+  g.horde.seedArea(sector)
+  const next=g.enemies.find(z=>z.id==='run/pack2/z0')
+  assert.ok(next)
+  partition([g,guest])
+  g.horde.seedArea()
+  partition([g,guest])
+  assert.equal(g.enemies.filter(z=>z.id===next.id).length,1)
+  assert.ok(guards.every(z=>g.enemies.includes(z)&&guest.enemies.includes(z)))
+  assert.equal(g.enemies.length,MAX_INFECTED)
+})
+
 test('legacy co-op snapshots restore the surveyed deck, including a guard in a later sector',()=>{
   const g=railRun()
   const make=(id,x,y,extra)=>Object.assign(infected(id,[x,1],g.seedInt),{floorY:y},extra)
@@ -280,6 +374,29 @@ test('a nearby occupied platform wins the last places over a remote deck loaded 
   g.horde.update(1/30)
   assert.ok(g.enemies.some(z=>z.id==='nearby'))
   assert.equal(g.enemies.length,MAX_INFECTED)
+})
+
+test('a busy island can fill its own deck and keep space for the next rail sector',()=>{
+  const d=station(),next=flat(1)
+  d.underground[0].rail={station:'here',line:'main',u:[1,0],open:[false,true]}
+  d.spawns=Array.from({length:54},(_,i)=>({id:'island/z'+i,metro:'island',p:[-24-i%9*1.5,Math.floor(i/9)*1.4],y:-16}))
+  const g=world({},d)
+  g.y=-16;g.camYaw=Math.PI/2
+  g.aim={p:g.p,y:-14.5,axis:[1,0,0],fov:76,aspect:1.8}
+  for(let i=0;i<MAX_INFECTED-40;i++){
+    const z=infected('lower/z'+i,[-26+i%21*2,-7+Math.floor(i/21)*1.4],g.seedInt)
+    g.enemies.push(Object.assign(z,{metro:'lower',floorY:-24}))
+  }
+  g.horde.seedArea()
+  assert.ok(g.enemies.some(z=>z.metro==='island'))
+  const p=rect([162,0],[1,0],44,10)
+  next.underground=[{id:'out',p,box:bounds(p),structure:{start:-16},clearance:5,
+    tunnel:true,rail:{line:'main',from:'here',to:'there'}}]
+  next.spawns=Array.from({length:18},(_,i)=>({id:'out/z'+i,metro:'out',p:[161+Math.floor(i/2)*2,i%2?2:-2],y:-16}))
+  g.integrate(next)
+  g.horde.seedArea(next)
+  assert.equal(g.enemies.filter(z=>z.metro==='out').length,next.spawns.length)
+  assert.ok(g.enemies.length<=MAX_INFECTED)
 })
 
 test('the surveyed deck admits direct shots and projectiles without striking occupants above',()=>{

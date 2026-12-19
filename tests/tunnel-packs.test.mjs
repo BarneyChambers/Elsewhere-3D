@@ -120,6 +120,62 @@ test('a survivor watching down a long grade never outruns the initial tunnel pop
   }
 })
 
+test('a busy annex leaves space for the next group on the track before it comes into view',()=>{
+  const f={p:[[-190,0],[435,0]],underworld:{id:'long',line,heights:[-22,-12],lining:'box'}}
+  const tiles=[0,-1,-2,1,2,3].map(i=>build(f,i)),floor=tiles[0].underground[0]
+  const annex=tiles[3],p=rect([85,24],[1,0],42,24)
+  annex.underground.push({id:'annex',p,box:bounds(p),structure:{start:-19},clearance:4})
+  for(let i=0;i<MAX_INFECTED;i++)annex.spawns.push({
+    id:'annex/z'+i,p:[68+1.4*(i%25),17+1.5*Math.floor(i/25)],metro:'annex',y:-19,dormant:true})
+  const g=world({},tiles[0])
+  for(const d of tiles.slice(1))g.integrate(d)
+  g.camYaw=g.yaw=Math.PI/2;g.speed=4;g.velocity=[4,0]
+  const seen=new Set()
+  for(let x=0;x<=240;x+=4){
+    g.p=[x,0];g.y=supportPoint(floor,g.p)
+    if(x){
+      g.time++
+      g.aim={p:g.p,y:g.y+1.5,axis:[1,0,0],fov:76,aspect:2.5}
+    }
+    g.horde.prune()
+    g.horde.seedArea()
+    const live=new Set()
+    let ahead=0
+    for(const z of g.enemies){
+      assert(!live.has(z.id))
+      live.add(z.id)
+      if(z.metro==='annex'||z.p[0]<=x)continue
+      const distance=dist(z.p,g.p)
+      if(x&&!seen.has(z.id))assert.ok(distance>lastVisible+6,'late arrival '+z.id+' at '+x)
+      if(distance>=44)continue
+      const floor=g.space.publicFloor(z.p,z.floorY)
+      assert.equal(floor?.id,'long')
+      assert.ok(Math.abs(floor.y-z.floorY)<(extra(z) ? .002 : .16))
+      assert.ok(!g.space.solid(z.p,z.floorY,.315,1.8))
+      if(g.space.cast(g.p,g.y+1.4,z.p,z.floorY+1.25,.08)>.99)ahead++
+    }
+    if(!x)assert.ok(g.enemies.some(z=>z.metro==='annex'),'the annex keeps its own occupants')
+    assert.ok(g.enemies.length<=MAX_INFECTED)
+    assert.ok(ahead>=10,x+' m, only '+ahead+' on the visible track')
+    for(const id of live)seen.add(id)
+  }
+})
+
+test('a crossing line below a bore waits for its own approach and can activate on arrival',()=>{
+  const d=flat(),p=rect([0,0],[1,0],110,12)
+  d.underground=[['top',-12,'U12'],['under',-27,'U14']].map(([id,y,line])=>({
+    id,p,tunnel:true,box:bounds(p),structure:{start:y},clearance:5,rail:{line}}))
+  d.spawns=d.underground.map(({id,structure})=>({id:id+'/z0',metro:id,p:[20,1],y:structure.start}))
+  const g=world({},d)
+  g.y=-12;g.camYaw=Math.PI/2
+  g.horde.seedArea()
+  assert.deepEqual(g.enemies.map(z=>z.metro),['top'])
+  assert.ok(!d.spawned.has('under/z0'))
+  g.y=-27
+  g.horde.seedArea()
+  assert.deepEqual(g.enemies.map(z=>z.metro),['top','under'])
+})
+
 test('backing down a bore then turning reveals the group already on the track',()=>{
   const f={p:[[-190,0],[435,0]],underworld:{id:'long',line,heights:[-22,-12],lining:'box'}}
   const tiles=[0,-1,-2,1,2,3].map(i=>build(f,i))

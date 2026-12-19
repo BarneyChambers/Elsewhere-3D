@@ -449,12 +449,40 @@ function distantStep(g,z,dt){
 // Positive along the deck leads into a bore starting at this station.
 // Negative leads into one ending here. A passing tunnel on the same line
 // still needs a matching endpoint and an open portal on this deck.
-function onRailApproach(floor,target,forward){
-  if(!target?.tunnel)return false
-  if(floor.tunnel)return target.id===floor.id
+function railApproach(floor,forward){
+  if(!forward)return
+  if(floor.tunnel)return target=>target?.tunnel&&target.id===floor.id
   const {rail}=floor,along=dot(rail.u,forward)
-  return rail.line!=null&&Math.abs(along)>.1&&rail.open?.[along>0?1:0]&&target.rail?.line===rail.line&&
-    target.rail?.[along>0?'from':'to']===rail.station
+  if(rail.line==null||Math.abs(along)<=.1||!rail.open?.[along>0?1:0])return
+  const end=along>0?'from':'to'
+  return target=>target?.tunnel&&target.rail?.line===rail.line&&target.rail[end]===rail.station
+}
+
+const localMetroRange=108
+// A busy interchange or side passage can fill the layer before the next
+// group is in range. Leave room for the 72 m extension at roughly six
+// guards per ten metres. The extension still uses the normal layer cap.
+const railReserve=Math.ceil((populateAt-localMetroRange)*.6)
+
+// A checkpoint can already be at the cap. Only exchange a sleeping guard
+// behind a wall or beyond sight on a different floor. Other players may
+// still be watching, simulating or sending hits on that same actor.
+function sleepingGuards(g,floor){
+  const candidates=[]
+  for(let i=0;i<g.enemies.length;i++){
+    const z=g.enemies[i]
+    if(!z.metro||!z.dormant||z.hp<=0||!Number.isFinite(z.floorY)||z.alert>0||z.force||z.see||
+      z.attack>0||z.stagger>0||z.ragdoll||z.flight||z.vault||z.support||z.descent||z.ingress||
+      z.missing||g.injuredInfected?.[z.id]||g.coopWorld?.shared?.has(z.id))continue
+    const range=dist2(g.p,z.p)
+    if(range<64**2)continue
+    const deck=g.space.metro(z.p,z.floorY)
+    if(!deck||deck.id===floor.id)continue
+    candidates.push({i,z,range})
+  }
+  // Try the most distant first. Ray tests are needed only for a full
+  // layer and an otherwise valid replacement inside drawing distance.
+  return candidates.sort((a,b)=>a.range-b.range)
 }
 
 export class Horde{
@@ -528,10 +556,16 @@ export class Horde{
       // A legacy co-op transfer may not have recovered its layer yet.
       residents?.add(z.id)
     }
-    if(remaining<=0)return
-    const addOne=(d,f,group)=>{
+    const approach=railApproach(floor,forward),reserve=approach?railReserve:0
+    const platform=approach&&floor.rail?.station!=null?floor.rail:null
+    // Even a single seat in a dedicated room may have a shot in flight
+    // against an earlier pose of this actor.
+    const canReplace=floor?.tunnel&&!this.shared&&!g.otherSimulation&&!g.metroParty&&!g.seatId&&!g.coopWorld?.peer
+    if(remaining<0||(!remaining&&!canReplace))return
+    let sleepers
+    const addOne=(d,f,group,entry)=>{
       const spawned=d.spawned
-      if(remaining<=0||spawned.has(f.id))return
+      if(spawned.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
       if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
@@ -562,7 +596,7 @@ export class Horde{
       }
       const clear=q=>{
         if(f.metro){
-          const floor=g.space.metro(q,f.y)
+          const floor=entry?.deck??g.space.metro(q,f.y)
           if(!floor||Math.abs(floor.y-f.y)>.16||floor.clearance<1.8)return false
           return !g.space.solid(q,floor.y,.315,1.8)&&
             !g.enemies.some(z=>z.hp>0&&z.metro&&Math.abs(z.floorY-f.y)<1.5&&dist2(q,z.p)<.88)
@@ -590,6 +624,20 @@ export class Horde{
         d.deferred.set(f.id,g.time+1.15)
         return
       }
+      let slot
+      if(!remaining){
+        // Do this after the population, clearance and exposure checks.
+        // Never retire a guard unless the new one can actually enter.
+        sleepers??=sleepingGuards(g,floor)
+        while(sleepers.length){
+          const {i,z,range}=sleepers.pop()
+          if(range<=(lastVisible+6)**2&&(spawnExposed(g,z.p,z.floorY)||
+            g.space.cast(g.p,g.y+1.4,z.p,z.floorY+1.25,.08)>.99))continue
+          slot=i
+          break
+        }
+        if(slot==null)return
+      }
       if(f.metro)residents.add(f.id)
       else spawned.add(f.id)
       d.deferred?.delete(f.id)
@@ -609,9 +657,12 @@ export class Horde{
       }
       z.radius=f.wreck?2.6:group?5.2:3.6
       const resident=withInjury(g,z)
-      g.enemies.push(resident)
+      if(slot!=null)g.enemies[slot]=resident
+      else{
+        g.enemies.push(resident)
+        remaining--
+      }
       if(f.metro)party?.set(f.id,resident)
-      remaining--
     }
     // A single platform can span several sectors. Give the nearest guards
     // on this level priority over a whole interchange stacked beneath it.
@@ -622,13 +673,25 @@ export class Horde{
         for(const f of d.spawns){
           if(!f.metro||d.spawned.has(f.id)||residents.has(f.id))continue
           const range=dist2(f.p,g.p)
-          // 108 m is already inside the watched cone. On a long straight,
-          // admit the next group before it reaches draw distance. Only look
-          // ahead on this bore or the open exit of the current platform.
-          if(range>108**2&&(!forward||range>populateAt**2||dot(sub(f.p,g.p),forward)<=0||
-            !onRailApproach(floor,g.space.metro(f.p,f.y),forward)))continue
+          // The next stretch must fill before it enters the watched
+          // cone. Give the same line priority at a fresh start too.
+          const far=range>localMetroRange**2
+          if(range>populateAt**2)continue
+          const ahead=approach&&dot(sub(f.p,g.p),forward)>0
+          if(!ahead&&far)continue
+          const deck=approach?g.space.metro(f.p,f.y):undefined
+          const staged=!!(ahead&&approach(deck))
+          if(far&&!staged)continue
+          // Crossing lines are separated by rock. Leave those slots
+          // eligible for when a player actually reaches that line.
+          if(floor.tunnel&&deck?.tunnel&&deck.id!==floor.id&&deck.rail?.line!==floor.rail?.line)continue
           const dy=Math.abs(f.y-g.y)
-          queue.push({d,f,rank:range+dy*dy*4+(dy>4?32**2:0)})
+          // Let the island itself use half the reserve while its next
+          // sector is in transit. Another deck cannot use those places.
+          const local=platform&&deck?.rail?.station===platform.station&&deck.rail.line===platform.line
+          const hold=staged?0:local?Math.ceil(reserve/2):reserve
+          if(!staged&&remaining<=hold)continue
+          queue.push({d,f,deck,staged,hold,rank:range+dy*dy*4+(dy>4?32**2:0)})
         }
       }else{
         for(const f of d.spawns)addOne(d,f)
@@ -638,10 +701,12 @@ export class Horde{
         }
       }
     }
-    if(queue.length>remaining)queue.sort((a,b)=>a.rank-b.rank||a.f.id.localeCompare(b.f.id))
-    for(const {d,f} of queue){
-      if(remaining<=0)break
-      addOne(d,f)
+    if(queue.length>remaining-reserve)
+      queue.sort((a,b)=>a.hold-b.hold||a.rank-b.rank||a.f.id.localeCompare(b.f.id))
+    for(const entry of queue){
+      if(!entry.staged&&remaining<=entry.hold)break
+      if(!remaining&&(!canReplace||sleepers?.length===0))break
+      addOne(entry.d,entry.f,null,entry)
     }
   }
   reports(){
