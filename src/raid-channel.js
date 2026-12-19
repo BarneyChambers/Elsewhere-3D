@@ -1,11 +1,12 @@
 import {clamp,dist2,facing,mix,turn} from './geo.js'
 import {driverLook,raiderLook} from './raider-kit.js'
+import {clearScar,rememberScar,validMissing} from './raid-state.js'
 
 // Identity determines the kit in both builds. Never replicate a weapon
 // definition, a bag, a target object or the group's decision state.
 const member=/^raid\/[0-9a-z]{1,7}\/[0-9a-z]{1,7}\/[0-3]$/
 const driver=/^driver\/street\/[1-9]\d{0,14}$/
-const states=['guard','warn','aim','reload','flee','dead']
+const states=['guard','warn','aim','reload','flee','dead','patrol','investigate','search','pursue','return','retreat']
 const phases=['warn','hostile','safe','chase','clear']
 const round=n=>Math.round(n*1000)/1000
 const finite=(n,limit)=>Number.isFinite(n)&&Math.abs(n)<=limit
@@ -22,8 +23,13 @@ export function raidRows(g,p,radius=140,limit=48){
     active.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     active.length=limit
   }
-  return active.map(a=>[a.id,round(a.p[0]),round(a.p[1]),round(a.y),round(a.yaw),a.state,a.hp,
-    round(a.pitch||0),round(a.speed||0),round(a.travel||0),stamp(a.shotAt),stamp(a.hitAt),stamp(a.deathAt),stamp(a.reloadAt)])
+  return active.map(a=>{
+    const row=[a.id,round(a.p[0]),round(a.p[1]),round(a.y),round(a.yaw),a.state,a.hp,
+      round(a.pitch||0),round(a.speed||0),round(a.travel||0),stamp(a.shotAt),stamp(a.hitAt),stamp(a.deathAt),stamp(a.reloadAt)]
+    if(a.missing||a.hitPart||a.crouched||a.moveYaw!=null)
+      row.push(a.missing||0,a.hitPart||0,round(a.hitYaw||0),round(a.hitForce||0),stamp(a.moveYaw),!!a.crouched)
+    return row
+  })
 }
 
 export function raidNotice(g,n){
@@ -41,12 +47,16 @@ export function validRaidChannel(data){
   if(!Array.isArray(data)||data.length!==2||!Array.isArray(data[0])||data[0].length>48||!validNotice(data[1]))return false
   const seen=new Set()
   for(const row of data[0]){
-    if(!Array.isArray(row)||row.length!==14)return false
-    const [id,x,z,y,yaw,state,hp,pitch,speed,travel,shot,hit,death,reload]=row
+    if(!Array.isArray(row)||row.length!==14&&row.length!==20)return false
+    const [id,x,z,y,yaw,state,hp,pitch,speed,travel,shot,hit,death,reload,mask,part,angle,force,motion,duck]=row
     if(!raidId(id)||seen.has(id)||!coordinate(x)||!coordinate(z)||!finite(y,1e5)||!finite(yaw,1e6)||
       !states.includes(state)||!finite(hp,128)||hp<0||(hp===0)!==(state==='dead')||
       !finite(pitch,10)||!finite(speed,80)||!finite(travel,1e9)||
       !timestamp(shot)||!timestamp(hit)||!timestamp(death)||!timestamp(reload))return false
+    if(row.length===20){
+      if(!validMissing(mask)||mask===15&&hp>0||![0,1,2,4,8,16,32].includes(part)||!finite(angle,1e6)||
+        !finite(force,1)||force<0||motion!==null&&!finite(motion,1e6)||typeof duck!=='boolean')return false
+    }
     seen.add(id)
   }
   return true
@@ -71,7 +81,8 @@ function receiveSignal(g,n,time){
 // interpolates between messages, never across a death or relocation.
 export function receiveRaids(g,[rows,notice],time,offset=0){
   const raids=g.raids,seen=new Set(),now=performance.now()
-  for(const [id,x,z,y,yaw,state,hp,pitch,speed,travel,shot,hit,death,reload] of rows){
+  for(const [id,x,z,y,yaw,state,hp,pitch,speed,travel,shot,hit,death,reload,
+    missing=0,hitPart=0,hitYaw=0,hitForce=0,moveYaw,crouched=false] of rows){
     const p=[x,z]
     if(dist2(p,g.p)>180**2||raids.remote&&hp>0&&Object.hasOwn(g.killed,id))continue
     seen.add(id)
@@ -83,13 +94,13 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     if(old?.received&&hp>0&&dist2(p,a.p)<3**2&&now-a.received<500){
       a.motion={from:a.p,yaw:a.yaw,p,end:yaw,span:clamp(now-a.received,25,125)}
     }else{a.p=p;a.yaw=yaw;a.motion=null}
-    Object.assign(a,{y,state,hp,pitch,speed,travel,received:now,remoteShot:shot,remoteHit:hit,
+    Object.assign(a,{y,state,hp,pitch,speed,travel,missing,hitPart,hitYaw,hitForce,moveYaw:moveYaw??undefined,crouched,
+      received:now,remoteShot:shot,remoteHit:hit,
       shotAt:shot==null?undefined:shot+offset,hitAt:hit==null?undefined:hit+offset,
       deathAt:death==null?undefined:death+offset,reloadAt:reload==null?undefined:reload+offset})
     if(g.serverReplica&&a.role!=='driver'){
-      const scars=raids.shared.scars
-      if(hp>0&&hp<(a.role==='leader'?124:90))scars.set(id,hp)
-      else scars.delete(id)
+      if(hp>0&&(missing||hp<(a.role==='leader'?124:90)))rememberScar(raids.shared,id,hp,missing)
+      else clearScar(raids.shared,id)
     }
     if(hp===0)g.killed[id]??=g.clock
     if(!old)raids.actors.set(id,a)

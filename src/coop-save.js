@@ -1,7 +1,7 @@
 import {validateSurvivor} from './survivor-save.js'
 import {skies} from './climate.js'
 import {items} from './items.js'
-import {saveRaidState} from './raid-state.js'
+import {saveRaidState,clearScar} from './raid-state.js'
 
 // A survivor is personal, even when it belongs to the current simulation
 // leader. Only this explicit subset of the world may reach the other seat.
@@ -104,7 +104,7 @@ function retireRaids(g){
   const r=g.raids
   if(!r)return
   if(r.shared){
-    for(const id of r.shared.scars.keys())if(killed(id))r.shared.scars.delete(id)
+    for(const id of r.shared.scars.keys())if(killed(id))clearScar(r.shared,id)
     for(const a of r.actors.values())if(a.hp>0&&killed(a.id)){
       a.hp=0;a.state='dead';a.deathAt=g.time
     }

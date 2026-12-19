@@ -6,6 +6,7 @@ import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
 import {withInjury} from './population.js'
+import {clearScar,rememberScar,mergeMask,scarRows} from './raid-state.js'
 import {resetCar,parkLoose} from './car-impact.js'
 import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
 import {BoatParty,shorePoint,shoreCompanion} from './boats/crew.js'
@@ -149,18 +150,19 @@ function migrateRaids(world,old,visitor){
   if(!current&&!extra)return
   const live=current?.actors instanceof Map
   const groups=live?current.groups:new Map(current?.groups.map(group=>[group.id,group]))
-  const scars=live?current.scars:new Map(current?.scars)
-  const wound=(id,hp)=>scars.set(id,Math.min(scars.get(id)??hp,hp))
-  for(const [id,hp] of extra?.scars||[])wound(id,hp)
+  const injuries=live?current:{scars:new Map()}
+  if(!live)for(const row of current?.scars||[])rememberScar(injuries,...row)
+  const {scars}=injuries
+  for(const row of extra?.scars||[])rememberScar(injuries,...row)
   for(const row of extra?.groups||[]){
     const group=live?visitor?.groups.get(row.id):row
     if(group&&!groups.has(row.id)&&groups.size<2048){
       groups.set(row.id,group)
       if(live)for(const a of group.members)current.actors.set(a.id,a)
     }
-    if(row.id.startsWith('raid/'))for(const a of row.members)wound(a.id,a.hp)
+    if(row.id.startsWith('raid/'))for(const a of row.members)rememberScar(injuries,a.id,a.hp,a.missing)
   }
-  for(const id of scars.keys())if(Object.hasOwn(world.killed,id))scars.delete(id)
+  for(const id of scars.keys())if(Object.hasOwn(world.killed,id))clearScar(injuries,id)
   for(const [id,group] of groups){
     group.members=group.members.filter(a=>{
       if(Object.hasOwn(world.killed,a.id)){
@@ -169,13 +171,14 @@ function migrateRaids(world,old,visitor){
       }
       if(scars.has(a.id)){
         a.hp=Math.min(a.hp,scars.get(a.id))
-        scars.delete(a.id)
+        if(injuries.lost?.has(a.id))a.missing=mergeMask(a.missing,injuries.lost.get(a.id))
+        clearScar(injuries,a.id)
       }
       return true
     })
     if(!group.members.length)groups.delete(id)
   }
-  if(!live)world.raids=groups.size||scars.size?{groups:[...groups.values()],scars:[...scars]}:undefined
+  if(!live)world.raids=groups.size||scars.size?{groups:[...groups.values()],scars:scarRows(injuries)}:undefined
 }
 
 // Older rooms could have two independently numbered camp/1 structures or

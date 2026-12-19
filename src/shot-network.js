@@ -76,7 +76,7 @@ export function recordShots(g,frame,context,batch){
   if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
     if(a.hp<=0||dist2(g.p,a.p)>140**2)continue
     const pose={p:a.p.slice(),y:a.y,yaw:a.yaw,pitch:a.pitch,state:a.state,gun:a.gun,
-      role:a.role,seed:a.seed,missing:a.missing||0}
+      role:a.role,seed:a.seed,crouched:!!a.crouched,missing:a.missing||0}
     if(a.role==='driver')pose.pitch=driverLean(g,a)
     poses.set(a,pose)
   }
@@ -115,7 +115,7 @@ function rewind(g,s,view){
         const span=from.getaway?Math.max(3,.5+80*(b.time-a.time)):3
         const end=t&&to&&dist2(from.p,to.p)<=span**2?to:from
         const yaw=from.yaw+turn(from.yaw,end.yaw)*t
-        return {...actor,p:[mix(from.p[0],end.p[0],t),mix(from.p[1],end.p[1],t)],
+        return {...actor,...from,p:[mix(from.p[0],end.p[0],t),mix(from.p[1],end.p[1],t)],
           y:mix(from.y,end.y,t),yaw,...actor.role==='driver'&&{pitch:mix(from.pitch,end.pitch,t)},
           ...from.getaway&&{u:facing(yaw),
             ride:mix(from.ride,end.ride,t),bank:mix(from.bank,end.bank,t),pitch:mix(from.pitch,end.pitch,t)}}

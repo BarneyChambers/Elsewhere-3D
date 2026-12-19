@@ -8,6 +8,12 @@ const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(n=>finite(n,-(2**39),2**39))
 const condition=hp=>finite(hp,1,128)
 export const validMissing=mask=>Number.isInteger(mask)&&mask>=0&&mask<=15
+// Two independent timelines can lose different limbs. Only a confirmed
+// fatal hit can claim the last one and award a death and a bag.
+export function mergeMask(current=0,incoming=0){
+  const mask=current|incoming
+  return mask===15?current:mask
+}
 const validId=(id,re)=>typeof id==='string'&&re.test(id)
 
 // An older save contains just [id,hp]. Keep that shape for an ordinary
@@ -16,7 +22,7 @@ export function rememberScar(shared,id,hp,missing=0){
   shared.scars.set(id,Math.min(hp,shared.scars.get(id)??hp))
   if(missing){
     const parts=shared.lost??=new Map()
-    parts.set(id,(parts.get(id)||0)|missing)
+    parts.set(id,mergeMask(parts.get(id),missing))
   }
 }
 export function clearScar(shared,id){
@@ -76,7 +82,7 @@ export function validRaidState(s){
     for(const a of group.members){
       if(!a||(flee?a.id!==id:!validId(a.id,member)||a.id.slice(0,-2)!==id)||
         ids.has(a.id)||dead(a.id)||!condition(a.hp)||!point(a.p)||!point(a.post)||
-        a.missing!==undefined&&!validMissing(a.missing)||!finite(a.y,-1e5,1e5)||!finite(a.yaw,-1e6,1e6)||
+        a.missing!==undefined&&(!validMissing(a.missing)||a.missing===15)||!finite(a.y,-1e5,1e5)||!finite(a.yaw,-1e6,1e6)||
         dist2(group.p,a.post)>12**2||dist2(a.p,group.p)>(flee?150:28)**2||
         !flee&&Math.abs(a.y-group.y)>.4||!finite(a.stun,0,8)||!finite(a.delay,0,5)||
         !finite(a.reload,0,2)||!Number.isSafeInteger(a.shots)||a.shots<0||
@@ -85,7 +91,7 @@ export function validRaidState(s){
     }
   }
   for(const row of r.scars){
-    if(!Array.isArray(row)||row.length!==2&&!(row.length===3&&validMissing(row[2]))||!validId(row[0],member)||ids.has(row[0])||
+    if(!Array.isArray(row)||row.length!==2&&!(row.length===3&&validMissing(row[2])&&row[2]!==15)||!validId(row[0],member)||ids.has(row[0])||
       dead(row[0])||!condition(row[1]))return false
     ids.add(row[0])
   }

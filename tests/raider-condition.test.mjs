@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
+import {SharedState,restoreState} from '../src/shared-state.js'
+import {checkpoint} from '../src/coop-save.js'
+import {applyFrame,encodeFrame} from '../src/server-frame.js'
 import {house} from './raid-house.mjs'
 import {leftArm,rightLeg} from '../src/injury.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -31,7 +34,7 @@ test('a survivor returns to the same injured raider after a checkpoint and unloa
   assert.equal(back.raids.actors.get(a.id).missing,leftArm|rightLeg)
   assert.equal(back.raids.actors.get(a.id).hp,injured.hp)
   assert(!back.drops.length)
-  for(const mask of [-1,16,1.1,true,null,'3']){
+  for(const mask of [-1,15,16,1.1,true,null,'3']){
     const own=save(back)
     own.raids.groups[0].members[0].missing=mask
     assert.throws(()=>validateSurvivor(own),/raider/i)
@@ -39,4 +42,51 @@ test('a survivor returns to the same injured raider after a checkpoint and unloa
     split.raids.scars[0][2]=mask
     assert.throws(()=>validateSurvivor(split),/raider/i)
   }
+})
+
+test('a client sees the injured limb, the hit impulse and movement heading, then exports the same wound',()=>{
+  const host=occupied(),viewer=occupied(),[a]=host.raids.actors.values()
+  viewer.serverReplica=true
+  const tx={},rx={}
+  const send=()=>JSON.parse(encodeFrame(host,tx).raw)
+  assert(applyFrame(viewer,send(),rx))
+  assert(host.raids.hurt(a,148,{part:rightLeg,weapon:'warden',from:[0,-14]}))
+  a.moveYaw=1.8
+  const frame=send()
+  assert(applyFrame(viewer,frame,rx))
+  const copy=viewer.raids.actors.get(a.id)
+  assert.equal(copy.hitPart,rightLeg)
+  assert(Math.abs(a.hitYaw-copy.hitYaw)<.001)
+  assert(Math.abs(a.hitForce-copy.hitForce)<.001)
+  assert.equal(copy.missing,rightLeg)
+  assert.equal(copy.moveYaw,1.8)
+  assert.equal(occupied(save(viewer)).raids.actors.get(a.id).missing,rightLeg)
+  for(const [index,value] of [[14,22],[14,15],[15,19],[16,Infinity],[17,1.2],[18,'2'],[19,1]]){
+    const corrupt=structuredClone(frame)
+    corrupt.raids[0].find(row=>row[0]===a.id)[index]=value
+    assert.throws(()=>applyFrame(viewer,corrupt,{}),/Invalid actor/)
+  }
+})
+
+test('a shared room preserves both independent wounds when private survivors reunite',()=>{
+  const settings={seed:'Unit',mode:'survival',nonce:9}
+  const home=()=>{
+    const g=world(settings,house())
+    g.readyAtSpawn()
+    return g
+  }
+  const host=home(),visitor=home(),state=new SharedState(settings)
+  state.bind('host',host)
+  const [chief]=host.raids.actors.values()
+  host.raids.hurt(chief,140,{part:leftArm,weapon:'warden',from:[0,-11]})
+  const source=visitor.raids.actors.get(chief.id)
+  visitor.raids.hurt(source,140,{part:rightLeg,weapon:'warden',from:[0,-11]})
+  const {shared}=state.checkpoint('host')
+  const old=checkpoint(visitor,false).personal
+  const saved=restoreState(settings,old,shared)
+  const back=world({...settings,saved},house())
+  assert.equal(back.raids.actors.get(chief.id).missing,leftArm|rightLeg)
+  state.bind('guest',back,old)
+  assert.equal(host.raids.actors.get(chief.id).missing,leftArm|rightLeg)
+  assert(!host.drops.some(d=>d.id==='drop/'+chief.id))
 })
