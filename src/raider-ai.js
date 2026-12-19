@@ -120,7 +120,7 @@ function standDown(g,group,site){
   group.remaining=0
   group.lastTarget=group.lastCall=group.heard=group.challenged=group.scouts=group.trail=null
   for(const a of group.members){
-    a.clue=a.peek=a.closeIn=a.mark=null
+    a.clue=a.peek=a.closeIn=a.mark=a.interest=null
     a.nextRound=g.time+3+roll(a.seed,58)*4
   }
 }
@@ -128,6 +128,8 @@ function standDown(g,group,site){
 const searchBudget=(group,lead)=>clamp(10+dist(group.p,lead.p)/2,14,29)
 function observe(g,group,site,t,noise){
   if(t){
+    // A confirmed position supersedes every partial glimpse of the approach.
+    for(const a of group.members)a.interest=null
     trail(group,{p:t.p,y:t.y,kind:'sight'})
     if(group.phase==='idle'||group.phase==='investigate'){
       group.phase='warn'

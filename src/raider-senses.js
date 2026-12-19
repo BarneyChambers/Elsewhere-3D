@@ -61,14 +61,19 @@ function identify(g,a,t,alert,now){
   const eye=a.y+raiderHeight(a)
   if(g.space.cast(a.p,eye,t.p,height(t),.026,t.driving||null,false,true)<.998||
     g.effects.obscured(a.p,t.p,t.y))return false
-  if(d<1.26||light&&central||alert&&central&&!sneak)return true
-  const delay=(sneak?(t.speed>.5?.57:.93):t.speed>3?.12:.22)*
-    (central?1:2.35)*(alert?.56:1)*(.5+clamp(d/16,.15,1.6))
   const traces=a.traces??=new WeakMap()
   let record=traces.get(t)
   if(!record||now-record.at>.53||now<record.at)traces.set(t,record={at:now-.1,amount:0})
   const elapsed=now-record.at
   record.at=now
+  // Keep even an instant identification in the same per-observer trace.
+  // Switching stance or extinguishing a torch in full view is not cover.
+  if(d<1.26||light&&central||alert&&central&&!sneak){
+    record.amount=1
+    return true
+  }
+  const delay=(sneak?(t.speed>.86?.57:.93):t.speed>3?.12:.22)*
+    (central?1:2.35)*(alert?.56:1)*(.5+clamp(d/16,.15,1.6))
   record.amount=clamp(record.amount+Math.min(.18,elapsed)/delay-Math.max(0,elapsed-.19)*2)
   if(sneak&&record.amount<.999){
     exposed(g,t,record.amount)
@@ -104,7 +109,15 @@ function observe(g,group,site,t){
       if(alert||inside||close||dot(delta,site.door.out)>=-.3)watched=true
     }
     if(!watched&&frontRange&&!alert&&dot(facing(a.yaw),site.door.out)>.39&&
-      porch(g,site,t,a,delta,lit(t)))watched=true
+      porch(g,site,t,a,delta,lit(t))){
+      // The lookout can issue the challenge before a second guard has
+      // recognised the visitor. Only this lookout gets that confirmation.
+      const traces=a.traces??=new WeakMap()
+      const record=traces.get(t)
+      if(record){record.amount=1;record.at=g.time}
+      else traces.set(t,{at:g.time,amount:1})
+      watched=true
+    }
   }
   return watched
 }

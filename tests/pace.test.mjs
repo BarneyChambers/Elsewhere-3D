@@ -60,6 +60,25 @@ test('crowd pressure, including the horde test, stays inside the pursuit limit',
   }
 })
 
+test('slow walk softens footfalls and holding it low makes a distinct creeping pace',()=>{
+  for(const hz of [24,60,144]){
+    const g=world()
+    const step=(slow,crouch,run=false)=>{
+      g.crouch=crouch
+      advance(g,1,{w:true,d:true,slow,run},hz)
+      return {speed:g.speed,radius:g.horde.sounds.step.radius}
+    }
+    const walk=step(false,false),tiptoe=step(true,false)
+    const low=step(false,true),creep=step(true,true),burst=step(true,true,true)
+    for(const key of ['speed','radius']){
+      assert(walk[key]>tiptoe[key]&&tiptoe[key]>low[key])
+      assert(low[key]>creep[key]&&creep[key]>0)
+    }
+    assert(Math.abs(burst.speed-CROUCH_RUN_SPEED)<.001)
+    assert(burst.radius>low.radius)
+  }
+})
+
 test('holding sprint while low retains crouch, costs stamina and makes a distinct amount of noise',()=>{
   for(const hz of [24,60,144]){
     const g=world()

@@ -49,7 +49,7 @@ import {Melee} from './combat.js'
 import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
-import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED,stride} from './pace.js'
+import {RUN_SPEED,WALK_SPEED,CREEP_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED,stride} from './pace.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,tickPassengerBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction,doorPhase,guardPassages} from './interaction.js'
@@ -1045,7 +1045,9 @@ export class Game extends Survival{
     if(this.stamina>21)this.exhausted=false
     const run=this.sprint=!!(input.run&&(a||b)&&!this.attack&&!this.exhausted&&!this.swimming&&!this.focus)
     if(a||b){
-      vel=this.swimming?2.03-.41*this.immersion:this.crouch?(run?CROUCH_RUN_SPEED:CROUCH_SPEED):run?RUN_SPEED:input.slow?1.48:WALK_SPEED
+      if(this.swimming)vel=2.03-.41*this.immersion
+      else if(this.crouch)vel=run?CROUCH_RUN_SPEED:input.slow?CREEP_SPEED:CROUCH_SPEED
+      else vel=run?RUN_SPEED:input.slow?1.48:WALK_SPEED
       vel*=mobility(this)
       if(this.focus)vel*=.62
       vel*=1-this.horde.tangle
@@ -1070,7 +1072,9 @@ export class Game extends Survival{
     if(this.descent){landStep(this,dt);return}
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
-    this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(issued[this.equip.feet]?.audibility??1)
+    const quiet=input.slow&&!run&&!this.swimming&&this.speed<(this.crouch?.86:1.66)
+    const radius=this.crouch?(run?7:quiet?1.88:2.7):run?25:quiet?5.4:10
+    this.volume=this.speed<.36?1.34:radius*(issued[this.equip.feet]?.audibility??1)
     if(this.crouch&&this.speed>=.36)this.volume*=crouchNoise(this.skill('stealth'))
     const ground=this.support?deckFloor(this.space,this):this.footing(dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){

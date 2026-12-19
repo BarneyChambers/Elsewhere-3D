@@ -57,6 +57,38 @@ test('a solid return wall hides a crouched player even with their torch on',()=>
   assert.equal(g.health,100)
 })
 
+test('crouching or dimming the torch in clear sight cannot reset the warning',()=>{
+  for(const lit of [false,true]){
+    const {g,team}=scene()
+    g.space.open.add('willow/5')
+    g.p=[0,-10.7];g.crouch=g.torch=lit
+    advance(g,.19)
+    assert.equal(team.phase,'warn')
+    const end=g.raids.notice.end
+    g.crouch=true;g.torch=false
+    advance(g,.26)
+    assert.equal(team.phase,'warn')
+    assert.equal(g.raids.notice.end,end)
+    advance(g,5.4)
+    assert.equal(team.phase,'hostile')
+  }
+})
+
+test('breaking sight after a challenge cannot revive the glimpse that led to it',()=>{
+  const {g,team}=scene()
+  g.space.open.add('willow/5')
+  g.p=[0,-10.7];g.crouch=true
+  for(let i=0;i<100&&team.phase==='idle';i++)advance(g,1/60)
+  assert.equal(team.phase,'warn')
+  g.p=[-8,-20]
+  advance(g,.46)
+  assert.equal(g.raids.notice.phase,'safe')
+  assert.equal(team.phase,'idle')
+  assert(!team.trail)
+  advance(g,3)
+  assert.equal(team.phase,'idle')
+})
+
 test('a listener hears a real sprint through the wall, never tracks the survivor from that clue',()=>{
   for(const crouch of [true,false]){
     const {g,team}=scene()
