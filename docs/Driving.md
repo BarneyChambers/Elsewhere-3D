@@ -30,7 +30,7 @@ During driving, a standard gamepad can steer and look with the two sticks. Use R
 
 [Visit Loma Alta at eight in the morning](http://127.0.0.1:4173/#seed=Briar-AFCQWT&x=11945503.376&y=6504345.685&z=18.1) in Exploration. Parked cars, wrecks and junctions remain in place. The commuter crowd is gone. In the standalone Elsewhere atlas, press **T** to compare the original morning rush with the same roads at night.
 
-In Survival, listen for the double horn of a rare getaway. A driver is trying to outrun a horde. Keep clear of the bonnet. At a crawl, approach the driver's door and press **E** to take the wheel. A living driver flees on foot and the infected can catch them. A shot through exposed glass can hit the driver. Bodywork protects them. Give a driverless vehicle room to coast before approaching.
+In Survival, listen for the double horn of a rare getaway. A driver is trying to outrun a horde. Keep clear of the bonnet. When the hazard lights flash, approach the driver’s door and press **E** to take the wheel. Try it in **New game → [Getaway](Play.md#raiders-and-getaway-drivers)**. A living driver flees on foot and the infected can catch them. A shot through exposed glass can hit the driver. Bodywork protects them. Give a driverless vehicle room to coast before approaching.
 
 The car you take becomes part of your regular fleet, with its fuel, wear and contents. Check the boot and the driver's belongings. Your journal counts car thefts and driver deaths separately from infected kills. For an immediate encounter, choose **Getaway** in New game. The game creates a separate Survival save on Marham Road in Halcyon.
 

@@ -70,6 +70,15 @@ test('the player checklist uses real settings, menu choices and the backup downl
   assert(menu.includes('helpPanel()'))
 })
 
+test('Survival help explains both starts and how to act before the warning or the theft window closes',()=>{
+  const topic=topics.get('encounters')
+  assert.ok(topic)
+  const body=topicBody(topic)
+  assert(sheet.includes(body)&&inside.includes(body))
+  for(const phrase of ['Raider house','Getaway','KEEP OUT','back away','Search','hazard','driver’s door','Interact or board'])
+    assert.ok(body.includes(phrase),phrase)
+})
+
 test('the offline wiki reuses the customer steps and links limitations back to affected topics',()=>{
   const rows=pages().filter(r=>r.group==='Player help')
   const index=new Map(rows.map(row=>[row.id,row]))

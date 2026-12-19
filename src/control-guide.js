@@ -20,7 +20,7 @@ export function actionDetails(s){
     guard:['Toggle, or hold right mouse','Toggle with key or right mouse','Hold key or right mouse'][s.guardMode||0],
     dodge:'Hold a direction or default to back.'+(timing?' Also double-tap a direction within '+timing+' ms'+
       (s.toggleForward?' except forward':'')+'.':''),
-    use:'Including doors, supplies and vehicles',glasses:'Requires field glasses or the keeper’s brass scope',
+    use:'Open doors, search raiders, board vehicles or steal a slow car at the driver’s door.',glasses:'Requires field glasses or the keeper’s brass scope',
     heal:'Uses a bandage, wrap or kit',exit:'Wait until stopped',sleep:'Up to two hours',
     downshift:'Manual gears or scroll',upshift:'Manual gears or scroll',burnout:'Hold to apply power and brake',
     ahead:'Hold for power',astern:'Slow, then reverse',harbour:'Hold to limit speed near shore',

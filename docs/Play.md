@@ -139,6 +139,17 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 - **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If your starting point has no reachable opponents, the game looks for a dry street in the same world before the round begins. Moving during a round preserves the number of surviving opponents. The counter shows this round’s defeats.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
 
+### Raiders and getaway drivers
+
+In a solo game choose **New game → Raider house** or **Getaway**. These are two Survival starts in Halcyon. You can also follow the local links below with the game server running. A new start creates a separate survivor.
+
+- **[19 Hartwick Way](http://127.0.0.1:4173/?visit=raiders&survivor=choose)**. Walk towards the front door with the red **KEEP OUT** sign. The arrow points to the house. You have 5½ seconds to back away. Put about 11 metres between you and the entrance and keep clear of the windows. Wait for **Standing down**. Hitting a defender ends the warning immediately.
+- **[Marham Road](http://127.0.0.1:4173/?visit=getaway&survivor=choose)**. Keep infected enabled. Face the oncoming car and wait on the pavement. When the hazards flash, move to the driver’s door and press **E** to take the car. You need a clear exit for the driver and a speed below about 14 km/h. Use **W** to pull away before the horde catches you.
+
+In an ordinary run, groups of two to four guard selected homes. They can open the door or fire through glass. Smoke buys time. Use masonry for cover and listen for the pause when a guard reloads. Gunfire attracts infected, who can overwhelm the crew. Search each body with **E**. Look for the chief’s weapon and armour or a rucksack, and for serum on a medic. If you leave gear behind, look for a bag at the same spot after the body disappears.
+
+A getaway is rare. It needs time on the streets, a clear approach and enough infected to give chase. If you shoot the driver through the glass, the car can coast beyond the body. A driver pulled out alive tries to escape on foot. Both can leave a weapon, ammunition and road supplies. [Driving and vehicle recovery](Driving.md#the-streets-after-the-outbreak) work as usual once you take the wheel.
+
 ### First broadcast in Wrenwall
 
 Choose **Postcards → Local life → First broadcast → Survival**, then **Start here**. Each attempt gets a separate slot, the same wet morning on Prince Road and the standard Cross country rules. There is no field kit. Stand beside the marked letterbox and open **Tab** to take the fuse and battery. At the mast, stay within 40 metres for one minute. Keep a bottle of water for the survivor who answers.

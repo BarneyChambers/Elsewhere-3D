@@ -18,6 +18,15 @@ export const helpTopics=[
       'Copy a location in **Journal → Team** or use **Map → Copy view**. Paste it into **New game → World seed or Elsewhere link**. Keep the whole code, including any minus signs. Your friend needs a matching game version.',
       'Read the world clock in 24-hour time. At **00:00** a new day begins. A checkpoint uses the date and time on your device, in year-month-day order with seconds.'
     ],note:'A view shares its seed, camera, time and weather. Saved games keep your survivor and supplies. Only share a seed you are willing to reveal.'},
+  {id:'encounters',title:'Raid a house or steal a getaway car',
+    intro:'In **Survival**, armed groups have taken over some homes. The occasional driver comes through with a horde close behind. To try either encounter now, choose **New game → Raider house** or **Getaway**. Pick your survivor and choose **Start game**.',
+    steps:[
+      'Watch for **KEEP OUT** on a door. If the crew calls out, back away until they stand down. Stay until the countdown ends or hit one of them and they will open fire.',
+      'Watch the windows. Use a solid wall for cover or smoke to break their line of sight. Gunfire draws infected and the crew can turn on them.',
+      'Use **Search** on a fallen raider. You can take the weapon they carried, ammunition and supplies. Look for a medic if you need serum.',
+      'Two blasts of a horn warn of a getaway. Stay clear of the bonnet. When the hazard lights flash, get beside the driver’s door and use **Interact or board** to pull them out and take the wheel. The default key is **E**.',
+      'A shot through the windscreen can hit the driver. Let the car roll to a stop before approaching. The horde keeps coming even if the driver dies.'
+    ],note:'Keep infected enabled for a chase. Exploration has quiet streets. Parked cars are still available.'},
   {id:'boats',title:'Take a boat to sea',
     intro:'Choose **New game → Exploration → Start a sea trial** to leave Claymoor in a Reed Skiff. This starts a separate trip. You can also find boats during ordinary journeys.',
     steps:[

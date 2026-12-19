@@ -26,7 +26,7 @@ The grid uses in-game screenshots, Postcards and landform surveys. Some frames a
 
 ## From the atlas to the street
 
-Choose **Postcards → High & low → The hanging train** in Exploration. Press **N** to find Wickhaven in the atlas. The line down the middle of Clevemere Road hangs above the traffic. Press **E** at **Lift A** to go down to the shops or up to the platform. Upstairs, press **E** again and choose **Clevemere → Ride S1** to ride four stops above the streets.
+Choose **Postcards → High & low → The hanging train** in Exploration. Press **N** to find Wickhaven in the atlas. The line hangs above the middle of Clevemere Road. Press **E** at **Lift A** to go down to the shops or up to the platform. Upstairs, press **E** again and choose **Clevemere → Ride S1** to ride four stops above the streets.
 
 | Wickhaven in the atlas | Leaving Wickhaven on the S1 |
 | --- | --- |
@@ -62,6 +62,8 @@ A clouded eye or a dragging foot can give away a fresh infection. Where you find
 - **Clear a route.** In Survival, each kill is permanent. Once the body disappears, a [48-metre area around the fight](docs/Underworld.md) stays clear of new spawns on that floor until everyone moves more than 160 metres away, even if you reload. Living infected can still walk in.
 
 ## Survival after the grid goes down
+
+Look for **KEEP OUT** on residential doors. The crew inside will give you one chance to walk away. A double horn means a driver is bringing trouble down the street. Choose **New game → Raider house** or **Getaway** to [try either encounter in Survival](docs/Play.md#raiders-and-getaway-drivers).
 
 Start **[First broadcast](docs/Play.md#first-broadcast-in-wrenwall)** on Prince Road. Take a fuse and battery from the marked letterbox, repair the radio mast and defend it for a minute. Keep a bottle of water for the person who answers. Earn their trust and they can fight beside you, carry supplies and ride in the passenger seat.
 

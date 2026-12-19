@@ -63,6 +63,7 @@ test('search finds names first, filters by category and preserves user and item 
   assert.equal(searchGlossary(rows,'toggle steady','Setting')[0].id,'toggleBreath')
   assert.equal(searchGlossary(rows,'horde','Mode')[0].id,'horde')
   assert.equal(searchGlossary(rows,'','Mode').length,3)
+  for(const term of ['raider','steal car'])assert.equal(searchGlossary(rows,term,'Action')[0]?.id,'use')
   assert.equal(searchGlossary(rows,'impossiblezz').length,0)
   const escaped=termHTML({name:'<tag>',section:'<>',kind:'Item',note:'A & B',shortcut:'<short>'})
   assert(!escaped.includes('<tag>')&&!escaped.includes('<short>'))
