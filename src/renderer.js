@@ -26,7 +26,7 @@ import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorai
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
-import {flashesAllowed} from './display-options.js'
+import {flashesAllowed,gameCanvasOptions} from './display-options.js'
 import {aimBreath,recoil} from './field-motion.js'
 import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
@@ -432,7 +432,7 @@ function objectGeometry(obj){
 export class View {
   constructor(canvas,settings){
     this.settings=settings;this.canvas=canvas
-    this.gl=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false,depth:true,stencil:false})
+    this.gl=new THREE.WebGLRenderer({canvas,...gameCanvasOptions})
     this.gl.setPixelRatio(1)
     this.gl.info.autoReset=false
     this.scene=new THREE.Scene()

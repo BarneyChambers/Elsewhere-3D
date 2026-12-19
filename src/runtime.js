@@ -1,4 +1,5 @@
 import {viewSeed} from '../Elsewhere/app/view-link.js'
+import {gameCanvasOptions} from './display-options.js'
 
 // The menu must remain usable when a device cannot run the 3D world.
 // Only check the resources the game uses. Missing shortcuts are warnings.
@@ -7,8 +8,7 @@ export function inspectRuntime(env,canvas){
   try{
     // Reuse the actual game canvas. A disposable context can displace
     // an existing scene on devices with a low context count.
-    const gl=canvas.getContext('webgl2',{powerPreference:'high-performance',antialias:false,
-      alpha:false,depth:true,stencil:false})
+    const gl=canvas.getContext('webgl2',gameCanvasOptions)
     if(!gl||gl.isContextLost())throw Error()
     limits.texture=gl.getParameter(gl.MAX_TEXTURE_SIZE)
     limits.renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)

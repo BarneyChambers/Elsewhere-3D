@@ -1,3 +1,10 @@
+// Preflight may create the WebGL context before the renderer. Only the
+// full-screen colour pass targets the canvas. Scene, reflection, actor
+// and shadow passes each carry their own offscreen depth attachment.
+export const gameCanvasOptions=Object.freeze({
+  powerPreference:'high-performance',antialias:false,alpha:false,depth:false,stencil:false
+})
+
 // Modes are device preferences. The live renderer, sound and menus keep the
 // same settings object across media changes, reset and survivor switches.
 export const displayDefaults=Object.freeze({motionMode:0,flashMode:0,textScale:100,hudScale:100,highContrast:false,captionMode:0,captionDirection:0})

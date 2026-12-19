@@ -30,6 +30,16 @@ test('the preflight uses one short worker and leaves no object URL, listener or 
   assert.deepEqual([...map],[['unrelated','keep']])
 })
 
+test('the presentation canvas skips depth and multisampling when preflight acquires the context',()=>{
+  const {env,canvas,gl}=fixture()
+  const requests=[]
+  canvas.getContext=(kind,options)=>{requests.push([kind,options]);return gl}
+  assert.deepEqual(inspectRuntime(env,canvas).blocks,[])
+  assert.deepEqual(requests,[['webgl2',{
+    powerPreference:'high-performance',antialias:false,alpha:false,depth:false,stencil:false
+  }]])
+})
+
 test('graphics, worker, clone and codec failures each have a specific early explanation',()=>{
   const {env,canvas,gl}=fixture()
   const check=(overrides,display=canvas)=>inspectRuntime({...env,...overrides},display).blocks.join(' ')
