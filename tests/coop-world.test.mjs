@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CoopWorld} from '../src/coop-world.js'
+import {checkpoint,restoreCheckpoint} from '../src/coop-save.js'
+import {rightArm} from '../src/injury.js'
 import {infected} from '../src/horde.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {useDoor} from '../src/interaction.js'
@@ -334,6 +336,167 @@ test('a guest entering an unvisited bore gets local guards when the leader is on
   b.horde.seedArea()
   assert.equal(b.enemies[0].id,'station/guard')
   assert.equal(a.enemies.length,0)
+})
+
+// Start either with a new platform or with a guard both players have
+// already seen. Reunite through the real relay after independent play.
+function splitPlatform(visited=false){
+  const room=interchange(),{a,b,guest,step}=room
+  if(visited){
+    a.y=b.y=-16
+    a.horde.seedArea()
+  }
+  step()
+  assert(guest.following)
+  a.y=0;b.y=-16
+  step()
+  assert(!guest.following)
+  b.horde.seedArea()
+  assert.equal(b.enemies.length,1)
+  const [guard]=b.enemies
+  assert.equal(guard.id,'station/guard')
+  assert(guard.metro)
+  return {...room,guard}
+}
+function woundGuard(b,guard){
+  const before=guard.hp
+  b.horde.hurt(guard,148,1,null,false,false,{id:'warden',part:rightArm})
+  assert(guard.hp>0&&guard.hp<before)
+  assert.equal(guard.missing,rightArm)
+  return {hp:guard.hp,missing:rightArm}
+}
+function reunite({a,guest,step}){
+  a.y=-16
+  a.horde.seedArea()
+  step()
+  step(1.1)
+  step()
+  assert(guest.following)
+}
+function checkGuard(g,id,wound){
+  const live=g.enemies.filter(z=>z.id===id&&z.hp>0)
+  assert.equal(live.length,1)
+  assert.equal(live[0].hp,wound.hp)
+  assert.equal(live[0].missing,wound.missing)
+  assert.deepEqual(g.injuredInfected[id],wound)
+}
+
+test('a newly seeded leader cannot heal the guest’s platform guard on reunion',()=>{
+  const room=splitPlatform(),{a,b,guard,step}=room
+  const wound=woundGuard(b,guard)
+  const recover=()=>restoreCheckpoint(b,wire(checkpoint(b,false)).personal,wire(checkpoint(a,true)).shared)
+  assert.deepEqual(recover().injuredInfected[guard.id],wound)
+  step()
+  reunite(room)
+  checkGuard(b,guard.id,wound)
+  checkGuard(a,guard.id,wound)
+  assert.deepEqual(recover().injuredInfected[guard.id],wound)
+})
+
+test('an unsent injury survives a street reunion and settles once on the platform',()=>{
+  const room=splitPlatform(true),{a,b,guard,step,guest}=room
+  const send=guest.send
+  guest.send=()=>false
+  const wound=woundGuard(b,guard)
+  step()
+  b.y=0
+  step()
+  assert.deepEqual(b.injuredInfected[guard.id],wound,'a stale street snapshot cannot undo a local injury')
+  guest.send=send
+  step()
+  b.y=-16
+  reunite(room)
+  checkGuard(b,guard.id,wound)
+  checkGuard(a,guard.id,wound)
+})
+
+function settleDrops({a,b,guest,host,guard}){
+  guest.dispose();host.dispose()
+  for(const g of [a,b])g.horde.prune(true)
+  // Temporary stock mirrors have gone. Count actual belongings only.
+  const id='drop/'+guard.id
+  assert.equal([...a.drops,...b.drops].filter(f=>f.id===id).length,1)
+  assert.equal(a.stats.kills+b.stats.kills,1)
+  for(const g of [a,b]){
+    assert(Object.hasOwn(g.killed,guard.id))
+    assert(!Object.hasOwn(g.injuredInfected,guard.id))
+    assert(!g.enemies.some(z=>z.id===guard.id&&z.hp>0))
+  }
+}
+
+test('a guest kill cannot pay twice when the leader retained a platform copy',()=>{
+  const room=splitPlatform(true),{a,b,guard,step}=room
+  woundGuard(b,guard)
+  b.horde.hurt(guard,500)
+  b.horde.prune(true)
+  assert(b.drops.some(d=>d.id==='drop/'+guard.id))
+  step()
+  reunite(room)
+  // The leader must not be able to defeat the same guard again.
+  const duplicate=a.enemies.find(z=>z.id===guard.id&&z.hp>0)
+  if(duplicate)a.horde.hurt(duplicate,500)
+  settleDrops(room)
+})
+
+test('a reunion during a local fall preserves exactly one set of belongings',()=>{
+  const room=splitPlatform(),{b,guard}=room
+  b.horde.hurt(guard,500)
+  assert(Object.hasOwn(b.killed,guard.id))
+  reunite(room)
+  settleDrops(room)
+})
+
+test('one reported kill on an unvisited deck cannot empty the rest of its group',()=>{
+  const room=splitPlatform(),{a,b,guard,step}=room
+  for(const g of [a,b]){
+    g.space.get(g.p).spawns.push({id:'station/neighbour',p:[27,0],y:-16,metro:'platform'})
+  }
+  b.horde.seedArea()
+  assert.equal(b.enemies.length,2)
+  b.horde.hurt(guard,500)
+  step()
+  reunite(room)
+  for(const g of [a,b]){
+    assert(Object.hasOwn(g.killed,guard.id))
+    assert.equal(g.enemies.filter(z=>z.id==='station/neighbour'&&z.hp>0).length,1)
+  }
+})
+
+test('a split guest cannot report unknown, distant, wrong-layer or malformed conditions',()=>{
+  const {a,host,guard}=splitPlatform(true),other=infected('street',[25,0],1)
+  const far=Object.assign(infected('far',[235,0],1),{metro:true,floorY:-16})
+  a.enemies.push(other,far)
+  const [resident]=a.enemies
+  const before=resident.hp
+  const send=(seq,...rows)=>host.receive({kind:'intent',seq,commands:rows.map(row=>['condition',...row])})
+  send(1,['absent',0,0,true],[far.id,0,0,true],[other.id,0,0,false],[other.id,0,0,true],
+    [guard.id,-1,3,true],[guard.id,40,16,true],[guard.id,null,0,true],[guard.id,0,0,1])
+  assert.equal(resident.hp,before)
+  assert.deepEqual(Object.keys(a.killed),[])
+  send(2,[guard.id,39,1,true])
+  send(3,[guard.id,65,2,true])
+  assert.equal(resident.hp,39)
+  assert.equal(resident.missing,3)
+  a.time+=30
+  send(4,[guard.id,0,0,true])
+  assert.equal(resident.hp,39)
+  assert.deepEqual(Object.keys(a.killed),[])
+})
+
+test('a street guest reports a wound while the leader is on the tracks',()=>{
+  const {a,b,step}=interchange()
+  const z=infected('street',[26,0],a.seedInt)
+  a.enemies=[z]
+  step()
+  a.y=-16
+  step()
+  b.horde.hurt(b.enemies[0],20,1,null,true)
+  const hp=b.enemies[0].hp
+  step()
+  assert.equal(z.hp,hp)
+  a.y=0
+  step()
+  assert.equal(b.enemies[0].hp,hp)
 })
 
 test('a relay guest at a platform spawn gets the same four metres as the leader',()=>{

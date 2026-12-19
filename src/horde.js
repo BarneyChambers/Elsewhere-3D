@@ -482,6 +482,11 @@ export class Horde{
   // Killed IDs are permanent. These smaller, temporary footprints also
   // stop never-admitted occupants backfilling the fight when slots free up.
   // Horizontal departure, not time or another storey, ends protection.
+  clearPlatform(z){
+    const areas=this.g.metroClears
+    if(!areas.some(a=>Math.abs(a.y-z.floorY)<1&&dist2(a.p,z.p)<5**2))
+      areas.push({p:z.p.slice(),y:z.floorY})
+  }
   releaseClears(){
     const {g}=this,areas=g.metroClears
     if(!areas.length)return
@@ -899,6 +904,7 @@ export class Horde{
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     rememberInjury(g,z)
+    const split=g.coopWorld?.reportCondition?.(z)
     const from=shot?.from||helper?.p||g.p
     z.push=unit(sub(z.p,from))
     z.reaction=null
@@ -907,11 +913,10 @@ export class Horde{
     if(z.hp<=0){
       if(!g.driving&&!blast)g.sound('bodyFall',z.p,1,z.floorY,z)
       z.deadTime=g.time;g.killed[z.id]=g.clock
-      if(z.metro&&g.mode==='survival'&&!g.metroClears.some(a=>Math.abs(a.y-z.floorY)<1&&dist2(a.p,z.p)<5**2))
-        g.metroClears.push({p:z.p.slice(),y:z.floorY})
+      if(z.metro&&g.mode==='survival')this.clearPlatform(z)
       // The seat may leave before the fall completes. Keep the world drop
       // and terminal identity in the same authoritative checkpoint.
-      if(g.seatId)dropBelongings(g,z)
+      if(g.seatId||split)dropBelongings(g,z)
       if(helper){
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)

@@ -85,6 +85,39 @@ function validActor(row){
     integer(attack,0,100)&&integer(fall,0,100)&&integer(missing,0,hp?15:31)
 }
 
+// A separated guest owns combat on the inactive layer. Accept a condition
+// only for a resident or known spawn near that survivor's observed position.
+// All identity, placement, occupation and belongings still come from the game.
+function findSpawn(g,id){
+  for(const d of g.space.sectors.values()){
+    const slot=d.spawns.find(f=>f.id===id)||d.cluster?.spots.find(f=>f.id===id)
+    if(slot)return slot
+  }
+}
+function applyCondition(g,split,id,hp,missing,metro){
+  if(!split||split.metro!==metro||g.time>split.until||Object.hasOwn(g.killed,id)||
+    !number(hp,0,98)||!integer(missing,0,hp?15:31))return
+  const resident=g.enemies.find(z=>z.id===id)
+  const local=resident||findSpawn(g,id)
+  if(!local||!!local.metro!==metro||dist2(local.p,split.p)>populateAt**2)return
+  const z=resident||withInjury(g,infected(id,local.p,g.seedInt))
+  if(z.hp<=0)return
+  // Absolute observations are idempotent. A delayed report can never
+  // restore a limb, increase health or pay for the same defeat twice.
+  const next=Math.min(z.hp,hp),lost=(z.missing||0)|missing
+  if(next===z.hp&&lost===(z.missing||0))return
+  observeCondition(g,z,next,lost)
+  // With only a spawn record the leader knows the identity, not the
+  // place of death. A clearance at its home would erase nearby survivors
+  // when this party first enters the station.
+  if(!next&&resident){
+    z.deadTime=g.time
+    z.attack=z.speed=0
+    z.fall=1
+    if(z.metro&&Number.isFinite(z.floorY))g.horde.clearPlatform(z)
+  }
+}
+
 // Older readers require exactly 11 or 12 fields per actor. Attach sorted
 // row indexes to the same replacement without changing those rows.
 function validActorMetro(indices,count){
@@ -104,6 +137,7 @@ export class CoopWorld{
     this.send=send
     this.refresh=refresh
     this.sent=this.ticket=0
+    this.conditions=new Map()
     // Survive transport resets and replacement of the simulation leader.
     // Save reconciliation consumes these before applying an older checkpoint.
     game.coopDirty??=changes()
@@ -121,6 +155,7 @@ export class CoopWorld{
     for(const c of this.outbox||[])if(c[0]==='take')this.pending.delete(c[4])
     for(const request of this.requests||[])request.cancelled=true
     this.outbox=[]
+    this.separated=null
     this.previous={}
     this.shared=new Set()
     this.pursued=new WeakSet()
@@ -164,12 +199,20 @@ export class CoopWorld{
     if(this.cooldown>0)return
     this.cooldown=period
     if(this.host)this.snapshot()
-    else if(this.outbox.length){
+    else if(this.outbox.length||this.conditions.size){
       const commands=this.outbox.slice(0,maxCommands)
+      const ordinary=commands.length
+      for(const row of this.conditions.values()){
+        if(commands.length===maxCommands)break
+        commands.push(row)
+      }
       if(this.send({kind:'intent',seq:this.sent+1,commands})!==false){
-        for(const c of commands)if(c[0]==='take')this.pending.get(c[4]).sent=true
+        for(const c of commands){
+          if(c[0]==='take')this.pending.get(c[4]).sent=true
+          if(c[0]==='condition'&&this.conditions.get(c[1])===c)this.conditions.delete(c[1])
+        }
         this.sent++
-        this.outbox.splice(0,commands.length)
+        this.outbox.splice(0,ordinary)
       }
     }
   }
@@ -186,6 +229,10 @@ export class CoopWorld{
     }
     const actorMetro=[]
     const layer=nearby&&g.mode==='survival'?sharedLayer(g,peer):null
+    // Retain the last separate position briefly for a hit already in
+    // flight when the players reunite or a congested connection drains.
+    if(nearby&&g.mode==='survival'&&layer===null&&!peer.dead)
+      this.separated={p:peer.p.slice(),metro:!!g.space.metro(peer.p,peer.y),until:g.time+8}
     const crowd=layer===null?null:actors(g,peer,actorMetro,layer)
     const call=crowd&&currentCall(g,peer.p,this.lastCall)
     if(call)packet.call=call.row.slice()
@@ -289,7 +336,9 @@ export class CoopWorld{
       return
     }
     if(!this.nearby||p.dead)return
-    if(kind==='door'&&typeof value==='boolean'){
+    if(kind==='condition'&&g.mode==='survival'){
+      applyCondition(g,this.separated,id,value,c[3],c[4])
+    }else if(kind==='door'&&typeof value==='boolean'){
       const f=nearbyDoors(g.space,p,6).find(d=>d.id===id)
       if(f&&Math.abs(p.y-f.y)<2&&g.space.open.has(id)!==value&&
         (!f.pocket||canReachPanel(g.space,p,f,!value)))useDoor(g,f)
@@ -448,6 +497,14 @@ export class CoopWorld{
       this.lastBite=this.g.time+.421
     }
   }
+  reportCondition(z){
+    const g=this.g
+    if(this.host||this.following||!this.nearby||g.mode!=='survival'||!key(z.id)||
+      sharedLayer(g,this.peer)!==null||!!z.metro!==!!g.space.metro(g.p,g.y))return false
+    // Coalesce a burst into one result, even if the socket is blocked.
+    this.conditions.set(z.id,['condition',z.id,Math.max(0,z.hp),z.missing||0,!!z.metro])
+    return true
+  }
   hit(z,power,melee){
     if(!this.following)return false
     if(this.outbox.length<24)this.outbox.push(['hit',z.id,clamp(power,0,140),!!melee])
@@ -473,7 +530,9 @@ export class CoopWorld{
       if(actorMetro)a.metro=below||undefined
       if(!hp&&a.hp>0)a.deadTime=g.time
       if(dist2(a.p,p)>4**2)a.p=p
-      observeCondition(g,a,hp,missing)
+      const local=this.conditions.get(id)
+      if(local&&hp>0)observeCondition(g,a,Math.min(hp,local[2]),missing|local[3])
+      else observeCondition(g,a,hp,missing)
       a.floorY=y===null?undefined:y/100;a.speed=speed/100;a.attack=attack/100;a.fall=fall/100
       if(!actorMetro)restoreMetro(g,a,p)
       next.set(id,{actor:a,p,yaw:yaw/100})
