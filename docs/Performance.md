@@ -148,6 +148,12 @@ The worker sends the four sides of ordinary furniture and parked cars as one buf
 
 In 20 paired simulation trials the player flew at 107 m/s over Halcyon with about 88 infected. The navigation grid now reuses stationary walls. Doors, fallen trees, loose objects, vehicles and edges that cross into other sectors still respond to changes in the world. Across 238 comparisons all 43,191,288 entries in the navigation buffers matched. Noclip bypasses the horde and showed no meaningful change.
 
+### Distant scenery in the main view and reflections
+
+The worker sends one box for each run of 32 panorama triangles in large surveys. The boxes include animated rotors and all possible billboard orientations. The main and reflected cameras have separate index buffers. Both keep the source triangle order and use only the four side planes because the horizon shader adjusts depth where terrain meets the skyline.
+
+Each cut reserves room for small turns and movement. A fast pan, unsupported transform, changed source or unavailable cut falls back to the full survey. Each camera can refresh its buffer once every 12 passes, up to 4 MiB. A new survey releases both buffers. Compare the two colour targets with full draws at the same camera and animation time before changing the margins.
+
 ### Timing individual changes
 
 | Work sampled | Before | After | Validation |

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Frustum,Group,Matrix4,Mesh,OrthographicCamera,PerspectiveCamera,Scene,Vector3} from 'three'
-import {Batch,T,batchSphere,sectorBlocks} from '../src/mesh.js'
+import {Batch,T,batchSphere,panoramaBlocks,panoramaIndices,sectorBlocks} from '../src/mesh.js'
 import {geometry} from '../src/actors.js'
 import {sectorGeometry,installSectorCulling} from '../src/sector-culling.js'
-import {ground} from '../src/renderer.js'
+import {View,ground} from '../src/renderer.js'
 import {GRID,SIZE} from '../src/geo.js'
 import {coverSize} from '../src/ground-cover.js'
 
@@ -425,4 +425,120 @@ test('animated packets and rotor tips stay in the draw even when their launch po
   })
   source.attributes.position.data.needsUpdate=true
   pass(scene,view,()=>assert.equal(base.geometry,source))
+})
+
+function survey(wide=false){
+  const scene=new Scene(),cuts=installSectorCulling(scene,new Map())
+  const view={scene,sectorCuts:cuts,clearPanorama:View.prototype.clearPanorama,
+    skylineMaterial:{uniforms:{surveyPhase:{value:{set(){}}},chart:{value:null}}}}
+  const points=[],tones=[],faces=[],boxes=[]
+  function add(a,b,c,kind=0,repeat=panoramaIndices/3){
+    const id=points.length/3
+    points.push(...a,...b,...c)
+    for(let i=0;i<3;i++)tones.push(255,0,0,kind===8?kind+i:kind)
+    for(let i=0;i<repeat;i++)faces.push(id,id+1,id+2)
+    boxes.push(new Box3().setFromPoints([a,b,c].map(v=>new Vector3(...v)))
+      .expandByScalar(kind===8?40:kind===252?45:0))
+  }
+  for(let i=0;i<160;i++){
+    const x=Math.sin(i*.17)*900,z=Math.cos(i*.17)*900
+    add([x,-4,z],[x,68,z],[x+13,13,z+9])
+  }
+  // Static positions would be culled even with the reuse margin. Keep
+  // the complete motion bounds of billboards and spinning blades.
+  add([69,0,-40],[69,0,-40],[69,0,-40],8)
+  add([-69,0,-40],[-69,2,-40],[-69,1,-38],252)
+  // The horizon vertex shader can change clip Z. Retain this distant face
+  // even beyond the test camera's far plane. The final block is partial.
+  add([-600,0,-2300],[600,0,-2300],[0,75,-2300],0,1)
+  const data={origin:[0,0],position:Float32Array.from(points),colour:Uint8Array.from(tones),
+    slope:new Int8Array(tones.length),indices:wide?Uint32Array.from(faces):Uint16Array.from(faces)}
+  data.blocks=panoramaBlocks(data)
+  View.prototype.setPanorama.call(view,data)
+  return {view,scene,cuts,data,boxes,mesh:view.skyline,source:view.skyline.geometry}
+}
+
+test('panorama cuts preserve order, share vertices and keep the mirror independent across a rebase and replacement',()=>{
+  for(const wide of [false,true]){
+    const {view,scene,mesh,cuts,data,source}=survey(wide)
+    const camera=new PerspectiveCamera(55,1,.065,220),mirror=camera.clone()
+    mirror.layers.set(2);mirror.rotation.y=Math.PI
+    const draw=cam=>{
+      let part
+      pass(scene,cam,()=>{
+        part=mesh.geometry
+        assert(mesh.visible&&part!==source)
+        assert.equal(part.attributes,source.attributes)
+        assert.equal(part.index.array.constructor,data.indices.constructor)
+        assert.equal(part.boundingSphere,source.boundingSphere)
+        assert(part.drawRange.count<source.index.count*.6)
+      })
+      assert.equal(mesh.geometry,source)
+      return part
+    }
+    const main=draw(camera),reflection=draw(mirror),version=main.index.version
+    assert.notEqual(main,reflection)
+    assert.notEqual(main.index.array[0],reflection.index.array[0])
+    assert.deepEqual(main.index.array.slice(main.drawRange.count-2*panoramaIndices-3,main.drawRange.count),
+      data.indices.slice(-2*panoramaIndices-3))
+    mesh.position.set(-256,0,128)
+    camera.position.copy(mesh.position);mirror.position.copy(mesh.position)
+    camera.rotation.y=.025
+    assert.equal(draw(camera),main)
+    assert.equal(draw(mirror),reflection)
+    assert.equal(main.index.version,version)
+    camera.rotation.y=Math.PI
+    pass(scene,camera,()=>assert.equal(mesh.geometry,source))
+    assert.equal(main.index.version,version)
+    mesh.visible=false
+    pass(scene,mirror,()=>assert(!mesh.visible&&mesh.geometry===source))
+    assert(!mesh.visible)
+    let released=0
+    for(const part of [main,reflection])part.addEventListener('dispose',()=>{released++;assert.deepEqual(part.attributes,{})})
+    View.prototype.setPanorama.call(view,{...data,blocks:undefined})
+    assert.equal(released,2)
+    assert.equal(cuts.bytes,0)
+    assert.equal(mesh.parent,null)
+    const replacement=view.skyline.geometry
+    pass(scene,mirror,()=>assert.equal(view.skyline.geometry,replacement))
+    view.clearPanorama()
+  }
+})
+
+test('cached survey cuts never reject a box meeting the side planes during flight, zoom, roll or relocation',()=>{
+  const {view,scene,mesh,source,data,boxes}=survey(true)
+  const camera=new PerspectiveCamera(56,1,.065,8200)
+  let reduced=0
+  const clip=new Matrix4(),frustum=new Frustum()
+  for(let k=0;k<88;k++){
+    const leg=Math.floor(k/16),step=k%16
+    camera.fov=[56,120,16,148,47,73][leg]
+    camera.aspect=[1,2.8,.51,1,1.8,1.25][leg]
+    camera.updateProjectionMatrix()
+    camera.rotation.set(leg===3?-1.2:0,leg*1.34+step*.008,step*.006)
+    mesh.position.set(leg===2?256:0,0,leg===4?65537:0)
+    camera.position.set(leg===5?1670:step*.95,leg===3?1820:8,step*.16)
+    pass(scene,camera,()=>{
+      const part=mesh.geometry
+      if(leg===4)assert(part===source&&mesh.visible)
+      if(part===source&&mesh.visible)return
+      reduced++
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+      frustum.setFromProjectionMatrix(clip)
+      const shown=mesh.visible?part.index.array.subarray(0,part.drawRange.count):[]
+      let cursor=0
+      for(let b=0;b<boxes.length;b++){
+        const start=b*panoramaIndices
+        if(shown[cursor]===data.indices[start]){
+          const run=data.indices.subarray(start,start+panoramaIndices)
+          assert.deepEqual(shown.subarray(cursor,cursor+run.length),run)
+          cursor+=run.length
+        }else assert(!frustum.intersectsBox(boxes[b]),'missing block '+b+' at '+k)
+      }
+      assert.equal(cursor,shown.length)
+    })
+    assert(mesh.visible&&mesh.geometry===source)
+  }
+  assert(reduced>=12)
+  view.clearPanorama()
 })

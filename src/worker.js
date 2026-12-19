@@ -7,7 +7,7 @@ import {planJourney} from '../Elsewhere/src/passenger-services.js'
 import {parkingJourney} from '../Elsewhere/src/cycle-parking.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
-import {batchSphere,sectorBlocks} from './mesh.js'
+import {batchSphere,panoramaBlocks,sectorBlocks} from './mesh.js'
 import {packSectorObstacles} from './sector-packet.js'
 import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
@@ -50,6 +50,8 @@ self.onmessage=async ({data:q})=>{
       }
       data=panorama(land,q.origin,q.res,q.moved)
       files=[data.position.buffer,data.colour.buffer,data.indices.buffer,data.slope.buffer]
+      const blocks=panoramaBlocks(data)
+      if(blocks){data.blocks=blocks;files.push(blocks.buffer)}
       if(data.sheet)files.push(data.sheet)
     }else if(op==='departures'){
       data=departures(world,q.fixture)

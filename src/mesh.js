@@ -116,6 +116,36 @@ export function sectorBlocks({data,indices}){
   return boxes
 }
 
+// A panorama row can cover ten kilometres. Use shorter runs than on a
+// street so a box seldom covers both ends of the survey at a row break.
+export const panoramaIndices=32*3,panoramaTurn=.12,panoramaShift=14
+export function panoramaBlocks({position,colour,indices}){
+  if(indices.length<blockIndices*32)return
+  const boxes=new Float32Array(Math.ceil(indices.length/panoramaIndices)*6)
+  for(let start=0,b=0;start<indices.length;start+=panoramaIndices,b+=6){
+    const end=Math.min(indices.length,start+panoramaIndices)
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+    for(let i=start;i<end;i++){
+      const id=indices[i],j=id*3,k=colour[id*4+3]
+      // horizonVertex rotates a radius up to 16*sqrt(2) by any angle.
+      // A crown rises by half its height then adds two billboard axes
+      // of at most .625 heights each. All four corners fade together.
+      const r=k===252||k===253?46:k>=8&&k<80&&k!==73&&k!==74?colour[id*4]*.125*1.75:0
+      const x=position[j],y=position[j+1],z=position[j+2]
+      x0=Math.min(x0,x-r);y0=Math.min(y0,y-r);z0=Math.min(z0,z-r)
+      x1=Math.max(x1,x+r);y1=Math.max(y1,y+r);z1=Math.max(z1,z+r)
+    }
+    // For a normal change dn and constant change dc, a vertex p can
+    // move at most |dn|*|p|+|dc| closer to a clipping plane. Reserve
+    // that distance here once, letting each camera reuse its own cut.
+    const x=Math.max(-x0,x1),y=Math.max(-y0,y1),z=Math.max(-z0,z1)
+    const pad=panoramaTurn*Math.sqrt(x*x+y*y+z*z)+panoramaShift
+    boxes[b]=x0-pad;boxes[b+1]=y0-pad;boxes[b+2]=z0-pad
+    boxes[b+3]=x1+pad;boxes[b+4]=y1+pad;boxes[b+5]=z1+pad
+  }
+  return boxes
+}
+
 // One interleaved batch per detail band. Large sectors can contain
 // hundreds of thousands of vertices. Freeze each full page in place,
 // then pack once, at bake time, into the exact worker transfer size.

@@ -1,5 +1,5 @@
 import {GRID,SIZE,tileKey} from './geo.js'
-import {STRIDE,blockIndices} from './mesh.js'
+import {STRIDE,blockIndices,panoramaIndices} from './mesh.js'
 import {freeOfSessionState} from './session-state.js'
 
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -74,8 +74,8 @@ export function validWorldReply(q){
 }
 
 const indices=a=>(a instanceof Uint16Array||a instanceof Uint32Array)&&a.length%3===0
-const mesh=m=>record(m)&&m.data instanceof Float32Array&&m.data.length%STRIDE===0&&indices(m.indices)&&
-  (m.blocks==null||m.blocks instanceof Float32Array&&m.blocks.length===Math.ceil(m.indices.length/blockIndices)*6)
+const blocks=(m,stride)=>m.blocks==null||m.blocks instanceof Float32Array&&m.blocks.length===Math.ceil(m.indices.length/stride)*6
+const mesh=m=>record(m)&&m.data instanceof Float32Array&&m.data.length%STRIDE===0&&indices(m.indices)&&blocks(m,blockIndices)
 const nonNegative=n=>Number.isFinite(n)&&n>=0
 const roadSpan=(a,b)=>a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):Infinity
 const roadKinds=new Set(['Road','Bridge','Tunnel','Slip road','Roundabout'])
@@ -134,7 +134,7 @@ export function validWorldResult(task,d,terrain=false){
     case 'survey':case 'panorama':
       return record(d)&&point(d.origin)&&d.position instanceof Float32Array&&d.position.length%3===0&&
         d.colour instanceof Uint8Array&&d.slope instanceof Int8Array&&d.colour.length===d.slope.length&&
-        d.colour.length===d.position.length/3*4&&indices(d.indices)
+        d.colour.length===d.position.length/3*4&&indices(d.indices)&&blocks(d,panoramaIndices)
     case 'departures':return record(d)&&Array.isArray(d.trips)&&d.trips.every(fixture)
     case 'field':return Array.isArray(d)
     case 'route':return d===null||record(d)&&Array.isArray(d.p)&&d.p.every(point)&&

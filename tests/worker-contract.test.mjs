@@ -82,6 +82,10 @@ test('the result type, seed, sector key and buffer sizes belong to the issued re
   for(const op of ['survey','panorama']){
     assert.ok(validWorldResult({op},panorama))
     assert.ok(!validWorldResult({op},{...panorama,colour:new Uint8Array(8)}))
+    const row={...panorama,indices:new Uint32Array(99),blocks:new Float32Array(12)}
+    assert.ok(validWorldResult({op},row))
+    for(const blocks of [new Float32Array(6),new Uint32Array(12),[]])
+      assert.ok(!validWorldResult({op},{...row,blocks}))
   }
   assert.ok(!validWorldResult({op:'route'},{p:[[1,Infinity]]}))
   assert.ok(!validWorldResult({op:'tile'},mesh))

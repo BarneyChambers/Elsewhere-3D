@@ -904,6 +904,7 @@ export class View {
     geo.setAttribute('slope',new THREE.BufferAttribute(d.slope,4,true))
     const mesh=this.skyline=new THREE.Mesh(geo,this.skylineMaterial)
     mesh.frustumCulled=false;mesh.renderOrder=89;mesh.layers.enable(2)
+    this.sectorCuts?.setPanorama(mesh,d.blocks)
     this.panoramaOrigin=d.origin
     this.scene.add(mesh)
   }
