@@ -96,7 +96,10 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
       sim.post(socket,'active')
       await until(()=>socket.frames)
     }
-    aboard(pilot);await until(()=>pilot.g.helmSeat===0)
+    aboard(pilot)
+    // Snapshots are staggered. The guest must see the pilot's claim before
+    // aiming again, or the request still carries the old "Take helm" offer.
+    await until(()=>pilot.g.helmSeat===0&&rider.g.driverOf(id)==='host')
     aboard(rider);await until(()=>rider.g.helmSeat===1&&pilot.peer?.helmSeat===1)
     assert.equal(rider.peer.helm,id)
     const berth=pilot.g.p.slice()

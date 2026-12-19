@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
+import {action} from '../src/server-actions.js'
+import {choiceIntent} from '../src/interaction-choice.js'
 import {packPeer,unpackPeer} from '../src/peer-wire.js'
 import {pose,PeerMotion} from '../src/peer-motion.js'
 import {CoopSession} from '../src/coop-session.js'
@@ -11,7 +13,7 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {makeBoat} from '../src/boats/motion.js'
 import {boatChannel,readBoatChannel} from '../src/boats/channel.js'
 import {add,dist,middle,normal,tileAt} from '../src/geo.js'
-import {advance,input} from './fixture.mjs'
+import {advance,aimAt,input} from './fixture.mjs'
 import {crew,id,player,board,key,tile} from './crew-fixture.mjs'
 
 const dt=1/60
@@ -35,6 +37,32 @@ function predict({client:g,rx},ticks,keys,seq){
     rx.prediction.finish()
   }
 }
+
+test('a delayed guest frame keeps the old helm offer until the pilot claim arrives',()=>{
+  const {room,pilot,rider}=crew(),host=connection(pilot),guest=connection(rider)
+  const g=guest.client
+  function offer(){
+    const b=g.boats.get(id)
+    aimAt(g,b.p,b.waterY+.44)
+    assert.equal(g.prompt?.item.id,id)
+    return {cmd:'interact',choice:choiceIntent(g),camYaw:g.camYaw,pitch:g.pitch}
+  }
+  board(pilot);room.sync()
+  host.receive()
+  assert.equal(host.client.helmSeat,0)
+  assert.ok(!g.boatOccupied(id))
+  const stale=offer()
+  assert.equal(action(rider,stale),false)
+  assert.equal(rider.helm,null)
+
+  guest.receive()
+  assert.equal(g.driverOf(id),'host')
+  const passenger=offer()
+  assert.notEqual(passenger.choice,stale.choice)
+  assert.equal(action(rider,passenger),true)
+  assert.equal(rider.helm,pilot.helm)
+  assert.equal(rider.helmSeat,1)
+})
 
 test('authoritative fleet replacements keep the camera personal and play horn acknowledgements once',()=>{
   const {room,pilot,rider,b}=crew(),host=connection(pilot),guest=connection(rider)
