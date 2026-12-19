@@ -34,12 +34,16 @@ export function raidRows(g,p,radius=140,limit=48){
   })
 }
 
-export function raidNotice(g,n){
-  if(!n||n.until<=g.time)return null
+export function raidNotice(g,n,glance){
+  if(!n||n.until<=g.time){
+    if(glance?.until>g.time)return {phase:'glance',until:glance.until,amount:round(glance.amount)}
+    return null
+  }
   return {phase:n.phase,p:n.p,y:n.y,text:n.text,until:n.until,end:n.end,since:n.since}
 }
 
 function validNotice(n){
+  if(n?.phase==='glance')return finite(n.until,1e9)&&finite(n.amount,1)&&n.amount>=0
   return n===null||n&&phases.includes(n.phase)&&Array.isArray(n.p)&&n.p.length===2&&n.p.every(coordinate)&&
     finite(n.y,1e5)&&typeof n.text==='string'&&n.text.length<=300&&!/[<>\p{Cc}]/u.test(n.text)&&
     finite(n.until,1e9)&&(n.end==null||timestamp(n.end))&&(n.since==null||timestamp(n.since))
@@ -119,6 +123,8 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     if(fallen)g.sound('bodyFall',p,1,y)
   }
   for(const id of raids.actors.keys())if(!seen.has(id))raids.actors.delete(id)
+  raids.glance=notice?.phase==='glance'?{until:notice.until+offset,amount:notice.amount}:null
+  if(raids.glance)notice=null
   receiveSignal(g,notice,time)
   raids.notice=notice&&{...notice,until:notice.until+offset,
     end:notice.end==null?undefined:notice.end+offset,since:notice.since==null?undefined:notice.since+offset}

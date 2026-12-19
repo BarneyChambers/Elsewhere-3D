@@ -88,7 +88,7 @@ export function validRaidState(s){
     if(group.phase==='investigate'&&!lead)return false
     if(lead!==undefined&&(flee||group.phase==='idle'||!point(lead?.p)||dist2(lead.p,group.p)>48**2||
       !finite(lead.y,-1e5,1e5)||Math.abs(lead.y-group.y)>14||!finite(lead.age,0,60)||
-      !['step','noise','lure','sight','impact'].includes(lead.kind)))return false
+      !['step','noise','lure','sight','impact','glimpse'].includes(lead.kind)))return false
     groups.add(id)
     for(const a of group.members){
       if(!a||(flee?a.id!==id:!validId(a.id,member)||a.id.slice(0,-2)!==id)||

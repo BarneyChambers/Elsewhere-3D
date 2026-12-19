@@ -51,6 +51,10 @@ function patrolPoint(g,group,site,a){
 }
 
 function watch(g,group,site,a){
+  if(a.interest&&g.time-a.interest.at<.55){
+    order(a,'guard',null,0,a.interest)
+    return
+  }
   // Sentries make short, staggered circuits. The chief watches the front
   // while the stretcher bearer periodically checks the back of the room.
   const anchor=group.members.find(armed)

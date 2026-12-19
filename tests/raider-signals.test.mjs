@@ -88,3 +88,20 @@ test('unloaded, separated or invented private noises do not start searches',()=>
   advance(a,.42)
   assert.equal(crew.phase,'idle')
 })
+
+test('partial recognition reaches just the crouching visitor and stops at a solid door',()=>{
+  const {a,b,sync}=setup()
+  b.p=[0,-10.7]
+  b.crouch=true
+  a.space.open.add('willow/5')
+  sync()
+  advance(a,.32)
+  sync()
+  assert(!a.raids.glance)
+  assert(b.raids.glance?.amount>0&&b.raids.glance.amount<1)
+  assert(!b.raids.notice)
+  a.space.open.delete('willow/5')
+  advance(a,.72)
+  sync()
+  assert(!b.raids.glance)
+})

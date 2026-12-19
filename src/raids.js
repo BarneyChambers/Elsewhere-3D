@@ -31,7 +31,7 @@ export class Raids{
   get enabled(){return this.g.mode==='survival'&&!this.g.benchmark}
   restore(saved){
     restoreRaidState(this.g,this.shared,saved)
-    this.scanIn=0;this.notice=null
+    this.scanIn=0;this.notice=this.glance=null
   }
   snapshot(){
     if(!this.enabled)return
@@ -66,7 +66,7 @@ export class Raids{
   }
   relocate(){
     this.sites.clear();this.reserved.clear()
-    this.notice=null;this.scanIn=0
+    this.notice=this.glance=null;this.scanIn=0
     if(!this.g.seatId&&!this.remote)for(const group of this.groups.values())this.forget(group)
   }
   scan(){
@@ -210,6 +210,7 @@ export class Raids{
   }
   update(dt){
     const g=this.g
+    if(this.glance?.until<=g.time)this.glance=null
     if(!this.enabled||this.remote||g.serverReplica||g.flight||g.firstVisit||g.raidActive===false)return
     if(this.notice?.until<=g.time)this.notice=null
     this.scanIn-=dt

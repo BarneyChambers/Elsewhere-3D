@@ -36,6 +36,16 @@ function lit(t){
   return t.torch||t.driving&&t.vehicles?.[t.driving]?.headlights
 }
 
+// A player can feel exposed without learning a guard's coordinates. A
+// second guard in the same tick can raise the meter, never add to it.
+function exposed(g,t,amount){
+  const feed=t===g.coopWorld?.visitor?g.coopWorld.raids:t.raids
+  if(!feed)return
+  const until=(t.time??g.time)+.28
+  if(feed.glance?.until===until&&feed.glance.amount>=amount)return
+  feed.glance={amount,until}
+}
+
 // Recognition belongs to a guard and a particular person. Passing
 // briefly through the edge of a second guard's vision cannot add the
 // first guard's unfinished glimpse. Lose it quickly in real cover.
@@ -60,7 +70,21 @@ function identify(g,a,t,alert,now){
   const elapsed=now-record.at
   record.at=now
   record.amount=clamp(record.amount+Math.min(.18,elapsed)/delay-Math.max(0,elapsed-.19)*2)
+  if(sneak&&record.amount<.999){
+    exposed(g,t,record.amount)
+    if(!alert&&record.amount>.26)a.interest={p:t.p.slice(),y:t.y,amount:record.amount,at:now}
+  }
   return record.amount>=.999
+}
+
+export function lostGlimpse(g,group){
+  if(group.phase!=='idle')return
+  for(const a of group.members){
+    const point=a.interest
+    if(!point||!a.hp||a.stun||point.amount<.5||g.time-point.at<.21||g.time-point.at>.6)continue
+    a.interest=null
+    return {p:point.p,y:point.y,kind:'glimpse'}
+  }
 }
 
 function observe(g,group,site,t){

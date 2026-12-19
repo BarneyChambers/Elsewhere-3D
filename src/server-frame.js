@@ -221,7 +221,7 @@ function buildFrame(g,context,batch,channels){
   if(chase||context.chase||full||!batch?.dense||seq%2===0)channel('traffic',streets(g,batch),24000)
   context.chase=chase
   if(g.raids&&g.mode==='survival'&&(full||g.raids.actors.size||g.raids.notice||previous.raids))
-    channel('raids',[raidRows(g,g.p),raidNotice(g,g.raids.notice)],16000)
+    channel('raids',[raidRows(g,g.p),raidNotice(g,g.raids.notice,g.raids.glance)],16000)
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)

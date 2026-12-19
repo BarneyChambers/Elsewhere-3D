@@ -1,4 +1,4 @@
-import {alive,focus,front,height,muzzle,shotPath,listenOut} from './raider-senses.js'
+import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse} from './raider-senses.js'
 import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
@@ -166,7 +166,7 @@ function fire(g,group,a,t){
 
 export function think(g,group,site){
   const t=focus(g,group,site)
-  observe(g,group,site,t,listenOut(g,group))
+  observe(g,group,site,t,listenOut(g,group)||!t&&lostGlimpse(g,group))
   if(group.phase!=='idle'&&(!group.scouts||group.scouts.some(a=>!armed(a))))dispatch(group)
   if(group.phase==='hostile'&&t&&!g.space.open.has(site.door.id)&&canOpen(g,site.door)&&
     dist2(t.p,site.p)<12**2&&front(g,site,t)&&group.members.some(a=>awake(a)&&armed(a)&&

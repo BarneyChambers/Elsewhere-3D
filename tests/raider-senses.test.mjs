@@ -4,6 +4,7 @@ import {house} from './raid-house.mjs'
 import {advance,world} from './fixture.mjs'
 import {listenOut} from '../src/raider-senses.js'
 import {useDoor} from '../src/interaction.js'
+import {raidNotice,receiveRaids,validRaidChannel} from '../src/raid-channel.js'
 
 function scene(){
   const g=world({},house())
@@ -99,4 +100,34 @@ test('a latch carries inside the house but a scout opening their own door genera
   assert.deepEqual(listenOut(g,team).p,door.p)
   assert(useDoor(g,door,team.id))
   assert.equal(listenOut(g,team),undefined)
+})
+
+test('a glimpse builds in the open, vanishes behind cover and sends a guard to the old position',()=>{
+  const {g,team}=scene()
+  g.space.open.add('willow/5')
+  g.p=[0,-10.7]
+  g.crouch=true
+  advance(g,.32)
+  const low=g.raids.glance?.amount
+  assert(low>0&&low<.75)
+  advance(g,.24)
+  const signal=raidNotice(g,null,g.raids.glance)
+  assert(signal.amount>low&&signal.amount<1)
+  assert(!signal.p,'no position for the compass or map')
+  assert(!g.raids.notice)
+  assert(validRaidChannel([[],signal]))
+  for(const amount of [-1,1.2,NaN,null])assert(!validRaidChannel([[],{...signal,amount}]))
+  const viewer=world()
+  receiveRaids(viewer,[[],signal],g.time,5)
+  assert(!viewer.raids.notice)
+  assert.equal(viewer.raids.glance.amount,signal.amount)
+  assert.equal(viewer.raids.glance.until,signal.until+5)
+  g.p=[-8,-20]
+  advance(g,1.1)
+  assert(!g.raids.glance)
+  assert(!g.raids.notice)
+  assert.equal(team.phase,'investigate')
+  assert.deepEqual(team.trail.p,[0,-10.7])
+  assert.equal(team.trail.kind,'glimpse')
+  assert.equal(g.health,100)
 })

@@ -256,7 +256,7 @@ export class RaidRelay{
     return 'applied'
   }
   release(){
-    this.notice=this.claim=this.request=this.sentCar=null
+    this.notice=this.glance=this.claim=this.request=this.sentCar=null
     this.hits.clear()
     this.visible.clear()
     this.retired=null
@@ -279,7 +279,7 @@ export class RaidRelay{
     for(const id of this.local.scars.keys())if(Object.hasOwn(g.killed,id))clearScar(this.local,id)
     r.shared=this.local
     r.remote=false
-    r.notice=null
+    r.notice=r.glance=null
     this.local=null
     this.bodies=null
     g.trafficReplica=false
@@ -370,7 +370,7 @@ export class RaidRelay{
     channel('chase',car&&!transfer?streetRow(car):null)
     const fallen=retired(g,p.p)
     channel('raidRetired',fallen)
-    const rows=raidRows(g,p.p,72,32),notice=raidNotice(g,this.notice)
+    const rows=raidRows(g,p.p,72,32),notice=raidNotice(g,this.notice,this.glance)
     if(rows.length){
       const left=16000-bytes({type:'world',data:packet})-bytes(notice)
       let used=0
