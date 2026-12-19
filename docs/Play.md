@@ -40,7 +40,7 @@ In **Settings**, choose **Menu text size** or **HUD size** to enlarge either par
 
 ## Sound captions
 
-Under **Settings → Sound**, choose **Warnings** for attacks, nearby gunfire, breaking glass, skids, radio signals and other warnings. **Warnings and actions** also includes your shots, reloading, nearby footsteps, doors and equipment. Captions work with sound muted or unavailable. The setting starts **Off**.
+Under **Settings → Sound**, choose **Warnings** for attacks, nearby gunfire, raider search signals, breaking glass, skids, radio signals and other warnings. **Warnings and actions** also includes your shots, reloading, nearby footsteps, doors and equipment. Captions work with sound muted or unavailable. The setting starts **Off**.
 
 Up to three cues appear below the compass. **!** marks an urgent cue. Repeated attacks on the same side have a count. Quieter activity gives way to warnings. **Camera** directions are relative to where you look, **Compass** uses the eight compass points and **Hidden** removes the direction. A cue points to where the sound occurred. It cannot track a silent enemy. A reader can announce new cues as a group. Music, background ambience, your own footfalls and ordinary menu clicks are omitted.
 
@@ -143,10 +143,16 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 
 In a solo game choose **New game → Raider house** or **Getaway**. These are two Survival starts in Halcyon. You can also follow the local links below with the game server running. A new start creates a separate survivor.
 
-- **[19 Hartwick Way](http://127.0.0.1:4173/?visit=raiders&survivor=choose)**. Walk towards the front door with the red **KEEP OUT** sign. The arrow points to the house. You have 5½ seconds to back away. Put about 11 metres between you and the entrance and keep clear of the windows. Wait for **Standing down**. Hitting a defender ends the warning immediately.
+- **[19 Hartwick Way](http://127.0.0.1:4173/?visit=raiders&survivor=choose)**. Look for the red **KEEP OUT** sign. Walk towards the door to test the warning or stay back and press **Q** to draw out a scout. The arrow points to where the warning came from. You have 5½ seconds to back away from the crew. Wait for **Standing down**. Hitting a defender ends the warning immediately.
 - **[Marham Road](http://127.0.0.1:4173/?visit=getaway&survivor=choose)**. Keep infected enabled. Face the oncoming car and wait on the pavement. When the hazards flash, move to the driver’s door and press **E** to take the car. You need a clear exit for the driver and a speed below about 14 km/h. Use **W** to pull away before the horde catches you.
 
-In an ordinary run, groups of two to four guard selected homes. They can open the door or fire through glass. Smoke buys time. Use masonry for cover and listen for the pause when a guard reloads. Gunfire attracts infected, who can overwhelm the crew. Search each body with **E**. Look for the chief’s weapon and armour or a rucksack, and for serum on a medic. If you leave gear behind, look for a bag at the same spot after the body disappears.
+**Get past a patrol.** Groups of two to four guard selected homes. Watch the windows and wait for a guard to turn. Crouch with **C**, keep the torch off with **F** and hold **Z** to move slowly. Darkness and rain help. If the amber eye starts to fill, break sight. A guard who only caught a glimpse may come to check that spot.
+
+**Draw them out.** Sprinting, opening a door, firing or calling out can give you away. From cover, aim down an empty street and press **Shift + G** to throw a noise lure. It rings for eight seconds. A scout may follow the sound while someone else covers the house. Infected can follow it too. Listen for the crew’s whistles or enable **Sound captions → Warnings**.
+
+**Break a pursuit.** Raiders can open doors, climb stairs, fire through glass and circle around cover. Use masonry to stop bullets or smoke to break sight. Keep moving quietly while they search your last position. A loud escape can put them back on your trail.
+
+**Fight the crew.** Watch for a flinch or a pause to reload. A close shotgun blast can take off an arm or leg. A guard with one arm can still shoot and a limping guard can still follow. Gunfire draws infected, which can force the scouts to retreat. Search each body with **E**. Look for the chief’s weapon and armour or a rucksack, and for serum on a medic. If you leave gear behind, look for a bag at the same spot after the body disappears.
 
 A getaway is rare. It needs time on the streets, a clear approach and enough infected to give chase. If you shoot the driver through the glass, the car can coast beyond the body. A driver pulled out alive tries to escape on foot. Both can leave a weapon, ammunition and road supplies. [Driving and vehicle recovery](Driving.md#the-streets-after-the-outbreak) work as usual once you take the wheel.
 

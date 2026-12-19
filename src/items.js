@@ -66,7 +66,7 @@ for(const [id,name,w,note,icon='box'] of [
   ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages and washing clothes.'],['book','Field manual',.29,'Learn a permanent lesson in Journal → Trades, choose a focus in Journal → Skills or read for a random skill. Focus earns 50% more for at least four hours.','book'],
   ['service','Vehicle repair kit',1.12,'Restore 45% condition and patch one puncture beside a stopped vehicle.','craft'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
-  ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
+  ['lure','Noise lure',.25,'Throw to draw infected and raider scouts to the sound.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
   ['line','Fishing line',.12,'Fish at a river, lake or coast with bait.','drop'],['compost','Compost',.25,'Speeds up a growing plot.','tree'],
   ['matches','Matches',.03,'For lighting a campfire.','fire'],['rag','Old shirt',.26,'Can be torn into cloth.'],
   ['token','Station log',.03,'A page left by a radio operator.','book']

@@ -75,7 +75,7 @@ test('Survival help explains both starts and how to act before the warning or th
   assert.ok(topic)
   const body=topicBody(topic)
   assert(sheet.includes(body)&&inside.includes(body))
-  for(const phrase of ['Raider house','Getaway','KEEP OUT','back away','Search','hazard','driver’s door','Interact or board'])
+  for(const phrase of ['Raider house','Getaway','KEEP OUT','back away','Noise lure','amber eye','crouch','torch off','shotgun','Search','hazard','driver’s door','Interact or board'])
     assert.ok(body.includes(phrase),phrase)
 })
 

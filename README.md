@@ -63,7 +63,7 @@ A clouded eye or a dragging foot can give away a fresh infection. Where you find
 
 ## Survival after the grid goes down
 
-Look for **KEEP OUT** on residential doors. The crew inside will give you one chance to walk away. A double horn means a driver is bringing trouble down the street. Choose **New game → Raider house** or **Getaway** to [try either encounter in Survival](docs/Play.md#raiders-and-getaway-drivers).
+Look for **KEEP OUT** on residential doors. Guards patrol, send scouts to investigate noise and warn you when they spot you. If they give chase, break sight and leave quietly before they search your last position. A double horn means a driver is bringing trouble down the street. Choose **New game → Raider house** or **Getaway** to [try either encounter in Survival](docs/Play.md#raiders-and-getaway-drivers).
 
 Start **[First broadcast](docs/Play.md#first-broadcast-in-wrenwall)** on Prince Road. Take a fuse and battery from the marked letterbox, repair the radio mast and defend it for a minute. Keep a bottle of water for the person who answers. Earn their trust and they can fight beside you, carry supplies and ride in the passenger seat.
 

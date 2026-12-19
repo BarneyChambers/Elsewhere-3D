@@ -21,8 +21,11 @@ export const helpTopics=[
   {id:'encounters',title:'Raid a house or steal a getaway car',
     intro:'In **Survival**, armed groups have taken over some homes. The occasional driver comes through with a horde close behind. To try either encounter now, choose **New game → Raider house** or **Getaway**. Pick your survivor and choose **Start game**.',
     steps:[
-      'Watch for **KEEP OUT** on a door. If the crew calls out, back away until they stand down. Stay until the countdown ends or hit one of them and they will open fire.',
-      'Watch the windows. Use a solid wall for cover or smoke to break their line of sight. Gunfire draws infected and the crew can turn on them.',
+      'Watch for **KEEP OUT**. When a guard spots you, back away until the crew stands down. You have 5½ seconds. Hit one of them and the warning ends immediately.',
+      'Call out with **Q** or throw a **Noise lure** with **Shift + G**. Watch the door from cover. Both scouts and infected can come looking for the sound.',
+      'Press **C** to crouch and keep your torch off. Hold **Z** to move slowly. If the amber eye starts to fill, get behind a wall before the guard recognises you.',
+      'Watch the windows and the side streets. One raider can circle round while another fires. Break sight with smoke or masonry and move quietly away from the spot where they last saw you.',
+      'A close shotgun hit can take off a limb. A wounded guard can limp after you or fire with the other hand.',
       'Use **Search** on a fallen raider. You can take the weapon they carried, ammunition and supplies. Look for a medic if you need serum.',
       'Two blasts of a horn warn of a getaway. Stay clear of the bonnet. When the hazard lights flash, get beside the driver’s door and use **Interact or board** to pull them out and take the wheel. The default key is **E**.',
       'A shot through the windscreen can hit the driver. Let the car roll to a stop before approaching. The horde keeps coming even if the driver dies.'
