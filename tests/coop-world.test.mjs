@@ -499,6 +499,276 @@ test('a street guest reports a wound while the leader is on the tracks',()=>{
   assert.equal(b.enemies[0].hp,hp)
 })
 
+// Unlike pair.step(), the two send clocks need not be in phase. A guest
+// can cross the threshold and fight before the next leader snapshot.
+function enteringPlatform(){
+  const room=interchange(),{a,b,guest,step}=room
+  step()
+  assert(guest.following)
+  b.y=-16
+  guest.update(.02,player(a))
+  assert(!guest.following)
+  b.horde.seedArea()
+  const [guard]=b.enemies
+  assert.equal(guard.id,'station/guard')
+  return {...room,guard}
+}
+
+test('a local kill between the first split pose and the next snapshot stays terminal',()=>{
+  const room=enteringPlatform(),{a,b,guest,host,guard,step}=room
+  host.update(.02,player(b))
+  b.horde.hurt(guard,500)
+  guest.update(.13,player(a))
+  host.update(.13,player(b))
+  step()
+  reunite(room)
+  settleDrops(room)
+})
+
+test('a split injury can reach the leader before the pose showing the descent',()=>{
+  const room=enteringPlatform(),{a,b,guest,host,guard,step}=room
+  const wound=woundGuard(b,guard)
+  guest.update(.13,player(a))
+  // An unobserved change of layer is not authority to change the world.
+  assert(!Object.hasOwn(a.injuredInfected,guard.id))
+  host.update(.13,player(b))
+  step()
+  step(1.1)
+  reunite(room)
+  checkGuard(a,guard.id,wound)
+  checkGuard(b,guard.id,wound)
+})
+
+for(const [move,p,y] of [['far along the line',[-35,0],-16],['to another deck',[24,0],-24]]){
+  test('a guard that moved '+move+' cannot clear its old post on a split kill',()=>{
+    const room=splitPlatform(true),{a,b,guard,step}=room
+    const id='station/neighbour'
+    for(const g of [a,b])g.space.get(g.p).spawns.push({id,p:[27,0],y:-16,metro:'platform'})
+    // The leader still has the old position at [24,0] on the -16 m deck.
+    guard.p=p.slice();guard.floorY=y
+    b.p=[p[0]-1,0];b.y=y
+    step()
+    b.horde.seedArea()
+    assert(b.enemies.some(z=>z.id===id))
+    b.horde.hurt(guard,500)
+    step()
+    b.p=[0,0];b.y=-16
+    step()
+    reunite(room)
+    for(const g of [a,b]){
+      assert(Object.hasOwn(g.killed,guard.id))
+      assert.equal(g.enemies.filter(z=>z.id===id&&z.hp>0).length,1)
+    }
+  })
+}
+
+test('a legacy leader can ignore split reports without reviving a guest kill or blocking stock',()=>{
+  const room=interchange(),{a,b,guest,host,step}=room
+  const request=guest.send,reply=host.send
+  guest.send=({kind,seq,commands})=>request({kind,seq,
+    commands:commands.filter(c=>['door','take','hit'].includes(c[0]))})
+  host.send=packet=>{
+    const old={}
+    for(const key of ['kind','seq','actors','doors','stock','clock','receipts','bite','call'])
+      if(Object.hasOwn(packet,key))old[key]=packet[key]
+    return reply(old)
+  }
+  a.y=b.y=-16
+  a.horde.seedArea()
+  step()
+  a.y=0
+  step()
+  assert(!guest.following)
+  const [guard]=b.enemies
+  assert.equal(guard.id,'station/guard')
+  b.horde.hurt(guard,500)
+  b.horde.prune(true)
+  step()
+  reunite(room)
+  assert(Object.hasOwn(b.killed,guard.id))
+  assert(!b.enemies.some(z=>z.id===guard.id&&z.hp>0))
+  assert.equal(b.drops.filter(f=>f.id==='drop/'+guard.id).length,1)
+  a.y=b.y=0
+  const shelf=b.space.nearby(b.p,'containers',4)[0],before=b.bag.wood||0
+  a.cache[shelf.id]={wood:1}
+  step()
+  b.transfer(shelf,'wood',1)
+  step()
+  assert.equal(b.bag.wood,before+1)
+  assert.deepEqual(a.cache[shelf.id],{})
+})
+
+for(const side of ['leader','guest','both'])test('concurrent defeats leave one reward after pruning ('+side+')',()=>{
+  const room=splitPlatform(true),{a,b,guard,guest,step}=room
+  const send=guest.send
+  guest.send=()=>false
+  b.horde.hurt(guard,500)
+  step()
+  if(side!=='leader')b.horde.prune(true)
+  a.y=-16
+  step()
+  const resident=a.enemies.find(z=>z.id===guard.id&&z.hp>0)
+  assert(resident)
+  a.horde.hurt(resident,500)
+  assert(a.drops.some(f=>f.id==='drop/'+guard.id),'the leader pays before asking the guest to retire its copy')
+  if(side!=='guest')a.horde.prune(true)
+  guest.send=send
+  step()
+  step(1.1)
+  step()
+  settleDrops(room)
+})
+
+test('an earlier confirmation cannot retire a newer split wound',()=>{
+  const room=splitPlatform(true),{a,b,guest,host,guard,intents,step}=room
+  const held=[],send=host.send
+  host.send=p=>held.push(wire(p))
+  b.horde.hurt(guard,13)
+  step()
+  const wound=woundGuard(b,guard)
+  assert(held.length)
+  guest.receive(held.shift())
+  const oldest=intents.at(-1)
+  assert.equal(oldest.commands.filter(c=>c[0]==='condition').length,1)
+  guest.receive({kind:'snapshot',seq:guest.seen+1,confirmed:[[0,true],[9999,'unknown'],null]})
+  host.send=send
+  step()
+  step(1.1)
+  reunite(room)
+  checkGuard(b,guard.id,wound)
+  checkGuard(a,guard.id,wound)
+  assert.equal(guest.conditions.size,0)
+})
+
+test('a blocked confirmation retries safely without losing loot or replaying the previous intent',()=>{
+  const room=splitPlatform(true),{a,b,guest,host,guard,intents,step}=room
+  const send=host.send
+  host.send=()=>false
+  b.horde.hurt(guard,500)
+  step()
+  assert(Object.hasOwn(a.killed,guard.id))
+  assert.equal(guest.conditions.size,1)
+  step(.6)
+  assert(intents.filter(p=>p.commands.some(c=>c[0]==='condition')).length>=2)
+  host.send=send
+  step()
+  assert.equal(guest.conditions.size,0)
+  const count=intents.length
+  step(1.1)
+  assert.equal(intents.length,count)
+  reunite(room)
+  settleDrops(room)
+})
+
+test('silent or older peers never keep a stream of split reports active indefinitely',()=>{
+  const {a,b,guest,guard,step}=splitPlatform()
+  const packets=[]
+  guest.send=p=>packets.push(wire(p))
+  b.horde.hurt(guard,500)
+  for(let i=0;i<80;i++)step()
+  const count=packets.length
+  assert(count>=2&&count<=10)
+  assert.equal(guest.conditions.size,0)
+  assert(Object.hasOwn(b.killed,guard.id)&&!Object.hasOwn(a.killed,guard.id))
+  for(let i=0;i<12;i++)step()
+  assert.equal(packets.length,count)
+})
+
+test('a tunnel crowd reports all defeats in bounded batches',()=>{
+  const room=splitPlatform(),{a,b,guest,intents,snapshots,step}=room
+  const slots=Array.from({length:31},(_,i)=>({id:'station/rush/'+i,p:[-30+i,6],y:-16,metro:'platform'}))
+  for(const g of [a,b])g.space.get(g.p).spawns.push(...slots)
+  b.horde.seedArea()
+  assert.equal(b.enemies.length,32)
+  for(const z of b.enemies)b.horde.hurt(z,500)
+  for(let i=0;i<12;i++)step()
+  assert.equal(guest.conditions.size,0)
+  assert.equal(Object.keys(a.killed).length,32)
+  assert.equal(a.drops.length,0)
+  assert(intents.every(m=>m.commands.length<=12))
+  assert(snapshots.some(s=>s.confirmed?.length===12))
+  for(const data of [...intents,...snapshots])
+    assert(Buffer.byteLength(JSON.stringify({type:'world',data}))<16384)
+})
+
+
+test('retrying a wound never repeats a door or assigns it a combat receipt',()=>{
+  const {a,b,guard,host,guest,intents,step, snapshots}=splitPlatform()
+  const send=host.send
+  let dropped=false
+  host.send=p=>{
+    if(!dropped&&p.confirmed){
+      dropped=true
+      return send({...p,confirmed:undefined})
+    }
+    return send(p)
+  }
+  guest.door('hall/door',true)
+  const wound=woundGuard(b,guard)
+  step()
+  assert(dropped)
+  assert.equal(guest.conditions.size,1)
+  const first=intents.at(-1)
+  assert.deepEqual(first.commands.map(c=>c[0]),['door','condition'])
+  assert.equal(first.reports[0],0)
+  step(.4)
+  assert.equal(guest.conditions.size,0)
+  assert.deepEqual(intents.at(-1).commands.map(c=>c[0]),['condition'])
+  assert.equal(intents.at(-1).reports[0],first.reports[1])
+  assert.deepEqual(snapshots.at(-1).confirmed,[[first.reports[1],'applied']])
+  assert.deepEqual(a.injuredInfected[guard.id],wound)
+  assert.equal(b.stats.kills,0)
+})
+
+test('a delayed healthy pose during reunion cannot revive a downed guard or charge a second reward',()=>{
+  const room=splitPlatform(true),{a,b,guest,host,guard,step}=room
+  const pending=[],send=guest.send
+  guest.send=p=>{pending.push(wire(p));return true}
+  b.horde.hurt(guard,500)
+  step()
+  a.y=-16
+  step()
+  assert(guest.following)
+  assert(!b.enemies.some(z=>z.id===guard.id&&z.hp>0))
+  assert.equal(guest.conditions.size,1)
+  host.receive(pending[0])
+  guest.send=send
+  step()
+  assert.equal(guest.conditions.size,0)
+  step(1.2)
+  settleDrops(room)
+})
+
+
+test('a delayed duplicate defeat cannot refill belongings the leader already collected',()=>{
+  const room=splitPlatform(true),{a,b,guard,guest,step}=room
+  const send=guest.send
+  guest.send=()=>false
+  b.horde.hurt(guard,500)
+  b.horde.prune(true)
+  step()
+  a.y=-16
+  step()
+  a.horde.hurt(a.enemies.find(z=>z.id===guard.id),500)
+  a.horde.prune(true)
+  const id='drop/'+guard.id,drop=a.drops.find(d=>d.id===id)
+  assert(drop)
+  a.cache[id]={wood:1}
+  const initial=a.bag.wood||0
+  assert.equal(a.transfer(drop,'wood',1),1)
+  a.cleanDrop(drop)
+  assert(!a.drops.includes(drop))
+  assert(b.drops.some(d=>d.id===id))
+  guest.send=send
+  step()
+  step(1.2)
+  assert(![...a.drops,...b.drops].some(d=>d.id===id))
+  assert.equal(a.bag.wood,initial+1)
+  assert.equal(a.stats.kills,1)
+  assert.equal(b.stats.kills,0)
+  assert(!b.cache[id]&&!b.storedExpiry[id])
+})
+
 test('a relay guest at a platform spawn gets the same four metres as the leader',()=>{
   const {a,b,step}=interchange()
   a.y=b.y=-16

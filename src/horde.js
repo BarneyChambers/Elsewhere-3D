@@ -904,7 +904,7 @@ export class Horde{
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     rememberInjury(g,z)
-    const split=g.coopWorld?.reportCondition?.(z)
+    const split=g.coopWorld?.reportCondition?.(z,helper)
     const from=shot?.from||helper?.p||g.p
     z.push=unit(sub(z.p,from))
     z.reaction=null
