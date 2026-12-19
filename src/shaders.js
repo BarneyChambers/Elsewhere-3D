@@ -65,6 +65,9 @@ bool fullDetail(vec3 p){
  // cameras, where we want the detailed roofs of nearby tall buildings.
  float range=flight>.5?length(rel):length(vec3(rel.x,rel.y*.36,rel.z));
  float coverage=1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
+ // The threshold is in [0,1). Only the transition band needs a hash.
+ if(coverage==1.)return true;
+ if(coverage==0.)return false;
  float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  return coverage>threshold;
 }
@@ -2863,7 +2866,7 @@ void main(){
    light+=vec3(.048,.043,.036)*(.51+.49*hemi)*(1.-day);
    incident*=vec3(.839,.857,.916);
  #endif
- if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
+ if(foliage&&directSun!=0.)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
  #ifdef STAIR_SHADE
    ao*=stairContact(vp,n);
  #endif
@@ -2880,16 +2883,22 @@ void main(){
    }
  #endif
  vec3 col=albedo*(light+incident)*ao;
- col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;
- col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
- col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
- col=mix(col,reflections,clamp(reflectivity,.0,.94));
- #ifdef TERRAIN
- if(m==5)col+=seaGlint(reflected,waterFootprint,bubbles,shadow);
- #endif
- #if defined(STAIR_SHADE) && !defined(TERRAIN)
- if(d<37.&&hullSize[0].x>.0)waterBounce(vp,worldXZ,n,col);
- #endif
+ // Full burial replaces this colour below. Keep the normal derivatives,
+ // local lighting and wet lining outside the reflection work.
+ if(burial!=1.&&emissive<=0.){
+   if(spec!=0.){
+     if(directSun!=0.)col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;
+     if(moonlight!=0.)col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
+   }
+   if(shine!=0.&&reflected.y>-.46)col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
+   col=mix(col,reflections,clamp(reflectivity,.0,.94));
+   #ifdef TERRAIN
+   if(m==5&&(directSun!=0.||moonlight!=0.))col+=seaGlint(reflected,waterFootprint,bubbles,shadow);
+   #endif
+   #if defined(STAIR_SHADE) && !defined(TERRAIN)
+   if(d<37.&&hullSize[0].x>.0)waterBounce(vp,worldXZ,n,col);
+   #endif
+ }
  if(emissive>0.)col=albedo*emissive;
  #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
  // A cloth normal map can face away from the camera inside a fold.
@@ -2986,9 +2995,10 @@ void main(){
  }
  if(d<67.&&emissive<.95){
    for(int j=0;j<6;j++){
+     if(pools[j].w<=.0)continue;
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
-     if(fall>0.&&pools[j].w>.0){
+     if(fall>0.){
        if(paintLight[j].w<0.){
          #ifdef TERRAIN
            continue;
@@ -3043,12 +3053,14 @@ void main(){
    }
  }
  #endif
- float horizontal=length(vp.xz-cameraPosition.xz);
- float depthFog=1.-worldVisibility(horizontal,d);
- if(m==${T.harbourLamp})depthFog=1.-pow(sat(1.-depthFog),mix(.61,1.,day));
- vec3 air=airColor(ray);
- float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
- col=mix(col,air,max(depthFog,haze)*(1.-burial));
+ if(burial!=1.){
+   float horizontal=length(vp.xz-cameraPosition.xz);
+   float depthFog=1.-worldVisibility(horizontal,d);
+   if(m==${T.harbourLamp})depthFog=1.-pow(sat(1.-depthFog),mix(.61,1.,day));
+   vec3 air=airColor(ray);
+   float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
+   col=mix(col,air,max(depthFog,haze)*(1.-burial));
+ }
  if(burial>.0)col=mix(col,vec3(.038,.055,.066),burial*smoothstep(9.,79.,d));
  col=aerialClouds(col,vp);
  #ifdef TERRAIN
@@ -3237,12 +3249,17 @@ void main(){
  }
  if(quality>0&&sunFacing>.01){
    vec2 delta=sunScreen-st;
-   float shaft=0.;
-   for(int k=0;k<12;k++){
-     vec2 uv=st+delta*.044*(float(k)+j);
-     shaft+=step(.99991,textureLod(zBuffer,uv,0.).r);
+   // A low sun can project far beyond the viewport. Outside its radial
+   // falloff the twelve depth samples have zero weight.
+   float weight=max(0.,1.-length(delta)*1.27);
+   if(weight>0.){
+     float shaft=0.;
+     for(int k=0;k<12;k++){
+       vec2 uv=st+delta*.044*(float(k)+j);
+       shaft+=step(.99991,textureLod(zBuffer,uv,0.).r);
+     }
+     c+=vec3(1.,.726,.402)*shaft*.009*sunFacing*weight;
    }
-   c+=vec3(1.,.726,.402)*shaft*.009*sunFacing*max(0.,1.-length(delta)*1.27);
  }
  vec2 offset=st-.5;
  float vignette=dot(offset,offset);

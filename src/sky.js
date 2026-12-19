@@ -11,19 +11,29 @@ float airVisibility(float range,float d){
  return exp(-range*(.00072+rain*.00056+mistLevel*.00061)-min(d,8000.)*.000094);
 }
 vec3 airColor(vec3 r){
- float face=pow(sat(dot(r,sun)),8.);
- vec3 scatter=tintSun*face*(.194*directSun+.115*twilight);
+ float strength=.194*directSun+.115*twilight;
+ vec3 scatter=vec3(0.);
+ if(strength!=0.)scatter=tintSun*pow(sat(dot(r,sun)),8.)*strength;
  return horizon*.946+scatter+vec3(.29,.375,.47)*flash;
 }
 vec3 skyBase(vec3 r){
- float x=sat(dot(r,sun)),h=pow(sat(r.y),.628);
  vec3 air=airColor(r);
- vec3 space=mix(air,zenith,h);
- float radiant=smoothstep(.0,.17,r.y);
- float gold=(1.-smoothstep(.068,.51,r.y))*twilight;
- space+=vec3(.13,.021,-.041)*gold*(.41+.59*sat(dot(r.xz,sun.xz)))*radiant*(1.-storm);
- space+=tintSun*(pow(x,7.)*.11+pow(x,81.)*.188)*directSun*radiant;
- space+=vec3(.136,.272,.39)*moonlight*pow(sat(dot(r,moon)),18.);
+ vec3 space=air;
+ // Below the horizon the zenith and both radiant terms vanish.
+ // Reflected moonlight can still reach a downward ray.
+ if(r.y>0.){
+   space=mix(air,zenith,pow(sat(r.y),.628));
+   float radiant=smoothstep(.0,.17,r.y);
+   if(twilight!=0.){
+     float gold=(1.-smoothstep(.068,.51,r.y))*twilight;
+     space+=vec3(.13,.021,-.041)*gold*(.41+.59*sat(dot(r.xz,sun.xz)))*radiant*(1.-storm);
+   }
+   if(directSun!=0.){
+     float x=sat(dot(r,sun));
+     space+=tintSun*(pow(x,7.)*.11+pow(x,81.)*.188)*directSun*radiant;
+   }
+ }
+ if(moonlight!=0.)space+=vec3(.136,.272,.39)*moonlight*pow(sat(dot(r,moon)),18.);
  return space;
 }
 vec4 cloudSignal(vec2 p){
@@ -96,17 +106,19 @@ vec3 constellations(vec3 r){
 }
 vec3 firmament(vec3 r){
  vec3 col=skyBase(r);
- float x=sat(dot(r,sun));
  float horizonFade=smoothstep(-.023,.054,r.y);
  if(day<.86&&r.y>.029){
    float starVisibility=(1.-smoothstep(.0,.79,day))*smoothstep(.026,.36,r.y);
-   col+=constellations(r)*starVisibility;
+   if(starVisibility!=0.)col+=constellations(r)*starVisibility;
  }
  float radius=mix(.039,.057,twilight);
  float angular=length(r-sun);
  float disk=1.-smoothstep(radius-.0018,radius+.0018,angular);
- float glare=pow(x,103.)*.181+pow(x,398.)*.247;
- col+=tintSun*glare*directSun;
+ if(directSun!=0.){
+   float x=sat(dot(r,sun));
+   float glare=pow(x,103.)*.181+pow(x,398.)*.247;
+   col+=tintSun*glare*directSun;
+ }
  float below=1.-smoothstep(-110.,310.,cameraPosition.y-deck.x);
  col=mix(col,vec3(1.,.969,.701),disk*horizonFade*(1.-smoothstep(.687,.912,skyCover)*.974*below));
  float y=dot(r,moon);
@@ -177,7 +189,7 @@ vec3 cumulus(vec3 col,vec3 r){
  vec3 pigment=mix(cloudBase,coral,smoothstep(.0,.423,deckLight));
  pigment=mix(pigment,cloudEdge,smoothstep(.322,1.,deckLight));
  pigment=mix(pigment,gold,edgeLight*(1.-storm*.62));
- pigment+=tintSun*pow(toward,9.)*burn*directSun*.331;
+ if(directSun!=0.)pigment+=tintSun*pow(toward,9.)*burn*directSun*.331;
  pigment+=vec3(.11,.191,.296)*moonlight*(deckLight+.091);
  vec3 bank=mix(cloudBase,cloudEdge,sat(.72-scud*.69+contour*.42-thick*.19));
  pigment=mix(pigment,bank,front*.738);
@@ -211,15 +223,21 @@ vec3 chargedCloud(vec3 col,vec3 r){
  return col+vec3(.726,.891,1.)*(core+fork+exp(-abs(path)*97.)*.43)*extent*flash;
 }
 void main(){
+ // Uniform across the whole draw. Preserve cloud texture derivatives
+ // during the gradual transition down an entrance stair.
+ if(burial==1.){
+   gl_FragColor=vec4(.038,.055,.066,1.);
+   return;
+ }
  vec3 r=normalize(vRay);
- vec3 color=airColor(r);
+ vec3 air=airColor(r),color=air;
  if(r.y>.0){
    color=firmament(r);
    if(quality>0)color=cirrus(color,r);
    color=cumulus(color,r);
    color=chargedCloud(color,r);
-   color=mix(color,airColor(r),mistLevel*.743*(1.-smoothstep(.037,.69,r.y)));
-   color=mix(airColor(r),color,smoothstep(.0,.044,r.y));
+   color=mix(color,air,mistLevel*.743*(1.-smoothstep(.037,.69,r.y)));
+   color=mix(air,color,smoothstep(.0,.044,r.y));
  }else if(flight>.5&&cameraPosition.y>deck.x-195.){
    // Continue the same cloud floor past the end of the distant survey mesh.
    float farRay=(max(cameraPosition.y-deck.x,0.)+1600.)/max(.0001,-r.y);
