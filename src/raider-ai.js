@@ -1,5 +1,6 @@
+import {alive,focus,front,height,muzzle,shotPath,sight} from './raider-senses.js'
 import {attackOrder,orders} from './raid-lines.js'
-import {add,clamp,dist,dist2,dot,facing,heading,inShape,normal,pick,roll,segDist2,sub,turn,unit} from './geo.js'
+import {add,clamp,dist,dist2,facing,heading,inShape,normal,pick,roll,segDist2,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
 import {issued} from './wardrobe/ratings.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
@@ -9,24 +10,8 @@ import {blocksGuard,breach,repel} from './raid-contact.js'
 import {footingClear} from './raider-sites.js'
 
 const grace=5.5
-const watchHeight=1.42
-const height=t=>t.aimY??(t.y+(t.crouch?.84:t.driving?1.12:1.21))
-const alive=t=>t&&t.raidActive!==false&&!t.paused&&!t.dead&&!t.flight&&!t.pilot&&!t.trainTrip&&!t.passenger
 const awake=a=>a.hp>0&&!a.stun
-const muzzle=a=>({p:a.p,y:a.y+watchHeight})
 
-// Use the same openings as the player's ballistics, including boards,
-// repaired panes, lintels and the slab between two flats. Hitting an
-// occupied car reaches its chassis, never its protected occupant.
-function shotPath(space,a,t){
-  if(Math.abs(t.y-a.y)>3.3||dist2(a.p,t.p)>36**2)return false
-  return space.cast(a.p,a.y+watchHeight,t.p,height(t),.036,t.driving||null,false,true)>.998
-}
-// Smoke breaks target acquisition, never the physical path of a round
-// already fired by the owner of a shared encounter.
-function sight(g,a,t){
-  return shotPath(g.space,a,t)&&!g.effects.obscured(a.p,t.p,t.y)
-}
 export function receiveShot(g,a,power){
   if(!alive(g)||g.mode!=='survival'||g.benchmark||g.serverReplica||!a||a.hp<=0||
     !(power>0&&power<=22)||!shotPath(g.space,a,g))return false
@@ -46,38 +31,6 @@ export function receiveShot(g,a,power){
   if(!g.health)g.deathCause='Raider gunfire'
   g.sound('hurt')
   return true
-}
-
-function front(g,site,t){
-  const delta=sub(t.p,site.p)
-  if(dot(delta,site.door.out)<-.6)return false
-  // A shout through the front door is audible before the door opens.
-  // Never use this relaxed query to authorise a bullet.
-  return g.space.cast(site.p,site.y+1.41,t.p,height(t),.05,site.door)>.995
-}
-
-function trespassing(g,group,site,t,leaving){
-  if(!alive(t)||Math.abs(t.y-site.y)>2.45)return false
-  if(inShape(t.p,site.room))return true
-  if(dist2(site.p,t.p)<(leaving?10.8:8.6)**2&&front(g,site,t))return true
-  return group.members.some(a=>a.hp>0&&dist2(a.p,t.p)<(leaving?8:5.3)**2&&sight(g,a,t))
-}
-
-function focus(g,group,site){
-  const engaging=group.phase==='hostile'
-  let actor,near=Infinity
-  const consider=t=>{
-    if(!alive(t))return
-    const d=dist2(group.p,t.p)
-    if(d>36**2||d>=near||Math.abs(t.y-site.y)>3.3)return
-    if(!engaging&&!trespassing(g,group,site,t,group.phase==='warn'))return
-    if(engaging&&d>14**2&&!group.members.some(a=>a.hp>0&&sight(g,a,t)))return
-    actor=t;near=d
-  }
-  if(g.metroParty)for(const t of g.metroParty.values())consider(t)
-  else consider(g)
-  consider(g.coopWorld?.visitor)
-  return actor
 }
 
 export function announce(g,target,phase,p,y,text,length,remaining){
@@ -104,7 +57,7 @@ function tell(g,group,site,t,phase){
   // to hear the same order, even when joining halfway through a warning.
   const notify=peer=>{
     if(!peer||group.heard.has(peer))return
-    if(peer!==t&&!(safe?previous?.has(peer):trespassing(g,group,site,peer,true)))return
+    if(peer!==t&&!(safe?previous?.has(peer):group.seen?.has(peer)))return
     group.heard.add(peer)
     announce(g,peer,phase,site.p,site.y,text,duration,warn?group.remaining:null)
     if(warn)peer.log?.('Armed raiders at '+site.door.name+'. They warned me to leave.')
@@ -218,7 +171,7 @@ export function think(g,group,site){
     const intruder=breach(g,group,a)
     const target=intruder||t||site
     a.look=heading(sub(target.p,a.p))
-    a.pitch=target===site?0:Math.atan2(a.y+watchHeight-height(target),dist(a.p,target.p))
+    a.pitch=target===site?0:Math.atan2(muzzle(a).y-height(target),dist(a.p,target.p))
     if(target===site)a.look+=Math.sin(g.time*.53+roll(a.seed,43)*6.28)*.43
     a.state=a.reload?'reload':intruder||engaged?'aim':t?'warn':'guard'
     if(!(intruder||engaged)||a.reload){
