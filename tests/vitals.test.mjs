@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {drawReticle} from '../src/hud.js'
 import {condition,drawNeeds,ammoReadout} from '../src/vitals.js'
 
 const avatar=()=>({health:83,stamina:81,staminaLimit:90,food:50,water:13,energy:89,warmth:110,
@@ -74,4 +76,46 @@ test('clear the whole readout when the prop is put away',()=>{
     assert.equal(ammoReadout({...avatar(),[key]:true}),null)
   }
   assert.equal(ammoReadout({...avatar(),equip:{}}),null)
+})
+
+test('the sight shows hit, down and empty separately and restarts its reload arc after an interruption',t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document})
+  const sight={style:{setProperty(key,value){this[key]=value}}}
+  globalThis.document={getElementById:id=>{assert.equal(id,'reticle');return sight}}
+  const g={...avatar(),time:2,effects:{lastHit:-1},equip:{gun:'warden'}}
+  const paint=()=>{drawReticle(g);return sight.className}
+  assert.equal(paint(),'range warden')
+  g.shotFX={time:2,id:'warden',hit:true}
+  g.loaded.warden=0
+  assert.equal(paint(),'range warden hit')
+  g.shotFX.down=true
+  assert.equal(paint(),'range warden hit down')
+  g.focus=true
+  g.reload={id:'warden',progress:.64}
+  assert.equal(paint(),'range warden shoulder refilling')
+  assert.equal(sight.style['--sweep'],'64')
+  g.time+=.2
+  g.reload=null
+  assert.equal(paint(),'range warden shoulder spent')
+  for(const [f,percent] of [[0,'0'],[.124,'12'],[.995,'100'],[1,'100']]){
+    g.reload={id:'warden',progress:f}
+    assert.equal(paint(),'range warden shoulder refilling')
+    assert.equal(sight.style['--sweep'],percent)
+  }
+  g.loaded.warden=6
+  g.reload=null
+  assert.equal(paint(),'range warden shoulder')
+  g.equip={}
+  assert.equal(paint(),'guard')
+})
+
+test('first hit, empty and reload cues use simple paint without new gradient or mask passes',()=>{
+  const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
+  const sight=source('shell.html').match(/<span id="reticle"[^>]*>[\s\S]*?<\/span>/)?.[0]
+  assert.match(sight,/aria-hidden="true"/)
+  assert.match(sight,/<circle\b[^>]*pathLength="100"/)
+  const rules=(source('ui.css')+'\n'+source('vitals.css')).match(/(?:#reticle|\.loadCue)[^{}]+{[^{}]+}/g)
+  assert.ok(rules.some(rule=>rule.includes('var(--sweep')))
+  for(const rule of rules)assert.doesNotMatch(rule,/(?:gradient\(|\bmask(?:-image)?:|\bclip-path:|drop-shadow\()/)
 })

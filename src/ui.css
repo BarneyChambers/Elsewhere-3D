@@ -252,13 +252,18 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #reticle.warden{--ring:13px}
 #reticle.grouse{--ring:36px}
 #reticle.range::after{content:"";position:absolute;inset:50% auto auto 50%;width:calc(var(--ring) + var(--rise,0px));height:calc(var(--ring) + var(--rise,0px));transform:translate(-50%,-50%);border:1px solid #ffefd1c9;box-shadow:0 0 2px #0005;border-radius:50%;transition:width .052s,height .052s}
-#reticle.shoulder::after{border-block-color:transparent;box-shadow:none;filter:drop-shadow(0 1px 2px #14131a)}
+#reticle.shoulder::after{border-block-color:transparent;box-shadow:none}
 #reticle.range.eye{--ring:15px;background:#ffdf8d;box-shadow:0 0 1px 1px #0b141ac9}
-#reticle.eye::after{border-color:transparent #fff1cd;box-shadow:none;filter:drop-shadow(0 1px 2px #14131a)}
+#reticle.eye::after{border-color:transparent #fff1cd;box-shadow:none}
 #reticle.range.spent{background:#ff925c}
 #reticle.range.spent::after{border-color:#ff925c}
-#reticle.range.refilling::after{width:30px;height:30px;border:0;background:conic-gradient(#ffda90 var(--progress),#1518219e 0);mask:radial-gradient(circle,transparent 11px,black 12px);box-shadow:none}
-#reticle.range.hit::after{border:none;border-radius:0;box-shadow:none;background:linear-gradient(45deg,transparent 46%,#fff2cb 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff2cb 47% 53%,transparent 54%);mask:radial-gradient(circle,transparent 4px,black 5px 11px,transparent 12px);width:24px;height:24px}
+/* A first hit or reload can otherwise wait for the browser to compile
+   gradient, mask and clip effects. The SVG arc measures one turn as 100. */
+#reticle.range:is(.refilling,.hit)::after{content:none}
+#reticle svg{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#reticle.hit .hitMark,#reticle.refilling .reloadRing{display:block}
+#reticle:not(.down) .downEdge{display:none}
+#reticle .reloadRing circle:last-child{stroke-dasharray:var(--sweep,0) 100}
 .testKit{display:flex;align-items:center;gap:9px;cursor:pointer;margin-top:12px;color:var(--paper);font:600 17px Barlow,sans-serif}
 .testKit input{accent-color:var(--warm);margin:0}
 .testKit span{font:var(--mono);text-transform:uppercase;font-size:11px;color:var(--warm);letter-spacing:.07em}
@@ -408,7 +413,6 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #reticle.eye.reflex:not(.spent,.hit,.refilling)::after{display:none}
 #reticle.eye.scope:not(.spent,.hit,.refilling)::after{display:none}
 #reticle.range.eye.scope{width:3px;height:3px;box-shadow:0 0 1px 1px #4b110d,0 0 5px #eb3b1d8a}
-#reticle.range.hit.down::after{background-color:#e56438;clip-path:polygon(0 10%,10% 0,50% 40%,90% 0,100% 10%,60% 50%,100% 90%,90% 100%,50% 60%,10% 100%,0 90%,40% 50%)}
 .action.siteHint{max-width:min(90vw,740px);white-space:normal;line-height:1.6;text-align:center}
 .siteHint strong{color:#ffbb90}
 #home :focus-visible,#panel :focus-visible{outline:3px solid #ffd580;outline-offset:-3px;box-shadow:inset 0 0 0 5px #182733;scroll-margin:6px}

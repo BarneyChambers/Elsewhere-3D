@@ -252,7 +252,7 @@ export function drawReticle(g){
   mark.className=g.board?.pickup?'hide':combatSight(g)
   const spread=g.equip.gun?Math.min(64,dispersion(g)*700)+(recoil(g)?.spread||0)*8:0
   mark.style.setProperty('--rise',Math.round(spread)+'px')
-  if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
+  if(g.reload)mark.style.setProperty('--sweep',String(pct(g.reload.progress*100)))
 }
 export function drawHud(g,view,settings,metrics,activeControls=''){
   const scope=!!view.eyeView?.scoped

@@ -17,7 +17,18 @@
     <canvas id="compass" width="960" height="125"></canvas>
     <div id="time"></div>
   </div>
-  <div id="markers"></div><span id="reticle"></span>
+  <div id="markers"></div>
+  <span id="reticle" aria-hidden="true">
+    <svg class="hitMark" width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <defs><path id="hitTicks" d="M4 4l5 5 M15 15l5 5 M4 20l5-5 M15 9l5-5"/></defs>
+      <use class="downEdge" href="#hitTicks" stroke="#e56438" stroke-width="3.6"/>
+      <use href="#hitTicks" stroke="#fff2cb" stroke-width="2"/>
+    </svg>
+    <svg class="reloadRing" width="30" height="30" viewBox="0 0 30 30" fill="none" stroke-width="3.5">
+      <circle cx="15" cy="15" r="13.25" stroke="#1518219e"/>
+      <circle cx="15" cy="15" r="13.25" stroke="#ffda90" pathLength="100" transform="rotate(-90 15 15)"/>
+    </svg>
+  </span>
   <div id="flightStick" hidden aria-hidden="true">
     <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5">
       <path d="M10 20V10H20 M100 10H110V20 M110 100V110H100 M20 110H10V100 M10 60H16 M104 60H110 M60 10V16 M60 104V110" opacity=".74"/>
