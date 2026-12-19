@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {spokenLine,orders,attackOrder} from '../src/raid-lines.js'
+import {spokenLine,orders,attackOrder,callRaidLine} from '../src/raid-lines.js'
 import {Sound} from '../src/audio.js'
 import {Mixer,mixDefaults,syncOffset,region} from '../src/audio-mixer.js'
 import {planCue,cues,variation,channelOf,actionLimit,loopLimit,victim,handling} from '../src/audio-cues.js'
@@ -170,7 +170,7 @@ function audioContext(){
     createConvolver:gain,
     createBuffer:(ch,n)=>({getChannelData:()=>new Float32Array(n)}),
     createBufferSource:()=>({...gain(),playbackRate:param(),start(t,offset,duration){
-      this.duration=duration
+      this.duration=duration;this.offset=offset
       assert(t>=0&&offset>0)
       if(this.loop)assert(this.loopEnd>this.loopStart)
       else assert(duration>0)
@@ -181,6 +181,51 @@ function audioContext(){
   }
 }
 const banks={index,action:'YQ==',place:'YQ=='}
+
+test('patrol signals use three short directional patterns within the original effects bank',async()=>{
+  const s=new Sound(fakeSettings(),random),ctx=audioContext(),heights=[]
+  await s.attach(ctx,banks)
+  const g={p:[0,0],y:4,time:0,camYaw:0,raids:{},space:{cast(_p,_ear,_to,y){heights.push(y);return .7}}}
+  g.sound=(event,...args)=>s.play(event,g,...args)
+  const a={p:[-5,-4],y:7.3,hp:90}
+  const played=kind=>{
+    const before=s.mixer.voices.size
+    assert.ok(callRaidLine(g,a,kind))
+    const added=[...s.mixer.voices].slice(before)
+    assert.equal(added.length,2)
+    for(const v of added){
+      assert.equal(v.follow,null)
+      assert.equal(v.channel,'effects')
+      assert.ok(v.pan.pan.value<0)
+      assert.ok(v.priority<7)
+      assert.ok(v.filter.frequency.value<1300)
+    }
+    g.time=ctx.currentTime+=3.3
+    return added
+  }
+  const [investigate,gear]=played('investigate')
+  const [search,answer]=played('search')
+  const [back,cloth]=played('return')
+  assert.equal(gear.plan.family,'gear')
+  assert.equal(cloth.plan.family,'cloth')
+  const take=region(index,s.mixer.banks,'call')
+  for(const note of [investigate,search,answer,back]){
+    assert.equal(note.plan.family,'call')
+    assert.ok(note.source.offset>=take.offset)
+    assert.ok(note.source.offset+note.source.duration<=take.offset+take.duration)
+  }
+  assert.ok(search.source.duration<investigate.source.duration)
+  assert.ok(answer.start>search.start+search.source.duration/search.plan.rate)
+  assert.ok(answer.plan.rate>search.plan.rate)
+  assert.equal(back.source.offset,take.offset+.32)
+  assert.ok(back.source.duration>investigate.source.duration)
+  assert.deepEqual(heights,[8.51,8.51,8.51])
+  assert.ok(s.play('call',g))
+  assert.ok(s.play('raidWarning',g,a.p,1,a.y))
+  s.opts.effects=0
+  assert.equal(s.play('raidReturn',g,a.p,1,a.y),false)
+  s.mixer.dispose()
+})
 
 test('a human challenge sounds twice through a door and escalates independently of the player whistle',async()=>{
   const s=new Sound(fakeSettings(),random),ctx=audioContext(),heights=[]

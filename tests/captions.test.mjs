@@ -8,6 +8,8 @@ import {loadDisplay} from '../src/display-options.js'
 import {settingsContent} from '../src/panels.js'
 import {lightning} from '../src/climate.js'
 import {world} from './fixture.mjs'
+import {callRaidLine} from '../src/raid-lines.js'
+import {raidBeacon} from '../src/raid-alert.js'
 
 const scene=()=>({time:0,p:[0,0],camYaw:0,y:0,enemies:[],vehicles:{},health:100,stamina:100})
 const track=(settings={})=>new Sound({captionMode:1,mute:true,...settings})
@@ -55,6 +57,61 @@ test('a muted getaway arrival captions the first playable frame and never a with
     s.update(g,true)
     assert.deepEqual(labels(s)??[],withdrawn?[]:['Getaway horn'])
   }
+})
+
+test('patrol captions identify a heard action once, without tracking the speaker or overlapping house orders',()=>{
+  const g=scene(),s=track(),a={p:[7,0],y:3.22,hp:90}
+  g.raids={}
+  g.sound=(event,...args)=>s.play(event,g,...args)
+  assert.ok(callRaidLine(g,a,'investigate'))
+  assert.deepEqual(s.captions.read(),{
+    lines:[{text:'Raider checks a noise',direction:'Right · Above',urgent:false}],
+    notice:'Raider checks a noise, Right · Above'
+  })
+  a.p[0]=-3;g.time=.4
+  s.update(g,true)
+  assert.equal(s.captions.read().lines[0].direction,'Right · Above')
+  assert.equal(raidBeacon(g),null)
+  assert.equal(s.ctx,undefined)
+  assert.equal(callRaidLine(g,a,'search'),false)
+  g.time=3
+  assert.ok(callRaidLine(g,a,'search'))
+  assert.deepEqual(s.captions.read().lines,[{text:'Raider searching',direction:'Left · Above',urgent:false}])
+  s.play('raidWarning',g,[0,-3],1,0)
+  assert.deepEqual(labels(s),['Raider warning'])
+  g.time=6
+  assert.ok(callRaidLine(g,a,'return'))
+  assert.deepEqual(labels(s),['Raider heads back'])
+  g.raids.notice={phase:'safe',until:12,text:'Keep moving.',p:[0,-9]}
+  assert.deepEqual(labels(s),[])
+  g.time=10
+  assert.equal(callRaidLine(g,a,'investigate'),false)
+  assert.equal(g.raids.notice.text,'Keep moving.')
+})
+
+test('a listener hears only nearby transitions, sharing a budget across guards and resetting on a fresh raid',()=>{
+  const heard=[],g={...scene(),raids:{},sound:(...args)=>heard.push(args)}
+  const actor={p:[0,-5],hp:90,y:0}
+  for(const invalid of [{hp:0},{stun:.3},{role:'driver'},{p:[24,0]},{y:-6}]){
+    assert.equal(callRaidLine(g,{...actor,...invalid},'search'),false)
+  }
+  assert.equal(callRaidLine(g,actor,'constructor'),false)
+  for(const flag of ['photo','flight','dead','trainTrip']){
+    g[flag]=true
+    assert.equal(callRaidLine(g,actor,'search'),false)
+    g[flag]=false
+  }
+  assert.ok(callRaidLine(g,actor,'investigate'))
+  for(let i=0;i<100;i++)assert.equal(callRaidLine(g,{...actor,p:[i%8,0]},'search'),false)
+  g.time=4
+  assert.equal(callRaidLine(g,actor,'investigate'),false)
+  assert.ok(callRaidLine(g,actor,'search'))
+  g.time=8.1
+  assert.ok(callRaidLine(g,actor,'investigate'))
+  g.raids={}
+  assert.ok(callRaidLine(g,actor,'return'))
+  assert.deepEqual(heard.map(([id])=>id),['raidInvestigate','raidSearch','raidInvestigate','raidReturn'])
+  assert.ok(heard.every(([,p,amp,y])=>p===actor.p&&amp===1&&y===actor.y))
 })
 
 test('a muted lunge and a wall warning reach the visual channel from all eight bearings, matching audible warnings',()=>{

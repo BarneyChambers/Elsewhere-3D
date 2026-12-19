@@ -206,13 +206,15 @@ export class Mixer{
     filter.frequency.value=Math.min(rel.cutoff,.464*ctx.sampleRate)
     const amp=gainNode(ctx,key?0:plan.gain*rel.gain)
     const start=ctx.currentTime+(plan.delay||0)
-    // A whistle or horn tap uses just the attack of its banked sound.
-    // Fade separately from distance gain so tracking a moving car can't
-    // cancel the release or expose a hard cut in the source waveform.
-    const duration=plan.clip?Math.min(sample.duration,plan.clip):sample.duration
+    // A whistle or horn tap can use a short segment within a single
+    // recording. Bound both ends to its own bank region. Fade separately
+    // from distance gain so tracking can't expose a hard cut.
+    const inset=!key&&plan.inset>0&&plan.inset<sample.duration?plan.inset:0
+    const duration=plan.clip?Math.min(sample.duration-inset,plan.clip):sample.duration-inset
     let envelope
     if(duration<sample.duration){
-      envelope=gainNode(ctx)
+      envelope=gainNode(ctx,inset?0:1)
+      if(inset)glide(envelope.gain,1,start,.0025)
       glide(envelope.gain,0,start+Math.max(0,duration/plan.rate-.034),.004)
       src.connect(envelope).connect(filter)
     }else src.connect(filter)
@@ -234,7 +236,7 @@ export class Mixer{
       src.start(start,sample.offset)
       this.loops.set(key,v)
     }else{
-      src.start(start,sample.offset,duration)
+      src.start(start,sample.offset+inset,duration)
       this.voices.add(v)
     }
     return v

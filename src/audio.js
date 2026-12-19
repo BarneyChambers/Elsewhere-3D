@@ -247,6 +247,12 @@ export class Sound{
         delay:warn?.357:.082,clip:.27,channel:'effects',priority:7,room},rel)
       if(warn)layer('gear',.14,.01,.91)
     }
+    if(event==='raidInvestigate')layer('gear',.134,.083,1.04)
+    if(event==='raidSearch'){
+      this.mixer.play({family:'call',gain:.29*amp,rate:plan.rate*1.23,delay:.229,
+        clip:.171,channel:'effects',priority:4,room},rel)
+    }
+    if(event==='raidReturn')layer('cloth',.124,.153,.916)
     if(event==='raiderHit'&&follow&&this.due('raidGasp',t,.25)){
       const voice=follow.role!=='driver'&&follow.seed%4===1?'hurtF':'hurt'
       layer(voice,follow.hp>0?.294:.357,.042,(follow.hp>0?1.03:.877)+((follow.seed>>3)&7)*.012)

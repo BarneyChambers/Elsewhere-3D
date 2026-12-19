@@ -1,6 +1,7 @@
 import {clamp,dist2,facing,mix,turn} from './geo.js'
 import {driverLook,raiderLook} from './raider-kit.js'
 import {clearScar,rememberScar,validMissing} from './raid-state.js'
+import {patrolSignal,raiderStep} from './raid-lines.js'
 
 // Identity determines the kit in both builds. Never replicate a weapon
 // definition, a bag, a target object or the group's decision state.
@@ -87,6 +88,7 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     if(dist2(p,g.p)>180**2||raids.remote&&hp>0&&Object.hasOwn(g.killed,id))continue
     seen.add(id)
     const old=raids.actors.get(id)
+    const previous=old?.state,travelled=old?.travel
     const a=old||look(g.seedInt,id)
     const fired=shot!=null&&shot!==a.remoteShot&&Math.abs(time-shot)<.5
     const struck=hit!=null&&old?.hp>0&&hit!==a.remoteHit&&Math.abs(time-hit)<.5
@@ -104,6 +106,11 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     }
     if(hp===0)g.killed[id]??=g.clock
     if(!old)raids.actors.set(id,a)
+    else{
+      if(!notice)patrolSignal(g,a,previous)
+      if(travel>travelled)raiderStep(g,a,p)
+      else if(travel<travelled)a.nextStep=travel+.34
+    }
     if(fired)g.sound(a.gun,p,1,y,a)
     if(struck)g.sound('raiderHit',p,.9,y,a)
     if(fallen)g.sound('bodyFall',p,1,y)

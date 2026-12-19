@@ -45,6 +45,8 @@ const effects={
   empty:['deny',.295,6,.306,.91,.036],radio:['radio',.334,7,.398,1,.009],
   lure:['lure',.534,5,.422,1,.051],call:['call',.351,6,.726,1,.042],
   raidWarning:['call',.504,9,.68,.956,.015],raidHostile:['rack',.557,9,.56,.867,.035],
+  raidInvestigate:['call',.32,5,1.4,1.085,.03],raidSearch:['call',.307,5,1.4,.946,.021],
+  raidReturn:['call',.259,4,1.4,.921,.026],
   raiderHit:['hit',.479,6,.09,.963,.047],getawayHorn:['horn',.565,8,.97,1.044,.009],
   craft:['craft',.407,5,.217,1,.062],build:['build',.481,5,.432,.972,.071],
   mountBike:['buckle',.183,4,.124,1.168,.063],derailleur:['fastener',.079,3,.079,1.4,.093],
@@ -181,6 +183,11 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
     key:contact?(localFoot?'foot':'follower'):event,
     gain:clamp(levelScale,0,1.75)*level,rate:speed*(1+variation*(random()*2-1))}
   if(event==='raidWarning')plan.clip=.27
+  // 'call' contains two separately shaped notes. A short rise, a double
+  // chirp and the second falling note remain distinct through a closed door.
+  if(event==='raidInvestigate')plan.clip=.237
+  if(event==='raidSearch')plan.clip=.136
+  if(event==='raidReturn'){plan.inset=.32;plan.clip=.481}
   if(event==='getawayHorn')plan.clip=.196
   return plan
 }

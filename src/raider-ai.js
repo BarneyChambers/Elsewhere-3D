@@ -1,5 +1,5 @@
 import {alive,focus,front,height,muzzle,shotPath,listenOut} from './raider-senses.js'
-import {attackOrder,orders} from './raid-lines.js'
+import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
 import {issued} from './wardrobe/ratings.js'
@@ -176,7 +176,9 @@ export function think(g,group,site){
   for(const a of group.members){
     if(!awake(a))continue
     const intruder=armed(a)&&breach(g,group,a)
+    const previous=a.state
     const clear=decide(g,group,site,a,t,intruder)
+    patrolSignal(g,a,previous)
     if(!clear){
       if(a.state==='pursue')a.delay=Math.max(a.delay,.23)
       continue

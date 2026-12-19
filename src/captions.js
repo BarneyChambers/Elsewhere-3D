@@ -22,6 +22,8 @@ const alert={
   empty:['Empty weapon',3],radio:['Radio signal',3],clock:['Clock chimes',3],
   lure:['Lure sounds',3],call:['Whistle',3],horn:['Car horn',3],
   raidWarning:['Raider warning',4,'raiders'],raidHostile:['Raiders attack',4,'raiders'],
+  raidInvestigate:['Raider checks a noise',3,'patrol'],raidSearch:['Raider searching',3,'patrol'],
+  raidReturn:['Raider heads back',3,'patrol'],
   getawayHorn:['Getaway horn',3],
   bikeHorn:['Motorbike horn',3],airhorn:['Air horn',3],cycleBell:['Bike bell',3]
 }
@@ -96,8 +98,13 @@ export class Captions{
     const level=point&&Math.abs(y-g.y)>2.6?(y>g.y?'Above':'Below'):''
     const group=family+'/'+(side==null?'here':sector(side))
     const row={text,priority,group,angle,p:point,level,at:time,until:time+(priority>=3?2.7:1.9),fresh:true,count:1}
+    if(family==='patrol')row.patrol=true
     const list=this.rows
-    for(let j=list.length-1;j>=0;j--)if(list[j].until<=time)list.splice(j,1)
+    for(let j=list.length-1;j>=0;j--){
+      const r=list[j]
+      if(r.until<=time||r.patrol&&family==='raiders')list.splice(j,1)
+      else if(row.patrol&&r.group.startsWith('raiders/'))return
+    }
     const i=list.findIndex(r=>r.group===group)
     if(i>=0){
       const old=list[i]
@@ -151,6 +158,12 @@ export class Captions{
   // A change in bearing is useful visually, but the live region only
   // announces new events and groups simultaneous sounds into one update.
   read(){
+    // An explicit warning or encounter banner takes precedence, including
+    // a silent clear or stand-down notice arriving before the next update.
+    if(this.game?.raids?.notice?.until>this.game?.time&&this.rows.some(r=>r.patrol)){
+      this.rows=this.rows.filter(r=>!r.patrol)
+      this.dirty=true
+    }
     if(!this.dirty)return null
     this.dirty=false
     const g=this.game

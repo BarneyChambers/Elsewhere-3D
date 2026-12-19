@@ -3,6 +3,7 @@ import {crawling,disarmed,legs} from './injury.js'
 import {footingClear} from './raider-sites.js'
 import {guideRaider,raiderFooting} from './raider-route.js'
 import {height,muzzle,sight} from './raider-senses.js'
+import {raiderStep} from './raid-lines.js'
 
 const close=(a,b,r=.34)=>dist2(a.p,b.p)<r*r&&Math.abs(a.y-b.y)<.42
 const away=(a,site)=>!close(a,{p:a.post,y:site.y},.35)
@@ -226,11 +227,7 @@ export function moveGuard(g,group,site,a,dt){
     guideRaider(g,group,site,a,a.goal,dt,speed)
     if(a.speed>.1){
       if(!a.track)a.look=a.moveYaw
-      if(a.travel>=(a.nextStep??.34)){
-        a.nextStep=a.travel+(a.missing&legs?.49:a.speed>2.6?1.05:.73)
-        const gain=clamp(.29+.13*a.speed,.29,.83)
-        g.sound(g.space.room(a.p,a.y)?'floor':'step',a.p,gain,a.y,a)
-      }
+      raiderStep(g,a)
     }
   }
   if(a.look!=null){

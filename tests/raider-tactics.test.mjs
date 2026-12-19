@@ -6,6 +6,7 @@ import {dist,dist2} from '../src/geo.js'
 import {validRaidState} from '../src/raid-state.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {arms,legs,leftLeg} from '../src/injury.js'
+import {raidRows,receiveRaids} from '../src/raid-channel.js'
 
 function scene(options={},tile=house()){
   const g=world(options,tile)
@@ -57,6 +58,39 @@ test('a distraction sends a scout through the doorway, sweeps the last clue, the
   assert(states.has('return'))
   assert.equal(team.phase,'idle')
   assert(crew.every(a=>!outside(g,a)))
+})
+
+test('real footsteps and distinct search signals reach both listeners without replay or idle chatter',()=>{
+  const {g}=scene(),other=world({},house())
+  const signals=new Set(['raidInvestigate','raidSearch','raidReturn'])
+  const sync=()=>{other.time=g.time;receiveRaids(other,[raidRows(g,g.p),null],g.time)}
+  const recording=t=>{
+    const calls=[],steps=[]
+    t.sound=(id,p,v,y,a)=>{
+      if(signals.has(id))calls.push(id)
+      if(a?.group&&(id==='floor'||id==='step'))steps.push([id,p,v,y])
+    }
+    return {calls,steps}
+  }
+  const local=recording(g),remote=recording(other)
+  g.p=other.p=[-8,-20]
+  g.crouch=true
+  sync()
+  for(let i=0;i<100;i++){run(g,.1);sync()}
+  for(const r of [local,remote])assert.deepEqual(r.calls,[])
+  g.horde.hear([5,-10],47,8,true)
+  for(let i=0;i<240;i++){
+    run(g,.1)
+    sync()
+    const n=remote.steps.length
+    sync()
+    assert.equal(n,remote.steps.length)
+  }
+  for(const r of [local,remote]){
+    assert.deepEqual(r.calls,[...signals])
+    assert(r.steps.some(s=>s[0]==='step'))
+    assert(r.steps.some(s=>s[0]==='floor'))
+  }
 })
 
 test('a sprint outside the blind wall brings a patrol around the building, quiet passage does not',()=>{
