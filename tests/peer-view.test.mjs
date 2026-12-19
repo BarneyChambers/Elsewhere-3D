@@ -17,6 +17,7 @@ import {propMesh} from '../src/field-props.js'
 import {weaponMaterial} from '../src/weapon-finish.js'
 import {View} from '../src/renderer.js'
 import {Fleet} from '../src/vehicles.js'
+import {makeCaravan} from '../src/caravan.js'
 import {world,flat} from './fixture.mjs'
 
 const peer=()=>({name:'Robin',p:[2,0],y:0,yaw:.6,speed:3,outfit:'hiker'})
@@ -281,6 +282,34 @@ test('a moving peer joins the existing vehicle batch without overwriting a local
   const record=band.records.get(band.key(g.vehicles.same,false))
   const matrix=band.solid.mesh.getMatrixAt(record.solid.row,new Matrix4())
   assert.equal(matrix.elements[12],28)
+})
+
+test('a car and trailer blocking a scoped shot stay visible when nearer cars switch to cheaper meshes',async()=>{
+  const t=flat(),beyond=flat(0,-1),v=view()
+  t.vehicles=[{id:'close',model:0,p:[28,0],y:0,yaw:0}]
+  const car={id:'far',model:1,p:[0,-140],y:0,yaw:0,u:[0,-1]}
+  beyond.vehicles=[car]
+  beyond.caravans=[makeCaravan(car,'tour/far')]
+  const g=world({mode:'explore'},t)
+  g.integrate(beyond)
+  const fleet=new Fleet()
+  v.mat=new ShaderMaterial()
+  await fleet.init(v)
+  const draw=()=>{
+    fleet.sync(v,g)
+    assert(g.space.project(g.p,1,[0,-150],1)<1)
+    return fleet.bands.map(b=>b.count)
+  }
+  v.settings={quality:2};v.quality=2
+  assert.deepEqual(draw(),[0,1,1])
+  const trailer=fleet.touring.pool[0].body
+  assert(trailer.visible)
+  v.quality=0
+  assert.deepEqual(draw(),[0,0,2])
+  assert(trailer.visible)
+  v.settings.quality=0
+  assert.deepEqual(draw(),[0,0,1])
+  assert(!trailer.visible)
 })
 
 test('two remote passengers and drivers share one physical body per vehicle with independent doors',()=>{

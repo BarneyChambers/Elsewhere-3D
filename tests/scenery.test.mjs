@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,Euler,Color,InstancedMesh,BufferGeometry,MeshBasicMaterial,BoxGeometry,Frustum,Plane,Vector3,Scene} from 'three'
+import {Matrix4,Euler,Color,InstancedMesh,InstancedBufferAttribute,BufferGeometry,MeshBasicMaterial,BoxGeometry,Frustum,Plane,Vector3,Scene} from 'three'
 import {Scenery} from '../src/scenery.js'
+import {StreetActors} from '../src/street-actors.js'
 
 function sample(){
   const scene=new Scenery()
@@ -19,6 +20,50 @@ function sample(){
 }
 
 const planter=(x,tone=0x90afa0)=>({key:'planter',p:[x,1],theta:.4,y:2,tone,scale:1,tilt:0})
+
+test('automatic detail changes keep street obstacles in the same GPU slots until the preset changes',()=>{
+  const {sector,view,group,sync,versions,x}=sample()
+  sector.scenery.push(planter(9),planter(46),planter(74))
+  view.settings={quality:2}
+  sync()
+  const stored=versions()
+  for(const q of [1,0,1,0]){
+    view.quality=q
+    sync()
+    assert.equal(group.count,3)
+    assert.deepEqual([x(0),x(1),x(2)],[9,46,74])
+    assert.deepEqual(versions(),stored)
+  }
+  view.settings.quality=1;sync()
+  assert.equal(group.count,2)
+  view.settings.quality=0;sync()
+  assert.equal(group.count,1)
+})
+
+test('cheaper street actors still show pedestrians at the selected distance',()=>{
+  const {view,game:g}=sample()
+  const bands=Array.from({length:12},()=>{
+    const geo=new BufferGeometry()
+    geo.setAttribute('crossPose',new InstancedBufferAttribute(new Float32Array(4),2))
+    return new InstancedMesh(geo,new MeshBasicMaterial(),2)
+  })
+  const actors=Object.assign(Object.create(StreetActors.prototype),{bands,frame:new Matrix4(),colour:new Color(),scale:new Vector3()})
+  const people=new Map([20,96].map(x=>[x,{id:'walk'+x,p:[x,0],y:0,yaw:0,v:0}]))
+  g.seedInt=7
+  g.traffic={cars:new Map(),people,pose:body=>body}
+  const draw=()=>{
+    actors.sync(view,g,0)
+    const counts=[0,0,0]
+    bands.forEach((b,i)=>{counts[i%3]+=b.count})
+    return counts
+  }
+  view.settings={quality:2}
+  assert.deepEqual(draw(),[1,0,1])
+  view.quality=0
+  assert.deepEqual(draw(),[0,1,1])
+  view.settings.quality=0
+  assert.deepEqual(draw(),[0,1,0])
+})
 
 test('stationary street and room props keep their GPU data until a slot or origin changes',()=>{
   const {sector,view,game,group,sync,versions,x}=sample()

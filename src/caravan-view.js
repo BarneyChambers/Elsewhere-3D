@@ -3,7 +3,7 @@ import {add,normal,clamp,decay,dist2} from './geo.js'
 import {carRotation} from './driver.js'
 import {camper} from './caravan.js'
 import {geometry} from './actors.js'
-import {flashesAllowed} from './display-options.js'
+import {selectedQuality,flashesAllowed} from './display-options.js'
 import {blink} from './vehicle-electrics.js'
 import {shell,galleyCover,galleyShelf,parkedJack,drawPin,runningLights,awning,touringWheel} from './caravan-body.js'
 
@@ -56,7 +56,7 @@ export class TouringFleet{
   }
   sync(g,shadows,origin){
     const {view,order,pool}=this,[x,z]=origin
-    const limit=[81,128,171][view.quality],fine=[24,42,59][view.quality]
+    const limit=[81,128,171][selectedQuality(view)],fine=[24,42,59][view.quality]
     order.length=0
     for(const t of Object.values(g.caravans)){
       const d=dist2(t.p,g.p)

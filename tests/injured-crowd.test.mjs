@@ -9,7 +9,8 @@ import {costumeRow} from '../src/infected-costumes.js'
 import {outfits} from '../src/professions.js'
 import {injuredRows,injuryRow} from '../src/injured-motion.js'
 import {fragmentLimit} from '../src/wound-view.js'
-import {world} from './fixture.mjs'
+import {flat,world} from './fixture.mjs'
+import {contactProfile} from '../src/infected-hit.js'
 import {head,limbs,trunk} from '../src/injury.js'
 import {seamLayout} from '../src/skin-seams.js'
 
@@ -221,6 +222,36 @@ test('an alert, two blocked recoveries and two reaches retain identity and yield
   z.stagger=.36;z.attack=0
   assert.equal(sync(),5)
   assert(live.freeze(z).every(Number.isFinite))
+})
+
+test('automatic effects preserve a scoped target and the sampled hit capsules of a moving threat',async()=>{
+  const {view,crowd}=await renderCrowd(),g=world()
+  g.integrate(flat(0,-1))
+  const walker=infected('walker',[0,-23],7),target=infected('scope',[0,-130],11)
+  walker.speed=1.22;walker.phase=.29
+  g.enemies=[walker,target]
+  g.aim={p:[0,0],y:1.34,axis:[0,0,-1]}
+  view.settings.quality=2
+  const sample=()=>{
+    crowd.sync(view,g)
+    let coverage=0
+    for(const b of crowd.bands)for(let i=0;i<b.bodies;i++){
+      const a=b.instanceMatrix.array
+      if(a[i*16+14]===target.p[1])coverage=a[i*16+15]
+    }
+    return {coverage,fraction:crowd.blends.get(walker).fraction,
+      capsules:contactProfile(walker,g.aim,0,g.horde.contacts.palette)}
+  }
+  const high=sample()
+  assert(high.coverage>0&&high.fraction>0)
+  for(const quality of [1,0,1,2]){
+    view.quality=quality
+    assert.deepEqual(sample(),high)
+  }
+  view.quality=view.settings.quality=0
+  const manual=sample()
+  assert.equal(manual.coverage,0)
+  assert.equal(manual.fraction,0)
 })
 
 test('the closest visible threat keeps detail as the quality budget fills',async()=>{

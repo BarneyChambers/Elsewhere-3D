@@ -26,7 +26,7 @@ import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorai
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
-import {flashesAllowed,gameCanvasOptions} from './display-options.js'
+import {selectedQuality,flashesAllowed,gameCanvasOptions} from './display-options.js'
 import {aimBreath,recoil} from './field-motion.js'
 import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
@@ -740,8 +740,8 @@ export class View {
     this.applyQuality(this.sceneQuality())
     this.canvas.dataset.resolution=width+' × '+height
   }
-  // The requested preset still owns the pixel budget and streaming ring.
-  // Only the live render uses the temporary detail level.
+  // The requested preset owns the pixel budget and visibility range.
+  // Effects can adapt without hiding cover or moving the fog closer.
   sceneQuality(g){
     const s=this.settings
     return s.adaptive&&s.adaptiveEffects&&!g?.photo&&!g?.benchmark?
@@ -750,7 +750,7 @@ export class View {
   applyQuality(q){
     this.quality=q
     this.uniforms.quality.value=q
-    this.uniforms.drawLimit.value=[146,216,258][q]
+    this.uniforms.drawLimit.value=[146,216,258][selectedQuality(this)]
     this.uniforms.mirrorOn.value=0
   }
   makeWeather(){
@@ -1107,6 +1107,7 @@ export class View {
   }
   syncTiles(g,lights){
     const {origin,quality:q,uniforms:u}=this,p=g.p
+    const doorReach=selectedQuality(this)===0?34:doorRadius
     this.openLeaves.length=0
     this.detailLate=0
     for(const t of this.tiles.values()){
@@ -1136,7 +1137,7 @@ export class View {
       t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
       for(const door of nearbyRooms(t,p[0],p[1]).doors){
         const {f}=door,distance=dist2(p,f.p)
-        if(distance>=(f.roller?rollerRadius:q===0?34:doorRadius)**2){
+        if(distance>=(f.roller?rollerRadius:doorReach)**2){
           door.mesh?.removeFromParent()
           continue
         }

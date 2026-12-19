@@ -3,7 +3,7 @@ import {Sphere,Vector3,Mesh,Quaternion,ShaderMaterial} from 'three'
 import {guns} from './field-kit.js'
 import {opticChoices,weaponFit} from './weapon-design.js'
 import {moves} from './combat.js'
-import {flashesAllowed} from './display-options.js'
+import {selectedQuality,flashesAllowed} from './display-options.js'
 import {visibleGear} from './peer-motion.js'
 import {blades,weaponMove} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
@@ -356,7 +356,8 @@ export class PeerPlayers{
     order.sort((a,b)=>a.rank-b.rank)
     const limit=view.citizens?[3,5,7][view.quality]:Infinity
     let budget=limit
-    let voices=[4,8,12][view.quality]
+    // Adaptive graphics must not drop nearby gunfire or explosion captions.
+    let voices=[4,8,12][selectedQuality(view)]
     for(let i=0;i<order.length;i++){
       const v=order[i]
       const a=v.sample,shadow=this.shadows<6?soles[this.shadows]:null

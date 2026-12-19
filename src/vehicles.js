@@ -1,4 +1,4 @@
-import {flashesAllowed} from './display-options.js'
+import {selectedQuality,flashesAllowed} from './display-options.js'
 import {Euler,Matrix4} from 'three'
 import {classics} from './classics.js'
 import {VehicleShadows} from './vehicle-shadows.js'
@@ -32,7 +32,8 @@ export class Fleet{
     this.touring=new TouringFleet(view)
   }
   sync(view,g,peerCar){
-    const origin=view.origin,q=view.quality,fine=[11,17,23][q]**2,near=[24,38,56][q]**2,far=[88,126,169][q]**2
+    const origin=view.origin,q=view.quality,fine=[11,17,23][q]**2,near=[24,38,56][q]**2
+    const far=[88,126,169][selectedQuality(view)]**2
     this.omitted=this.deferred=this.nearOmitted=0
     const bands=this.bands,steady=!flashesAllowed(view.settings),still=view.settings?.motion===false
     for(const b of bands)b.begin()

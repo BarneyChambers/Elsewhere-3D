@@ -1,3 +1,4 @@
+import {selectedQuality} from './display-options.js'
 import {crowdFrame} from './wardrobe/physique.js'
 import {clothingKey} from './wardrobe/distributions.js'
 import {infectionStage} from './wardrobe/encounters.js'
@@ -405,7 +406,10 @@ export class Crowd{
     }
   }
   sync(view,g){
-    const q=view.quality,origin=view.origin
+    // A magnified sight can reach the far band. Solo shots sample the
+    // displayed contact pose, including its interpolated limbs. Preserve
+    // both the visible range and that pose when effects adapt mid-aim.
+    const q=selectedQuality(view),origin=view.origin
     g.horde.contacts.palette=this.live
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()

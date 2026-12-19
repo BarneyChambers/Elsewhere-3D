@@ -135,6 +135,22 @@ test('separate camera and strafe, bare hands, reaching a latch, clothing and sta
   assert.equal(s.interaction,null)
 })
 
+test('automatic graphics preserve the selected voice budget for nearby shots and blast warnings',async()=>{
+  for(const quality of [0,2]){
+    const {g,view,tick}=scene(2),sounds=[]
+    view.settings.quality=quality
+    view.quality=0
+    g.sound=id=>sounds.push(id)
+    g.peers[0].events=Array.from({length:4},(_,i)=>[i+1,100,'shot','fw003',i+1,'air'])
+    g.peers[1].events=[[1,100,'blast',[2,1,-7],9,1,0,false]]
+    await tick()
+    await tick()
+    const expected=Array(4).fill('fw003')
+    if(quality===2)expected.push('boom')
+    assert.deepEqual(sounds,expected)
+  }
+})
+
 test('rapid fire and blast cues play once on a repeated draw, in independent world coordinates',async()=>{
   const {g,view,players,tick}=scene(2),sounds=[]
   g.sound=(id,p)=>sounds.push([id,p])

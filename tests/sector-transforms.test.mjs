@@ -88,7 +88,7 @@ test('only nearby doors enter the scene graph, even with a quality switch or a l
     scene,mat,doorGeo:Array(5).fill(model),shutters:[],tiles:new Map(),openLeaves:[],
     quality:0,origin:[0,0],uniforms:{drawLimit:{value:258},detailFade:{value:0},powder:{value:1}}
   })
-  const doors=[0,33.9,34,59,66,97,108,111,117,185].map((x,i)=>({
+  const doors=[0,33.9,34,59,66,97,108,111,117,185,40].map((x,i)=>({
     id:String(i),p:[x,5],a:[x,5],u:[0,1],out:[-1,0],y:0,w:1.42,roller:i===7,finish:0
   }))
   const d={...flat(),labels:[],lights:[],doors,mask:new Uint8Array(4),
@@ -96,11 +96,13 @@ test('only nearby doors enter the scene graph, even with a quality switch or a l
   const g={p:[0,5],time:0,space:{open:new Set()},doorTimers:{}}
   view.addTile(d)
   const t=view.tiles.get(d.key)
-  for(const [x,q] of [[0,0],[0,2],[7,2],[7.1,2],[9,0],[10,1],[110,2],[155,2],[181,2],[0,2]]){
+  const steps=[[0,0],[0,2],[0,0,2],[0,0,1],[0,0,0],[7,2],[7.1,2],[9,0],[10,1],[110,2],[155,2],[181,2],[0,2]]
+  for(const [x,q,preset] of steps){
     g.p[0]=x;view.quality=q
+    view.settings=preset===undefined?undefined:{quality:preset}
     view.syncTiles(g,[]);scene.updateMatrixWorld()
     for(const {mesh,f} of t.doors){
-      const active=Math.abs(f.p[0]-x)<(f.roller?102:q?59:34)
+      const active=Math.abs(f.p[0]-x)<(f.roller?102:(preset??q)?59:34)
       assert.equal(mesh?.parent===t.group,active,'door '+f.id+' at '+x)
       if(active){
         assert(mesh.visible)

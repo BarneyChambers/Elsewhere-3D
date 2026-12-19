@@ -1,3 +1,4 @@
+import {selectedQuality} from './display-options.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
@@ -158,7 +159,7 @@ export class Scenery{
     }
   }
   sync(view,g){
-    const max=[42,63,86][view.quality],threshold=(max+HALF*1.42)**2
+    const max=[42,63,86][selectedQuality(view)],threshold=(max+HALF*1.42)**2
     const m=this.instance,e=this.rotation
     const shifted=this.x!==view.origin[0]||this.z!==view.origin[1]
     this.x=view.origin[0];this.z=view.origin[1]

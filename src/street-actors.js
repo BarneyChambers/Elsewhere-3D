@@ -1,3 +1,4 @@
+import {selectedQuality} from './display-options.js'
 import {identity} from './wardrobe/identity.js'
 import {FittingRoom} from './wardrobe/live.js'
 import * as THREE from 'three'
@@ -116,7 +117,8 @@ export class StreetActors{
     this.fittings?.begin()
     for(const b of this.bands)b.count=b.fittedCount=0
     const q=view.quality,traffic=g.traffic
-    const near=[13,19,24][q]**2,mid=[25,42,56][q]**2,far=[54,84,118][q]**2
+    const near=[13,19,24][q]**2,mid=[25,42,56][q]**2
+    const far=[54,84,118][selectedQuality(view)]**2
     const m=this.frame,origin=view.origin
     const show=(body,driver)=>{
       const d=dist2(g.p,body.p)
