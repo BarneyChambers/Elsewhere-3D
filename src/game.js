@@ -76,6 +76,7 @@ import {Space,suppressWrecks} from './space.js'
 import {recoverParking,restoreParking} from './parking.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
+import {restoreMetro} from './population.js'
 import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
 import {restoreBar} from './action-bar.js'
@@ -247,6 +248,10 @@ export class Game extends Survival{
     for(const drop of this.drops)if(tileAt(drop.p)===d.key&&!drop.story){
       if(drop.support)placeCargo(this,drop,drop.support)
       else drop.y=(this.space.metro(drop.p,drop.y)?.y??this.space.ground(drop.p))+(drop.kind==='crate'?.4:.12)
+    }
+    // A saved guard can be outside the initial ring of playable terrain.
+    if(this.mode==='survival'&&d.underground?.length)for(const z of this.enemies){
+      if(z.metro==null&&Number.isFinite(z.floorY)&&tileAt(z.p)===d.key)restoreMetro(this,z)
     }
     if(this.ready&&!this.flight&&!this.serverReplica)this.horde.seedArea(d)
   }

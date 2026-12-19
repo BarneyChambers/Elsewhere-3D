@@ -343,6 +343,29 @@ const key=(x,z)=>(x&mask)*binsPerAxis+(z&mask)
 const origin=[0,0]
 const schedules=new WeakMap(),swept=new WeakMap()
 
+// A station guard may have followed another seat out of local interest.
+// Build this lookup only on the first otherwise admissible metro spawn
+// after a dedicated room has repartitioned its actors.
+function metroResidents(party){
+  const residents=new Map()
+  for(const peer of party.values())if(!peer.dead){
+    for(const z of peer.enemies)residents.set(z.id,z)
+  }
+  return residents
+}
+
+function watchesSpawn(player,p,y){
+  return dist2(p,player.p)+(y-player.y)**2<4**2||
+    player.aim&&spawnExposed(player,p,y)&&player.space.cast(player.p,player.y+1.4,p,y+1.25,.08)>.99
+}
+function metroExposed(g,p,y){
+  if(watchesSpawn(g,p,y))return true
+  if(g.metroParty?.size>1)for(const peer of g.metroParty.values()){
+    if(peer!==g&&!peer.dead&&watchesSpawn(peer,p,y))return true
+  }
+  return false
+}
+
 // A pose may change every frame. A swing belongs to one survivor, car,
 // companion or guest session until it ends. Keep those references out of
 // saves, just like the dedicated seat assignment.
@@ -373,6 +396,7 @@ export function prepareHorde(games,entries){
     pool:[],used:[],actors:[],climbs:new Climbers(),windowQueue:new Set(),sounds:[]}
   room.actors.length=room.sounds.length=0
   room.listeners=games
+  room.metroResidents=null
   for(const g of games){
     const h=g.horde
     h.shared=room
@@ -448,7 +472,7 @@ export class Horde{
   releaseClears(){
     const {g}=this,areas=g.metroClears
     if(!areas.length)return
-    const players=this.metroParty?[...this.metroParty.values()]:[g]
+    const players=g.metroParty?[...g.metroParty.values()]:[g]
     for(let i=areas.length-1;i>=0;i--){
       const area=areas[i]
       if(!players.some(player=>!player.dead&&dist2(area.p,player.p)<=160**2))areas.splice(i,1)
@@ -474,12 +498,20 @@ export class Horde{
     // A crowded intersection can already fill every slot before descent.
     // Keep the inactive layer for the return trip, outside this layer's budget.
     let remaining=MAX_INFECTED
-    for(const z of g.enemies)if(!!z.metro===underground)remaining--
+    // Living metro occupants can leave interest before their home sectors
+    // unload. A sector's permanent marks must not keep them from returning.
+    const residents=underground?new Set():null
+    let party
+    for(const z of g.enemies){
+      if(!!z.metro===underground)remaining--
+      // A legacy co-op transfer may not have recovered its layer yet.
+      residents?.add(z.id)
+    }
     if(remaining<=0)return
     const addOne=(d,f,group)=>{
       const spawned=d.spawned
       if(remaining<=0||spawned.has(f.id))return
-      if(!!f.metro!==underground)return
+      if(!!f.metro!==underground||residents?.has(f.id))return
       if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
@@ -489,9 +521,23 @@ export class Horde{
       if(d.deferred?.get(f.id)>g.time)return
       if(f.metro&&g.metroClears.some(a=>Math.abs(a.y-f.y)<=4&&dist2(a.p,f.p)<=48**2))return
       if(Object.hasOwn(g.killed,f.id)||f.wreck&&g.wreckage[f.wreck]||
-        g.enemies.some(z=>z.id===f.id)||!f.metro&&distance<(group?26:16)**2){
+        !f.metro&&(g.enemies.some(z=>z.id===f.id)||distance<(group?26:16)**2)){
         spawned.add(f.id)
         return
+      }
+      if(f.metro&&g.metroParty?.size>1){
+        // A joining seat seeds before its first partition. Otherwise all
+        // seats reuse a single lookup for this outer simulation tick.
+        if(!party){
+          party=this.shared?.metroResidents??metroResidents(g.metroParty)
+          if(this.shared)this.shared.metroResidents=party
+        }
+        const peer=party.get(f.id)
+        if(peer){
+          residents.add(f.id)
+          if(dist2(peer.p,g.p)<=populateAt**2&&g.space.get(peer.p))remaining--
+          return
+        }
       }
       const clear=q=>{
         if(f.metro){
@@ -517,15 +563,15 @@ export class Horde{
       }
       // Check the final offset too. Retry a watched spot after the player
       // looks away instead of deleting an entire gathering or popping it in.
-      const visible=f.metro?(distance+(f.y-g.y)**2<4**2||
-        g.aim&&spawnExposed(g,q,f.y)&&g.space.cast(g.p,g.y+1.4,q,f.y+1.25,.08)>.99):spawnExposed(g,q)
+      const visible=f.metro?metroExposed(g,q,f.y):spawnExposed(g,q)
       if(visible){
         d.deferred??=new Map()
         d.deferred.set(f.id,g.time+1.15)
         return
       }
+      if(f.metro)residents.add(f.id)
+      else spawned.add(f.id)
       d.deferred?.delete(f.id)
-      spawned.add(f.id)
       const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
       z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
       z.outfit=dutyRole(z.outfit,z.attire)
@@ -541,7 +587,9 @@ export class Horde{
         z.yaw=f.yaw
       }
       z.radius=f.wreck?2.6:group?5.2:3.6
-      g.enemies.push(withInjury(g,z))
+      const resident=withInjury(g,z)
+      g.enemies.push(resident)
+      if(f.metro)party?.set(f.id,resident)
       remaining--
     }
     // A single platform can span several sectors. Give the nearest guards
@@ -551,7 +599,7 @@ export class Horde{
       d.spawned??=new Set()
       if(underground){
         for(const f of d.spawns){
-          if(!f.metro||d.spawned.has(f.id))continue
+          if(!f.metro||d.spawned.has(f.id)||residents.has(f.id))continue
           const range=dist2(f.p,g.p)
           // 108 m is already inside the watched cone. On a long straight,
           // admit the next group before it reaches draw distance. Only look

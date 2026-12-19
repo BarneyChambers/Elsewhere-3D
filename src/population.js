@@ -82,6 +82,15 @@ export function withInjury(g,z){
   return {...z,hp:wound.hp,missing:wound.missing||0}
 }
 
+// Earlier co-op poses carried a height without the underground flag.
+// Match the actor's own surveyed deck, never the observer or a blended
+// position. An absent sector can be retried when its geometry arrives.
+export function restoreMetro(g,z,p=z.p){
+  if(g.mode!=='survival'||z.metro!=null||z.hp<=0||!Number.isFinite(z.floorY))return
+  const deck=g.space.metro(p,z.floorY)
+  if(deck&&Math.abs(deck.y-z.floorY)<=.16)z.metro=true
+}
+
 // Network actors can become a solo export or the next simulation leader.
 // Use the actual condition received, including its wire precision. The
 // authoritative world already owns the loot of a downed actor.

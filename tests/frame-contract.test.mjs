@@ -94,6 +94,36 @@ test('a future channel or actor field stays isolated while known and optional fi
   assert.equal(other.health,g.health)
 })
 
+test('dedicated metro membership survives deltas and snapshots but does not follow a recycled handle',()=>{
+  const server=world({mode:'survival'}),client=world({mode:'survival'}),tx={},rx={}
+  server.readyAtSpawn()
+  client.serverReplica=true
+  const below=Object.assign(infected('metro/guard',[2,2],server.seedInt),{metro:'metro',floorY:-16})
+  const above=infected('street',[2,2],server.seedInt)
+  server.enemies=[below,above]
+  const first=wire(makeFrame(server,tx))
+  const [enter,street]=first.hordeDelta.enter
+  assert.equal(enter[5],true)
+  assert.equal(street.length,5)
+  assert.equal(first.hordeDelta.rows.length,2*32)
+  assert(applyFrame(client,first,rx))
+  assert.equal(rx.members.get(enter[0]).metro,true)
+  assert(!rx.members.get(street[0]).metro)
+  below.hp=12
+  const next=wire(makeFrame(server,tx))
+  assert.deepEqual(next.hordeDelta.enter,[])
+  assert(applyFrame(client,next,rx))
+  const saved=client.snapshot().enemies.find(z=>z.id===below.id)
+  assert.equal(saved.metro,true)
+  assert.equal(saved.floorY,-16)
+  assert.equal(saved.hp,12)
+  server.enemies=[above,infected('replacement',[3,2],server.seedInt)]
+  const last=wire(makeFrame(server,tx))
+  assert.equal(last.hordeDelta.enter[0][0],enter[0])
+  assert(applyFrame(client,last,rx))
+  assert(!rx.members.get(enter[0]).metro)
+})
+
 test('a rejected infected update leaves both the old actor and its handle available for retry',()=>{
   const server=player(),client=player(),tx={},rx={}
   server.enemies=[infected('first',[2,2],server.seedInt)]
@@ -108,6 +138,8 @@ test('a rejected infected update leaves both the old actor and its handle availa
     d=>{d.enter[0][2]='not an outfit'},
     d=>{d.enter[0][3]=['pack']},
     d=>{d.enter[0][4]={}},
+    d=>{d.enter[0].push('true')},
+    d=>{d.enter[0].push(true,1)},
     d=>{d.rows='-'.repeat(32)},
     d=>{d.remove.push(65535)},
     d=>{d.count++},

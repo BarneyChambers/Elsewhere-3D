@@ -404,7 +404,8 @@ export class SharedState{
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
-    g.horde.metroParty=this.games
+    // Travelling rebuilds Horde while the seat remains in this party.
+    g.metroParty=this.games
     g.occupiedByPeer=f=>{
       for(const peer of this.games.values())if(peer!==g&&!peer.dead&&inPassage(f,peer.p,peer.y))return true
       return false
@@ -593,6 +594,7 @@ export class SharedState{
       break
     }
     this.games.delete(role)
+    g.metroParty=null
     this.indexes.delete(g)
     this.pending.delete(g)
     for(const obj of [g.cache,g.storedExpiry])for(const id of Object.keys(obj))if(crew(id)&&id.endsWith('/'+role))delete obj[id]

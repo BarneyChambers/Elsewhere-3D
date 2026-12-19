@@ -1,6 +1,6 @@
 import {dist2,turn,clamp} from './geo.js'
 import {infected} from './horde.js'
-import {observeCondition} from './population.js'
+import {observeCondition,restoreMetro} from './population.js'
 import {outfits} from './professions.js'
 import {isWearable} from './infected-gear.js'
 import {validAttire} from './wardrobe/encounters.js'
@@ -58,7 +58,11 @@ export function encodeHorde(g,f,context){
         if(enter.length>=96)continue
         item={h:free.pop()??state.next++,seen:seq}
         known.set(a.id,item)
-        enter.push([item.h,a.id,a.outfit,a.gear??null,a.attire??null])
+        // The layer belongs to this identity. Keep the 24-byte poses and
+        // the first five entry fields readable by existing clients.
+        const row=[item.h,a.id,a.outfit,a.gear??null,a.attire??null]
+        if(a.metro)row.push(true)
+        enter.push(row)
       }
       item.hp=a.hp;item.missing=a.missing
       put(view,count++*stride,item.h,a,f)
@@ -93,6 +97,7 @@ export function readHorde(f,context){
       !Object.hasOwn(Object.prototype,row[1])&&row[1]!=='prototype')
     check((row[2]==null||typeof row[2]==='string'&&Object.hasOwn(outfits,row[2]))&&
       (row[3]==null||isWearable(row[3]))&&(row[4]==null||validAttire(row[4])))
+    check(row.length<=5||row.length===6&&row[5]===true)
     const n=row[0]
     check(!joining.has(n)&&(!known?.has(n)||leaving.has(n))&&!identities.has(row[1]))
     identities.add(row[1])
@@ -120,9 +125,10 @@ export function decodeHorde(g,f,context,v=readHorde(f,context)){
   const {enter,remove}=f.hordeDelta
   const known=context.members??=new Map()
   for(const h of remove)known.delete(h)
-  for(const [h,id,outfit,gear,attire] of enter){
+  for(const [h,id,outfit,gear,attire,metro] of enter){
     const a=infected(id,f.p,g.seedInt,false,outfit)
     a.gear=gear??undefined;a.attire=attire??undefined
+    if(metro)a.metro=true
     known.set(h,a)
   }
   const now=performance.now()
@@ -136,9 +142,10 @@ export function decodeHorde(g,f,context,v=readHorde(f,context)){
     if(a.netAt&&hp>0&&dist2(p,a.p)<3**2&&now-a.netAt<500&&g.serverReplica)
       a.blendPose={p:a.p,yaw:a.yaw,to:p,end:yaw,span:clamp(now-a.netAt,25,110)}
     else{a.p=p;a.yaw=yaw;a.blendPose=null}
-    a.netAt=now
     a.floorY=y===-32768?undefined:f.y+y/100
     observeCondition(g,a,hp,v.getUint8(i+20))
+    if(!a.netAt)restoreMetro(g,a,p)
+    a.netAt=now
     a.phase=v.getFloat32(i+12);a.speed=v.getUint8(i+16)/32
     a.attack=v.getUint8(i+17)/100;a.fall=v.getUint8(i+18)/255
     a.stagger=v.getUint8(i+19)/100;a.alert=v.getUint8(i+21)

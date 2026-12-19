@@ -4,7 +4,7 @@ import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
-import {observeCondition,withInjury} from './population.js'
+import {observeCondition,restoreMetro,withInjury} from './population.js'
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
@@ -56,12 +56,15 @@ function stock(g,peer,reserved){
   }
   return result
 }
-function actors(g,p){
+function actors(g,p,metro){
   return g.enemies.filter(z=>dist2(z.p,p)<=visibility**2&&key(z.id)&&(z.hp>0||g.time-z.deadTime<4))
     .sort((a,b)=>nearest(p,a,b)).slice(0,maxActors)
-    .map(z=>[z.id,z.outfit,quantize(z.p[0]),quantize(z.p[1]),z.floorY===undefined?null:quantize(z.floorY),
-      quantize(turn(0,z.yaw)),Math.ceil(Math.max(z.hp,0)),quantize(z.speed),quantize(z.attack),quantize(z.fall),z.missing||0,
-      ...(z.attire?[z.attire]:[])])
+    .map((z,i)=>{
+      if(z.metro)metro.push(i)
+      return [z.id,z.outfit,quantize(z.p[0]),quantize(z.p[1]),z.floorY===undefined?null:quantize(z.floorY),
+        quantize(turn(0,z.yaw)),Math.ceil(Math.max(z.hp,0)),quantize(z.speed),quantize(z.attack),quantize(z.fall),z.missing||0,
+        ...(z.attire?[z.attire]:[])]
+    })
 }
 function validActor(row){
   if(!Array.isArray(row)||row.length!==11&&!(row.length===12&&validAttire(row[11])))return false
@@ -69,6 +72,18 @@ function validActor(row){
   return key(id)&&typeof outfit==='string'&&Object.hasOwn(outfits,outfit)&&integer(x,-5e9,5e9)&&integer(z,-5e9,5e9)&&
     (y===null||integer(y,-2e6,2e6))&&integer(yaw,-315,315)&&integer(hp,0,1000)&&integer(speed,0,5000)&&
     integer(attack,0,100)&&integer(fall,0,100)&&integer(missing,0,hp?15:31)
+}
+
+// Older readers require exactly 11 or 12 fields per actor. Attach sorted
+// row indexes to the same replacement without changing those rows.
+function validActorMetro(indices,count){
+  if(!list(indices,count))return false
+  let previous=-1
+  for(const i of indices){
+    if(!integer(i,previous+1,count-1))return false
+    previous=i
+  }
+  return true
 }
 
 export class CoopWorld{
@@ -151,14 +166,15 @@ export class CoopWorld{
     if(this.requests.length)packet.receipts=this.requests.map(request=>this.reserve(request,reserved))
     // Each channel is a complete replacement. Never advance a baseline
     // when the transport is congested. A full refresh heals late joins.
-    const channel=(name,data)=>{
-      next[name]=JSON.stringify(data)
+    const channel=(name,data,baseline=data)=>{
+      next[name]=JSON.stringify(baseline)
       if(full||next[name]!==this.previous[name]||name==='stock'&&packet.receipts)packet[name]=data
     }
-    const crowd=nearby&&g.mode==='survival'?actors(g,peer.p):null
+    const actorMetro=[]
+    const crowd=nearby&&g.mode==='survival'?actors(g,peer.p,actorMetro):null
     const call=crowd&&currentCall(g,peer.p,this.lastCall)
     if(call)packet.call=call.row.slice()
-    channel('actors',crowd)
+    channel('actors',crowd,[crowd,actorMetro])
     channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
     if(full)packet.clock=[g.clock,g.climateControl?.sky||'',g.climateControl?.rate??1]
@@ -168,6 +184,7 @@ export class CoopWorld{
       packet.bite=this.bitten
       packet.actors=crowd
     }
+    if(packet.actors)packet.actorMetro=actorMetro
     if(Object.keys(packet).length===2||this.send(packet)===false)return
     this.sent++
     if(call)this.lastCall=call
@@ -188,6 +205,8 @@ export class CoopWorld{
   }
   receive(packet){
     if(packet?.kind!==(this.host?'intent':'snapshot')||!sequence(packet.seq)||packet.seq<=this.seen)return
+    const live=!this.host&&this.g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
+    if(!this.host&&packet.actorMetro!==undefined&&(!live||!validActorMetro(packet.actorMetro,packet.actors.length)))return
     this.seen=packet.seq
     if(this.host){
       if(!list(packet.commands,maxCommands))return
@@ -207,8 +226,7 @@ export class CoopWorld{
     if(this.nearby){
       if(list(packet.doors,20))this.applyDoors(packet.doors)
       if(list(packet.stock,16))refresh=this.applyStock(packet.stock)||refresh
-      const live=g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
-      if(live)this.follow(packet.actors)
+      if(live)this.follow(packet.actors,packet.actorMetro)
       if(packet.actors===null)this.release()
       if(packet.call&&this.following)hearCall(g,packet.call)
       if(live&&key(packet.bite)&&exposedSurvivor(g)&&g.time>=this.lastBite){
@@ -419,21 +437,27 @@ export class CoopWorld{
     if(this.outbox.length<24)this.outbox.push(['hit',z.id,clamp(power,0,140),!!melee])
     return true
   }
-  follow(rows){
+  follow(rows,actorMetro){
     const g=this.g,next=new Map()
     if(!this.following){
       this.dormant=g.enemies
       this.following=true
     }
-    for(const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing,attire] of rows){
+    let mark=0
+    for(const [i,row] of rows.entries()){
+      const below=actorMetro?.[mark]===i
+      if(below)mark++
+      const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing,attire]=row
       const p=[x/100,z/100]
       if(dist2(p,g.p)>(visibility+20)**2||next.has(id)||hp>0&&Object.hasOwn(g.killed,id))continue
       const a=this.targets?.get(id)?.actor||infected(id,p,g.seedInt,false,outfit)
       a.attire=attire
+      if(actorMetro)a.metro=below||undefined
       if(!hp&&a.hp>0)a.deadTime=g.time
       if(dist2(a.p,p)>4**2)a.p=p
       observeCondition(g,a,hp,missing)
       a.floorY=y===null?undefined:y/100;a.speed=speed/100;a.attack=attack/100;a.fall=fall/100
+      if(!actorMetro)restoreMetro(g,a,p)
       next.set(id,{actor:a,p,yaw:yaw/100})
     }
     this.targets=next

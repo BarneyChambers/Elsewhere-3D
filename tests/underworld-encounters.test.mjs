@@ -12,6 +12,7 @@ import {infected,MAX_INFECTED} from '../src/horde.js'
 import {listen} from '../src/infected-perception.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {WorldEngine} from '../tools/world-engine.mjs'
+import {partition} from '../tools/population-grid.mjs'
 import {takeNearby,withinReach} from '../src/vicinity.js'
 import {items} from '../src/items.js'
 
@@ -92,6 +93,110 @@ test('a full street crowd leaves room for a station garrison on descent',()=>{
   const resumed=world({saved:validateSurvivor(structuredClone(g.snapshot()))},station())
   assert.equal(resumed.enemies.filter(z=>z.metro).length,below.length)
   assert.equal(resumed.enemies.filter(z=>!z.metro).length,road.length)
+})
+
+function railRun(){
+  // Legacy packs belong to the bay midpoint. These feet are on the far
+  // side of the x=64 seam, so clearing just the tile under them is wrong.
+  const p=rect([96,0],[1,0],520,12),deck={p,box:bounds(p),id:'run',
+    structure:{start:-16},clearance:5,tunnel:true}
+  const home=flat()
+  home.underground=[deck]
+  home.spawns=[{id:'run/pack1/z0',p:[65,1],y:-16,metro:'run/pack1'}]
+  const g=world({},home)
+  for(const i of [-1,1,2])g.integrate({...flat(i),underground:[deck]})
+  g.y=-16;g.camYaw=Math.PI/2
+  return g
+}
+
+test('legacy co-op snapshots restore the surveyed deck, including a guard in a later sector',()=>{
+  const g=railRun()
+  const make=(id,x,y,extra)=>Object.assign(infected(id,[x,1],g.seedInt),{floorY:y},extra)
+  g.enemies=[make('guard',3,-16.01),make('road',3,0),make('off',5,-15.5),make('other',6,-16,{metro:false}),
+    make('explicit',7,-16,{metro:'line/guard'}),make('run/pack1/z0',68,-16,{hp:35,missing:1})]
+  const saved=validateSurvivor(structuredClone(g.snapshot()))
+  const tile=i=>({...flat(i),underground:g.space.get([0,0]).underground})
+  const back=world({saved},tile(0))
+  back.readyAtSpawn(true)
+  const byId=id=>back.enemies.find(z=>z.id===id)
+  assert.equal(byId('guard').metro,true)
+  assert.equal(byId('road').metro,undefined)
+  assert.equal(byId('off').metro,undefined)
+  assert.equal(byId('other').metro,false)
+  assert.equal(byId('explicit').metro,'line/guard')
+  const away=byId('run/pack1/z0')
+  assert(!away.metro)
+  back.integrate(tile(1))
+  assert.equal(away.metro,true)
+  assert.equal(away.hp,35)
+  assert.equal(away.missing,1)
+  assert.deepEqual(away.p,[68,1])
+  validateSurvivor(structuredClone(back.snapshot()))
+})
+
+test('a wounded guard can return across a retained seam without appearing in sight',()=>{
+  const g=railRun()
+  g.horde.seedArea()
+  const [first]=g.enemies
+  g.horde.hurt(first,11)
+  const hp=first.hp
+  assert.ok(hp>0)
+  const leave=()=>{
+    g.p=[260,0]
+    g.horde.prune()
+    assert.equal(g.enemies.length,0)
+  }
+  leave()
+  g.camYaw=-Math.PI/2
+  g.p=[145,0]
+  g.aim={p:g.p,y:-14.5,axis:[-1,0,0],fov:76,aspect:1.8}
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0,'the old position is watched')
+  g.time+=1.25
+  g.camYaw=Math.PI/2;g.aim.axis=[1,0,0]
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,1)
+  assert.equal(g.enemies[0].hp,hp)
+  leave()
+  g.p=[237,0];g.camYaw=-Math.PI/2;g.aim.p=g.p;g.aim.axis=[-1,0,0]
+  g.horde.seedArea()
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,1,'stage exactly once beyond draw distance')
+  const [back]=g.enemies
+  assert.equal(back.id,first.id)
+  assert.equal(back.hp,hp)
+  g.horde.hurt(back,500)
+  leave()
+  g.horde.releaseClears()
+  g.p=[237,0]
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,0,'a killed ID cannot return')
+})
+
+test('dedicated observers share a pursuer until it leaves every seat',()=>{
+  const state=new SharedState({seed:'Unit',nonce:0,mode:'survival'})
+  const a=railRun(),b=railRun()
+  state.bind('host',a);state.bind('guest',b)
+  b.p=[120,0]
+  a.horde.seedArea()
+  partition([a,b])
+  const [first]=a.enemies
+  assert.equal(b.enemies[0],first)
+  first.p=[99,1]
+  a.p=[-92,0]
+  partition([a,b])
+  assert.equal(a.enemies.length,0)
+  a.horde.seedArea()
+  assert.equal(a.enemies.length,0,'the other seat still owns this identity')
+  b.p=a.p.slice()
+  partition([a,b])
+  assert.equal(b.enemies.length,0)
+  a.horde.seedArea()
+  b.horde.seedArea()
+  assert.equal(a.enemies.length+b.enemies.length,1)
+  partition([a,b])
+  assert.equal(a.enemies[0].id,first.id)
+  assert.equal(b.enemies[0],a.enemies[0])
 })
 
 test('clearing a platform blocks late arrivals through pruning, streaming and a saved game',()=>{

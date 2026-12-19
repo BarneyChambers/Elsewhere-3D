@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CoopWorld} from '../src/coop-world.js'
 import {infected} from '../src/horde.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
 import {useDoor} from '../src/interaction.js'
 import {items} from '../src/items.js'
 import {world,flat,advance} from './fixture.mjs'
@@ -268,6 +269,81 @@ test('promotion keeps the latest actor state and personal drops, discarding temp
   leader.dispose()
 })
 
+test('relay metro indexes track sorted rows, bite resends and promotion between poses',()=>{
+  const {a,b,host,guest,step,snapshots}=pair()
+  const below=Object.assign(infected('platform',[0,-3],a.seedInt),{metro:'station',floorY:-16})
+  const above=infected('street',[0,-2],a.seedInt)
+  below.attire=attireCode(a.seed,below.id)
+  a.enemies.push(below,above)
+  step()
+  const first=snapshots[0]
+  assert.deepEqual(first.actorMetro,[1])
+  assert.deepEqual(first.actors.map(row=>row.length),[11,12])
+  assert.equal(b.enemies[1].attire,below.attire)
+  assert(!b.enemies[0].metro)
+  assert.equal(b.snapshot().enemies[1].metro,true)
+  step()
+  assert.equal(snapshots.length,1)
+  host.bite(below.id)
+  step()
+  const bite=snapshots.at(-1)
+  assert.equal(bite.bite,below.id)
+  assert.deepEqual(bite.actors,first.actors)
+  assert.deepEqual(bite.actorMetro,[1])
+  below.p=[0,-1]
+  step()
+  assert.deepEqual(snapshots.at(-1).actorMetro,[0])
+  assert.notDeepEqual(b.enemies[0].p,below.p)
+  guest.dispose()
+  assert.deepEqual(b.enemies[0].p,below.p)
+  assert.equal(b.enemies[0].floorY,-16)
+  assert.equal(b.enemies[0].metro,true)
+  assert(!b.enemies[1].metro)
+})
+
+test('a metro-only correction retries after congestion and explicitly clears an old flag',()=>{
+  const {a,b,host,step,snapshots}=pair()
+  const z=Object.assign(infected('sentry',[3,0],a.seedInt),{floorY:-16})
+  a.enemies.push(z)
+  step()
+  const send=host.send
+  host.send=()=>false
+  z.metro=true
+  step()
+  assert.equal(snapshots.length,1)
+  assert(!b.enemies[0].metro)
+  host.send=send
+  step()
+  assert.deepEqual(snapshots.at(-1).actorMetro,[0])
+  assert.equal(b.enemies[0].metro,true)
+  delete z.metro
+  step()
+  assert.deepEqual(snapshots.at(-1).actorMetro,[])
+  assert(!b.enemies[0].metro)
+})
+
+test('invalid metro metadata cannot commit a partial snapshot or consume its sequence',()=>{
+  const {a,b,guest,step,snapshots}=pair()
+  a.enemies.push(infected('first',[1,0],a.seedInt),infected('second',[2,0],a.seedInt))
+  step()
+  const first=b.enemies[0],clock=b.clock,hp=first.hp
+  const legacy=wire(snapshots[0])
+  delete legacy.actorMetro
+  legacy.seq++
+  legacy.clock[0]++
+  legacy.actors[0][6]=12
+  for(const actorMetro of [null,'0',{},[-1],[2],[.5],['0'],[0,0],[1,0],Array(41).fill(0)])
+    guest.receive({...legacy,actorMetro})
+  for(const actors of [null,undefined,[['bad']]])guest.receive({...legacy,actors,actorMetro:[0]})
+  assert.equal(guest.seen,legacy.seq-1)
+  assert.equal(b.clock,clock)
+  assert.equal(b.enemies[0],first)
+  assert.equal(first.hp,hp)
+  guest.receive(legacy)
+  assert.equal(guest.seen,legacy.seq)
+  assert.equal(first.hp,12)
+})
+
 test('shared infected use host movement and health, then resume local simulation out of range',()=>{
   const {a,b,guest,step}=pair()
   const z=infected('house/1/front',[0,-2],a.seedInt)
@@ -343,7 +419,7 @@ test('full replacement fits one relay message with 250 active actors, dense door
   const g=scene('survival'),tile=g.space.get(g.p)
   for(let i=0;i<250;i++){
     const id=String(i).padStart(96,'a')
-    g.enemies.push(infected(id,[i%21,i%9],g.seedInt))
+    g.enemies.push(Object.assign(infected(id,[i%21,i%9],g.seedInt),{metro:'station',floorY:-16}))
     if(i<25)tile.doors.push({id,p:[1,1],y:0})
     if(i<16){
       tile.containers.push({id,p:[1,0],y:1,kind:'crate'})
@@ -354,6 +430,7 @@ test('full replacement fits one relay message with 250 active actors, dense door
   const host=new CoopWorld(g,{host:true,send:data=>{packet=data}})
   host.update(1/60,player(g))
   assert.equal(packet.actors.length,40)
+  assert.deepEqual(packet.actorMetro,Array.from({length:40},(_,i)=>i))
   assert.equal(packet.doors.length,20)
   assert.ok(packet.stock.length>0)
   assert.ok(Buffer.byteLength(JSON.stringify({type:'world',data:packet}))<16384)
