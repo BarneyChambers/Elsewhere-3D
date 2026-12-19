@@ -8,6 +8,7 @@ import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
 import {blocksGuard,breach,repel} from './raid-contact.js'
 import {arms,crawling} from './injury.js'
+import {raiderReloadTime} from './raider-injury.js'
 import {canOpen} from './raider-route-grid.js'
 import {armed,decide,dispatch,stride} from './raider-tactics.js'
 
@@ -151,7 +152,7 @@ function fire(g,group,a,t){
   group.volley=.62+.31*roll(a.seed,360+a.shots)
   if(++a.rounds>=Math.min(gun.size,heavy?3:5)){
     a.rounds=0
-    a.reload=impaired?2:1.7
+    a.reload=raiderReloadTime(a)
     a.reloadAt=g.time
   }
   g.sound(a.gun,a.p,1,a.y,a)
@@ -176,8 +177,11 @@ export function think(g,group,site){
   for(const a of group.members){
     if(!awake(a))continue
     const intruder=armed(a)&&breach(g,group,a)
-    const previous=a.state
+    const previous=a.state,lowered=a.crouched
     const clear=decide(g,group,site,a,t,intruder)
+    // Wait for the visible muzzle to rise and sample the sightline again
+    // on the next decision before allowing a shot over low cover.
+    if(lowered&&!a.crouched)a.delay=Math.max(a.delay,.21)
     patrolSignal(g,a,previous)
     if(!clear){
       if(a.state==='pursue')a.delay=Math.max(a.delay,.23)

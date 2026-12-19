@@ -38,7 +38,7 @@ function toolReach(g,style){
   return Math.max(.748,span+style.reach-inset-crouch)
 }
 function guardMark(g,a,kind){
-  const chest=raiderChest(a)
+  const chest=raiderChest(a,g.time)
   if(kind!=='shove'&&cuttingEdge(g.equip.blade)){
     const low=g.crouch&&!crawling(a)
     // Honour a deliberate limb aim. With no precise contact the return

@@ -18,7 +18,8 @@ import {weaponFit} from '../src/weapon-design.js'
 import {library} from '../src/crowd.js'
 import {world as game} from './fixture.mjs'
 import {leadSide} from '../src/driver-exit.js'
-import {humansInView} from '../src/raider-hit.js'
+import {humansInView,raiderRay} from '../src/raider-hit.js'
+import {raiderHeight,raiderReloadTime,woundRaider} from '../src/raider-injury.js'
 import {head as headPart,leftArm,rightArm,leftLeg,rightLeg,arms,legs,trunk} from '../src/injury.js'
 import {fragmentLimit} from '../src/wound-view.js'
 import {vertex,fragment,shadowFragment} from '../src/shaders.js'
@@ -133,6 +134,50 @@ test('all four fitted bodies lower the sights, brace on one boot and land on the
     }
     assert.ok(head().y<.48)
     g.raids.actors.clear()
+  }
+})
+
+test('a second leg loss lowers the visible head and shot target together, even through a follow-up hit',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  for(let k=0;k<4;k++){
+    const a=add(k,{seed:k,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',pitch:0,missing:leftLeg})
+    sync(.6)
+    const top=()=>bounds(street,a.id,undefined,'Head').getCenter(new Vector3()).y
+    const standing=top(),at=g.time
+    woundRaider(g,a,64,{part:rightLeg,weapon:'warden',distance:.4,from:[0,3]})
+    a.hitAt=g.time
+    assert.equal(a.missing,legs)
+    for(const age of [0,.046,.095,.13,.18,.22,.27,.31,.37,.42,.53]){
+      sync(at+age-g.time)
+      const rendered=top(),target=raiderHeight(a,g.time)
+      assert.ok(Math.abs(rendered-target)<.128,JSON.stringify({k,age,rendered,target}))
+      assert.ok(rendered<=standing+.055)
+      const ray={p:[0,3],y:rendered,axis:[0,0,-1]}
+      assert.equal(raiderRay(g,a,ray)?.part,headPart)
+      if(age===.22){
+        woundRaider(g,a,12,{part:trunk,from:[3,0]})
+        a.hitAt=g.time
+      }
+      assert.equal(a.groundedAt,at)
+    }
+    const before={p:[0,3],y:standing,axis:[0,0,-1]}
+    assert.equal(raiderRay(g,a,before),undefined)
+    assert.equal(raiderRay(g,{...a,poseTime:at+.01},before)?.part,headPart)
+    g.raids.actors.clear();sync()
+  }
+})
+
+test('one-handed reload holds the mechanism for the full impaired interval',()=>{
+  const {g,street,add,sync}=fixture()
+  const a=add(0,{seed:0,state:'reload',gun:'warden',reloadAt:g.time})
+  for(const missing of [0,rightArm,leftArm]){
+    a.missing=missing
+    a.reloadAt=g.time
+    const seconds=missing?2:1.7
+    assert.equal(raiderReloadTime(a),seconds)
+    sync(seconds*.8)
+    assert.ok(Math.abs(street.models[0].solver.scene.reload.progress-.8)<.001)
   }
 })
 

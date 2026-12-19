@@ -4,14 +4,14 @@ import {driverLean,exitHand,exitHead,exitStance,leadSide} from './driver-exit.js
 import {coachPlan} from './coach/plan.js'
 import {getawayDriver,hitGetaway} from './getaway.js'
 import {head,trunk,leftArm,rightArm,leftLeg,rightLeg,legs,crawling} from './injury.js'
-import {raiderHeight,raiderChest} from './raider-injury.js'
+import {raiderHeight,raiderChest,raiderDescent} from './raider-injury.js'
 import {shotPower} from './fire-control.js'
 
 const sides=[[-1,leftArm,leftLeg],[1,rightArm,rightLeg]]
 
 // Relative metres keep the same nearest-contact test stable far from the
 // origin. Positive side is the actor's right, regardless of the camera.
-function silhouette(a,aim,seat,exit,minimum){
+function silhouette(a,aim,seat,exit,minimum,now){
   const x=a.p[0]-aim.p[0],z=a.p[1]-aim.p[1],y=a.y-aim.y
   const axis=aim.axis
   if(Math.abs(x*axis[2]-z*axis[0])>.78)return
@@ -30,11 +30,14 @@ function silhouette(a,aim,seat,exit,minimum){
     const down=crawling(a),limp=!!(a.missing&legs),crouched=!limp&&a.crouched
     const raised=a.state==='aim'||a.state==='warn'
     const duck=exit?.duck||0,lead=exit&&leadSide(a.seed),h=exit&&exitHead(lead,exit)
-    const top=h?point(h.y,h.side,h.forward):point(raiderHeight(a),0,down?-.10:limp?.16:crouched?.23:raised?.1:.06)
+    const fall=down?raiderDescent(a,now):0
+    const headReach=down?mix(.16,-.10,fall):limp?.16:crouched?.23:raised?.1:.06
+    const top=h?point(h.y,h.side,h.forward):point(raiderHeight(a,now),0,headReach)
     check(head,top,top,.16)
-    const chest=exit?1.21-.25*duck:raiderChest(a)
-    const hip=down?.19:crouched?chest*.65:exit ? .85-.116*duck : chest*.70
-    const forward=down?-.08:limp?.09:crouched?.14:.145*duck
+    const chest=exit?1.21-.25*duck:raiderChest(a,now)
+    const start=down&&fall<1?raiderChest(a,a.groundedAt):chest
+    const hip=down?mix(start*.70,.19,fall):crouched?chest*.65:exit ? .85-.116*duck : chest*.70
+    const forward=down?mix(.09,-.08,fall):limp?.09:crouched?.14:.145*duck
     check(trunk,point(hip),point(chest+.04,0,forward),down?.182:.206)
     for(const [s,arm,leg] of sides){
       if(!(a.missing&leg)){
@@ -46,8 +49,12 @@ function silhouette(a,aim,seat,exit,minimum){
       const shoulder=point(chest+.11,s*.208,forward)
       let elbow,wrist
       if(down){
-        elbow=point(.35,s*.278,-.124)
-        wrist=point(.14,s*.30,-.165)
+        // Keep the hands up at first contact. They brace beside the
+        // survivor only at the end of the same fall the rig is playing.
+        elbow=point(mix(start-.10,.35,fall),s*.278,mix(.15,-.124,fall))
+        const grip=raised?(a.missing&rightArm?-.12:.12):s*.26
+        wrist=point(mix(start+(raised?.12:-.16),.14,fall),mix(grip,s*.30,fall),
+          mix(raised&&s<0?.49:.25,-.165,fall))
       }else if(a.role==='driver'){
         const hand=exit&&exitHand(s,lead===s,exit.brace)
         elbow=point(chest-.098,s*.265,.028)
@@ -75,7 +82,7 @@ function silhouette(a,aim,seat,exit,minimum){
 // limb gaps. A projectile can already be touching a body at the step edge.
 export function raiderRay(g,a,aim,minimum=.04){
   const exit=!(a.missing&legs)&&exitStance(driverLean(g,a))
-  return silhouette(a,aim,false,exit,minimum)
+  return silhouette(a,aim,false,exit,minimum,a.poseTime??g.time)
 }
 
 function local(v,point){

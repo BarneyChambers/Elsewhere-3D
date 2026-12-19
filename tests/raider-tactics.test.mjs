@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,world} from './fixture.mjs'
 import {house} from './raid-house.mjs'
-import {dist,dist2} from '../src/geo.js'
+import {dist,dist2,heading,sub} from '../src/geo.js'
 import {validRaidState} from '../src/raid-state.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {arms,legs,leftLeg} from '../src/injury.js'
@@ -186,4 +186,24 @@ test('loss of support changes the fight, and a disabled gun never fires',()=>{
   assert(crew.every(a=>!a.shots))
   assert.equal(scout.travel,0)
   assert(crew.some(a=>a.travel>1&&a.state==='retreat'))
+})
+
+test('a reloading guard cannot fire on the first frame of rising from cover',()=>{
+  const {g,crew,team,site}=scene()
+  const [a,...rest]=crew
+  for(const b of rest)g.raids.hurt(b,300,{infected:true})
+  g.space.open.add(site.door.id)
+  g.p=[0,-12]
+  a.p=[0,-19]
+  a.yaw=heading(sub(g.p,a.p))
+  a.crouched=true
+  a.state='reload'
+  team.phase='hostile'
+  team.think=0
+  team.remaining=7
+  run(g,.15)
+  assert.equal(a.crouched,false)
+  assert.equal(a.shots,0)
+  run(g,.75)
+  assert.equal(a.shots,1)
 })

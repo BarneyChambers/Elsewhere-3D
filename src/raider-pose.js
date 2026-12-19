@@ -7,6 +7,7 @@ import {sole} from './footing.js'
 import {exitHand,exitStance,leadSide} from './driver-exit.js'
 import {RaiderMotion} from './raider-motion.js'
 import {arms,legs} from './injury.js'
+import {raiderReloadTime} from './raider-injury.js'
 
 // One solver per town skeleton, not per actor. Write a complete local
 // pose on each visit. Only small timing and attachment records live with
@@ -139,7 +140,7 @@ export class RaiderPose{
       s.focus=warn||a.state==='aim'
       this.shot.id=id;this.shot.time=e.shotAt;this.shot.focused=true
       s.shotFX=e.shotAt!=null&&time>=e.shotAt?this.shot:null
-      this.reload.id=id;this.reload.progress=clamp((time-(a.reloadAt??time))/1.7)
+      this.reload.id=id;this.reload.progress=clamp((time-(a.reloadAt??time))/raiderReloadTime(a))
       s.reload=a.state==='reload'?this.reload:null
       s.breathPhase=this.breath;s.breathAmount=.46
       // The warning stops at low ready. The stock seats and the muzzle
@@ -209,6 +210,12 @@ export class RaiderPose{
       if(e.dead)this.fall(e,age,low)
     }
     this.root.updateMatrixWorld(true)
+    if(!e.dead&&(e.missing&legs)&&!this.action.floor){
+      // Keep the actual pre-impact grip or arm swing through the fall.
+      const from=e.braceFrom??={}
+      for(const {hand,side} of this.driver.arms)
+        (from[side]??=new Vector3()).setFromMatrixPosition(hand.matrixWorld)
+    }
     this.mesh.skeleton.update()
     e.sampled=time
     return this.mesh.skeleton.boneMatrices

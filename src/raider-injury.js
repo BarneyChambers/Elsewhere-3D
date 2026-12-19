@@ -1,4 +1,4 @@
-import {clamp,dist2,dot,heading,right,sub} from './geo.js'
+import {clamp,dist2,dot,heading,mix,right,sub} from './geo.js'
 import {arms,legs,head,trunk,leftArm,rightArm,leftLeg,rightLeg,crawling} from './injury.js'
 import {exitHead,exitStance,leadSide} from './driver-exit.js'
 import {handling} from './fire-control.js'
@@ -7,21 +7,32 @@ import {blades} from './melee-kit.js'
 // Match the deterministic fitting used in the crowd renderer without
 // importing any display assets into the simulation or the server.
 const shortRig=a=>a.role!=='driver'&&a.seed%4===1
+export const raiderReloadTime=a=>a.missing&arms?2:1.7
+
+// Losing the second leg is immediate. The head, chest and remaining hands
+// still have a short way to fall. A later hit must not restart that descent.
+// Saved and newly streamed casualties without a start time are at rest.
+export function raiderDescent(a,now){
+  if(!crawling(a))return 0
+  if(!Number.isFinite(a.groundedAt)||!Number.isFinite(now))return 1
+  const t=clamp((now-a.groundedAt)/.4)**1.54
+  return t*t*(3-2*t)
+}
 
 // Relative metres above the contact floor. A seated casualty remains a
 // target below the windowsill, with no standing head or shins to hit.
-export function raiderHeight(a){
+export function raiderHeight(a,now){
   const short=shortRig(a)
-  if(crawling(a))return short?.70:.78
+  if(crawling(a))return mix(short?1.22:1.38,short?.7:.78,raiderDescent(a,now))
   if(a.missing&legs)return short?1.22:1.38
   if(a.crouched)return short?1.06:1.14
   const exit=a.role==='driver'&&exitStance(a.pitch)
   if(exit)return exitHead(leadSide(a.seed),exit).y
   return (a.state==='aim'?1.51:1.56)-(short?.16:0)
 }
-export function raiderChest(a){
+export function raiderChest(a,now){
   const short=shortRig(a)
-  if(crawling(a))return short?.39:.45
+  if(crawling(a))return mix(short?.94:1.08,short?.39:.45,raiderDescent(a,now))
   if(a.missing&legs)return short?.94:1.08
   if(a.crouched)return short?.76:.83
   const exit=a.role==='driver'&&exitStance(a.pitch)
@@ -67,6 +78,7 @@ export function woundRaider(g,a,power,source={}){
     reach>0&&(source.distance??Math.sqrt(dist2(from,a.p)))<reach
   if(!severe)return Math.min(bit&arms?18:22,power*(bit&arms?.24:.29))
   a.missing=(a.missing||0)|bit
+  if(bit&legs&&crawling(a))a.groundedAt=g.time
   if(a.missing===(arms|legs))return Math.max(power,a.hp)
   if(blast)return power
   return Math.min(bit&arms?20:25,power*.48)

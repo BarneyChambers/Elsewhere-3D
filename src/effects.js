@@ -218,7 +218,7 @@ export class Effects{
       }
       if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
         if(a.hp<=0||dist2(a.p,e.p)>radius*radius)continue
-        const y=a.y+Math.min(.84,raiderChest(a))
+        const y=a.y+Math.min(.84,raiderChest(a,g.time))
         if(Math.abs(y-e.y)>1.94||!visible(g,e,a.p,y))continue
         if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p,blastY:e.y,weapon:e.source})
         else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,.61)
@@ -416,7 +416,7 @@ export class Effects{
     let humanHits=0,humanDown=0
     if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
       if(a.hp<=0)continue
-      const k=probe(a.p,a.y+Math.min(.91,raiderChest(a)))
+      const k=probe(a.p,a.y+Math.min(.91,raiderChest(a,g.time)))
       if(k<=.001)continue
       if(power)g.raids.hurt(a,power*Math.pow(k,.724),{blast:true,from:p,blastY:y,weapon:e.source||'grenade'})
       else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,kind==='flash'?1.89+1.84*k:.74+.71*k)

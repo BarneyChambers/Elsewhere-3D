@@ -1,5 +1,6 @@
 import {dist2,heading,sub} from './geo.js'
 import {driverLook,raiderLook} from './raider-kit.js'
+import {raiderReloadTime} from './raider-injury.js'
 
 const house=/^raid\/[0-9a-z]{1,7}\/[0-9a-z]{1,7}$/
 const driver=/^driver\/street\/[1-9]\d{0,14}$/
@@ -127,7 +128,7 @@ export function restoreRaidState(g,shared,saved){
       Object.assign(a,{hp,post:post.slice(),delay,stun,reload,shots,rounds})
       if(row.missing)a.missing=row.missing
       if(row.crouched)a.crouched=true
-      if(reload){a.state='reload';a.reloadAt=g.time+reload-1.7}
+      if(reload){a.state='reload';a.reloadAt=g.time+reload-raiderReloadTime(a)}
       actors.set(a.id,a)
       group.members.push(a)
     }

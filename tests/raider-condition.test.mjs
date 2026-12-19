@@ -5,7 +5,8 @@ import {SharedState,restoreState} from '../src/shared-state.js'
 import {checkpoint} from '../src/coop-save.js'
 import {applyFrame,encodeFrame} from '../src/server-frame.js'
 import {house} from './raid-house.mjs'
-import {leftArm,rightLeg} from '../src/injury.js'
+import {leftArm,leftLeg,rightLeg} from '../src/injury.js'
+import {raiderHeight} from '../src/raider-injury.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 
 const save=g=>validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
@@ -66,6 +67,28 @@ test('a client sees the injured limb, the hit impulse and movement heading, then
     corrupt.raids[0].find(row=>row[0]===a.id)[index]=value
     assert.throws(()=>applyFrame(viewer,corrupt,{}),/Invalid actor/)
   }
+})
+
+test('a remote observer sees one continuous fall, even when another bullet lands during it',()=>{
+  const host=occupied(),viewer=occupied(),[a]=host.raids.actors.values()
+  viewer.serverReplica=true
+  const tx={},rx={}
+  const sync=()=>assert(applyFrame(viewer,JSON.parse(encodeFrame(host,tx).raw),rx))
+  host.time=viewer.time=4
+  a.missing=leftLeg
+  sync()
+  const standing=raiderHeight(a,host.time)
+  assert(host.raids.hurt(a,148,{part:rightLeg,weapon:'warden',from:[0,-14]}))
+  sync()
+  const copy=viewer.raids.actors.get(a.id)
+  assert.equal(raiderHeight(copy,viewer.time),standing)
+  host.time=viewer.time=4.21
+  assert(host.raids.hurt(a,6))
+  sync()
+  assert.equal(copy.groundedAt,4)
+  assert(raiderHeight(copy,viewer.time)<standing)
+  assert(raiderHeight(copy,viewer.time)>raiderHeight(copy,4.5))
+  assert.equal(raiderHeight(copy,4.5),raiderHeight(copy))
 })
 
 test('a shared room preserves both independent wounds when private survivors reunite',()=>{

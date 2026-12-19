@@ -4,6 +4,7 @@ import {arms,legs,leftArm,rightArm,leftLeg,rightLeg,head,trunk} from './injury.j
 import {soleProfile} from './treads.js'
 import {reach} from './grip.js'
 import {weaponFit} from './weapon-design.js'
+import {raiderDescent} from './raider-injury.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const up=new Vector3(0,1,0)
@@ -47,10 +48,10 @@ export class RaiderMotion{
       if(Math.abs(side)>.025)
         rig.sample(side<0?'Running_Strafe_Left':'Running_Strafe_Right',(e.step+.175)%1,side**2*move)
     }
-    if(ground&&e.groundedAt===undefined)e.groundedAt=e.sampled===undefined?time-2:
-      Math.max(e.sampled,Math.min(e.hitAt??time,time))
+    if(ground&&e.groundedAt===undefined)e.groundedAt=a.groundedAt??
+      (e.sampled===undefined?time-2:Math.max(e.sampled,Math.min(e.hitAt??time,time)))
     else if(!ground)e.groundedAt=undefined
-    this.sink=ground?smooth(clamp((time-e.groundedAt)/.4)**1.54):0
+    this.sink=raiderDescent(e,time)
     this.raise=blend('steady',a.state==='aim'||a.state==='warn'?1:0,19)
     this.scan=blend('scan',a.state==='guard'?.42:a.state==='patrol'?.31:search?.63:
       a.state==='retreat'?.28:a.state==='return'?.24:0,14)
@@ -96,7 +97,7 @@ export class RaiderMotion{
     const low=limp?.168+move*(land-.5)*.103:(e.model===1?.287:.381)*duck+.055*aim+.041*stalk*(1-raise)
     const transfer=Math.sin(rig.phase)**2
     const step=limp?0:move*(1-duck)*(.016+.044*transfer+.026*Math.abs(side))
-    const drop=low+step+f*(knee?.152:hand?.029:.052)
+    const drop=floor?.168:low+step+f*(knee?.152:hand?.029:.052)
     const weight=1-sink
     const glide=Math.sin(rig.phase)*move
     hips.position.x+=weight*((limp?s*(.034+.036*land):.019*glide)+x*.061-.047*knee*f)
@@ -108,7 +109,7 @@ export class RaiderMotion{
       hips.position.y+=(.194+lift-hips.position.y)*sink
       hips.position.z-=.055*sink
     }
-    const lean=(limp?.24:.41*duck+.104*aim+.072*stalk-.24*sink)
+    const lean=floor?.24-.533*sink:limp?.24:.41*duck+.104*aim+.072*stalk
     const peek=scan*Math.tanh(2.2*Math.sin(t*1.61+.67*Math.sin(t*.91)))
     lowerBack.rotateX(lean+.014*Math.sin(t*2.23))
     lowerBack.rotateZ(.082*side*move+.046*glide+(limp?-.104*s*land:0))
@@ -190,12 +191,11 @@ export class RaiderMotion{
 
   brace(rig,e){
     const w=this.sink
-    if(!w)return
     rig.root.updateMatrixWorld(true)
     for(const {upper,wrist,hand,side,goal} of rig.driver.arms){
       if(e.missing&(side>0?rightArm:leftArm))continue
       goal.set(-side*.325,.146,-.188)
-      goal.lerp(joint.setFromMatrixPosition(hand.matrixWorld),1-w)
+      goal.lerp(e.braceFrom?.[side]??joint.setFromMatrixPosition(hand.matrixWorld),1-w)
       reach(upper,wrist,hand,goal,joint.set(-side*.47,-.2,.16),w)
     }
   }

@@ -2,6 +2,7 @@ import {clamp,dist2,facing,mix,turn} from './geo.js'
 import {driverLook,raiderLook} from './raider-kit.js'
 import {clearScar,rememberScar,validMissing} from './raid-state.js'
 import {patrolSignal,raiderStep} from './raid-lines.js'
+import {legs,crawling} from './injury.js'
 
 // Identity determines the kit in both builds. Never replicate a weapon
 // definition, a bag, a target object or the group's decision state.
@@ -90,6 +91,8 @@ export function receiveRaids(g,[rows,notice],time,offset=0){
     const old=raids.actors.get(id)
     const previous=old?.state,travelled=old?.travel
     const a=old||look(g.seedInt,id)
+    if((missing&legs)!==legs)a.groundedAt=undefined
+    else if(old&&!crawling(old)&&hit!=null)a.groundedAt=Math.min(g.time,hit+offset)
     const fired=shot!=null&&shot!==a.remoteShot&&Math.abs(time-shot)<.5
     const struck=hit!=null&&old?.hp>0&&hit!==a.remoteHit&&Math.abs(time-hit)<.5
     const fallen=death!=null&&hp===0&&old?.hp>0&&Math.abs(time-death)<.5
