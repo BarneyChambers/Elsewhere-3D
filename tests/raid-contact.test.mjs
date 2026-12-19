@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {advance,world} from './fixture.mjs'
 import {house} from './raid-house.mjs'
 import {infected} from '../src/horde.js'
+import {dist} from '../src/geo.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 
 function post(guards=1){
@@ -93,4 +94,43 @@ test('an ejected driver is vulnerable on foot even while the player retreats',()
   assert.equal(g.stats.drivers||0,0)
   assert.equal(g.stats.carjacks,1)
   assert.equal(g.stats.kills||0,0)
+})
+
+test('a scout caught reloading falls back under covering fire while the chief stays home',()=>{
+  const {g,group,a:chief}=post(4)
+  g.space.open.add('willow/5')
+  g.p=[21,-8]
+  const scout=group.members.at(-1)
+  scout.p=[0,-8]
+  scout.reload=1.93
+  scout.delay=4.2
+  const gap=dist(scout.p,scout.post)
+  const z=intruder(g,[1.7,-6.76])
+  z.hp=68;z.wait=6
+  advance(g,1.58)
+  assert(dist(scout.p,scout.post)<gap-3)
+  assert(!scout.shots)
+  advance(g,2.76)
+  assert(group.members.some(b=>b!==scout&&b!==chief&&b.shots>0),'a teammate covered the withdrawal')
+  assert(g.space.room(chief.p,chief.y))
+  assert(g.space.room(scout.p,scout.y))
+  assert.equal(g.health,100)
+  assert.equal(g.stats.kills||0,0)
+  validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+})
+
+test('a trapped sentry has to keep the survivor clear of a covering shot',()=>{
+  const {g,group}=post(4)
+  const a=group.members.at(-1)
+  g.space.open.add('willow/5')
+  a.p=[-1.7,-9]
+  g.p=[0,-8]
+  const z=intruder(g,[0,-7.8])
+  z.wait=4
+  const hp=z.hp
+  // Keep the bystander between the guard and the infected throughout.
+  for(let i=0;i<30;i++){g.time+=.04;g.raids.update(.04)}
+  assert.equal(z.hp,hp)
+  assert.equal(g.health,100)
+  assert.equal(group.members.reduce((n,b)=>n+b.shots,0),0)
 })

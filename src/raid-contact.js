@@ -2,6 +2,7 @@ import {infectedWear} from './vehicle-contact.js'
 import {add,dist2,dot,segDist2,sub,unit} from './geo.js'
 import {heightOf,trunk} from './injury.js'
 import {remember} from './infected-perception.js'
+import {muzzle} from './raider-senses.js'
 
 // Local perception, never checkpoint an actor reference or change a zombie's
 // home, group, or co-op seat. Reconsider on its existing sight cadence.
@@ -37,15 +38,16 @@ function bystander(g,a,p){
 // A closed house stays quiet. The firing line has to be open at chest
 // height, including intervening players and fellow defenders.
 export function breach(g,group,a){
-  let target,range=7**2
+  const point=group.relief?.cover===a&&group.relief.point
+  let target,range=point?19**2:7**2
   for(const z of g.enemies){
     if(z.hp<=0||z.metro||z.ragdoll||z.ingress||z.support||z.vault)continue
     const d=dist2(a.p,z.p)
-    if(d>=range)continue
+    if(d>=range||d>7**2&&dist2(z.p,point.p)>5.5**2)continue
     const ground=z.floorY??g.space.height(z.p)
     if(Math.abs(a.y-ground)>1.2)continue
     const y=ground+heightOf(z)*.9
-    if(g.space.cast(a.p,a.y+1.42,z.p,y,.06)<.998||g.effects.obscured(a.p,z.p,ground)||
+    if(g.space.cast(a.p,muzzle(a).y,z.p,y,.06)<.998||g.effects.obscured(a.p,z.p,ground)||
       bystander(g,a,z.p)||group.members.some(b=>b!==a&&b.hp>0&&segDist2(b.p,a.p,z.p)<.3**2))continue
     target={infected:z,p:z.p,y:ground,aimY:y,speed:z.speed}
     range=d

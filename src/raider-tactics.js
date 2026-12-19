@@ -228,6 +228,15 @@ export function decide(g,group,site,a,t,intruder){
   const hostile=group.phase==='hostile'
   const index=group.scouts?.indexOf(a)??-1
   const target=intruder||(hostile?t:null)
+  const relief=group.relief
+  if(relief?.scout===a&&away(a,site)){
+    // Do not finish a standing reload in biting range. Backpedal with
+    // the sights up, or run for the door while changing magazines.
+    const face=!a.reload&&intruder
+    a.patrol=null
+    order(a,a.reload?'reload':face?'aim':'return',home(a,site),face?2.76:3.94,face)
+    return face&&sight(g,a,face)&&freeShot(group,a,face)
+  }
   if(a.reload||a.pinnedUntil>g.time||a.hitAt!=null&&g.time-a.hitAt<.97&&hostile){
     cover(g,group,site,a,target,index<0)
     return
@@ -235,6 +244,11 @@ export function decide(g,group,site,a,t,intruder){
   a.ducking=false
   if(target)return engage(g,group,site,a,target,index)
   if(t){order(a,'warn',null,0,t);return}
+  if(relief?.cover===a){
+    a.patrol=null
+    order(a,'guard',relief.goal,3.46,relief.point)
+    return
+  }
   if(group.phase==='idle'){watch(g,group,site,a);return}
   if(index>=0&&group.trail){follow(g,group,a,group.trail,index,hostile);return}
   order(a,'guard',away(a,site)?home(a,site):null,2.37,group.trail||site)

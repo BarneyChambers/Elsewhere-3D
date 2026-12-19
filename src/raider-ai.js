@@ -6,7 +6,8 @@ import {issued} from './wardrobe/ratings.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
-import {blocksGuard,breach,repel} from './raid-contact.js'
+import {blocksGuard,repel} from './raid-contact.js'
+import {defend} from './raider-support.js'
 import {arms,crawling} from './injury.js'
 import {raiderReloadTime} from './raider-injury.js'
 import {canOpen} from './raider-route-grid.js'
@@ -181,9 +182,11 @@ export function think(g,group,site){
     useDoor(g,site.door,group.id)
     group.volley=Math.max(group.volley,.52)
   }
+  const contacts=defend(g,group,site)
+  if(group.relief&&group.phase==='investigate')standDown(g,group,site)
   for(const a of group.members){
     if(!awake(a))continue
-    const intruder=armed(a)&&breach(g,group,a)
+    const intruder=contacts?.get(a)
     const previous=a.state,lowered=a.crouched
     const clear=decide(g,group,site,a,t,intruder)
     // Wait for the visible muzzle to rise and sample the sightline again
