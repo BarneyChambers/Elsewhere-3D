@@ -803,6 +803,7 @@ class App{
   close(){
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
+    if(this.panelId==='new'&&this.fitting.back?.())return
     if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
     if(this.panelId==='confirmDelete'){
@@ -1458,7 +1459,6 @@ class App{
             'Long seed. Starting with '+identifier(this.seed)+'.':'Start in a random settlement generated from this seed.'
         }
       }
-      if(el.id==='outfit'){this.outfit=el.value;this.fitting.load(el.value)}
     })
     $('file').onchange=async e=>{
       const file=e.target.files[0]

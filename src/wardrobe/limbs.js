@@ -1,6 +1,7 @@
 import {mix} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
 import {muscle} from './physique.js'
+import {underwearRows} from './underwear.js'
 import {panels} from './panels.js'
 import {printPanel} from './fabric.js'
 
@@ -182,9 +183,12 @@ export function bareWidth(y){
 export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
   const n=b.count(8,5,3)
   const p=b.person.physique
-  const rows=[hem]
-  if(!skin&&b.close&&hem+17<top)rows.push(hem+7,hem+14)
-  rows.push(...legRows[b.lod].filter(y=>y>hem+20&&y<top-6),top)
+  const baseRows=[hem]
+  if(skin&&b.bareAnkle&&b.close)baseRows.push(62,80,101,128)
+  if(!skin&&b.close&&hem+17<top)baseRows.push(hem+7,hem+14)
+  baseRows.push(...legRows[b.lod].filter(y=>y>hem+20&&y<top-6),top)
+  const string=skin&&b.stringBottom
+  const rows=string?underwearRows(baseRows,false):baseRows
   const denim=jeans.has(g.id),fitted=stretch.has(g.id)||sock
   const seed=b.offset*6.28+s*.77
   const skip=hole?(a,d,u,back)=>{
@@ -202,7 +206,7 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
     const width=easeAt(y,bare)
     return {width,front,rear,ease:width-bare,seat:split&&y>689?section(pelvis,y):null}
   })
-  return panels(b,rows,n,(y,u,back,r)=>{
+  const grid=panels(b,rows,n,(y,u,back,r,k)=>{
     const angle=Math.PI*u,side=-Math.cos(angle),out=Math.sin(angle)
     const {width,front,rear,ease}=profile[r]
     const compress=muscle(y-498,98),ankle=muscle(y-hem-58,99)
@@ -225,13 +229,18 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
     if(!skin&&cuff&&r===0)shade*=.72
     const edge=!skin&&top-y<24&&!sock
     const i=b.add(j,edge?edgeDye:g.color,x,y,z,shade)
+    if(skin&&b.bareAnkle&&y<114){
+      // Without boot cuffs, tuck the last ring into the moving heel.
+      const ankle=b.fit(s>0?'LeftFoot':'RightFoot',s*(99+27*side),y,-11+out*31*face(back))
+      b.points[i].lerp(ankle,1-smooth(fade(y,42,114)))
+    }
     if(split&&y>689){
       // Turn the closed thigh into half a pelvic loop. The two halves
       // share the centre line and hip weight once above the crotch.
       const [w,f,d]=profile[r].seat
       const half=u*Math.PI*.5
       const easeSeat=skin?-11:Math.max(-3.3,Math.min(ease-9,9))
-      const add=mix(easeSeat,skin?-11:b.waistband?5:0,smooth(fade(y,914,986)))
+      const add=mix(easeSeat,string?2:skin?-11:b.waistband?5:0,smooth(fade(y,914,986)))
       const bulge=muscle(y-839,86)
       const seam=muscle(u,.22)
       const crease=wrinkled?Math.min(3.3,ease*.28)*Math.sin(y*.129+u*7+seed)*muscle(y-815,91):0
@@ -239,7 +248,7 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
       const breadth=w+add+crease
       const hx=s*breadth*Math.sin(half)
       const hz=(back?-d:f)+face(back)*(add+crease)
-      const seat=hz*Math.cos(half)*(1-(1-smooth(q))*seam)+(back?18:0)*bulge*seam
+      const seat=hz*Math.cos(half)*(1-(1-smooth(q))*seam)+(back?18:0)*bulge*seam*(string?smooth(q):1)
       const a=b.fit('Hips',hx,y,seat)
       const weight=smooth(fade(y,696,788+68*u))
       const height=mix(b.points[i].y,a.y,smooth(fade(y,696,821)))
@@ -249,6 +258,12 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
         const joint=y>947?b.skin('Spine02',hx,y,seat):b.bone(j,'Hips',carry)
         for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
       }
+    }
+    if(string&&y===997&&b.base.ys[0]===997){
+      // Share the waist loop with the abdomen, including the blend on the spine.
+      const waist=b.base.grid[back][0][n+s*k]
+      b.points[i].copy(b.points[waist])
+      for(let a=0;a<4;a++)b.rig[i*4+a]=b.rig[waist*4+a]
     }
     if(skin)b.skinPrint(i,s*(9+u*236),y,2+back,radial(u))
     else if(g.id==='denimHotpants'&&!back){
@@ -263,4 +278,12 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
     }
     return i
   },{orientation:s,skip,inseam:split,cap:split?1:3})
+  if(string&&top===997&&b.base.ys[0]===997)for(let back=0;back<2;back++){
+    const waist=b.base.grid[back][0],rim=grid[back].at(-1)
+    for(let k=0;k<=n;k++){
+      const thigh=b.normals[rim[k]],body=b.normals[waist[n+s*k]]
+      body.copy(thigh.add(body).normalize())
+    }
+  }
+  return grid
 }

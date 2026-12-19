@@ -1,4 +1,5 @@
 import {decodeDNA,cuts,pickIndex} from './dna.js'
+import {underwearField} from './physique.js'
 import {validDNA} from '../dna-format.mjs'
 import {dress} from './wardrobe.js'
 
@@ -12,5 +13,7 @@ export function parseSurvivor(text,selected,rigs){
 export function identity(code,stage=-1){
   const {seed,values}=decodeDNA(code)
   const state=dress(cuts[pickIndex(values[37],cuts.length)],seed,stage)
+  // The base layer is part of the body. It gives no inventory or armour.
+  if(values[underwearField])state.items=[]
   return {state,traits:values}
 }

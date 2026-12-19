@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {generateDNA,decodeDNA,encodeDNA} from '../src/wardrobe/dna.js'
+import {underwearField} from '../src/wardrobe/physique.js'
 import {identity} from '../src/wardrobe/identity.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 
@@ -22,7 +23,7 @@ function build(i,infected,custom){
   let code=generateDNA(i)
   if(custom&&i<4){
     const data=decodeDNA(code)
-    data.values=data.values.map((_,j)=>i<2?63*i:63*((i+j)%2))
+    data.values=data.values.map((_,j)=>j===underwearField?i%2:i<2?63*i:63*((i+j)%2))
     code=encodeDNA(data)
   }
   const {state,traits}=identity(code,infected?Math.floor(i/3)%6:-1)

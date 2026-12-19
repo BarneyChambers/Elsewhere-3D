@@ -9,6 +9,7 @@ import {gunIds} from '../src/field-kit.js'
 import {opticChoices,weaponFit} from '../src/weapon-design.js'
 import {postcards,tripState} from '../src/postcards.js'
 import {validateSurvivor,validateSurvivors} from '../src/survivor-save.js'
+import {generateDNA,encodeDNA,decodeDNA,fields} from '../src/wardrobe/dna.js'
 import {world,advance} from './fixture.mjs'
 
 const trips=Object.fromEntries(postcards.map(({id})=>[id,{
@@ -68,6 +69,18 @@ test('every postcard in both modes survives native export, validation and restor
     validateSurvivor(game.snapshot())
   }
 })
+test('survivor measurements and clothing choice survive native export and resume',async()=>{
+  const s=start(),data=decodeDNA(generateDNA(47))
+  for(const [name,value] of Object.entries({Breast:47,Waist:11,Hip:59,Underwear:1})){
+    data.values[fields.indexOf(name)]=value
+  }
+  s.dna=encodeDNA(data)
+  const resumed=world({saved:await roundTrip(s)})
+  assert.deepEqual(decodeDNA(resumed.dna),data)
+  assert.equal(resumed.snapshot().dna,s.dna)
+  reject(s,x=>{x.dna=x.dna.slice(0,-1)+'2'},/survivor DNA/)
+})
+
 test('local, dated and copied survivors retain their identities and active actors',async()=>{
   for(const mode of ['survival','explore','horde']){
     const s=start(mode)

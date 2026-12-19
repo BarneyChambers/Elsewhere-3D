@@ -1,5 +1,5 @@
 import {validDNA} from '../dna-format.mjs'
-import {buildFields,bodyTypes} from './physique.js'
+import {buildFields,bodyTypes,breastField,neutralBreast,underwearField} from './physique.js'
 import {roll} from '../geo.js'
 
 // Channel positions 0..35 match portrait.js. Never reorder a released version.
@@ -8,13 +8,13 @@ export const fields=[
   'Age','Hair colour','Iris','Face width','Jaw width','Face length','Eye spacing','Eye size',
   'Eye opening','Eye tilt','Brow height','Brow arch','Brow thickness','Nose bridge','Nose width',
   'Nose tip','Mouth width','Smile','Lip fullness','Cheeks','Chin','Haircut','Parting',
-  'Facial hair','Ear size','Chin cleft','Body mass','Muscle','Waist','Hips','Chest',
+  'Facial hair','Ear size','Chin cleft','Body mass','Muscle','Waist','Hip','Chest width',
   'Beard length','Lock length','Hair volume','Cheekbones','Brow ridge','Complexion','Clothing',
-  'Forehead slope','Chin height','Asymmetry','Abdomen','Shoulder slope','Neck width'
+  'Forehead slope','Chin height','Asymmetry','Abdomen','Shoulder slope','Neck width','Breast','Underwear'
 ]
 export const groups={
-  Look:[37,0,36,21,1,2,26,27],
-  Build:buildFields,
+  Look:[37,36,21,1,2,0],
+  Build:[breastField,28,29,...buildFields.filter(i=>i!==28&&i!==29)],
   Face:[3,4,5,38,34,19,20,39,25,24,40],
   Eyes:[2,6,7,8,9,10,11,12,35],
   Profile:[13,14,15,16,17,18],
@@ -26,14 +26,20 @@ export const limitByte=x=>Math.max(0,Math.min(63,Math.round(x)))
 export const pickIndex=(byte,count)=>Math.floor(byte*count/64)
 export function encodeDNA({seed,values}){
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||!Array.isArray(values)||
-    values.length!==fields.length||!values.every(n=>Number.isInteger(n)&&n>=0&&n<64)||
-    Object.keys(values).length!==fields.length)throw Error('Invalid survivor traits')
-  return 'A'+seed.toString(16).padStart(8,'0')+values.map(n=>alphabet[n]).join('')
+    values.length!==fields.length&&values.length!==breastField||
+    !values.every(n=>Number.isInteger(n)&&n>=0&&n<64)||values[underwearField]>1||
+    Object.keys(values).length!==values.length)throw Error('Invalid survivor traits')
+  // Leave old saves and shares byte-for-byte intact until either new control changes.
+  const extended=values.length===fields.length&&(values[breastField]!==neutralBreast||values[underwearField]===1)
+  const payload=extended?values:values.slice(0,breastField)
+  return (extended?'B':'A')+seed.toString(16).padStart(8,'0')+payload.map(n=>alphabet[n]).join('')
 }
 export function decodeDNA(code){
   if(!validDNA(code))
     throw Error('Invalid survivor DNA')
-  return {seed:parseInt(code.slice(1,9),16),values:Array.from(code.slice(9),c=>alphabet.indexOf(c))}
+  const values=Array.from(code.slice(9),c=>alphabet.indexOf(c))
+  if(code[0]==='A')values.push(neutralBreast,0)
+  return {seed:parseInt(code.slice(1,9),16),values}
 }
 
 export const profiles={Civilian:[0,0,0],Athlete:[2,22,-9],Lean:[-21,-6,0],Heavy:[21,5,1],Elder:[-3,-12,25],Officer:[1,9,3],Medic:[0,2,1],Builder:[7,13,2],Soldier:[2,15,-4],Office:[4,-3,1],Punk:[-5,0,-9]}
@@ -59,13 +65,16 @@ export function generateDNA(seed,profile='Civilian'){
   values[4]+=(values[3]-32)*.41+power*.17
   values[34]+=(values[3]-32)*.28
   values[40]=32+noise(81)*8
+  values[breastField]=neutralBreast
+  values[underwearField]=0
   const uniform={Elder:13,Athlete:8,Officer:31,Medic:37,Builder:16,Soldier:41,Office:4,Punk:11}[profile]
   if(uniform)values[37]=Math.floor((cuts.indexOf(uniform)+.5)*64/cuts.length)
   return encodeDNA({seed,values:values.map(limitByte)})
 }
 export function varyDNA(code,seed,profile,indices,locks,strength){
   const base=decodeDNA(code),next=decodeDNA(generateDNA(seed,profile))
-  for(const i of indices)if(!locks.has(i)){
+  next.values[breastField]=limitByte(32+(roll(seed,5260)+roll(seed,5261)-1)*32)
+  for(const i of indices)if(i!==underwearField&&!locks.has(i)){
     const a=base.values[i],b=next.values[i]
     base.values[i]=categorical.has(i)?(roll(seed,5100+i)<strength?b:a):limitByte(a+(b-a)*strength)
   }

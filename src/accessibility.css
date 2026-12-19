@@ -174,8 +174,6 @@ label.setting+.note{margin-top:9px}
 
 @container sheet (max-width:695px){
  .sheet .createGrid,.sheet .columns,.sheet .guide{grid-template-columns:minmax(0,1fr);gap:14px}
- .sheet .createGrid .fitting{grid-template-rows:195px auto auto}
- .sheet .createGrid #stand{min-height:0}
  .sheet .guide{row-gap:0}
  .sheet :is(.row,.split,.setting,.station,.tools){flex-wrap:wrap;max-width:100%}
  .sheet .guide .setting>kbd{margin-left:auto}
@@ -195,7 +193,6 @@ label.setting+.note{margin-top:9px}
  .sheet .save-row .choice{flex:1 0 100%}
  .sheet .actions .button{width:100%;min-width:0}
  .sheet .choice>svg{display:none}
- .sheet .changeOutfit button{flex-basis:32px}
 }
 @container pack (max-width:965px){
  .locker .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);grid-template-rows:minmax(170px,1fr) auto}

@@ -1,4 +1,5 @@
 import {BufferAttribute} from 'three'
+import {underwearField} from './physique.js'
 import {shapeBody} from './morph.js'
 import {features,face} from './portrait.js'
 import {stageSkirts} from './stagewear.js'
@@ -31,9 +32,12 @@ function build(b,state,single,helmet){
   const bottom=full||at('trousers')||at('shorts')||at('underwear')
   const kilt=at('skirt')||at('dress')
   const person=b.person
+  const underwear=!single&&!costume&&person.traits?.[underwearField]===1
+  b.bra=underwear&&!main
+  b.stringBottom=underwear&&!bottom&&!kilt
   b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
   b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
-  b.waistband=b.tucked||b.cropped||!main||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
+  b.waistband=b.tucked||b.cropped||!main&&!b.stringBottom||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
   const bareShoulder=person.female&&['satinShirt','blouse'].includes(main?.id)
   const skin={color:person.skin,loss:person.loss,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
   const emit=(item,draw,...args)=>{
@@ -61,13 +65,13 @@ function build(b,state,single,helmet){
     const tear=main&&cutaway(b,main,'torso')
     if(!main&&!costume||tear||b.cropped||garments[main?.id]?.openChest){
       const covered=full&&full.id!=='mankini'||tear&&!b.cropped&&!garments[main.id].openChest
-      const body=b.base=torso(b,skin,null,true,covered?1141:b.waistband&&bottom?1002:0)
-      if(person.female&&(!main||tear))foundation(b,body,!main)
+      const body=b.base=torso(b,skin,null,true,covered?1141:b.stringBottom?997:b.waistband&&bottom?1002:0)
+      if(!b.bra&&person.female&&(!main||tear))foundation(b,body,!main)
     }else{
       const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
       b.base=torso(b,skin,null,true,low?1265:1342)
     }
-    if(!bottom)lower(b,{...skin,color:0x262a35},true)
+    if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
   }
   if(!costume)emit(main,torso,stack[1]?.color??skin.color)
   // Show the folded hood and the inner neck binding even when a jacket
@@ -99,12 +103,13 @@ function build(b,state,single,helmet){
     emit(glove||skin,hand,s,!glove)
     const height=shoes[shoe?.id]?.[0]??0
     b.boot=height>=94&&!openShoe(shoe)?height:0
+    b.bareAnkle=b.stringBottom&&!sock&&!shoe
     // Build only the skin exposed below a hem, above a sock or just
     // behind a torn knee. A full hidden second leg costs more than the
     // outer trousers and is prone to poking through on deep bends.
     if(!single){
       const end=bottom?hemAt(b,bottom):844
-      const top=kilt?.id==='weddingDress'?116:Math.min(903,end+39)
+      const top=b.stringBottom?997:kilt?.id==='weddingDress'?116:Math.min(903,end+39)
       const low=sock&&sock.id!=='fishnets'?(bottoms[sock.id]?.[0]||0)-32:0
       if(low<top&&(!bottom||end>Math.max(b.boot,hemAt(b,skin,true))))
         emit(skin,leg,s,true,top,Math.max(low,b.boot-8))
@@ -112,7 +117,7 @@ function build(b,state,single,helmet){
         emit(skin,leg,s,true,599,427)
     }
     emit(bottom,leg,s)
-    if(!bottom&&!single)emit({...skin,id:'briefs',color:0x262a35},leg,s)
+    if(!bottom&&!single&&!b.stringBottom)emit({...skin,id:'briefs',color:0x262a35},leg,s)
     if(sock){
       // The upper sock is inside the trouser leg. Clip only the hidden
       // part and keep a little overlap for ankle flexion and torn knees.

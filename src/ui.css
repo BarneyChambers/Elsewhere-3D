@@ -399,39 +399,8 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .creation .rule{margin:16px 0}
 .creation .choice{padding:clamp(9px,1.65vh,19px) 15px}
 .creation .actions{margin-top:18px}
-.createGrid:has(.dnaPanel:not([hidden])) .worldPick{display:none}
-.dnaPanel{min-width:0;padding:12px;background:#0c1514;border:1px solid var(--line)}
-.dnaPanel strong{margin-right:auto;font:24px var(--credit);color:var(--warm);text-transform:uppercase}
-.dnaBar,.dnaTabs,.dnaRow{display:flex;align-items:center;gap:6px;padding:3px;min-width:0;font:var(--mono)}
-.dnaBar,.dnaTabs{flex-wrap:wrap}
-.dnaBar input,.dnaRow input,.dnaRow select{flex:1;min-width:45px;width:70px;accent-color:var(--warm)}
-.dnaRow span{width:108px}
-.dnaRow{border-bottom:1px solid var(--line);min-height:30px}
-.dnaPanel button,.dnaBar button,#editBody{font:var(--mono);padding:7px;background:#ffffff0d;color:#e4e3d7}
-.dnaPanel button:hover,.dnaBar button:hover,.dnaTabs button[aria-pressed=true],#editBody{background:var(--warm);color:#141715}
-.dnaRow button{padding:4px 7px}
-.dnaPanel button:disabled{opacity:.35}
-#dnaNote{color:var(--dim);font:var(--mono);min-height:20px}
-#editBody{text-transform:uppercase;font-weight:bold;padding:12px}
-@media(max-width:830px){.createGrid:has(.dnaPanel:not([hidden])) .fitting{position:sticky;top:0;z-index:2}.dnaRow span{width:80px}}
-.fitting{display:grid;grid-template-rows:1fr auto auto;isolation:isolate;min-width:0;background:#101614;border:1px solid var(--line)}
-#stand{min-height:280px;position:relative;overflow:hidden;
- background:radial-gradient(ellipse 36% 4% at 50% 90%,#080909 1%,#08090980 50%,transparent 91%),
- radial-gradient(ellipse at 58% 47%,#57605b,#41494155 49%,transparent 85%),
- linear-gradient(156deg,#343e38,#171d1c 83%,#2d332e)}
-#stand canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-#stand canvas:active{cursor:grabbing}
-.turnHint,#stageStatus{pointer-events:none;position:absolute;font:var(--mono);color:#ced6cdca;display:flex;align-items:center;gap:6px;z-index:1}
-.turnHint{left:13px;top:12px;font-size:10px}
-#stageStatus{bottom:11%;left:50%;transform:translateX(-50%);white-space:nowrap}
-.poses,.changeOutfit{display:flex;border-top:1px solid var(--line)}
-.poses button{flex:1;font:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);padding:10px 1px;text-align:center}
-.poses button[aria-pressed=true],.poses button:hover,.changeOutfit button:hover{background:#e88b4a14;color:var(--warm)}
-.poses button[aria-pressed=true]{box-shadow:inset 0 -2px var(--warm)}
-.changeOutfit button{flex:0 0 44px;text-align:center}
-.changeOutfit select{flex:1;text-align:center;text-transform:uppercase;letter-spacing:.04em;min-width:0;color:var(--paper);border-block:0;padding:11px 2px;font-weight:600}
 @media(max-height:740px){.creation .choice{padding-block:8px}.creation .rule{margin:12px 0}.creation .actions{margin-top:15px}}
-@media(max-width:830px){.createGrid{grid-template-columns:1fr}.fitting{grid-template-rows:255px auto auto}#stand{min-height:0}.changeOutfit button{flex-basis:59px}}
+@media(max-width:830px){.createGrid{grid-template-columns:1fr}}
 #reticle.range.eye.scope,#reticle.range.eye.reflex{width:4px;height:4px;background:#ff7357;box-shadow:0 0 2px #461a0b,0 0 7px #ff652ac4}
 #reticle.eye.reflex:not(.spent,.hit,.refilling)::after{display:none}
 #reticle.eye.scope:not(.spent,.hit,.refilling)::after{display:none}
