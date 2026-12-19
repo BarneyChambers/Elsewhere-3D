@@ -56,13 +56,26 @@ export class RaiderPose{
     const p=this.hips.position
     p.y+=(h-p.y)*weight
   }
-  drive(e,v,dt){
+  drive(e,v,dt,time){
     this.sample('Driving_Loop',this.time/this.poses.Driving_Loop.duration%1)
     // Hunch towards the wheel, but keep the eyes above the dashboard.
     this.lowerBack.rotateX(.182)
     this.lowerBack.rotateZ(-.102)
     this.chest.rotateX(.074)
     this.head.rotateX(-.182)
+    const t=(time-(e.shockAt??-Infinity)+.011)/.53
+    if(t>=0&&t<1){
+      // A short startle before the heavier shoulder folds. Apply both
+      // above the cushion, before solving the hands against the wheel.
+      const snap=e.shock*Math.sin(Math.PI*Math.sqrt(t))*(1-t)*1.21
+      const dip=e.shock*Math.sin(Math.PI*t)*(1-t)*1.65
+      this.lowerBack.rotateX(.141*dip)
+      this.chest.rotateZ(e.side*.13*dip)
+      this.chest.rotateY(e.side*.19*snap)
+      this.head.rotateX(.39*snap)
+      this.head.rotateY(-e.side*.34*snap)
+      this.head.rotateZ(e.side*.26*snap)
+    }
     const s=this.scene
     s.p=v.p;s.y=v.y;s.yaw=v.yaw;s.driving=v.id;s.vehicles[v.id]=v
     // Brief mirror checks between steering corrections.
@@ -92,23 +105,34 @@ export class RaiderPose{
       reach(upper,wrist,hand,goal,new Vector3(-side*.19,-.25,-.14),duck)
     }
   }
-  landing(a,space){
+  landing(e,space){
     // The crouch and sprint have different stride lengths. Measure the
     // skinned soles during the blend so neither cuts through the roadway.
     const point=this.solePoint??=new Vector3(),mesh=this.mesh,p=mesh.geometry.attributes.position
     this.contacts??=[sole(mesh,true),sole(mesh,false)]
     this.root.updateMatrixWorld(true)
-    const c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+    const a=e.actor,yaw=a.yaw-(e.door?e.side*Math.PI/2:0)
+    const c=Math.cos(yaw),s=Math.sin(yaw)
     let lift=0
-    for(const boot of this.contacts){
+    for(const [index,sole] of this.contacts.entries()){
       let x,y=Infinity,z
-      for(const i of boot){
+      for(const i of sole){
         mesh.applyBoneTransform(i,point.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld)
         if(point.y<y){x=point.x;y=point.y;z=point.z}
       }
       if(!Number.isFinite(y))continue
       const floor=space?space.ground([a.p[0]-c*x+s*z,a.p[1]-s*x-c*z],a.y)-a.y:0
-      lift=Math.max(lift,clamp(floor,0,.24)+.016-y)
+      const delta=clamp(floor,0,.24)+.016-y
+      if(e.dead){
+        // Let the knee buckle. Raising the pelvis here lifts the whole
+        // casualty back towards standing in the middle of the fall.
+        const {upper,lower,boot}=this.feet.legs[index]
+        const q=new Quaternion().setFromRotationMatrix(boot.matrixWorld)
+        const goal=new Vector3().setFromMatrixPosition(boot.matrixWorld)
+        goal.y+=delta
+        reach(upper,lower,boot,goal,new Vector3(index?-.22:.22,.65,.55))
+        boot.quaternion.setFromRotationMatrix(lower.matrixWorld).invert().multiply(q).normalize()
+      }else lift=Math.max(lift,delta)
     }
     this.hips.position.y+=lift
   }
@@ -190,6 +214,7 @@ export class RaiderPose{
     for(const {upper,wrist,hand,side} of this.driver.arms){
       const target=new Vector3().setFromMatrixPosition(hand.matrixWorld)
       target.x*=1-(.05+.12*e.phase)*settle
+      if(e.door)target.x=clamp(target.x,-.39,.39)
       target.z*=1-.085*settle
       target.y+=(.079-target.y)*settle
       reach(upper,wrist,hand,target,new Vector3(-side*.33,-.13,.066),settle)
@@ -201,13 +226,13 @@ export class RaiderPose{
     this.time=time+e.phase*7
     this.bend.setScalar(0)
     this.hips.position.copy(this.standing)
-    if(v)this.drive(e,v,dt)
+    if(v)this.drive(e,v,dt,time)
     else{
       const age=e.dead?Math.max(0,time-(a.deathAt??-Infinity)):0
-      const low=!!(e.missing&legs)||e.folded
+      const low=!!(e.missing&legs)||e.folded||e.lean>.27
       if(age<(low?.59:.16))this.carry(e,time,dt,space)
-      if(e.lean&&!e.dead)this.landing(a,space)
       if(e.dead)this.fall(e,age,low)
+      if(e.lean&&(!e.dead||low))this.landing(e,space)
     }
     this.root.updateMatrixWorld(true)
     if(!e.dead&&(e.missing&legs)&&!this.action.floor){

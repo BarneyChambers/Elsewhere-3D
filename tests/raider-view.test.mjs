@@ -58,7 +58,7 @@ function fixture(){
 // Replay the two-joint batches on the CPU. This checks the actual fitted
 // vertices, including across rebase, instead of a nominal height on a rig.
 function bounds(street,key,local=new Matrix4(),part){
-  const e=street.actors.get(key),fit=street.fittings.cache.get(key).mesh
+  const e=street.actors.get(key),fit=street.fittings.cache.get(e.body.id).mesh
   const sk=street.models[e.model].rig.mesh.skeleton
   assert.equal(fit.instanceMatrix.array[3],e.slot)
   return drawnBounds(fit,local,part?sk.bones.findIndex(b=>b.name===part):-1)
@@ -519,6 +519,83 @@ for(const lead of [-1,1])test('a driver braces over the clear landing and flees 
   assert(samples[60].head.y>samples[10].head.y+.3)
 })
 
+test('driver hits dip the shoulders at the wheel once per observed HP loss, including new replica objects',()=>{
+  const {street,g,sync}=fixture()
+  for(const id of ['street/4','street/5']){
+    let v={id,traffic:true,getaway:true,type:'car',model:4,variant:5,
+      driverHP:88,p:[0,0],y:.3,u:facing(.84),yaw:.84,bank:.075,pitch:.031,ride:.03}
+    const key='seated/'+driverLook(world,id).id
+    const head=()=>bounds(street,key,undefined,'Head').getCenter(new Vector3())
+    g.traffic.cars.clear();g.traffic.cars.set(id,v)
+    // A presentation transform from an earlier packet can still be held.
+    const posed=v
+    g.traffic.pose=()=>posed
+    sync(.65)
+    const idle=head(),e=street.actors.get(key)
+    assert.equal(e.shockAt,undefined)
+    for(const damage of [9,64]){
+      const target=getawayDriver(v)
+      const at=new Vector3(target.p[0],target.y,target.p[1])
+      const start=g.time
+      let peak=0
+      for(let i=0;i<21;i++){
+        v={...v,driverHP:v.driverHP-(i?0:damage)}
+        g.traffic.cars.set(id,v)
+        sync(i?.032:0)
+        assert.equal(e.shockAt,start)
+        const p=head()
+        peak=Math.max(peak,p.distanceTo(idle))
+        assert.ok(p.distanceTo(at)<target.radius,JSON.stringify({id,damage,i,d:p.distanceTo(at)}))
+        const solver=street.models[e.model].solver
+        for(const h of solver.driver.arms)
+          assert.ok(h.palm.clone().applyMatrix4(h.hand.matrixWorld).applyMatrix4(e.mount).distanceTo(h.goal)<.013)
+      }
+      assert.ok(peak>.033,JSON.stringify({id,damage,peak}))
+      assert.ok(head().distanceTo(idle)<.043)
+    }
+  }
+})
+
+test('a driver killed at the wheel folds low beside the door and stays by the drop',()=>{
+  const {g,street,sync}=fixture(),sim=game()
+  g.seedInt=sim.seedInt
+  g.space=sim.space
+  g.raids=sim.raids
+  g.time=sim.time
+  for(const side of [-1,1]){
+    const serial=Array.from({length:32},(_,i)=>'street/'+(i+1)).find(id=>leadSide(driverLook(g.seedInt,id).seed)===side)
+    const v={id:serial,p:[1.05,-1.54],u:[1,0],yaw:Math.PI/2,y:0,getaway:true,
+      model:4,variant:7,type:'car',traffic:true,driverHP:48}
+    const driver=driverLook(g.seedInt,v.id)
+    g.traffic.cars.set(v.id,v)
+    sync()
+    const suit=street.fittings.cache.get('seated/'+driver.id).mesh
+    g.traffic.cars.clear()
+    sim.raids.driverOut(v,{p:[0,0],y:0},'dead',v.driverHP)
+    const a=g.raids.actors.get(driver.id)
+    assert.equal(a.state,'dead')
+    assert.ok(sim.cache['drop/'+a.id])
+    g.time=a.deathAt
+    let prior
+    for(let i=0;i<=15;i++){
+      sync(i?.05:0)
+      const box=bounds(street,a.id)
+      const head=bounds(street,a.id,undefined,'Head').getCenter(new Vector3())
+      const e=street.actors.get(a.id)
+      assert.ok(!e.weapon&&!e.pack)
+      assert.equal(street.fittings.cache.get(e.body.id).mesh,suit)
+      assert.ok(box.min.z>-.59,'clear of the sill '+JSON.stringify({i,side,z:box.min.z}))
+      assert.ok(box.min.y>-.025&&box.min.y<.046,'boot contact '+JSON.stringify({i,side,y:box.min.y}))
+      assert.ok(head.y<1.365)
+      if(prior)assert.ok(head.distanceTo(prior)<.26)
+      prior=head
+    }
+    assert.ok(prior.y<.36)
+    assert.ok(Math.abs(prior.x)<.85)
+    g.raids.actors.clear()
+  }
+})
+
 test('all driver costumes stow bulky gear and fit the lowest street car roofs',()=>{
   const {street,g,sync}=fixture()
   const looks=new Set()
@@ -544,6 +621,16 @@ test('all driver costumes stow bulky gear and fit the lowest street car roofs',(
       const room=clearance+driverMount(v)[1]-bounds(street,key).max.y
       assert.ok(offset.distanceTo(new Vector3(.055,.61,0))<.085,JSON.stringify({preset,steer,offset}))
       assert.ok(room>.02,JSON.stringify({preset,variant,steer,room}))
+      v.driverHP-=32
+      sync()
+      for(let t=0;t<6;t++){
+        sync(.042)
+        const target=getawayDriver(v)
+        const at=new Vector3(target.p[0],target.y,target.p[1])
+        const impact=bounds(street,key,undefined,'Head').getCenter(new Vector3())
+        assert.ok(impact.distanceTo(at)<target.radius,JSON.stringify({steer,t,preset,d:impact.distanceTo(at)}))
+        assert.ok(clearance+driverMount(v)[1]-bounds(street,key).max.y>.012)
+      }
       const state=street.fittings.cache.get(key).state
       assert.ok(!state.items.some(i=>['expeditionPack','scrapPack','bushHat','ropeCoil'].includes(i.id)))
     }

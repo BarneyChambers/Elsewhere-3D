@@ -149,7 +149,7 @@ export class StreetActors{
       b.count=b.fittedCount=0
     }
   }
-  present(g,a,car,d){
+  present(g,a,car,d,health){
     const key=car?'seated/'+a.id:a.id
     let e=this.actors.get(key)
     if(e&&(e.seed!==a.seed||e.attire!==a.attire)){
@@ -158,17 +158,29 @@ export class StreetActors{
     }
     if(!e){
       const look=actorOutfit(g,a)
-      const seated=car?{...look,items:look.items.filter(({id})=>
+      // A fatal exit starts in the same kit the driver wore in the car.
+      // The packed-away bag and wide hat should not appear during a fall.
+      const door=!car&&a.role==='driver'&&a.state==='dead'&&a.pitch>=.84&&!a.travel
+      const seated=car||door?{...look,items:look.items.filter(({id})=>
         garments[id].slot!=='backpack'&&id!=='ropeCoil'&&id!=='bushHat')}:null
       e={key,seed:a.seed,attire:a.attire,...posture(a.seed),
-        body:car?{...a,id:key}:a,clothes:seated||look,
-        pack:look.items.some(({id})=>garments[id].slot==='backpack')?1:0,
+        body:seated?{...a,id:'seated/'+a.id}:a,clothes:seated||look,
+        door,pack:!seated&&look.items.some(({id})=>garments[id].slot==='backpack')?1:0,
         model:a.role==='driver'?0:a.seed%this.models.length,
         mount:car?new THREE.Matrix4():null,position:new THREE.Vector3(0,1.32,.38),
         rotation:new THREE.Quaternion(),mechanics:{}}
       this.actors.set(key,e)
     }
     e.actor=a;e.car=car;e.d=d;e.seen=true
+    // The seat belongs to the plate, even when a peer's interpolated car
+    // is replaced. Do not replay prior hits on first sight of a damaged car.
+    if(car){
+      if(health<e.health){
+        e.shockAt=g.time
+        e.shock=clamp(.48+(e.health-health)/74)
+      }else if(health>e.health)e.shockAt=undefined
+      e.health=health
+    }
     e.dead=a.state==='dead'||a.hp<=0
     e.missing=car?0:a.missing&(arms|legs)
     e.lean=e.missing&legs?0:driverLean(g,a)
@@ -229,7 +241,7 @@ export class StreetActors{
         driver=driverLook(g.seedInt,v.id)
         this.drivers.set(v,driver)
       }
-      if(!g.raids?.actors.has(driver.id))this.present(g,driver,car,d)
+      if(!g.raids?.actors.has(driver.id))this.present(g,driver,car,d,v.driverHP)
     }
     list.sort((a,b)=>a.d-b.d)
     while(list.length>liveRows){list.pop().seen=false;this.omitted++}
@@ -253,7 +265,9 @@ export class StreetActors{
         m.elements[13]+=car.y
         m.elements[14]+=car.p[1]-origin[1]
       }else{
-        m.makeRotationY(Math.PI-a.yaw).setPosition(a.p[0]-origin[0],a.y,a.p[1]-origin[1])
+        // Land lengthwise beside the door. The door normal is a.yaw.
+        const turn=e.door?e.side*Math.PI/2:0
+        m.makeRotationY(Math.PI-a.yaw+turn).setPosition(a.p[0]-origin[0],a.y,a.p[1]-origin[1])
         this.props.show(view,g,e,m,lod===0||g.focus&&lod===1)
         if(n<10&&d<15**2)view.uniforms.soles.value[n++].set(m.elements[12],a.y,m.elements[14],1)
       }
@@ -268,7 +282,7 @@ export class StreetActors{
       b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):
         a.role==='leader'?this.colour.setRGB(1.08,.64,.42):this.colour.setRGB(.76,.64,.58))
       if(seam||capture){
-        const source=fitted?this.fittings.cache.get(e.key).mesh:b
+        const source=fitted?this.fittings.cache.get(e.body.id).mesh:b
         const body=this.models[model]
         if(seam){
           const {width,data}=body.poses.image,n=width*4

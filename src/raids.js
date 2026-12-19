@@ -181,13 +181,13 @@ export class Raids{
     group.phase='flee';group.remaining=48
     const a=newMember(look,p,y,heading(sub(p,v.p)))
     a.hp=hp
+    // The open exit can be a step behind the seat or on the far side.
+    // Start across the sill, never along the path of the moving bumper.
+    if(v.u&&(kind==='carjack'||kind==='dead')){
+      const side=(p[1]-v.p[1])*v.u[0]-(p[0]-v.p[0])*v.u[1]
+      a.yaw=heading(v.u)+(side<0?-Math.PI/2:Math.PI/2)
+    }
     if(kind==='carjack'){
-      // The open exit can be a step behind the seat or on the far side.
-      // Start across the sill, never along the path of the moving bumper.
-      if(v.u){
-        const side=(p[1]-v.p[1])*v.u[0]-(p[0]-v.p[0])*v.u[1]
-        a.yaw=heading(v.u)+(side<0?-Math.PI/2:Math.PI/2)
-      }
       // The landing itself is clear. Near a wall, brace along it rather
       // than reaching head-first into it on the first visible frame.
       for(const angle of [0,.78,-.78,1.49,-1.49]){
@@ -200,8 +200,10 @@ export class Raids{
     }
     group.members.push(a)
     this.groups.set(group.id,group);this.actors.set(a.id,a)
-    if(kind==='dead')this.hurt(a,300,{visitor})
-    else if(kind==='carjack'&&!visitor){
+    if(kind==='dead'){
+      a.pitch=.84
+      this.hurt(a,300,{visitor})
+    }else if(kind==='carjack'&&!visitor){
       g.stats.carjacks=(g.stats.carjacks||0)+1
       g.message('Car taken · Get clear of the horde',3.2)
     }
