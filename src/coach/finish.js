@@ -134,15 +134,15 @@ function four(data,i,v){
 // One 16-texel row per active chassis, shared by solid metal and windows.
 // Kept separate from the immutable buffer so closing doors, cleaning, tyre
 // damage, cargo and repainting never trigger geometry generation.
-export function writeState(data,i,p,v,options={},plate=plateIndex(v)){
-  const {paint,accent,mask}=colours(p,v,options.coat)
+export function writeState(data,i,p,v,options={},plate=plateIndex(v),enamel=colours(p,v,options.coat)){
+  const {paint,accent,mask}=enamel
   const base=i*columns*4
   rgb(data,base,paint);data[base+3]=mask
   rgb(data,base+4,accent);data[base+7]=options.wear??(p.wreck?1.72:p.wear)
   four(data,base+8,v.dents);four(data,base+12,v.dirt);four(data,base+16,v.flats)
   const fit=vehicleFit[p.model],running=!!options.running
   const steer=running?v.wheelAngle||0:0
-  data[base+20]=wheelSteer(steer,fit,-1);data[base+21]=wheelSteer(steer,fit,1)
+  data[base+20]=steer?wheelSteer(steer,fit,-1):0;data[base+21]=steer?wheelSteer(steer,fit,1):0
   data[base+22]=v.steer||0;data[base+23]=.311*lever(v)
   if(v.wheelPhases)four(data,base+24,v.wheelPhases)
   else data.fill(((v.travel||0)/p.radius)%(Math.PI*2),base+24,base+28)

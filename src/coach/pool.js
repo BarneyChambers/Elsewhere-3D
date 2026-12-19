@@ -1,6 +1,6 @@
 import {BatchedMesh,Matrix4} from 'three'
 import {assemble} from './assembly.js'
-import {stateTable,writeState,columns} from './finish.js'
+import {stateTable,writeState,columns,colours} from './finish.js'
 import {coachPlan} from './plan.js'
 import {coachID} from './catalogue.js'
 import {plateIndex} from '../motor-record.js'
@@ -133,7 +133,15 @@ export class MotorBand{
     const moved=record.frame<0||!record.matrix.equals(matrix)
     if(moved)record.matrix.copy(matrix)
     record.frame=this.frame
-    writeState(this.state,0,record.p,v,options,record.plate)
+    // The plan is fixed for this record. Scheme and the active coat
+    // can still change in place after visiting a workshop.
+    const coat=options?.coat
+    if(!record.enamel||record.scheme!==v.scheme||record.coat!==coat){
+      record.scheme=v.scheme
+      record.coat=coat
+      record.enamel=colours(record.p,v,coat)
+    }
+    writeState(this.state,0,record.p,v,options,record.plate,record.enamel)
     this.solid.write(record.solid,moved&&matrix,this.state)
     this.glass?.write(record.glass,moved&&matrix,this.state)
     this.count++

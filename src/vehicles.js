@@ -22,6 +22,7 @@ export class Fleet{
   m=new Matrix4()
   euler=new Euler()
   candidates=[]
+  slots=[]
   remote=new Set()
   passengerDoors=new Map()
   async init(view){
@@ -35,7 +36,7 @@ export class Fleet{
     this.omitted=this.deferred=this.nearOmitted=0
     const bands=this.bands,steady=!flashesAllowed(view.settings),still=view.settings?.motion===false
     for(const b of bands)b.begin()
-    const list=this.candidates
+    const list=this.candidates,slots=this.slots
     const selected=g.prompt?.item?.id
     let count=0
     const doors=this.passengerDoors
@@ -45,12 +46,17 @@ export class Fleet{
     const addCandidate=(v,drivable)=>{
       const d=dist2(g.p,v.p)
       if(d>far)return
-      const priority=v.id!=null&&(v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
-        v.id===selected||selected!=null&&'boot/'+v.id===selected)
-      // Rewrite slots in encounter order before sorting. Equal distances
-      // must never inherit the previous frame's boarding priority.
-      const item=list[count++]??={}
-      item.v=v;item.d=d;item.drivable=drivable;item.priority=priority
+      // Sort references, keeping the slots in encounter order. A change
+      // in distance or boarding priority need not reconstruct boot IDs.
+      const item=slots[count]??={}
+      list[count++]=item
+      if(item.id!==v.id||!item.boot){
+        item.id=v.id
+        item.boot='boot/'+v.id
+      }
+      item.v=v;item.d=d;item.drivable=drivable
+      item.priority=v.id!=null&&(v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
+        v.id===selected||item.boot===selected)
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
     // At the shared spawn, avoid drawing a second body over the same car.
@@ -67,18 +73,19 @@ export class Fleet{
       }
       addCandidate(car,true)
     }
-    for(const id in g.vehicles)if(Object.hasOwn(g.vehicles,id)){
+    for(const id of Object.keys(g.vehicles)){
       const v=g.vehicles[id]
-      if(!remote.has(v))addCandidate(v,true)
+      if(!remote.size||!remote.has(v))addCandidate(v,true)
     }
     if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
-    list.length=count
+    slots.length=list.length=count
     list.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.d-b.d)
     const shadows=this.shadows
     shadows.begin(origin,g.p)
     let budget=[5,8,10][q]
-    for(const {v,d,drivable,priority} of list){
+    const board=g.board,partner=g.partner?.board
+    for(const {v,d,drivable,priority,boot} of list){
       const driver=v.id===g.driving
       const lod=driver||d<fine&&bands[0].count<[4,8,12][q]?0:
         d<near&&bands[1].count<[8,17,25][q]?1:2
@@ -104,13 +111,13 @@ export class Fleet{
       const rolling=!!v.source&&v.id==='peer/'+v.source
       const running=driver||!!v.traffic&&!v.parked||rolling
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
-      const cargo=g.cache?.['boot/'+v.id]
+      const cargo=g.cache?.[boot]
       const options={running,driver,rolling,steady,still,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!cargo&&Object.keys(cargo).length>0}
-      for(const door of [g.board,g.partner?.board,v.peerDoor]){
+      if(board||partner||v.peerDoor)for(const door of [board,partner,v.peerDoor]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle
       }
-      const guest=doors.get(v.source??v.id)
+      const guest=doors.size&&doors.get(v.source??v.id)
       if(guest)options.left=guest.angle
       const fit=band.add(key,v,!drivable,m,options)
       shadows.add(a[12],a[13],a[14],v,fit)

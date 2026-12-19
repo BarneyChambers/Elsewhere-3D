@@ -215,6 +215,16 @@ test('a reused chassis keeps the right plate and every live light, panel, door a
     return rec
   }
   const parked=paint(false,{})
+  const first=parked.enamel
+  assert.ok(first)
+  assert.equal(paint(false,{loaded:true}).enamel,first)
+  const second=paint(false,{coat:0x001028}).enamel
+  assert.notEqual(second,first)
+  assert.equal(paint(false,{coat:0x001028,left:.2}).enamel,second)
+  v.scheme=5
+  assert.notEqual(paint(false,{coat:0x001028}).enamel,second)
+  paint(false,{coat:0})
+  paint(false,{})
   for(const time of [.1,.5,.7]){
     Object.assign(v,{indicator:2,brake:true,dents:[time,0,0,.3],flats:[time],sweep:time,travel:2*time})
     assert.equal(paint(false,{running:true,left:time,loaded:true,time}),parked)

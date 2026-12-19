@@ -332,6 +332,17 @@ test('parked candidates reuse their storage but retain current order, cargo and 
   fleet.sync(view,g)
   assert.deepEqual(drawn,[['two',true],['one',false]])
   assert(fleet.candidates.every(slot=>slots.has(slot)))
+  const first=fleet.candidates[1]
+  assert.equal(first.boot,'boot/one')
+  vehicles[0].id='renamed'
+  g.cache['boot/renamed']={can:1}
+  g.prompt={item:{id:'boot/renamed'}}
+  drawn.length=0
+  fleet.sync(view,g)
+  assert.deepEqual(drawn,[['renamed',true],['two',true]])
+  assert.equal(fleet.candidates[0],first)
+  assert.equal(first.boot,'boot/renamed')
+  vehicles[0].id='one'
   drawn.length=0
   g.prompt=null
   vehicles[1].p=[400,400]
