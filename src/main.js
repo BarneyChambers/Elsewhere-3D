@@ -516,8 +516,7 @@ class App{
     const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d,true)
       if(!n&&!this.graphicsLost){
-        const epoch=this.graphics.epoch
-        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g,g.mode).then(()=>null,error=>error)
+        lighting=this.graphics.warm(this.view,g.mode,()=>!signal?.aborted&&this.game===g).then(()=>null,error=>error)
       }
       const fraction=(n+1)/tiles.length
       loading(start.town,prepared ? .72+.13*fraction : .21+.64*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
@@ -600,7 +599,7 @@ class App{
           this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
           this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
         }else this.view.draw(g,.035)
-      },signal)
+      },signal,this.view,g.mode)
     }finally{
       unstage?.()
     }
@@ -1397,7 +1396,7 @@ class App{
         if(!view)return
         view.uniforms.mirrorOn.value=0
         if(!g?.ready||this.loading)return
-        await view.restorePrograms(current,g.mode)
+        await this.graphics.warm(view,g.mode,()=>current()&&this.game===g&&!this.loading)
         if(!current()||this.game!==g||this.loading)return
         if(this.photo){this.photo.change();this.photo.render()}
         else if(this.playing||['contact','pause','train'].includes(this.panelId))view.draw(g,0)
@@ -1415,7 +1414,7 @@ class App{
     // draw again, even if the browser keeps sending animation frames.
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
-      this.graphics.suspend()
+      this.graphics.suspend(this.view)
       this.gpuProbe?.reset('lost')
       this.gpuProbe=null
       this.clock.interrupt(this,'Graphics context lost')

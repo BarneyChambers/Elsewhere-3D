@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
 import {FittingRoom} from '../src/wardrobe/live.js'
 import {View} from '../src/renderer.js'
+import {GraphicsRecovery} from '../src/graphics-recovery.js'
 import {StairShade} from '../src/stair-shade.js'
 import {BoatView} from '../src/boats/view.js'
 import {boatPlan} from '../src/boats/plan.js'
@@ -251,6 +252,53 @@ test('context recovery reheats current outfits and cleans up if draw submission 
   assert.equal(compiled.length,12)
   assert.equal(disposed.length,9)
   assert(view.programsReady)
+})
+
+for(const phase of ['menu','loading','playing'])test('context loss prepares shaders once on return ('+phase+')',async()=>{
+  const {view,compiled,rendered}=firstFrame(true)
+  view.effect=new Scene()
+  const state=new GraphicsRecovery(()=>Promise.resolve())
+  await view.preparePrograms(()=>true,'survival')
+  assert(view.programsReady)
+  state.suspend(view)
+  assert.equal(view.programsReady,false)
+  await state.restore(current=>{
+    if(phase==='playing')return state.warm(view,'survival',current)
+  })
+  assert.equal(compiled.length,phase==='playing'?14:7)
+  if(phase==='menu')await state.warm(view,'survival')
+  const draw=()=>{
+    assert(view.programsReady)
+    assert.equal(compiled.length,14)
+    assert.equal(rendered.length,14)
+  }
+  await state.present(draw,null,view,'survival')
+  await state.present(draw,null,view,'survival')
+})
+
+test('an interrupted compile or cancelled recovery leaves the next arrival unprepared',async()=>{
+  const {view,rendered}=firstFrame(true)
+  view.effect=new Scene()
+  const state=new GraphicsRecovery(()=>Promise.resolve())
+  const first=state.warm(view,'explore')
+  state.suspend(view)
+  await first
+  await state.restore(()=>{})
+  const abort=new AbortController()
+  const stale=state.present(assert.fail,abort.signal,view,'explore')
+  abort.abort()
+  await assert.rejects(stale,{name:'AbortError'})
+  assert.equal(rendered.length,0)
+  assert(!view.programsReady)
+  let draws=0
+  await state.present(()=>{
+    assert.equal(rendered.length,4*(++draws))
+    if(draws===1){
+      state.suspend(view)
+      void state.restore(()=>{})
+    }
+  },null,view,'explore')
+  assert.equal(draws,2)
 })
 
 test('returning to the menu releases the last world and draw lists while keeping reusable effects',()=>{

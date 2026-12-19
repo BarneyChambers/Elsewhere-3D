@@ -7,11 +7,26 @@ export class GraphicsRecovery{
     this.frame=waitFrame
     this.epoch=0
     this.lost=false
+    this.pendingView=null
     this.waiters=new Set()
   }
-  suspend(){
+  suspend(view){
     this.lost=true
     this.epoch++
+    // The menu can retain a renderer after releasing its world.
+    this.pendingView=view
+    if(view)view.programsReady=false
+  }
+  async warm(view,mode,active=()=>true){
+    const token=this.epoch,current=()=>token===this.epoch&&active()
+    if(!current())return
+    try{
+      if(this.pendingView===view)await view.restorePrograms(current,mode)
+      else await view.preparePrograms(current,mode)
+      if(current())this.pendingView=null
+    }catch(error){
+      if(current())throw error
+    }
   }
   wait(timeout=45000,signal){
     if(signal?.aborted)return Promise.reject(signal.reason)
@@ -51,7 +66,7 @@ export class GraphicsRecovery{
     this.waiters.clear()
     return true
   }
-  async present(draw,signal){
+  async present(draw,signal,view,mode){
     // A context can go away between issuing the draw and presenting it.
     // Only a frame from one uninterrupted generation may be checkpointed.
     for(;;){
@@ -59,6 +74,13 @@ export class GraphicsRecovery{
       signal?.throwIfAborted()
       if(this.lost)continue
       const token=this.epoch
+      // Loss can interrupt first-tile compilation or the first draw itself.
+      // Finish any preparation that the previous renderer lost.
+      if(view&&this.pendingView===view){
+        await this.warm(view,mode,()=>!signal?.aborted)
+        signal?.throwIfAborted()
+        if(this.lost||token!==this.epoch)continue
+      }
       draw()
       await this.frame()
       signal?.throwIfAborted()
