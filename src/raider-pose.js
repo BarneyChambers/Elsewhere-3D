@@ -175,7 +175,7 @@ export class RaiderPose{
       pose.reset()
       pose.id=id;pose.age=pose.blend=1;pose.raise=e.raise??0
       pose.layer(this,s,dt)
-      pose.sway-=.17*action.hand*action.power
+      pose.sway+=action.sway
       if(e.missing&arms){
         const fatigue=.016*Math.sin(this.time*7.8)+.013*Math.sin(this.time*3.9)
         pose.sway+=fatigue*clamp((time-(e.shotAt??-Infinity))/.32)

@@ -10,6 +10,8 @@ import {facing,normal,add,sub,heading,dist2} from '../src/geo.js'
 import {driverMount} from '../src/coach/plan.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {leftArm,rightArm,leftLeg,rightLeg,arms,legs,head,trunk} from '../src/injury.js'
+import {recordShots,queueShot} from '../src/shot-network.js'
+import {raiderRay} from '../src/raider-hit.js'
 
 function shot(g,p,y,weapon='Digit7',from=g.p){
   if(g.equip.gun!==(weapon==='Digit7'?'warden':'courier'))switchGun(g,weapon)
@@ -26,6 +28,31 @@ function group(){
   const a=g.raids.groups.values().next().value.members[0]
   return {g,a}
 }
+
+test('rewound follow-up fire samples the displayed recoil, even after a different impact',()=>{
+  for(const struck of [true,false]){
+    const {g,a}=group()
+    switchGun(g,'Digit7')
+    g.cooldown=0;g.time=3
+    Object.assign(a,{p:[0,-6],seed:0,yaw:Math.PI,state:'aim',pitch:0,gun:'warden'})
+    const context={},ray=[-.25,1.465,0,0,0,-1]
+    const impact={hitAt:g.time-.075,hitYaw:-Math.PI/2,hitForce:.65,hitPart:trunk}
+    if(struck)Object.assign(a,impact)
+    recordShots(g,{seq:1},context)
+    g.time+=.03
+    recordShots(g,{seq:2},context)
+    g.time+=.2
+    // The live pose would give the opposite result in each case.
+    Object.assign(a,struck?{hitAt:g.time-.08,hitYaw:Math.PI/2,hitPart:leftLeg,hitForce:1}:impact)
+    assert.equal(raiderRay(g,a,{p:[ray[0],0],y:ray[1],axis:ray.slice(3)})?.part,struck?undefined:head)
+    assert.ok(queueShot(g,{id:'warden',serial:1,view:1.5,camYaw:0,pitch:0,focus:true,eye:false,ray}))
+    const {event}=g.shots.results.at(-1)
+    assert.equal(event.rewindMs,215)
+    assert.equal(event.hit,struck)
+    assert.equal(a.hp,struck?0:124)
+    if(struck)assert.equal(a.hitPart,head)
+  }
+})
 
 test('aimed rifle shots remove only the exposed limb and leave a clear lane to the next target',()=>{
   const {g,a}=group()

@@ -168,6 +168,66 @@ test('a second leg loss lowers the visible head and shot target together, even t
   }
 })
 
+function aimedPart(g,a,p,y,target){
+  const axis=target.clone().sub(new Vector3(p[0],y,p[1])).normalize().toArray()
+  return raiderRay(g,a,{p,y,axis})?.part
+}
+
+test('a follow-up round reaches the fitted head throughout a sideways kick or knee buckle',()=>{
+  const {g,street,view,add,sync}=fixture()
+  floor(g)
+  const shots=[[trunk,[4,0]],[trunk,[-4,0]],[trunk,[0,4]],[trunk,[0,-4]],
+    [leftLeg,[0,4]],[rightLeg,[0,4]]]
+  for(let k=0;k<4;k++)for(const [part,from] of shots){
+    // Visual effect switches must not alter the body being shot.
+    view.settings.blood=k%2===0
+    view.settings.motion=k<2
+    const a=add(k,{seed:k,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',pitch:0})
+    sync(.6)
+    woundRaider(g,a,77,{part,from,distance:4,weapon:'warden'})
+    a.hitAt=g.time
+    for(const age of [.085,.18,.26]){
+      sync(a.hitAt+age-g.time)
+      const box=bounds(street,a.id,undefined,'Head')
+      const centre=box.getCenter(new Vector3())
+      const forehead=centre.clone()
+      forehead.y+=.052
+      assert.ok(box.containsPoint(forehead))
+      const check=(p,y,target)=>assert.equal(aimedPart(g,a,p,y,target),headPart,JSON.stringify({k,part,from,age,p,y,target}))
+      check([5,0],1.57,centre)
+      check([0,-5],1.57,forehead)
+      // Over the raised support wrist, which can cross a lower frontal
+      // shot on the shorter rig as the barrel rises.
+      check([0,5],2.4,forehead)
+      if(part&legs||k===0&&from[0]===4)check([0,5],1.57,centre)
+    }
+    g.raids.actors.clear()
+    sync(.1)
+  }
+})
+
+test('the support hand remains targetable when knocked away from the rifle at aim or low ready',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  for(let k=0;k<4;k++)for(const state of ['guard','aim']){
+    const a=add(k,{seed:k,p:[0,0],yaw:Math.PI,gun:'warden',state,pitch:0})
+    sync(.64)
+    const hand=()=>bounds(street,a.id,undefined,'LeftHand').getCenter(new Vector3())
+    const before=hand()
+    woundRaider(g,a,77,{part:leftArm,from:[-4,0],distance:4,weapon:'courier'})
+    a.hitAt=g.time
+    for(const age of [.085,.18,.26]){
+      sync(a.hitAt+age-g.time)
+      const p=hand()
+      if(age===.085)assert.ok(p.x>before.x+.3)
+      assert.equal(aimedPart(g,a,[0,5],1.57,p),leftArm)
+      assert.equal(aimedPart(g,a,[5,0],1.57,p),leftArm)
+    }
+    g.raids.actors.clear()
+    sync(.13)
+  }
+})
+
 test('one-handed reload holds the mechanism for the full impaired interval',()=>{
   const {g,street,add,sync}=fixture()
   const a=add(0,{seed:0,state:'reload',gun:'warden',reloadAt:g.time})

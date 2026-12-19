@@ -1,10 +1,10 @@
 import {Euler,Quaternion,Vector3} from 'three'
 import {clamp,decay,TAU} from './geo.js'
-import {arms,legs,leftArm,rightArm,leftLeg,rightLeg,head,trunk} from './injury.js'
+import {arms,legs,leftArm,rightArm,leftLeg,rightLeg,head} from './injury.js'
 import {soleProfile} from './treads.js'
 import {reach} from './grip.js'
 import {weaponFit} from './weapon-design.js'
-import {raiderDescent} from './raider-injury.js'
+import {raiderDescent,raiderImpulse} from './raider-injury.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const up=new Vector3(0,1,0)
@@ -57,39 +57,27 @@ export class RaiderMotion{
       a.state==='retreat'?.28:a.state==='return'?.24:0,14)
   }
 
-  // Resolve the incoming world vector in the actor's current frame. The
-  // quick leading kick and slower recovery are driven by the original hit
-  // time. A later shot replaces that impulse instead of accumulating it.
   hit(e,time,weight=1){
-    const a=e.actor,part=this.part=a.hitPart||trunk
-    const t=(time-(e.hitAt??-Infinity))/(part&legs?.62:part===head?.36:.48)
-    const pulse=t>=0&&t<1?Math.sin(Math.PI*Math.sqrt(t))*(1-t)*1.21:0
-    const power=this.power=pulse*(.42+.66*(a.hitForce??.73))*weight
-    const dir=(a.hitYaw??(a.yaw+Math.PI))-a.yaw
-    this.x=-Math.sin(dir)*power;this.z=Math.cos(dir)*power
-    this.hand=part===leftArm?1:part===rightArm?-1:0
-    this.knee=part===leftLeg?1:part===rightLeg?-1:0
-    this.kick=this.hand?-.37*power:this.knee?.19*power:-.24*power
+    raiderImpulse(e.actor,time,this,e.hitAt??-Infinity,weight)
   }
 
   flinch(rig,e){
     const {power:f,x,z,hand,knee,part}=this
     const {head:neck,lowerBack,chest}=rig
     if(!f)return
-    const high=part===head,body=part===trunk
-    const weight=body?.28:knee?.15:.19
-    lowerBack.rotateX(weight*z+.074*f)
-    lowerBack.rotateZ(-weight*x+.12*hand*f)
+    const high=part===head
+    lowerBack.rotateX(this.spinePitch)
+    lowerBack.rotateZ(this.spineRoll)
     chest.rotateY(-.42*hand*z+.27*knee*f+e.side*.091*f)
-    chest.rotateX(hand?-.14*f:.073*z)
-    chest.rotateZ(-.13*x+.14*hand*f)
+    chest.rotateX(this.chestPitch)
+    chest.rotateZ(this.chestRoll)
     neck.rotateX(high?.43*z+.19*f:.132*f)
     neck.rotateY(high?-.39*x+e.side*.23*f:-.19*hand*f)
     neck.rotateZ(high?-.49*x:.091*x)
   }
 
   stance(rig,e,time,space){
-    const {power:f,x,z,hand,knee,stalk,limp,floor,sink,duck,side,scan,raise}=this
+    const {power:f,stalk,limp,floor,sink,duck,side,scan,raise}=this
     const {head,hips,lowerBack,chest,move}=rig
     const t=rig.time,s=limp===leftLeg?-1:1
     const land=limp?.5+.5*Math.cos(rig.phase):0
@@ -97,12 +85,12 @@ export class RaiderMotion{
     const low=limp?.168+move*(land-.5)*.103:(e.model===1?.287:.381)*duck+.055*aim+.041*stalk*(1-raise)
     const transfer=Math.sin(rig.phase)**2
     const step=limp?0:move*(1-duck)*(.016+.044*transfer+.026*Math.abs(side))
-    const drop=floor?.168:low+step+f*(knee?.152:hand?.029:.052)
+    const drop=floor?.168:low+step+this.drop
     const weight=1-sink
     const glide=Math.sin(rig.phase)*move
-    hips.position.x+=weight*((limp?s*(.034+.036*land):.019*glide)+x*.061-.047*knee*f)
+    hips.position.x+=weight*((limp?s*(.034+.036*land):.019*glide)+this.hipX)
     hips.position.y+=(rig.standing.y-drop-hips.position.y)*(floor||limp?1:Math.max(f,duck,aim,stalk,move))
-    hips.position.z+=weight*(.055*z+.016*duck+.019*stalk)+.021*aim
+    hips.position.z+=weight*(this.hipZ+.016*duck+.019*stalk)+.021*aim
     if(floor){
       const bounce=Math.max(0,time-e.groundedAt-.4)
       const lift=Math.abs(Math.sin(bounce*19))*Math.exp(-8*bounce)*.042
@@ -184,7 +172,7 @@ export class RaiderMotion{
       // A struck support hand breaks away, then finds the fore-end again.
       const {upper,wrist,hand,goal}=left,f=this.power
       goal.setFromMatrixPosition(hand.matrixWorld)
-      goal.x+=.29*f+.14*this.x;goal.y-=.21*f;goal.z+=.16*this.z
+      goal.x+=this.releaseX;goal.y+=this.releaseY;goal.z+=this.releaseZ
       reach(upper,wrist,hand,goal,joint.set(.48,-.26,.018),f)
     }
   }

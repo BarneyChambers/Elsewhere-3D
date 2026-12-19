@@ -117,6 +117,25 @@ test('single-leg and seated profiles lose height without presenting an invisible
   assert.equal(ray(g,a,.29,.21).part,rightArm)
 })
 
+test('crossfire displaces the head in world space and leaves no standing ghost',()=>{
+  for(const yaw of [0,Math.PI/2,-1.17,Math.PI])for(const side of [-1,1]){
+    const {g,a}=target(yaw)
+    g.time=8
+    const from=add(a.p,right(yaw),-4*side)
+    woundRaider(g,a,77,{from,part:trunk})
+    a.hitAt=g.time
+    const edge=side*.19+.029
+    assert.equal(ray(g,a,edge,1.5),undefined)
+    g.time+=.085
+    assert.equal(ray(g,a,edge,1.5)?.part,head)
+    assert.equal(ray(g,a,edge,1.5,true)?.part,head)
+    assert.equal(ray(g,a,.029,1.55),undefined)
+    g.time+=.5
+    assert.equal(ray(g,a,edge,1.5),undefined)
+    assert.equal(ray(g,a,.029,1.55)?.part,head)
+  }
+})
+
 test('a crouched guard can fire from low cover and a lost leg overrides the duck',()=>{
   const {g,a}=target(Math.PI/2)
   a.crouched=true;a.state='aim'

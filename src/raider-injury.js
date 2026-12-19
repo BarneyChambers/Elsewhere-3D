@@ -9,6 +9,35 @@ import {blades} from './melee-kit.js'
 const shortRig=a=>a.role!=='driver'&&a.seed%4===1
 export const raiderReloadTime=a=>a.missing&arms?2:1.7
 
+// The same local kick drives both the fitted skeleton and the shot pose,
+// including when the room samples an earlier frame. Resolve the incoming
+// heading against the current facing. A new impact replaces the last one.
+// X points to the fitted body's left, Z is forward, angles are in radians.
+export function raiderImpulse(a,now,out={},at=a.hitAt,weight=1){
+  const part=out.part=a.hitPart||trunk
+  const t=(now-(at??-Infinity))/(part&legs?.62:part===head?.36:.48)
+  const pulse=t>=0&&t<1?Math.sin(Math.PI*Math.sqrt(t))*(1-t)*1.21:0
+  const f=out.power=pulse*(.42+.66*(a.hitForce??.73))*weight
+  const dir=(a.hitYaw??(a.yaw+Math.PI))-a.yaw
+  const x=out.x=-Math.sin(dir)*f,z=out.z=Math.cos(dir)*f
+  const hand=out.hand=part===leftArm?1:part===rightArm?-1:0
+  const knee=out.knee=part===leftLeg?1:part===rightLeg?-1:0
+  out.kick=hand?-.37*f:knee?.19*f:-.24*f
+  out.drop=f*(knee?.152:hand?.029:.052)
+  out.hipX=x*.061-.047*knee*f
+  out.hipZ=.055*z
+  const bend=part===trunk?.28:knee?.15:.19
+  out.spinePitch=bend*z+.074*f
+  out.spineRoll=-bend*x+.12*hand*f
+  out.chestPitch=hand?-.14*f:.073*z
+  out.chestRoll=-.13*x+.14*hand*f
+  out.sway=-.17*hand*f
+  out.releaseX=.29*f+.14*x
+  out.releaseY=-.21*f
+  out.releaseZ=.16*z
+  return out
+}
+
 // Losing the second leg is immediate. The head, chest and remaining hands
 // still have a short way to fall. A later hit must not restart that descent.
 // Saved and newly streamed casualties without a start time are at rest.
