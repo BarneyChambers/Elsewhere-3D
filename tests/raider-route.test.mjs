@@ -133,6 +133,28 @@ test('a guard waiting in the path of an exit yields instead of blocking both ord
   }
 })
 
+test('a guard who paused to aim halfway through a doorway can resume ahead of the queue',()=>{
+  const t=indoor(house(),[[0,-16.66],[0,-17.56]])
+  const targets=[aim([1,-11]),aim([-1,-10])]
+  t.g.space.open.add(t.site.door.id)
+  for(let i=0;i<5;i++)step(t,[targets[0],null])
+  for(let i=0;i<49;i++)step(t,[null,targets[1]])
+  assert(Math.abs(t.a.p[1]+16)<.12)
+  assert(t.group.members[1].blocked)
+  arrive(t,targets,5)
+})
+
+test('a scout approaching from across the room ignores an old stopping point after a teammate leaves',()=>{
+  const t=indoor(house(),[[-5.02,-16.66],[0,-16.66]])
+  const targets=[aim([1,-11]),aim([-1,-10])]
+  t.g.space.open.add(t.site.door.id)
+  for(let i=0;i<80;i++){
+    if(step(t,targets))break
+    assert(!t.a.blocked,'the door has been clear since the other scout went out')
+  }
+  assert(dist(t.a.p,targets[0].p)<.14)
+})
+
 test('a barred front door still permits a legal exit by the back door',()=>{
   const d=house(),id='back',a=[-.78,-26],b=[.78,-26]
   d.solids.splice(1,1,wall([-6,-26],a),wall(a,b,{door:id}),wall(b,[6,-26]))

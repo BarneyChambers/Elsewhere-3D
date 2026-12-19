@@ -32,7 +32,7 @@ function neighbours(g,group,a,range,dest){
     if(!b?.p||b===a||b.dead||b.hp<=0||b.driving||b.flight&&!infected||b.pilot||b.helm)return
     if(dist2(a.p,b.p)>range*range&&(!dest||dist2(dest.p,b.p)>1.3**2))return
     const y=b.floorY??b.y??g.space.ground(b.p,a.y)
-    list.push({p:b.p,y,gap:gap*gap})
+    list.push({p:b.p,y,gap:gap*gap,guard:b.group&&b.id})
   }
   include(g,.68)
   if(g.metroParty)for(const t of g.metroParty.values())if(t!==g)include(t,.68)
@@ -94,6 +94,9 @@ function floorGoal(g,a,dest,state){
 function yieldPassage(g,a,state,pass,guard){
   const {f,out,entry}=pass,other=memory.get(guard)?.pass
   if(other?.out===out){
+    // A pause to aim can outlast the reservation. The guard already
+    // ahead in the aperture must clear it before the next one resumes.
+    if(pass.crossing&&dot(sub(a.p,guard.p),f.out)*out>.16)return
     if(!other.crossing&&dist2(a.p,entry.p)+.09<dist2(guard.p,entry.p))return
   }else if(other){
     const pad=add(f.p,f.out,-out*1.11)
@@ -237,6 +240,12 @@ function approach(g,group,site,a,state,goal,upper,dt){
   const {steps}=plan
   while(plan.index<steps.length&&dist2(a.p,steps[plan.index].p)<.012**2)plan.index++
   if(plan.index===steps.length){
+    // A shorter path can end at a teammate's former position. Recheck
+    // those few guards before telling tactics this clue is unreachable.
+    if(plan.partial&&plan.retry==null&&plan.crowd.some(b=>{
+      const other=b.guard&&g.raids?.actors.get(b.guard)
+      return other&&(other.hp<=0||Math.abs(other.y-b.y)>1||dist2(other.p,b.p)>.42**2)
+    })){plan.retry=0;return}
     a.blocked=!!plan.partial
     plan.retry=(plan.retry??(plan.partial?1.33:.08))-dt
     return

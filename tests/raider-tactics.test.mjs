@@ -133,6 +133,25 @@ test('an investigator who actually finds someone gives a full warning before fir
   assert(crew.every(a=>!outside(g,a)))
 })
 
+test('a scout on a long detour gets one bounded extension that survives a checkpoint',()=>{
+  const {g,team}=scene()
+  g.p=[-11,-24]
+  g.horde.hear([10,-5],47,8,true)
+  run(g,2.5)
+  const scout=team.scouts[0]
+  assert(scout.speed>0)
+  team.remaining=1.18
+  team.trail.age=16.27
+  team.think=0
+  g.raids.update(.03)
+  assert(team.remaining>6&&team.remaining<7.2)
+  const restored=scene({saved:save(g)})
+  restored.team.remaining=.1
+  restored.team.trail.age=23
+  run(restored.g,.6)
+  assert.equal(restored.team.phase,'idle')
+})
+
 test('angry sentries push out after a retreating shooter and pursue on the street',()=>{
   const {g,crew,team}=scene()
   g.space.open.add('willow/5')

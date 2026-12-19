@@ -113,6 +113,7 @@ function standDown(g,group,site){
   }
 }
 
+const searchBudget=(group,lead)=>clamp(10+dist(group.p,lead.p)/2,14,29)
 function observe(g,group,site,t,noise){
   if(t){
     trail(group,{p:t.p,y:t.y,kind:'sight'})
@@ -134,10 +135,16 @@ function observe(g,group,site,t,noise){
     if(relevant&&!(lead?.kind==='lure'&&lead.age<4&&noise.kind==='step')){
       trail(group,noise)
       if(group.phase!=='hostile')group.phase='investigate'
-      group.remaining=group.phase==='hostile'?17:clamp(10+dist(group.p,noise.p)/2,14,29)
+      group.remaining=group.phase==='hostile'?17:searchBudget(group,noise)
       if(!group.scouts)dispatch(group)
     }
   }
+  // A trip around the block can take much longer than the straight
+  // distance suggests. Grant one extension to a scout still en route.
+  // Lead age survives a reload, so the same clue cannot keep a crew out.
+  if(group.phase==='investigate'&&group.remaining<1.2&&group.trail&&
+    group.trail.age<=searchBudget(group,group.trail)&&group.scouts?.some(a=>
+      a.hp>0&&a.state==='investigate'&&a.speed>.25&&!a.blocked))group.remaining+=6
   if(group.phase!=='idle'&&!group.remaining)standDown(g,group,site)
 }
 
