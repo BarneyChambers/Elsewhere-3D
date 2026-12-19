@@ -87,14 +87,52 @@ test('a shut, restricted, claimed or barricaded entrance stays solid until entry
   }
   wait()
   goal.open=true
-  f.locked=true;wait()
-  delete f.locked
+  for(const name of ['locked','roller','gate','metro','restricted']){
+    f[name]=true;wait()
+    delete f[name]
+  }
+  f.tags.access='private';wait()
+  delete f.tags.access
+  f.tags.locked='yes';wait()
+  delete f.tags.locked
   g.homePin={p:[1,-19]};wait()
   g.homePin=null
   g.space.blocked.add(f.id);wait()
   g.space.blocked.delete(f.id)
   arrive(t,goal)
   assert.ok(g.space.open.has(f.id))
+})
+
+test('a live guard holds the passage clear while changing course in the doorway',()=>{
+  const t=indoor(),{g,a,site}=t
+  const goal=aim([0,-9]),f=site.door
+  for(let i=0;i<90&&a.p[1]<-16.07;i++)step(t,goal)
+  assert(Math.abs(a.p[1]+16)<.13)
+  assert(openAmount(g,f)>.93)
+  assert(!useDoor(g,f),'the player cannot close the door on a living raider')
+  g.p=[0,-15.2]
+  arrive(t,aim([2,-20]),4)
+  assert(g.space.room(a.p,a.y)===site.room)
+  g.p=[0,0]
+  assert(useDoor(g,f))
+  g.space.open.add(f.id)
+  a.p=f.p
+  a.y=3.2
+  assert(useDoor(g,f),'a guard one floor up does not obstruct the entrance')
+  g.space.open.add(f.id)
+  a.hp=0;a.y=0
+  assert(useDoor(g,f),'a body does not permanently pin a door')
+})
+
+test('a recessed post between grid lines can be left and reoccupied without clipping the furniture',()=>{
+  const d=flat(),post=[.105,0]
+  for(const x of [-.379,.565])d.solids.push(wall([x,-2],[x,.76]))
+  d.solids.push(wall([-.379,-2],[.565,-2]))
+  const g=world({},d)
+  g.p=[12,14]
+  const t=team(g,{id:'raid/unit',p:[0,0],y:0},[post])
+  arrive(t,aim([3.5,3]),7)
+  arrive(t,aim(post),7)
 })
 
 test('an off-axis pocket door is approached through its actual sliding span',()=>{
@@ -131,7 +169,10 @@ test('a pursuit rounds successive blind corners, avoids water and crosses a load
   const g=world({},d)
   g.integrate(flat(1))
   const wet=p=>dist2(p,[55,1])<1.6**2
+  const subway=p=>dist2(p,[27,0])<.8**2
   g.space.water=wet
+  g.space.metro=subway
+  assert.equal(raiderFooting(g,[27,0],0),undefined)
   const t=team(g,{id:'raid/unit',p:[26,0],y:0},[[26,0]])
   const goal=aim([71,0]),turns=new Set()
   let samples=0,peak=0
@@ -142,7 +183,7 @@ test('a pursuit rounds successive blind corners, avoids water and crosses a load
     const done=step(t,goal)
     peak=Math.max(peak,samples)
     const [x,z]=t.a.p
-    assert(!wet(t.a.p))
+    assert(!wet(t.a.p)&&!subway(t.a.p))
     for(let j=0;j<4;j++)if(Math.abs(x-(32+10*j))<.15){
       assert(z*(j%2?-1:1)<-2.3)
       turns.add(j)
@@ -174,6 +215,17 @@ test('a live crowd cannot be walked through, and a moving survivor can release a
   assert.equal(t.a.travel,stop)
   g.p=[17,4]
   arrive(t,goal,4)
+})
+
+test('an open street pursuit closes on a moving survivor without stopping to replan each stride',()=>{
+  for(const fps of [20,30,60]){
+    const g=world(),t=team(g,{id:'raid/unit',p:[0,0],y:0},[[0,0]])
+    for(let i=0;i<6*fps;i++){
+      g.p=[10+2*i/fps,0]
+      step(t,aim(g.p),1/fps,3.25)
+    }
+    assert(dist(t.a.p,g.p)<2.6)
+  }
 })
 
 test('the real Hartwick stair, opposite shop and return to post remain connected',()=>{

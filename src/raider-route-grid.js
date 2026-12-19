@@ -11,7 +11,7 @@ export function raiderFooting(g,p,y){
   const s=g.space
   if(!s.get(p))return
   const h=s.ground(p,y)
-  if(Number.isFinite(h)&&Math.abs(h-y)<=.42&&!s.water(p,h)&&!s.solid(p,h,radius,height))return h
+  if(Number.isFinite(h)&&Math.abs(h-y)<=.42&&!s.metro(p,h)&&!s.water(p,h)&&!s.solid(p,h,radius,height))return h
 }
 
 // Check short approaches and shortcuts against the entire body, including
@@ -19,7 +19,7 @@ export function raiderFooting(g,p,y){
 function sample(s,p,ref,r,field){
   if(!s.get(p))return
   const y=s.ground(p,ref)
-  if(!Number.isFinite(y)||s.water(p,y)||s.solid(p,y,r,height))return
+  if(!Number.isFinite(y)||s.metro(p,y)||s.water(p,y)||s.solid(p,y,r,height))return
   const room=s.room(p,y)
   if(onFlight(room?.stairs,p,y))return
   if(room?.pockets)field?.panelsIn(room)
@@ -39,8 +39,8 @@ export function clearLeg(s,a,b){
 
 export function canOpen(g,f){
   if(!f||g.space.blocked.has(f.id)||f.roller||f.metro||f.locked||f.restricted||f.gate)return false
+  if(f.kind==='metro'||['no','private','restricted'].includes(f.tags?.access)||f.tags?.locked==='yes')return false
   if(f.pocket)return true
-  if(f.kind==='metro'||f.tags?.access==='no'||f.tags?.locked==='yes')return false
   const room=g.space.room(add(f.p,f.out,-.5),f.y)
   return !room||!claimedHome(g,{room,door:f,p:f.p,y:f.y})
 }
@@ -128,6 +128,14 @@ class Field{
     if(!n.door)for(const b of this.portals.get(key(n.x,n.z))??[]){
       if(this.anchor(b))connect(b)
     }
+    // A legal post between a table and the stair well can be narrower
+    // than a grid cell. Reach out from that exact point, still sampling
+    // the full capsule. Ordinary aligned starts never pay this cost.
+    if(n.start)for(let r=2;!links.length&&r<=4;r++){
+      for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+        if(Math.max(Math.abs(i),Math.abs(j))===r)connect(this.get(n.x+i,n.z+j,n.y))
+      }
+    }
     if(n.door&&this.anchor(n.other)){
       const f=n.door,ignore=f.pocket?f.id:f
       // The opening leaf is the only permissible gap. A second wall or
@@ -152,7 +160,7 @@ export function fieldFor(g,group,site,upper){
     districts.set(group,d)
   }
   let field=d.levels.get(upper)
-  if(!field||field.cells.size>14000){
+  if(!field||field.stale||field.cells.size>14000){
     field=new Field(g,site,upper)
     d.levels.set(upper,field)
   }
@@ -199,7 +207,8 @@ export class RaiderPath{
       const e=this.front.pop(),n=e.node
       if(this.costs.get(n)<e.cost)continue
       this.visits++
-      if(e.d<1&&Math.abs(n.y-dest.y)<.42&&avoids(crowd,n,dest.p)&&clearLeg(field.space,n,dest))
+      if(e.d<1.84&&Math.abs(n.y-dest.y)<.42&&avoids(crowd,n,dest.p)&&
+        (e.d<1||field.space.cast(n.p,n.y+.36,dest.p,dest.y+.36,.33)>.999)&&clearLeg(field.space,n,dest))
         return this.found(e,true)
       if(e.d<this.best.d-.005)this.best=e
       // The requested floor point may be under a player or a table.

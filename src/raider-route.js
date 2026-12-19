@@ -14,11 +14,12 @@ const reached=(a,b)=>dist2(a.p,b.p)<.14**2&&Math.abs(a.y-b.y)<.38
 function allowance(g,a){
   let b=budgets.get(g)
   if(!b||b.time!==g.time||b.tick!==g.tick||b.seen.has(a)){
-    b={time:g.time,tick:g.tick,seen:new Set(),remaining:48}
+    const share=Math.max(1,Math.min(14,Math.floor(42/(b?.seen.size||1))))
+    b={time:g.time,tick:g.tick,seen:new Set(),remaining:42,share}
     budgets.set(g,b)
   }
   b.seen.add(a)
-  const n=Math.min(b.remaining,14)
+  const n=Math.min(b.remaining,b.share)
   b.remaining-=n
   return n
 }
@@ -105,7 +106,18 @@ function porch(g,site,a,state,goal){
       state.pass=pass={room,out,f,entry:{p,y},exit}
     }
   }
-  const {f,entry,exit}=pass
+  const {f,entry}=pass
+  // The target may double back while the guard straddles the leaf.
+  // Return down the same clear lane, rather than insisting on reaching
+  // an exit that may now be occupied by the target or another guard.
+  if(pass.crossing){
+    const out=s.room(goal.p,goal.y)===pass.room?-1:1
+    if(out!==pass.out){
+      pass.out=out
+      pass.exit=add(f.p,f.out,out*.91)
+    }
+  }
+  const exit=pass.exit
   if(s.blocked.has(f.id)||!s.open.has(f.id)&&(!goal.open||!canOpen(g,f))){
     state.pass=null
     return
@@ -114,7 +126,9 @@ function porch(g,site,a,state,goal){
   if(pass.crossing&&dist2(a.p,exit)<.1**2){
     if(holder?.actor===a)passages.delete(f)
     state.pass=null
-    return
+    // The next stop may be another porch. Resolve that on the next
+    // step before planning into a room on the far side of the street.
+    return {wait:true}
   }
   if(dist2(a.p,f.p)<1.65**2){
     if(holder&&holder.actor!==a&&holder.actor.hp>0&&holder.until>g.time)return {wait:true}
@@ -132,12 +146,35 @@ function porch(g,site,a,state,goal){
   return {cross:exit}
 }
 
+// A moving survivor is usually the only obstruction at the very end
+// of an open road. Track that bearing up to a safe stand-off instead of
+// flooding the grid again after every half-metre of pursuit. Check both
+// sight and the whole next stride, so a low counter still forces a turn.
+function straight(s,plan,a){
+  const {dest,crowd}=plan,d=dist(a.p,dest.p)
+  if(d<.01||d>64)return false
+  const occupied=crowd.some(b=>dist2(dest.p,b.p)<.5**2&&Math.abs(dest.y-b.y)<1.52)
+  if((occupied||d>5)&&[.36,1.4].some(h=>s.cast(a.p,a.y+h,dest.p,dest.y+h,.33)<.999))return false
+  const length=Math.min(5,d-(occupied?.78:0))
+  if(length<.02){
+    plan.partial=true
+    plan.steps=[]
+    return true
+  }
+  const p=length===d?dest.p:lerp(a.p,dest.p,length/d)
+  const q={p,y:length===d?dest.y:s.ground(p,a.y)}
+  if(!avoids(crowd,a,p)||!clearLeg(s,a,q))return false
+  plan.extend=d-length>(occupied?.78:0)+.001
+  plan.partial=occupied&&!plan.extend
+  plan.steps=[q]
+  return true
+}
+
 function begin(g,group,field,a,goal,detour){
   const dest={p:goal.p.slice(),y:goal.y,open:!!goal.open}
   const crowd=neighbours(g,group,a,detour?3.5:1.1,dest)
   const plan={field,dest,age:0,wait:0,index:0,crowd}
-  if(dist2(a.p,dest.p)<6**2&&avoids(crowd,a,dest.p)&&clearLeg(g.space,a,dest))plan.steps=[dest]
-  else plan.path=new RaiderPath(field,a,dest,crowd)
+  if(!straight(g.space,plan,a))plan.path=new RaiderPath(field,a,dest,crowd)
   return plan
 }
 
@@ -146,7 +183,8 @@ function approach(g,group,site,a,state,goal,upper,dt){
   let plan=state.plan
   if(plan)plan.age+=dt
   if(!plan||plan.field!==field||plan.dest.open!==!!goal.open||Math.abs(plan.dest.y-goal.y)>.65||
-    plan.retry<=0||!plan.path&&plan.age>.36&&dist2(plan.dest.p,goal.p)>.74**2){
+    plan.retry<=0||plan.extend&&dist2(a.p,plan.steps.at(-1).p)<.55**2||
+    !plan.path&&plan.age>.3&&dist2(plan.dest.p,goal.p)>Math.max(.62**2,dist2(a.p,goal.p)*.056)){
     plan=state.plan=begin(g,group,field,a,goal,plan?.wait>0)
   }
   if(plan.path){
@@ -192,7 +230,7 @@ function approach(g,group,site,a,state,goal,upper,dt){
 
 // The path is advisory. Test the current loaded world and all live bodies
 // again at every small step, even on a long frame or a moving chase.
-function walk(g,group,a,p,dt,speed,flight){
+function walk(g,group,a,p,dt,speed,flight,plan){
   const length=dist(a.p,p)
   if(!length)return 0
   const metres=Math.min(speed*dt,length)
@@ -201,7 +239,13 @@ function walk(g,group,a,p,dt,speed,flight){
   const from=a.p,n=Math.ceil(metres/.13)
   for(let i=1;i<=n;i++){
     const q=lerp(from,end,i/n),y=raiderFooting(g,q,a.y)
-    if(y==null||!avoids(crowd,a,q)||!flight&&onFlight(g.space.room(q,y)?.stairs,q,y))break
+    if(y==null){
+      // A moving vehicle can invalidate a cached edge between changes
+      // of navVersion. Discard it only on a persistent physical block.
+      if(plan?.wait>=.12)plan.field.stale=true
+      break
+    }
+    if(!avoids(crowd,a,q)||!flight&&onFlight(g.space.room(q,y)?.stairs,q,y))break
     const door=g.space.stepAt(q,.29)
     if(door&&Math.abs(door.y-y)<1&&g.space.open.has(door.id)&&openAmount(g,door)<.85)break
     a.p=q
@@ -237,7 +281,7 @@ export function guideRaider(g,group,site,a,dest,dt,speed){
   if(lane||gate?.cross)state.plan=null
   const p=lane??gate?.cross??approach(g,group,site,a,state,gate?.goal??goal,upper,dt)
   if(p){
-    const moved=walk(g,group,a,p,dt,speed,!!lane)
+    const moved=walk(g,group,a,p,dt,speed,!!lane,state.plan)
     if(!moved){
       const plan=state.plan
       if(plan){

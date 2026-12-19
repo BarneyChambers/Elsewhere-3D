@@ -78,6 +78,8 @@ export function passageObstructed(g,f){
   const companion=g.partner
   if(companion?.health>0&&inPassage(f,companion.p,companion.y??companion.floorY))return true
   const radius=Math.max(1.2,(f.w||0)*.5+.46)
+  if(g.raids?.actors)for(const a of g.raids.actors.values())if(a.hp>0&&dist2(a.p,f.p)<radius**2&&
+    inPassage(f,a.p,a.y))return true
   for(const e of g.enemies||[])if(e.hp>0&&dist2(e.p,f.p)<radius**2&&
     inPassage(f,e.p,e.floorY??e.y??g.space.ground(e.p)))return true
   return false
