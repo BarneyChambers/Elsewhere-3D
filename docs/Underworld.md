@@ -61,6 +61,8 @@ The Halcyon station survey found **27,614 potential occupants** across 348 stati
 
 **Doubling back.** Living guards can return when you revisit a section that stayed loaded. Their wounds persist. In co-op, a guard still chasing someone else keeps that position and cannot reappear at its original post. Nobody gets a returning guard within four metres. A solo player looking down the track will see existing groups approach, and new arrivals must wait for a clear chance to enter out of sight.
 
+**Private co-op.** A guest below ground can face a local group while the host stays on the street. When you reunite on the same layer, the host shares nearby infected again. A full relay packet gives positions on the guest's deck priority over a crowd on another floor. Doors and supplies still use the normal sharing rules.
+
 **Clearing a route.** A kill permanently retires that infected in this Survival world. When a body disappears, the game also prevents waiting spawns within 48 m of the fight and 4 m vertically. Nearby kills share this protection. It lasts until everyone has moved more than 160 m away horizontally. Time, looting downstairs and a save and reload do not end it. A different floor can still have its own guards. Living infected can walk in from other rooms. The dedicated server shares this protection across the party.
 
 A wall or shut door limits animated reaches as well as blocking attacks. Each nearby body uses up to two contact planes from the collision grid to keep its arms inside adjoining walls. Door jambs affect only their own ends of an open passage.

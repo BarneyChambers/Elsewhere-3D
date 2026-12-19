@@ -9,7 +9,7 @@ import {world,flat,advance} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
-import {tile,dist} from '../src/geo.js'
+import {tile,dist,bounds,rect} from '../src/geo.js'
 import {chooseSpawn} from '../src/spawn.js'
 
 test('a generated town shares its real atlas IDs, doors and nearest infected',()=>{
@@ -42,16 +42,17 @@ test('a generated town shares its real atlas IDs, doors and nearest infected',()
 
 const wire=message=>JSON.parse(JSON.stringify(message))
 const player=g=>({p:g.p,y:g.y,name:'Friend',paused:false})
-function scene(mode){
+function scene(mode,setup){
   const tile=flat()
+  setup?.(tile)
   tile.doors.push({id:'hall/door',p:[0,-2],y:0,u:[1,0],out:[0,1],w:1.4,name:'Hall'})
   tile.containers.push({id:'hall/shelf',p:[1,0],y:1,kind:'crate'})
   const g=world({mode,testKit:false},tile)
   g.ready=true
   return g
 }
-function pair(mode='survival'){
-  const a=scene(mode),b=scene(mode),snapshots=[],intents=[]
+function pair(mode='survival',setup){
+  const a=scene(mode,setup),b=scene(mode,setup),snapshots=[],intents=[]
   const guest=new CoopWorld(b,{host:false,send:packet=>{
     intents.push(wire(packet))
     host.receive(wire(packet))
@@ -267,6 +268,88 @@ test('promotion keeps the latest actor state and personal drops, discarding temp
   assert.ok(!Object.hasOwn(b.cache,mirror.id)&&!Object.hasOwn(b.storedExpiry,mirror.id))
   assert.equal(b.transfer(mirror,'water'),0)
   leader.dispose()
+})
+
+function interchange(){
+  return pair('survival',d=>{
+    const p=rect([0,0],[1,0],100,32)
+    d.underground=[-16,-24].map(y=>({id:'deck'+y,p,box:bounds(p),structure:{start:y},clearance:4}))
+    d.spawns.push({id:'station/guard',p:[24,0],y:-16,metro:'platform'})
+  })
+}
+test('a crowded junction or another deck cannot hide a platform group from a guest',()=>{
+  const {a,b,step,snapshots}=interchange()
+  const street=Array.from({length:60},(_,i)=>infected('street/'+i,[i/20,2],1))
+  const platform=Array.from({length:33},(_,i)=>Object.assign(infected('primary/'+i,[i/5+22,1],1),
+    {floorY:-16,metro:'platform'}))
+  const under=Array.from({length:45},(_,i)=>Object.assign(infected('under/'+i,[i/10,1],1),
+    {floorY:-24,metro:'lower'}))
+  a.enemies=[...street,...platform,...under]
+  a.y=b.y=-16
+  step()
+  assert.equal(snapshots[0].actors.length,40)
+  assert.deepEqual(b.enemies.slice(0,33).map(z=>z.id),platform.map(z=>z.id))
+  assert(b.enemies.every(z=>z.metro))
+  assert.deepEqual(snapshots[0].actorMetro,Array.from({length:40},(_,i)=>i))
+  a.y=b.y=0
+  step()
+  assert.equal(b.enemies.length,40)
+  assert(b.enemies.every(z=>!z.metro))
+})
+
+test('a guest going underground alone runs the local pack until reunited with the host',()=>{
+  const {a,b,step,snapshots,guest}=interchange()
+  const road=infected('traffic',[20,0],1)
+  a.enemies=[road]
+  const guard=Object.assign(infected('station/guard',[21,1],1),{floorY:-16,metro:'platform',hp:16})
+  b.enemies=[guard]
+  step()
+  assert(guest.following)
+  b.y=-16
+  step()
+  assert(!guest.following)
+  assert.equal(snapshots.at(-1).actors,null)
+  b.horde.seedArea()
+  const below=b.enemies.filter(z=>z.metro)
+  assert.deepEqual(below,[guard],'retain the local wound and pursuit position')
+  const stale={...snapshots[0],seq:snapshots.at(-1).seq+1}
+  guest.receive(stale)
+  assert(!guest.following,'a delayed street pose cannot take over the tunnel')
+  a.y=-16
+  a.horde.seedArea()
+  step()
+  // A full refresh heals the one skipped sequence.
+  step(1.1)
+  assert(guest.following)
+  assert.equal(b.enemies.filter(z=>z.metro).length,1)
+  assert.equal(b.horde.count,1,'the street actor is inactive')
+})
+
+test('a guest entering an unvisited bore gets local guards when the leader is on the street',()=>{
+  const {a,b,step,guest}=interchange()
+  step()
+  b.y=-16
+  step()
+  assert(!guest.following)
+  b.horde.seedArea()
+  assert.equal(b.enemies[0].id,'station/guard')
+  assert.equal(a.enemies.length,0)
+})
+
+test('a relay guest at a platform spawn gets the same four metres as the leader',()=>{
+  const {a,b,step}=interchange()
+  a.y=b.y=-16
+  b.p=[24,1]
+  step()
+  a.horde.seedArea()
+  assert.equal(a.enemies.length,0)
+  b.p=[29,1]
+  a.time+=1.2
+  step()
+  a.horde.seedArea()
+  assert.equal(a.enemies.length,1)
+  step()
+  assert.equal(b.enemies[0].id,a.enemies[0].id)
 })
 
 test('relay metro indexes track sorted rows, bite resends and promotion between poses',()=>{

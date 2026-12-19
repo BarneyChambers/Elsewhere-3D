@@ -360,6 +360,8 @@ function watchesSpawn(player,p,y){
 }
 function metroExposed(g,p,y){
   if(watchesSpawn(g,p,y))return true
+  const visitor=g.coopWorld?.host&&g.coopWorld.peer
+  if(visitor&&!visitor.dead&&dist2(visitor.p,p)+(visitor.y-y)**2<4**2)return true
   if(g.metroParty?.size>1)for(const peer of g.metroParty.values()){
     if(peer!==g&&!peer.dead&&watchesSpawn(peer,p,y))return true
   }

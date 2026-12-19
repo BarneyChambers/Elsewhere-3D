@@ -4,7 +4,7 @@ import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
-import {observeCondition,restoreMetro,withInjury} from './population.js'
+import {observeCondition,populateAt,restoreMetro,withInjury} from './population.js'
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
@@ -56,9 +56,20 @@ function stock(g,peer,reserved){
   }
   return result
 }
-function actors(g,p,metro){
-  return g.enemies.filter(z=>dist2(z.p,p)<=visibility**2&&key(z.id)&&(z.hp>0||g.time-z.deadTime<4))
-    .sort((a,b)=>nearest(p,a,b)).slice(0,maxActors)
+// Nearby players can be on independent floors. Only share the horde
+// that the leader is actually simulating. Doors and supplies stay shared.
+function sharedLayer(g,peer){
+  const below=!!g.space.metro(g.p,g.y)
+  return below===!!g.space.metro(peer.p,peer.y)?below:null
+}
+function actors(g,peer,metro,below){
+  const p=peer.p
+  const visible=g.enemies.filter(z=>dist2(z.p,p)<=visibility**2&&key(z.id)&&(z.hp>0||g.time-z.deadTime<4))
+  // Keep the normal nearest-first order when everything fits. If the
+  // relay is full, favour this deck before the other levels.
+  const tier=z=>!!z.metro!==below?2:below&&Math.abs(z.floorY-peer.y)>2.4?1:0
+  const full=visible.length>maxActors
+  return visible.sort((a,b)=>(full&&tier(a)-tier(b))||nearest(p,a,b)).slice(0,maxActors)
     .map((z,i)=>{
       if(z.metro)metro.push(i)
       return [z.id,z.outfit,quantize(z.p[0]),quantize(z.p[1]),z.floorY===undefined?null:quantize(z.floorY),
@@ -144,7 +155,10 @@ export class CoopWorld{
       this.release()
       if(this.clearDrops())this.refresh()
     }
-    if(this.following)this.interpolate(dt)
+    if(this.following){
+      if(this.followedMetro!==sharedLayer(this.g,peer))this.release()
+      else this.interpolate(dt)
+    }
     this.cooldown-=dt
     this.full-=dt
     if(this.cooldown>0)return
@@ -171,10 +185,11 @@ export class CoopWorld{
       if(full||next[name]!==this.previous[name]||name==='stock'&&packet.receipts)packet[name]=data
     }
     const actorMetro=[]
-    const crowd=nearby&&g.mode==='survival'?actors(g,peer.p,actorMetro):null
+    const layer=nearby&&g.mode==='survival'?sharedLayer(g,peer):null
+    const crowd=layer===null?null:actors(g,peer,actorMetro,layer)
     const call=crowd&&currentCall(g,peer.p,this.lastCall)
     if(call)packet.call=call.row.slice()
-    channel('actors',crowd,[crowd,actorMetro])
+    channel('actors',crowd,[layer,crowd,actorMetro])
     channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
     if(full)packet.clock=[g.clock,g.climateControl?.sky||'',g.climateControl?.rate??1]
@@ -226,10 +241,11 @@ export class CoopWorld{
     if(this.nearby){
       if(list(packet.doors,20))this.applyDoors(packet.doors)
       if(list(packet.stock,16))refresh=this.applyStock(packet.stock)||refresh
-      if(live)this.follow(packet.actors,packet.actorMetro)
-      if(packet.actors===null)this.release()
+      const layer=live?sharedLayer(g,this.peer):null
+      if(layer!==null)this.follow(packet.actors,packet.actorMetro,layer)
+      else if(live||packet.actors===null)this.release()
       if(packet.call&&this.following)hearCall(g,packet.call)
-      if(live&&key(packet.bite)&&exposedSurvivor(g)&&g.time>=this.lastBite){
+      if(layer!==null&&key(packet.bite)&&exposedSurvivor(g)&&g.time>=this.lastBite){
         const t=this.targets.get(packet.bite),z=t?.actor
         // t.p is the contact sample. The animated mesh may still be
         // interpolating from the other side of a newly closed door.
@@ -437,10 +453,12 @@ export class CoopWorld{
     if(this.outbox.length<24)this.outbox.push(['hit',z.id,clamp(power,0,140),!!melee])
     return true
   }
-  follow(rows,actorMetro){
+  follow(rows,actorMetro,layer){
     const g=this.g,next=new Map()
+    if(this.following&&this.followedMetro!==layer)this.release()
     if(!this.following){
       this.dormant=g.enemies
+      this.followedMetro=layer
       this.following=true
     }
     let mark=0
@@ -475,7 +493,7 @@ export class CoopWorld{
       a.p[1]+=(p[1]-a.p[1])*alpha
       a.yaw+=turn(a.yaw,yaw)*alpha
       a.phase=(a.phase+dt*Math.max(.5,a.speed*2.42/a.scale))%(Math.PI*2)
-      if(a.hp<=0)continue
+      if(a.hp<=0||!!a.metro!==this.followedMetro)continue
       h.count++
       const distance=Math.sqrt(dist2(g.p,a.p))
       if(distance<5)h.pressure++
@@ -490,9 +508,17 @@ export class CoopWorld{
     // between the network update and its last interpolation frame.
     this.interpolate(period)
     g.enemies=g.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))
+    // Only the followed layer was authoritative inside the relay radius.
+    // Keep nearby guards on the other layer, with its own population cap.
+    const remaining=[MAX_INFECTED,MAX_INFECTED]
+    for(const z of g.enemies)remaining[z.metro?1:0]--
     for(const z of this.dormant){
-      if(g.enemies.length>=MAX_INFECTED)break
-      if(!this.targets.has(z.id)&&!Object.hasOwn(g.killed,z.id)&&dist2(g.p,z.p)>visibility**2&&dist2(g.p,z.p)<180**2)g.enemies.push(withInjury(g,z))
+      const layer=z.metro?1:0
+      if(remaining[layer]<=0||this.targets.has(z.id)||Object.hasOwn(g.killed,z.id))continue
+      const distance=dist2(g.p,z.p)
+      if(distance>=populateAt**2||!!z.metro===this.followedMetro&&distance<=visibility**2)continue
+      g.enemies.push(withInjury(g,z))
+      remaining[layer]--
     }
     this.targets=this.dormant=null
     this.following=false
