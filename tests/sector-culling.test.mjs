@@ -374,6 +374,34 @@ test('moving the camera across a cached cut keeps every intersecting triangle, i
   assert.equal(cuts.bytes,0)
 })
 
+test('a sharp turn falls back to intact geometry without streaming a new index until the camera settles',()=>{
+  const {scene,base,source,cuts}=denseStreet()
+  const cam=new PerspectiveCamera(46,1,.05,140)
+  cam.position.set(0,1,16)
+  let first
+  pass(scene,cam,()=>{first=base.geometry;assert(first!==source)})
+  const version=first.index.version,bytes=cuts.bytes
+  for(const x of [48,-48,48]){
+    cam.lookAt(x,1,0)
+    pass(scene,cam,()=>{
+      assert(base.visible)
+      assert(base.geometry===source)
+    })
+    assert.equal(cuts.bytes,bytes)
+    assert.equal(first.index.version,version)
+  }
+  pass(scene,cam,()=>{
+    assert(base.visible)
+    assert(base.geometry!==source)
+    const {index,drawRange,attributes}=base.geometry
+    const shown=index.array.subarray(0,drawRange.count)
+    assert(shown.some(i=>attributes.position.getX(i)>47))
+    assert(!shown.some(i=>attributes.position.getX(i)<-47))
+  })
+  source.dispose()
+  assert.equal(cuts.bytes,0)
+})
+
 test('animated packets and rotor tips stay in the draw even when their launch points are hidden',()=>{
   const b=new Batch()
   for(let i=0;i<560;i++)b.box([i<100?0:-50,0],0,1,2,1,0xffee88,i===197?T.spray:i===382?T.rotor:0)

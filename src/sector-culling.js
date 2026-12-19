@@ -2,6 +2,7 @@ import {Box3,BufferAttribute,BufferGeometry,DynamicDrawUsage,Frustum,Matrix4,Vec
 import {RoomShadow} from './room-shadow.js'
 import {geometry} from './actors.js'
 import {batchSphere,blockIndices} from './mesh.js'
+import {SIZE} from './geo.js'
 
 // Surface 91 moves furthest. Its maximum displacement along either
 // horizontal axis is .128 * (1.63 + 17.71 * .18) < .62 m in a storm.
@@ -19,7 +20,7 @@ export function sectorGeometry(batch,sway=false){
 // Bounds are computed by the worker once. Only a single sector translation
 // separates them from the current frustum. Reserve room for swaying trees,
 // and a further four metres so small camera changes can reuse the same cut.
-const slack=4,margin=1.2,fullFraction=.85
+const slack=4,margin=1.2
 const batches=new WeakMap()
 
 function reusable(previous,current,box){
@@ -61,7 +62,7 @@ function updateCut(slot,source,bounds,planes,owner){
     if(keep)count+=Math.min(blockIndices,indices.length-i*blockIndices)
   }
   slot.count=count
-  if(!changed||!count||count>=indices.length*fullFraction)return
+  if(!changed||!count||count>=indices.length*owner.fullFraction)return
   const capacity=slot.part?.index.count||0
   if(count>capacity){
     releasePart(slot,owner)
@@ -96,6 +97,7 @@ class SectorCuts{
   constructor(){
     this.bytes=0
     this.planes=new Float64Array(24)
+    this.directions=[]
     this.restore=[]
   }
   begin(camera,frustum){
@@ -105,6 +107,19 @@ class SectorCuts{
     // sun's index when a car turns its headlights on.
     this.active=this.layer===1||this.layer===4||this.layer===2&&camera.isOrthographicCamera
     this.budget=196608
+    // The sun changes slowly. In a moving view, only upload a replacement
+    // if it can eliminate a substantial fraction of a sector.
+    this.fullFraction=this.layer===2?.85:.6
+    if(!this.active||this.layer===2)return
+    // A turn moving the view by more than its slack in one sector would
+    // make new uploads obsolete by the next frame. Keep any safe cuts,
+    // then fall back to the full mesh until the camera slows down.
+    const normal=frustum.planes[5].normal,previous=this.directions[this.layer]
+    if(!previous)this.directions[this.layer]=normal.clone()
+    else{
+      if(previous.distanceToSquared(normal)>(slack/SIZE)**2)this.budget=0
+      previous.copy(normal)
+    }
   }
   visible(mesh,offset){
     if(!this.active)return true
@@ -136,7 +151,7 @@ class SectorCuts{
       updateCut(slot,source,batch.bounds,planes,this)
     }
     if(!slot.count)return false
-    if(slot.count>=source.index.count*fullFraction)return true
+    if(slot.count>=source.index.count*this.fullFraction)return true
     this.restore.push(mesh,source)
     mesh.geometry=slot.part
     return true
