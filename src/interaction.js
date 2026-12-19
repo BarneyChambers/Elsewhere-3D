@@ -53,7 +53,7 @@ export function useDoor(g,f,squad){
     if(obstructed(g,f))return false
     g.space.open.delete(f.id)
   }else g.space.open.add(f.id)
-  const length=f.roller?1.186:f.pocket?slideTime:g.speed>1?.185:.409
+  const length=f.roller?1.186:f.pocket?slideTime:squad?.32:g.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
   if(f.pocket){
     if(open)g.closingPanels.set(f.id,f)
@@ -61,6 +61,7 @@ export function useDoor(g,f,squad){
   }
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
   g.horde?.hear(f.p,f.roller?24:12,.74,false,f.y,squad)
+  g.raids?.doorChanged?.(f,!open,squad)
   g.coopWorld?.door(f.id,!open)
   return true
 }

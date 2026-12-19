@@ -11,7 +11,7 @@ import {defend} from './raider-support.js'
 import {arms,crawling} from './injury.js'
 import {raiderReloadTime} from './raider-injury.js'
 import {canOpen} from './raider-route-grid.js'
-import {armed,decide,dispatch,stride} from './raider-tactics.js'
+import {armed,decide,dispatch,secure,stride} from './raider-tactics.js'
 
 const grace=5.5
 const awake=a=>a.hp>0&&!a.stun
@@ -200,6 +200,7 @@ export function think(g,group,site){
   }
   const contacts=defend(g,group,site)
   if(group.relief&&group.phase==='investigate')standDown(g,group,site)
+  secure(g,group,site,contacts)
   for(const a of group.members){
     if(!awake(a))continue
     const intruder=contacts?.get(a)

@@ -1,7 +1,7 @@
 import {dist2,heading,sub,roll} from './geo.js'
 import {driverLook,raiderLoot,roleName} from './raider-kit.js'
 import {loadCargo,manifest} from './delivery.js'
-import {holdouts,claimedHome,findPosts,footingClear} from './raider-sites.js'
+import {holdouts,holdoutId,claimedHome,findPosts,footingClear} from './raider-sites.js'
 import {newGroup,newMember,postGuard,restoreRaidState,saveRaidState,rememberScar,clearScar,scarRows} from './raid-state.js'
 import {woundRaider} from './raider-injury.js'
 import {announce,think,provoke,receiveShot,flee} from './raider-ai.js'
@@ -57,6 +57,14 @@ export class Raids{
     this.scanIn=0
   }
   holds(id){return this.reserved.has(id)}
+  doorChanged(f,open,squad){
+    if(!this.holds(f.id))return
+    const group=this.groups.get(holdoutId(f.id,this.g.seedInt))
+    if(!group)return
+    // If a survivor has since used the door, leave it as they set it.
+    group.unlatched=!!(open&&squad===group.id&&!(this.g.doorDamage[f.id]>=4))
+    group.lockup=null
+  }
   forget(group){
     for(const a of group.members){
       if(a.hp>0&&a.role!=='driver'&&(a.missing||a.hp<(a.role==='leader'?124:90)))rememberScar(this.shared,a.id,a.hp,a.missing)
@@ -265,7 +273,7 @@ export class Raids{
         group.p=a.post=a.p;group.y=a.y
         continue
       }
-      if(!close&&group.phase==='idle'&&!group.members.some(a=>a.hp>0&&a.state==='return'))continue
+      if(!close&&group.phase==='idle'&&!group.lockup&&!group.members.some(a=>a.hp>0&&a.state==='return'))continue
       group.think-=dt
       if(group.think<=0){
         group.think=.11+roll(site.seed,6)*.045

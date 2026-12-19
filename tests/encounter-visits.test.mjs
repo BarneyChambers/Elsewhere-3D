@@ -172,6 +172,34 @@ test('the real Hartwick Way sidewalk gives a clear walk to the warning and a cho
   assert.equal(g.health,100)
 })
 
+test('a quiet sidestep at Hartwick loses the scout, who searches the call and secures the house',()=>{
+  const run=visitRun('raiders'),w=new World(run.seed),g=start(w,run,71,0)
+  g.integrate(new Land(w).generate(0,0,0,'survival'))
+  arrive(g,run)
+  const site=[...g.raids.sites.values()].find(s=>s.door.name==='19 Hartwick Way')
+  const group=g.raids.groups.get(site.id),origin=g.p.slice()
+  g.crouch=true
+  g.signal()
+  let search=false,returned=false
+  for(let i=0;i<300;i++){
+    advance(g,.1,{d:i<90},30)
+    assert(!g.raids.glance&&!g.raids.notice)
+    assert(group.members.some(a=>g.space.room(a.p,a.y)===site.room))
+    if(group.members.some(a=>a.state==='search'&&dist(a.p,origin)<1.5)){
+      assert(g.space.open.has(site.door.id))
+      assert.deepEqual(group.trail.p,origin)
+      search=true
+    }
+    if(search&&group.phase==='idle'&&!g.space.open.has(site.door.id)){
+      returned=true
+      break
+    }
+  }
+  assert(dist(g.p,origin)>10)
+  assert(search&&returned)
+  assert(group.members.every(a=>!a.shots&&g.space.room(a.p,a.y)===site.room))
+})
+
 test('the real Marham Road starts one pursued car before the camera for independent nonces',()=>{
   const run=visitRun('getaway'),w=new World(run.seed)
   const features=w.query(centerBox([-64,-64],176),19)

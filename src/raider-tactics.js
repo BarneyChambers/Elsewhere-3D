@@ -1,9 +1,11 @@
-import {add,clamp,dist,dist2,facing,heading,normal,roll,segDist2,sub,TAU,turn,unit} from './geo.js'
+import {add,clamp,dist,dist2,dot,facing,heading,normal,roll,segDist2,sub,TAU,turn,unit} from './geo.js'
 import {crawling,disarmed,legs} from './injury.js'
 import {footingClear} from './raider-sites.js'
 import {guideRaider,raiderFooting} from './raider-route.js'
 import {height,muzzle,sight} from './raider-senses.js'
 import {raiderStep} from './raid-lines.js'
+import {useDoor} from './interaction.js'
+import {passageObstructed} from './pocket-doors.js'
 import {evade} from './raider-cover.js'
 
 const close=(a,b,r=.34)=>dist2(a.p,b.p)<r*r&&Math.abs(a.y-b.y)<.42
@@ -211,24 +213,63 @@ function engage(g,group,site,a,t,index){
   return clear
 }
 
+function threshold(g,group,site,a){
+  if(!a.threshold||a.threshold.nav!==g.navVersion){
+    const base=add(site.p,site.door.out,-1.12)
+    a.threshold={nav:g.navVersion}
+    for(const side of [-.48,.48,0]){
+      const p=add(base,site.door.u,side)
+      if(footingClear(g.space,site.room,p)&&!occupied(group,a,p,site.y)){
+        a.threshold.goal={p,y:site.y,open:false}
+        break
+      }
+    }
+  }
+  return a.threshold.goal
+}
+
 function challenge(g,group,site,a,t){
   let goal
   if(group.scouts?.[0]===a&&!g.space.open.has(site.door.id)&&!g.space.blocked.has(site.door.id)&&
     dist2(site.p,t.p)<11**2&&g.space.room(a.p,a.y)===site.room&&g.space.room(t.p,t.y)!==site.room){
-    if(!a.threshold||a.threshold.nav!==g.navVersion){
-      const base=add(site.p,site.door.out,-1.12)
-      a.threshold={nav:g.navVersion}
-      for(const side of [-.48,.48,0]){
-        const p=add(base,site.door.u,side)
-        if(footingClear(g.space,site.room,p)&&!occupied(group,a,p,site.y)){
-          a.threshold.goal={p,y:site.y,open:false}
-          break
-        }
-      }
-    }
-    goal=a.threshold.goal
+    goal=threshold(g,group,site,a)
   }
   order(a,'warn',goal,1.61,t)
+}
+
+// Whoever opened the door might not make it back. Hand the latch to
+// the closest able guard, but never lock a returning scout outside or
+// hold a patrol indefinitely if the passage has become impassable.
+export function secure(g,group,site,contacts){
+  if(!group.unlatched)return
+  const id=site.door.id
+  if(!g.space.open.has(id)||g.space.blocked.has(id)||g.doorDamage[id]>=4||group.lockup?.until<=g.time){
+    group.unlatched=false
+    group.lockup=null
+    return
+  }
+  if(group.phase!=='idle'||group.relief||contacts||group.members.some(a=>a.hp>0&&
+    (a.escape||a.stun||g.space.room(a.p,a.y)!==site.room))){
+    group.lockup=null
+    return
+  }
+  if(group.lockup&&armed(group.lockup.actor))return
+  let actor
+  for(const a of group.members)if(armed(a)&&!a.reload&&(!actor||dist2(a.p,site.p)<dist2(actor.p,site.p)))actor=a
+  group.lockup=actor?{actor,until:g.time+6}:null
+}
+
+function closeDoor(g,group,site,a){
+  a.patrol=null
+  const f=site.door,d=dist2(a.p,f.p)
+  if(d<.83**2||d>1.54**2||Math.abs(a.y-site.y)>.42||g.space.cast(a.p,a.y+1.19,f.p,site.y+1.19,.055,f)<.99){
+    order(a,'return',threshold(g,group,site,a),1.87)
+    return
+  }
+  order(a,'guard',null,0,site)
+  group.lockup.ready??=g.time+.24
+  if(group.lockup.ready<=g.time&&dot(facing(a.yaw),unit(sub(f.p,a.p)))>.88&&
+    dist2(g.p,f.p)>=.81**2&&!passageObstructed(g,f))useDoor(g,f,group.id)
 }
 
 export function decide(g,group,site,a,t,intruder){
@@ -276,7 +317,11 @@ export function decide(g,group,site,a,t,intruder){
     order(a,'guard',relief.goal,3.46,relief.point)
     return
   }
-  if(group.phase==='idle'){watch(g,group,site,a);return}
+  if(group.phase==='idle'){
+    if(group.lockup?.actor===a)closeDoor(g,group,site,a)
+    else watch(g,group,site,a)
+    return
+  }
   if(index>=0&&group.trail){follow(g,group,a,group.trail,index,hostile);return}
   order(a,'guard',away(a,site)?home(a,site):null,2.37,group.trail||site)
 }

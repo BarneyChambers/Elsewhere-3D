@@ -55,7 +55,7 @@ export function postGuard(world,site,post,index){
 // if the player saves during the fall or a sector leaves before it ends.
 export function saveRaidState(shared){
   const groups=[]
-  for(const {id,p,y,phase,remaining,volley,members,trail} of shared.groups.values()){
+  for(const {id,p,y,phase,remaining,volley,members,trail,unlatched} of shared.groups.values()){
     const living=[]
     for(const a of members)if(a.hp>0){
       const {id,p,y,post,yaw,hp,delay,stun,reload,shots,rounds}=a
@@ -66,6 +66,7 @@ export function saveRaidState(shared){
     }
     if(living.length){
       const group={id,p:p.slice(),y,phase,remaining,volley,members:living}
+      if(unlatched)group.unlatched=true
       if(trail)group.trail={p:trail.p.slice(),y:trail.y,kind:trail.kind,age:trail.age}
       groups.push(group)
     }
@@ -86,6 +87,7 @@ export function validRaidState(s){
       !Array.isArray(group.members)||!group.members.length||group.members.length>(flee?1:4))return false
     const lead=group.trail
     if(group.phase==='investigate'&&!lead)return false
+    if(group.unlatched!==undefined&&(flee||group.unlatched!==true))return false
     if(lead!==undefined&&(flee||group.phase==='idle'||!point(lead?.p)||dist2(lead.p,group.p)>48**2||
       !finite(lead.y,-1e5,1e5)||Math.abs(lead.y-group.y)>14||!finite(lead.age,0,60)||
       !['step','noise','lure','sight','impact','glimpse'].includes(lead.kind)))return false
@@ -118,6 +120,7 @@ export function restoreRaidState(g,shared,saved){
   for(const raw of saved.groups){
     const {id,p,y,phase,remaining,volley}=raw
     const group=Object.assign(newGroup(id,p,y),{phase,remaining,volley,restored:true})
+    if(raw.unlatched)group.unlatched=true
     if(raw.trail)group.trail={...raw.trail,p:raw.trail.p.slice(),open:true}
     if(phase==='hostile')group.attackAt=g.time
     for(const row of raw.members){

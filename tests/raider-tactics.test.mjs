@@ -7,6 +7,7 @@ import {validRaidState} from '../src/raid-state.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {arms,legs,leftLeg} from '../src/injury.js'
 import {raidRows,receiveRaids} from '../src/raid-channel.js'
+import {useDoor} from '../src/interaction.js'
 
 function scene(options={},tile=house()){
   const g=world(options,tile)
@@ -58,6 +59,70 @@ test('a distraction sends a scout through the doorway, sweeps the last clue, the
   assert(states.has('return'))
   assert.equal(team.phase,'idle')
   assert(crew.every(a=>!outside(g,a)))
+  assert(!g.space.open.has('willow/5'))
+})
+
+test('returning guards secure only their own intact entrance, after the last scout is inside',()=>{
+  for(const owner of ['watch','guest','broken','reopen']){
+    const {g,team,site}=scene()
+    const door=site.door
+    g.p=[-11,-24]
+    g.crouch=true
+    if(owner==='guest')g.space.open.add(door.id)
+    if(owner==='broken')g.doorDamage[door.id]=4
+    g.horde.hear([7,-10],47,8,true)
+    run(g,6)
+    assert(g.space.open.has(door.id))
+    assert(team.members.some(a=>outside(g,a)))
+    if(owner==='reopen'){
+      assert(useDoor(g,door))
+      assert(useDoor(g,door))
+    }
+    const saved=save(g)
+    validateSurvivor(saved)
+    const home=saved.raids.groups.find(group=>group.id===team.id)
+    assert.equal(home.unlatched,owner==='watch'?true:undefined)
+    assert(!validRaidState({...saved,raids:{...saved.raids,groups:[{...home,unlatched:'open'}]}}))
+    const next=scene({saved})
+    let closed=0
+    next.g.sound=id=>{
+      if(id!=='doorShut')return
+      closed++
+      assert(next.crew.every(a=>!outside(next.g,a)))
+      assert(distance(next.crew,door.p)<1.61)
+    }
+    run(next.g,24)
+    assert(next.crew.every(a=>!outside(next.g,a)))
+    assert.equal(closed,owner==='watch'?1:0,owner)
+    assert.equal(next.g.space.open.has(door.id),owner!=='watch')
+    assert.equal(next.team.phase,'idle')
+  }
+})
+
+test('a guard waits for the doorway to clear even when the last witness has moved away',()=>{
+  const {g,site,team}=scene(),door=site.door
+  let blocked=true,checks=0
+  g.occupiedByPeer=f=>{
+    if(f.id!==door.id)return false
+    checks++
+    return blocked
+  }
+  g.p=[-11,-24]
+  g.crouch=true
+  g.horde.hear([7,-10],47,8,true)
+  for(let i=0;i<270&&!checks;i++)run(g,.1)
+  assert(checks&&team.lockup)
+  assert(g.space.open.has(door.id))
+  assert(team.members.every(a=>!outside(g,a)))
+  const guard=team.lockup.actor
+  g.p=[-51,-12]
+  run(g,.7)
+  assert(g.space.open.has(door.id))
+  assert.equal(guard.state,'guard')
+  blocked=false
+  run(g,.7)
+  assert(!g.space.open.has(door.id))
+  assert(!team.lockup)
 })
 
 test('real footsteps and distinct search signals reach both listeners without replay or idle chatter',()=>{
