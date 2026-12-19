@@ -9,6 +9,7 @@ import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
+import {privateSignals,hearVisitor} from './raid-signals.js'
 import {guestRaids} from './coop-save.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 
@@ -168,6 +169,9 @@ export class CoopWorld{
     this.waiting=true
     this.peer=null
     this.visitorPose=null
+    this.signals=null
+    this.litUntil=0
+    this.heardAt=-Infinity
     // A missing pose can be a slow tab. Keep replay guards and outstanding
     // receipts for the same seat, but never execute stale actions on return.
     for(const c of this.outbox||[])if(c[0]==='take')this.pending.delete(c[4])
@@ -220,6 +224,7 @@ export class CoopWorld{
       const pose=this.visitorPose??={}
       pose.p=peer.p;pose.y=peer.y
       pose.speed=peer.speed;pose.crouch=peer.crouch
+      pose.torch=this.litUntil>this.elapsed
     }
     this.waiting=false
     if(!this.nearby){
@@ -256,9 +261,12 @@ export class CoopWorld{
     if(this.cooldown>0)return
     this.cooldown=period
     if(this.host)this.snapshot(layer)
-    else if(this.outbox.length||this.conditions.size)this.intent()
+    else{
+      const signals=privateSignals(this)
+      if(this.outbox.length||this.conditions.size||signals)this.intent(signals)
+    }
   }
-  intent(){
+  intent(signals){
     const commands=this.outbox.slice(0,maxCommands),ordinary=commands.length
     const packet={kind:'intent',seq:this.sent+1,commands}
     // An enqueued wound can beat the pose that proves the split. Retry
@@ -275,7 +283,9 @@ export class CoopWorld{
       packet.reports.push(r.ticket)
       commands.push(r.row)
     }
-    if(!commands.length||this.send(packet)===false)return
+    if(signals)packet.signals=signals.data
+    if(!commands.length&&!signals||this.send(packet)===false)return
+    signals?.commit()
     for(const [i,c] of commands.entries()){
       this.raids.sent(c)
       if(c[0]==='take')this.pending.get(c[4]).sent=true
@@ -345,6 +355,7 @@ export class CoopWorld{
     this.seen=packet.seq
     if(this.host){
       if(!list(packet.commands,maxCommands))return
+      if(packet.signals&&this.nearby&&sharedLayer(this.g,this.peer)===false)hearVisitor(this,packet.signals)
       const tickets=list(packet.reports,maxCommands)&&packet.reports.length===packet.commands.length?packet.reports:null
       for(const [i,c] of packet.commands.entries()){
         const ticket=tickets?.[i],result=this.command(c,ticket)
