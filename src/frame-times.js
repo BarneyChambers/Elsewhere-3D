@@ -14,6 +14,7 @@ export class FrameTimes{
   reset(){
     this.age=this.frames=this.busy=this.longest=0
     this.pointer=null
+    this.observed=this.elapsed=0
     this.manual=false
     this.slow=this.fast=this.pressure=this.trial=0
     this.recovery=recovery
@@ -70,18 +71,25 @@ export class FrameTimes{
     // by making every subsequent frame less sharp.
     if(!adaptive)this.manual=true
     this.busy+=Math.min(seconds,.05)
-    if(this.age<.73)return
-    metrics.fps=Math.round(this.frames/this.age)
-    metrics.worst=Math.round(this.longest*1000)
-    metrics.input=this.pointer==null?null:Math.round(this.pointer)
-    if(display)this.report(metrics)
-    // Do not count any partial window containing a manual or photo frame.
-    const rate=this.frames/this.busy,auto=!this.manual
+    this.elapsed+=seconds
+    this.observed++
+    if(this.age>=.73){
+      metrics.fps=Math.round(this.frames/this.age)
+      metrics.worst=Math.round(this.longest*1000)
+      metrics.input=this.pointer==null?null:Math.round(this.pointer)
+      if(display)this.report(metrics)
+      this.age=this.frames=this.longest=0
+      this.pointer=null
+    }
+    // Two first-use stalls can each fill an entire HUD window. Report
+    // them in full but wait for several frames before resizing targets.
+    // Keep accumulating so genuinely slow devices can still adapt.
+    if(this.elapsed<.73||this.observed<8)return
+    const rate=this.observed/this.busy,auto=!this.manual
     this.manual=false
     this.slow=auto&&rate<47?this.slow+1:0
-    this.fast=auto&&metrics.fps>58?this.fast+1:0
-    this.age=this.frames=this.busy=this.longest=0
-    this.pointer=null
+    this.fast=auto&&Math.round(this.observed/this.elapsed)>58?this.fast+1:0
+    this.elapsed=this.observed=this.busy=0
     if(!auto){this.pressure=0;return}
 
     // First spend the resolution budget. Avoid a second allocation just

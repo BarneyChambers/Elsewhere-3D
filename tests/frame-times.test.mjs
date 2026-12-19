@@ -72,6 +72,37 @@ test('P reports mouse delay percentiles only from frames with input and expires 
   assert.equal(stats.samples,44)
 })
 
+test('two cold shader stalls report their full duration without reallocating on the first playable frames',()=>{
+  const {stats,metrics,view,sizes}=rig()
+  const step=seconds=>stats.measure(seconds,metrics,view,true,true)
+  // Observed on a fresh tunnel visit. Each stall alone fills a HUD window.
+  step(.01);step(1.1101)
+  assert.equal(metrics.worst,1110)
+  assert.equal(metrics.fps,2)
+  step(.0301);step(.0199);step(.8801)
+  assert.equal(metrics.worst,880)
+  assert.equal(metrics.fps,3)
+  assert.equal(metrics.p95,1110.1)
+  assert.equal(metrics.low,1)
+  assert.deepEqual(sizes,[])
+  for(let i=0;i<110;i++)step(.01)
+  assert.equal(metrics.fps,100)
+  assert.equal(view.scale,1)
+  assert.deepEqual(sizes,[])
+})
+
+test('sparse windows accumulate enough frames to help consistently slow displays and reset on resume',()=>{
+  const {run,stats,view,sizes}=rig()
+  run(6,.18)
+  stats.reset()
+  run(13,.18)
+  assert.deepEqual(sizes,[])
+  run(3,.18)
+  assert.equal(view.scale,.86)
+  run(27,.18)
+  assert.equal(view.scale,.67)
+})
+
 test('sustained slow frames scale down sooner and recover cautiously within the original budget',()=>{
   const {run,view,sizes,stats}=rig()
   run(22,1/30)
