@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
+import {enterEncounter} from '../src/encounter-visits.js'
 import {add,dist,dist2,heading,segDist2,sub} from '../src/geo.js'
 import {openAmount,useDoor} from '../src/interaction.js'
 import {newGroup,postGuard} from '../src/raid-state.js'
@@ -264,12 +265,39 @@ test('a vehicle blocking an already planned path forces a detour without a world
   assert(t.a.travel>13)
 })
 
-test('the real Hartwick stair, opposite shop and return to post remain connected',()=>{
+let street
+function hartwick(){
   const seed='Halcyon',p=[-37.82295055629098,37.32250744345478]
   const g=new Game({seed,p,centre:p,yaw:0},{mode:'survival',nonce:71})
-  g.integrate(new Land(new World(seed)).generate(0,0,0,'survival'))
+  street??=new Land(new World(seed)).generate(0,0,0,'survival')
+  g.integrate(structuredClone(street))
   g.y=g.space.ground(p)
   const site=[...g.raids.sites.values()].find(s=>s.door.name==='19 Hartwick Way')
+  return {g,site}
+}
+
+test('both scouts in the real Hartwick doorway queue reach the lure before searching',()=>{
+  const {g,site}=hartwick()
+  g.firstVisit='raiders'
+  g.readyAtSpawn(false,true,true)
+  enterEncounter(g,'raiders')
+  const crew=g.raids.groups.get(site.id).members
+  const clue=add(g.p,site.door.u,-15),searched=new Set()
+  g.crouch=true
+  g.horde.hear(clue,47,8,true,g.y)
+  for(let i=0;i<450;i++){
+    g.time+=1/30;g.tick++
+    g.raids.update(1/30)
+    for(const a of crew)if(a.state==='search'&&!searched.has(a.id)){
+      assert(dist(a.p,clue)<3.5,'the scout began searching at '+dist(a.p,clue)+' m')
+      searched.add(a.id)
+    }
+  }
+  assert.equal(searched.size,2)
+})
+
+test('the real Hartwick stair, opposite shop and return to post remain connected',()=>{
+  const {g,site}=hartwick()
   const t=team(g,site,findPosts(g.space,site).slice(0,1))
   const s=site.room.stairs,landing=route(s,1).at(-1)
   const upstairs=aim(landing,true,s.y+2*s.rise)

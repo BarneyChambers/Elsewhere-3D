@@ -41,6 +41,9 @@ function patrolPoint(g,group,site,a){
   for(let i=0;i<12;i++){
     const p=add(a.post,facing(turn+i*2.4),i<6?3.35:1.86)
     if(dist2(p,site.p)<1.66**2||!footingClear(g.space,site.room,p)||occupied(group,a,p,site.y))continue
+    // Routine circuits stay on the same side of fitted partitions.
+    // Save the longer searches and door crossings for a real disturbance.
+    if(g.space.cast(a.post,site.y+.38,p,site.y+.38,.33)<.999)continue
     // Leave the other watch points available for their owners.
     if(group.members.some(b=>a!==b&&b.hp>0&&dist2(b.post,p)<1))continue
     return {p,y:site.y,open:false}

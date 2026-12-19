@@ -317,7 +317,9 @@ export function guideRaider(g,group,site,a,dest,dt,speed){
   }
   const {goal,upper,lane}=floorGoal(g,a,dest,state)
   const gate=!lane&&!upper&&porch(g,site,a,state,goal)
-  if(gate?.wait)return false
+  // The guard in front can occupy the approach when we first plan.
+  // Drop that stopping point as soon as we join the doorway queue.
+  if(gate?.wait){state.plan=null;return false}
   if(lane||gate?.cross)state.plan=null
   const p=lane??gate?.cross??approach(g,group,site,a,state,gate?.goal??goal,upper,dt)
   if(p){
