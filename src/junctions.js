@@ -3,6 +3,10 @@ import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
 import {add,bounds,clamp,dist,dist2,dot,hits,inShape,inside,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
 import {isLooseRoad,roadMaterials,roadSurface} from './road-profile.js'
 
+// The outer lips of a shallow fork can stay together for a whole block.
+// This fits within the atlas halo, including the neighbouring node used
+// to divide the straight lengths between successive junctions.
+const forkReach=112
 const ranks={motorway:7,trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,residential:1,living_street:1}
 const eligible=(f,crossings)=>{
   const t=f.tags
@@ -37,7 +41,11 @@ function approach(f,i,step,nodes){
     span=dist(p,q)
     const next=nodes.get(key(q,100))
     if(next?.length>=3){
-      span*=.5
+      // Leave 16 metres for an ordinary turn at the far end. Only two
+      // opposing long forks need to share the whole straight equally.
+      const clearEnd=span>32&&!connector&&next.filter(r=>
+        dot(u,unit(sub(r.f.p[r.i+r.step],q)))<-.89).length<2
+      span=clearEnd?span-16:span*.5
       if(connector)span+=(crossWidth(nodes.get(key(p,100)),u)-crossWidth(next,u))*.5
       break
     }
@@ -60,11 +68,19 @@ function approach(f,i,step,nodes){
 // Offset each road edge by its own half-width. A circle tangent to both
 // edges replaces the sharp intersection, with less sweep on tight streets.
 function corner(centre,a,b,angle){
-  if(angle<.78||angle>Math.PI+.22)return
+  if(angle<.05||angle>Math.PI+.22)return
   if(angle>Math.PI-.22)return {p:[],start:0,end:0}
   const sin=Math.sin(angle),cos=Math.cos(angle)
   const x=(b.w+a.w*cos)/sin,y=(a.w+b.w*cos)/sin
-  const tangent=Math.min(5.5,clamp(Math.min(a.w,b.w),2.5,4.2)*(1+cos)/sin,a.span-x-.1,b.span-y-.1)
+  // Nearly parallel two-way streets share a widening carriageway up
+  // to the first point that can actually support an island between them.
+  // Both branches must have the same two-way section at ground level.
+  const fork=angle<.47
+  if(fork&&(Math.abs(a.w-b.w)>.01||a.w<3.15||a.w>=4||
+    [a,b].some(arm=>!arm.lined||arm.connector||arm.oneWay||arm.lanes!==2)))return
+  const limit=fork?forkReach:16
+  const tangent=Math.min(5.5,clamp(Math.min(a.w,b.w),2.5,4.2)*(1+cos)/sin,
+    Math.min(limit,a.span)-x-.1,Math.min(limit,b.span)-y-.1)
   if(tangent<.55||Math.min(x,y)+tangent<0)return
   const start=x+tangent,end=y+tangent,r=tangent*sin/(1+cos)
   const v=normal(a.u),c=add(add(centre,a.u,start),v,a.w+r)
@@ -73,7 +89,7 @@ function corner(centre,a,b,angle){
     const turn=(angle-Math.PI)*i/count
     p.push(add(add(c,v,-r*Math.cos(turn)),a.u,r*Math.sin(turn)))
   }
-  return {p,start,end,walkA:a.walk,walkB:b.walk,centre:c,r}
+  return {p,start,end,walkA:a.walk,walkB:b.walk,centre:c,r,...(fork&&{fork:true})}
 }
 
 function layout(centre,arms,signals,crosswalks){
@@ -92,8 +108,11 @@ function layout(centre,arms,signals,crosswalks){
   const local=!express&&arms.some(a=>a.connector)&&arms.every(a=>a.walk)
   for(let i=0;i<n;i++){
     const a=arms[i],left=corners[(i+n-1)%n],right=corners[i]
+    // A central leg cannot belong to two different forks. Its inner
+    // lip must meet the nose, never the outside kerb of a second turn.
+    if(left.fork&&right.fork)return
     const depth=Math.max(left.end,right.start)
-    if(depth<1||depth>16||depth>a.span)return
+    if(depth<1||depth>a.span||depth>(left.fork||right.fork?forkReach:16))return
     const mouth=add(centre,a.u,depth),v=normal(a.u)
     if(depth>left.end+.001)p.push(add(mouth,v,-a.w))
     if(depth>right.start+.001)p.push(add(mouth,v,a.w))
@@ -105,14 +124,23 @@ function layout(centre,arms,signals,crosswalks){
       a.opening=Math.max(arms[(i+n-1)%n].w,arms[(i+1)%n].w)+.9
     }
     a.line=Math.min(depth-.4,Math.max(main.w+1,left.end))
-    if(a.inbound&&a.w>=2.6&&roadMaterials[main.surface]<24){
+    const partner=right.fork&&arms[(i+1)%n]
+    if(partner){
+      const outer=corners[(i+1)%n].start
+      const mouth=Math.max(left.end,outer,main.w+1)
+      const nose=dist(centre,right.centre)-right.r
+      if(express||mouth+6>nose||right.start<left.end||right.end<outer)return
+      a.fork={u:unit(add(a.u,partner.u)),split:Math.max(mouth+1,nose-18)}
+      a.line=mouth
+    }
+    if(!left.fork&&a.inbound&&a.w>=2.6&&roadMaterials[main.surface]<24){
       if(controlled)a.mark='stop'
-      else if(a.rank<main.rank&&main.rank>1){
+      else if(Math.max(a.rank,partner?.rank||0)<main.rank&&main.rank>1){
         a.mark=express?'stop':'yield'
         if(express){
           a.sign=add(add(centre,a.u,left.end),v,-a.w-.84)
           a.line=Math.max(a.line,Math.min(depth-.4,main.w+2.25))
-        }else if(local&&left.p.length&&right.p.length&&a.line-main.w>=2.9){
+        }else if(!right.fork&&local&&left.p.length&&right.p.length&&a.line-main.w>=2.9){
           // Carry both footways over the parallel street inside its yield
           // lines. Drop the kerb at the same station as the painted bars.
           const x=a.line-1.68,mid=add(centre,a.u,x)
@@ -130,7 +158,7 @@ function layout(centre,arms,signals,crosswalks){
 // Work on full centre lines in the sector halo. The clipped traffic lanes
 // alone lose the opposite approach when a corner straddles a sector edge.
 export function planJunctions(fs,box){
-  const reach=pad(box,24),limit=pad(reach,24)
+  const reach=pad(box,forkReach),limit=pad(reach,forkReach)
   // Only confirmed ground crossings may interrupt an expressway. The
   // atlas keeps the original deck and route graph for navigation.
   const crossings=fs.some(f=>f.atGrade&&ranks[f.tags.highway]&&hits(f.box,limit))
@@ -155,7 +183,7 @@ export function planJunctions(fs,box){
     if(rays.length>=3&&rays.some(r=>r.f.tags.highway==='motorway')&&!rays.some(r=>r.f.atGrade))nodes.delete(id)
   }
   for(const rays of nodes.values()){
-    if(rays.length<3||rays.length>4)continue
+    if(rays.length<3||rays.length>8)continue
     const centre=rays[0].f.p[rays[0].i]
     if(!inside(centre,reach))continue
     const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)

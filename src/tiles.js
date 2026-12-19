@@ -275,7 +275,10 @@ class Sector {
     for(const f of this.vertical)if(f.kind==='point')this.stations.push(f)
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
-    this.junctions=this.isles?[]:planJunctions(this.fs,this.box)
+    // Use the full regional survey once. A shared approach can begin in
+    // the next sector, outside the ordinary 48 metre prop margin.
+    const apron=pad(this.box,6)
+    this.junctions=this.isles?[]:region.junctions.filter(j=>hits(j.box,apron))
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
     if(this.isles)this.garages=new Map()
     else{
@@ -536,7 +539,8 @@ export class Land {
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
       const services=islands?null:serviceLocations(fs,this.w.s)
       const venues=venueIndex(fs,services)
-      this.regions.set(key,{source,fs,boarding,services,venues,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
+      const junctions=islands?[]:planJunctions(fs,centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5))
+      this.regions.set(key,{source,fs,boarding,services,venues,junctions,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
   }

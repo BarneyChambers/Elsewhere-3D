@@ -254,8 +254,9 @@ function paintJunctions(ctx,junctions,o){
     ctx.fillStyle=groundColor(m,199)
     ctx.fill(path({kind:'area',p:j.p},o))
     for(const c of j.corners)stroke(ctx,path(c,o),m,.33,136)
-    for(const a of j.arms){
-      const point=basis(sub(j.centre,o),a.u)
+    for(const [index,a] of j.arms.entries()){
+      const centre=sub(j.centre,o)
+      let point=basis(centre,a.u)
       // At a skew crossing one edge continues farther than the other.
       // Run each white line exactly to the start of its own bend.
       if(a.edges)for(let i=0;i<2;i++){
@@ -264,6 +265,23 @@ function paintJunctions(ctx,junctions,o){
         const y=(i?1:-1)*(a.stripe/2-.09),edge=new Path2D()
         edge.moveTo(...point(start,y));edge.lineTo(...point(a.depth,y))
         stroke(ctx,edge,m,.18,193,wide?224:151)
+      }
+      if(a.fork){
+        // Only the outer lines survive on the shared section. One broken
+        // centre line splits smoothly towards the two outbound streets.
+        // Anchor the dash phase to the junction, even across sector seams.
+        const b=j.arms[(index+1)%j.arms.length],{split,u}=a.fork
+        point=basis(centre,u)
+        const stem=new Path2D()
+        stem.moveTo(...point(a.line,0));stem.lineTo(...point(split,0))
+        stroke(ctx,stem,m,.202,195,-247,[3.13,5.263])
+        for(const branch of [a,b]){
+          const path=new Path2D(),to=basis(centre,branch.u)
+          const bend=(branch.depth-split)*.42
+          path.moveTo(...point(split,0))
+          path.bezierCurveTo(...point(split+bend,0),...to(branch.depth-bend,0),...to(branch.depth,0))
+          stroke(ctx,path,m,.202,195,-247,[3.13,5.263])
+        }
       }
       if(a.opening){
         // Short white guides follow the existing four-lane dividers.
@@ -299,7 +317,7 @@ function paintJunctions(ctx,junctions,o){
       line.moveTo(...point(x,y-w*.5+.29));line.lineTo(...point(x,y+w*.5-.29))
       const stop=a.mark==='stop'
       stroke(ctx,line,m,a.sign?.46:stop?.36:.25,198,235,stop?[]:[.57,.34])
-      if(stop||x+2.76>a.depth)continue
+      if(stop||a.fork||x+2.76>a.depth)continue
       if(!a.oneWay&&!a.lined){
         const divider=new Path2D()
         divider.moveTo(...point(x,0));divider.lineTo(...point(a.depth-.16,0))

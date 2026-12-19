@@ -8,6 +8,7 @@ import {roadContact} from '../src/road-grip.js'
 import {roadSpace} from '../src/roadside.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
+import {paint} from '../src/ground.js'
 
 const origin=[0,0],box=centerBox(origin,64)
 const main=line('main',[[-70,0],[2,0],[70,0]],{highway:'secondary',width:8,maxspeed:'50'})
@@ -116,4 +117,106 @@ test('Calle de la Vega has a clear asphalt turn, with paving stones retained up 
   assert.ok(!d.vehicles.some(v=>inShape(v.p,turn)))
   assert.ok(!d.scenery.some(f=>inShape(f.p,turn)))
   assert.deepEqual(land.generate(...centre.map(tile),0,'explore','near'),d.near)
+})
+
+test('six approaches at Northwick share one turning surface and a continuous fork across sectors',()=>{
+  const world=new World('Halcyon')
+  const fs=streetFeatures(world,centerBox(origin,464)),north=centerBox([0,-128],64)
+  const here=planJunctions(fs,box).find(j=>inShape(origin,j))
+  const next=planJunctions(fs,north).find(j=>inShape(origin,j))
+  assert.ok(here)
+  assert.deepEqual(next,here)
+  assert.equal(here.arms.length,6)
+  assert.equal(here.corners.length,6)
+  assert.equal(here.surface,'fresh_asphalt')
+  const pairs=here.arms.filter(a=>a.fork)
+  assert.equal(pairs.length,1)
+  const [a]=pairs,b=here.arms[(here.arms.indexOf(a)+1)%here.arms.length]
+  assert.ok(a.depth>86&&a.depth<99)
+  assert.equal(a.edges[1],a.depth)
+  assert.equal(b.edges[0],b.depth)
+  assert.ok(a.edges[0]<16&&b.edges[1]<16)
+  assert.equal(b.mark,undefined)
+  assert.ok(fs.some(f=>f.tags.highway==='traffic_signals'&&(f.controls||f.p).some(p=>dist(p,origin)<.5)))
+  assert.equal(a.mark,'stop')
+  assert.ok(a.line<17)
+  const {u,split}=a.fork
+  assert.ok(split>55&&split<a.depth-10)
+  const at=x=>[u[0]*x,u[1]*x]
+  for(const x of [0,45,69,74,85])assert.ok(inShape(at(x),here))
+  // The sharp inside edges would cross around 87 m. A short rounded
+  // island nose closes the taper just beyond that mathematical point.
+  const island=here.corners.find(c=>c.fork)
+  const tip=dist(origin,island.centre)-island.r
+  assert.ok(tip>87&&tip<94)
+  assert.ok(inShape(at(tip-.2),here))
+  assert.ok(!inShape(at(tip+.2),here))
+  const land=new Land(world),space=new Space()
+  const left=land.generate(0,0,0,'explore'),right=land.generate(0,-1,0,'explore')
+  for(const d of [left,right])space.add(d)
+  const inside=d=>d.junctions?.find(j=>inShape(origin,j))
+  assert.deepEqual(inside(left),inside(right))
+  assert.deepEqual(inside(left)?.p,here.p)
+  for(const x of [69,74]){
+    const q=at(x)
+    assert.equal(roadContact(space,q,false,false,space.height(q)).grip,
+      roadContact(space,origin,false,false,space.height(origin)).grip)
+  }
+  assert.ok(!left.vehicles.some(v=>inShape(v.p,here)))
+  assert.ok(!left.scenery.some(f=>inShape(f.p,here)))
+})
+
+test('a narrow shared stem must fit both straight lengths and stay on the same level',()=>{
+  const lane=(id,x,z,extra={})=>line(id,[[0,0],[x,z]],{highway:'tertiary',width:7,lanes:'2',maxspeed:'40',...extra})
+  const side=lane('left',-5,-120),branch=(length=120,extra)=>lane('right',length/24,-length,extra)
+  const unbroken=[side,branch(),main]
+  const turn=fs=>planJunctions(fs,box).find(j=>inShape(origin,j))
+  const clean=turn(unbroken)
+  assert.ok(clean?.arms.some(a=>a.fork))
+  assert.deepEqual(turn(unbroken.slice().reverse()),clean)
+  assert.ok(!turn([side,branch(28),main])?.arms.some(a=>a.fork))
+  for(const t of [{tunnel:'yes'},{bridge:'yes'},{layer:'1'},{oneway:'yes'},{lanes:'3'},{surface:'dirt'}])
+    assert.ok(!turn([side,branch(120,t),main])?.arms.some(a=>a.fork))
+  const cut=line('crossing',[[-7,-52],[15,-52]],{highway:'residential',width:6})
+  assert.ok(!turn([...unbroken,cut])?.arms.some(a=>a.fork))
+})
+
+test('fork paint covers the original dividers and continues the same two outer lines across a tile boundary',t=>{
+  const records=[]
+  globalThis.Path2D=class{
+    points=[]
+    moveTo(...p){this.points.push(p)}
+    lineTo(...p){this.points.push(p)}
+    closePath(){}
+    bezierCurveTo(...p){this.points.push(p.slice(0,2),p.slice(2,4),p.slice(4))}
+  }
+  globalThis.OffscreenCanvas=class{
+    getContext(){return this}
+    save(){} restore(){} beginPath(){} setTransform(){} fillRect(){} setLineDash(){}
+    fill(p){records.push({ink:this.fillStyle,points:p.points})}
+    stroke(p){records.push({ink:this.strokeStyle,points:p.points,size:this.lineWidth})}
+    getImageData(){return {data:new Uint8ClampedArray(64)}}
+    isContextLost(){return true}
+  }
+  t.after(()=>{delete globalThis.OffscreenCanvas;delete globalThis.Path2D})
+  const roads=[-5,5].map(x=>line('fork/'+x,[[0,0],[x,-120]],{highway:'tertiary',width:7,lanes:'2'}))
+  const fs=[...roads,main]
+  function afterFill(z){
+    const o=[0,z],bounds=centerBox(o,64),junctions=planJunctions(fs,bounds)
+    records.length=0
+    paint({origin:o,box:bounds,fs,shadows:[],junctions,env:{biome:'grass'}},4)
+    const end=records.findLastIndex(s=>!s.size&&s.points.length===junctions[0].p.length)
+    assert.ok(end>0)
+    return records.slice(end+1).map(s=>({...s,points:s.points.map(([x,y])=>[x,Math.round((y+z)*1e6)/1e6])}))
+  }
+  const strokes=afterFill(0)
+  assert.deepEqual(afterFill(-128),strokes)
+  const across=strokes.filter(s=>s.points.some(p=>p[1]<-64)&&s.points.some(p=>p[1]>-64))
+  assert.equal(across.filter(s=>s.size===.18).length,2)
+  const guides=strokes.filter(s=>s.size===.202)
+  assert.equal(guides.length,3)
+  const branches=guides.filter(s=>s.points.length===4)
+  assert.equal(branches.length,2)
+  assert.deepEqual(branches[0].points[0],branches[1].points[0])
+  assert.ok(branches[0].points[3][0]*branches[1].points[3][0]<0)
 })
