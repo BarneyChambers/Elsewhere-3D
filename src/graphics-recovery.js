@@ -41,6 +41,12 @@ function releaseBindings(view,app){
   for(const root of [view.scene,view.effect,view.eyeView?.scene,view.player?.root,view.friend?.root,
     app?.weaponStudio?.scene,app?.packStage?.actor?.root,app?.yardPreview?.scene])root?.traverse?.(visit)
   for(const entry of view.peerView?.entries?.values()||[])entry.actor?.root?.traverse(visit)
+  // Warmup uploads these through temporary meshes before the first outfit
+  // or dashboard is attached. They share atlases with live actors later.
+  material(view.player?.outfitMaterial)
+  material(view.friend?.outfitMaterial)
+  material(view.cockpit?.fascia?.material)
+  for(const group of [view.crowd,view.citizens])group?.fittings?.materials?.forEach(material)
   // Cached train bodies and door leaves may have no attached instance.
   geometry(view.trainGeo)
   geometry(view.boatGeo)

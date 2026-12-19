@@ -40,6 +40,28 @@ test('a lost context releases hidden motor batches, uniforms and off-scene buffe
   crowd.dispose()
 })
 
+test('losing the context before the first outfit or dashboard is attached retires each warmed atlas once',()=>{
+  const state=new GraphicsRecovery()
+  const dermis=new Texture(),fabric=new Texture(),poses=new Texture(),dials=new Texture()
+  const outfitMaterial=new ShaderMaterial({uniforms:{dermis:{value:dermis},fabric:{value:fabric}}})
+  const fitted=new ShaderMaterial({uniforms:{fabric:{value:fabric},poses:{value:poses}}})
+  const dashboard=new ShaderMaterial({uniforms:{dials:{value:dials}}})
+  const scene=new Scene()
+  const view={scene,player:{outfitMaterial},cockpit:{fascia:{material:dashboard}},
+    crowd:{fittings:{materials:[fitted]}},citizens:{fittings:{materials:[null,fitted]}}}
+  const releases=[]
+  for(const texture of [dermis,fabric,poses,dials]){
+    texture.addEventListener('dispose',event=>{if(event.contextLost)releases.push(texture)})
+  }
+  state.suspend(view)
+  assert.equal(releases.length,4)
+  // The second loss now also finds those textures on live meshes.
+  scene.add(new Mesh(new BoxGeometry(),[outfitMaterial,fitted,dashboard]))
+  state.suspend(view)
+  for(const texture of [dermis,fabric,poses,dials])assert.equal(releases.filter(t=>t===texture).length,2)
+  assert.equal(outfitMaterial.uniforms.fabric.value,fabric)
+})
+
 const frame=()=>Promise.resolve()
 test('a lost context cannot publish a new checkpoint until a replacement frame survives presentation',async()=>{
   const state=new GraphicsRecovery(frame),order=[]
