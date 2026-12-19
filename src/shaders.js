@@ -838,6 +838,11 @@ void main(){
    }else{
      float encoded=-instanceMatrix[2].w;
      int joint=int(rigJoints.x);
+     #if defined(CITIZEN) || (defined(TAILORED) && !defined(TAILORED_HORDE)) || defined(VEHICLE_DEPTH)
+       // Town skins keep full pose rows. Positive masks clip the same
+       // anatomical regions in clothes, their fallback and their shadow.
+       if(encoded<-.5)cutaway=(int(-encoded)&int(rigJoints.w))!=0?1.:0.;
+     #endif
      if(encoded>.5){
        int hidden=int(encoded)-1;
        cutaway=(hidden&int(rigJoints.w))!=0?1.:0.;
@@ -1124,6 +1129,8 @@ void main(){
 export const fragment=globals+ironwork+`
 #ifdef TAILORED
  ${clothFragment}
+#endif
+#if defined(TAILORED) || defined(CITIZEN)
  varying float cutaway;
 #endif
 ${stairOcclusion}
@@ -2598,6 +2605,9 @@ void main(){
    float gloss=surfaceFinish.x< -2.5?.095:surfaceFinish.y;
    spec=.016+.315*gloss;
    shine=.009+.12*gloss;
+ #endif
+ #ifdef CITIZEN
+   if(cutaway>.5)discard;
  #endif
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT

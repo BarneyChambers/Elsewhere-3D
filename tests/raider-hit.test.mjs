@@ -9,6 +9,7 @@ import {choiceIntent} from '../src/interaction-choice.js'
 import {facing,normal,add,sub,heading,dist2} from '../src/geo.js'
 import {driverMount} from '../src/coach/plan.js'
 import {validateSurvivor} from '../src/survivor-save.js'
+import {leftArm,rightArm,leftLeg,rightLeg,arms,legs,head,trunk} from '../src/injury.js'
 
 function shot(g,p,y,weapon='Digit7',from=g.p){
   if(g.equip.gun!==(weapon==='Digit7'?'warden':'courier'))switchGun(g,weapon)
@@ -25,6 +26,93 @@ function group(){
   const a=g.raids.groups.values().next().value.members[0]
   return {g,a}
 }
+
+test('aimed rifle shots remove only the exposed limb and leave a clear lane to the next target',()=>{
+  const {g,a}=group()
+  a.p=[0,-6];a.yaw=Math.PI
+  const other=g.raids.groups.get(a.group).members[1]
+  other.p=[.399,-9];other.yaw=Math.PI
+  const aim=()=>shot(g,[.266,-6],1.13)
+  const first=aim()
+  assert(first.hit&&!first.down)
+  assert.equal(a.missing,leftArm)
+  assert.equal(a.hitPart,leftArm)
+  const hp=a.hp
+  assert.equal(other.hp,90)
+  g.time+=.7
+  assert(aim().hit)
+  assert.equal(a.hp,hp)
+  assert.equal(other.hitPart,trunk)
+  assert.equal(other.hp,0)
+  assert.equal(g.drops.length,1)
+})
+
+test('a four-limb loss is final and leaves one set of belongings',()=>{
+  const {g,a}=group()
+  a.p=[0,-6];a.yaw=Math.PI
+  const hit=(x,h)=>{
+    g.time+=.7
+    return shot(g,[x,-6],h)
+  }
+  assert.equal(hit(-.14,.37).down,0)
+  assert.equal(a.missing,rightLeg)
+  assert.equal(hit(.107,.37).down,0)
+  assert.equal(a.missing,legs)
+  assert(!hit(0,1.48).hit)
+  assert.equal(hit(-.30,.21).down,0)
+  assert.equal(a.missing,legs|rightArm)
+  assert.equal(hit(.30,.21).down,1)
+  assert.equal(a.missing,legs|arms)
+  assert.equal(a.hp,0)
+  assert.equal(g.stats.raiders,1)
+  assert.equal(g.drops.length,1)
+  assert(!g.raids.hurt(a,160))
+  assert.equal(g.drops.length,1)
+})
+
+test('a standing sword sweep cuts the exposed arm, a low swing the leg, and a shove neither',()=>{
+  for(const [crouch,shove] of [[false,false],[true,false],[false,true]]){
+    const {g,a}=group()
+    a.yaw=Math.PI;a.p=[0,-1]
+    g.crouch=crouch;g.equip.blade='sword'
+    g.melee.start(g,shove)
+    advance(g,.29)
+    assert(a.hp<124&&a.hp>0)
+    if(shove)assert(!a.missing)
+    else{
+      assert(a.missing&(crouch?legs:arms))
+      assert.equal(a.hitPart,a.missing)
+    }
+  }
+})
+
+test('a moving bolt passes through a missing limb or empty standing height above a disabled guard',()=>{
+  const {g,a}=group()
+  a.p=[0,-4];a.yaw=Math.PI
+  const bolt=(x,y)=>{
+    const e={source:'fw190',age:0,p:[x,-3.6],y,rise:0,v:[0,-43],fast:true}
+    if(g.effects.step(g,e,.02))g.effects.settle(g,e)
+    return e.victim
+  }
+  a.missing=leftLeg
+  assert(!bolt(.14,.37))
+  assert.equal(a.hp,124)
+  a.missing=legs
+  assert(!bolt(0,1.2))
+  assert.equal(bolt(0,.78),a)
+  assert.equal(a.hitPart,head)
+  assert.equal(a.hp,0)
+})
+
+test('a ground burst can disable the near leg without killing a healthy guard',()=>{
+  const {g,a}=group()
+  a.p=[0,-7];a.yaw=Math.PI
+  g.effects.detonate(g,{p:[2.21,-7],y:.22})
+  assert(a.hp>0&&a.hp<124)
+  assert.equal(a.hitPart,leftLeg)
+  assert.equal(a.missing,leftLeg)
+  assert(a.hitForce>.5)
+})
 
 test('closed walls stop actual player shots, an open door exposes guards, a hit provokes the crew',()=>{
   const {g,a}=group()

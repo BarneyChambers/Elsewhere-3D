@@ -4,25 +4,36 @@ import {exitHead,exitStance,leadSide} from './driver-exit.js'
 import {handling} from './fire-control.js'
 import {blades} from './melee-kit.js'
 
+// Match the deterministic fitting used in the crowd renderer without
+// importing any display assets into the simulation or the server.
+const shortRig=a=>a.role!=='driver'&&a.seed%4===1
+
 // Relative metres above the contact floor. A seated casualty remains a
 // target below the windowsill, with no standing head or shins to hit.
 export function raiderHeight(a){
-  if(crawling(a))return .78
-  if(a.missing&legs)return 1.38
+  const short=shortRig(a)
+  if(crawling(a))return short?.70:.78
+  if(a.missing&legs)return short?1.22:1.38
+  if(a.crouched)return short?1.06:1.14
   const exit=a.role==='driver'&&exitStance(a.pitch)
   if(exit)return exitHead(leadSide(a.seed),exit).y
-  return a.state==='aim'?1.51:1.56
+  return (a.state==='aim'?1.51:1.56)-(short?.16:0)
 }
 export function raiderChest(a){
-  if(crawling(a))return .45
-  if(a.missing&legs)return 1.08
+  const short=shortRig(a)
+  if(crawling(a))return short?.39:.45
+  if(a.missing&legs)return short?.94:1.08
+  if(a.crouched)return short?.76:.83
   const exit=a.role==='driver'&&exitStance(a.pitch)
-  return 1.21-(exit?.duck||0)*.25
+  return (short?1.07:1.21)-(exit?.duck||0)*.25
 }
 
 export function cuttingEdge(id){
-  const family=blades[id]?.family
-  return id==='sword'||family==='cut'||family==='chop'||family==='saw'
+  const style=blades[id]
+  // Swing families also contain blunt implements. The machete sweeps
+  // like a bat and the sledgehammer uses the same wind-up as an axe.
+  return id==='sword'||style?.family==='saw'||style?.category==='Axe'||
+    style?.category==='Blade'&&style.family!=='stab'&&style.power>=70
 }
 
 // Pick the side exposed to a blast or sweep in the actor's coordinates.
@@ -44,17 +55,17 @@ export function woundRaider(g,a,power,source={}){
     part===leftArm||part===rightArm||part===leftLeg||part===rightLeg?part:trunk
   if(blast&&power>=62)bit=exposedLimb(a,from,source.blastY<a.y+.75)
   if(a.missing&bit)return 0
-  const force=clamp(.17+Math.sqrt(power/170)*.71+(blast||source.vehicle?.16:melee?.08:0))
+  const extra=blast||source.vehicle ? .16 : melee ? .08 : 0
   a.hitYaw=delta[0]||delta[1]?heading(delta):heading(sub(a.p,g.p))
   a.hitPart=bit
-  a.hitForce=force
+  a.hitForce=clamp(.17+Math.sqrt(power/170)*.71+extra)
   if(!(bit&(arms|legs)))return power
   // Use the same weapon-specific reach as infected hits. A cut or a
   // heavy shot can cost the use of a limb without ending the encounter.
   const reach=handling[weapon]?.injury||0
   const severe=blast?power>=62:melee?cuttingEdge(weapon)&&power>=43:
     reach>0&&(source.distance??Math.sqrt(dist2(from,a.p)))<reach
-  if(!severe)return power*(bit&arms?.55:.66)
+  if(!severe)return Math.min(bit&arms?18:22,power*(bit&arms?.24:.29))
   a.missing=(a.missing||0)|bit
   if(a.missing===(arms|legs))return Math.max(power,a.hp)
   if(blast)return power

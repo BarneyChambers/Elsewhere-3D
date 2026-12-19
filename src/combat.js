@@ -1,8 +1,10 @@
 import {strikeBonus} from './skills.js'
 import {strikeWindow} from './window-repair.js'
-import {crawling} from './injury.js'
+import {crawling,arms,legs,leftArm,leftLeg,trunk} from './injury.js'
+import {cuttingEdge,exposedLimb,raiderChest} from './raider-injury.js'
+import {raiderRay} from './raider-hit.js'
 import {blades,weaponMove} from './melee-kit.js'
-import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
+import {add,sub,unit,dot,dist,dist2,facing,right,heading,turn,clamp} from './geo.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // Each time is measured in simulation seconds. The contact hold affects the
@@ -35,8 +37,25 @@ function toolReach(g,style){
   const crouch=g.crouch?(grip?.209:.083):0
   return Math.max(.748,span+style.reach-inset-crouch)
 }
-function mark(g,z){
-  if(g.raids?.actors.get(z.id)===z)return {p:z.p,y:z.y+(g.crouch?.93:1.21)}
+function guardMark(g,a,kind){
+  const chest=raiderChest(a)
+  if(kind!=='shove'&&cuttingEdge(g.equip.blade)){
+    const low=g.crouch&&!crawling(a)
+    // Honour a deliberate limb aim. With no precise contact the return
+    // stroke approaches from the other side and a low cut seeks a knee.
+    const hit=g.aim&&raiderRay(g,a,g.aim)
+    if(hit&&hit.part&(low?legs:arms|legs))return {...hit.contact,part:hit.part}
+    const part=exposedLimb(a,g.p,low,kind==='return'?-1:1)
+    if(part!==trunk){
+      const side=part&(leftLeg|leftArm)?-1:1
+      const p=add(a.p,right(a.yaw),side*(low?.132:.252))
+      return {p,y:a.y+(low?chest*.38:chest-.088),part}
+    }
+  }
+  return {p:a.p,y:a.y+(g.crouch?Math.min(chest,.93):chest),part:trunk}
+}
+function mark(g,z,kind){
+  if(g.raids?.actors.get(z.id)===z)return guardMark(g,z,kind)
   if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
   const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
   // From a low stance the same weapon meets the waist rather than
@@ -44,7 +63,7 @@ function mark(g,z){
   const low=g.crouch&&g.equip.blade?.315:0
   return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)-low}
 }
-function candidates(g,yaw,r,cone,preferred){
+function candidates(g,yaw,r,cone,preferred,kind){
   const u=facing(yaw),out=[]
   const consider=z=>{
     if(z.hp<=0||dist2(g.p,z.p)>r*r)return
@@ -52,9 +71,11 @@ function candidates(g,yaw,r,cone,preferred){
     if(Math.abs(dy)>.598)return
     const delta=sub(z.p,g.p),d=Math.hypot(...delta),front=dot(delta,u)/(d||1)
     if(front<cone)return
-    if(g.space.cast(g.p,g.y+(g.crouch?.94:1.26),z.p,mark(g,z).y,.069)<.997)return
+    const point=mark(g,z,kind),origin=g.y+(g.crouch?.94:1.26)
+    if(g.space.cast(g.p,origin,z.p,point.y,.069)<.997)return
+    if(point.part&&point.p!==z.p&&g.space.cast(g.p,origin,point.p,point.y,.069)<.997)return
     const score=d+.91*(1-front)+Math.abs(dy)*.57-(z.attack>.46?.19:0)-(z===preferred?.17:0)
-    out.push({z,d,score})
+    out.push({z,d,score,point})
   }
   for(const z of g.enemies)consider(z)
   if(g.raids?.actors.size)for(const a of g.raids.actors.values())consider(a)
@@ -123,7 +144,7 @@ export class Melee{
       if(a.foe&&a.foe.hp>0){
         const yaw=heading(sub(a.foe.p,g.p))
         a.yaw+=clamp(turn(a.yaw,yaw),-dt*4,dt*4)
-        a.point=mark(g,a.foe)
+        a.point=mark(g,a.foe,a.kind)
       }
       g.yaw=a.from+turn(a.from,a.yaw)*smooth(a.age/(a.move.hit*.81))
     }else{
@@ -147,11 +168,11 @@ export class Melee{
     }
     this.queue=null
     const reach=style?toolReach(g,style):range(g)+(blade?.785:shove?-.03:0)
-    const target=candidates(g,g.camYaw,reach+.555,move.cone??(shove?.31:.547),this.counter?.foe)[0]
+    const target=candidates(g,g.camYaw,reach+.555,move.cone??(shove?.31:.547),this.counter?.foe,kind)[0]
     const foe=target?.z
     const yaw=foe?heading(sub(foe.p,g.p)):g.camYaw
     this.active={kind,move,foe,reach,style,from:g.yaw,yaw,start,age:0,previous:0,pause:0,
-      step:0,budget:clamp((target?.d||0)-reach,0,.532),point:foe&&mark(g,foe)}
+      step:0,budget:clamp((target?.d||0)-reach,0,.532),point:target?.point}
     this.index=shove||this.counter?0:(this.index+1)%chain.length
     this.linkUntil=start+move.end+.37
     this.readyUntil=start+move.end+1.22
@@ -189,13 +210,13 @@ export class Melee{
     const {kind,move}=a,shove=kind==='shove',blade=!!move.clip,sweep=kind==='hook'||blade
     // Test again at the contact frame. A doorway can close, another infected
     // can step in front, or the original target can already be down.
-    const targets=candidates(g,g.yaw,a.reach+(shove?.238:a.style?.052:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe)
+    const targets=candidates(g,g.yaw,a.reach+(shove?.238:a.style?.052:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe,kind)
     if(!targets.length){
       if(strikeWindow(g,a.reach+.159))a.pause=move.hold
       return
     }
     const z=targets[0].z
-    a.point=mark(g,z);a.pause=move.hold;a.age=move.hit;a.foe=z
+    a.point=targets[0].point;a.pause=move.hold;a.age=move.hit;a.foe=z
     g.attack=1-a.age/move.end
     const damage=(move.damage+strikeBonus(g.skill('fight'),shove))*(g.equip.hands?1.17:1)
     const hits=Math.min(targets.length,move.limit??(shove?4:blade?kind==='turn'?4:3:sweep?2:1))
@@ -203,7 +224,8 @@ export class Melee{
       const target=targets[i].z
       const power=damage*(i===0?1:shove?.76:blade?.72:.48)
       if(g.raids?.actors.get(target.id)===target){
-        g.raids.hurt(target,power,{melee:true,from:g.p,stun:move.hold+move.stun})
+        g.raids.hurt(target,power,{melee:true,from:g.p,stun:move.hold+move.stun,
+          part:targets[i].point.part,weapon:blade?g.equip.blade:undefined})
         continue
       }
       g.horde.hurt(target,power,1,null,true)

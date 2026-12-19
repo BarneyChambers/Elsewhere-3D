@@ -2,6 +2,8 @@ import {crawling,trunk} from './injury.js'
 import {metroVolume} from './underworld-space.js'
 import {animalBody,animalDepth,animalTime} from './cattle.js'
 import {getawayDriver,hitGetaway} from './getaway.js'
+import {raiderRay} from './raider-hit.js'
+import {raiderChest} from './raider-injury.js'
 import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
@@ -84,14 +86,17 @@ function enemyTime(g,e,q,h,t){
       t=f
     }
   }
-  if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
-    if(a.hp<=0||dist2(a.p,e.p)>len*2+1.39)continue
-    const f=clamp(dot(sub(a.p,e.p),v)/(len||1))
-    if(f>=t||dist2(a.p,lerp(e.p,q,f))>.33**2)continue
-    const y=mix(e.y,h,f)-a.y
-    if(y<-.04||y>1.81)continue
-    if(e.source==='fw190')e.victim=a
-    t=f
+  if(g.raids?.actors.size){
+    const n=Math.hypot(v[0],h-e.y,v[1])
+    if(!n)return t
+    const aim={p:e.p,y:e.y,axis:[v[0]/n,(h-e.y)/n,v[1]/n]}
+    for(const a of g.raids.actors.values()){
+      if(a.hp<=0||dist2(a.p,e.p)>len*2+1.39)continue
+      const hit=raiderRay(g,a,aim,0)
+      if(!hit||hit.d>=t*n)continue
+      if(e.source==='fw190'){e.victim=a;e.part=hit.part}
+      t=hit.d/n
+    }
   }
   return t
 }
@@ -203,8 +208,10 @@ export class Effects{
         this.lastHit=g.time
       }
       if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
-        if(a.hp<=0||dist2(a.p,e.p)>radius*radius||Math.abs(a.y+.84-e.y)>1.94||!visible(g,e,a.p,a.y+.84))continue
-        if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p})
+        if(a.hp<=0||dist2(a.p,e.p)>radius*radius)continue
+        const y=a.y+Math.min(.84,raiderChest(a))
+        if(Math.abs(y-e.y)>1.94||!visible(g,e,a.p,y))continue
+        if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p,blastY:e.y,weapon:e.source})
         else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,.61)
         this.lastHit=g.time
       }
@@ -255,7 +262,8 @@ export class Effects{
     }
     if(e.source==='fw190'){
       const id=e.source,z=e.victim
-      if(z&&g.raids?.actors.get(z.id)===z)g.raids.hurt(z,guns[id].power,{from:g.p})
+      if(z&&g.raids?.actors.get(z.id)===z)
+        g.raids.hurt(z,guns[id].power,{weapon:id,part:e.part,from:add(z.p,e.v,-1)})
       else if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,{id,part:trunk,contact:e})
       if(e.animal)g.wildlife.strike(g,e.animal,guns[id].power)
       if(z||e.animal)this.lastHit=g.time
@@ -402,9 +410,9 @@ export class Effects{
     let humanHits=0,humanDown=0
     if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
       if(a.hp<=0)continue
-      const k=probe(a.p,a.y+.91)
+      const k=probe(a.p,a.y+Math.min(.91,raiderChest(a)))
       if(k<=.001)continue
-      if(power)g.raids.hurt(a,power*Math.pow(k,.724),{blast:true,from:p})
+      if(power)g.raids.hurt(a,power*Math.pow(k,.724),{blast:true,from:p,blastY:y,weapon:e.source||'grenade'})
       else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,kind==='flash'?1.89+1.84*k:.74+.71*k)
       humanHits++
       if(!a.hp)humanDown++

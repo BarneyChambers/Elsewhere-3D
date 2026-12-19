@@ -5,11 +5,14 @@ import {FieldPose} from './field-pose.js'
 import {reach} from './grip.js'
 import {sole} from './footing.js'
 import {exitHand,exitStance,leadSide} from './driver-exit.js'
+import {RaiderMotion} from './raider-motion.js'
+import {arms,legs} from './injury.js'
 
 // One solver per town skeleton, not per actor. Write a complete local
 // pose on each visit. Only small timing and attachment records live with
 // individual raiders, so two people can share the rig in the same draw.
-const names=['Idle_Loop','walk','run','Driving_Loop','Death01','Crouch_Fwd_Loop']
+const names=['Idle_Loop','walk','run','Walking_Backwards','Running_Strafe_Left','Running_Strafe_Right',
+  'Driving_Loop','Death01','Crouch_Fwd_Loop']
 const reset=()=>{}
 export class RaiderPose{
   constructor({root,mesh},clips,model){
@@ -35,6 +38,7 @@ export class RaiderPose{
     this.swing={reset}
     this.driver=new Driver(this)
     this.field=new FieldPose(this)
+    this.action=new RaiderMotion()
     this.scene={equip:{},loaded:{},vehicles:{}}
     this.reload={};this.shot={}
   }
@@ -108,29 +112,33 @@ export class RaiderPose{
     this.hips.position.y+=lift
   }
   carry(e,time,dt){
-    const a=e.actor,s=this.scene,id=e.gun
-    const speed=a.speed||0,run=clamp((speed-1.8)/1.35)
-    const travel=a.travel??time*speed,driver=a.role==='driver'
-    // Short catching steps lengthen smoothly. Rescaling all previous travel
-    // by the current speed would make the planted boot slide backwards.
-    const stride=driver?((e.side<0?.5:0)+travel/2.72+.325*(1-Math.exp(-1.43*travel)))%1:
-      (e.phase+travel/(1.46+run*1.26))%1
-    this.phase=stride*TAU;this.sprint=run;this.move=clamp(speed/.85)
-    this.breath=this.time*1.87;this.exertion=this.move*.75
-    this.sample('Idle_Loop',this.time/this.poses.Idle_Loop.duration%1)
-    if(this.move)this.sample('walk',stride,this.move)
-    if(run)this.sample('run',(stride+.366)%1,run)
-    const exit=driver&&exitStance(e.lean)
-    if(exit)this.scramble(e,stride,exit)
-    const hit=time-(a.hitAt??-Infinity)
-    const flinch=hit>=0&&hit<.46?Math.sin(Math.PI*Math.sqrt(hit/.46))*(1-hit/.46)*(1-(exit?.duck||0)):0
+    const a=e.actor,s=this.scene,action=this.action
+    const id=(e.missing&arms)===arms||(e.missing&legs)===legs?null:e.gun
+    const driver=a.role==='driver'&&!(e.missing&legs)
+    this.breath=this.time*1.87
+    if(driver){
+      const speed=a.speed||0,run=clamp((speed-1.8)/1.35),travel=a.travel??time*speed
+      // Short catching steps lengthen smoothly through the landing.
+      const stride=((e.side<0?.5:0)+travel/2.72+.325*(1-Math.exp(-1.43*travel)))%1
+      this.phase=stride*TAU;this.sprint=run;this.move=clamp(speed/.85)
+      this.sample('Idle_Loop',this.time/this.poses.Idle_Loop.duration%1)
+      if(this.move)this.sample('walk',stride,this.move)
+      if(run)this.sample('run',(stride+.366)%1,run)
+      const exit=exitStance(e.lean)
+      if(exit)this.scramble(e,stride,exit)
+      action.hit(e,time,1-(exit?.duck||0))
+      action.flinch(this,e)
+      return
+    }
+    action.gait(this,e,time,dt)
+    action.hit(e,time)
     const warn=a.state==='warn'
     if(id){
       const pose=this.field
       s.time=time;s.equip.gun=id;s.loaded[id]=1
       s.focus=warn||a.state==='aim'
-      this.shot.id=id;this.shot.time=a.shotAt;this.shot.focused=true
-      s.shotFX=a.shotAt!=null&&time>=a.shotAt?this.shot:null
+      this.shot.id=id;this.shot.time=e.shotAt;this.shot.focused=true
+      s.shotFX=e.shotAt!=null&&time>=e.shotAt?this.shot:null
       this.reload.id=id;this.reload.progress=clamp((time-(a.reloadAt??time))/1.7)
       s.reload=a.state==='reload'?this.reload:null
       s.breathPhase=this.breath;s.breathAmount=.46
@@ -138,26 +146,32 @@ export class RaiderPose{
       // rises onto the actual sight line before the first round.
       const pitch=(a.pitch||0)+(warn?.27:0)
       e.pitch=decay(e.pitch??pitch,pitch,a.state==='aim'?29:15,dt)
-      s.pitch=e.pitch-.22*flinch
+      s.pitch=e.pitch+action.kick
       pose.reset()
       pose.id=id;pose.age=pose.blend=1;pose.raise=e.raise??0
       pose.layer(this,s,dt)
       e.raise=pose.raise
     }
-    this.lowerBack.rotateX(-.26*flinch)
-    this.chest.rotateZ(.19*flinch*e.side)
-    this.head.rotateX(.23*flinch+(warn?-.14:0))
-    this.head.rotateY(a.state==='guard'?.26*Math.sin(this.time*1.4):0)
+    action.stance(this,e,time)
+    action.flinch(this,e)
+    if(warn)this.head.rotateX(-.14)
     if(id){
       this.field.fit(this,s)
+      action.prop(this,e)
       e.position.copy(this.field.position);e.rotation.copy(this.field.rotation)
       Object.assign(e.mechanics,this.field.mechanics)
+    }else if(action.floor){
+      // A prone casualty must never rise to play the standing death clip.
+      action.brace(this,e)
     }
   }
-  fall(e,age){
-    const phase=Math.min(.999,age/1.47)
-    this.sample('Death01',phase,clamp(age/.16))
-    const settle=clamp((phase-.61)/.34)
+  fall(e,age,grounded){
+    const phase=Math.min(.999,age/1.47),down=clamp(age/.59)
+    const blend=grounded?down*down*(3-2*down):clamp(age/.16)
+    this.sample('Death01',grounded?.999:phase,blend)
+    this.hips.position.x+=(this.standing.x-this.hips.position.x)*blend
+    this.hips.position.z+=(this.standing.z-this.hips.position.z)*blend
+    const settle=grounded?blend:clamp((phase-.61)/.34)
     if(!settle)return
     // Carrying a pack props the shoulders up. Let the forearms settle
     // independently, without moving the body away from the loot point.
@@ -184,9 +198,10 @@ export class RaiderPose{
     if(v)this.drive(e,v,dt)
     else{
       const age=e.dead?Math.max(0,time-(a.deathAt??-Infinity)):0
-      if(age<.16)this.carry(e,time,dt)
+      const grounded=(e.missing&legs)===legs
+      if(age<.16||grounded)this.carry(e,time,dt)
       if(e.lean&&!e.dead)this.landing(a,space)
-      if(e.dead)this.fall(e,age)
+      if(e.dead)this.fall(e,age,grounded)
     }
     this.root.updateMatrixWorld(true)
     this.mesh.skeleton.update()

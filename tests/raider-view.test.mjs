@@ -19,7 +19,9 @@ import {library} from '../src/crowd.js'
 import {world as game} from './fixture.mjs'
 import {leadSide} from '../src/driver-exit.js'
 import {humansInView} from '../src/raider-hit.js'
-import {head as headPart} from '../src/injury.js'
+import {head as headPart,leftArm,rightArm,leftLeg,rightLeg,arms,legs,trunk} from '../src/injury.js'
+import {fragmentLimit} from '../src/wound-view.js'
+import {vertex,fragment,shadowFragment} from '../src/shaders.js'
 
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -56,16 +58,21 @@ function fixture(){
 // vertices, including across rebase, instead of a nominal height on a rig.
 function bounds(street,key,local=new Matrix4(),part){
   const e=street.actors.get(key),fit=street.fittings.cache.get(key).mesh
+  const sk=street.models[e.model].rig.mesh.skeleton
+  assert.equal(fit.instanceMatrix.array[3],e.slot)
+  return drawnBounds(fit,local,part?sk.bones.findIndex(b=>b.name===part):-1)
+}
+function drawnBounds(fit,local=new Matrix4(),bone=-1){
   const {position,rigJoints:j}=fit.geometry.attributes
   const matrix=new Matrix4().fromArray(fit.instanceMatrix.array)
   const {data,width}=fit.material.uniforms.poses.value.image
-  assert.equal(matrix.elements[3],e.slot)
-  matrix.elements[3]=0
-  const sk=street.models[e.model].rig.mesh.skeleton
-  const bones=sk.bones.map((_,i)=>new Matrix4().fromArray(data,e.slot*width*4+i*16))
+  const mask=matrix.elements[11],slot=matrix.elements[3]
+  matrix.elements[3]=matrix.elements[11]=0
+  const bones=Array.from({length:width/4},(_,i)=>new Matrix4().fromArray(data,slot*width*4+i*16))
   const box=new Box3(),p=new Vector3(),a=new Vector3(),b=new Vector3()
   for(let i=0;i<position.count;i++){
-    if(part&&sk.bones[j.getX(i)].name!==part)continue
+    if(j.getW(i)&mask)continue
+    if(bone>=0&&j.getX(i)!==bone)continue
     p.fromBufferAttribute(position,i)
     a.copy(p).applyMatrix4(bones[j.getX(i)])
     if(j.getZ(i)>.003)a.lerp(b.copy(p).applyMatrix4(bones[j.getY(i)]),j.getZ(i))
@@ -75,6 +82,192 @@ function bounds(street,key,local=new Matrix4(),part){
   return box
 }
 const barrel=e=>new Vector3(0,0,1).applyQuaternion(e.weapon.quaternion)
+
+function floor(g){
+  g.space={cast:()=>1,water:()=>false,ground:()=>0}
+}
+function strike(g,a,part,remove=false,yaw=a.yaw+Math.PI){
+  Object.assign(a,{hitAt:g.time,hitYaw:yaw,hitForce:1,hitPart:part})
+  if(remove)a.missing|=part
+}
+
+test('all four fitted bodies lower the sights, brace on one boot and land on the hands at real target heights',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  for(let k=0;k<4;k++){
+    const a=add(k,{seed:k,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',pitch:0})
+    const head=()=>bounds(street,a.id,undefined,'Head').getCenter(new Vector3())
+    sync(.6)
+    const e=street.actors.get(a.id)
+    assert.ok(Math.abs(head().y-(k===1?1.35:1.52))<.065)
+    const raised=e.weapon.position.y
+    a.crouched=true
+    sync(.6)
+    const crouch=head()
+    assert.ok(Math.abs(crouch.y-(k===1?1.06:1.14))<.065)
+    assert.ok(crouch.z>.14&&crouch.z<.32)
+    assert.ok(raised-e.weapon.position.y>.2)
+    assert.ok(Math.abs(barrel(e).y)<.01)
+    assert.ok(Math.abs(bounds(street,a.id).min.y)<.035)
+    a.crouched=false
+    strike(g,a,leftLeg,true)
+    sync(.71)
+    assert.ok(Math.abs(head().y-(k===1?1.22:1.38))<.066)
+    assert.ok(Math.abs(bounds(street,a.id).min.y)<.035)
+    strike(g,a,rightLeg,true)
+    sync(.19)
+    const halfway=head().y
+    sync(.58)
+    assert.ok(halfway>head().y+.08)
+    assert.ok(Math.abs(head().y-(k===1?.70:.8))<.096)
+    assert.ok(Math.abs(bounds(street,a.id).min.y)<.05)
+    assert.ok(e.weapon.position.y<.04&&!e.flash?.visible)
+    for(const name of ['LeftHand','RightHand']){
+      const hand=bounds(street,a.id,undefined,name)
+      assert.ok(hand.min.y<.12&&hand.min.y>-.055)
+    }
+    a.state='dead';a.deathAt=g.time
+    for(let i=0;i<7;i++){
+      sync(.104)
+      assert.ok(head().y<.94)
+    }
+    assert.ok(head().y<.48)
+    g.raids.actors.clear()
+  }
+})
+
+test('shot direction, struck arm and injured support each change the pose while aiming',()=>{
+  const {g,street,add,sync}=fixture()
+  const actors=[trunk,trunk,leftArm,rightArm,headPart,leftLeg].map((part,i)=>
+    add(i,{seed:0,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',pitch:0,part}))
+  for(let i=0;i<3;i++)sync(.25)
+  const head=a=>bounds(street,a.id,undefined,'Head').getCenter(new Vector3())
+  const standing=actors.map(head)
+  for(const [i,a] of actors.entries())strike(g,a,a.part,false,i===0?a.yaw:a.yaw+Math.PI)
+  sync(.092)
+  const offsets=actors.map((a,i)=>head(a).sub(standing[i]))
+  assert.ok(offsets[0].z>.08&&offsets[1].z<-.08)
+  assert.ok(offsets[2].x*offsets[3].x<0)
+  assert.ok(offsets[4].distanceTo(offsets[1])>.035)
+  assert.ok(offsets[5].y<-.09)
+  const support=a=>bounds(street,a.id,undefined,'LeftHand').getCenter(new Vector3())
+  assert.ok(support(actors[2]).x-support(actors[3]).x>.16)
+  sync(.8)
+  assert.ok(actors.every((a,i)=>head(a).distanceTo(standing[i])<.033))
+})
+
+test('a surviving hand holds the trigger even after a switch, a disarmed runner carries no floating prop',()=>{
+  const {g,street,add,sync}=fixture()
+  for(const missing of [leftArm,rightArm]){
+    const a=add(missing,{seed:0,p:[0,0],yaw:Math.PI,gun:'warden',state:'aim',missing})
+    sync(.6)
+    const e=street.actors.get(a.id),rig=street.models[0].solver
+    const {hand,palm}=rig.driver.arms[missing===leftArm?1:0]
+    const grip=palm.clone().applyMatrix4(hand.matrixWorld)
+    assert.ok(grip.distanceTo(e.weapon.position)<.001)
+    assert.ok(missing===leftArm?grip.x<-.035:grip.x>.035)
+    const w=e.weapon
+    a.missing=arms;a.state='flee';a.speed=3.2;a.travel=.27
+    sync()
+    assert.equal(w.parent,null)
+    assert.equal(e.weapon,null)
+    g.raids.actors.clear();sync()
+  }
+})
+
+test('frozen severed sleeves keep their fitted weave, old grip, floor and shadow across rebase and promotion',()=>{
+  const {g,street,view,add,sync}=fixture()
+  floor(g)
+  const a=add(0,{seed:0,state:'aim',gun:'warden'}),b=add(1,{seed:0})
+  sync(.31);sync(.31)
+  const previous=bounds(street,a.id,undefined,'RightHand')
+  const live=street.actors.get(a.id),fit=street.fittings.cache.get(a.id).mesh
+  const tex=fit.material.uniforms.poses.value
+  const stride=tex.image.width*4,prior=tex.image.data.slice(live.slot*stride,(live.slot+1)*stride)
+  tex.onUpdate()
+  strike(g,a,rightArm,true)
+  sync(0)
+  const fx=street.wounds
+  assert.equal(fx.parts.length,1)
+  const {mesh,frame,row}=fx.parts[0]
+  assert.deepEqual(frame,prior)
+  assert.ok(row>live.slot)
+  assert.deepEqual(tex.image.data.slice(row*stride,(row+1)*stride),prior)
+  assert.ok(tex.updateRanges.some(r=>r.start===row*stride&&r.count===stride))
+  assert.equal(mesh.material,fit.material)
+  assert.notEqual(mesh.geometry.attributes.dye.array.buffer,fit.geometry.attributes.dye.array.buffer)
+  assert.ok(mesh.geometry.index.count<fit.geometry.index.count/2)
+  assert.equal(fit.instanceMatrix.array[11],rightArm)
+  assert.equal(mesh.instanceMatrix.array[11],63^rightArm)
+  assert.equal(street.fittings.cache.get(b.id).mesh.instanceMatrix.array[11],0)
+  assert.ok(mesh.layers.isEnabled(1))
+  const wrist=street.models[0].rig.mesh.skeleton.bones.findIndex(b=>b.name==='RightHand')
+  const first=drawnBounds(mesh,undefined,wrist)
+  assert.ok(previous.min.distanceTo(first.min)<.001&&previous.max.distanceTo(first.max)<.001)
+  assert.ok(fx.seams.mesh.visible)
+  sync(.083)
+  assert.ok(fx.pieces.visible)
+  assert.ok(drawnBounds(mesh).min.distanceTo(first.min)>.03)
+  a.p=[51,0];street.fittings.tick+=detail.demotion+1
+  sync(1.52)
+  assert.equal(fit.parent,null)
+  assert.equal(mesh.parent,view.scene)
+  const settled=drawnBounds(mesh)
+  assert.ok(Math.abs(settled.min.y)<.018)
+  assert.ok(fx.marks.visible&&!fx.pieces.visible)
+  view.origin=[-240,71];sync(0)
+  const rebased=drawnBounds(mesh,new Matrix4().makeTranslation(-240,0,71))
+  assert.ok(rebased.min.distanceTo(settled.min)<.001)
+  let releases=0
+  for(const item of [mesh,mesh.geometry])item.addEventListener('dispose',()=>releases++)
+  sync(14)
+  assert.equal(releases,2)
+  assert.equal(fx.parts.length,0)
+  assert.equal(street.fittings.cache.get(a.id).mesh.instanceMatrix.array[11],rightArm)
+  assert.match(vertex,/int\(-encoded\)&int\(rigJoints\.w\)/)
+  assert.match(fragment,/CITIZEN\s+if\(cutaway>\.5\)discard/)
+  assert.match(shadowFragment,/if\(cutaway>\.5\)discard/)
+})
+
+test('fallback and dressed bodies stay clipped with effects disabled, on late join, or after the fragment limit',()=>{
+  const {g,street,view,add,sync}=fixture()
+  floor(g)
+  const base=view.scene.children.length
+  street.fittings.pool={available:false}
+  const actors=Array.from({length:fragmentLimit+3},(_,i)=>add(i,{seed:i*4,p:[i/3,0],gun:'warden'}))
+  actors[0].missing=legs
+  actors[0].hitAt=g.time-2
+  sync()
+  const fx=street.wounds
+  assert.equal(fx.parts.length,0)
+  const band=street.bands[0]
+  const regions=new Set()
+  const j=band.geometry.attributes.rigJoints
+  for(let i=0;i<j.count;i++)regions.add(j.getW(i))
+  assert.deepEqual(regions,new Set([leftArm,rightArm,leftLeg,rightLeg,headPart,trunk]))
+  for(const a of actors.slice(1))strike(g,a,leftArm,true)
+  sync(.071)
+  assert.equal(fx.parts.length,fragmentLimit)
+  assert.equal(new Set(fx.parts.map(c=>c.row)).size,fragmentLimit)
+  assert.equal(street.omitted,0)
+  assert.equal(band.instanceMatrix.array[11],legs)
+  for(let i=1;i<actors.length;i++)assert.equal(band.instanceMatrix.array[16*i+11],leftArm)
+  assert.ok(fx.parts.every(c=>c.mesh.instanceColor&&c.mesh.geometry.attributes.uv))
+  const first=fx.parts[0].mesh
+  view.settings.blood=false;sync()
+  assert.equal(first.parent,null)
+  assert.equal(fx.parts.length,0)
+  assert.ok(!fx.pieces.visible&&!fx.marks.visible)
+  assert.equal(fx.seams.mesh.material.uniforms.bleed.value,0)
+  strike(g,actors[1],rightLeg,true)
+  sync()
+  assert.equal(band.instanceMatrix.array[27],leftArm|rightLeg)
+  view.settings.blood=true;sync()
+  assert.equal(fx.parts.length,0)
+  assert.equal(fx.effects.impacts.length,0)
+  street.reset()
+  assert.equal(view.scene.children.length,base)
+})
 
 test('real town rigs shoulder the selected weapon, cycle the action and release it on death',()=>{
   const {street,view,g,add,sync}=fixture()

@@ -1,34 +1,81 @@
 import {capsuleDepth,pointOnRay} from './actor-ray.js'
-import {dist2,dot,facing,mix,normal,sub} from './geo.js'
+import {clamp,dist2,dot,facing,mix,normal,sub} from './geo.js'
 import {driverLean,exitHand,exitHead,exitStance,leadSide} from './driver-exit.js'
 import {coachPlan} from './coach/plan.js'
 import {getawayDriver,hitGetaway} from './getaway.js'
-import {head,trunk} from './injury.js'
+import {head,trunk,leftArm,rightArm,leftLeg,rightLeg,legs,crawling} from './injury.js'
+import {raiderHeight,raiderChest} from './raider-injury.js'
 import {shotPower} from './fire-control.js'
 
-// Match the standing rig in metres. Distinct legs allow a clear shot
-// between them. A downed human never absorbs another shot.
-function silhouette(a,aim,seat,exit){
+const sides=[[-1,leftArm,leftLeg],[1,rightArm,rightLeg]]
+
+// Relative metres keep the same nearest-contact test stable far from the
+// origin. Positive side is the actor's right, regardless of the camera.
+function silhouette(a,aim,seat,exit,minimum){
   const x=a.p[0]-aim.p[0],z=a.p[1]-aim.p[1],y=a.y-aim.y
   const axis=aim.axis
-  if(Math.abs(x*axis[2]-z*axis[0])>.65)return
+  if(Math.abs(x*axis[2]-z*axis[0])>.78)return
   const u=seat?[0,0]:facing(a.yaw)
   const point=(h,side=0,fwd=0)=>[x+u[0]*fwd-u[1]*side,y+h,z+u[1]*fwd+u[0]*side]
-  const duck=exit?.duck||0,lead=exit&&leadSide(a.seed),h=exit&&exitHead(lead,exit)
-  const top=h?point(h.y,h.side,h.forward):point(seat?0:1.59,0,.055)
-  const crown=capsuleDepth(axis,top,top,seat?a.radius:.172)
-  let body=seat?capsuleDepth(axis,point(a.base-a.y+.17),point(-.25),.205):
-    capsuleDepth(axis,point(.86-.116*duck),point(1.245-.284*duck,0,.154*duck),.225)
-  if(!seat){
-    for(const s of [-1,1]){
-      const hand=exit&&exitHand(s,lead===s,exit.brace)
-      const wrist=hand?point(mix(.94,hand.y+.056,duck),mix(s*.26,hand.side,duck),mix(.1,hand.forward,duck)):point(.94,s*.26,.1)
-      body=Math.min(body,capsuleDepth(axis,point(.12,s*.148),point(.83-.116*duck,s*.11),.118),
-        capsuleDepth(axis,wrist,point(1.31-.284*duck,s*.215,.145*duck),.107))
+  let d=Infinity,part
+  const check=(bit,p,q,r)=>{
+    const t=capsuleDepth(axis,p,q,r)
+    if(t<d){part=bit;d=t}
+  }
+  if(seat){
+    const top=point(0)
+    check(head,top,top,a.radius)
+    check(trunk,point(a.base-a.y+.17),point(-.25),.205)
+  }else{
+    const down=crawling(a),limp=!!(a.missing&legs),crouched=!limp&&a.crouched
+    const raised=a.state==='aim'||a.state==='warn'
+    const duck=exit?.duck||0,lead=exit&&leadSide(a.seed),h=exit&&exitHead(lead,exit)
+    const top=h?point(h.y,h.side,h.forward):point(raiderHeight(a),0,down?-.10:limp?.16:crouched?.23:raised?.1:.06)
+    check(head,top,top,.16)
+    const chest=exit?1.21-.25*duck:raiderChest(a)
+    const hip=down?.19:crouched?chest*.65:exit ? .85-.116*duck : chest*.70
+    const forward=down?-.08:limp?.09:crouched?.14:.145*duck
+    check(trunk,point(hip),point(chest+.04,0,forward),down?.182:.206)
+    for(const [s,arm,leg] of sides){
+      if(!(a.missing&leg)){
+        const knee=point(hip*.56,s*(limp?.106:.143),crouched?.23:.063+duck*.13)
+        check(leg,point(hip,s*.103),knee,.113)
+        check(leg,knee,point(.107,s*(limp?.109:.148)),.095)
+      }
+      if(a.missing&arm)continue
+      const shoulder=point(chest+.11,s*.208,forward)
+      let elbow,wrist
+      if(down){
+        elbow=point(.35,s*.278,-.124)
+        wrist=point(.17,s*.31,-.012)
+      }else if(a.role==='driver'){
+        const hand=exit&&exitHand(s,lead===s,exit.brace)
+        elbow=point(chest-.098,s*.265,.028)
+        wrist=hand?point(mix(.94,hand.y+.056,duck),mix(s*.26,hand.side,duck),mix(.1,hand.forward,duck)):
+          point(chest-.27,s*.26,.1)
+      }else if(raised){
+        // The support forearm crosses to the grip. With only the left
+        // hand it takes over the trigger and the stock changes shoulders.
+        const pitch=clamp((a.pitch||0)+(a.state==='warn'?.27:0),-.78,.92)
+        const swap=a.missing&rightArm,reach=(s>0||swap ? .25 : .46)-(crouched?.06:0)
+        elbow=point(chest-.104-.13*Math.sin(pitch),s*.276,forward+.127)
+        wrist=point(chest+(crouched?.17:.14)-reach*Math.sin(pitch),swap?-.12:.12,forward+reach*Math.cos(pitch))
+      }else{
+        elbow=point(chest-.112,s*.268,forward+.04)
+        wrist=point(chest-(s>0?.024:.122),s>0?.086:-.15,forward+(s>0?.21:.36))
+      }
+      check(arm,shoulder,elbow,.094)
+      check(arm,elbow,wrist,.079)
     }
   }
-  const d=Math.min(crown,body)
-  if(d>=.04&&Number.isFinite(d))return {d,score:d*.031,part:crown<=body?head:trunk,contact:pointOnRay(aim,d)}
+  if(d>=minimum&&Number.isFinite(d))return {d,score:d*.031,part,contact:pointOnRay(aim,d)}
+}
+
+// Hitscan, moving projectiles and an aimed melee strike share the same
+// limb gaps. A projectile can already be touching a body at the step edge.
+export function raiderRay(g,a,aim,minimum=.04){
+  const exit=!(a.missing&legs)&&exitStance(driverLean(g,a))
+  return silhouette(a,aim,false,exit,minimum)
 }
 
 function local(v,point){
@@ -60,8 +107,8 @@ export function humansInView(g,aim,depth,range,hits,history){
   if(g.raids?.actors.size)for(const actor of g.raids.actors.values()){
     if(actor.hp<=0)continue
     const a=history?.get(actor)||actor
-    if(dist2(aim.p,a.p)>(depth+.65)**2)continue
-    const hit=silhouette(a,aim,false,exitStance(driverLean(g,a)))
+    if(dist2(aim.p,a.p)>(depth+.78)**2)continue
+    const hit=raiderRay(g,a,aim)
     if(hit&&hit.d<=depth)hits.push({...hit,person:actor,body:a})
   }
   if(g.traffic?.cars.size)for(const car of g.traffic.cars.values()){
@@ -69,7 +116,7 @@ export function humansInView(g,aim,depth,range,hits,history){
     const vehicle=history?.get(car)||g.traffic.pose(car)
     if(dist2(aim.p,vehicle.p)>(range+3)**2)continue
     const body=getawayDriver(vehicle)
-    const hit=silhouette(body,aim,true)
+    const hit=silhouette(body,aim,true,null,.04)
     if(hit&&hit.d<=range&&throughCabin(vehicle,aim,hit.contact))
       hits.push({...hit,driver:car,vehicle,body})
   }
@@ -77,14 +124,15 @@ export function humansInView(g,aim,depth,range,hits,history){
 
 export function hitHuman(g,hit,id,fx){
   const {driver,person,body,part}=hit
-  const power=shotPower(id,Math.sqrt(dist2(g.p,body.p)),part,false)
+  const distance=Math.sqrt(dist2(g.p,body.p))
+  const power=shotPower(id,distance,part,false)
   let hp
   if(driver){
     hitGetaway(g,driver,power)
     hp=driver.driverHP??0
     if(!g.serverReplica)g.sound('shatter',body.p,.83,body.y)
   }else{
-    g.raids.hurt(person,power,{part:part===head?'head':'body',from:g.p,stun:id==='fw189'?2.26:undefined})
+    g.raids.hurt(person,power,{part,weapon:id,distance,from:g.p,stun:id==='fw189'?2.26:undefined})
     hp=person.hp
   }
   if(fx.serial)(fx.targets??=[]).push([(driver||person).id,Math.round(hp)])

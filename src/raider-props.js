@@ -5,6 +5,7 @@ import {weaponFit} from './weapon-design.js'
 import {Forge,finish} from './weapon-mesh.js'
 import {weaponMesh} from './weapon-model.js'
 import {setMechanism} from './weapon-finish.js'
+import {crawling,disarmed} from './injury.js'
 
 // Keep the grip, muzzle, sight and stock at their real locations even
 // outside the detail radius or while a group first comes into view.
@@ -83,7 +84,7 @@ export class RaiderProps{
     const id=e.gun
     if(e.flash)e.flash.visible=false
     if(e.smoke)e.smoke.visible=false
-    if(!id||e.dead&&!g.cache?.['drop/'+e.actor.id]?.[id]){
+    if(!id||(e.dead?!g.cache?.['drop/'+e.actor.id]?.[id]:disarmed(e.actor))){
       if(e.weapon)this.release(e)
       return
     }
@@ -96,21 +97,22 @@ export class RaiderProps{
     const w=e.weapon,a=e.actor
     w.geometry=shape
     w.position.copy(e.position);w.quaternion.copy(e.rotation)
-    if(e.dead){
+    const grounded=crawling(a)
+    if(e.dead||grounded){
       // A dropped piece lands beside the body. Search removes it on the
       // very same frame the authoritative bag no longer contains it.
-      const f=clamp((g.time-(a.deathAt??-Infinity))/.49)
+      const f=clamp((g.time-((grounded?e.groundedAt:a.deathAt)??-Infinity))/.49)
       w.position.lerp(this.local.set(-.48,.031,.04+e.phase*.21),f*f)
       w.quaternion.slerp(this.rotation.setFromEuler(this.angle.set(0,-.38+.4*e.phase,Math.PI/2)),f)
     }
     w.position.applyMatrix4(frame)
     w.quaternion.premultiply(this.rotation.setFromRotationMatrix(frame))
-    const age=e.dead?Infinity:g.time-(a.shotAt??-Infinity)
+    const age=e.dead||grounded?Infinity:g.time-(e.shotAt??-Infinity)
     const flash=age>=0&&age<.074&&flashesAllowed(view.settings)?1-age/.074:0
-    setMechanism(w.material,e.dead?null:e.mechanics,flash)
+    setMechanism(w.material,e.dead||grounded?null:e.mechanics,flash)
     if(age<0||age>.46)return
-    if(e.fired!==a.shotAt){
-      e.fired=a.shotAt
+    if(e.fired!==e.shotAt){
+      e.fired=e.shotAt
       const at=e.anchor??=new Vector3()
       at.fromArray(weaponFit(id).muzzle).applyQuaternion(w.quaternion).add(w.position)
       at.x+=view.origin[0];at.z+=view.origin[1]
@@ -121,7 +123,7 @@ export class RaiderProps{
       const f=e.flash??=sprite(view,view.props.flash)
       f.visible=true;f.position.copy(at)
       f.scale.setScalar(.29+age)
-      f.material.rotation=a.shotAt*41;f.material.opacity=flash
+      f.material.rotation=e.shotAt*41;f.material.opacity=flash
     }
     if(view.settings?.motion!==false&&view.props.smoke){
       const puff=e.smoke??=sprite(view,view.props.smoke)

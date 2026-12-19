@@ -11,6 +11,9 @@ import {driverLook} from './raider-kit.js'
 import {RaiderPose,posture} from './raider-pose.js'
 import {RaiderProps} from './raider-props.js'
 import {guns} from './field-kit.js'
+import {arms,legs,region} from './injury.js'
+import {RaiderWounds} from './raider-wounds.js'
+import {fragmentLimit} from './wound-view.js'
 
 // Reuse the four town outfits, their three detail meshes and the survivor's
 // healthy locomotion. Retarget rotations only so each body's proportions
@@ -26,11 +29,11 @@ const clipsToBake=[['walk',0,stride],['Idle_Loop',0,stride],...samples,
   ['ClimbUp_1m',0,keys],['Sitting_Enter',0,keys],['Sitting_Exit',0,keys],['Sitting_Idle_Loop',.33]]
 // The host can send 48 raiders plus a live driver. Each gets one stable
 // row after the immutable teammate samples, even if draw order changes.
-const capacity=256,liveRows=49
+const capacity=256,liveRows=49,height=rows+liveRows+fragmentLimit
 function townPoses({root,mesh},clips){
   const sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const hips=root.getObjectByName('Hips'),anchor=new THREE.Vector3()
-  const data=new Float32Array(sk.bones.length*16*(rows+liveRows))
+  const data=new Float32Array(sk.bones.length*16*height)
   const standing=hips.position.clone()
   let neutral,row=0
   for(const [name,phase,count=1] of clipsToBake){
@@ -65,7 +68,7 @@ function townPoses({root,mesh},clips){
     action.stop()
   }
   mixer.uncacheRoot(root)
-  const poses=new THREE.DataTexture(data,sk.bones.length*4,rows+liveRows,THREE.RGBAFormat,THREE.FloatType)
+  const poses=new THREE.DataTexture(data,sk.bones.length*4,height,THREE.RGBAFormat,THREE.FloatType)
   // A partial upload is only safe once the immutable rows are resident.
   poses.onUpdate=()=>{poses.userData.resident=true}
   poses.addEventListener('dispose',()=>{
@@ -81,6 +84,7 @@ function citizens(view,source,poses,lod){
   // The clean meshes have no garment overlays. Re-normalise the two
   // strongest influences so elbows and knees do not shrink on a bend.
   const {skinIndex:j,skinWeight:w}=attrs
+  const parts=source.skeleton.bones.map(b=>region(b.name))
   const pair=new Float32Array(j.count*4)
   for(let i=0;i<j.count;i++){
     let a=0,b=1
@@ -92,6 +96,7 @@ function citizens(view,source,poses,lod){
     const x=w.getComponent(i,a),y=w.getComponent(i,b)
     pair[i*4]=j.getComponent(i,a);pair[i*4+1]=j.getComponent(i,b)
     pair[i*4+2]=y/(x+y||1)
+    pair[i*4+3]=parts[pair[i*4]]
   }
   for(const name of ['position','normal','uv'])if(attrs[name])geometry.setAttribute(name,attrs[name])
   if(attrs.color)geometry.setAttribute('dyed',attrs.color)
@@ -134,6 +139,8 @@ export class StreetActors{
     this.order.length=0
     for(const e of this.actors.values())this.retire(e)
     this.props.begin();this.props.end()
+    this.wounds?.reset()
+    this.wounds=null
     this.drivers=new WeakMap()
     for(const [id,entry] of this.fittings.cache)this.fittings.release(id,entry)
     this.fittings.pending.clear()
@@ -163,7 +170,8 @@ export class StreetActors{
     }
     e.actor=a;e.car=car;e.d=d;e.seen=true
     e.dead=a.state==='dead'||a.hp<=0
-    e.lean=driverLean(g,a)
+    e.missing=car?0:a.missing&(arms|legs)
+    e.lean=e.missing&legs?0:driverLean(g,a)
     // A driver's pistol is stowed loot, never a raised weapon during flight.
     e.gun=!car&&a.role!=='driver'&&Object.hasOwn(guns,a.gun)?a.gun:null
     this.order.push(e)
@@ -172,13 +180,20 @@ export class StreetActors{
     const a=e.actor,elapsed=time-e.sampled
     // Animate the actual encounter every frame. Sample distant idles at
     // lower frequency, without delaying a shot, reaction or state change.
-    if(!e.car&&elapsed>=0&&e.state===a.state&&e.lastLean===e.lean&&e.shot===a.shotAt&&e.hit===a.hitAt&&
+    const hit=a.remoteHit??a.hitAt,shot=a.remoteShot??a.shotAt
+    if(!e.car&&elapsed>=0&&e.state===a.state&&e.lastLean===e.lean&&e.shot===shot&&e.hit===hit&&
+      e.hitPart===a.hitPart&&e.lost===e.missing&&e.crouched===a.crouched&&
       e.lastGun===e.gun&&e.death===a.deathAt&&e.wasDead===e.dead){
       if(!elapsed||e.dead&&e.sampled>=(a.deathAt??-Infinity)+1.47)return
       if(e.d>34**2&&time<e.next)return
     }
-    e.state=a.state;e.shot=a.shotAt;e.hit=a.hitAt;e.death=a.deathAt;e.wasDead=e.dead;e.lastGun=e.gun
-    e.lastLean=e.lean
+    // The same server event may be retransmitted with a revised clock
+    // offset. Keep its first local presentation time through the recovery.
+    if(e.hit!==hit)e.hitAt=a.hitAt==null?undefined:Math.min(a.hitAt,time)
+    if(e.shot!==shot)e.shotAt=a.shotAt==null?undefined:Math.min(a.shotAt,time)
+    e.state=a.state;e.shot=shot;e.hit=hit;e.death=a.deathAt;e.wasDead=e.dead;e.lastGun=e.gun
+    e.lastLean=e.lean;e.lost=e.missing;e.hitPart=a.hitPart
+    e.crouched=a.crouched
     const model=this.models[e.model],tex=model.poses
     const solver=model.solver??=new RaiderPose(model.rig,view.player.clips,e.model)
     const bones=solver.solve(e,time,e.car,space)
@@ -218,11 +233,17 @@ export class StreetActors{
     while(list.length>liveRows){list.pop().seen=false;this.omitted++}
     for(const e of this.actors.values())if(!e.seen)this.retire(e)
     this.props.begin()
+    this.wounds?.begin()
     for(const e of list){
       const {actor:a,car,d,model}=e,lod=d<near?0:d<mid?1:2
       const b=this.bands[model*3+lod]
       if(!b||b.count>=capacity){this.omitted++;continue}
       e.slot??=this.slots.pop()
+      const struck=!car&&d<=58**2&&view.settings?.blood!==false&&a.hitAt!=null&&
+        e.sampled!==undefined&&e.hit!==(a.remoteHit??a.hitAt)&&g.time-a.hitAt<.65
+      const seam=e.missing&&lod<2
+      if(struck||seam)this.wounds??=new RaiderWounds(view)
+      const capture=struck&&this.wounds.capture(e,this.models[model])
       this.sample(view,e,g.time,lod,g.space)
       if(car){
         m.copy(e.mount)
@@ -236,15 +257,26 @@ export class StreetActors{
       }
       const i=b.count++
       m.elements[3]=e.slot
+      m.elements[11]=e.missing
       b.setMatrixAt(i,m)
       b.geometry.attributes.crossPose.setXY(i,0,0)
-      this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes)
+      const fitted=this.fittings.show(g,e.body,model,lod,b,i,m,null,null,e.clothes)
       // Subdued fallback while the fitted, individually dyed pieces are
       // in the assembly worker. Keep allies visually distinct.
       b.setColorAt(i,a.role==='medic'?this.colour.setRGB(.56,.86,.69):
         a.role==='leader'?this.colour.setRGB(1.08,.64,.42):this.colour.setRGB(.76,.64,.58))
+      if(seam||capture){
+        const source=fitted?this.fittings.cache.get(e.key).mesh:b
+        const body=this.models[model]
+        if(seam){
+          const {width,data}=body.poses.image,n=width*4
+          this.wounds.seams.add(source.geometry,data.subarray(e.slot*n,(e.slot+1)*n),m,e.missing)
+        }
+        if(capture)this.wounds.strike(view,g,e,source,fitted?0:i,body,capture)
+      }
     }
     this.props.end()
+    this.wounds?.sync(view,g)
     return n
   }
   sync(view,g,n,peers){
