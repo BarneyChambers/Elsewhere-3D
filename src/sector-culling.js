@@ -42,11 +42,12 @@ function outside(bounds,i,planes){
   return false
 }
 
-function releasePart(slot,owner){
+function releasePart(slot,owner,retiring=false){
   if(!slot.part)return
   owner.bytes-=slot.part.index.array.byteLength
-  // The vertex buffers are borrowed from the full mesh.
-  slot.part.attributes={}
+  // A resize must leave the shared buffers alive for other passes.
+  // On final disposal the cut may be the only geometry Three ever saw.
+  if(!retiring)slot.part.attributes={}
   slot.part.dispose()
   slot.part=null
 }
@@ -135,7 +136,7 @@ class SectorCuts{
     const entry=this.skyline={mesh,source,index,position,tone,bounds,cuts:[]}
     source.addEventListener('dispose',()=>{
       if(this.skyline===entry)this.skyline=null
-      for(const slot of entry.cuts)if(slot)releasePart(slot,this)
+      for(const slot of entry.cuts)if(slot)releasePart(slot,this,true)
     })
   }
   cutPanorama(hidden){
@@ -203,7 +204,7 @@ class SectorCuts{
         if(!batch.owner){
           batch.owner=this
           source.addEventListener('dispose',()=>{
-            for(const cut of batch.cuts)if(cut)releasePart(cut,batch.owner)
+            for(const cut of batch.cuts)if(cut)releasePart(cut,batch.owner,true)
             batches.delete(source)
           })
         }

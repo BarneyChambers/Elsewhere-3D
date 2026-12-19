@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
+import {WebGLGeometries} from 'three/src/renderers/webgl/WebGLGeometries.js'
 import {Box3,Frustum,Group,Matrix4,Mesh,OrthographicCamera,PerspectiveCamera,Scene,Vector3} from 'three'
 import {Batch,T,batchSphere,panoramaBlocks,panoramaIndices,sectorBlocks} from '../src/mesh.js'
 import {geometry} from '../src/actors.js'
@@ -7,6 +9,30 @@ import {sectorGeometry,installSectorCulling} from '../src/sector-culling.js'
 import {View,ground} from '../src/renderer.js'
 import {GRID,SIZE} from '../src/geo.js'
 import {coverSize} from '../src/ground-cover.js'
+
+// Exercise Three's real geometry registration and attribute ownership. The
+// full source can leave a sector without ever having been drawn on its own.
+function trackUploads(parts){
+  const live=new Set(),info={memory:{geometries:0}}
+  const gl={
+    createBuffer(){const b={};live.add(b);return b},
+    bindBuffer(){},bufferData(){},
+    deleteBuffer(b){assert(live.delete(b))}
+  }
+  const attributes=WebGLAttributes(gl)
+  const cache=WebGLGeometries(gl,attributes,info,{releaseStatesOfGeometry(){}})
+  for(const part of parts){
+    cache.get(null,part)
+    cache.update(part)
+    attributes.update(part.index,gl.ELEMENT_ARRAY_BUFFER)
+  }
+  assert(live.size>parts.length)
+  assert.equal(info.memory.geometries,parts.length)
+  return ()=>{
+    assert.equal(live.size,0)
+    assert.equal(info.memory.geometries,0)
+  }
+}
 
 test('shared terrain grid preserves slopes, alpine weights, indices and exact bounds',()=>{
   const heights=Float32Array.from({length:coverSize},(_,i)=>Math.sin(i/23)*16-7)
@@ -215,7 +241,9 @@ test('an upstairs lamp submits the local stair and drops geometry beyond the rec
   pass(scene,light,()=>{last=base.geometry})
   released=false
   last.addEventListener('dispose',()=>{released=true})
+  const check=trackUploads([last])
   g.dispose()
+  check()
   assert(released)
   assert(base.geometry===g)
 })
@@ -320,8 +348,10 @@ test('packed street cuts retain order and use separate, reusable camera, reflect
     pass(scene,view,()=>assert.equal(base.geometry,source))
     assert.equal(cuts.bytes,parts.reduce((sum,p)=>sum+p.index.array.byteLength,0))
     let disposed=0
-    for(const part of parts)part.addEventListener('dispose',()=>{disposed++;assert.deepEqual(part.attributes,{})})
+    const check=trackUploads(wide?[source,...parts]:parts)
+    for(const part of parts)part.addEventListener('dispose',()=>{disposed++})
     source.dispose()
+    check()
     assert.equal(disposed,3)
     assert.equal(cuts.bytes,0)
     assert(source.attributes.position)
@@ -494,8 +524,10 @@ test('panorama cuts preserve order, share vertices and keep the mirror independe
     pass(scene,mirror,()=>assert(!mesh.visible&&mesh.geometry===source))
     assert(!mesh.visible)
     let released=0
-    for(const part of [main,reflection])part.addEventListener('dispose',()=>{released++;assert.deepEqual(part.attributes,{})})
+    const check=trackUploads(wide?[main,reflection,source]:[main,reflection])
+    for(const part of [main,reflection])part.addEventListener('dispose',()=>{released++})
     View.prototype.setPanorama.call(view,{...data,blocks:undefined})
+    check()
     assert.equal(released,2)
     assert.equal(cuts.bytes,0)
     assert.equal(mesh.parent,null)

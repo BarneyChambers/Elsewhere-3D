@@ -10,11 +10,11 @@ function envelope(region,light,extent){
   region.max.set(Math.max(extent.z,p.x)+1.1,p.y+.1,Math.max(extent.w,p.z)+1.1)
 }
 
-function release(slot){
+function release(slot,retiring=false){
   if(!slot.part)return
-  // Only the alternate index and its binding state belong to this cut.
-  // Dropping the borrowed attributes first keeps the main VAO alive.
-  slot.part.attributes={}
+  // Keep shared buffers on a lamp change. If only the cut reached
+  // WebGL, it must release those buffers when its source retires.
+  if(!retiring)slot.part.attributes={}
   slot.part.dispose()
   slot.part=null
 }
@@ -76,7 +76,7 @@ export class RoomShadow{
     let slot=this.cache.get(source)
     if(!slot){
       slot={source,bounds:new Box3()}
-      source.addEventListener('dispose',()=>release(slot))
+      source.addEventListener('dispose',()=>release(slot,true))
       this.cache.set(source,slot)
     }
     const data=source.attributes.position.data
