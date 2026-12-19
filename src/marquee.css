@@ -193,12 +193,6 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
  #skyToggle{width:132px;font-size:17px;letter-spacing:.01em;padding:4px 9px;gap:7px}
 }
 .rateBadge{font:400 16px var(--credit);margin-right:11px;color:#ffce70;letter-spacing:.08em;vertical-align:middle}
-#reticle.guard:after,#reticle.guarded:after,#reticle.counter:after{content:"";position:absolute;top:50%;left:50%;width:23px;height:22px;border:2px solid transparent;border-inline-color:#ffdfa3;transform:translate(-50%,-50%);border-radius:50%;filter:drop-shadow(1px 1px 2px #0c161b)}
-#reticle.guarded:after{border-color:white;border-bottom-color:transparent}
-#reticle.counter:after{border-inline-color:#99f6f3;width:32px;height:28px}
-#reticle.struck:after,#reticle.struck:before{content:"";background:linear-gradient(90deg,currentColor 27%,transparent 28%, transparent 72%,currentColor 73%);width:25px;height:2px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(45deg);filter:drop-shadow(1px 1px 1px #0c161b)}
-#reticle.struck:before{transform:translate(-50%,-50%) rotate(-45deg)}
-#reticle.down{color:#ff8548}
 #prompts .parry{letter-spacing:.08em;font:400 24px var(--credit);color:#bafcfe;border-color:#77dce1}
 #prompts .parry kbd{background:#c9f3ee}
 

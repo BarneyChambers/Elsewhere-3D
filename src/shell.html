@@ -19,10 +19,16 @@
   </div>
   <div id="markers"></div>
   <span id="reticle" aria-hidden="true">
+    <svg class="sightArcs" viewBox="-10 -10 20 20" preserveAspectRatio="none" fill="none" stroke="currentColor">
+      <defs><path id="sightSides" vector-effect="non-scaling-stroke" d="M-7.07-7.07a10 10 0 0 0 0 14.14 M7.07-7.07a10 10 0 0 1 0 14.14"/></defs>
+      <use href="#sightSides" stroke="#14131a88" stroke-width="3"/>
+      <use href="#sightSides"/>
+      <path class="guardTop" vector-effect="non-scaling-stroke" d="M-7.07-7.07a10 10 0 0 1 14.14 0"/>
+    </svg>
     <svg class="hitMark" width="24" height="24" viewBox="0 0 24 24" fill="none">
       <defs><path id="hitTicks" d="M4 4l5 5 M15 15l5 5 M4 20l5-5 M15 9l5-5"/></defs>
-      <use class="downEdge" href="#hitTicks" stroke="#e56438" stroke-width="3.6"/>
-      <use href="#hitTicks" stroke="#fff2cb" stroke-width="2"/>
+      <use class="hitEdge" href="#hitTicks" stroke="#e56438" stroke-width="3.6"/>
+      <use class="ticks" href="#hitTicks" stroke="#fff2cb" stroke-width="2"/>
     </svg>
     <svg class="reloadRing" width="30" height="30" viewBox="0 0 30 30" fill="none" stroke-width="3.5">
       <circle cx="15" cy="15" r="13.25" stroke="#1518219e"/>

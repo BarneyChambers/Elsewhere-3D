@@ -106,16 +106,32 @@ test('the sight shows hit, down and empty separately and restarts its reload arc
   g.loaded.warden=6
   g.reload=null
   assert.equal(paint(),'range warden shoulder')
+  g.firstPerson=true
+  for(const optic of ['iron','scope','reflex']){
+    g.gunOptics={warden:optic}
+    assert.equal(paint(),'range warden eye '+optic)
+  }
   g.equip={}
+  assert.equal(paint(),'guard')
+  g.melee={event:{at:g.time,kind:'guard'}}
+  assert.equal(paint(),'guarded')
+  g.melee.counter={until:g.time+.4}
+  assert.equal(paint(),'counter')
+  g.time+=.5
+  g.melee.event={at:g.time,kind:'strike',down:true}
+  assert.equal(paint(),'struck down')
+  g.melee.event.down=false
+  assert.equal(paint(),'struck')
+  g.time+=.2
   assert.equal(paint(),'guard')
 })
 
-test('first hit, empty and reload cues use simple paint without new gradient or mask passes',()=>{
+test('first aim, hit, guard and reload cues use simple paint without new gradient or mask passes',()=>{
   const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
   const sight=source('shell.html').match(/<span id="reticle"[^>]*>[\s\S]*?<\/span>/)?.[0]
   assert.match(sight,/aria-hidden="true"/)
   assert.match(sight,/<circle\b[^>]*pathLength="100"/)
-  const rules=(source('ui.css')+'\n'+source('vitals.css')).match(/(?:#reticle|\.loadCue)[^{}]+{[^{}]+}/g)
+  const rules=['ui.css','vitals.css','marquee.css'].map(source).join('\n').match(/(?:#reticle|\.loadCue)[^{}]+{[^{}]+}/g)
   assert.ok(rules.some(rule=>rule.includes('var(--sweep')))
   for(const rule of rules)assert.doesNotMatch(rule,/(?:gradient\(|\bmask(?:-image)?:|\bclip-path:|drop-shadow\()/)
 })
