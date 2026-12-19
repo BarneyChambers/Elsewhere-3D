@@ -92,3 +92,13 @@ https://freesound.org/people/JarredGibb/sounds/233145/
 Domestic pig grunting · NatalieMaynor · Creative Commons Attribution 2.0 Generic
 https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm
 https://creativecommons.org/licenses/by/2.0/
+
+RAIDER VOICES
+Selected dialogue takes, cut, filtered, levelled and packed by tools/audio/calls.py.
+Go Away.wav · pyro13djt · CC0
+https://freesound.org/people/pyro13djt/sounds/331908/
+Get Out Of Here.wav · pyro13djt · CC0
+https://freesound.org/people/pyro13djt/sounds/331909/
+Soldier Yelling Hit em · TyrantTim · CC0
+https://freesound.org/people/TyrantTim/sounds/814225/
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -69,8 +69,10 @@ export async function compile({lightingCheck=false,textPreview}={}){
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
   const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3'),
-    engines:file('assets/audio/engines.mp3'),wildlife:file('assets/audio/wildlife.mp3'),tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
-  Object.assign(audio.index.cues,JSON.parse(read('assets/audio/engines.json')),JSON.parse(read('assets/audio/wildlife.json')))
+    engines:file('assets/audio/engines.mp3'),wildlife:file('assets/audio/wildlife.mp3'),
+    calls:file('assets/audio/calls.mp3'),tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
+  Object.assign(audio.index.cues,JSON.parse(read('assets/audio/engines.json')),JSON.parse(read('assets/audio/wildlife.json')),
+    JSON.parse(read('assets/audio/calls.json')))
   const trips=Object.fromEntries(postcards.map(({id})=>[id,{
     picture:'data:image/webp;base64,'+file('assets/postcards/'+id+'.webp'),
     start:JSON.parse(read('assets/postcards/'+id+'.json'))

@@ -64,7 +64,7 @@ function receiveSignal(g,n,time){
   lastNotice.set(g.raids,n)
   if(!n||n.until<=time||n.phase!=='warn'&&n.phase!=='hostile')return
   if(old?.phase===n.phase&&Math.abs(old.until-n.until)<.15&&dist2(old.p,n.p)<.01)return
-  g.sound(n.phase==='warn'?'raidWarning':'raidHostile',n.p,1,n.y)
+  g.sound(n.phase==='warn'?'raidWarning':'raidHostile',n.p,1,n.y,{line:n.text})
 }
 
 // Apply health and consequences immediately. Only the rendered transform

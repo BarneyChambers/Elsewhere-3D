@@ -110,6 +110,7 @@ export class Mixer{
     }
     this.decoder=decoder
     const banks=assets.wildlife?['action','place','wildlife']:['action','place']
+    if(assets.calls)banks.push('calls')
     this.ready=Promise.all(banks.map(id=>this.load(id,decoder)))
   }
   prepareEngine(){

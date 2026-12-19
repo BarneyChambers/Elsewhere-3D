@@ -1,3 +1,4 @@
+import {spokenLine} from './raid-lines.js'
 import {bikeSound} from './cycles/sound.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
 import {revs} from './engine-sound.js'
@@ -206,6 +207,8 @@ export class Sound{
     const wall=wallEvents.has(event)
     if(wall&&p)follow={p,y,wall:true}
     const signal=event==='raidWarning'||event==='raidHostile'
+    const speech=signal&&spokenLine(follow?.line)
+    if(signal)follow=null
     rel??=spatial(g,p,y,event==='warning'||signal,wall)
     if(event==='boom')rel={...rel,gain:rel.gain**.57}
     if(g?.driving){
@@ -233,11 +236,14 @@ export class Sound{
       return true
     }
     const layer=(family,gain,delay,rate=1)=>this.layer(family,gain*amp,rate,delay,plan.channel,3,rel,room)
-    // Non-verbal signals. Two rising whistles ask for distance. A weapon
-    // action and one sharper blast mark the end of the grace period.
+    // A short signal or the rack precedes the spoken order. If a codec
+    // misses this bank, the second whistle still carries the direction.
     if(signal){
       const warn=event==='raidWarning'
-      this.mixer.play({family:'call',gain:(warn?.45:.51)*amp,rate:warn?1.109:1.26,
+      const heard=speech&&this.mixer.play({family:speech,gain:(warn?.89:.77)*amp,
+        rate:warn?.962+this.random()*.044:.968,delay:warn?.31:.087,
+        channel:'effects',priority:9,room:Math.max(.181,room)},rel)
+      if(!heard)this.mixer.play({family:'call',gain:(warn?.45:.51)*amp,rate:warn?1.109:1.26,
         delay:warn?.357:.082,clip:.27,channel:'effects',priority:7,room},rel)
       if(warn)layer('gear',.14,.01,.91)
     }

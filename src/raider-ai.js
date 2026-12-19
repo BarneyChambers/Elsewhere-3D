@@ -1,3 +1,4 @@
+import {attackOrder,orders} from './raid-lines.js'
 import {add,clamp,dist,dist2,dot,facing,heading,inShape,normal,pick,roll,segDist2,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
 import {issued} from './wardrobe/ratings.js'
@@ -8,8 +9,6 @@ import {blocksGuard,breach,repel} from './raid-contact.js'
 import {footingClear} from './raider-sites.js'
 
 const grace=5.5
-const orders=['Back away! This house is ours.','Get off our steps. Leave now!','Turn around and leave. Last warning!']
-const warnings=['You were warned. Open fire!','They’re still here. Fire!','Get them away from the door!']
 const watchHeight=1.42
 const height=t=>t.aimY??(t.y+(t.crouch?.84:t.driving?1.12:1.21))
 const alive=t=>t&&t.raidActive!==false&&!t.paused&&!t.dead&&!t.flight&&!t.pilot&&!t.trainTrip&&!t.passenger
@@ -87,7 +86,7 @@ export function announce(g,target,phase,p,y,text,length,remaining){
 function tell(g,group,site,t,phase){
   const a=group.members.find(a=>a.hp>0)
   if(!a)return
-  const warn=phase==='warn',safe=phase==='safe',line=pick(warn?orders:warnings,a.seed,12)
+  const warn=phase==='warn',safe=phase==='safe',line=warn?pick(orders,a.seed,12):attackOrder
   const text=safe?'Keep moving. We’re done here.':line
   const duration=warn?group.remaining:safe?2.7:6.2
   const fresh=phase!==group.lastCall
@@ -110,7 +109,7 @@ function tell(g,group,site,t,phase){
   else notify(g)
   notify(g.coopWorld?.visitor)
   if(fresh&&!safe){
-    g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y)
+    g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y,{line:text})
     g.horde.hear(site.p,22,1.6,false,site.y)
   }
 }

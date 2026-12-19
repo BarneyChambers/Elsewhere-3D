@@ -28,6 +28,8 @@ const data=name=>readFileSync(new URL('../../assets/audio/'+name,import.meta.url
 const assets={index:JSON.parse(data('index.json')),action:data('action.mp3').toString('base64'),place:data('place.mp3').toString('base64')}
 Object.assign(assets.index.cues,JSON.parse(data('engines.json')))
 assets.engines=data('engines.mp3').toString('base64')
+Object.assign(assets.index.cues,JSON.parse(data('calls.json')))
+assets.calls=data('calls.mp3').toString('base64')
 const settings={...mixDefaults,volume:1,music:!motors,mute:false}
 const sound=new Sound(settings,random)
 await sound.attach(clock,assets)

@@ -2,6 +2,12 @@
 
 The world should be recognisable with your eyes closed. An open field has space between calls. A roof brings the rain close and takes the edge off distant voices. The first scrape behind you should be audible before the crowd arrives. Leather, fabric and a recurring metal clasp tie the survivor’s footsteps to the inventory.
 
+## Raiders and passing engines
+
+A short whistle from an occupied entrance precedes a spoken demand to leave. A rifle bolt and a shouted order signal the end of the warning. The visible countdown stays on screen when muted. Each raider's shots have their own timing and position. A double horn follows a getaway as it approaches.
+
+The offline [voice bank](../assets/audio/calls.mp3) contains selected takes from pyro13djt’s [Go Away](https://freesound.org/people/pyro13djt/sounds/331908/) and [Get Out Of Here](https://freesound.org/people/pyro13djt/sounds/331909/) and TyrantTim’s [Soldier Yelling Hit em](https://freesound.org/people/TyrantTim/sounds/814225/), released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The [baking script](../tools/audio/calls.py) lists source filenames and hashes. It cuts, filters and levels each take. The mixer adds distance, walls and room reflections during play. If this bank fails to decode, a second whistle still gives the direction.
+
 ## Listen
 
 The [wildlife bank](../tools/audio/wildlife.py) contains nine calls. The positions of the actual birds and livestock determine their level, direction and occlusion. The game uses [Oona Räisänen’s crow](https://commons.wikimedia.org/wiki/File:Corvus_cornix.ogg), [mikewest and AntumDeluge’s sheep](https://opengameart.org/content/sheep-baa), [JarredGibb’s cow](https://freesound.org/people/JarredGibb/sounds/233145/) and [NatalieMaynor’s pig](https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm). The pig excerpts are trimmed, filtered, levelled, converted to mono and encoded under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). The other recordings are public domain or CC0.

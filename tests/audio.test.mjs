@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {spokenLine,orders,attackOrder} from '../src/raid-lines.js'
 import {Sound} from '../src/audio.js'
 import {Mixer,mixDefaults,syncOffset,region} from '../src/audio-mixer.js'
 import {planCue,cues,variation,channelOf,actionLimit,loopLimit,victim,handling} from '../src/audio-cues.js'
@@ -15,7 +16,7 @@ import {setWeather} from '../src/climate.js'
 const src=new URL('../src/',import.meta.url)
 const asset=name=>readFileSync(new URL('../assets/audio/'+name,import.meta.url))
 const index=JSON.parse(asset('index.json'))
-Object.assign(index.cues,JSON.parse(asset('wildlife.json')))
+Object.assign(index.cues,JSON.parse(asset('wildlife.json')),JSON.parse(asset('calls.json')))
 const fakeSettings=()=>({...mixDefaults,volume:.5,mute:false,music:true})
 const random=()=>.48
 
@@ -45,7 +46,7 @@ test('banks have continuous guard bands, source credits and independently addres
   const sets=Object.values(index.cues).flat()
   assert(sets.length>=272)
   assert.equal(index.rate,32000)
-  for(const name of ['action','place','wildlife']){
+  for(const name of ['action','place','wildlife','calls']){
     const raw=asset(name+'.mp3')
     assert.equal(raw.subarray(0,3).toString(),'ID3')
     assert(raw.length<1500000)
@@ -205,6 +206,34 @@ test('a human challenge sounds twice through a door and escalates independently 
   assert.equal(blast.plan.family,'call')
   assert(blast.plan.rate>second.plan.rate)
   s.mixer.dispose()
+})
+
+test('every house order matches an offline voice and its direction, with a fallback on old banks',async()=>{
+  const p=[4,-5],g={p:[0,0],y:0,camYaw:0,space:{cast:()=>.52}}
+  assert.equal(spokenLine('unrecognised'),undefined)
+  for(const text of [...orders,attackOrder]){
+    const family=spokenLine(text)
+    assert.ok(index.cues[family].length>0)
+    assert.ok(index.cues[family].every(([name])=>name==='calls'))
+    for(const v of [true,false]){
+      const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+      await s.attach(ctx,v?{...banks,calls:'YQ=='}:banks)
+      const event=text===attackOrder?'raidHostile':'raidWarning'
+      assert.ok(s.play(event,g,p,1,0,{line:text}))
+      const voices=[...s.mixer.voices]
+      const spoken=voices.find(a=>a.plan.family===family)
+      assert.equal(!!spoken,v)
+      if(v){
+        assert.ok(spoken.priority>=9)
+        assert.ok(spoken.source.duration>.72&&spoken.source.duration<1.85)
+        assert.ok(spoken.pan.pan.value>0)
+        assert.ok(spoken.filter.frequency.value>=2500)
+        assert.equal(spoken.follow,null)
+        assert.ok(spoken.start>voices[0].start)
+      }else assert.ok(voices.some(a=>a.plan.family==='call'))
+      s.mixer.dispose()
+    }
+  }
 })
 
 test('moving getaway horns wait behind the loading cover, then follow one car across both notes',async()=>{
