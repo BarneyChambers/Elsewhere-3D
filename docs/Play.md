@@ -6,7 +6,7 @@
 
 Keep **Start here.html** and **Elsewhere 3D.html** in the same ordinary folder. **Start here.html** works even if the game cannot draw a world. Its launch link keeps mouse capture off. You can also open **Elsewhere 3D.html** directly for solo play.
 
-1. Open **Settings**. For a slower computer choose **Graphics → Performance** and turn on **Adaptive resolution**. For drag controls, turn off **Capture mouse**. The arrow keys also turn the camera.
+1. Open **Settings**. On a slower computer enable **Adaptive resolution** and **Adaptive effects**. The FPS display marks temporary changes in detail with **(auto)**. Choose **Graphics → Performance** for the lowest preset. For drag controls, turn off **Capture mouse**. The arrow keys also turn the camera.
 2. Under **Keyboard controls**, search **Move forward**. Choose its key or **+ Add** and press a new key. **Escape** cancels a pending change. Return with **Done**.
 3. Select **New game → Exploration**. Enter **Halcyon** as the seed or leave it blank. Choose **Start game**. Use **Escape** to pause on the street.
 4. Choose **Export save**. Check your downloads for **Elsewhere-3D-backup.json**. Keep a copy with the game. Use **Save and quit** and wait for the main menu.

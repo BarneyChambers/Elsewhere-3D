@@ -1,6 +1,7 @@
 // Keep camera latency samples separate from frame time. Mouse timing ends
 // at the WebGL submission, before compositor and monitor presentation.
 const history=300
+const floor=.67,recovery=8
 const p95=(sorted,n)=>Math.round(sorted[Math.floor(n*.95)]*10)/10
 
 export class FrameTimes{
@@ -13,9 +14,21 @@ export class FrameTimes{
   reset(){
     this.age=this.frames=this.busy=this.longest=0
     this.pointer=null
-    this.slow=this.fast=0
+    this.manual=false
+    this.slow=this.fast=this.pressure=this.trial=0
+    this.recovery=recovery
     this.samples=0
     this.cursor=-1
+  }
+  option(view,key){
+    // Changes to the HUD, sound or controls must not inflate the frame
+    // buffer again, especially when turning on the FPS display.
+    if(key&&key!=='quality'&&key!=='adaptive'&&key!=='adaptiveEffects')return
+    this.reset()
+    view.adaptiveStep=0
+    if(key==='adaptiveEffects')return
+    view.scale=1
+    view.resize()
   }
   submitted(stamp,now){
     if(!(stamp>0&&stamp<=now))return
@@ -55,29 +68,60 @@ export class FrameTimes{
     this.longest=Math.max(this.longest,seconds)
     // A single stall (first use of a shader, save, etc.) can't be cured
     // by making every subsequent frame less sharp.
+    if(!adaptive)this.manual=true
     this.busy+=Math.min(seconds,.05)
     if(this.age<.73)return
     metrics.fps=Math.round(this.frames/this.age)
     metrics.worst=Math.round(this.longest*1000)
     metrics.input=this.pointer==null?null:Math.round(this.pointer)
     if(display)this.report(metrics)
-    const rate=this.frames/this.busy
-    this.slow=adaptive&&rate<47?this.slow+1:0
-    this.fast=adaptive&&metrics.fps>58?this.fast+1:0
+    // Do not count any partial window containing a manual or photo frame.
+    const rate=this.frames/this.busy,auto=!this.manual
+    this.manual=false
+    this.slow=auto&&rate<47?this.slow+1:0
+    this.fast=auto&&metrics.fps>58?this.fast+1:0
     this.age=this.frames=this.busy=this.longest=0
     this.pointer=null
-    if(!adaptive)return
+    if(!auto){this.pressure=0;return}
+
+    // First spend the resolution budget. Avoid a second allocation just
+    // to move from 68% to the 67% floor on the next timing window.
     let scale=view.scale
-    // Respond in ~1.5 s to a sustained slowdown. Recover resolution
-    // gradually and leave the configured quality and draw distance alone.
-    if(this.slow>=2)scale=Math.max(.67,scale-(rate<32?.14:.08))
-    if(this.fast>=4){
+    if(this.slow>=2){
+      scale-=rate<32?.14:.08
+      if(scale<floor+.015)scale=floor
+    }
+    const step=view.adaptiveStep||0
+    if(!step&&this.fast>=4){
       scale=Math.min(1,scale+.04)
       this.fast=0
     }
     if(scale!==view.scale){
+      this.pressure=this.trial=0
+      this.recovery=recovery
       view.scale=scale
       view.resize()
+      return
+    }
+    // An expensive draw can still be slow at the smallest buffer. Reduce
+    // scene detail without reallocating targets or changing the user's
+    // preset. A brief stall or a single poor window cannot trigger this.
+    const s=view.settings
+    if(scale!==floor||!s?.adaptiveEffects)return
+    this.pressure=rate<45?this.pressure+1:0
+    if(this.pressure>=3&&step<s.quality){
+      view.adaptiveStep=step+1
+      if(this.trial)this.recovery=Math.min(32,this.recovery*2)
+      this.trial=this.pressure=0
+    }else if(step&&this.fast>=this.recovery){
+      view.adaptiveStep=step-1
+      // Slow down repeated retries if the restored effects immediately
+      // push frames over budget again on a refresh-limited display.
+      this.trial=6
+      this.fast=0
+    }else if(this.trial){
+      this.trial--
+      if(!this.trial)this.recovery=recovery
     }
   }
 }

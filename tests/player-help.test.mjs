@@ -55,7 +55,7 @@ test('dated limitations and release verification are bound to the exact guide an
 
 test('the player checklist uses real settings, menu choices and the backup download name',()=>{
   const terms=settingTerms()
-  for(const id of ['captureMouse','textScale','hudScale','highContrast','motionMode','flashMode','captionMode','keyboard','layout','quality','adaptive','fps'])
+  for(const id of ['captureMouse','textScale','hudScale','highContrast','motionMode','flashMode','captionMode','keyboard','layout','quality','adaptive','adaptiveEffects','fps'])
     assert(sheet.includes(terms[id].name),terms[id].name)
   assert(sheet.includes(qualityNames[0]))
   assert(sheet.includes(controlActions.get('forward').name))

@@ -102,6 +102,84 @@ test('manual quality and benchmarks never resize and resuming clears incomplete 
   assert.deepEqual(sizes,[])
 })
 
+test('only sustained pressure at minimum resolution reduces scene effects without changing the saved preset',()=>{
+  const {run,view,sizes}=rig()
+  view.settings={quality:2,adaptive:true,adaptiveEffects:true}
+  view.adaptiveStep=0
+  run(5*25,1/33)
+  assert.equal(view.scale,.67)
+  assert.equal(view.adaptiveStep,0)
+  assert.equal(sizes.length,4,'snap to the floor instead of reallocating for one extra percent')
+  run(50,1/33)
+  assert.equal(view.adaptiveStep,0)
+  run(25,1/33)
+  assert.equal(view.adaptiveStep,1)
+  run(200,1/33)
+  assert.equal(view.adaptiveStep,2)
+  assert.equal(view.settings.quality,2)
+  assert.equal(sizes.length,4)
+  run(44*7,1/60)
+  assert.equal(view.adaptiveStep,2)
+  run(44,1/60)
+  assert.equal(view.adaptiveStep,1)
+  run(44*8,1/60)
+  assert.equal(view.adaptiveStep,0)
+  assert.equal(view.scale,.67)
+  run(44*4,1/60)
+  assert.ok(Math.abs(view.scale-.71)<1e-9)
+})
+
+test('a failed effects recovery waits longer before trying the same expensive scene again',()=>{
+  const {run,view}=rig()
+  view.settings={quality:2,adaptive:true,adaptiveEffects:true}
+  view.adaptiveStep=1;view.scale=.67
+  run(44*8,1/60)
+  assert.equal(view.adaptiveStep,0)
+  run(25*3,1/33)
+  assert.equal(view.adaptiveStep,1)
+  run(44*8,1/60)
+  assert.equal(view.adaptiveStep,1)
+  run(44*8,1/60)
+  assert.equal(view.adaptiveStep,0)
+})
+
+test('manual rendering, an effects opt-out and brief slowdowns preserve the chosen scene',()=>{
+  for(const quality of [0,1,2]){
+    const {run,view,sizes}=rig()
+    view.settings={quality,adaptive:true,adaptiveEffects:false}
+    view.adaptiveStep=0;view.scale=.67
+    run(300,1/25)
+    assert.equal(view.adaptiveStep,0)
+    view.settings.adaptiveEffects=true
+    run(300,1/25,false)
+    run(38,1/25)
+    run(44,1/60)
+    assert.equal(view.adaptiveStep,0)
+    run(200,1/25)
+    assert.equal(view.adaptiveStep,quality)
+    assert.equal(sizes.length,0)
+  }
+})
+
+test('toggling the HUD or controls preserves adaptive work. Graphics controls reset only what they change',()=>{
+  const {stats,view,sizes}=rig()
+  view.adaptiveStep=1;view.scale=.67
+  for(const key of ['fps','sensitivity','minimap','fov','captureMouse'])stats.option(view,key)
+  assert.equal(view.adaptiveStep,1)
+  assert.equal(view.scale,.67)
+  stats.option(view,'adaptiveEffects')
+  assert.equal(view.adaptiveStep,0)
+  assert.equal(view.scale,.67)
+  assert.deepEqual(sizes,[])
+  for(const key of ['quality','adaptive',undefined]){
+    view.scale=.86;view.adaptiveStep=1
+    stats.option(view,key)
+    assert.equal(view.scale,1)
+    assert.equal(view.adaptiveStep,0)
+  }
+  assert.deepEqual(sizes,[1,1,1])
+})
+
 test('vehicle RPM and aircraft throttle share a bounded solid fill with high and redline warnings',()=>{
   assert.match(powerBar(-2),/width:0%/)
   assert.match(powerBar(.5),/width:50%/)

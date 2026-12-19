@@ -99,7 +99,7 @@ import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
-const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId} from './saves.js'
@@ -1375,7 +1375,7 @@ class App{
     if(Object.hasOwn(displayDefaults,key)||Object.hasOwn(effortDefaults,key))return
     if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
-    if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}
+    if(this.view)this.frameTimes.option(this.view,key)
   }
   get graphicsLost(){return this.graphics.lost}
   async restoreGraphics(){
@@ -1462,6 +1462,7 @@ class App{
       }
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(k==='adaptive')$('panel').querySelector('[data-option="adaptiveEffects"]').disabled=!el.checked
       if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
@@ -1990,7 +1991,7 @@ class App{
         if(!this.settings.fps)this.trace=null
         const trace=this.benchmark||(this.settings.fps&&(this.trace??=new PerformanceTrace(t)))
         const record=trace&&trace.begin(t,this.world)
-        this.frameTimes.measure(this.clock.raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
+        this.frameTimes.measure(this.clock.raw,this.metrics,view,this.settings.adaptive&&!g.benchmark&&!g.photo,this.settings.fps)
         const start=record?performance.now():0
         this.clock.advance(this,t)
         if(g.placement)refreshCamp(g)

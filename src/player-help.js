@@ -60,7 +60,7 @@ export const helpTopics=[
   {id:'graphics',title:'Reduce graphics load or recover a blank world',
     intro:'If movement stutters or the game is slow to draw, make these changes before starting a run.',
     steps:[
-      'Open **Settings**. Set **Graphics** to **Performance** and turn on **Adaptive resolution**. Try a smaller browser window. Use **Performance display** to compare frame rate and resolution.',
+      'Open **Settings**. Turn on **Adaptive resolution** and **Adaptive effects**. If frames stay slow, the game can reduce distant detail and reflections. The **Performance display** marks a temporary graphics level with **(auto)**. For a fixed lower level, choose **Performance** under **Graphics**.',
       'For a steadier view, set **Camera movement** and **Flash effects** to **Reduced**. These choices also work from Pause.',
       'If you see **Restoring graphics**, wait for the game to resume. If the problem continues, check **Settings → Browser & diagnostics**. Save a backup before leaving whenever the menus are available.'
     ],note:'The world needs WebGL 2, enough graphics capacity and local workers. Enable hardware acceleration or try another current desktop browser. When the menu still opens, **Saved games** can export an existing survivor even if a world cannot start.'},

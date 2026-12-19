@@ -246,6 +246,43 @@ test('the helm mirror follows mean water elevation, abandons stale frames on vie
   assert.equal(draw(),'mirror reflected screen')
 })
 
+test('adaptive effects change mirror, shader and draw range without reallocating the frame or changing photo quality',()=>{
+  const {view,game,d,draw}=mirrorScene()
+  Object.assign(view.settings,{adaptive:true,adaptiveEffects:true})
+  Object.assign(view.uniforms,{quality:{value:2},drawLimit:{value:258}})
+  view.resize=()=>assert.fail('the adaptive scene uses the current pixel budget')
+  d.terrainMaterials=1<<4
+  view.adaptiveStep=1
+  assert.equal(draw(),'sky screen')
+  assert.equal(view.mirrorPass,'off')
+  assert.equal(view.quality,1)
+  assert.equal(view.uniforms.quality.value,1)
+  assert.equal(view.uniforms.drawLimit.value,216)
+  view.adaptiveStep=2
+  draw()
+  assert.equal(view.quality,0)
+  assert.equal(view.uniforms.drawLimit.value,146)
+  for(const key of ['photo','benchmark']){
+    game[key]={}
+    draw()
+    assert.equal(view.quality,2)
+    assert.equal(view.uniforms.drawLimit.value,258)
+    assert.equal(view.mirrorPass,'drawn')
+    game[key]=null
+    draw()
+    assert.equal(view.quality,0)
+  }
+  view.settings.adaptiveEffects=false
+  draw()
+  assert.equal(view.quality,2)
+  assert.equal(view.uniforms.quality.value,2)
+  assert.equal(view.mirrorPass,'drawn')
+  view.settings.adaptiveEffects=true;view.settings.adaptive=false
+  draw()
+  assert.equal(view.quality,2)
+  assert.equal(view.settings.quality,2)
+})
+
 test('a resize keeps the previous survivor mask out of early reflections until its next draw',()=>{
   const {view,game,d,draw}=mirrorScene()
   d.terrainMaterials=1<<4

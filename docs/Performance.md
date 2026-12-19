@@ -104,7 +104,11 @@ A separate uncapped trace showed that 131 of 135 long intervals followed graphic
 
 ### Turning and taxiing
 
-Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. The rolling display uses up to 300 frames to show the 95th percentile of frame and input times and 1% low FPS. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
+Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. The rolling display uses up to 300 frames to show the 95th percentile of frame and input times and 1% low FPS. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for adaptive rendering decisions. The display still reports the full stall.
+
+With **Adaptive resolution** and **Adaptive effects** on, a sustained rate under 45 FPS for three more windows at the 67% resolution floor lowers scene detail one step. High can drop to Balanced and then Performance. The display marks the active level with **(auto)**. Resolution stays fixed during these transitions. Tile streaming, infected population and the chosen Graphics preset do not change.
+
+Eight consecutive windows above 58 FPS restore a level. If it proves too expensive, the next attempt waits longer. Once the chosen level returns, resolution recovers in small increments. Turning off **Adaptive effects** keeps resolution scaling on its own. Turning off **Adaptive resolution** disables both. Photo mode uses the chosen detail level and benchmarks keep fixed settings.
 
 ### Ground ahead and waiting time
 

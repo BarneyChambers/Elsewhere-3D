@@ -30,6 +30,7 @@ export function settingTerms(keys=bindings){
     ['layout','Keyboard labels','Match the keycaps on US, UK, French AZERTY or German QWERTZ keyboards.'],
     ['quality','Graphics','Use Performance for less detail, Balanced for a middle setting or High for the most detail.'],
     ['adaptive','Adaptive resolution','Let the game reduce scene resolution when frames are taking longer to draw.'],
+    ['adaptiveEffects','Adaptive effects','With adaptive resolution on, temporarily reduce reflections, shadows and distant detail if the smallest image is still slow. Restore them as performance recovers.'],
     ['fov','Field of view','Change how much of the world fits into the view.'],
     ['brightness','Brightness','Adjust the brightness of the scene.'],
     ['sensitivity','Mouse sensitivity','Change how far the camera turns when the mouse moves.'],

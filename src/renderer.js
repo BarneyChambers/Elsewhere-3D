@@ -565,7 +565,7 @@ export class View {
     this.sectorCuts=installSectorCulling(this.scene,this.tiles,this.scenery,this.roomLight,this.uniforms.roomExtent.value)
     this.trains=new Map()
     this.carriages=new Map()
-    this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
+    this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.adaptiveStep=0;this.lastHeight=undefined
     this.sectorBytes=0;this.maskBytes=0
     this.framing={}
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
@@ -735,11 +735,23 @@ export class View {
     this.reflect.setSize(Math.max(2,Math.floor(width*.39)),Math.max(2,Math.floor(height*.39)))
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
     this.screen.pixel.value.set(1/width,1/height)
-    this.lastQ=q;this.quality=q
-    this.uniforms.quality.value=q;this.uniforms.screenHeight.value=height
+    this.lastQ=q
+    this.uniforms.screenHeight.value=height
+    this.applyQuality(this.sceneQuality())
+    this.canvas.dataset.resolution=width+' × '+height
+  }
+  // The requested preset still owns the pixel budget and streaming ring.
+  // Only the live render uses the temporary detail level.
+  sceneQuality(g){
+    const s=this.settings
+    return s.adaptive&&s.adaptiveEffects&&!g?.photo&&!g?.benchmark?
+      Math.max(0,s.quality-(this.adaptiveStep||0)):s.quality
+  }
+  applyQuality(q){
+    this.quality=q
+    this.uniforms.quality.value=q
     this.uniforms.drawLimit.value=[146,216,258][q]
     this.uniforms.mirrorOn.value=0
-    this.canvas.dataset.resolution=width+' × '+height
   }
   makeWeather(){
     const r=random(53716)
@@ -925,7 +937,7 @@ export class View {
     // The title screen may never render a replacement frame. Release
     // references to the last visible sectors in all camera passes now.
     this.gl.renderLists.dispose()
-    this.origin=[0,0];this.framing={};this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
+    this.origin=[0,0];this.framing={};this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.adaptiveStep=0;this.resize()
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
   project(p,y){
@@ -1544,7 +1556,8 @@ export class View {
   }
   draw(g,dt){
     if(this.lastQ!==this.settings.quality)this.resize()
-    const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
+    const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.sceneQuality(g)
+    if(q!==this.quality)this.applyQuality(q)
     this.count++;gl.info.reset()
     const room=this.sync(g,dt)
     this.stairShade.sync(room,this.interiors,this.origin,q)

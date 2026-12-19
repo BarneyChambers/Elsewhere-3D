@@ -65,7 +65,7 @@ const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
 const range=(key,a,b,step,val)=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"></span>`
-const check=(k,val)=>`<input type="checkbox" data-option="${k}" ${val?'checked':''}>`
+const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,source){
@@ -93,7 +93,9 @@ export function settingsContent(s,warning=''){
     '<p class="note">HUD size changes the in-game readouts, prompts and action bar.</p>'+
     '<h3 class="settingTitle">Graphics and controls</h3>'+button('keyboard',terms.keyboard.name,'settings')+
     row('quality',`<select data-option="quality" aria-label="Graphics">${qualityNames.map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${esc(label)}</option>`).join('')}</select>`)+
-    row('adaptive',check('adaptive',s.adaptive))+row('fov',range('fov',44,86,1,s.fov))+
+    row('adaptive',check('adaptive',s.adaptive))+
+    row('adaptiveEffects',check('adaptiveEffects',s.adaptiveEffects,!s.adaptive))+
+    row('fov',range('fov',44,86,1,s.fov))+
     row('brightness',range('brightness',.72,1.6,.02,s.brightness))+row('sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('captureMouse',check('captureMouse',s.captureMouse!==false))+
     `<p class="note" id="dragHint">If the pointer stays free, drag on the scene to look around. Use ${keyText('lookLeft')} ${keyText('lookRight')} to turn without a mouse.</p>`+

@@ -365,7 +365,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
     if(metrics.inputP95!=null)timing+='<br>Input → draw P95 '+metrics.inputP95+' ms'+(metrics.input==null?'':' · Peak '+metrics.input+' ms')
   }
-  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${timing}`:'')
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${view.quality<settings.quality?' (auto)':''}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
