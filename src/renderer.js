@@ -562,7 +562,7 @@ export class View {
     this.sources=[]
     this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
-    installSectorCulling(this.scene,this.tiles,this.scenery,this.roomLight,this.uniforms.roomExtent.value)
+    this.sectorCuts=installSectorCulling(this.scene,this.tiles,this.scenery,this.roomLight,this.uniforms.roomExtent.value)
     this.trains=new Map()
     this.carriages=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined

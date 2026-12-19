@@ -1,5 +1,5 @@
 import {GRID,SIZE,tileKey} from './geo.js'
-import {STRIDE} from './mesh.js'
+import {STRIDE,blockIndices} from './mesh.js'
 import {freeOfSessionState} from './session-state.js'
 
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -74,7 +74,8 @@ export function validWorldReply(q){
 }
 
 const indices=a=>(a instanceof Uint16Array||a instanceof Uint32Array)&&a.length%3===0
-const mesh=m=>record(m)&&m.data instanceof Float32Array&&m.data.length%STRIDE===0&&indices(m.indices)
+const mesh=m=>record(m)&&m.data instanceof Float32Array&&m.data.length%STRIDE===0&&indices(m.indices)&&
+  (m.blocks==null||m.blocks instanceof Float32Array&&m.blocks.length===Math.ceil(m.indices.length/blockIndices)*6)
 const nonNegative=n=>Number.isFinite(n)&&n>=0
 const roadSpan=(a,b)=>a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):Infinity
 const roadKinds=new Set(['Road','Bridge','Tunnel','Slip road','Roundabout'])

@@ -1,7 +1,7 @@
-import {Box3,Frustum,Matrix4,Vector3} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,DynamicDrawUsage,Frustum,Matrix4,Vector3} from 'three'
 import {RoomShadow} from './room-shadow.js'
 import {geometry} from './actors.js'
-import {batchSphere} from './mesh.js'
+import {batchSphere,blockIndices} from './mesh.js'
 
 // Surface 91 moves furthest. Its maximum displacement along either
 // horizontal axis is .128 * (1.63 + 17.71 * .18) < .62 m in a storm.
@@ -12,7 +12,140 @@ export function sectorGeometry(batch,sway=false){
   const [x,y,z,,hx,hy,hz]=shape,margin=sway?.75:.03
   geo.boundingBox=new Box3(new Vector3(x-hx-margin,y-hy-.03,z-hz-margin),
                            new Vector3(x+hx+margin,y+hy+.03,z+hz+margin))
+  if(sway&&batch.blocks)batches.set(geo,{bounds:batch.blocks,index:geo.index,data:geo.attributes.position.data,cuts:[]})
   return geo
+}
+
+// Bounds are computed by the worker once. Only a single sector translation
+// separates them from the current frustum. Reserve room for swaying trees,
+// and a further four metres so small camera changes can reuse the same cut.
+const slack=4,margin=1.2,fullFraction=.85
+const batches=new WeakMap()
+
+function reusable(previous,current,box){
+  const {min,max}=box
+  for(let k=0;k<24;k+=4){
+    const x=current[k]-previous[k],y=current[k+1]-previous[k+1],z=current[k+2]-previous[k+2]
+    // The maximum increase in signed distance occurs at a box corner.
+    // Every rejected block must still be outside its rejecting plane.
+    if(x*(x>0?max.x:min.x)+y*(y>0?max.y:min.y)+z*(z>0?max.z:min.z)+current[k+3]-previous[k+3]>slack)return false
+  }
+  return true
+}
+function outside(bounds,i,planes){
+  if(bounds[i]===-Infinity)return false
+  for(let k=0;k<24;k+=4){
+    const x=planes[k],y=planes[k+1],z=planes[k+2]
+    if(x*bounds[i+(x>0?3:0)]+y*bounds[i+(y>0?4:1)]+z*bounds[i+(z>0?5:2)]+planes[k+3]<-slack-margin)return true
+  }
+  return false
+}
+
+function releasePart(slot,owner){
+  if(!slot.part)return
+  owner.bytes-=slot.part.index.array.byteLength
+  // The vertex buffers are borrowed from the full mesh.
+  slot.part.attributes={}
+  slot.part.dispose()
+  slot.part=null
+}
+
+function updateCut(slot,source,bounds,planes,owner){
+  slot.planes.set(planes)
+  const {selected}=slot,indices=source.index.array
+  let count=0,changed=false
+  for(let i=0;i<selected.length;i++){
+    const keep=outside(bounds,i*6,planes)?0:1
+    if(keep!==selected[i])changed=true
+    selected[i]=keep
+    if(keep)count+=Math.min(blockIndices,indices.length-i*blockIndices)
+  }
+  slot.count=count
+  if(!changed||!count||count>=indices.length*fullFraction)return
+  const capacity=slot.part?.index.count||0
+  if(count>capacity){
+    releasePart(slot,owner)
+    const part=slot.part=new BufferGeometry()
+    part.attributes=source.attributes
+    part.boundingBox=source.boundingBox
+    part.boundingSphere=source.boundingSphere
+    // A sun frustum often sees just a street corner. Grow geometrically
+    // as it travels, sharing the original vertices even on a resize.
+    const size=Math.max(capacity*2,Math.ceil(count*1.25/blockIndices)*blockIndices)
+    const buffer=new indices.constructor(Math.min(indices.length,size))
+    part.setIndex(new BufferAttribute(buffer,1).setUsage(DynamicDrawUsage))
+    owner.bytes+=buffer.byteLength
+  }
+  // Copy each consecutive run once, preserving triangle order and winding.
+  const part=slot.part,index=part.index
+  let n=0
+  for(let i=0;i<selected.length;){
+    if(!selected[i]){i++;continue}
+    const start=i*blockIndices
+    while(i<selected.length&&selected[i])i++
+    const run=indices.subarray(start,i*blockIndices)
+    index.array.set(run,n);n+=run.length
+  }
+  index.clearUpdateRanges()
+  index.addUpdateRange(0,n)
+  index.needsUpdate=true
+  part.setDrawRange(0,n)
+}
+
+class SectorCuts{
+  constructor(){
+    this.bytes=0
+    this.planes=new Float64Array(24)
+    this.restore=[]
+  }
+  begin(camera,frustum){
+    this.frustum=frustum
+    this.layer=camera.layers.mask
+    // Reserve the local lamp/beam path for RoomShadow. Do not evict the
+    // sun's index when a car turns its headlights on.
+    this.active=this.layer===1||this.layer===4||this.layer===2&&camera.isOrthographicCamera
+    this.budget=196608
+  }
+  visible(mesh,offset){
+    if(!this.active)return true
+    const source=mesh.geometry,batch=batches.get(source)
+    if(!batch||source.index!==batch.index||source.attributes.position.data!==batch.data||
+      batch.data.version||batch.index.version||source.drawRange.count!==Infinity||source.drawRange.start)return true
+    const planes=this.planes
+    for(let i=0,k=0;i<6;i++,k+=4){
+      const {normal,constant}=this.frustum.planes[i]
+      planes[k]=normal.x;planes[k+1]=normal.y;planes[k+2]=normal.z
+      planes[k+3]=constant+normal.dot(offset)
+    }
+    let slot=batch.cuts[this.layer]
+    if(!slot||!reusable(slot.planes,planes,source.boundingBox)){
+      // A turn can uncover many sectors at once. Fall back to the complete
+      // source until we can afford a replacement, never a stale view.
+      if(this.budget<=0)return true
+      this.budget-=source.index.count
+      if(!slot){
+        slot=batch.cuts[this.layer]={planes:new Float64Array(24),selected:new Uint8Array(batch.bounds.length/6)}
+        if(!batch.owner){
+          batch.owner=this
+          source.addEventListener('dispose',()=>{
+            for(const cut of batch.cuts)if(cut)releasePart(cut,batch.owner)
+            batches.delete(source)
+          })
+        }
+      }
+      updateCut(slot,source,batch.bounds,planes,this)
+    }
+    if(!slot.count)return false
+    if(slot.count>=source.index.count*fullFraction)return true
+    this.restore.push(mesh,source)
+    mesh.geometry=slot.part
+    return true
+  }
+  end(){
+    const a=this.restore
+    for(let i=0;i<a.length;i+=2)a[i].geometry=a[i+1]
+    a.length=0
+  }
 }
 
 // Long, diagonal sun frusta can pass a sector corner without touching it.
@@ -40,7 +173,7 @@ function slab(){
 // rebase. Keep Three's existing sphere check and sort key. Only suppress
 // meshes for this render pass, preserving the normal LOD and layer rules.
 export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
-  const room=new RoomShadow(lamp,roomExtent)
+  const room=new RoomShadow(lamp,roomExtent),cuts=new SectorCuts()
   const box=new Box3(),view=new Box3(),clip=new Matrix4(),frustum=new Frustum()
   const hidden=[],acrossX=slab(),acrossZ=slab()
   let mask,ortho,local
@@ -49,7 +182,7 @@ export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
     box.copy(mesh.geometry.boundingBox).translate(offset)
     if(view.intersectsBox(box)&&frustum.intersectsBox(box)&&
       (!ortho||acrossX.overlaps(box)&&acrossZ.overlaps(box))&&
-      (!local||!staticBatch||room.visible(mesh,offset)))return
+      (!staticBatch||(local?room:cuts).visible(mesh,offset)))return
     mesh.visible=false
     hidden.push(mesh)
   }
@@ -60,6 +193,7 @@ export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth)
     scenery?.clip(frustum,mask)
+    cuts.begin(camera,frustum)
     clip.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
     view.min.set(-1,-1,camera.reversedDepth?0:-1);view.max.set(1,1,1)
     view.applyMatrix4(clip)
@@ -80,7 +214,9 @@ export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
   }
   scene.onAfterRender=()=>{
     if(local)room.end()
+    cuts.end()
     for(const mesh of hidden)mesh.visible=true
     hidden.length=0
   }
+  return cuts
 }

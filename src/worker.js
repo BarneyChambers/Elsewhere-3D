@@ -7,7 +7,7 @@ import {planJourney} from '../Elsewhere/src/passenger-services.js'
 import {parkingJourney} from '../Elsewhere/src/cycle-parking.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
-import {batchSphere} from './mesh.js'
+import {batchSphere,sectorBlocks} from './mesh.js'
 import {packSectorObstacles} from './sector-packet.js'
 import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
@@ -20,6 +20,11 @@ import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
 import {validWorldRequest} from './worker-contract.js'
 import {gameFormat,mapChanged} from './saves.js'
+function packBlocks(mesh,files){
+  if(!mesh)return
+  const blocks=sectorBlocks(mesh)
+  if(blocks){mesh.blocks=blocks;files.push(blocks.buffer)}
+}
 let land,world
 self.onmessage=async ({data:q})=>{
   const id=q?.id,start=performance.now()
@@ -68,12 +73,14 @@ self.onmessage=async ({data:q})=>{
       // a new sector arrives in the middle of a drive.
       for(const mesh of [data.base,data.near,data.glass])if(mesh)mesh.sphere=batchSphere(mesh.data,true)
       files=transferList(data)
+      packBlocks(data.base,files);packBlocks(data.near,files)
       packSectorObstacles(data,files)
     }else if(op==='near'){
       data=land.generate(q.i,q.j,0,q.mode,'near')
       generated=performance.now()
       data.sphere=batchSphere(data.data,true)
       files=[data.data.buffer,data.indices.buffer]
+      packBlocks(data,files)
     }else if(op==='field'){
       data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)
     }else if(op==='classifieds'){

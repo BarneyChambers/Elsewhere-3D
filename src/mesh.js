@@ -90,6 +90,32 @@ export function batchSphere(data,extents=false){
   return extents?[cx,cy,cz,r,(x1-x0)*.5,(y1-y0)*.5,(z1-z0)*.5]:[cx,cy,cz,r]
 }
 
+// Consecutive triangles usually describe the same street fixture or facade.
+// Their bounds let each camera filter long runs without reordering the
+// source indices used by damage, doors and late detail.
+export const blockIndices=128*3
+export function sectorBlocks({data,indices}){
+  if(indices.length<blockIndices*32)return
+  const boxes=new Float32Array(Math.ceil(indices.length/blockIndices)*6)
+  for(let start=0,b=0;start<indices.length;start+=blockIndices,b+=6){
+    const end=Math.min(indices.length,start+blockIndices)
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+    for(let i=start;i<end;i++){
+      const j=indices[i]*STRIDE,m=Math.floor(data[j+8]+.001)
+      // Rotor tips and fountain packets can move well beyond the static
+      // mesh. Keep their entire run, including any neighbouring triangles.
+      if(m===T.rotor||m===T.spray){x0=-Infinity;break}
+      if((m===T.leaf||m===T.weeds||m===T.frond)&&Math.abs(data[j+7])>1.1){x0=-Infinity;break}
+      const x=data[j],y=data[j+1],z=data[j+2]
+      x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+      x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+    }
+    boxes[b]=x0;boxes[b+1]=y0;boxes[b+2]=z0
+    boxes[b+3]=x1;boxes[b+4]=y1;boxes[b+5]=z1
+  }
+  return boxes
+}
+
 // One interleaved batch per detail band. Large sectors can contain
 // hundreds of thousands of vertices. Freeze each full page in place,
 // then pack once, at bake time, into the exact worker transfer size.

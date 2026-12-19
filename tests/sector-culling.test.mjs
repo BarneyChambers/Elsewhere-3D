@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Frustum,Group,Matrix4,Mesh,OrthographicCamera,PerspectiveCamera,Scene,Vector3} from 'three'
-import {Batch,T,batchSphere} from '../src/mesh.js'
+import {Batch,T,batchSphere,sectorBlocks} from '../src/mesh.js'
 import {geometry} from '../src/actors.js'
 import {sectorGeometry,installSectorCulling} from '../src/sector-culling.js'
 import {ground} from '../src/renderer.js'
@@ -257,4 +257,144 @@ test('large sectors keep crossing triangles, storm margin and original indices w
   full.attributes.position.data.needsUpdate=true
   pass(scene,light,()=>assert(base.geometry===full))
   full.dispose()
+})
+
+function denseStreet(wide=false){
+  const b=new Batch()
+  for(const x of [-48,0,48])for(let i=0;i<192;i++)b.box([x,1-i%4],0,1,2,1,0x777777)
+  const batch=b.bake()
+  if(wide)batch.indices=Uint32Array.from(batch.indices)
+  batch.blocks=sectorBlocks(batch)
+  const source=sectorGeometry(batch,true),base=new Mesh(source),group=new Group(),scene=new Scene()
+  base.layers.mask=7
+  group.add(base);scene.add(group)
+  const d={}
+  const cuts=installSectorCulling(scene,new Map([['0:0',{group,base,d}]]))
+  return {base,source,scene,group,d,cuts}
+}
+
+test('packed street cuts retain order and use separate, reusable camera, reflection and sun indices',()=>{
+  for(const wide of [false,true]){
+    const {base,source,scene,group,d,cuts}=denseStreet(wide)
+    const view=new PerspectiveCamera(46,1,.05,140),mirror=view.clone(),sun=new OrthographicCamera(-10,10,10,-10,1,61)
+    mirror.layers.set(2);sun.layers.set(1)
+    const parts=[]
+    const draw=(camera,x)=>{
+      camera.position.set(group.position.x+x,1,16)
+      let part
+      pass(scene,camera,()=>{
+        assert.equal(base.visible,true)
+        part=base.geometry
+        assert.notEqual(part,source)
+        assert.equal(part.attributes,source.attributes)
+        const {index,drawRange}=part
+        assert.equal(index.array.constructor,source.index.array.constructor)
+        assert(drawRange.count<source.index.count*.55)
+        const actual=index.array.subarray(0,drawRange.count)
+        let cursor=0,expected=0
+        for(const i of source.index.array){
+          if(Math.abs(source.attributes.position.getX(i)-x)<1)expected++
+          if(i===actual[cursor])cursor++
+        }
+        assert.equal(cursor,actual.length)
+        assert.equal(actual.filter(i=>Math.abs(source.attributes.position.getX(i)-x)<1).length,expected)
+      })
+      assert.equal(base.geometry,source)
+      return part
+    }
+    for(const [camera,x] of [[view,0],[sun,-48],[mirror,48]]){
+      const part=draw(camera,x),version=part.index.version
+      assert.equal(draw(camera,x+.05),part)
+      assert.equal(part.index.version,version)
+      parts.push(part)
+    }
+    assert.equal(new Set(parts).size,3)
+    group.position.x=-128
+    draw(view,48)
+    for(const key of ['struck','felled','breakage']){
+      d[key]=true
+      pass(scene,view,()=>assert.equal(base.geometry,source))
+      delete d[key]
+    }
+    source.index.needsUpdate=true
+    pass(scene,view,()=>assert.equal(base.geometry,source))
+    assert.equal(cuts.bytes,parts.reduce((sum,p)=>sum+p.index.array.byteLength,0))
+    let disposed=0
+    for(const part of parts)part.addEventListener('dispose',()=>{disposed++;assert.deepEqual(part.attributes,{})})
+    source.dispose()
+    assert.equal(disposed,3)
+    assert.equal(cuts.bytes,0)
+    assert(source.attributes.position)
+  }
+})
+
+test('moving the camera across a cached cut keeps every intersecting triangle, including wide spans',()=>{
+  const b=new Batch()
+  for(let i=0;i<560;i++){
+    const x=i/4-70
+    b.box([x,4*Math.sin(x)],0,1,6,1,0x777777)
+  }
+  b.tri([-110,2,-1],[90,2,-1],[0,20,1],0x777777)
+  const batch=b.bake()
+  batch.blocks=sectorBlocks(batch)
+  const source=sectorGeometry(batch,true),base=new Mesh(source),scene=new Scene(),group=new Group()
+  scene.add(group);group.add(base)
+  base.layers.mask=7
+  const cuts=installSectorCulling(scene,new Map([['0:0',{base,group,d:{}}]]))
+  const pts=Array.from({length:source.attributes.position.count},(_,i)=>new Vector3().fromBufferAttribute(source.attributes.position,i))
+  const frustum=new Frustum(),clip=new Matrix4(),box=new Box3()
+  const camera=new PerspectiveCamera(42,1,.05,210),original=source.index.array.slice()
+  let reduced=0
+  for(let k=0;k<70;k++){
+    if(k===40)group.position.x=-128
+    camera.position.set(group.position.x-66+1.9*k,4,11+(k%30)*.89)
+    camera.rotation.y=.018*k-.6
+    pass(scene,camera,()=>{
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(base.matrixWorld)
+      frustum.setFromProjectionMatrix(clip)
+      const {index,drawRange}=base.geometry
+      const kept=base.visible?index.array.subarray(0,drawRange.count):[]
+      if(kept.length<original.length)reduced++
+      let cursor=0
+      for(let i=0;i<original.length;i+=3){
+        if(kept[cursor]===original[i]&&kept[cursor+1]===original[i+1]&&kept[cursor+2]===original[i+2]){
+          cursor+=3
+          continue
+        }
+        box.makeEmpty()
+        for(let j=0;j<3;j++)box.expandByPoint(pts[original[i+j]])
+        assert(!frustum.intersectsBox(box.expandByScalar(.63)),'missing triangle '+i+' on frame '+k)
+      }
+      assert.equal(kept.length,cursor)
+    })
+  }
+  assert(reduced>50)
+  assert.deepEqual(source.index.array,original)
+  source.dispose()
+  assert.equal(cuts.bytes,0)
+})
+
+test('animated packets and rotor tips stay in the draw even when their launch points are hidden',()=>{
+  const b=new Batch()
+  for(let i=0;i<560;i++)b.box([i<100?0:-50,0],0,1,2,1,0xffee88,i===197?T.spray:i===382?T.rotor:0)
+  const batch=b.bake()
+  batch.blocks=sectorBlocks(batch)
+  const source=sectorGeometry(batch,true),base=new Mesh(source),scene=new Scene(),group=new Group()
+  scene.add(group);group.add(base)
+  installSectorCulling(scene,new Map([['0:0',{base,group,d:{}}]]))
+  const view=new PerspectiveCamera(50,1,.05,85)
+  view.position.set(0,2,9)
+  pass(scene,view,()=>{
+    const {index,drawRange,attributes}=base.geometry
+    assert.notEqual(base.geometry,source)
+    const kept=index.array.subarray(0,drawRange.count)
+    for(const material of [T.spray,T.rotor]){
+      const match=i=>attributes.surfaceData.getX(i)===material
+      const expected=source.index.array.filter(match)
+      assert(expected.length>0)
+      assert.deepEqual(kept.filter(match),expected)
+    }
+  })
+  source.attributes.position.data.needsUpdate=true
+  pass(scene,view,()=>assert.equal(base.geometry,source))
 })

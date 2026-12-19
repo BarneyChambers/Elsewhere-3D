@@ -167,7 +167,7 @@ export class PerformanceTrace{
     f.mirrorCalls=view.mirrorCalls
     f.mirrorTriangles=view.mirrorTriangles
     if(view.sectorBytes!=null){
-      f.sectorBytes=view.sectorBytes
+      f.sectorBytes=view.sectorBytes+(view.sectorCuts?.bytes||0)
       f.maskBytes=view.maskBytes
       f.detailLate=view.detailLate
       f.detailPending=!!stream.pendingDetail

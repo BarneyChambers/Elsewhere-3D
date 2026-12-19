@@ -16,6 +16,18 @@ function rig(benchmark=true){
   const report=()=>trace.report(g,{ready:2700,first:153.8})
   return {trace,g,view,stream,frame,report}
 }
+test('sector memory includes live pass indices and releases them on eviction',()=>{
+  const {trace,frame,view}=rig()
+  view.sectorBytes=54000
+  view.sectorCuts={bytes:23000}
+  view.gl.info.memory={geometries:8,textures:5}
+  view.gl.info.programs=[]
+  frame(2600)
+  view.sectorCuts.bytes=0
+  frame(2617)
+  frame(2634)
+  assert.deepEqual(trace.frames.map(f=>f.sectorBytes),[77000,54000])
+})
 test('horde timings pair work with the following interval and keep raw samples in order',()=>{
   const {trace,g,view,frame,report}=rig()
   frame(2400)

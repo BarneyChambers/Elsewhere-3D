@@ -62,6 +62,11 @@ test('the result type, seed, sector key and buffer sizes belong to the issued re
   const mesh={data:new Float32Array(30),indices:new Uint16Array(3)}
   const d={...flat(-1,2),base:mesh,glass:mesh,near:mesh,boats:[],future:true}
   assert.ok(validWorldResult(tile,d))
+  assert.ok(validWorldResult(tile,{...d,base:{...mesh,blocks:new Float32Array(6)}}))
+  for(const blocks of [new Float32Array(5),new Uint32Array(6),{}]){
+    assert.ok(!validWorldResult(tile,{...d,base:{...mesh,blocks}}))
+    assert.ok(!validWorldResult({...tile,op:'near'},{...mesh,blocks}))
+  }
   assert.ok(validWorldResult(tile,flat(-1,2),true))
   for(const patch of [{origin:point},{key:'0:0'},{heights:new Float32Array(3)},
     {solids:{boxes:[]}}, {near:{...mesh,indices:new Uint16Array(2)}},{glass:null}])
