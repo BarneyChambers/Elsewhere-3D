@@ -1,4 +1,5 @@
 import {linkedPrograms} from './graphics-recovery.js'
+import {survivorMaterial} from './wardrobe/live.js'
 import {CampPreview} from './camp-preview.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
@@ -642,38 +643,13 @@ export class View {
       gl.setRenderTarget(previous)
     }
   }
-  async restorePrograms(current){
-    const {gl,scene,cam}=this
-    if(!gl.extensions.has('KHR_parallel_shader_compile'))return
-    // Relink the live scene and final composite together. Polling once per
-    // frame keeps the recovery screen paintable while the GPU catches up.
-    const previous=gl.getRenderTarget()
-    try{
-      gl.setRenderTarget(this.frame)
-      gl.compile(scene,cam)
-      gl.setRenderTarget(null)
-      gl.compile(this.effect,this.ortho)
-    }finally{
-      gl.setRenderTarget(previous)
-    }
-    await linkedPrograms(gl,current)
+  async restorePrograms(current,mode){
+    this.programsReady=false
+    await this.preparePrograms(current,mode,true)
   }
-  async preparePrograms(current=()=>true){
+  async preparePrograms(current=()=>true,mode,restore=false){
     const {gl,scene,cam}=this
-    if(this.programsReady)return
-    const previous=gl.getRenderTarget()
-    let jobs
-    try{
-      gl.setRenderTarget(this.frame)
-      if(gl.extensions.has('KHR_parallel_shader_compile')){
-        gl.compile(scene,cam)
-        jobs=linkedPrograms(gl,current)
-      }
-    }finally{
-      gl.setRenderTarget(previous)
-    }
-    await jobs
-    if(!current())return
+    if(this.programsReady&&this.preparedMode===mode)return
     // Some drivers defer attribute and uniform discovery until the first
     // draw even after parallel linking. Exercise the dashboard once before
     // the initial frame. Its actual car-specific trim is fitted on boarding.
@@ -691,29 +667,72 @@ export class View {
     // On a synchronous driver the first full-size infected can otherwise
     // stall the chase for seconds. The first rig supplies both distinct
     // programs. An empty, colour-instanced draw runs the same link path.
-    const infected=this.crowd.bands.slice(0,2).map(({material})=>{
+    const instances=this.crowd.bands.slice(0,2).map(({material})=>{
       const mesh=new THREE.InstancedMesh(empty,material,1)
       mesh.setColorAt(0,new THREE.Color())
       mesh.frustumCulled=false
       sample.add(mesh)
       return mesh
     })
-    if(this.wildSample){
-      this.wildSample.geometry=empty
-      this.wildSample.frustumCulled=false
-      sample.add(this.wildSample)
+    // Outfit workers finish after the first draw. Compile one rig per
+    // distance with its actual material now. An instance colour would
+    // select the wrong program for these individually fitted outfits.
+    for(const group of [mode!=='explore'&&this.crowd,mode!=='horde'&&this.citizens]){
+      if(!group?.fittings)continue
+      for(let lod=0;lod<3;lod++){
+        const material=group.fittings.material(0,lod,group.bands[lod])
+        const mesh=new THREE.InstancedMesh(empty,material,1)
+        mesh.frustumCulled=false
+        sample.add(mesh)
+        instances.push(mesh)
+      }
+    }
+    if(this.player){
+      const {skeleton,bindMatrix}=this.player.mesh
+      const skin=new THREE.SkinnedMesh(empty,survivorMaterial(this.player))
+      skin.bind(skeleton,bindMatrix)
+      // Sorting a skinned mesh otherwise walks its position attribute.
+      skin.boundingSphere=new THREE.Sphere()
+      skin.frustumCulled=false
+      sample.add(skin)
     }
     sample.frustumCulled=false
     try{
-      gl.setRenderTarget(this.frame)
-      gl.render(sample,cam)
+      if(gl.extensions.has('KHR_parallel_shader_compile')){
+        const previous=gl.getRenderTarget()
+        try{
+          gl.setRenderTarget(this.frame)
+          gl.compile(scene,cam)
+          gl.compile(sample,cam)
+          if(restore){
+            gl.setRenderTarget(null)
+            gl.compile(this.effect,this.ortho)
+          }
+        }finally{
+          gl.setRenderTarget(previous)
+        }
+        await linkedPrograms(gl,current)
+      }
+      if(!current())return
+      if(this.wildSample){
+        this.wildSample.geometry=empty
+        this.wildSample.frustumCulled=false
+        sample.add(this.wildSample)
+        instances.push(this.wildSample)
+        this.wildSample=null
+      }
+      const previous=gl.getRenderTarget()
+      try{
+        gl.setRenderTarget(this.frame)
+        gl.render(sample,cam)
+      }finally{
+        gl.setRenderTarget(previous)
+      }
     }finally{
-      gl.setRenderTarget(previous)
       empty.dispose()
-      for(const mesh of infected)mesh.dispose()
-      this.wildSample?.dispose()
-      this.wildSample=null
+      for(const mesh of instances)mesh.dispose()
     }
+    this.preparedMode=mode
     this.programsReady=true
   }
   material(extra={},terrain=false){

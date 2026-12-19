@@ -22,6 +22,13 @@ export function hasFittedHelmet(state){
   })
 }
 
+export function survivorMaterial(actor){
+  if(actor.outfitMaterial)return actor.outfitMaterial
+  const material=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state}})
+  material.defines.TAILORED=1
+  return actor.outfitMaterial=material
+}
+
 export function fitSurvivor(actor,game,helmet=null){
   const changed=actor.dna!==game.dna
   if(changed){
@@ -44,8 +51,7 @@ export function fitSurvivor(actor,game,helmet=null){
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
   const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
-  const material=actor.outfitMaterial??=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state}})
-  material.defines.TAILORED=1
+  const material=survivorMaterial(actor)
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask
   skin.bind(mesh.skeleton,mesh.bindMatrix)
@@ -133,6 +139,17 @@ export class FittingRoom{
     this.promotions++
     return outfitMesh(sk,model,this.infected?overlay(game,actor,state):state,options)
   }
+  // Warmup and live transfers must use the same defines and pose bank.
+  material(model,lod,band){
+    const key=model+lod*this.rigs.length
+    if(this.materials[key])return this.materials[key]
+    const material=this.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),poses:band.material.uniforms.poses})
+    if(lod>0)material.defines.STATIC_PORTRAIT=1
+    if(lod===2)material.defines.DISTANT_OUTFIT=1
+    material.defines.TAILORED=1
+    if(this.infected)material.defines.TAILORED_HORDE=1
+    return this.materials[key]=material
+  }
   show(game,actor,model,lod,band,index,matrix,peer,traits){
     if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
     // Preserve large, otherwise unmistakable silhouettes into the far
@@ -155,14 +172,7 @@ export class FittingRoom{
       if(!geometry&&!entry)return false
       if(geometry){
         if(entry)this.release(id,entry)
-        // Each material uses the same rig pose texture. The far bank
-        // can skip all portrait, wrinkle and damage atlas lookups.
-        const key=model+lod*this.rigs.length
-        const material=this.materials[key]??=this.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),poses:band.material.uniforms.poses})
-        if(lod>0)material.defines.STATIC_PORTRAIT=1
-        if(lod===2)material.defines.DISTANT_OUTFIT=1
-        material.defines.TAILORED=1
-        if(this.infected)material.defines.TAILORED_HORDE=1
+        const material=this.material(model,lod,band)
         const mesh=new InstancedMesh(geometry,material,1)
         mesh.frustumCulled=false
         mesh.layers.mask=band.layers.mask

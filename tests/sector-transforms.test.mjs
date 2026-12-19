@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,MeshBasicMaterial,Scene,Vector3} from 'three'
+import {BoxGeometry,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
+import {FittingRoom} from '../src/wardrobe/live.js'
 import {View} from '../src/renderer.js'
 import {StairShade} from '../src/stair-shade.js'
 import {BoatView} from '../src/boats/view.js'
@@ -146,6 +147,110 @@ test('weapon and infected shaders are linked before play without parallel shader
   assert.deepEqual(seen,[finish,bands[0].material,bands[1].material])
   assert.equal(gl.target,previous)
   assert.equal(scene.children.length,0)
+})
+
+function firstFrame(parallel){
+  const frame={},previous={},compiled=[],rendered=[],disposed=[]
+  const gl={
+    extensions:{has:()=>parallel},getRenderTarget(){return this.target??previous},
+    info:{programs:[{isReady:()=>true}]},
+    setRenderTarget(t){this.target=t},
+    compile(root){
+      root.traverse(m=>{if(m.material?.defines?.TAILORED)compiled.push(m.material)})
+    },
+    render(root){
+      assert.equal(this.target,frame)
+      root.traverse(m=>{
+        if(!m.material?.defines?.TAILORED)return
+        assert.equal(m.frustumCulled,false)
+        assert.equal(m.geometry.getAttribute('position'),undefined)
+        if(m.isInstancedMesh){
+          assert.equal(m.instanceColor,null,'colour would select another WebGL program')
+          m.addEventListener('dispose',()=>disposed.push(m.material))
+        }else{
+          assert.equal(m.skeleton,view.player.mesh.skeleton)
+          // WebGLRenderer sorts even meshes exempt from frustum culling.
+          if(m.boundingSphere===null)m.computeBoundingSphere()
+        }
+        rendered.push(m.material)
+      })
+    }
+  }
+  const view=Object.assign(Object.create(View.prototype),{
+    gl,scene:new Scene(),frame,doorGeo:[new BoxGeometry()],uniforms:{},
+    props:{material:new MeshBasicMaterial()},skylineMaterial:new MeshBasicMaterial(),
+    cockpit:{prepare:()=>new MeshBasicMaterial()}
+  })
+  const mesh=new SkinnedMesh()
+  mesh.bind(new Skeleton())
+  view.player={view,mesh,face:{state:{}}}
+  for(const name of ['citizens','crowd']){
+    const bands=[0,1,2].map(i=>({material:view.material({poses:{value:[name,i]}})}))
+    view[name]={bands,fittings:new FittingRoom(view,[{}],name==='crowd',null)}
+  }
+  return {view,compiled,rendered,disposed,previous}
+}
+
+for(const parallel of [true,false])test('the first outfit transfer cannot trigger cold shader links, parallel='+parallel,async()=>{
+  const {view,compiled,rendered,disposed,previous}=firstFrame(parallel)
+  await view.preparePrograms(()=>true,'survival')
+  await view.preparePrograms(()=>true,'survival')
+  assert.equal(rendered.length,7,'player plus three clothing distances per population')
+  assert.equal(disposed.length,6)
+  if(parallel)assert.deepEqual(compiled,rendered)
+  assert.equal(view.gl.target,previous)
+  assert.equal(view.scene.children.length,0)
+  assert(rendered.includes(view.player.outfitMaterial))
+  for(const people of [view.citizens,view.crowd]){
+    for(let lod=0;lod<3;lod++){
+      const m=people.fittings.material(0,lod,people.bands[lod])
+      assert(rendered.includes(m),'the actual fitting reuses the material')
+      assert.equal(m.uniforms.poses,people.bands[lod].material.uniforms.poses)
+      assert.equal(!!m.defines.STATIC_PORTRAIT,lod>0)
+      assert.equal(!!m.defines.DISTANT_OUTFIT,lod===2)
+      assert.equal(!!m.defines.TAILORED_HORDE,people===view.crowd)
+    }
+    assert.equal(people.fittings.pending.size,0)
+    assert.equal(people.fittings.cache.size,0)
+  }
+})
+
+test('a peaceful start skips infected fittings and a later survival game prepares them',async()=>{
+  const {view,rendered}=firstFrame(false)
+  await view.preparePrograms(()=>true,'explore')
+  assert.equal(rendered.length,4)
+  assert(!rendered.some(m=>m.defines.TAILORED_HORDE))
+  await view.preparePrograms(()=>true,'survival')
+  assert.equal(rendered.filter(m=>m.defines.TAILORED_HORDE).length,3)
+})
+
+test('a cancelled shader warmup cannot render or consume the next arrival',async()=>{
+  const {view,rendered,previous}=firstFrame(true)
+  await view.preparePrograms(()=>false,'survival')
+  assert.equal(rendered.length,0)
+  assert.equal(view.gl.target,previous)
+  assert(!view.programsReady)
+  await view.preparePrograms(()=>true,'horde')
+  assert.equal(rendered.length,4)
+  assert.equal(rendered.filter(m=>m.defines.TAILORED_HORDE).length,3)
+  assert.equal(view.gl.target,previous)
+})
+
+test('context recovery reheats current outfits and cleans up if draw submission fails',async()=>{
+  const {view,disposed,previous,compiled}=firstFrame(true)
+  view.effect=new Scene()
+  await view.preparePrograms(()=>true,'explore')
+  const render=view.gl.render
+  view.gl.render=root=>{render.call(view.gl,root);throw Error('lost again')}
+  await assert.rejects(view.restorePrograms(()=>true,'explore'),/lost again/)
+  assert.equal(disposed.length,6)
+  assert.equal(view.gl.target,previous)
+  assert(!view.programsReady)
+  view.gl.render=render
+  await view.restorePrograms(()=>true,'explore')
+  assert.equal(compiled.length,12)
+  assert.equal(disposed.length,9)
+  assert(view.programsReady)
 })
 
 test('returning to the menu releases the last world and draw lists while keeping reusable effects',()=>{

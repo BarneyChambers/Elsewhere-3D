@@ -6,6 +6,8 @@ In a timing export, **budgets.omissions** reports peak counts and affected frame
 
 Run **pnpm review:recovery** after building the offline game. It interrupts the preview, street, atlas travel, photo mode and Horde using a separate browser profile. Compare the context event and ready times in recovery.json. The overlay stays visible while programs relink. The first valid frame must survive presentation before the destination replaces the previous checkpoint. A second loss invalidates the earlier work. A failed arrival leaves the last saved game available.
 
+Before releasing control the game warms the survivor shader and each relevant outfit distance. Explore skips infected outfits, and Horde skips the street population. This shares the same materials as the first worker deliveries. Include the time from start to control in cold-load comparisons. A warm frame rate alone can miss a long first shader link.
+
 ## Play time and interruptions
 
 The [play clock](../src/play-clock.js) measures elapsed time between animation frames. The performance display keeps the full gap. A foreground frame advances at most 82 ms of play. The clock divides that time evenly into steps no longer than 1/35 s. At 30 Hz it normally takes two steps per frame. At 60 and 120 Hz it takes one. A 500 ms stall advances three steps of about 27.33 ms each and discards the remaining 418 ms immediately. The next frame has no catch-up work.

@@ -517,7 +517,7 @@ class App{
       g.integrate(d);this.view.addTile(d,true)
       if(!n&&!this.graphicsLost){
         const epoch=this.graphics.epoch
-        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g).then(()=>null,error=>error)
+        lighting=this.view.preparePrograms(()=>this.graphics.epoch===epoch&&!signal?.aborted&&this.game===g,g.mode).then(()=>null,error=>error)
       }
       const fraction=(n+1)/tiles.length
       loading(start.town,prepared ? .72+.13*fraction : .21+.64*fraction,n<3?'Building streets and terrain…':'Placing supplies and survivors…')
@@ -1388,7 +1388,7 @@ class App{
         if(!view)return
         view.uniforms.mirrorOn.value=0
         if(!g?.ready||this.loading)return
-        await view.restorePrograms(current)
+        await view.restorePrograms(current,g.mode)
         if(!current()||this.game!==g||this.loading)return
         if(this.photo){this.photo.change();this.photo.render()}
         else if(this.playing||['contact','pause','train'].includes(this.panelId))view.draw(g,0)
