@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {garments} from '../src/wardrobe/catalogue.js'
-import {identity,starterLook} from '../src/wardrobe/identity.js'
+import {identity,starterLook,starterSelection,saveStarterLook} from '../src/wardrobe/identity.js'
+import {startAgain} from '../src/load-control.js'
 import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
 import {underwearField,breastField} from '../src/wardrobe/physique.js'
@@ -13,9 +14,56 @@ const draft=()=>new SurvivorDraft(start,11)
 
 test('a remembered look is limited to a valid rig and an optional survivor code',()=>{
   assert.deepEqual(starterLook({...start,seed:'Other',inventory:[1],online:true},rigs),start)
+  const visit={seed:'Halcyon',nonce:47,mode:'survival',visit:'metro-infested'}
+  const stored={...start,mode:'explore',visit:'metro-bore',nonce:99,rememberLook:false}
+  assert.deepEqual({...visit,...starterLook(stored,rigs)},{...visit,...start})
   assert.deepEqual(starterLook({outfit:'fisherman'},rigs),{outfit:'fisherman',dna:undefined})
   for(const data of [null,{},'other',{outfit:'__proto__'},{outfit:['hiker']},{outfit:'hiker',dna:'bad'},
     {outfit:'unknown',dna:start.dna}])assert.equal(starterLook(data,rigs),null)
+})
+
+test('Try again remembers only the look selected for the successful new run',()=>{
+  const d=draft()
+  d.layer(true)
+  const app={...d.profile,rememberLook:true}
+  const request={seed:'Halcyon',nonce:51,mode:'survival',visit:'metro-infested',...starterSelection(app)}
+  const first=app.game={...request,ready:false}
+  saveStarterLook(app,first,request,rigs,assert.fail)
+  const {options}=startAgain(request)
+  Object.assign(app,{outfit:'hiker',dna:undefined,rememberLook:false})
+  const current=app.game={...options,ready:true,bag:{ammo:7}}
+  assert.equal(current.visit,'metro-infested')
+  assert.equal(current.dna[0],'B')
+  first.ready=true
+  saveStarterLook(app,first,request,rigs,assert.fail)
+  for(const change of [{saved:{}},{benchmark:true},{nonce:52}])
+    saveStarterLook(app,current,{...options,...change},rigs,assert.fail)
+  saveStarterLook({...app,online:{}},current,options,rigs,assert.fail)
+  const writes=[]
+  saveStarterLook(app,current,options,rigs,look=>writes.push(look))
+  assert.deepEqual(writes,[d.profile])
+})
+
+test('clearing a starter after retry leaves the active game and unrelated edits intact',()=>{
+  for(const edited of [false,true]){
+    const selection=edited?{...start,dna:generateDNA(91)}:start
+    const app={...selection,storedLook:start,rememberLook:false}
+    const request={nonce:7,...starterSelection(app)}
+    const {options}=startAgain(request)
+    const messages=[]
+    const game=app.game={...options,ready:true,message:text=>messages.push(text)}
+    saveStarterLook(app,game,options,rigs,()=>false)
+    assert.match(messages[0],/saved look/)
+    assert.deepEqual(starterLook(app,rigs),selection)
+    const writes=[]
+    saveStarterLook(app,game,options,rigs,look=>writes.push(look))
+    assert.deepEqual(writes,[null])
+    assert.deepEqual(starterLook(game,rigs),selection)
+    assert.deepEqual(starterLook(app,rigs),edited?selection:{outfit:'hiker',dna:undefined})
+    const next=starterSelection(app)
+    assert.ok(!Object.hasOwn(next,'rememberLook'))
+    saveStarterLook(app,game,{...next,nonce:7},rigs,assert.fail)
+  }
 })
 
 test('creating a draft never edits the original rig, even after a preset and a rig change',()=>{

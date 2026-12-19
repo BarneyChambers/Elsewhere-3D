@@ -4,6 +4,8 @@
 
 Open **New game → Customise survivor**. Switch between Hiker, Mechanic and Fisherman with the selector above the preview. **Use original** returns to the authored character. The studio edits a draft. Choose **Done** to use it in New game, or **Cancel** to return to the previous survivor. Escape closes the current tool first. The studio asks before discarding changes.
 
+To reuse a look on this device, select **Remember this look for new games** before starting. The game stores the rig and survivor code when the new run opens successfully, including after **Try again**. A direct field visit also uses this look. To remove the default, clear the box and start a new game. Saved survivors keep their own appearance, equipment and progress.
+
 Drag horizontally to rotate or vertically to pan. Use the mouse wheel, pinch, or the zoom buttons. With the preview focused, the arrow keys turn the character and plus or minus changes the zoom. **Full body** fits the character from head to toe. **Face** takes you to a close-up. The Face, Eyes, Nose & lips and Hair sections start close. In close-up, the camera temporarily hides hats, helmets, glasses and masks. **Show headgear** lets you check the complete look again. Your equipment stays the same.
 
 Open **Preview** to try Idle, Walk, Sprint or Talk, adjust the lighting or check six infection stages. The survivor starts healthy. The preview settings do not affect the survivor code.

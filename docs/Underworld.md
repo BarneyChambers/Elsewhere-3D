@@ -12,7 +12,7 @@ For a fight on the tracks choose **New game → Start in the U12 tunnel**. Pick 
 
 You start with empty hands. With **Combat kit** enabled, the default keys are **7** to equip the Warden rifle, **T** to fire and **R** to reload. The metro setup screen shows your current bindings.
 
-To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately with the default survivor. To reuse your appearance, check **Remember this look for new games** before starting. Uncheck it on a future new game to clear the preference. Each saved survivor still has their own appearance.
+To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately using your remembered look, or the default Hiker if you have none. To reuse your appearance, check **Remember this look for new games** before starting. Uncheck it on a future new game to clear the preference. Each saved survivor still has their own appearance.
 
 The field links in the footer launch fresh, separate offline games. Append `?visit=metro-` followed by one of the keys below to the game URL. The shortcuts start in third person. Click the play area to engage mouse look if enabled in settings. For a free cursor use `?capture=off&visit=metro-` instead. The browser needs WebGL2.
 

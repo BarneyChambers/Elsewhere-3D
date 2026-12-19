@@ -2,7 +2,7 @@ import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
 import {LoadControl,prepareView,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
-import {parseSurvivor,starterLook} from './wardrobe/identity.js'
+import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
@@ -111,6 +111,7 @@ const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
+const readStarterLook=()=>starterLook(read(lookKey,null),outfits)
 const canvas=$('game')
 import {menuImages} from './image-recovery.js'
 menuImages(GAME_FILES,document.documentElement.style)
@@ -184,7 +185,10 @@ class App{
       if(!location.hash&&openStudioBuild(this,{boat:params.get('boat')}))return
       if(openMetroPicker(this,params,location.hash))return
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
-      if(visit){this.start(visit);return}
+      if(visit){
+        this.start({...visit,...readStarterLook()})
+        return
+      }
       const card=params.get('postcard')
       if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
       const model=params.get('formation')
@@ -481,7 +485,10 @@ class App{
       this.game=g
       this.configure(g)
       await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo,signal})
-      if(!signal?.aborted)this.link=null
+      if(!signal?.aborted){
+        this.link=null
+        saveStarterLook(this,g,options,outfits,look=>write(lookKey,look))
+      }
     }catch(e){if(!signal?.aborted)this.error(e)}
     finally{this.progress.finish(signal)}
   }
@@ -773,7 +780,8 @@ class App{
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online){
-      const look=starterLook(read(lookKey,null),outfits)
+      const look=readStarterLook()
+      this.storedLook=look
       this.rememberLook=!!look
       if(look)Object.assign(this,look)
     }
@@ -973,12 +981,7 @@ class App{
       }else{
         const run=selectedMetro(this)??{seed:viewSeed($('seed').value)||randomSeed(),
           mode:this.mode,siege:this.siege,point:this.point}
-        await this.start({...run,testKit:this.testKit,rules:this.rules,nonce})
-        const started=this.game
-        if(!this.online&&started?.ready&&started.nonce===nonce&&started!==g&&(this.rememberLook||read(lookKey,null))){
-          const look=this.rememberLook?starterLook(started,outfits):null
-          if(!write(lookKey,look))started.message('Could not update the saved look on this device.',6)
-        }
+        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce})
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
