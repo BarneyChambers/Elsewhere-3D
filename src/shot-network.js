@@ -75,7 +75,8 @@ export function recordShots(g,frame,context,batch){
   // belong to the live target object, not to a reusable street ID.
   if(g.raids?.actors.size)for(const a of g.raids.actors.values()){
     if(a.hp<=0||dist2(g.p,a.p)>140**2)continue
-    const pose={p:a.p.slice(),y:a.y,yaw:a.yaw}
+    const pose={p:a.p.slice(),y:a.y,yaw:a.yaw,pitch:a.pitch,state:a.state,gun:a.gun,
+      role:a.role,seed:a.seed,missing:a.missing||0}
     if(a.role==='driver')pose.pitch=driverLean(g,a)
     poses.set(a,pose)
   }

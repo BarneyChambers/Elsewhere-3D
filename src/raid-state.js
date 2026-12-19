@@ -7,7 +7,28 @@ const member=/^raid\/[0-9a-z]{1,7}\/[0-9a-z]{1,7}\/[0-3]$/
 const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(n=>finite(n,-(2**39),2**39))
 const condition=hp=>finite(hp,1,128)
+export const validMissing=mask=>Number.isInteger(mask)&&mask>=0&&mask<=15
 const validId=(id,re)=>typeof id==='string'&&re.test(id)
+
+// An older save contains just [id,hp]. Keep that shape for an ordinary
+// injury. Evict the position and AI, but never regenerate a missing limb.
+export function rememberScar(shared,id,hp,missing=0){
+  shared.scars.set(id,Math.min(hp,shared.scars.get(id)??hp))
+  if(missing){
+    const parts=shared.lost??=new Map()
+    parts.set(id,(parts.get(id)||0)|missing)
+  }
+}
+export function clearScar(shared,id){
+  shared.scars.delete(id)
+  shared.lost?.delete(id)
+}
+export function scarRows(shared){
+  return Array.from(shared.scars,([id,hp])=>{
+    const mask=shared.lost?.get(id)
+    return mask?[id,hp,mask]:[id,hp]
+  })
+}
 
 export function newGroup(id,p,y){
   return {id,p:p.slice(),y,phase:'idle',remaining:0,volley:0,members:[],think:0}
@@ -31,11 +52,13 @@ export function saveRaidState(shared){
     const living=[]
     for(const a of members)if(a.hp>0){
       const {id,p,y,post,yaw,hp,delay,stun,reload,shots,rounds}=a
-      living.push({id,p:p.slice(),y,post:post.slice(),yaw,hp,delay,stun,reload,shots,rounds})
+      const row={id,p:p.slice(),y,post:post.slice(),yaw,hp,delay,stun,reload,shots,rounds}
+      if(a.missing)row.missing=a.missing
+      living.push(row)
     }
     if(living.length)groups.push({id,p:p.slice(),y,phase,remaining,volley,members:living})
   }
-  if(groups.length||shared.scars.size)return {groups,scars:[...shared.scars]}
+  if(groups.length||shared.scars.size)return {groups,scars:scarRows(shared)}
 }
 
 export function validRaidState(s){
@@ -53,7 +76,7 @@ export function validRaidState(s){
     for(const a of group.members){
       if(!a||(flee?a.id!==id:!validId(a.id,member)||a.id.slice(0,-2)!==id)||
         ids.has(a.id)||dead(a.id)||!condition(a.hp)||!point(a.p)||!point(a.post)||
-        !finite(a.y,-1e5,1e5)||!finite(a.yaw,-1e6,1e6)||
+        a.missing!==undefined&&!validMissing(a.missing)||!finite(a.y,-1e5,1e5)||!finite(a.yaw,-1e6,1e6)||
         dist2(group.p,a.post)>12**2||dist2(a.p,group.p)>(flee?150:28)**2||
         !flee&&Math.abs(a.y-group.y)>.4||!finite(a.stun,0,8)||!finite(a.delay,0,5)||
         !finite(a.reload,0,2)||!Number.isSafeInteger(a.shots)||a.shots<0||
@@ -62,7 +85,7 @@ export function validRaidState(s){
     }
   }
   for(const row of r.scars){
-    if(!Array.isArray(row)||row.length!==2||!validId(row[0],member)||ids.has(row[0])||
+    if(!Array.isArray(row)||row.length!==2&&!(row.length===3&&validMissing(row[2]))||!validId(row[0],member)||ids.has(row[0])||
       dead(row[0])||!condition(row[1]))return false
     ids.add(row[0])
   }
@@ -71,9 +94,9 @@ export function validRaidState(s){
 
 export function restoreRaidState(g,shared,saved){
   const {actors,groups,scars}=shared
-  actors.clear();groups.clear();scars.clear()
+  actors.clear();groups.clear();scars.clear();shared.lost?.clear()
   if(!saved)return
-  for(const [id,hp] of saved.scars)if(!Object.hasOwn(g.killed,id))scars.set(id,hp)
+  for(const [id,hp,mask] of saved.scars)if(!Object.hasOwn(g.killed,id))rememberScar(shared,id,hp,mask)
   for(const raw of saved.groups){
     const {id,p,y,phase,remaining,volley}=raw
     const group=Object.assign(newGroup(id,p,y),{phase,remaining,volley,restored:true})
@@ -83,6 +106,7 @@ export function restoreRaidState(g,shared,saved){
       const a=newMember(look,row.p,row.y,row.yaw)
       const {hp,post,delay,stun,reload,shots,rounds}=row
       Object.assign(a,{hp,post:post.slice(),delay,stun,reload,shots,rounds})
+      if(row.missing)a.missing=row.missing
       if(reload){a.state='reload';a.reloadAt=g.time+reload-1.7}
       actors.set(a.id,a)
       group.members.push(a)

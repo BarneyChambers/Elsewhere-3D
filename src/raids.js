@@ -2,7 +2,8 @@ import {dist2,heading,sub,roll} from './geo.js'
 import {driverLook,raiderLoot,roleName} from './raider-kit.js'
 import {loadCargo,manifest} from './delivery.js'
 import {holdouts,claimedHome,findPosts,footingClear} from './raider-sites.js'
-import {newGroup,newMember,postGuard,restoreRaidState,saveRaidState} from './raid-state.js'
+import {newGroup,newMember,postGuard,restoreRaidState,saveRaidState,rememberScar,clearScar,scarRows} from './raid-state.js'
+import {woundRaider} from './raider-injury.js'
 import {announce,think,provoke,receiveShot,moveGuard,flee} from './raider-ai.js'
 
 const retireAt=154,admitAt=126
@@ -36,7 +37,7 @@ export class Raids{
     if(!this.g.serverReplica)return saveRaidState(this.shared)
     // Exports have only poses and previously observed injuries. Rebuild
     // posts on the next visit, never guess a squad's timers or positions.
-    const scars=[...this.shared.scars].filter(([id])=>!Object.hasOwn(this.g.killed,id))
+    const scars=scarRows(this.shared).filter(([id])=>!Object.hasOwn(this.g.killed,id))
     if(scars.length)return {groups:[],scars}
   }
   attach(d){
@@ -56,7 +57,7 @@ export class Raids{
   holds(id){return this.reserved.has(id)}
   forget(group){
     for(const a of group.members){
-      if(a.hp>0&&a.role!=='driver'&&a.hp<(a.role==='leader'?124:90))this.shared.scars.set(a.id,a.hp)
+      if(a.hp>0&&a.role!=='driver'&&(a.missing||a.hp<(a.role==='leader'?124:90)))rememberScar(this.shared,a.id,a.hp,a.missing)
       this.actors.delete(a.id)
     }
     this.groups.delete(group.id)
@@ -93,7 +94,8 @@ export class Raids{
         const a=postGuard(g.seedInt,site,posts[i],i)
         if(Object.hasOwn(g.killed,a.id))continue
         a.hp=this.shared.scars.get(a.id)??a.hp
-        this.shared.scars.delete(a.id)
+        if(this.shared.lost?.has(a.id))a.missing=this.shared.lost.get(a.id)
+        clearScar(this.shared,a.id)
         group.members.push(a)
         this.actors.set(a.id,a)
       }
@@ -123,6 +125,8 @@ export class Raids{
     if(!group)return false
     const site=this.sites.get(group.id)
     const attacker=source.visitor&&g.coopWorld?.visitor||g
+    power=woundRaider(g,a,power,source)
+    if(!(power>0))return false
     a.hp=Math.max(0,a.hp-Math.ceil(power))
     if(!source.infected&&(a.hp||group.members.some(b=>b.hp>0)))provoke(g,group,site,attacker)
     g.coopWorld?.raidCondition?.(a,source)
@@ -133,7 +137,7 @@ export class Raids{
     if(a.hp>0)return true
     a.state='dead';a.deathAt=g.time;a.speed=0
     g.killed[a.id]=g.clock
-    this.shared.scars.delete(a.id)
+    clearScar(this.shared,a.id)
     g.sound('bodyFall',a.p,1,a.y)
     const drop=g.addDrop(a.p,'raider',a.id,raiderLoot(a),a.y)
     drop.name=roleName(a.role)+' · belongings'
