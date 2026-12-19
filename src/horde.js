@@ -6,6 +6,7 @@ import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infect
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
 import {humansInView,hitHuman,throughCabin} from './raider-hit.js'
+import {incoming} from './raider-cover.js'
 import {nearbyRaider,spotRaider,vehicleImpacts} from './raid-contact.js'
 import {guns} from './field-kit.js'
 import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
@@ -1122,6 +1123,7 @@ export class Horde{
       breakCrossed(g,self,fx.point,.031,cover)
     }
     if(id==='fw188'&&fx.surface==='ground')g.effects.scorch(g,fx.point)
+    if(fx.surface!=='projectile')incoming(g,self,fx.point)
     g.shotFX=fx
     if(g.shots?.pending)fx.audioAt=performance.now()
     g.sound(id);this.hear(g.p,control.noise,1.18)

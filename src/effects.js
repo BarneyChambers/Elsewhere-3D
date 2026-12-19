@@ -220,8 +220,10 @@ export class Effects{
         if(a.hp<=0||dist2(a.p,e.p)>radius*radius)continue
         const y=a.y+Math.min(.84,raiderChest(a,g.time))
         if(Math.abs(y-e.y)>1.94||!visible(g,e,a.p,y))continue
-        if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p,blastY:e.y,weapon:e.source})
-        else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,.61)
+        // A new pulse arrives every .32 s. A normal blast stun here
+        // would pin a human in the hazard until the entire zone expired.
+        if(burning)g.raids.hurt(a,style.power,{blast:true,from:e.p,blastY:e.y,weapon:e.source,stun:.07})
+        else if(!g.serverReplica&&!g.raids.remote)a.stun=Math.max(a.stun,.11)
         this.lastHit=g.time
       }
       if(burning&&!g.serverReplica&&!g.benchmark&&g.mode!=='explore'&&!g.dead&&
@@ -239,19 +241,22 @@ export class Effects{
     }
     if(e.age<.49||Math.floor(e.age*10)===Math.floor(before*10))return false
     const vehicle=style.kind==='vehicle'
-    const actors=vehicle?Object.values(g.vehicles):g.enemies
-    for(const a of actors){
-      if(a.hp<=0||!a.p||dist2(a.p,e.p)>(vehicle?9:style.kind==='directional'?19:5.3))continue
+    const triggers=a=>{
+      if(a.hp<=0||!a.p||dist2(a.p,e.p)>(vehicle?9:style.kind==='directional'?19:5.3)||!inArc(e,a.p))return false
       const y=(a.floorY??a.y??g.space.height(a.p))+.39
-      if(Math.abs(e.y-y)>1.86||!visible(g,e,a.p,y,vehicle?a.id:null))continue
-      if(style.kind==='bound'){
-        e.stage='jump';e.age=0;g.sound('snapFence',e.p,.31,e.y)
-        return false
-      }
-      this.detonate(g,e)
-      return true
+      return Math.abs(e.y-y)<=1.86&&visible(g,e,a.p,y,vehicle?a.id:null)
     }
-    return false
+    let tripped=(vehicle?Object.values(g.vehicles):g.enemies).some(triggers)
+    if(!tripped&&!vehicle&&g.raids?.actors.size)for(const a of g.raids.actors.values()){
+      if(triggers(a)){tripped=true;break}
+    }
+    if(!tripped)return false
+    if(style.kind==='bound'){
+      e.stage='jump';e.age=0;g.sound('snapFence',e.p,.31,e.y)
+      return false
+    }
+    this.detonate(g,e)
+    return true
   }
   settle(g,e){
     const style=spec(e)

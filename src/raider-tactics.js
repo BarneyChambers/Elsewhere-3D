@@ -4,6 +4,7 @@ import {footingClear} from './raider-sites.js'
 import {guideRaider,raiderFooting} from './raider-route.js'
 import {height,muzzle,sight} from './raider-senses.js'
 import {raiderStep} from './raid-lines.js'
+import {evade} from './raider-cover.js'
 
 const close=(a,b,r=.34)=>dist2(a.p,b.p)<r*r&&Math.abs(a.y-b.y)<.42
 const away=(a,site)=>!close(a,{p:a.post,y:site.y},.35)
@@ -206,6 +207,19 @@ function engage(g,group,site,a,t,index){
 export function decide(g,group,site,a,t,intruder){
   a.crouched=false
   if(group.phase!=='idle')a.patrol=null
+  const escape=!crawling(a)&&(a.escape||g.effects.flying.length)&&evade(g,group,a)
+  if(escape){
+    a.crouched=!escape.goal&&!(a.missing&legs)
+    const threat=intruder||(group.phase==='hostile'&&t)
+    if(escape.sheltered&&armed(a)&&threat){
+      order(a,a.reload?'reload':'aim',null,0,threat)
+      return !a.reload&&sight(g,a,threat)&&freeShot(group,a,threat)
+    }
+    a.delay=Math.max(a.delay,.38)
+    a.patrol=null
+    order(a,'retreat',escape.goal,4.43)
+    return
+  }
   if(!armed(a)){
     if(!a.refuge)a.refuge=patrolPoint(g,group,site,a)||home(a,site)
     order(a,'retreat',crawling(a)?null:a.refuge,2.85)
@@ -214,7 +228,7 @@ export function decide(g,group,site,a,t,intruder){
   const hostile=group.phase==='hostile'
   const index=group.scouts?.indexOf(a)??-1
   const target=intruder||(hostile?t:null)
-  if(a.reload||a.hitAt!=null&&g.time-a.hitAt<.97&&hostile){
+  if(a.reload||a.pinnedUntil>g.time||a.hitAt!=null&&g.time-a.hitAt<.97&&hostile){
     cover(g,group,site,a,target,index<0)
     return
   }
