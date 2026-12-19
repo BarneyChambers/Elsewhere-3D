@@ -111,7 +111,7 @@ export class RaiderPose{
     }
     this.hips.position.y+=lift
   }
-  carry(e,time,dt){
+  carry(e,time,dt,space){
     const a=e.actor,s=this.scene,action=this.action
     const id=(e.missing&arms)===arms||(e.missing&legs)===legs?null:e.gun
     const driver=a.role==='driver'&&!(e.missing&legs)
@@ -150,14 +150,19 @@ export class RaiderPose{
       pose.reset()
       pose.id=id;pose.age=pose.blend=1;pose.raise=e.raise??0
       pose.layer(this,s,dt)
+      pose.sway-=.17*action.hand*action.power
+      if(e.missing&arms){
+        const fatigue=.016*Math.sin(this.time*7.8)+.013*Math.sin(this.time*3.9)
+        pose.sway+=fatigue*clamp((time-(e.shotAt??-Infinity))/.32)
+      }
       e.raise=pose.raise
     }
-    action.stance(this,e,time)
+    action.stance(this,e,time,space)
     action.flinch(this,e)
     if(warn)this.head.rotateX(-.14)
     if(id){
       this.field.fit(this,s)
-      action.prop(this,e)
+      action.prop(this,e,time)
       e.position.copy(this.field.position);e.rotation.copy(this.field.rotation)
       Object.assign(e.mechanics,this.field.mechanics)
     }else if(action.floor){
@@ -165,13 +170,13 @@ export class RaiderPose{
       action.brace(this,e)
     }
   }
-  fall(e,age,grounded){
+  fall(e,age,low){
     const phase=Math.min(.999,age/1.47),down=clamp(age/.59)
-    const blend=grounded?down*down*(3-2*down):clamp(age/.16)
-    this.sample('Death01',grounded?.999:phase,blend)
+    const blend=low?down*down*(3-2*down):clamp(age/.16)
+    this.sample('Death01',low?.999:phase,blend)
     this.hips.position.x+=(this.standing.x-this.hips.position.x)*blend
     this.hips.position.z+=(this.standing.z-this.hips.position.z)*blend
-    const settle=grounded?blend:clamp((phase-.61)/.34)
+    const settle=low?blend:clamp((phase-.61)/.34)
     if(!settle)return
     // Carrying a pack props the shoulders up. Let the forearms settle
     // independently, without moving the body away from the loot point.
@@ -198,10 +203,10 @@ export class RaiderPose{
     if(v)this.drive(e,v,dt)
     else{
       const age=e.dead?Math.max(0,time-(a.deathAt??-Infinity)):0
-      const grounded=(e.missing&legs)===legs
-      if(age<.16||grounded)this.carry(e,time,dt)
+      const low=!!(e.missing&legs)||e.folded
+      if(age<(low?.59:.16))this.carry(e,time,dt,space)
       if(e.lean&&!e.dead)this.landing(a,space)
-      if(e.dead)this.fall(e,age,grounded)
+      if(e.dead)this.fall(e,age,low)
     }
     this.root.updateMatrixWorld(true)
     this.mesh.skeleton.update()

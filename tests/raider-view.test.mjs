@@ -240,6 +240,7 @@ test('fallback and dressed bodies stay clipped with effects disabled, on late jo
   sync()
   const fx=street.wounds
   assert.equal(fx.parts.length,0)
+  assert.ok(street.models[0].poses.image.data.every(Number.isFinite))
   const band=street.bands[0]
   const regions=new Set()
   const j=band.geometry.attributes.rigJoints
@@ -267,6 +268,78 @@ test('fallback and dressed bodies stay clipped with effects disabled, on late jo
   assert.equal(fx.effects.impacts.length,0)
   street.reset()
   assert.equal(view.scene.children.length,base)
+})
+
+test('grounded strides support strafe, sprint, backpedal, limp and collapsing directly from cover',()=>{
+  const {g,street,add,sync}=fixture()
+  floor(g)
+  const a=add(0,{seed:0,yaw:Math.PI,p:[0,0],state:'aim',pitch:0,speed:1.25,travel:0})
+  for(const [offset,speed,state,missing] of [[0,1.26,'patrol'],[0,3.4,'pursue'],[Math.PI/2,1.36,'aim'],
+    [-Math.PI/2,2.9,'aim'],[Math.PI,1.64,'retreat'],[0,.63,'pursue',leftLeg]]){
+    Object.assign(a,{state,speed,moveYaw:Math.PI+offset,missing})
+    sync(.6)
+    const rig=street.models[0].solver
+    const feet=[],lifts=[]
+    for(let n=0;n<16;n++){
+      const d=rig.action.stride/16
+      a.travel+=d
+      sync(d/speed)
+      feet.push(rig.root.getObjectByName('RightFoot').getWorldPosition(new Vector3()))
+      lifts.push(bounds(street,a.id).min.y)
+    }
+    const range=new Box3().setFromPoints(feet).getSize(new Vector3())
+    assert.ok(range.y>.079&&range.y<.21)
+    assert.ok(Math.min(...lifts)>-.025&&Math.min(...lifts)<.024)
+    assert.ok(Math.max(...lifts)<(missing?.132:speed>2?.09:.034))
+    if(state==='aim'){
+      assert.ok(range.x>.44&&range.z<.036)
+      assert.ok(Math.abs(barrel(street.actors.get(a.id)).x)<.023)
+    }else assert.ok(range.x<.03&&range.z>.33)
+  }
+  Object.assign(a,{state:'aim',speed:0,missing:0,crouched:true})
+  sync(.6)
+  a.deathAt=g.time;a.state='dead';a.crouched=false
+  let h=1.2
+  for(let n=0;n<18;n++){
+    sync(.0625)
+    const next=bounds(street,a.id,undefined,'Head').getCenter(new Vector3()).y
+    assert.ok(next<h+.025)
+    h=next
+  }
+  assert.ok(h<.46)
+})
+
+test('the left hand catches a falling rifle and takes the trigger once across retransmitted hit times',()=>{
+  const {view,g,street,add,sync}=fixture()
+  floor(g)
+  const a=add(0,{p:[0,0],seed:0,gun:'warden',state:'aim',yaw:Math.PI,pitch:0})
+  sync(.6)
+  const e=street.actors.get(a.id)
+  const rig=street.models[0].solver
+  const {hand,palm}=rig.driver.arms[0],socket=weaponFit(a.gun).support
+  const grip=()=>palm.clone().applyMatrix4(hand.matrixWorld)
+  const support=()=>new Vector3(...socket).applyQuaternion(e.weapon.quaternion).add(e.weapon.position)
+  const before=e.weapon.position.clone()
+  strike(g,a,rightArm,true)
+  a.remoteHit=115
+  sync(.012)
+  assert.ok(grip().distanceTo(support())<.004)
+  assert.ok(e.weapon.position.distanceTo(before)<.1)
+  const hit=e.hitAt
+  for(let i=1;i<=7;i++){
+    a.hitAt+=.052
+    sync(.075)
+    assert.equal(e.hitAt,hit)
+    assert.equal(street.wounds.parts.length,1)
+    assert.equal(street.wounds.effects.impacts.length,1)
+  }
+  assert.ok(e.weapon.position.x>.07)
+  assert.ok(grip().distanceTo(e.weapon.position)<.004)
+  assert.ok(!street.wounds.pieces.visible||street.wounds.pieces.count<40)
+  const detached=street.wounds.parts[0].mesh
+  street.reset()
+  assert.equal(detached.parent,null)
+  assert.ok(!view.scene.children.some(m=>m===detached))
 })
 
 test('real town rigs shoulder the selected weapon, cycle the action and release it on death',()=>{

@@ -11,7 +11,7 @@ import {driverLook} from './raider-kit.js'
 import {RaiderPose,posture} from './raider-pose.js'
 import {RaiderProps} from './raider-props.js'
 import {guns} from './field-kit.js'
-import {arms,legs,region} from './injury.js'
+import {arms,legs,region,rightArm} from './injury.js'
 import {RaiderWounds} from './raider-wounds.js'
 import {fragmentLimit} from './wound-view.js'
 
@@ -191,6 +191,8 @@ export class StreetActors{
     // offset. Keep its first local presentation time through the recovery.
     if(e.hit!==hit)e.hitAt=a.hitAt==null?undefined:Math.min(a.hitAt,time)
     if(e.shot!==shot)e.shotAt=a.shotAt==null?undefined:Math.min(a.shotAt,time)
+    if(e.lost!=null&&!(e.lost&rightArm)&&e.missing&rightArm)e.transferAt=e.hitAt??time
+    if(!e.dead||!e.wasDead)e.folded=e.dead&&(e.duck>.36||a.crouched)
     e.state=a.state;e.shot=shot;e.hit=hit;e.death=a.deathAt;e.wasDead=e.dead;e.lastGun=e.gun
     e.lastLean=e.lean;e.lost=e.missing;e.hitPart=a.hitPart
     e.crouched=a.crouched
