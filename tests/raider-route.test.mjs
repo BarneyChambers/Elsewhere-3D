@@ -124,6 +124,25 @@ test('a live guard holds the passage clear while changing course in the doorway'
   assert(useDoor(g,f),'a body does not permanently pin a door')
 })
 
+test('a guard waiting in the path of an exit yields instead of blocking both orders',()=>{
+  for(const z of [-15.28,-14.9,-16.7]){
+    const t=indoor(house(),[[0,-17.45],[0,z]])
+    const targets=[aim([0,-11]),aim([1,z<-16?-10:-21])]
+    arrive(t,targets,11)
+  }
+})
+
+test('a barred front door still permits a legal exit by the back door',()=>{
+  const d=house(),id='back',a=[-.78,-26],b=[.78,-26]
+  d.solids.splice(1,1,wall([-6,-26],a),wall(a,b,{door:id}),wall(b,[6,-26]))
+  d.doors.push({...d.doors[0],id,p:[0,-26],a,b,out:[0,-1]})
+  const t=indoor(d),{g,site}=t
+  g.space.blocked.add(site.door.id)
+  arrive(t,aim([0,-30]))
+  assert(g.space.open.has(id))
+  assert(!g.space.open.has(site.door.id))
+})
+
 test('a recessed post between grid lines can be left and reoccupied without clipping the furniture',()=>{
   const d=flat(),post=[.105,0]
   for(const x of [-.379,.565])d.solids.push(wall([x,-2],[x,.76]))
@@ -228,6 +247,23 @@ test('an open street pursuit closes on a moving survivor without stopping to rep
   }
 })
 
+test('a vehicle blocking an already planned path forces a detour without a world rebuild',()=>{
+  const d=flat()
+  d.solids.push(wall([8,-1.1],[8,.45]))
+  const g=world({},d),t=team(g,{id:'raid/unit',p:[0,0],y:0},[[0,0]])
+  g.p=[-4,-8]
+  const car=g.vehicles.car={id:'car',p:[5,12],u:[0,1],y:0,model:0}
+  g.reindex()
+  const version=g.navVersion,goal=aim([12,0])
+  for(let i=0;i<16;i++)step(t,goal)
+  assert(t.a.p[0]>1&&Math.abs(t.a.p[1])<.3)
+  car.p=[5,0]
+  g.space.reposition(car)
+  arrive(t,goal,8)
+  assert.equal(g.navVersion,version)
+  assert(t.a.travel>13)
+})
+
 test('the real Hartwick stair, opposite shop and return to post remain connected',()=>{
   const seed='Halcyon',p=[-37.82295055629098,37.32250744345478]
   const g=new Game({seed,p,centre:p,yaw:0},{mode:'survival',nonce:71})
@@ -237,6 +273,10 @@ test('the real Hartwick stair, opposite shop and return to post remain connected
   const t=team(g,site,findPosts(g.space,site).slice(0,1))
   const s=site.room.stairs,landing=route(s,1).at(-1)
   const upstairs=aim(landing,true,s.y+2*s.rise)
+  const post=aim(t.a.post,true,site.y)
+  for(let i=0;i<300&&t.a.y<s.y+1.13*s.rise;i++)step(t,upstairs)
+  assert(t.a.y>s.y+1.1*s.rise)
+  arrive(t,post,18)
   arrive(t,upstairs,22)
   assert.equal(g.space.room(t.a.p,t.a.y).level,2)
   const store=g.space.nearby(site.p,'doors',44).find(d=>d.name==='Northbrook Stores')
@@ -245,6 +285,6 @@ test('the real Hartwick stair, opposite shop and return to post remain connected
   arrive(t,aim(aisle,true,store.y),43)
   assert.equal(g.space.room(t.a.p,t.a.y).id,store.id)
   assert(g.space.open.has(site.door.id)&&g.space.open.has(store.id))
-  arrive(t,aim(t.a.post,true,site.y),28)
+  arrive(t,post,28)
   assert.equal(g.space.room(t.a.p,t.a.y),site.room)
 })

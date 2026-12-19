@@ -1,4 +1,4 @@
-import {add,dist,dist2,heading,lerp,segDist2,sub} from './geo.js'
+import {add,dist,dist2,dot,heading,lerp,segDist2,sub} from './geo.js'
 import {openAmount,useDoor} from './interaction.js'
 import {local,onFlight,route} from './stair-frame.js'
 import {storey} from './stairs.js'
@@ -65,7 +65,10 @@ function floorGoal(g,a,dest,state){
   }
   const sign=up?1:-1
   let f=state.flight
-  if(!f||f.stair!==flight||f.sign!==sign||!inside&&f.i&&current!==f.from){
+  // A turn partway up can finish back on the very storey where the
+  // new order began. The last waypoint is a landing in either case.
+  const landed=!inside&&f?.i&&(current!==f.from||f.i===f.lane.length-1)
+  if(!f||f.stair!==flight||f.sign!==sign||landed){
     const side=flight.kind==='fork'&&local(flight,a.p)[1]>0?1:-1
     const lane=route(flight,sign,side)
     let i=0
@@ -83,6 +86,28 @@ function floorGoal(g,a,dest,state){
   }
   while(f.i<f.lane.length-1&&dist2(a.p,f.lane[f.i])<.045**2)f.i++
   return {lane:f.lane[f.i]}
+}
+
+// Two orders can send guards through the same opening in opposite
+// directions. Step to the side on the waiting guard's own landing. A
+// nearer guard already at the handle goes first in a same-way queue.
+function yieldPassage(g,a,state,pass,guard){
+  const {f,out,entry}=pass,other=memory.get(guard)?.pass
+  if(other?.out===out){
+    if(!other.crossing&&dist2(a.p,entry.p)+.09<dist2(guard.p,entry.p))return
+  }else if(other){
+    const pad=add(f.p,f.out,-out*1.11)
+    if(segDist2(a.p,f.p,pad)<.82**2){
+      const side=dot(sub(a.p,f.p),f.u)<0?-1:1
+      const crowd=neighbours(g,state.group,a,3.2)
+      for(const x of [side,-side,0]){
+        const p=x?add(pad,f.u,x*1.1):add(f.p,f.out,-out*2)
+        const y=raiderFooting(g,p,f.y)
+        if(y!=null&&avoids(crowd,a,p)&&clearLeg(g.space,a,{p,y}))return {cross:p}
+      }
+    }
+  }
+  return {wait:true}
 }
 
 // Stage at the real entrance before searching the street beyond it. In
@@ -119,8 +144,19 @@ function porch(g,site,a,state,goal){
   }
   const exit=pass.exit
   if(s.blocked.has(f.id)||!s.open.has(f.id)&&(!goal.open||!canOpen(g,f))){
-    state.pass=null
-    return
+    // A sealed one-door house is not a reason to flood the whole street
+    // looking for a way through a wall. If it has another entrance, let
+    // the normal search try that, with the same permissions at each leaf.
+    if(pass.crossing){state.pass=null;return}
+    if(pass.nav!==g.navVersion||pass.sectors!==s.sectors.size){
+      pass.nav=g.navVersion
+      pass.sectors=s.sectors.size
+      pass.other=s.nearby(f.p,'doors',79).some(d=>d!==f&&d.out&&!d.metro&&!d.pocket&&
+        Math.abs(d.y-f.y)<.55&&s.room(add(d.p,d.out,-.5),d.y)===pass.room)
+    }
+    if(pass.other)return
+    if(dist2(a.p,entry.p)<.16**2){a.blocked=true;return {wait:true}}
+    return {goal:{...entry,open:goal.open}}
   }
   const holder=passages.get(f)
   if(pass.crossing&&dist2(a.p,exit)<.1**2){
@@ -130,8 +166,12 @@ function porch(g,site,a,state,goal){
     // step before planning into a room on the far side of the street.
     return {wait:true}
   }
-  if(dist2(a.p,f.p)<1.65**2){
-    if(holder&&holder.actor!==a&&holder.actor.hp>0&&holder.until>g.time)return {wait:true}
+  const gap=dist2(a.p,f.p)
+  if(gap<2**2&&holder&&holder.actor!==a&&holder.actor.hp>0&&holder.until>g.time){
+    const wait=yieldPassage(g,a,state,pass,holder.actor)
+    if(wait)return wait
+  }
+  if(gap<1.65**2){
     if(holder?.actor===a)holder.until=g.time+.76
     else passages.set(f,{actor:a,until:g.time+.76})
   }
@@ -183,8 +223,8 @@ function approach(g,group,site,a,state,goal,upper,dt){
   let plan=state.plan
   if(plan)plan.age+=dt
   if(!plan||plan.field!==field||plan.dest.open!==!!goal.open||Math.abs(plan.dest.y-goal.y)>.65||
-    plan.retry<=0||plan.extend&&dist2(a.p,plan.steps.at(-1).p)<.55**2||
-    !plan.path&&plan.age>.3&&dist2(plan.dest.p,goal.p)>Math.max(.62**2,dist2(a.p,goal.p)*.056)){
+    plan.retry<=0||plan.extend&&dist2(a.p,plan.steps[0].p)<.55**2||
+    plan.age>.3&&dist2(plan.dest.p,goal.p)>Math.max(.62**2,dist2(a.p,goal.p)*(plan.path?.35:.056))){
     plan=state.plan=begin(g,group,field,a,goal,plan?.wait>0)
   }
   if(plan.path){
@@ -198,7 +238,7 @@ function approach(g,group,site,a,state,goal,upper,dt){
   while(plan.index<steps.length&&dist2(a.p,steps[plan.index].p)<.012**2)plan.index++
   if(plan.index===steps.length){
     a.blocked=!!plan.partial
-    plan.retry=(plan.retry??(plan.partial?.85:.08))-dt
+    plan.retry=(plan.retry??(plan.partial?1.33:.08))-dt
     return
   }
   // Cut gentle bends, but never skip a crossing or shave off a jamb.

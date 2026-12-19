@@ -60,7 +60,8 @@ class Field{
     this.portals=new Map()
     this.panels=new Set()
     if(upper)this.panelsIn(upper)
-    else for(const f of g.space.nearby(site.p,'doors',79))this.door(f)
+    else this.regions=new Set()
+    this.exteriors=new Set()
   }
   index(p){
     const d=sub(p,this.origin)
@@ -70,6 +71,17 @@ class Field{
     if(!room?.pockets||this.panels.has(room))return
     this.panels.add(room)
     for(const f of room.pockets)this.door(f)
+  }
+  entrances(n){
+    // Visit 16-cell blocks lazily. The diagonal is 9.1 m, so a 12 m
+    // query from any cell includes both landing pads at a block edge.
+    const k=key(n.x>>4,n.z>>4)
+    if(this.regions.has(k))return
+    this.regions.add(k)
+    for(const f of this.space.nearby(n.p,'doors',12))if(!this.exteriors.has(f)){
+      this.exteriors.add(f)
+      this.door(f)
+    }
   }
   door(f){
     if(!f.out||!f.u||f.metro||f.roller||this.space.blocked.has(f.id)||dist2(f.p,this.origin)>79**2)return
@@ -109,6 +121,7 @@ class Field{
   neighbours(n){
     if(n.links)return n.links
     const links=n.links=[],s=this.space
+    if(this.regions&&!n.door)this.entrances(n)
     const connect=b=>{
       if(!b||Math.abs(n.y-b.y)>.42)return
       if((!n.start&&b.links)?b.links.includes(n):clearLeg(s,n,b))links.push(b)
