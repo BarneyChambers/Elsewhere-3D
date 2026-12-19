@@ -92,6 +92,7 @@ import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
+import {openMetroPicker,chooseMetro,selectedMetro} from './underworld-visits.js'
 import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
@@ -179,6 +180,7 @@ class App{
       if(linked())return
       // Earlier shared links put the order in the query.
       if(!location.hash&&openStudioBuild(this,{boat:params.get('boat')}))return
+      if(openMetroPicker(this,params,location.hash))return
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
       if(visit){this.start(visit);return}
       const card=params.get('postcard')
@@ -928,6 +930,10 @@ class App{
       await boatAction(this,k,panel)
       return
     }
+    if(cmd==='metroStart'&&this.panelId==='new'){
+      chooseMetro(this,'metro-infested')
+      return
+    }
     if(cmd==='startSkiff'&&this.panelId==='new'&&this.mode==='explore'&&!this.online){
       await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
       return
@@ -956,8 +962,11 @@ class App{
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
         if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
-      }else await this.start({seed:viewSeed($('seed').value)||randomSeed(),testKit:this.testKit,
-        mode:this.mode,siege:this.siege,rules:this.rules,nonce,point:this.point})
+      }else{
+        const run=selectedMetro(this)??{seed:viewSeed($('seed').value)||randomSeed(),
+          mode:this.mode,siege:this.siege,point:this.point}
+        await this.start({...run,testKit:this.testKit,rules:this.rules,nonce})
+      }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
       if(cmd==='sectionCard')this.data.profile=!this.data.profile

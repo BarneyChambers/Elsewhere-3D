@@ -8,6 +8,10 @@ Build with `pnpm build`, then run `node tools/underworld-atlas.mjs`. Keep `dist/
 
 Click a station circle or search by name, then choose **Start near this station**. Select **Survival** for the outbreak or **Explore** to inspect architecture. This opens the game's normal new-run screen at the station centre. The actual stair can be on an adjacent street. Check the entrance sign and the platform boards. Follow the steps behind the gates. At the end of an island, the taper leads onto the track. A lower deck of an interchange may be several flights below the first platform.
 
+For a fight on the tracks choose **New game → Start in the U12 tunnel**. Pick a survivor and check the infected population in **Survival** before starting. The shortcut uses Halcyon and keeps your kit and rules. **Explore** and a population of zero both leave the tracks empty.
+
+To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately with the default survivor.
+
 The field links in the footer launch fresh, separate offline games. Append `?visit=metro-` followed by one of the keys below to the game URL. The shortcuts start in third person. Click the play area to engage mouse look if enabled in settings. For a free cursor use `?capture=off&visit=metro-` instead. The browser needs WebGL2.
 
 | Key | Starting point and purpose |
@@ -21,6 +25,7 @@ The field links in the footer launch fresh, separate offline games. Append `?vis
 | `transfer` | Липинск U11, dark lower level of a three-line interchange in Survey-5e84131d |
 | `train`, `works` | A passenger carriage at Woodchine, or a detached works car on the M2 alignment |
 | `refuge` | An inspection view inside a restricted dormitory |
+| `infested` | **Survival** in the same U12 approach tunnel as `bore`. Face away from Northwick platform towards the infected groups on the tracks. |
 | `outbreak` | **Survival** on Northwick's platform. Explore the hall behind the line board |
 | `siege` | **Survival** at Stonview. Nearby infected can attack within seconds. This is a dense station, using normal Survival rules |
 

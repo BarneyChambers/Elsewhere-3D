@@ -56,6 +56,7 @@ import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
+import {selectedMetro} from './underworld-visits.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
 import {checkpointName} from './save-status.js'
@@ -416,21 +417,32 @@ export function panel(app){
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
       break
     }
-    case 'new':
-      title='New game';tag=app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
+    case 'new':{
+      const metro=selectedMetro(app)
+      title='New game';tag=metro?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
       if(app.motorRequest&&app.mode==='explore')tag='Motor Pool / '+esc(app.motorRequest)+' ready in the Motor Book'
-      body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick"><div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
+      const danger=app.rules?.population===0?'Infected presence is set to 0%.':
+        metro?.visit==='metro-infested'?'Infected are on the tracks. Be ready to move.':'Infected may be close by.'
+      const destination=metro?`<div class="choice selected" id="spawnNote">
+          ${icon(modes[metro.mode][2],25)}<div><strong>${esc(metro.destination)}</strong>
+          <small>${esc(modes[metro.mode][0])} · ${identifier(metro.seed)}</small></div></div>
+        <p class="note">${metro.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
+        <button type="button" data-do="unpin" class="unpin">Choose another location or mode</button>${hr}`:
+        `<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        ${!app.online&&(app.mode==='survival'||app.mode==='explore'&&app.seed==='Halcyon')?'<p class="note"><button type="button" data-do="metroStart" class="unpin">Start in the U12 tunnel</button> &nbsp; Northwick · Survival · Infected nearby</p>':''}
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
         <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
-        <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
+        <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
+      body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
+    }
     case 'pause':
       if(app.online){
         title='Multiplayer';size='crewMenu';body=roomPause(app.online,g)

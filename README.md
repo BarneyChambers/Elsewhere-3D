@@ -46,6 +46,8 @@ A station entrance can take you several levels below the city. Check the line di
 
 On `Halcyon`, **Northwick has 348 stations and 155 hidden sites**. Look for a gap in the cables between two amber lamps. Each site has two entrances, so you can descend through one and escape through the other. The tunnels lead to bunkers, laboratories, power plants, pumping stations, freight depots and military communications rooms.
 
+Choose **New game → Start in the U12 tunnel** to take your own survivor straight to the infested tracks at Northwick. For an empty tunnel choose **Explore** from the station map.
+
 **The best medical supplies are 40 metres below the tracks.** At B-07, follow the red stair sign across the machinery hall, get through the security wing and search both reserve cases. Only the 21 deepest sites on this network can hold trauma capsules. [Underground routes, maps and starting points](docs/Underworld.md#play)
 
 ## Infected in the sandbox

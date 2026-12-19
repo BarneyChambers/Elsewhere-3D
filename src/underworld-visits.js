@@ -3,24 +3,51 @@ import {supportPoint} from './levels.js'
 import {add,basis,dist2,heading,normal,unit,sub} from './geo.js'
 
 const northwick={seed:'Halcyon',point:[0,0]}
+const tunnel={...northwick,tunnel:true,destination:'Northwick U12 tunnel mouth'}
 const visits={
-  'metro-street':{...northwick,street:true},
-  'metro-pavilion':{seed:'Halcyon',point:[-898.009,-158.004],street:true},
-  'metro-lantern':{seed:'Halcyon',point:[893.753,831.404],street:true},
-  'metro-arcade':{seed:'Halcyon',point:[1810.385,-618.728],street:true,flip:true},
-  'metro-lab':{seed:'Halcyon',point:[-464.12938,-101.31198],bore:11,side:-1},
-  'metro-bunker':{seed:'Halcyon',point:[-1070.29575,337.05647],bore:8,side:1,mode:'survival'},
-  'metro-outbreak':{...northwick,mode:'survival'},
-  'metro-siege':{seed:'Halcyon',point:[-25.3297,2276.0085],mode:'survival'},
-  'metro-refuge':northwick,
-  'metro-modern':{seed:'Halcyon',point:[-898.009,-158.004]},
-  'metro-tile':{seed:'Halcyon',point:[1810.385,-618.728]},
-  'metro-hall':northwick,
-  'metro-platform':northwick,
-  'metro-bore':northwick,
-  'metro-works':{seed:'Halcyon',point:[14563.335,-11679.512]},
-  'metro-train':{seed:'Halcyon',point:[-2046.795,3339.508]},
-  'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413]}
+  'metro-street':{...northwick,street:true,destination:'Northwick U12 entrance'},
+  'metro-pavilion':{seed:'Halcyon',point:[-898.009,-158.004],street:true,destination:'Finchway station entrance'},
+  'metro-lantern':{seed:'Halcyon',point:[893.753,831.404],street:true,destination:'Kingsby station entrance'},
+  'metro-arcade':{seed:'Halcyon',point:[1810.385,-618.728],street:true,flip:true,destination:'Kingscombe station entrance'},
+  'metro-lab':{seed:'Halcyon',point:[-464.12938,-101.31198],bore:11,side:-1,destination:'U12 tunnel near lab L-25'},
+  'metro-bunker':{seed:'Halcyon',point:[-1070.29575,337.05647],bore:8,side:1,mode:'survival',destination:'U9 tunnel near bunker B-07'},
+  'metro-outbreak':{...northwick,mode:'survival',destination:'Northwick U12 platform'},
+  'metro-siege':{seed:'Halcyon',point:[-25.3297,2276.0085],mode:'survival',destination:'Stonview platform'},
+  'metro-refuge':{...northwick,destination:'Northwick station dormitory'},
+  'metro-modern':{seed:'Halcyon',point:[-898.009,-158.004],destination:'Finchway U12 platform'},
+  'metro-tile':{seed:'Halcyon',point:[1810.385,-618.728],destination:'Kingscombe M2 platform'},
+  'metro-hall':{...northwick,destination:'Northwick U12 ticket hall'},
+  'metro-platform':{...northwick,destination:'Northwick U12 platform'},
+  'metro-bore':tunnel,
+  'metro-infested':{...tunnel,mode:'survival'},
+  'metro-works':{seed:'Halcyon',point:[14563.335,-11679.512],destination:'M2 works train'},
+  'metro-train':{seed:'Halcyon',point:[-2046.795,3339.508],destination:'Woodchine passenger train'},
+  'metro-transfer':{seed:'Survey-5e84131d',point:[5278.354,303.413],destination:'Липинск U11 interchange'}
+}
+
+// The visit supplies only a destination. The regular New game screen owns
+// the survivor, kit and rules. Allocate the fresh run nonce on Start game.
+export function openMetroPicker(app,params,hash){
+  if(hash||app.panelId||params.get('survivor')!=='choose')return false
+  return chooseMetro(app,params.get('visit'))
+}
+
+export function chooseMetro(app,visit){
+  if(app.game||app.loading||app.online||app.panelId&&app.panelId!=='new'||!Object.hasOwn(visits,visit))return false
+  const {seed,point,mode='explore'}=visits[visit]
+  app.seed=seed;app.mode=mode;app.siege=false;app.point=point.slice()
+  app.link={seed,point:app.point,visit}
+  app.show('new')
+  return true
+}
+
+// Unpinning, pasting a new map position (even at the same coordinates)
+// or leaving setup must never carry the underground start into another run.
+export function selectedMetro({link,point,seed,mode,panelId,game,online}){
+  if(panelId!=='new'||game||online||!point||point!==link?.point||!Object.hasOwn(visits,link.visit))return
+  const site=visits[link.visit]
+  if(seed!==site.seed||mode!==(site.mode??'explore')||point[0]!==site.point[0]||point[1]!==site.point[1])return
+  return {visit:link.visit,seed,point,mode,destination:site.destination}
 }
 
 // No arbitrary depth or teleport in a live game. Field visits start fresh
@@ -75,14 +102,14 @@ export function enterMetro(g,key){
     }
   }else if(key==='metro-refuge'){
     p=q(17.48,-5.5);y=s.y+6.3;aim=q(31,-6.4)
+  }else if(visits[key].tunnel){
+    p=add(s.centre,axis,side*43);y=deck.y
+    aim=add(s.centre,axis,side*65)
   }else if(visits[key].mode==='survival'){
     p=add(s.centre,axis,side*28);aim=add(s.centre,axis,side*8)
   }else if(key==='metro-train'){
     const car=stockAt(s,deck).cars[0]
     p=car.q(-4,0);aim=car.q(14,0)
-  }else if(key==='metro-bore'){
-    p=add(s.centre,axis,side*43);y=deck.y
-    aim=add(s.centre,axis,side*65)
   }
   return settle(g,key,p,y,aim)
 }
