@@ -108,6 +108,12 @@ test('metro setup keeps customisation, kit and world rules, and unpin restores n
   assert.match(host.innerHTML,/id="seed"/)
   assert.doesNotMatch(host.innerHTML,/Northwick U12 tunnel mouth/)
   assert.match(host.innerHTML,/data-do="metroStart"/)
+  assert.match(host.innerHTML,/id="rememberLook"/)
+  app.game={}
+  panel(app)
+  assert.doesNotMatch(host.innerHTML,/data-do="metroStart"/)
+  delete app.game
+  app.rememberLook=true
   app.mode='explore'
   app.dna={height:.63}
   const dna=app.dna,rules=app.rules
@@ -120,6 +126,7 @@ test('metro setup keeps customisation, kit and world rules, and unpin restores n
   }
   assert.ok(chooseMetro(app,'metro-infested'))
   assert.equal(selectedMetro(app).mode,'survival')
+  assert.ok(app.rememberLook)
   assert.equal(app.dna,dna)
   assert.equal(app.outfit,'female-mechanic')
   assert.equal(app.rules,rules)

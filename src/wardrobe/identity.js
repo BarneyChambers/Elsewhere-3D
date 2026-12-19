@@ -10,6 +10,13 @@ export function parseSurvivor(text,selected,rigs){
   return {dna,outfit}
 }
 
+// Only these two fields may cross from local preferences into a new run.
+export function starterLook(profile,rigs){
+  const {outfit,dna}=profile??{}
+  if(typeof outfit!=='string'||!Object.hasOwn(rigs,outfit)||dna!==undefined&&!validDNA(dna))return null
+  return {outfit,dna}
+}
+
 export function identity(code,stage=-1){
   const {seed,values}=decodeDNA(code)
   const state=dress(cuts[pickIndex(values[37],cuts.length)],seed,stage)

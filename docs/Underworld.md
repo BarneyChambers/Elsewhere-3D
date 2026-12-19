@@ -10,7 +10,7 @@ Click a station circle or search by name, then choose **Start near this station*
 
 For a fight on the tracks choose **New game → Start in the U12 tunnel**. Pick a survivor and check the infected population in **Survival** before starting. The shortcut uses Halcyon and keeps your kit and rules. **Explore** and a population of zero both leave the tracks empty.
 
-To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately with the default survivor.
+To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately with the default survivor. To reuse your appearance, check **Remember this look for new games** before starting. Uncheck it on a future new game to clear the preference. Each saved survivor still has their own appearance.
 
 The field links in the footer launch fresh, separate offline games. Append `?visit=metro-` followed by one of the keys below to the game URL. The shortcuts start in third person. Click the play area to engage mouse look if enabled in settings. For a free cursor use `?capture=off&visit=metro-` instead. The browser needs WebGL2.
 

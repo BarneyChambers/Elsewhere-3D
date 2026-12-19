@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {garments} from '../src/wardrobe/catalogue.js'
-import {identity} from '../src/wardrobe/identity.js'
+import {identity,starterLook} from '../src/wardrobe/identity.js'
 import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
 import {underwearField,breastField} from '../src/wardrobe/physique.js'
@@ -10,6 +10,13 @@ import {studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
 const rigs={hiker:'Hiker','female-mechanic':'Mechanic',fisherman:'Fisherman'}
 const start={dna:generateDNA(55),outfit:'female-mechanic'}
 const draft=()=>new SurvivorDraft(start,11)
+
+test('a remembered look is limited to a valid rig and an optional survivor code',()=>{
+  assert.deepEqual(starterLook({...start,seed:'Other',inventory:[1],online:true},rigs),start)
+  assert.deepEqual(starterLook({outfit:'fisherman'},rigs),{outfit:'fisherman',dna:undefined})
+  for(const data of [null,{},'other',{outfit:'__proto__'},{outfit:['hiker']},{outfit:'hiker',dna:'bad'},
+    {outfit:'unknown',dna:start.dna}])assert.equal(starterLook(data,rigs),null)
+})
 
 test('creating a draft never edits the original rig, even after a preset and a rig change',()=>{
   const original={outfit:'hiker'}

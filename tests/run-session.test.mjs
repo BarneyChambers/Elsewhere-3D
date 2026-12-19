@@ -331,6 +331,7 @@ test('retry preserves the selected character and geography without reusing progr
   for(const mode of ['horde','survival']){
     const original=world({mode,nonce:81})
     original.outfit='mechanic'
+    if(mode==='survival')original.dna='B'+'0'.repeat(54)
     original.round.siege=true
     original.slot='dead'
     const next=retryRun(original,93)
@@ -339,6 +340,8 @@ test('retry preserves the selected character and geography without reusing progr
     assert.equal(next.nonce,93)
     assert.equal(next.point,null)
     assert.equal(next.outfit,original.outfit)
+    assert.ok(Object.hasOwn(next,'dna'))
+    assert.equal(next.dna,original.dna)
     assert.equal(next.testKit,original.testKit)
     if(mode==='horde')assert.equal(next.siege,true)
     else{

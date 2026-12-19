@@ -2,7 +2,8 @@ import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
 import {LoadControl,prepareView,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
-import {parseSurvivor} from './wardrobe/identity.js'
+import {parseSurvivor,starterLook} from './wardrobe/identity.js'
+import {outfits} from './survivor.js'
 import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
@@ -105,6 +106,7 @@ import {Records,runId} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
 import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {checkpointName} from './save-status.js'
+const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
@@ -160,7 +162,7 @@ class App{
     requestAnimationFrame(t=>this.loop(t))
     const linked=()=>{
       const room=inviteRoom(location.hash)
-      if(this.online||this.loading||this.game)return
+      if(this.online||this.loading||this.game||this.fitting.draft)return
       if(room){this.lobby(room);return}
       const key=new URLSearchParams(location.hash.slice(1)).get('host')
       if(/^[0-9a-f]{64}$/.test(key||'')){
@@ -454,7 +456,8 @@ class App{
           start.p=point.slice();start.town='Claymoor'
         }
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
-        if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:this.dna
+        if(!benchmark&&!saved)g.dna=this.online?this.online.profile?.dna:
+          Object.hasOwn(options,'dna')?options.dna:this.dna
         if(boat&&mode==='explore'&&!saved&&!this.online){
           g.firstBoat=boat
           // Late morning in a clear spell under the natural forecast.
@@ -769,6 +772,11 @@ class App{
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
+    if(id==='new'&&this.panelId!=='new'&&!this.online){
+      const look=starterLook(read(lookKey,null),outfits)
+      this.rememberLook=!!look
+      if(look)Object.assign(this,look)
+    }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
@@ -966,6 +974,11 @@ class App{
         const run=selectedMetro(this)??{seed:viewSeed($('seed').value)||randomSeed(),
           mode:this.mode,siege:this.siege,point:this.point}
         await this.start({...run,testKit:this.testKit,rules:this.rules,nonce})
+        const started=this.game
+        if(!this.online&&started?.ready&&started.nonce===nonce&&started!==g&&(this.rememberLook||read(lookKey,null))){
+          const look=this.rememberLook?starterLook(started,outfits):null
+          if(!write(lookKey,look))started.message('Could not update the saved look on this device.',6)
+        }
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
@@ -1453,6 +1466,7 @@ class App{
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
       if(el.id.startsWith('boat'))boatInput(this,el)
+      if(el.id==='rememberLook')this.rememberLook=el.checked
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){

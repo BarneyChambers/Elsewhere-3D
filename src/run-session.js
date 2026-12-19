@@ -111,7 +111,7 @@ export function importOptions({seed,camera,progress}){
 // A retry preserves the same geography, rules and survivor model even
 // when the character came from a different file or a postcard.
 export function retryRun(g,nonce){
-  return {seed:g.seed,mode:g.mode,nonce,outfit:g.outfit,point:null,testKit:g.testKit,
+  return {seed:g.seed,mode:g.mode,nonce,outfit:g.outfit,dna:g.dna,point:null,testKit:g.testKit,
     ...(g.mode==='survival'&&{rules:{...g.rules}}),
     ...(g.mode==='horde'&&{siege:!!g.round.siege})}
 }

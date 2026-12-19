@@ -431,13 +431,14 @@ export function panel(app){
         `<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
-        ${!app.online&&(app.mode==='survival'||app.mode==='explore'&&app.seed==='Halcyon')?'<p class="note"><button type="button" data-do="metroStart" class="unpin">Start in the U12 tunnel</button> &nbsp; Northwick · Survival · Infected nearby</p>':''}
+        ${!app.game&&!app.online&&(app.mode==='survival'||app.mode==='explore')?'<p class="note"><button type="button" data-do="metroStart" class="unpin">Start in the U12 tunnel</button> &nbsp; Northwick · Halcyon · Survival</p>':''}
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
         <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
+        ${app.online?'':`<label class="testKit"><input id="rememberLook" type="checkbox" ${app.rememberLook?'checked':''}> Remember this look for new games <span>This device</span></label>`}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
