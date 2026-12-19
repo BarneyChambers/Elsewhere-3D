@@ -6,6 +6,7 @@ import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {dist,tile,add,facing} from '../src/geo.js'
 import {panel} from '../src/panels.js'
+import {bindings} from '../src/key-bindings.js'
 import {standardRules} from '../src/world-rules.js'
 import {metroVisit,enterMetro,openMetroPicker,chooseMetro,selectedMetro} from '../src/underworld-visits.js'
 
@@ -101,12 +102,17 @@ test('metro setup keeps customisation, kit and world rules, and unpin restores n
     'id="rule-population"','Infected presence is set to 0%','data-do="unpin"','data-do="begin"'])
     assert.ok(host.innerHTML.includes(part),part)
   assert.match(host.innerHTML,/id="testKit" type="checkbox"\s*>/)
+  assert.match(host.innerHTML,/<kbd>7<\/kbd> to equip the Warden rifle, <kbd>T<\/kbd> to fire and <kbd>R<\/kbd> to reload/)
+  t.after(()=>bindings.load())
+  assert(bindings.assign('slot7',0,'Numpad7').ok)
+  panel(app)
+  assert.match(host.innerHTML,/<kbd>Num 7<\/kbd> to equip the Warden rifle/)
   assert.doesNotMatch(host.innerHTML,/data-do="mode:|id="seed"|data-do="startSkiff"/)
   app.point=app.link=null
   panel(app)
   assert.match(host.innerHTML,/data-do="mode:explore"/)
   assert.match(host.innerHTML,/id="seed"/)
-  assert.doesNotMatch(host.innerHTML,/Northwick U12 tunnel mouth/)
+  assert.doesNotMatch(host.innerHTML,/Northwick U12 tunnel mouth|equip the Warden rifle/)
   assert.match(host.innerHTML,/data-do="metroStart"/)
   assert.match(host.innerHTML,/id="rememberLook"/)
   app.game={}

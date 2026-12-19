@@ -8,7 +8,9 @@ Build with `pnpm build`, then run `node tools/underworld-atlas.mjs`. Keep `dist/
 
 Click a station circle or search by name, then choose **Start near this station**. Select **Survival** for the outbreak or **Explore** to inspect architecture. This opens the game's normal new-run screen at the station centre. The actual stair can be on an adjacent street. Check the entrance sign and the platform boards. Follow the steps behind the gates. At the end of an island, the taper leads onto the track. A lower deck of an interchange may be several flights below the first platform.
 
-For a fight on the tracks choose **New game → Start in the U12 tunnel**. Pick a survivor and check the infected population in **Survival** before starting. The shortcut uses Halcyon and keeps your kit and rules. **Explore** and a population of zero both leave the tracks empty.
+For a fight on the tracks choose **New game → Start in the U12 tunnel**. Pick a survivor and set **Survival settings → Infected presence** to **100%** for the full crowd. The shortcut uses Halcyon and keeps your kit and rules. **Explore** and a population of zero both leave the tracks empty.
+
+You start with empty hands. With **Combat kit** enabled, the default keys are **7** to equip the Warden rifle, **T** to fire and **R** to reload. The metro setup screen shows your current bindings.
 
 To customise your survivor at a specific site, use a link such as `?visit=metro-infested&survivor=choose`. Without `&survivor=choose` the visit starts immediately with the default survivor. To reuse your appearance, check **Remember this look for new games** before starting. Uncheck it on a future new game to clear the preference. Each saved survivor still has their own appearance.
 
