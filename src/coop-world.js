@@ -166,6 +166,7 @@ export class CoopWorld{
     const changed=this.clearDrops()
     this.waiting=true
     this.peer=null
+    this.visitorPose=null
     // A missing pose can be a slow tab. Keep replay guards and outstanding
     // receipts for the same seat, but never execute stale actions on return.
     for(const c of this.outbox||[])if(c[0]==='take')this.pending.delete(c[4])
@@ -194,7 +195,7 @@ export class CoopWorld{
   get nearby(){return !!this.peer&&dist2(this.peer.p,this.g.p)<=radius**2}
   get visitor(){
     const p=this.peer
-    return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?p:null
+    return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?this.visitorPose:null
   }
   raidHit(a,power,source){return this.raids.hit(a,power,source)}
   raidShot(a,power){this.raids.raidShot(a,power)}
@@ -208,6 +209,13 @@ export class CoopWorld{
       return
     }
     this.peer=peer
+    // Render samples are replaced every frame. AI recognises one visitor
+    // throughout an approach, including the step back after a warning.
+    if(this.host){
+      const pose=this.visitorPose??={}
+      pose.p=peer.p;pose.y=peer.y
+      pose.speed=peer.speed;pose.crouch=peer.crouch
+    }
     this.waiting=false
     if(!this.nearby){
       this.release()

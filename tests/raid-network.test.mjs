@@ -18,6 +18,7 @@ import {attachShooting} from '../src/shot-network.js'
 import {selectGun} from '../src/field-state.js'
 import {action,keyAction} from '../src/server-actions.js'
 import {choiceIntent} from '../src/interaction-choice.js'
+import {useDoor} from '../src/interaction.js'
 import {carjack,canCarjack,hitGetaway,getawayDriver} from '../src/getaway.js'
 import {driverMount} from '../src/coach/plan.js'
 import {carBounds} from '../src/range.js'
@@ -371,6 +372,38 @@ test('the relay checks cover both ways, shifts warning times and applies each in
   assert.equal(b.raids.actors.get(chief.id).hp,100)
 })
 
+test('fresh visitor poses produce one warning and a safe retreat, then a new challenge on return',()=>{
+  const {a,b,send}=relay(),calls=[]
+  a.sound=key=>{if(key==='call')calls.push(a.time)}
+  function run(steps){
+    for(let i=0;i<steps;i++){
+      a.time+=.13;b.time+=.13
+      send()
+      a.raids.update(.13)
+    }
+  }
+  b.p=[0,-11]
+  run(12)
+  assert.equal(b.raids.notice.phase,'warn')
+  assert.equal(calls.length,1)
+  const deadline=b.raids.notice.end
+  b.p=[0,0]
+  run(6)
+  assert.equal(b.raids.notice.phase,'safe')
+  assert.equal(b.health,100)
+  assert(!a.raids.notice)
+  b.p=[0,-11]
+  run(6)
+  assert.equal(b.raids.notice.phase,'warn')
+  assert(b.raids.notice.end>deadline)
+  assert.equal(calls.length,2)
+  run(64)
+  assert.equal(b.raids.notice.phase,'hostile')
+  assert(a.space.open.has('willow/5')&&b.space.open.has('willow/5'))
+  assert.equal(a.health,100)
+  assert(b.health<100&&b.health>0)
+})
+
 test('a malformed private chase cannot consume a correction or leave a wound behind on departure',()=>{
   const {a,b,guest,host,send,snapshots}=relay()
   const [chief]=a.raids.actors.values()
@@ -577,6 +610,48 @@ test('a delayed hit uses the displayed guard and door, with one server-owned dea
   assert.equal(receipt.down,1)
   assert.equal(client.drops.filter(d=>d.id==='drop/'+chief.id).length,1)
   assert.deepEqual(client.cache['drop/'+chief.id],g.cache['drop/'+chief.id])
+})
+
+test('opening a shared door from a second seat cannot expose a guard to an earlier shot',async t=>{
+  const {a,b,engine,inputs,state}=await room(t,house)
+  engine.step(.1,inputs);state.sync()
+  const [chief]=a.raids.actors.values()
+  a.p=[0,-12];b.p=[1,-15];chief.p=[0,-19]
+  const client=home(),{request,send}=fire(a,client,chief.p,1.22)
+  assert(!client.shotFX.hit)
+  const door=b.space.get(b.p).doors.find(f=>f.id==='willow/5')
+  assert(useDoor(b,door))
+  assert(a.space.open.has(door.id))
+  a.time+=.18
+  assert(action(a,request))
+  assert(send())
+  const receipt=client.shots.trace.at(-1)
+  assert.equal(receipt.rewindMs,180)
+  assert.equal(receipt.reason,'wall')
+  assert.equal(chief.hp,124)
+  assert(!a.stats.raiders&&!b.stats.raiders)
+  assert(a.space.open.has(door.id)&&b.space.open.has(door.id))
+})
+
+test('a delayed shot cannot hit the old cabin occupant after a peer has taken the car',async t=>{
+  const {a,b,engine,state}=await room(t)
+  const v=event(a)
+  v.p=[0,-9];a.reindex(false)
+  engine.mirrorTraffic(b,a)
+  const seat=getawayDriver(v),client=scene(),{request,send}=fire(a,client,seat.p,seat.y)
+  assert(client.shotFX.hit)
+  approach(b,v)
+  assert(carjack(b,v))
+  state.sync()
+  const person=a.raids.actors.get('driver/'+v.id)
+  assert(person&&person.hp===100)
+  a.time+=.21
+  assert(action(a,request))
+  assert(send())
+  assert.equal(client.shots.trace.at(-1).down,0)
+  assert.equal(person.hp,100)
+  assert.equal(b.driving,v.id)
+  assert(!a.stats.drivers&&!a.drops.some(d=>d.id==='drop/'+person.id))
 })
 
 test('the historical cabin follows a speeding car but never opens another vehicle as a firing lane',()=>{
