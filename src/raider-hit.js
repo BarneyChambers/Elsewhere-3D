@@ -47,7 +47,7 @@ function silhouette(a,aim,seat,exit,minimum){
       let elbow,wrist
       if(down){
         elbow=point(.35,s*.278,-.124)
-        wrist=point(.17,s*.31,-.012)
+        wrist=point(.14,s*.30,-.165)
       }else if(a.role==='driver'){
         const hand=exit&&exitHand(s,lead===s,exit.brace)
         elbow=point(chest-.098,s*.265,.028)
@@ -128,7 +128,7 @@ export function hitHuman(g,hit,id,fx){
   const power=shotPower(id,distance,part,false)
   let hp
   if(driver){
-    hitGetaway(g,driver,power)
+    hitGetaway(g,driver,power,false,{part,weapon:id})
     hp=driver.driverHP??0
     if(!g.serverReplica)g.sound('shatter',body.p,.83,body.y)
   }else{

@@ -185,6 +185,7 @@ export class CoopWorld{
   }
   reset(){
     this.stale()
+    this.raids.reset()
     this.waiting=false
     this.seen=this.lastTicket=0
     this.pending=new Map()
@@ -205,7 +206,7 @@ export class CoopWorld{
   raidShot(a,power){this.raids.raidShot(a,power)}
   raidNotice(notice){if(this.host)this.raids.notice=notice}
   projectedCar(v){return this.raids.projected(v)}
-  getawayHit(v,power){return this.raids.driverHit(v,power)}
+  getawayHit(v,power,source){return this.raids.driverHit(v,power,source)}
   carjack(v){return this.raids.requestCar(v)}
   update(dt,peer){
     if(!peer||this.g.ready===false){
@@ -419,8 +420,8 @@ export class CoopWorld{
     if(!this.nearby||p.dead)return
     if(kind==='raid'||kind==='driver'||kind==='jack'){
       if(!g.dead&&sharedLayer(g,p)===false)this.raids.command(c)
-    }else if(kind==='resident'&&c.length===3&&sequence(ticket)&&g.mode==='survival'){
-      return this.raids.settle(id,value,reportWindow)
+    }else if(kind==='resident'&&(c.length===3||c.length===4)&&sequence(ticket)&&g.mode==='survival'){
+      return this.raids.settle(id,value,reportWindow,c[3],ticket)
     }else if(kind==='condition'&&g.mode==='survival'){
       return applyCondition(g,this.separated,id,value,c[3],c[4],this.localKills.get(id)>this.elapsed)
     }else if(kind==='door'&&typeof value==='boolean'){

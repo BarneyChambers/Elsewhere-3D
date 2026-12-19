@@ -79,9 +79,9 @@ export function carjack(g,v){
   return g.driving===v.id
 }
 
-export function hitGetaway(g,v,power,visitor=false){
+export function hitGetaway(g,v,power,visitor=false,source){
   if(!occupied(g,v)||!Number.isFinite(power)||power<=0)return false
-  if(g.coopWorld?.getawayHit?.(v,power))return true
+  if(g.coopWorld?.getawayHit?.(v,power,source))return true
   if(g.serverReplica)return false
   const damage=Math.ceil(power)
   if(v.driverHP<=damage)return recoverGetaway(g,v,'dead',visitor)

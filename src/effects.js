@@ -25,6 +25,15 @@ const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
 const scorch={zone:true,kind:'fire',radius:1.51,power:7,length:1.41}
 const spec=e=>typeof e.source==='string'&&(e.source==='fw188'?scorch:ordnance[e.source])
 const launcher=id=>typeof id==='string'&&(guns[id]?.family==='launcher'||id==='fw190')?id:'comet'
+
+// Both the local detonation and a relay check use the same catalogue.
+// A switched weapon never changes an already released projectile.
+export function blastProfile(e){
+  const style=spec(e),kind=style?.kind
+  const power=style?.power??(e.fast?guns[launcher(e.source)].power:161)
+  const size=style?style.radius/6.36:e.fast?clamp(Math.sqrt(power/guns.comet.power),.69,1.12):.8
+  return {power,size,radius:6.36*size,kind}
+}
 const eventValid=e=>e&&pair(e.p)&&pair(e.v)&&[e.y,e.rise,e.age].every(Number.isFinite)&&
   e.age>=0&&e.age<(e.stage&&spec(e)?.length||3)&&Math.abs(e.rise)<70&&Math.hypot(...e.v)<70&&
   typeof e.fast==='boolean'&&(!e.stage||(e.stage==='zone'?spec(e)?.zone:
@@ -385,10 +394,7 @@ export class Effects{
     // Retain the launcher's identity even after a weapon switch or save.
     // Old snapshots default to the original Comet. Never trust damage data
     // in a saved projectile, only the familiar catalogue key.
-    const style=spec(e),kind=style?.kind
-    const power=style?.power??(fast?guns[launcher(e.source)].power:161)
-    const size=style?style.radius/6.36:fast?clamp(Math.sqrt(power/guns.comet.power),.69,1.12):.8
-    const radius=6.36*size
+    const {power,size,radius,kind}=blastProfile(e)
     const {ground}=vertical(g.space,p,y),wet=g.space.water(p,y)&&y-ground<.43
     if(this.blasts.length>=limit)this.blasts.shift()
     this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet,kind})
@@ -421,7 +427,7 @@ export class Effects{
       if(!car.getaway||dist2(car.p,p)>(radius+3)**2)continue
       const driver=getawayDriver(car),k=probe(driver.p,driver.y-.18,car.id)
       if(k<=.001)continue
-      hitGetaway(g,car,power*Math.pow(k,.724))
+      hitGetaway(g,car,power*Math.pow(k,.724),false,{blast:true,from:p,blastY:y,weapon:e.source||'grenade'})
       humanHits++
       if(!car.driverHP)humanDown++
     }
