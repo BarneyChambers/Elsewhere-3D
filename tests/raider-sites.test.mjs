@@ -58,3 +58,16 @@ test('never squeeze guards into a new base, a cupboard or a blocked vestibule',(
   site.room.fittings=[{p,u:[1,0],w:18,h:2,d:21}]
   assert.deepEqual(findPosts(g.space,site),[])
 })
+
+test('a crew cannot move into a saved escort destination or an unclaimed radio rendezvous',()=>{
+  const d=house(),g=world({},d),site=holdouts(d,g.seedInt)[0]
+  g.partner={home:{p:[4,-13],y:0},joined:true}
+  assert.ok(claimedHome(g,site))
+  g.partner.home={p:[80,-33],y:0}
+  g.partner.post={p:[0,-14],y:0}
+  assert.ok(!claimedHome(g,site))
+  g.partner.joined=false
+  assert.ok(claimedHome(g,site))
+  g.partner.post.y=-16
+  assert.ok(!claimedHome(g,site))
+})

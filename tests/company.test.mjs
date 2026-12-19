@@ -10,7 +10,8 @@ import assert from 'node:assert/strict'
 import {people,partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {wound} from '../src/partner.js'
-import {dist,add} from '../src/geo.js'
+import {dist,add,line} from '../src/geo.js'
+import {house} from './raid-house.mjs'
 import {infected} from '../src/horde.js'
 import {advance,world,flat} from './fixture.mjs'
 
@@ -31,6 +32,74 @@ function start(tile=street()){
   g.readyAtSpawn()
   return g
 }
+test('a radio contact uses a surface address away from both the road and any occupied entrance',()=>{
+  const d=flat()
+  const address=(id,x,z,y=0,kind='home')=>d.doors.push({id,name:id,kind,p:[x,z],out:[0,1],y})
+  address('STAFF ONLY',0,-7,-15,'metro')
+  address('cellar',3,-8,-4)
+  address('carriageway',0,-12)
+  address('pavement',-15,-10)
+  d.features.push(line('primary',[[-8,-10],[8,-10]],{highway:'primary',width:6}))
+  const g=start(d)
+  assert.equal(g.partner.post.name,'pavement')
+  const h=world({},house())
+  h.mission={phase:4}
+  h.raids.update(0)
+  const [group]=h.raids.groups.values()
+  assert.ok(group)
+  findCompany(h)
+  assert.ok(h.partner)
+  assert.ok(dist(group.p,h.partner.p)>12)
+  assert.ok(dist(group.p,h.partner.home.p)>12)
+})
+
+test('a road-only rendezvous leaves the running lanes clear',()=>{
+  const d=flat()
+  d.features.push(line('street',[[0,-56],[0,56]],{highway:'primary',width:10}))
+  const g=start(d)
+  assert.ok(g.partner)
+  for(const p of [g.partner.p,g.partner.home.p])assert.ok(g.space.road(p).d>=5.4)
+})
+
+test('repair a legacy appointment on a subway door, keeping the survivor and any unrelated waypoint',()=>{
+  const d=street(),g=start(d)
+  const original=g.partner.id,home=structuredClone(g.partner.home)
+  d.doors[0].kind='metro';d.doors[0].y=-14
+  const marker=g.marker=[-33,20]
+  findCompany(g)
+  const t=g.partner
+  assert.equal(t.id,original)
+  assert.deepEqual(t.home,home)
+  assert.equal(g.marker,marker)
+  assert.notEqual(t.post.id,'11')
+  assert.deepEqual(t.p,t.post.p)
+  assert.ok(dist(t.p,[0,-7.18])<32)
+  const post=t.post
+  t.joined=true
+  t.p=[0,-7.18]
+  findCompany(g)
+  assert.equal(g.partner.post,post)
+  assert.deepEqual(g.partner.p,[0,-7.18])
+})
+
+test('a restored contact leaves the lane once, taking their own exact meeting pin along',()=>{
+  const d=street()
+  const road=line('street',[[0,-55],[0,55]],{highway:'primary',width:8})
+  const old=start(d)
+  old.marker=old.partner.p.slice()
+  const saved=structuredClone(old.snapshot())
+  const tile=street()
+  tile.features.push(road)
+  const restored=world({saved,mode:'explore'},tile)
+  restored.readyAtSpawn(true)
+  assert.ok(restored.space.road(restored.partner.p).d>4.4)
+  assert.deepEqual(restored.marker,restored.partner.p)
+  assert.deepEqual(old.partner.p,saved.partner.p)
+  const post=restored.partner.post
+  findCompany(restored)
+  assert.equal(restored.partner.post,post)
+})
+
 function recruit(tile){
   const g=start(tile)
   advance(g,1.7,{w:true});advance(g,.28)

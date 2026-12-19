@@ -1,3 +1,4 @@
+import {holdoutId} from '../src/raider-sites.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,MeshBasicMaterial,Scene,Skeleton,SkinnedMesh,Vector3} from 'three'
@@ -58,6 +59,15 @@ test('doors keep their poses between passes and across a change of sector',()=>{
   const point=mesh=>new Vector3().setFromMatrixPosition(mesh.matrixWorld).toArray()
   update()
   assert.deepEqual(point(leaf.mesh),[SIZE,5,0])
+  assert.equal(leaf.sign,undefined)
+  g.seedInt=321;g.mode='survival'
+  const guard={hp:90,role:'sentry',group:holdoutId(door.id,g.seedInt)}
+  g.raids={actors:new Map([['guard',guard]])}
+  update()
+  assert.equal(leaf.sign.parent,leaf.mesh)
+  assert.equal(leaf.sign.visible,true)
+  assert.equal(bay.sign,undefined)
+  const sign=leaf.sign.matrixWorld.clone()
   const closed=leaf.mesh.matrixWorld.clone()
   for(const id of ['a','b']){
     g.space.open.add(id)
@@ -67,6 +77,8 @@ test('doors keep their poses between passes and across a change of sector',()=>{
   update()
   assert.equal(leaf.mesh.rotation.y,-Math.PI/2+doorSwing/2)
   assert(!leaf.mesh.matrixWorld.equals(closed))
+  assert(!leaf.sign.matrixWorld.equals(sign))
+  guard.hp=0
   assert.deepEqual(point(bay.mesh),[SIZE+2,5+shutterHeight/2,0])
   assert.equal(bay.mesh.matrixWorld.elements[5],.5)
   assert.deepEqual(view.openLeaves,[leaf])
@@ -75,6 +87,8 @@ test('doors keep their poses between passes and across a change of sector',()=>{
   update()
   assert.deepEqual(point(floor),[0,0,0])
   assert.deepEqual(point(leaf.mesh),[0,5,0])
+  assert.equal(leaf.sign.visible,false)
+  view.signGeometry.dispose()
   assert.deepEqual(point(bay.mesh),[2,5+shutterHeight,0])
   let writes=0
   for(const mesh of [leaf.mesh,bay.mesh,floor])mesh.updateMatrix=()=>writes++

@@ -458,8 +458,6 @@ export class View {
     this.emptyShadow.compareFunction=THREE.LessEqualCompare
     this.emptyShadow.needsUpdate=true
     this.openLeaves=[]
-    this.heldHouses=new Set()
-    this.makeWarningSign=()=>visibleMesh(this.signGeometry??=geometry(signBatch()),this.mat,false)
     this.frame=target(4,4,true)
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
@@ -1132,7 +1130,8 @@ export class View {
     const {origin,quality:q,uniforms:u}=this,p=g.p
     const doorReach=selectedQuality(this)===0?34:doorRadius
     this.openLeaves.length=0
-    const held=raidDoors(g,this.heldHouses)
+    const held=raidDoors(g,this.heldHouses??=new Set())
+    if(held.size)this.makeWarningSign??=()=>visibleMesh(this.signGeometry??=geometry(signBatch()),this.mat,false)
     this.detailLate=0
     for(const t of this.tiles.values()){
       const d=t.d,x=d.origin[0]-origin[0],z=d.origin[1]-origin[1]

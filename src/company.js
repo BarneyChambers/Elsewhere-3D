@@ -1,7 +1,8 @@
+import {atRendezvous} from './raider-sites.js'
 import {recall,roundAction,roundGoal} from './last-round.js'
 import {separation} from './reunion.js'
 import {missionRules,replies} from './mission-rules.js'
-import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit} from './geo.js'
+import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit,width} from './geo.js'
 import {change,items,weight} from './items.js'
 
 const task=missionRules.lostPack
@@ -15,6 +16,32 @@ export function partnerRig(seed,hero){
   return Object.keys(people).filter(n=>n!==hero)[hash(seed+'|crew')%2]
 }
 
+// Projecting a subway entrance onto the street above can put someone
+// directly in a lane. Leave the approach to an occupied house clear as
+// well, including room for a visitor to stand within talking distance.
+function quietPost(g,p,y,door){
+  if(door&&(door.kind==='metro'||door.roller||door.pocket||Math.abs(door.y-y)>1.2))return false
+  const road=g.space.road(p)
+  if(road?.feature&&road.d<width(road.feature.tags)*.5+.48)return false
+  if(g.raids?.enabled)for(const s of g.raids.sites.values()){
+    if(!s.empty&&atRendezvous(s,p,y))return false
+  }
+  return true
+}
+
+// A safe spot for an arriving player can still be an unsafe place to
+// wait. Try the surrounding verges only if the original spot is exposed.
+function waitingSpot(g,centre,radius,range){
+  const a=g.space,p=a.safeSpot(centre,radius,true,range)
+  if(!p||quietPost(g,p,a.ground(p)))return p
+  for(let i=1;i<=48;i++){
+    const q=add(centre,facing(i*2.39996),range*Math.sqrt(i/48))
+    if(!a.get(q)||a.room(q)||a.water(q))continue
+    const y=a.ground(q)
+    if(quietPost(g,q,y)&&!a.solid(q,y,radius,1.84))return q
+  }
+}
+
 // Look for an existing street address, with enough clear ground to stand
 // outside the door. No map tags are changed or exported back to the atlas.
 function posts(g,withKind=false){
@@ -26,6 +53,7 @@ function posts(g,withKind=false){
     const d=dist(g.p,p)
     if(d<4.4||!a.get(p)||a.room(p)||a.water(p)||a.solid(p,a.height(p),.43))continue
     const y=a.ground(p)
+    if(!quietPost(g,p,y,door))continue
     const visible=d<36&&a.cast(g.p,g.y+1.23,p,y+1.18,.168)>.996
     const score=g.mode==='explore'?d+(1-dot(unit(sub(p,g.p)),forward))*12-(visible?32:0):
       Math.abs(d-42)+roll(hash(door.id),g.seedInt)*17-(visible?9:0)
@@ -37,9 +65,32 @@ function posts(g,withKind=false){
 function site(g,p,name){
   return {p,y:g.space.ground(p),name:g.space.road(p)?.name||name}
 }
+// Repair only an unclaimed, loaded meeting point from an earlier save.
+// Never move a recruited companion, a distant contact or a separate pin.
+function checkPost(g,t){
+  if(t.joined||t.travel||t.health<=0||g.serverReplica||!t.post?.p||!t.home?.p||!t.p)return
+  if(!g.space.get(t.p)||dist2(t.p,t.post.p)>.01)return
+  const door=t.post.id&&g.space.nearby(t.p,'doors',3).find(d=>d.id===t.post.id)
+  if(quietPost(g,t.p,t.y,door))return
+  let next=posts(g).filter(d=>dist2(d.p,t.p)<=32**2&&dist2(d.p,t.home.p)>24**2)
+    .sort((a,b)=>dist2(a.p,t.p)-dist2(b.p,t.p))[0]
+  if(!next){
+    const p=waitingSpot(g,t.p,.52,19)
+    if(!p)return
+    next=site(g,p,g.town)
+  }
+  if(g.marker&&dist2(g.marker,t.p)===0){
+    g.marker=next.p.slice()
+    g.route=g.directions=g.routePlan=null
+  }
+  // A resumed world can still share this record with the last checkpoint.
+  g.partner={...t,post:next,p:next.p.slice(),y:next.y,yaw:heading(sub(g.p,next.p))}
+}
+
 export function findCompany(g){
+  if(g.partner)return checkPost(g,g.partner)
   const after=task.unlock
-  if(!task.modes.includes(g.mode)||g.mode==='survival'&&g.mission?.phase!==missionRules[after.mission].stages[after.stage]||g.partner)return
+  if(!task.modes.includes(g.mode)||g.mode==='survival'&&g.mission?.phase!==missionRules[after.mission].stages[after.stage])return
   const a=g.space,list=posts(g)
   let post=list[0]
   // Exploration also works out of town. Give the hiker a rendezvous on
@@ -49,13 +100,13 @@ export function findCompany(g){
     for(let i=0;i<15;i++){
       const p=add(g.p,facing(g.camYaw+(i%2?1:-1)*(.123+i*.223)),g.mode==='explore'?10:28)
       const at=a.safeSpot(p,.52,true,4)
-      if(at&&a.cast(g.p,g.y+1.2,at,a.ground(at)+1.21,.31)>.995){
+      if(at&&quietPost(g,at,a.ground(at))&&a.cast(g.p,g.y+1.2,at,a.ground(at)+1.21,.31)>.995){
         post=site(g,at,g.town);break
       }
     }
   }
   if(!post){
-    const p=a.safeSpot(add(g.p,facing(g.camYaw),6),.42,true,18)
+    const p=waitingSpot(g,add(g.p,facing(g.camYaw),6),.42,18)
     if(!p)return
     post=site(g,p,g.town)
   }
@@ -66,7 +117,7 @@ export function findCompany(g){
     .sort((a,b)=>score(a)-score(b))[0]
   if(!home){
     const near=g.mission?.tower||add(post.p,facing(g.camYaw),49)
-    const p=a.safeSpot(near,.64,true,24)||a.safeSpot(g.p,.48,true,16)
+    const p=waitingSpot(g,near,.64,24)||waitingSpot(g,g.p,.48,16)
     if(!p)return
     home=site(g,p,g.mission?'Relay clearing':g.town)
   }

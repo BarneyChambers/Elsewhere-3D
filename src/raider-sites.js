@@ -31,10 +31,19 @@ export function holdouts(d,world){
   return selected
 }
 
+// The party needs room to speak and leave without tripping a warning.
+// Use the same clearance for existing appointments and new ones.
+export function atRendezvous(site,p,y){
+  return Math.abs(y-site.y)<2.6&&dist2(p,site.p)<14**2
+}
+
 // Never introduce an armed group into a survivor's established home when
 // an older run is opened, including homes whose main door has been sealed.
 export function claimedHome(g,site){
   const {room,door}=site
+  const t=g.partner
+  if(t?.home?.p&&atRendezvous(site,t.home.p,t.home.y))return true
+  if(t?.post?.p&&!t.joined&&atRendezvous(site,t.post.p,t.post.y))return true
   return g.homePin&&inShape(g.homePin.p,room)||g.structures.some(s=>
     s.door===door.id||inShape(s.p,room))||g.shelter?.some(s=>inShape(s.p,room))||false
 }
