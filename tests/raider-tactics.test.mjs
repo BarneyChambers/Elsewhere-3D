@@ -169,6 +169,61 @@ test('angry sentries push out after a retreating shooter and pursue on the stree
   assert(crew.some(a=>!outside(g,a)),'reserve did not abandon the house')
 })
 
+test('a running lure survives a checkpoint without a second throw or a new guard search timer',()=>{
+  const {g,team}=scene()
+  g.p=[-15,-9];g.camYaw=Math.PI/2
+  assert(g.use('lure'))
+  run(g,2)
+  assert.equal(team.phase,'investigate')
+  const saved=save(g)
+  validateSurvivor(saved)
+  assert.equal(saved.lures.length,1)
+  const next=world({saved},house())
+  next.readyAtSpawn(true)
+  assert.deepEqual(next.lure,g.lure)
+  assert(!next.bag.lure)
+  const [e]=next.horde.sounds.events
+  assert(e.decoy&&e.radius===47)
+  assert.equal(e.at,g.lure.until-8)
+  const before=team.remaining
+  run(next,.5)
+  const crew=next.raids.groups.get(team.id)
+  assert(crew.remaining<before&&crew.trail.age>=2)
+  const again=world({saved:save(next)},house())
+  again.readyAtSpawn(true)
+  assert.equal(again.lure.until,g.lure.until)
+  run(again,5.6)
+  assert(!again.horde.sounds.events.some(e=>e.lure))
+  assert(!Object.hasOwn(save(again),'lures'))
+})
+
+test('overlapping lures use the remaining time on the room clock and reject implausible saves',()=>{
+  const {g}=scene()
+  g.p=[-15,-9];g.camYaw=Math.PI/2
+  g.bag.lure=2
+  assert(g.use('lure'))
+  run(g,1)
+  g.camYaw=0
+  assert(g.use('lure'))
+  run(g,.5)
+  const s=save(g)
+  assert.equal(s.lures.length,2)
+  validateSurvivor(s)
+  for(const [time,count] of [[0,2],[s.time,2],[s.time+7,1],[s.time+9,0]]){
+    const next=world({saved:structuredClone(s)},house())
+    next.time=time
+    next.readyAtSpawn(true)
+    assert.equal(next.horde.sounds.events.filter(e=>e.lure).length,count)
+    if(count)assert(Math.abs(next.lure.until-(7.5+Math.min(time,s.time)))<.001)
+    else assert(!next.lure)
+  }
+  const e=s.lures[0]
+  for(const lures of [null,Array(9).fill(e),[null],[{...e,p:[]}],[{...e,until:s.time+9}],[{...e,until:0}],[{...e,y:32001}],s.lures.slice().reverse()]){
+    assert.throws(()=>validateSurvivor({...s,lures}),/lure/i)
+  }
+  assert.throws(()=>validateSurvivor({...s,lures:[{...e,y:NaN}]}),/saved values/i)
+})
+
 test('a search checkpoint keeps the whole route, the threat clock and the wounded scout outdoors',()=>{
   const {g,crew,team}=scene()
   g.p=[-11,-24]

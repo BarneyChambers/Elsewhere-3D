@@ -219,8 +219,9 @@ export class Survival {
     }else if(id==='lure'){
       const d=facing(this.camYaw),end=add(this.p,d,16)
       const r=this.space.cast(this.p,this.y+1.12,end,this.y+.55,.08)
-      const p=add(this.p,d,Math.max(1,16*r-.51))
-      this.horde.hear(p,47,8,true);this.sound('lure',p);this.lure={p,until:this.time+8}
+      const p=add(this.p,d,Math.max(0,16*r-.51))
+      const y=this.space.get(p)?this.space.ground(p,this.y):this.y
+      this.horde.lure(p,y);this.sound('lure',p)
       this.gesture={name:'OverhandThrow',length:.76}
     }else if(id==='fuel'||id==='service'){
       return this.serviceVehicle(id)

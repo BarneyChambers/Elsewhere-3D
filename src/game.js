@@ -161,6 +161,7 @@ export class Game extends Survival{
       for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(v.rolling&&v.id!==this.driving)this.rolling.set(v.id,v)
       upgradeKit(this)
       this.resumeFloor=saved.floor
+      if(saved.lures)this.resumeSounds={time:this.time,lures:saved.lures}
       this.support=saved.support||null
       this.space.open=new Set(saved.open||[])
       this.enemies=(saved.enemies||[]).slice(0,this.mode==='horde'?MAX_INFECTED:1000).map(infectedState)
@@ -356,6 +357,10 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
+    if(this.resumeSounds){
+      this.horde.resumeLures(this.resumeSounds)
+      this.resumeSounds=null
+    }
     if(freshRelay)this.relayConnected=connectRelay(this)
     if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
@@ -424,6 +429,9 @@ export class Game extends Survival{
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
     if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
+    for(const e of this.horde.sounds.events)if(e.lure&&e.until>this.time){
+      (state.lures??=[]).push({p:e.p.slice(),y:e.y,until:e.until})
+    }
     const home=this.space.room(this.p)
     if(!this.flight&&!this.pilot&&!this.helm&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     if(!this.flight&&!this.pilot&&!this.helm){
@@ -508,6 +516,7 @@ export class Game extends Survival{
     }
     this.indexBarricades()
     this.horde=new Horde(this)
+    this.lure=this.resumeSounds=null
     this.log('Travelled to '+this.town)
   }
   nextRound(){

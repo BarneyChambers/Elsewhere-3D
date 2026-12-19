@@ -511,6 +511,30 @@ export class Horde{
     if(this.noise?.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
     this.noise=sound
   }
+  lure(p,y,until=this.g.time+8){
+    const g=this.g
+    const e=this.sounds.emit(g,p,47,until-g.time,true,y)
+    e.lure=true
+    e.at=until-8
+    this.noise=e
+    g.lure={p:e.p,y:e.y,until}
+    return e
+  }
+  // Restore after loading the floor, so a station alarm never leaks up
+  // to street level. A room clock may have advanced or started over.
+  resumeLures(saved){
+    const g=this.g,offset=Math.min(0,g.time-saved.time)
+    for(const {p,y,until} of saved.lures){
+      if(until+offset<=g.time||!g.space.get(p))continue
+      const e=this.lure(p,y,until+offset)
+      e.resumed=true
+      // The guard's newer lead and its deadline already came from the
+      // checkpoint. Ringing for the infected must not restart that search.
+      for(const group of g.raids.groups.values())if(group.trail&&g.time-group.trail.age>=e.at-.01){
+        (group.consumed??=new WeakSet()).add(e)
+      }
+    }
+  }
   // Killed IDs are permanent. These smaller, temporary footprints also
   // stop never-admitted occupants backfilling the fight when slots free up.
   // Horizontal departure, not time or another storey, ends protection.

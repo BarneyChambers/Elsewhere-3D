@@ -350,6 +350,11 @@ function validate(state,seed,cache){
   if(state.outfit!==undefined)check(id(state.outfit)&&Object.hasOwn(outfits,state.outfit),'outfit')
   check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
   check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')
+  if(state.lures!==undefined){
+    const lures=list(state.lures,'noise lures')
+    check(lures.length<=8&&lures.every((e,i)=>record(e)&&point(e.p)&&within(e.y,-12000,32000)&&
+      within(e.until,state.time,state.time+8)&&e.until>state.time&&(!i||e.until>=lures[i-1].until)),'noise lures')
+  }
   check(within(state.health)&&state.health>0,'health')
   if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
   if(state.garments!==undefined)check(validGarments(state.garments),'clothing care')

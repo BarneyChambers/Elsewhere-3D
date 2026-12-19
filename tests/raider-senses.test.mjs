@@ -93,6 +93,30 @@ test('a live distraction wins over weaker sound and spent, underground or friend
   assert.equal(heard(),undefined)
 })
 
+test('a point-blank lure throw stays on the survivor’s side of closed doors and walls',()=>{
+  for(const x of [0,-4]){
+    const {g,team}=scene()
+    g.p=[x,-15.5]
+    assert(g.use('lure'))
+    const clue=listenOut(g,team)
+    assert.equal(clue.kind,'lure')
+    assert.deepEqual(clue.p,g.lure.p)
+    assert(clue.p[1]>-16&&clue.p[1]<=g.p[1])
+  }
+})
+
+test('an open entrance allows the lure through and the clue belongs on the landing floor',()=>{
+  const {g,team}=scene()
+  g.p=[0,-5];g.y=.38
+  g.space.open.add('willow/5')
+  assert(g.use('lure'))
+  const clue=listenOut(g,team)
+  assert(clue.p[1]<-16)
+  assert.equal(clue.y,g.space.ground(g.lure.p,g.y))
+  assert.equal(g.lure.y,clue.y)
+  assert.notEqual(clue.y,g.y)
+})
+
 test('a latch carries inside the house but a scout opening their own door generates no new lead',()=>{
   const {g,team}=scene()
   const {door}=g.raids.sites.get(team.id)

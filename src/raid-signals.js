@@ -7,7 +7,7 @@ import {incoming} from './raider-cover.js'
 // Send one short-lived acoustic clue alongside the usual actions. Never
 // insert it into the reliable inventory queue or delay a shot for a step.
 const quantize=n=>Math.round(n*100)/100
-const fresh=(g,e)=>e&&!e.squad&&!e.metro&&e.until>g.time&&g.time-e.at<.65
+const fresh=(g,e)=>e&&!e.resumed&&!e.squad&&!e.metro&&e.until>g.time&&g.time-e.at<.65
 const direct=id=>typeof id==='string'&&Object.hasOwn(guns,id)&&id!=='fw190'&&
   (guns[id].family!=='launcher'||id==='fw188')
 

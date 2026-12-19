@@ -406,7 +406,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
     else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   }
-  if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
+  if(g.lure&&g.lure.until>g.time)mark(g.lure.p,(g.lure.y??g.space.height(g.lure.p))+1.1,'','sound')
   const vessel=!lift&&visibleBoat(g)
   if(vessel)mark(vessel.p,vessel.waterY+vessel.plan.freeboard+1.37,'waypoint','boat')
   if(!g.flight&&!g.glasses&&!g.pilot&&!g.helm&&!g.driving&&g.planes?.size){
