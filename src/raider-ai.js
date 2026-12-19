@@ -1,4 +1,4 @@
-import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse} from './raider-senses.js'
+import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse,sight} from './raider-senses.js'
 import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
@@ -17,7 +17,7 @@ const grace=5.5
 const awake=a=>a.hp>0&&!a.stun
 
 export function receiveShot(g,a,power){
-  if(!alive(g)||g.mode!=='survival'||g.benchmark||g.serverReplica||!a||a.hp<=0||
+  if(!alive(g)||g.mode!=='survival'||g.benchmark||g.serverReplica||!a||!armed(a)||
     !(power>0&&power<=22)||!shotPath(g.space,a,g))return false
   if(g.evading&&g.evading.progress>.13&&g.evading.progress<.8)return false
   if(g.driving){
@@ -56,14 +56,25 @@ function tell(g,group,site,t,phase){
   if(fresh){
     group.heard=new WeakSet()
     group.lastCall=phase
+    // The bearing belongs to the shout. A scout who intercepted someone
+    // in the street does not shout from a door twenty metres behind them.
+    if(!safe){
+      group.origin=null
+      for(const b of group.members){
+        if(!armed(b)||b.stun||dist2(t.p,b.p)>10**2||g.space.room(b.p,b.y)===site.room||
+          group.origin&&dist2(t.p,b.p)>=dist2(t.p,group.origin.p)||!sight(g,b,t))continue
+        group.origin={p:b.p.slice(),y:b.y}
+      }
+    }
   }
+  const origin=group.origin||site
   // Focus chooses the closest threat. Everyone at the entrance still has
   // to hear the same order, even when joining halfway through a warning.
   const notify=peer=>{
     if(!peer||group.heard.has(peer))return
     if(peer!==t&&!(safe?previous?.has(peer):group.seen?.has(peer)))return
     group.heard.add(peer)
-    announce(g,peer,phase,site.p,site.y,text,duration,warn?group.remaining:null)
+    announce(g,peer,phase,origin.p,origin.y,text,duration,warn?group.remaining:null)
     if(warn)peer.log?.('Armed raiders at '+site.door.name+'. They warned me to leave.')
   }
   notify(t)
@@ -71,8 +82,8 @@ function tell(g,group,site,t,phase){
   else notify(g)
   notify(g.coopWorld?.visitor)
   if(fresh&&!safe){
-    g.sound(warn?'raidWarning':'raidHostile',site.p,1,site.y,{line:text})
-    g.horde.hear(site.p,22,1.6,false,site.y,group.id)
+    g.sound(warn?'raidWarning':'raidHostile',origin.p,1,origin.y,{line:text})
+    g.horde.hear(origin.p,22,1.6,false,origin.y,group.id)
   }
 }
 
@@ -83,7 +94,7 @@ function trail(group,clue){
 }
 
 export function provoke(g,group,site,t=g,source={}){
-  if(group.phase==='flee')return
+  if(group.phase==='flee'||!group.members.some(armed))return
   if(group.phase!=='hostile'){
     group.phase='hostile'
     group.attackAt=g.time
@@ -173,11 +184,14 @@ function fire(g,group,a,t){
 }
 
 export function think(g,group,site){
-  const t=focus(g,group,site)
-  observe(g,group,site,t,listenOut(g,group)||!t&&lostGlimpse(g,group))
+  const ready=group.members.some(armed)
+  const t=ready&&focus(g,group,site)
+  if(ready)observe(g,group,site,t,listenOut(g,group)||!t&&lostGlimpse(g,group))
+  else if(group.phase!=='idle')standDown(g,group,site)
   if(group.phase!=='idle'&&(!group.scouts||group.scouts.some(a=>!armed(a))))dispatch(group)
   if(group.phase==='hostile'&&t&&!g.space.open.has(site.door.id)&&canOpen(g,site.door)&&
     dist2(t.p,site.p)<12**2&&front(g,site,t)&&group.members.some(a=>awake(a)&&armed(a)&&
+      Math.abs(a.y-site.y)<.42&&dist2(a.p,site.p)<1.74**2&&
       g.space.cast(a.p,a.y+1.3,site.p,site.y+1.3,.06,site.door)>.997)){
     useDoor(g,site.door,group.id)
     group.volley=Math.max(group.volley,.52)

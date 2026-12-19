@@ -5,7 +5,7 @@ import {holdouts,claimedHome,findPosts,footingClear} from './raider-sites.js'
 import {newGroup,newMember,postGuard,restoreRaidState,saveRaidState,rememberScar,clearScar,scarRows} from './raid-state.js'
 import {woundRaider} from './raider-injury.js'
 import {announce,think,provoke,receiveShot,flee} from './raider-ai.js'
-import {moveGuard} from './raider-tactics.js'
+import {moveGuard,armed} from './raider-tactics.js'
 import {raiderFooting} from './raider-route.js'
 
 const retireAt=154,admitAt=126
@@ -112,7 +112,7 @@ export class Raids{
   }
   danger(){
     if(!this.enabled)return false
-    for(const a of this.actors.values())if(a.hp>0&&a.role!=='driver'&&dist2(a.p,this.g.p)<15**2&&
+    for(const a of this.actors.values())if(armed(a)&&dist2(a.p,this.g.p)<15**2&&
       Math.abs(a.y-this.g.y)<3.5)return true
     return false
   }

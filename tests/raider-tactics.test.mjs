@@ -117,12 +117,14 @@ test('a sprint outside the blind wall brings a patrol around the building, quiet
 })
 
 test('an investigator who actually finds someone gives a full warning before firing',()=>{
-  const {g,crew,team}=scene()
+  const {g,crew,team,site}=scene()
   g.p=[6,-4]
   g.horde.hear(g.p,74,2)
   for(let i=0;i<80&&team.phase!=='warn';i++)run(g,.15)
   assert.equal(team.phase,'warn')
   assert(g.raids.notice.end-g.time>5)
+  assert(distance(crew,g.raids.notice.p)<.4,'the call came from the investigator')
+  assert(dist(g.raids.notice.p,site.p)>3,'the warning did not point back to an empty doorway')
   run(g,4.5)
   assert(!crew.some(a=>a.shots))
   g.p=[21,2]
@@ -205,6 +207,33 @@ test('loss of support changes the fight, and a disabled gun never fires',()=>{
   assert(crew.every(a=>!a.shots))
   assert.equal(scout.travel,0)
   assert(crew.some(a=>a.travel>1&&a.state==='retreat'))
+  assert.equal(g.raids.danger(),false)
+  assert.equal(g.raids.receive(chief,18),false)
+  assert(!g.raids.notice||g.raids.notice.phase!=='hostile')
+})
+
+test('a warning brings a guard to the latch and a sustained gunfight makes a shooter change position',()=>{
+  const {g,team,crew,site}=scene()
+  g.p=[0,-11]
+  run(g,3)
+  assert.equal(team.phase,'warn')
+  assert(distance(crew,site.p)<1.65)
+  assert(!g.space.open.has(site.door.id))
+  assert.equal(g.health,100)
+  run(g,2.4)
+  assert(!g.space.open.has(site.door.id))
+  let moved=false
+  const points=new Map()
+  for(let i=0;i<40;i++){
+    run(g,.13)
+    for(const a of crew){
+      if(!a.shots)continue
+      if(!points.has(a))points.set(a,a.p.slice())
+      if(dist(a.p,points.get(a))>.55)moved=true
+    }
+  }
+  assert(g.space.open.has(site.door.id))
+  assert(moved)
 })
 
 test('a reloading guard cannot fire on the first frame of rising from cover',()=>{

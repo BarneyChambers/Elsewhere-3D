@@ -11,7 +11,7 @@ const away=(a,site)=>!close(a,{p:a.post,y:site.y},.35)
 const home=(a,site)=>({p:a.post,y:site.y,open:true})
 const occupied=(group,a,p,y)=>group.members.some(b=>b!==a&&b.hp>0&&Math.abs(b.y-y)<1.6&&
   (dist2(b.p,p)<.88**2||b.goal&&dist2(b.goal.p,p)<.8**2))
-export const armed=a=>a.hp>0&&!disarmed(a)&&!crawling(a)
+export const armed=a=>a.hp>0&&a.role!=='driver'&&!disarmed(a)&&!crawling(a)
 export const stride=a=>crawling(a)?0:a.missing&legs?.44:1
 
 // Only the assigned scouts leave the house. Keep the same assignment as
@@ -155,7 +155,7 @@ function freeShot(group,a,t,p=a.p){
 // reload. A position for leaning back out must have an actual firing lane.
 function sidestep(g,group,site,a,t,cover,reserve){
   const f=unit(sub(t.p,a.p)),side=normal(f)
-  const sign=roll(a.seed,43)>.5?1:-1
+  const sign=(roll(a.seed,43)>.5?1:-1)*(a.shots%2?-1:1)
   let fallback
   for(const [x,z] of [[1,0],[-1,0],[1.83,.55],[-1.83,.55],[.48,1.28],[-.48,1.28],[0,-1.35]]){
     const p=add(add(a.p,side,x*sign),f,cover?-Math.abs(z):z)
@@ -199,9 +199,36 @@ function engage(g,group,site,a,t,index){
     order(a,'aim',a.peek,1.91,t)
   }else{
     a.peek=null
-    order(a,'aim',null,0,t)
+    // A short bound between shots makes the next peek less predictable.
+    // Do not step out of the house just to change the firing angle.
+    if(!t.infected&&a.shots&&a.shifted!==a.shots&&g.time-a.shotAt>.17&&g.time-a.shotAt<1.14){
+      a.shifted=a.shots
+      a.shift=sidestep(g,group,site,a,t,false,index<0||g.space.room(a.p,a.y)===site.room)
+      a.shiftUntil=g.time+.85
+    }
+    order(a,'aim',g.time<a.shiftUntil?a.shift:null,1.68,t)
   }
   return clear
+}
+
+function challenge(g,group,site,a,t){
+  let goal
+  if(group.scouts?.[0]===a&&!g.space.open.has(site.door.id)&&!g.space.blocked.has(site.door.id)&&
+    dist2(site.p,t.p)<11**2&&g.space.room(a.p,a.y)===site.room&&g.space.room(t.p,t.y)!==site.room){
+    if(!a.threshold||a.threshold.nav!==g.navVersion){
+      const base=add(site.p,site.door.out,-1.12)
+      a.threshold={nav:g.navVersion}
+      for(const side of [-.48,.48,0]){
+        const p=add(base,site.door.u,side)
+        if(footingClear(g.space,site.room,p)&&!occupied(group,a,p,site.y)){
+          a.threshold.goal={p,y:site.y,open:false}
+          break
+        }
+      }
+    }
+    goal=a.threshold.goal
+  }
+  order(a,'warn',goal,1.61,t)
 }
 
 export function decide(g,group,site,a,t,intruder){
@@ -243,7 +270,7 @@ export function decide(g,group,site,a,t,intruder){
   }
   a.ducking=false
   if(target)return engage(g,group,site,a,target,index)
-  if(t){order(a,'warn',null,0,t);return}
+  if(t){challenge(g,group,site,a,t);return}
   if(relief?.cover===a){
     a.patrol=null
     order(a,'guard',relief.goal,3.46,relief.point)
