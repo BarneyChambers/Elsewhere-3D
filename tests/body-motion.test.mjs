@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Vector3} from 'three'
+import {AnimationMixer,Box3,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
+import {PackStage} from '../src/pack-stage.js'
+import {standingClip} from '../src/stride.js'
+import {starterDNA} from '../src/wardrobe/identity.js'
+import {changeBuild} from '../src/wardrobe/dna.js'
 import {companionPose} from '../src/partner.js'
 import {roofAt} from '../src/vehicle-surface.js'
 import {flat,input,world} from './fixture.mjs'
@@ -38,6 +42,143 @@ const soles=a=>a.feet.legs.map(leg=>{
   return y
 })
 const boots=a=>a.feet.legs.map(l=>position(l.boot).sub(a.root.position).setY(0))
+
+function standing(a){
+  const inverse=a.root.quaternion.clone().invert()
+  const relative=(b,c)=>position(b).sub(position(c)).applyQuaternion(inverse)
+  const bend=(x,y,z)=>relative(y,x).angleTo(relative(z,y))
+  const [left,right]=a.feet.legs
+  const stance=relative(left.boot,right.boot)
+  assert(stance.x>.21&&stance.x<.3,'ankle spacing '+stance.x)
+  assert(Math.abs(stance.z)<.12,'stagger '+stance.z)
+  for(const [i,{upper,lower,boot}] of a.feet.legs.entries()){
+    const arm=a.swing.arms[i],wrist=relative(arm.hand,upper)
+    const knee=bend(upper,lower,boot),elbow=bend(arm.upper,arm.hand.parent,arm.hand)
+    assert(knee>.015&&knee<.4,'knee flexion '+knee)
+    assert(elbow>.15&&elbow<.43,'elbow flexion '+elbow)
+    assert(Math.abs(wrist.z)<.123&&Math.abs(wrist.x)<.24&&wrist.y<.087,'wrist '+wrist.toArray())
+  }
+  assert(soles(a).every(y=>Math.abs(y)<.014),'sole heights '+soles(a))
+}
+
+// Test the fitted hands and clothing, not just the imported clearance hull.
+function fittedClearance(a){
+  const m=a.clothes,{position:p,skinIndex}=m.geometry.attributes
+  const hands=[[],[]],body=[],floor=[Infinity,Infinity]
+  for(let i=0;i<p.count;i++){
+    const side=p.getX(i)>0?0:1,y=p.getY(i)
+    if(y>.06&&(y<.55||y>1.14))continue
+    const b=m.skeleton.bones[skinIndex.getX(i)].name
+    const v=m.applyBoneTransform(i,new Vector3().fromBufferAttribute(p,i)).applyMatrix4(m.matrixWorld)
+    if(y<.06)floor[side]=Math.min(floor[side],v.y)
+    else if(b.endsWith('Hand'))hands[side].push(v)
+    else if(/Hips|UpLeg|Spine/.test(b))body.push(v)
+  }
+  assert(floor.every(y=>Math.abs(y)<.015),'fitted boot heights '+floor)
+  assert(body.length)
+  for(const points of hands){
+    assert(points.length)
+    const box=new Box3().setFromPoints(points).expandByScalar(.008)
+    for(const v of body)if(box.containsPoint(v))
+      assert(points.every(p=>p.distanceToSquared(v)>.008**2),'hand too close to clothing')
+  }
+}
+
+for(const name of Object.keys(outfits)){
+  test(name+' stands at ease in the pack and studio, keeping refits independent of the source idle',async()=>{
+    const a=await rig(name),g=world({mode:'explore',outfit:name})
+    const stage=Object.assign(new PackStage(),{name,pending:Promise.resolve(a),paint(){}})
+    await stage.draw({game:g,view:{player:a}},{isConnected:true,clientWidth:200})
+    standing(a);fittedClearance(a)
+    const sk=a.mesh.skeleton,inverse=sk.boneInverses[sk.bones.indexOf(a.head)]
+    const gaze=new Vector3(0,0,1).transformDirection(inverse).transformDirection(a.head.matrixWorld)
+    assert(Math.abs(gaze.y)<.07,'raised or tucked chin '+gaze.y)
+    const source=a.clips.Idle_Loop,original=source.tracks.map(t=>t.clone())
+    const clip=standingClip(source,a.mesh.skeleton,name)
+    clip.fit(a.fitted,a.identity.traits)
+    assert.deepEqual(clip.tracks,a.clips.Standing.tracks)
+    const mixer=new AnimationMixer(a.root),action=mixer.clipAction(clip).play()
+    const breath=[],start=boots(a)
+    for(let i=0;i<=24;i++){
+      mixer.setTime(i*clip.duration/24)
+      a.root.updateMatrixWorld(true)
+      standing(a)
+      if(i%4===0)fittedClearance(a)
+      boots(a).forEach((p,j)=>assert(p.distanceTo(start[j])<.002))
+      breath.push(new Vector3(0,-.1,.125).applyMatrix4(a.chest.matrixWorld).y)
+    }
+    const lift=Math.max(...breath)-Math.min(...breath)
+    assert(lift>.002&&lift<.012,'chest rise '+lift)
+    mixer.setTime(.86)
+    const at=action.time
+    const arm=clip.tracks.find(t=>t.name==='RightArm.quaternion')
+    const initial=arm.values.slice(),starter=starterDNA(name)
+    g.camYaw=g.yaw=Math.PI
+    for(const build of ['Heavy','Skinny',null]){
+      g.dna=build?changeBuild(starter,build):starter
+      pose(a,g,0)
+      clip.fit(a.fitted,a.identity.traits)
+      clip.fit(a.fitted,a.identity.traits)
+      assert.deepEqual(clip.tracks,a.clips.Standing.tracks)
+      assert.equal(action.time,at)
+      if(build)assert.notDeepEqual(arm.values,initial)
+      else assert.deepEqual(arm.values,initial)
+      fittedClearance(a)
+    }
+    assert.deepEqual(source.tracks,original)
+  })
+
+  test(name+' releases the resting lean into the first step and settles facing forward after turning',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120]){
+      const g=world({mode:'explore',outfit:name})
+      Object.defineProperty(g,'degrees',{value:18})
+      a.reset()
+      let previous
+      const frame=keys=>{
+        tick(a,g,keys,1/hz)
+        const inverse=a.root.quaternion.clone().invert()
+        const wrists=a.swing.arms.map(arm=>position(arm.hand).sub(a.root.position).applyQuaternion(inverse))
+        if(previous)wrists.forEach((p,i)=>assert(p.distanceTo(previous[i])*hz/60<.055,'wrist jump at '+a.time))
+        previous=wrists
+      }
+      for(let i=0;i<hz;i++)frame({})
+      for(const key of ['w','d','s'])for(let i=0;i<1.48*hz;i++)frame({[key]:true,slow:true})
+      assert.equal(a.actions.Standing.weight,0)
+      for(let i=0;i<1.65*hz;i++)frame({})
+      assert(a.actions.Standing.weight>.99)
+      assert(Math.abs(a.look)<.1&&Math.cos(a.poseYaw-g.camYaw)<-.99)
+      standing(a);fittedClearance(a)
+    }
+  })
+
+  test(name+' recovers a quiet stance one boot at a time after landing or stopping in a crouch',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120])for(const jump of [true,false]){
+      const g=world({mode:'explore',outfit:name})
+      const frame=keys=>tick(a,g,keys,1/hz)
+      a.reset()
+      g.crouch=!jump
+      if(!jump)for(let i=0;i<hz;i++)frame({w:true})
+      for(let i=0;i<hz;i++)frame({})
+      g.crouch=false
+      const steps=new Set()
+      for(let i=0;i<hz*2.7;i++){
+        const previous=boots(a)
+        frame({jump:jump&&i===0})
+        if(a.balance.idle<.8)continue
+        const heights=soles(a)
+        assert(Math.min(...heights)<.018)
+        for(const [j,p] of boots(a).entries()){
+          if(heights[j]>.032)steps.add(j)
+          if(heights[1-j]>.032)assert(p.distanceTo(previous[j])<.004,'support boot slid')
+        }
+      }
+      assert.equal(steps.size,2)
+      standing(a)
+    }
+  })
+}
 
 for(const name of Object.keys(outfits)){
   test(name+' plants both boots while resting and crouching, then steps to turn',async()=>{
@@ -395,8 +536,7 @@ for(const name of Object.keys(outfits)){
           else stance[j]=ankle
         }
         if(i>hz&&keys.a){
-          const planted=a.used.find(x=>x.getClip().name==='Idle_Loop')
-          assert(!planted||planted.weight<.01)
+          assert(a.actions.Idle_Loop.weight<.01&&a.actions.Standing.weight<.01)
           assert(Math.min(...soles(a))<.044)
         }
       }

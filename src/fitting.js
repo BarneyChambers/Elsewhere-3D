@@ -5,13 +5,12 @@ import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression} from './expression.js'
-import {sprintClip} from './stride.js'
+import {sprintClip,standingClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {studioHTML} from './wardrobe/studio-view.js'
 
 // Both view buttons select stops on the same continuous zoom range.
 const faceZoom=6.5,minZoom=.72
-const options=['Idle_Loop','walk','Sprint_Loop','Idle_Talking_Loop']
 const $=id=>document.getElementById(id)
 export const fittingHTML=app=>studioHTML(app,outfits)
 function discard(rig){
@@ -187,7 +186,8 @@ export class Fitting{
       this.mixer=new THREE.AnimationMixer(root)
       const clip=key=>animations.find(a=>a.name===key)
       const sprint=sprintClip(clip('Sprint_Loop'),clip('run'))
-      this.actions=options.map(key=>this.mixer.clipAction(key==='Sprint_Loop'?sprint:clip(key)))
+      const standing=this.rig.standing=standingClip(clip('Idle_Loop'),mesh.skeleton,name)
+      this.actions=[standing,clip('walk'),sprint,clip('Idle_Talking_Loop')].map(a=>this.mixer.clipAction(a))
       this.active=null;this.transition()
     }catch(err){
       if(ticket===this.ticket&&$('stageStatus'))$('stageStatus').textContent='Preview unavailable'
@@ -204,6 +204,7 @@ export class Fitting{
       return
     }
     const {state,traits,hasHeadgear}=studioIdentity(code,this.stage,hideGear)
+    rig.standing.fit(state,traits)
     rig.hasHeadgear=hasHeadgear
     rig.hideGear=hideGear
     this.headgearChanged?.(this.inspectHead&&hasHeadgear)
