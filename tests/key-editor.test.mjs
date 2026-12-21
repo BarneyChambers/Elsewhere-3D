@@ -55,7 +55,8 @@ test('the editor starts at a visible control and wraps Tab in the frontmost dial
   }
   tab(editor,true,bottom)
   tab(editor,false,top)
-  const key={...control(),dataset:{keySlot:'0'},hasAttribute:s=>s==='data-key-slot',
+  const key={...control(),scrollIntoView(options){this.revealed=options.block},
+    dataset:{keySlot:'0'},hasAttribute:s=>s==='data-key-slot',
     closest:s=>s==='button'?key:{dataset:{action:'journal'}}}
   editor.onclick({target:key})
   assert.equal(document.activeElement,listen)
@@ -63,6 +64,7 @@ test('the editor starts at a visible control and wraps Tab in the frontmost dial
   tab(capture,false,listen)
   capture.onkeydown({code:'Escape',stopPropagation(){},preventDefault(){}})
   assert.equal(document.activeElement,key)
+  assert.equal(key.revealed,'nearest')
 })
 
 test('conflict feedback names the action, actual context, swap and recovery options',()=>{

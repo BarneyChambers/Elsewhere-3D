@@ -79,12 +79,18 @@ export function editKeys(host,settings,save,finish){
     render()
     notice.textContent=save(bindings.save())?message:'Applied for this visit. This browser cannot save your changes.'
   }
+  // A new notice can move the opener after the browser saves its position.
+  // Native dialog focus restoration does not scroll an already focused key.
+  function reveal(el){
+    el.focus({preventScroll:true})
+    el.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
   function reset(row,swap){
     const id=row.dataset.action
     const result=bindings.reset(id,swap)
     if(result.ok){
       applied(controlActions.get(id).name+' reset.')
-      row.querySelector('button').focus()
+      reveal(row.querySelector('button'))
       return
     }
     clearConflict()
@@ -119,7 +125,7 @@ export function editKeys(host,settings,save,finish){
       '<h3 id="captureTitle">Reset all keys?</h3><p id="captureHint">Remove your custom keys and restore the default shortcuts. Keyboard labels stay the same.</p>'+
       '<div class="actions">'+button('cancel','Cancel')+button('reset','Reset all keys',true)+'</div>'
     dialog.append(modal)
-    const cancel=()=>{modal.close();modal.remove();opener.focus()}
+    const cancel=()=>{modal.close();modal.remove();reveal(opener)}
     const get=s=>modal.querySelector(s)
     const listen=get('#listenKey')
     const status=get('#captureStatus')
