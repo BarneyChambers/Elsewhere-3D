@@ -1,7 +1,8 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
 import {fitUnderwear} from './underwear.js'
-import {binding,cargo,panelPoint,sew,snap,toggle} from './stitch.js'
+import {binding,cargo,drawstring,panelPoint,sew,snap,toggle} from './stitch.js'
 import {onChest} from './panels.js'
+import {printPanel} from './fabric.js'
 import {bodice} from './bodice.js'
 import {tint,limit} from './tailor.js'
 import {garments} from './catalogue.js'
@@ -61,13 +62,69 @@ export function leaves(b,j,x,y,z,width,height,count){
   }
   b.flex=0
 }
+// The hood is cut from the neckline, including the upper chest
+// and shoulder weights. Ease two edges into each fold of the rim.
+function foldedHood(b,grid,c){
+  const facing=grid[0].at(-1).slice(),back=grid[1].at(-1)
+  const n=facing.length-1,mid=n/2
+  const join=(base,rim)=>{
+    for(let k=0;k<mid;k++)b.fan([base[k*2+1],base[k*2],rim[k],rim[k+1],base[k*2+2]])
+  }
+  // Split the atlas seam where the placket meets the collar.
+  facing[mid]=panelPoint(b,grid,0,.5,1466,c,0)
+  printPanel(b,facing[mid],'jersey',.5,.036)
+  const row=fn=>Array.from({length:mid+1},(_,k)=>fn(k,k/mid,k*2/mid-1))
+  const front=fold=>row((k,u,s)=>{
+    const a=Math.abs(s)
+    const i=panelPoint(b,grid,0,u,1466,fold?tint(c,.61):c,0)
+    const p=b.points[i]
+    p.y+=22+20*a*a+2*s+(fold?6:0)
+    p.x+=s*(fold?4:11)
+    p.z+=(1-a)*(fold?1:9)
+    b.normals[i].set(s,fold?.75:.06,1-a).normalize()
+    // Continue the grain of the coat through the turn at the lip.
+    const edge=facing[k*2]
+    b.texels[2*i]=b.texels[2*edge]
+    b.texels[2*i+1]=b.texels[2*edge+1]+Math.round((fold?15:11)*65535/2048)
+    return i
+  })
+  const lip=front(false),rim=front(true)
+  join(facing,lip)
+  b.join(lip,rim,true)
+  const lining=row((k,u,s)=>{
+    if(!k||k===mid)return rim[k]
+    const i=panelPoint(b,grid,1,u,1466,tint(c,.51),0)
+    const p=b.points[i]
+    p.y+=45+18*(1-s*s)
+    p.x+=10*s
+    p.z-=24*(1-s*s)
+    b.normals[i].set(-s,.5,1-s*s).normalize()
+    printPanel(b,i,'jersey',.125+.75*u,.065)
+    return i
+  })
+  join(back,lining)
+  let last=lining
+  for(const [level,drop,rise,shade] of [[1449,0,58,1.13],[1384,37,69,.92],[1353,109,16,.79],[1346,112,3,.45]]){
+    const next=row((k,u,s)=>{
+      const f=1-s*s,y=level-f*drop
+      const i=panelPoint(b,grid,1,.5+s*.295,y,tint(c,shade),rise*f+1.8)
+      const p=b.points[i]
+      if(level===1449)p.y+=32*f
+      b.normals[i].set(s,level===1449?.72:level===1384?.04:-.54,s*s-1).normalize()
+      printPanel(b,i,'jersey',.12+.76*u,(1502-y)/372)
+      return i
+    })
+    if(level===1449)for(const k of [0,mid])b.fan([lip[k],rim[k],next[k],back[k*2]])
+    b.join(last,next,true)
+    last=next
+  }
+}
 function jacketDetails(b,g,z,hem,neck,trim,inner){
   const c=g.color,dark=tint(c,.68),light=tint(c,1.21)
   const tab=(col,x,y,w,h,d=9,rz=0)=>b.box(chest,col,x,y,z+6,w,h,d,0,0,rz)
   const grid=b.outer.grid
   const fitted=b.sleeveTop===g.id
   const field=fitted&&g.id==='fieldJacket'
-  const oilskin=fitted&&g.id==='raincoat'&&b.sleeveSides.length===2
   // Use the cut edge for ribbed and V-neck garments. A stiff raised
   // collar is reserved for a sealed or band collar.
   const bib=neck==='lapel'||neck==='wrap'||neck==='wing'
@@ -107,30 +164,6 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     b.loft(chest,dark,[[1260,104,52,0,-138],[1363,162,86,0,-132],[1472,139,94,0,-83],[1502,95,58,0,-63]])
     if(b.close)for(const s of sides){
       const u=.5+s*.084,y=1248+s*18
-      if(oilskin){
-        // Let each cord fall outside the wooden toggles. Pin both
-        // edges over the slope of the chest and finish in a metal tip.
-        let last
-        const band=(h,x,r,w=.005,dye=ivory)=>{
-          const row=[panelPoint(b,grid,0,.5+s*x-w,h,tint(dye,.70),r),
-            panelPoint(b,grid,0,.5+s*x+w,h,dye,r)]
-          if(last)b.join(last,row,true)
-          last=row
-        }
-        const tip=.132+.009*s
-        band(y,tip,7,.005,ink)
-        band(y+11,tip+.002,8,.007,steel)
-        band(y+14,tip+.003,9,.007,ink)
-        band(y+19,tip+.004,8)
-        band(1296,.139,8)
-        band(1348,.134,9)
-        band(1384,.123,9)
-        band(1408,.111,8)
-        band(1430,.098,6)
-        band(1450,.088,5)
-        band(1466,.085,3,.007,dark)
-        continue
-      }
       sew(b,grid,ivory,[[y,u-.007,u+.007,5,ink],[y+13,u-.006,u+.006,7],
         [1363,u-.012,u+.002,6],[1430,u-.006,u+.008,5],[1466,u-.007,u+.007,3,c]])
     }
@@ -175,12 +208,6 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     sew(b,grid,steel,[[1340,u-.014,u+.014,12],[1371,u-.014,u+.014,12]])
   }
   if(['buttons','half','rank','tailored','brass','double','toggle','flap','pocket'].includes(trim)){
-    if(oilskin){
-      // Place the clasps on the chest and belly panels, clear of the
-      // crease between them when the wearer bends forward.
-      for(const level of [1374,1198,1076,956])toggle(b,grid,level)
-      return
-    }
     const n=trim==='half'?2:trim==='tailored'?3:6
     if(field)sew(b,grid,tint(c,.86),[[hem,.466,.534,3,dark],[1298,.469,.531,5],[1416,.473,.527,5]])
     if(trim==='buttons')sew(b,grid,tint(c,.8),[[hem,.470,.526,3],[1298,.474,.525,3],[1466,.466,.533,2]])
@@ -236,12 +263,21 @@ export function torso(b,g,inner,skin=false,collar=false){
   const hem=vent?end:b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
     b.tucked&&!skin?981:Math.min(skin?1410:993,end>=750?end:815)
   const hole=!skin&&cutaway(b,g,'torso')
-  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true}:null)
+  const oilskin=g.id==='raincoat'&&b.sleeveTop===g.id&&b.sleeveSides?.length===2
+  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true,oilskin}:null)
   if(skin)return surface
   const {fabric}=surface
   b.outer=surface
   const z=133+pad
   if(g.condition.patched>.15)sew(b,surface.grid,0x987561,[[Math.max(hem,1120),.206,.417],[1222,.247,.447]])
+  if(oilskin){
+    const {grid}=surface
+    foldedHood(b,grid,g.color)
+    for(const s of sides)drawstring(b,grid,s,ivory,ink,steel)
+    // The second clasp lies on the compressing fold above the belly.
+    for(const y of [1384,1198,1076,956])toggle(b,grid,y,y===1198)
+    return
+  }
   if(end<750&&!vent)skirt(b,g,end,true)
   if(['hide','uniform','satin','wrap','formal','rib','knit'].includes(fabric))return
   if(!trim&&['round','scoop','rib'].includes(neck))return

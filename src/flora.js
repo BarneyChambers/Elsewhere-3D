@@ -143,8 +143,18 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
   m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
+  const stand=mode==='pine'&&decor&&h>=5
   for(let i=0;i<4;i++){
-    n.beam(trunk(.09),at(add(p,dir(i*1.57+r()),rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
+    const d=dir(i*1.57+r())
+    if(stand){
+      // A short root flare, embedded in the slope at both ends.
+      const q=add(p,d,rad*r(2.2,3.3))
+      n.beam(trunk(rad*r(1.02,1.83)/h),at(q,Math.min(y+rad*.71,tile.h(q))-.048),rad*.86,bark,T.bark,5,rad*.22)
+    }else n.beam(trunk(.09),at(add(p,d,rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
+  }
+  if(stand){
+    pineCrown(tile,trunk,r,h,rad,gap,bark)
+    return finish()
   }
   // The broad crown fills in at the shoulder. Conifers keep a low tier
   // and narrow towards the leader. Keep the random stream common with
@@ -185,6 +195,51 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   }
   if(!bare)leafFan(m,trunk(.689),trunk(1.074),Math.min(h*(mode==='cypress'?.102:ever?.175:.307),gap*1.19),tint,r(-1,1),floor,top)
   return finish()
+}
+// The lower limbs clear the path below a mature stand. Alternate the
+// whorls and fold pairs of sprays over each limb so they still read in
+// silhouette from the side and from an aircraft immediately overhead.
+function pineCrown(tile,trunk,r,h,rad,gap,bark){
+  const m=tile.base,n=tile.near,floor=trunk(0)[1]+2.35
+  const hue=r.pick([0x636f42,0x66734b,0x586948,0x5e704f,0x747b51])
+  const skirt=Math.max(3.15/h,r(.32,.51)),rings=Math.floor(r(7,10))
+  const radius=Math.min(gap*.42,h*r(.191,.269))
+  const sweep=r(.09,.47),bias=r(.93,1.79)
+  // Snapped lower twigs break up the bare shaft below the first live tier.
+  for(let k=0;k<3;k++){
+    const a=trunk(skirt*r(.46,.91)),u=dir(r(0,TAU)),length=radius*r(.13,.36)
+    n.beam(a,plus(a,[u[0]*length,r(-.28,.13),u[1]*length]),rad*.23,bark,T.bark,3,.015)
+  }
+  let angle=r(0,TAU)
+  for(let i=0;i<rings;i++){
+    const t=i/(rings-1),level=mix(skirt,.953,t)
+    const span=radius*(1-.76*t**bias),limbs=r()<.38?5:4
+    angle+=r(1.9,3)
+    for(let j=0;j<limbs;j++){
+      const u=dir(angle+j*TAU/limbs+r(-.22,.22)),v=normal(u)
+      const length=span*r(.63,1.16),width=length*r(.46,.77)
+      const a=trunk(level+r(-.029,.029))
+      const drop=Math.min(length*(sweep+r(-.21,.29)-.42*t),a[1]-floor)
+      const tip=plus(a,[u[0]*length,-drop,u[1]*length])
+      const end=plus(a,minus(tip,a),.87)
+      n.beam(a,end,rad*(.31-.18*t),bark,T.bark,3,.012)
+      const tint=scale(hue,r(.91,1.12)*(.88+.27*t))
+      for(const side of [-1,1]){
+        const light=norm([u[0]+v[0]*side*.51,.86+.45*t,u[1]+v[1]*side*.51])
+        const wing=[v[0]*side*width,-Math.min(a[1]-floor,width*r(.47,1.15)),v[1]*side*width]
+        const inner=plus(a,wing,-.13),outer=plus(a,wing)
+        const edge=plus(tip,wing,.47),ridge=plus(tip,wing,-.16)
+        edge[1]=Math.max(floor,edge[1])
+        m.quad(inner,outer,edge,ridge,tint,T.leaf,1,1,light,-2)
+      }
+    }
+  }
+  const top=trunk(r(1.004,1.052)),start=trunk(.809),w=Math.min(.103*h,radius*.49)
+  for(let j=0;j<2;j++){
+    const [x,z]=dir(angle+j*TAU/4),axis=[x*w,0,z*w]
+    m.quad(plus(start,axis,-1),plus(start,axis),plus(top,axis,.19),plus(top,axis,-.19),
+      scale(hue,1.23),T.leaf,1,1,[0,1,0],-2)
+  }
 }
 function narrowLeaves(n,c,end,w,r,tint,floor,top){
   const d=plus(end,[r(-.55,.55),r(-.22,.51),r(-.55,.55)])
@@ -372,7 +427,10 @@ export function vegetation(tile,treesOnly=null){
       if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
       const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
       const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
-      const style=needles?'pine':dry?'bare':'broad'
+      // A mapped wood can straddle a dry sector and a taiga sector.
+      // Keep the survey species on both sides, including in the panorama.
+      const conifers=woods&&area?.tags.leaf_type==='needleleaved'
+      const style=needles||conifers?'pine':dry?'bare':'broad'
       if(treesOnly){
         if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
         continue
