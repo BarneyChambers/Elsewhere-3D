@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {panorama} from '../src/panorama.js'
+import sharp from 'sharp'
+import {readFile} from 'node:fs/promises'
+import {crownSpan} from '../src/shaders.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {canopy,lineColour} from '../src/aerial.js'
@@ -79,5 +82,28 @@ test('a mapped conifer stand stays wooded at the Halcyon steppe boundary in both
     const trunks=d.solids.filter(s=>s.a===s.b&&s.h>3&&forest.some(f=>inShape(s.a,f)))
     assert.ok(trunks.length>70)
     for(const {a,h} of trunks)assert.ok(Math.abs(pines.get(a.join())*.62-h)<1e-6,'missing conifer at '+a)
+  }
+})
+
+test('distant tree quads remove empty columns without clipping a crown at any elevation',async()=>{
+  const bytes=await readFile(new URL('../assets/crowns.webp',import.meta.url))
+  const {data,info}=await sharp(bytes).extractChannel('alpha').raw().toBuffer({resolveWithObject:true})
+  const size=info.width/4
+  assert.equal(info.height,info.width)
+  assert.ok(crownSpan.fir<=.64&&crownSpan.broad<=.9)
+  for(let id=0;id<4;id++){
+    const span=id<2?crownSpan.broad:crownSpan.fir
+    const border=(1-span)*size/2
+    for(let angle=0;angle<4;angle++){
+      let left=size,right=-1,n=0
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        if(!data[(angle*size+y)*info.width+id*size+x])continue
+        left=Math.min(left,x)
+        right=Math.max(right,x)
+        n++
+      }
+      assert.ok(n>size*size*.05,'empty silhouette')
+      assert.ok(Math.min(left,size-1-right)>border+size*.05,'allow a filtering margin at both edges')
+    }
   }
 })

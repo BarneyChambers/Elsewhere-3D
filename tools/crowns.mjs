@@ -2,6 +2,7 @@
 // Each texel stores light, leaf versus bark, and canopy height, plus coverage.
 // The runtime supplies the palette, sun, snow, cloud shadow and fog.
 import sharp from 'sharp'
+import {pineCrown} from '../src/flora.js'
 import {random,TAU,clamp} from '../src/geo.js'
 const size=768,stride=size/4
 const exotics=process.argv.includes('--exotics')
@@ -75,25 +76,54 @@ function grow(id){
     }
     return points
   }
-  const count=pine?55:24,lo=[.18,.205,.13,.224][id]
+  if(pine){
+    // Sample the very same folded branch pairs used by the near forest.
+    // Paint the sprays on an independent stream so adding a needle cannot
+    // move the next bough. Heights and radii in the sheet are in tree units.
+    const height=11,twig=random(1097+id),branches=random(id===2?405:426)
+    const unit=p=>p.map(x=>x/height)
+    const trunk=t=>axis(t).map(x=>x*height)
+    const near={beam(a,b,d,c,mat,sides,e){
+      stem(unit(a),unit(b),d/height,e/height)
+    }}
+    const base={quad(a,b,c,d,tint){
+      const shade=(tint>>8&255)/120
+      for(let j=0;j<19;j++){
+        const t=(j+.42)/19
+        const w=(1-t**1.42)*twig(.32,.49)+.044
+        const reach=Math.min(1-t,twig(.13,.26))
+        for(const side of [-1,1])for(let k=0;k<7;k++){
+          const u=(k+twig(.05,.96))/7
+          const along=t+reach*u,across=.5+w*side*u
+          const p=a.map((v,i)=>((v+(b[i]-v)*across)*(1-along)+
+            (d[i]+(c[i]-d[i])*across)*along)/height)
+          const light=clamp(.4*shade+.24*p[1]+.12*u+twig(-.11,.12),.22,.94)
+          points.push([...p,twig(.004,.012)*(1-.31*t),light,1])
+        }
+      }
+    }}
+    pineCrown({base,near},trunk,branches,height,.198,10,0)
+    return points
+  }
+  const count=24,lo=[.18,.205][id]
   for(let j=0;j<count;j++){
     const phase=(j+.1)/count,y=lo+phase*(.945-lo)
     const origin=axis(y),a=j*2.4+r(-.37,.37)
-    const radius=(pine?[.29,.185][id-2]*(1-phase**.91)+.018:[.306,.216][id]*(1-phase**2.4)+.025)*r(.65,1.12)
-    const lift=pine?-.019-.16*radius:Math.min(r(.12,.29),1-y)
+    const radius=([.306,.216][id]*(1-phase**2.4)+.025)*r(.65,1.12)
+    const lift=Math.min(r(.12,.29),1-y)
     const at=(t,w,h)=>[origin[0]+radius*Math.cos(a)*t-Math.sin(a)*w,y+lift*t+h,origin[2]+radius*Math.sin(a)*t+Math.cos(a)*w]
-    const fork=at(.43,0,pine?.018:-.022)
+    const fork=at(.43,0,-.022)
     stem(origin,fork,.009*(1-phase)+.002,.0058)
     for(let i=-1;i<=1;i++){
       const reach=r(.76,1.05),spread=radius*i*r(.31,.59)
-      const end=at(reach,spread,pine?r(-.015,.024):r(-.03,.058))
+      const end=at(reach,spread,r(-.03,.058))
       stem(fork,end,.0045,.0017)
-      const scale=pine?.032+.029*(1-phase):r(.044,.088)*(1-phase*.44)
-      for(let k=0;k<(pine?4:6);k++){
-        const t=k/(pine?3:5)
+      const scale=r(.044,.088)*(1-phase*.44)
+      for(let k=0;k<6;k++){
+        const t=k/5
         const target=fork.map((v,i)=>v+(end[i]-v)*t+r(-.018,.018))
         const spread=scale*r(.66,1.2)
-        cluster(...target,spread,spread*(pine?.52:1.07),r(-.08,.13)+t*.084,pine?77:90)
+        cluster(...target,spread,spread*1.07,r(-.08,.13)+t*.084,90)
       }
     }
   }

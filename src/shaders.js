@@ -294,6 +294,9 @@ vec3 rotorOffset(vec2 radius,vec2 right,float t){
   return vec3(right.x*delta.x,delta.y,right.y*delta.x);
 }
 `
+// Retain a margin for filtering around every elevation and its mirror.
+// The side crop applies equally to the projected width and sampled UVs.
+export const crownSpan={broad:.84,fir:.60}
 export const horizonVertex=`
 ${bedPalette}
 ${rotorMotion}
@@ -382,13 +385,16 @@ void main(){
     int rgb=int(round(tone.g*255.))*256+int(round(tone.b*255.));
     groundColor=vec3(float(rgb>>11)/31.,float((rgb>>5)&63)/63.,float(rgb&31)/31.);
     vec2 uv=vec2(corner==1||corner==2?1.:0.,corner>=2?1.:0.);
+    int species=((kind>>2)&3)+((kind>>3)&4);
+    float span=species<2?${crownSpan.broad}:species<4?${crownSpan.fir}:1.;
+    uv.x=.5+span*(uv.x-.5);
     vec3 center=worldPos+vec3(0.,height*.5,0.);
     vec3 toward=normalize(cameraPosition-center);
     vec3 right=normalize(vec3(toward.z+.00001,0.,-toward.x));
     vec3 up=cross(toward,right);
     worldPos=center+(right*(uv.x-.5)+up*(uv.y-.5))*height*1.25;
     if((kind&16)!=0)uv.x=1.-uv.x;
-    treeUV=vec4(uv,float(((kind>>2)&3)+((kind>>3)&4)),asin(clamp(toward.y,0.,1.))*1.9098593);
+    treeUV=vec4(uv,float(species),asin(clamp(toward.y,0.,1.))*1.9098593);
     coverage=vec2(0.,2.);
   }
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
@@ -460,6 +466,8 @@ void main(){
    if(crown.a<.27+.74*hillside.w)discard;
    vec3 leaf=crown.rgb/max(.32,crown.a);
    float light=sat(leaf.r);
+   // Shaded inner branches are visible through gaps in the needles.
+   if(treeUV.z>1.5&&treeUV.z<3.5)light*=.66+.22*sat(leaf.b);
    float foliage=smoothstep(.26,.75,leaf.g);
    base=mix(vec3(.24,.193,.143),base,foliage)*(.39+light*.94);
    float side=dot(normalize(vec3(-ray.z,.001,ray.x)),sun);
@@ -3172,24 +3180,29 @@ vec3 sightGlass(vec3 c,float grain){
  vec3 rim=vec3(.009,.011,.014)+vec3(.27,.31,.34)*rings*(.33+glint+.16*p.y)*(1.-smoothstep(1.054,1.081,r));
  return mix(glass,rim,smoothstep(.99,1.003,r));
 }
-// Resolve the screen-door transition before sharpening. A neighbour
-// from the other layer supplies the missing colour. Keep the current
-// texel's own detail and never average in an unmarked foreground object.
+// A tree and the slope visible through it can be at different ranges.
+// Estimate both layers and their common blend from the same footprint.
+// Keep foreground characters and unmarked sky out of the estimate.
 vec3 flightResolve(vec4 center){
- vec3 sum=vec3(0.);
- float count=0.;
+ vec4 nearSum=vec4(0.),farSum=vec4(0.);
+ float phase=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-   if(i==0&&j==0)continue;
-   vec4 tap=textureLod(frame,st+vec2(i,j)*pixel,0.);
-   if(tap.a>.04&&tap.a<.96&&(tap.a-.5)*(center.a-.5)<0.){
-     sum+=tap.rgb;
-     count+=1.;
-   }
+   bool origin=i==0&&j==0;
+   vec4 tap=origin?center:textureLod(frame,st+vec2(i,j)*pixel,0.);
+   if(tap.a<=.04||tap.a>=.96)continue;
+   float weight=origin?3.:i*j==0?2.:1.;
+   bool fine=tap.a>.5;
+   phase+=clamp((tap.a-(fine?.55:.05))*2.5,0.,1.)*weight;
+   vec4 sampleWeight=vec4(tap.rgb,1.)*weight;
+   if(fine)nearSum+=sampleWeight;
+   else farSum+=sampleWeight;
  }
- // Ease out sparse samples toward either end of the transition so
- // individual 3x3 footprints don't show up in low-contrast terrain.
- float weight=smoothstep(.05,.45,abs(center.a-.5));
- return count>0.?mix(sum/count,center.rgb,weight):center.rgb;
+ if(nearSum.w==0.||farSum.w==0.)return center.rgb;
+ float t=smoothstep(.0,1.,phase/(nearSum.w+farSum.w));
+ vec3 nearColor=nearSum.rgb/nearSum.w,farColor=farSum.rgb/farSum.w;
+ // Retain high-frequency detail as the dominant layer takes over.
+ float detail=smoothstep(.68,1.,center.a>.5?t:1.-t);
+ return mix(mix(farColor,nearColor,t),center.rgb,detail);
 }
 void main(){
  vec4 sampleFrame=texture(frame,st);

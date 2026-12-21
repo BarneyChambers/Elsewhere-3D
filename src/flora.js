@@ -202,7 +202,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
 // The lower limbs clear the path below a mature stand. Alternate the
 // whorls and fold pairs of sprays over each limb so they still read in
 // silhouette from the side and from an aircraft immediately overhead.
-function pineCrown(tile,trunk,r,h,rad,gap,bark){
+export function pineCrown(tile,trunk,r,h,rad,gap,bark){
   const m=tile.base,n=tile.near,floor=trunk(0)[1]+2.35
   const replay=m instanceof BatchLayout
   const hue=r.pick([0x636f42,0x66734b,0x586948,0x5e704f,0x747b51])
