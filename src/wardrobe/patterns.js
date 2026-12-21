@@ -176,7 +176,9 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
   }
   if(['buttons','half','rank','tailored','brass','double','toggle','flap','pocket'].includes(trim)){
     if(oilskin){
-      for(let i=0;i<4;i++)toggle(b,grid,1340-128*i)
+      // Place the clasps on the chest and belly panels, clear of the
+      // crease between them when the wearer bends forward.
+      for(const level of [1374,1198,1076,956])toggle(b,grid,level)
       return
     }
     const n=trim==='half'?2:trim==='tailored'?3:6
