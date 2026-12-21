@@ -1,6 +1,7 @@
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
 
+import {fieldCode} from './furrows.js'
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround,stationAprons} from './ground-cover.js'
@@ -711,6 +712,9 @@ export function paint(tile,res=1024) {
       // Keep hard edges on constructed surfaces and water. Natural parcels
       // share the underlying cover field and have no per-polygon tint seam.
       ctx.fillStyle=!plan&&softGround(t)!==undefined?groundColor(tile.cover?mats.blend:m):groundColor(plan?paving:m,178+(hash(f.id)%31))
+      if(m===field&&!plan&&t.landuse==='farmland'&&!f.polder){
+        ctx.fillStyle='rgb('+groundInk(field)+','+(178+hash(f.id)%31)+','+fieldCode(f,tile.seed)+')'
+      }
       if(f.polder?.kind==='crop'){
         const shade={flax:121,sugar_beet:159,rapeseed:249,wheat:210,potato:184,barley:238}[f.tags.crop]
         ctx.fillStyle=groundColor(f.tags.crop==='flax'||f.tags.crop==='sugar_beet'?grass:field,shade)
@@ -812,7 +816,9 @@ export function paint(tile,res=1024) {
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
     dryRoadEdges(tile,res,baseMaterial,roads,sorted),roads.some(([f])=>roadEdge(f).walk))
   gravelPixels(tile,res,k=>{
-    if(mask[k]>>3===sea||mask[k+2]!==128)return
+    const m=mask[k]>>3,b=mask[k+2]
+    if(m===sea||b!==128&&!(m===field&&mask[k+3]===255&&b>=112&&b<128))return
+    mask[k+2]=128
     mask[k]=groundInk(roadMaterials.gravel)
     mask[k+1]=Math.min(mask[k+1],177)
     tile.terrainMaterials|=1<<roadMaterials.gravel

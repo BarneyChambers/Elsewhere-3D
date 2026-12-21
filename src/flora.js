@@ -91,10 +91,10 @@ function bankDetail(tile,p,r,q){
 export function plantingSpace(tile,p,height=6){
   return !onApron(tile,p)&&cropSpace(tile,p,height)
 }
-export function cropSpace(tile,p,height=6){
+export function cropSpace(tile,p,height=6,minimum=.56){
   if(surveyedPlanting(tile,p))return false
   const roots=clamp(height*.026,.079,.46)*2.96
-  const margin=Math.max(.56,roots-.1)
+  const margin=Math.max(minimum,roots-.1)
   if(!roadSpace(tile)(p,margin))return false
   const bank=roadsideSection(tile,p)
   if(bank&&(reservedBank(bank)||bank.exposure>.12||Math.abs(bank.depth)>1))return false
@@ -358,7 +358,7 @@ function coastGrowth(tile,p,cover,r){
 // Large water boundaries and forests can run for kilometres. Only edges
 // meeting this sector's north/south extent can cross a planting sample.
 // Preserve the original vertices, ring direction and crossing arithmetic.
-function plantingArea(f,box){
+export function plantingArea(f,box){
   if(f.p.length<48)return f
   const scanEdges=[]
   let a=f.p.at(-1)
@@ -368,7 +368,7 @@ function plantingArea(f,box){
   }
   return {...f,scanEdges}
 }
-function plantedInside(p,f){
+export function plantedInside(p,f){
   if(!f.scanEdges)return inShape(p,f)
   if(!inside(p,f.box))return false
   let yes=false

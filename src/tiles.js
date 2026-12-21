@@ -60,6 +60,7 @@ import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
 import {placeSign,pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
+import {harvest} from './harvest.js'
 import {forestFloor} from './forest-floor.js'
 import {courtyards} from './courtyards.js'
 import {furnishCourts} from './market.js'
@@ -414,6 +415,7 @@ class Sector {
     if(this.metroSites?.length)populateUnderground(this)
     const yards=backyards(this)
     if(clumps)vergeClumps(this,clumps,yards)
+    harvest(this)
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
