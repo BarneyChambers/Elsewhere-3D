@@ -2,6 +2,7 @@ import {mix,signed} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
 import {muscle} from './physique.js'
 import {fitUnderwear,underwearRows} from './underwear.js'
+import {stormFlap} from './stitch.js'
 import {panels} from './panels.js'
 import {frontPanel,printPanel} from './fabric.js'
 
@@ -114,6 +115,10 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // Continue the two fabric panels to the upper thigh. Reuse the
   // courses that used to form a separate overlapping shell at the hips.
   if(cut?.vent)base.splice(close?3:1,0,...(b.far?[ventTop]:[mix(hem,thigh,.48),thigh,close?861:ventTop]))
+  // One turned hem and a separate hood facing on the oilskin.
+  if(cut?.oilskin)base.splice(1,1)
+  // Keep the torn panel and frayed edges visible under the fastenings.
+  const flap=cut?.oilskin&&!hole
   const ys=bra?underwearRows(base,true):base
   const n=skin?(b.stringBottom?b.count(16,10,6):b.count(14,8,4)):b.count(16,10,5)
   const start=b.triangles.length
@@ -130,7 +135,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // A coat can have both a centre vent and fitted armholes.
   const holes=skin?b.armholes:g.id===b.sleeveTop?b.sleeveSides:null
   const omit=cut?.vent||holes?.length?(a,d,k,back)=>{
-    if(cut?.vent&&!back&&a<ventTop&&Math.abs(k+.5-n/2)<1)return true
+    if(cut?.vent&&!back&&(a<ventTop||flap)&&Math.abs(k+.5-n/2)<1)return true
     return holes?.length&&a>=(skin?1322:1353)&&d<=1449&&
       (k<2&&holes.includes(-1)||k>=n-2&&holes.includes(1))
   }:null
@@ -140,6 +145,11 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   const span=1-2*strap/n
   const grid=panels(b,ys,n,(row,u,back,r,k)=>{
     if(skin&&row>1466)return throat(b,g.color,row,u,back)
+    // Narrow the columns either side of the opening. The centre
+    // ridge belongs to the flap that continues above the vent.
+    if(flap&&!back&&Math.abs(k-n/2)===1&&row>ventTop){
+      u=.5+Math.sign(k-n/2)*(.032-.012*form.fat*muscle(row-1033,240))
+    }
     const seamCol=Math.min(k,n-k)
     const slope=strap&&seamCol<=strap?limit((row-1420)/46):0
     const taper=tank?limit((row-1288)/90)*limit((1466-row)/35):0
@@ -201,6 +211,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     const rib=skin?.96:.92-.13*looseness
     const bridge=strap&&!back?12*muscle(height-1406,86):0
     let z=offset+front*signed(across,rib)*(depth+slack+fold*(1-tucked)+pan*1.9+lift*7.4+bridge)
+    if(flap&&!back&&row>=ventTop&&k===n/2)z+=3
     if(!back&&skin){
       // Paired abdominal relief and the shallow channel down the linea alba.
       const abs=muscle(y-1110,110)*muscle(Math.abs(x)-39,50)
@@ -235,6 +246,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     }
     return index
   },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open||cut?.vent?0:1})
+  if(flap)stormFlap(b,grid,g.color,ventTop)
   if(bra)fitUnderwear(b,grid,start,true)
   if(strap){
     const [a,d]=grid.map(rows=>rows.at(-1))
@@ -246,7 +258,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   }
   // Bound edges are cut from the actual garment rim. No separate collar
   // cylinder, so straps and the V follow the chest through a bending pose.
-  if(!skin&&!b.far&&!cut?.open){
+  if(!skin&&!b.far&&!cut?.open&&!cut?.oilskin){
     const edge=!shirt.has(fabric)||tank
     if(edge)for(let q=0;q<2;q++){
       const [lower,upper]=grid[q].slice(-2)

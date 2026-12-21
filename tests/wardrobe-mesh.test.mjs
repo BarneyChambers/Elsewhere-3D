@@ -14,7 +14,8 @@ import {changeBuild} from '../src/wardrobe/dna.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
-import {outfits} from '../src/survivor.js'
+import {input,world} from './fixture.mjs'
+import {Survivor,outfits} from '../src/survivor.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {Ray} from 'three'
 import {identity,starterDNA} from '../src/wardrobe/identity.js'
@@ -429,6 +430,90 @@ test('the Fisherman’s raincoat follows the thighs without pinching up at the c
   }
   mixer.uncacheRoot(scene)
   mesh.geometry.dispose()
+})
+
+test('Fisherman cords clear the crease and the upper toggles retain their shape in a crouch',async()=>{
+  const name='fisherman',starter=starterDNA(name)
+  for(const dna of [starter,changeBuild(starter,'Heavy')]){
+    const {scene:root,mesh,animations,sk}=await rig(name)
+    const actor=new Survivor({material:()=>new ShaderMaterial()},name,{root,mesh,animations})
+    const game=world({mode:'explore',outfit:name})
+    game.dna=dna
+    const tick=keys=>{
+      game.update(1/60,{...input,...keys})
+      root.position.set(game.p[0],game.y,game.p[1])
+      actor.pose(game,game.time,1/60)
+      root.updateMatrixWorld(true)
+    }
+    for(let i=0;i<60;i++)tick()
+    const coat=actor.clothes,geo=coat.geometry,index=geo.index.array
+    const {uv,fabricUV,position}=geo.attributes
+    const b=new Tailor(sk,2,0,actor.fitted.seed)
+    b.start(actor.fitted.items.find(g=>g.id==='raincoat'))
+    const key=Math.fround(b.offset)
+    // Split the unprinted hardware by shared vertices. Keep the printed
+    // placket in the fabric that can occlude the tips and toggles.
+    const cloth=[],joints=new Map(),points=new Map()
+    for(let i=0;i<index.length;i+=3){
+      if(uv.getY(index[i])!==key)continue
+      const ids=Array.from(index.subarray(i,i+3))
+      if(ids.every(k=>position.getZ(k)<0||Math.abs(position.getX(k))>.15))continue
+      for(const k of ids)if(!points.has(k))points.set(k,new Vector3())
+      if(ids.some(k=>fabricUV.getX(k)))cloth.push(ids.map(k=>points.get(k)))
+      else for(const k of ids){
+        if(!joints.has(k))joints.set(k,[])
+        joints.get(k).push(ids)
+      }
+    }
+    const cords=[],horns=[]
+    while(joints.size){
+      const ids=new Set([joints.keys().next().value]),faces=new Set()
+      for(const i of ids){
+        for(const tri of joints.get(i)){
+          faces.add(tri)
+          for(const k of tri)ids.add(k)
+        }
+        joints.delete(i)
+      }
+      const xs=[...ids].map(i=>position.getX(i)),ys=[...ids].map(i=>position.getY(i))
+      if(Math.max(...ys)-Math.min(...ys)>.1){
+        // The root is intentionally tucked into the raised collar.
+        const below=Math.max(...ys)-.03
+        cords.push([...ids].filter(i=>position.getY(i)<below).map(i=>points.get(i)))
+      }else if(Math.max(...xs)-Math.min(...xs)<.06){
+        const tris=[...faces].map(t=>new Triangle(...t.map(i=>points.get(i))))
+        horns.push({tris,y:Math.max(...ys)})
+      }
+    }
+    assert.equal(cords.length,2,'each cord is joined to its end fitting')
+    assert.equal(horns.length,4)
+    const upper=horns.sort((a,d)=>d.y-a.y).slice(0,2)
+    const ray=new Ray(),hit=new Vector3(),normal=new Vector3()
+    const forward=new Vector3(0,0,1),centre=new Vector3()
+    const covered=p=>{
+      ray.set(p,forward)
+      return cloth.some(([a,d,e])=>ray.intersectTriangle(a,d,e,false,hit))
+    }
+    const checkFront=()=>{
+      const model=root.matrixWorld.clone().invert().multiply(coat.matrixWorld)
+      for(const [i,v] of points)coat.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(model)
+      for(const p of cords.flat())assert(!covered(p),'drawstring under the coat')
+      for(const {tris} of upper){
+        // Approximate exposed area with one sample per triangle.
+        // Count one side of the solid horn in square millimetres.
+        let area=0
+        for(const t of tris)if(!covered(t.getMidpoint(centre)))area+=t.getArea()*Math.abs(t.getNormal(normal).z)
+        assert(area*1e6/2>280,'horn collapses into the fold')
+      }
+    }
+    checkFront()
+    game.crouch=true
+    for(const keys of [{},{s:true},{s:true,a:true},{}])for(let i=0;i<60;i++){
+      tick(keys)
+      if(i%12===11)checkFront()
+    }
+    actor.dispose()
+  }
 })
 
 test('the field jacket snaps stay round on a moving placket and the pocket flaps',()=>{
