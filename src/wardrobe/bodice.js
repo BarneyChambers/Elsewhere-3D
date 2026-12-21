@@ -51,6 +51,69 @@ function throat(b,c,y,u,back){
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
   return i
 }
+// The skull and chest have their own prints. Match the moving rim of
+// the skull exactly on both panels and carry its pigment down the neck.
+// The portrait rim starts under the chin. The front and back panels
+// both run left to right, starting a quarter turn before the chin.
+function neckVertex(b,n,back,k){
+  return b.neckRim[(1.5*n+(back?-k:k))%(2*n)]
+}
+function fitThroat(b,rows,stations,back){
+  const base=stations.indexOf(1466),n=rows[0].length-1
+  for(let k=0;k<=n;k++){
+    const rim=neckVertex(b,n,back,k),target=b.points[rim]
+    const start=b.points[rows[base][k]]
+    const facing=Math.sin(Math.PI*k/n)
+    for(let r=base+1;r<rows.length;r++){
+      const i=rows[r][k],p=b.points[i]
+      const t=(r-base)/(rows.length-base-1)
+      const attach=limit((t-.23)/.77)
+      const turn=attach*attach*(1.55-.55*attach)
+      const hollow=muscle(t-.69,.5)
+      p.x*=1-.095*hollow
+      if(back)p.z=mix(p.z,mix(start.z,target.z,t)+6*hollow,facing**2)
+      else p.z-=facing*9*muscle(t-.82,.46)
+      p.lerp(target,turn)
+      p.y=mix(start.y,target.y,t)
+      const grain=limit(t*1.61)
+      b.finishData[4*i+3]=-grain
+      b.finishData[4*i+2]*=1-grain
+      b.finishData[4*i+1]=mix(b.finishData[4*i+1],.164,grain)
+      for(let c=0;c<3;c++)b.color[3*i+c]=mix(b.color[3*i+c],b.color[3*rim+c],turn)
+      if(r===rows.length-1){
+        p.copy(target)
+        for(let j=0;j<4;j++)b.rig[4*i+j]=b.rig[4*rim+j]
+        for(let j=0;j<2;j++)b.lids[2*i+j]=b.lids[2*rim+j]
+      }
+    }
+    // Fair the short courses between the larynx and the chin.
+    for(let pass=0;pass<2;pass++)for(let r=base+1;r<rows.length-1;r++){
+      const p=b.points[rows[r][k]]
+      p.multiplyScalar(.5).addScaledVector(b.points[rows[r-1][k]],.25)
+        .addScaledVector(b.points[rows[r+1][k]],.25)
+    }
+  }
+}
+function blendNape(b,grid,n){
+  const ring=b.neckRim
+  for(let back=0;back<2;back++)for(let k=back;k<=n-back;k++){
+    const rim=neckVertex(b,n,back,k)
+    b.normals[rim].lerp(b.normals[grid[back].at(-1)[k]],.52).normalize()
+  }
+  for(let pass=0;pass<2;pass++)for(let k=0;k<ring.length;k++){
+    const normal=b.normals[ring[k]]
+    normal.addScaledVector(b.normals[ring.at(k-1)],.36)
+      .addScaledVector(b.normals[ring[(k+1)%ring.length]],.36).normalize()
+  }
+  for(let back=0;back<2;back++)for(let k=0;k<=n;k++){
+    const normal=b.normals[neckVertex(b,n,back,k)]
+    b.normals[grid[back].at(-1)[k]].copy(normal)
+    for(let r=2;r<=5;r++){
+      const mid=b.normals[grid[back].at(-r)[k]]
+      mid.lerp(normal,.61*muscle(r-2,4)).normalize()
+    }
+  }
+}
 const shirt=new Set(['satin','wrap','uniform','formal','hide','fleece','rib'])
 export function neckline(id,neck,female){
   const print=frontPanel(id,female)
@@ -138,6 +201,9 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // a single vertex leaves two pointed flaps when the back rounds.
   const strap=tank&&!cut?.rim?b.count(2,1,1):0
   const span=1-2*strap/n
+  const join=skin&&b.neckRim
+  const relax=join?fitThroat:null
+  const cap=skin&&!join?3:cut?.open||cut?.vent?0:1
   const grid=panels(b,ys,n,(row,u,back,r,k)=>{
     if(skin&&row>1466)return throat(b,g.color,row,u,back)
     const seamCol=Math.min(k,n-k)
@@ -234,7 +300,8 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       printPanel(b,index,back?backPanel:fabric,tx,course)
     }
     return index
-  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open||cut?.vent?0:1})
+  },{skip,relax,cap,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit})
+  if(join)blendNape(b,grid,n)
   if(bra)fitUnderwear(b,grid,start,true)
   if(strap){
     const [a,d]=grid.map(rows=>rows.at(-1))

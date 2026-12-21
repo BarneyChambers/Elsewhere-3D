@@ -122,6 +122,23 @@ vec3 fabricNormal(vec3 plane,vec3 point){
   #endif
   return plane;
 }
+// Continue the same grain over the temples, jaw and moving nape. These
+// coordinates are in metres in the bind pose, independent of panel UVs.
+vec3 complexion(vec3 col,bool infected){
+  if(infected){
+    vec3 ratio=clamp(col/vec3(.64,.55,.47),.48,1.5);
+    vec2 surface=clothPoint.zy+clothPoint.xy*vec2(.32,.47);
+    float variation=fleck(surface*76.+clothPoint.w*81.);
+    vec3 p=clothPoint.xyz*1000.+clothPoint.w*97.;
+    float pores=(fleck(p.xy*1.35)+fleck(p.zy*1.35)+fleck(p.xz*1.35))/3.-.5;
+    float mottling=fleck(p.xy*.24+p.z*.13)-.5;
+    vec3 temple=vec3(.64,.528,.448)*mix(vec3(1.),ratio,.63);
+    return temple*(.998+.18*(variation-.5)+.125*mottling+.31*pores);
+  }
+  vec3 p=clothPoint.xyz*1660.;
+  float grain=fleck(p.zy+.41*p.xx)+fleck(p.xy-.53*p.zz)-1.;
+  return col*(vec3(.94,.913,.899)+.114*grain);
+}
 #ifndef STATIC_PORTRAIT
 // The right lower sheet contains surface landmarks. Sample a strip of
 // the original material, removing its average brightness and retaining
@@ -232,18 +249,9 @@ vec3 printCloth(vec3 col){
       float loss=clamp((-surfaceFinish.x-(blood?14.:12.))*1.25,0.,1.);
       vec3 ratio=clamp(col/vec3(.64,.55,.47),.48,1.5);
       vec3 skin=texel*mix(vec3(1.),ratio,.63);
-      // Carry skin colour and mottling through the outer mask transition.
-      vec2 surface=clothPoint.zy+clothPoint.xy*vec2(.32,.47);
-      float variation=fleck(surface*76.+clothPoint.w*81.);
-      // Rebuild fine skin variation above the photograph and around
-      // temples in three bind-space planes to avoid stretched pores.
-      vec3 p=clothPoint.xyz*1000.+clothPoint.w*97.;
-      float pores=(fleck(p.xy*1.35)+fleck(p.zy*1.35)+fleck(p.xz*1.35))/3.-.5;
-      float mottling=fleck(p.xy*.24+p.z*.13)-.5;
       float lateral=smoothstep(286.,342.,abs(u));
       float edge=max(1.-smoothstep(9.,93.,pixel.y),lateral);
-      vec3 temple=vec3(.64,.528,.448)*mix(vec3(1.),ratio,.63);
-      temple*=.998+.18*(variation-.5)+.125*mottling+.31*pores;
+      vec3 temple=complexion(col,true);
       skin=mix(skin,temple,edge*.97);
       float cloud=1.-smoothstep(19.,33.,r);
       float glint=1.-smoothstep(1.,5.,length(offset+vec2(5.,9.)));
@@ -285,14 +293,8 @@ vec3 printCloth(vec3 col){
       face=mix(face,col*.48,shut);
       glint*=1.-shut;
       face=mix(face,mix(vec3(.16,.052,.046),vec3(.7,.58,.49),teeth),gap);
-      // Continue skin detail through the fade at the temple in bind
-      // space. The projected eye texture stops before this point.
-      if(surfaceFinish.y<.99){
-        vec2 side=vec2(clothPoint.z-.53*abs(clothPoint.x),clothPoint.y+.33*clothPoint.z);
-        float grain=fleck(side*2220.)-.5;
-        col*=vec3(.94,.913,.899)+.144*grain;
-      }
     #endif
+    if(surfaceFinish.y<.99)col=complexion(col,false);
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
   #ifndef STATIC_PORTRAIT
@@ -313,11 +315,15 @@ vec3 printCloth(vec3 col){
     tuft*=clamp(1.36-.12*footprint,0.,1.);
     vec3 hair=col*(.98+.26*tuft+.56*fibre)+.067*(.36+tuft+fibre);
     float root=smoothstep(-.115,.071,t+.081*tuft+.19*fibre);
+    // The crown and beard sit on the fitted portrait itself. Reveal the
+    // actual skin behind the finest ends, especially around both ears.
+    if(root<.12)discard;
     vec3 skin=threadUV.xyy*vec3(2.,1.,.78);
     return mix(skin*(1.+.09*fine),hair,root);
   }
   #endif
   bool exposed=surfaceFinish.x<-.5&&surfaceFinish.x> -1.32;
+  if(exposed&&surfaceFinish.w<=-.999)return complexion(col,surfaceFinish.x< -1.01);
   int motif=int(surfaceFinish.x+.5);
   vec2 uv=clothPoint.xy+vec2(.67,-.31)*clothPoint.z;
   vec2 p=uv*17.;
@@ -373,6 +379,13 @@ vec3 printCloth(vec3 col){
     #endif
     col*=mix(vec3(1.),vec3(1.,.938,.957),loss);
     col*=1.-bruise*vec3(.22,.46,.29)*loss;
+    #ifndef STATIC_PORTRAIT
+      // Negative dirt on the upper neck blends from chest to portrait.
+      if(surfaceFinish.w<0.){
+        col=mix(col,complexion(printColor,loss>.01),-surfaceFinish.w);
+        clothHeight*=1.+surfaceFinish.w;
+      }
+    #endif
   }else if(surfaceFinish.x>-.5){
     if(threadUV.x>.001)col=drape(col);
     else{
@@ -384,7 +397,7 @@ vec3 printCloth(vec3 col){
       col+=.10*max(grain,0.);
     }
   }
-  float blood=surfaceFinish.z,mud=surfaceFinish.w;
+  float blood=surfaceFinish.z,mud=max(0.,surfaceFinish.w);
   if(mud+blood>.001){
     vec2 soiled=rest+offset*7.;
     float dirt=fleck(soiled*8.)+.34*fleck(soiled*51.);
