@@ -56,6 +56,7 @@ function build(b,state,single,helmet){
       face(b,person,{
         helmet:helmet||at('helmet')?.id,hat:at('headwear')?.id,mask:at('faceCovering')?.id,
         glasses:!!at('eyewear'),respirator:!!at('respirator'),collar:!!at('neckwear'),
+        hood:state.stage<0&&cuts[main?.id]?.[2]==='hood',
         pack:!!at('backpack')||stack.some(g=>g.id==='hoodie')
       })
       b.start(skin)

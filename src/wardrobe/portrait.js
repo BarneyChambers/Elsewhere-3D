@@ -461,8 +461,11 @@ function grain(b,i,angle,t,radius,skin){
 }
 // A few tapered wisps ease the transition to exposed skin. Share the
 // same pool of small triangles between the fringe and beard.
-function wisps(b,f,edge,inside,count,beard,falling=false){
+function wisps(b,f,edge,inside,count,beard,falling=false,join=false){
+  // There is no exposed fringe on the common scalp and beard edge.
+  const end=beard?0:15
   for(let k=0;k<edge.length-(beard?1:0);k++){
+    if(join&&(k===end||k===edge.length-2-end))continue
     if(falling&&k>=2*temple&&k<edge.length-2*temple)continue
     const next=(k+1)%edge.length
     const a=b.points[edge[k]],d=b.points[edge[next]]
@@ -496,6 +499,28 @@ function wisps(b,f,edge,inside,count,beard,falling=false){
     }
   }
 }
+
+// The close crown has a midpoint between each pair of facial meridians.
+// Join its 7½ and 8 stations to the outer two beard roots on each side,
+// reusing their surface coordinates so the grain continues down the jaw.
+function sideburn(b,f,rim,beard,s){
+  const root=b.points[beard.at(s>0?-2:1)]
+  const temple=b.points[rim.at(s*14)],brow=b.points[rim.at(s*13)]
+  temple.z=root.z-2
+  temple.y=root.y+14
+  brow.y=root.y+32
+  brow.z=root.z+6
+  brow.x+=s*3
+  for(let j=0;j<2;j++){
+    const from=beard.at(s>0?j-2:1-j),to=rim.at(s*(15+j))
+    b.points[to].copy(b.points[from])
+    const angle=s*(j===0?1.33:1.62)
+    grain(b,from,angle,.13,94,f.hair)
+    grain(b,to,angle,.13,94,f.hair)
+    for(let k=0;k<3;k++)b.color[3*from+k]=b.color[3*to+k]
+  }
+}
+
 function hairline(b,f,mesh,gear,bearded){
   const {path,points}=mesh
   const {hairstyle:style,part,hair,loss}=f
@@ -510,6 +535,8 @@ function hairline(b,f,mesh,gear,bearded){
   const falling=b.close&&!tucked&&longCuts.includes(style)
   const gathered=b.close&&!tucked&&tiedCuts.includes(style)
   const burns=b.close&&bearded&&!sealed
+  const join=burns&&!falling
+  const beard=bearded&&facialHair(b,f,mesh,!gear.hat&&!gear.helmet,join)
   const forehead=b.close?[]:null
   let hem
   const bands=(b.far?[0,.51,.83,1]:[0,.12,.25,.4,.55,.7,.83,.94,1]).map(t=>path.map((j,k)=>{
@@ -608,6 +635,7 @@ function hairline(b,f,mesh,gear,bearded){
       }
       return ring
     })
+    if(join)for(const s of sides)sideburn(b,f,dense[0],beard,s)
     Form.prototype.loft.call(b,dense,2)
     const eye=b.fit('Head',0,1662,0),out=v()
     for(let r=0;r<dense.length;r++)for(const i of dense[r]){
@@ -620,8 +648,13 @@ function hairline(b,f,mesh,gear,bearded){
       const next=forehead[(k+1)%path.length]
       if(next)b.normals[dense[0][2*k+1]].lerpVectors(normal,next.normal,.5).normalize()
     })
+    // Loft recalculates scalp normals, so match them after smoothing.
+    if(join)for(const s of sides)for(let j=0;j<2;j++){
+      const to=beard.at(s>0?j-2:1-j),from=dense[0].at(s*(15+j))
+      b.normals[to].copy(b.normals[from])
+    }
     if(falling)hem=dense[0].slice(2*temple,dense[0].length-2*temple+1)
-    if(!covered)wisps(b,f,dense[0],dense[1],bearded?1:3,false,falling)
+    if(!covered)wisps(b,f,dense[0],dense[1],bearded?1:3,false,falling,join)
   }else Form.prototype.loft.call(b,bands,2)
   if(sealed||style==='crop'||style==='fade')return
   locks(b,f,gear,tucked,covered,hem)
@@ -684,7 +717,6 @@ export function face(b,f,covered){
   }
   const bearded=f.beard&&!f.loss&&!gear.mask&&!gear.respirator&&!b.far
   const start=b.points.length
-  if(bearded)facialHair(b,f,mesh,!gear.hat&&!gear.helmet)
   hairline(b,f,mesh,gear,bearded)
   for(let i=start;i<b.points.length;i++)b.finishData[i*4]=-3
 }
@@ -692,12 +724,14 @@ export function face(b,f,covered){
 // Lofts follow the head at the root. Long ends blend progressively toward
 // the spine and get a small amount of the same secondary motion as cloth.
 // Eye-line coordinates keep the choices independent of the rig's height.
-function hang(b,row,y){
+function hang(b,row,y,hood=0){
   // Remove any speech weights picked up near the jaw.
   if(b.close&&y< -48)for(const i of row)b.lids[2*i+1]=0
   const w=limit((-y-73)/166)
-  if(!w)return
-  const weights=b.bone('Head','Spine',.64*w)
+  if(!w&&!hood)return
+  // Hair gathered above a hood follows the collar at the tip. Use
+  // the existing two joint weights even as the head tips into a run.
+  const weights=hood?b.bone('Head','Spine01',hood):b.bone('Head','Spine',.64*w)
   for(const index of row){
     b.uv[2*index]=w*.47
     for(let i=0;i<4;i++)b.rig[4*index+i]=weights[i]
@@ -762,10 +796,17 @@ function longHair(b,f,hem,end,wave,glasses,lock){
 
 // The tie and the gathered section share a centre and a pitch at
 // both ends. Let the rest of the tail turn gradually with the curve.
-function ponytail(b,f,covered){
-  const end=-Math.max(119,154*f.strand*(1-.27*f.loss))
+function ponytail(b,f,covered,hood){
+  // Gather the tail higher above a folded hood. Preserve the tie and
+  // the change in length, including under the low opening of a hat.
+  const end=hood?-(covered?84+9*f.strand:80*f.strand):-Math.max(119,154*f.strand*(1-.27*f.loss))
   // Height, depth, two radii, pitch from vertical, lateral offset.
-  const path=covered?[
+  const path=covered&&hood?[
+    [-16,-80,28,21,1.14],[-30,-109,28,24,.82],
+    [-41,-125,17,16,.61],[-52,-133,17,16,.61],
+    [-63,-144,22,18,.44,4],[mix(-63,end,.4),-150,22,19,.19,10],
+    [end+7,-155,14,12,.03,16],[end,-153,4,5,-.2,20]
+  ]:covered?[
     [-18,-83,28,23,1.16],[-37,-110,31,26,.61],
     [-54,-128,18,16,0],[-67,-128,18,16,0],
     [-80,-137,24,19,.32,4],[mix(-80,end,.53),-146,27,22,.13,10],
@@ -776,7 +817,7 @@ function ponytail(b,f,covered){
     [98,-136,28,23,1.17],[82,-155,33,26,.75],
     [53,-168,35,28,.25,2],[13,-170,36,31,-.08,5],
     [-32,-164,34,30,-.15,10],[mix(-32,end,.46),-152,29,25,-.17,17],
-    [end+25,-149,19,16,.07,24],[end,-155,4,6,.29,30]
+    [end+(hood?16:25),-149,19,16,.07,24],[end,-155,4,6,.29,30]
   ]
   function section([y,z,w,d,pitch,x=0],k,tie=false){
     const count=b.count(tie?8:9,6,4)
@@ -789,7 +830,8 @@ function ponytail(b,f,covered){
       if(!tie&&b.close)grain(b,i,angle+Math.PI,.23+k*.24,27,f.skin)
       band.push(i)
     }
-    hang(b,band,y)
+    const fold=hood?limit(covered?k/5:(k-3)/(path.length-5)):0
+    hang(b,band,y,.93*fold)
     return band
   }
   const rings=[]
@@ -858,7 +900,7 @@ function locks(b,f,gear,tucked,covered,hem){
   }
   if(longCuts.includes(style)){
     const wave=style==='waves'||style==='coils'
-    const end=-Math.max(104,(tucked||shortNape?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
+    const end=-Math.max(104,(tucked||shortNape||gear.hood?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
     if(hem)return longHair(b,f,hem,end,wave,gear.glasses,lock)
     // Hollow-backed bob. Each side falls in front of the ear, leaving
     // space at the temples for the stems of spectacles.
@@ -889,7 +931,7 @@ function locks(b,f,gear,tucked,covered,hem){
     }
   }
   if(style==='topknot'||style==='chignon'||style==='ponytail'){
-    if(style==='ponytail'&&!shortNape)return ponytail(b,f,covered)
+    if(style==='ponytail'&&!shortNape)return ponytail(b,f,covered,gear.hood)
     const high=!covered&&style!=='chignon'
     const y=tucked?-50:high?108:13,z=high?-80:-110
     if(b.close)lock(c,[[y-36,7,9,0,z+4],[y-26,29,27,-s,z],[y-9,40,37,-2*s,z-4],
@@ -901,7 +943,7 @@ function locks(b,f,gear,tucked,covered,hem){
     const two=style==='plaits'
     // Keep the paired tips clear of the shoulders. A single braid can
     // drop further down the back unless the collar or pack is high.
-    const length=shortNape?78:(two?104:184)*f.strand*(1-.31*loss)
+    const length=shortNape||gear.hood?78:(two?104:184)*f.strand*(1-.31*loss)
     const strands=b.far?4:5
     for(const side of two?sides:[0]){
       const x=side*69,z=two?-55:-96,w=two?22:30
@@ -944,7 +986,7 @@ const beardProfile=[
   [-72,0,74,0],[-75,9,74,.6],[-77,17,73,2],[-75,25,71,4],
   [-68,34,66,8],[-63,43,57,14],[-55,53,43,22],[-24,60,24,32],[-7,62,4,44]
 ]
-function facialHair(b,f,{path,points,surface,rows:skin},bare){
+function facialHair(b,f,{path,points,surface,rows:skin},bare,join){
   const count=path.indexOf(8)
   const rows=b.close?[[],[],[],[],[]]:[[],[],[]]
   for(let j=-count;j<=count;j++){
@@ -952,7 +994,8 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare){
     const h=Math.abs(path[k]),u=h/8
     const [edge,breadth,depth,rise]=beardProfile[h]
     const length=f.beardLength*(1-.82*u*u)
-    const y=edge*f.length,tip=(rise-105)*f.length-length*.84
+    const height=join&&h>=7?(h===7?-33:-26):edge
+    const y=height*f.length,tip=(rise-105)*f.length-length*.84
     // Interpolate the actual face at the root, including the sideburn.
     let r=1
     while(points[r][k][1]<y)r++
@@ -968,7 +1011,7 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare){
       const pitch=row/(rows.length-1)
       b.normals[i].set(side*u*1.36,.08-1.3*pitch*pitch,1-.83*u*u-.5*pitch*pitch).normalize()
       if(b.close){
-        const a=side*(h*.106+u**4*1.06-.0058*u*(front-z))
+        const a=side*(h*.106+u**4*1.06-(join&&h===8?.144:0)-.0058*u*(front-z))
         const under=blend(f.skin,f.hair,.06+.80*limit((-edge-57+x*.37)/36))
         grain(b,i,a,1.05*pitch+(h===8?.19:h===7?-.049:-.103),87,tint(under,.67+.23*bell(h-7,3)))
       }
@@ -980,8 +1023,12 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare){
         const low=skin[r-1][k],high=skin[r][k]
         b.normals[i].lerpVectors(b.normals[low],b.normals[high],t).normalize()
         b.points[i].lerpVectors(b.points[low],b.points[high],t).addScaledVector(b.normals[i],.38)
+        if(join&&h===7){
+          b.points[i].z+=4
+          b.points[i].x-=side*.8
+        }
       }
-      pin(1,mix(x,w,.19)+(h===8?1:u*3),mix(y,tip,.26),z+6-5*u*u,.29,.94)
+      pin(1,mix(x,w,.19)+(h===8?1:u*3),mix(y,tip,.26),z+6-5*u*u-(join&&h===7?3:0),.29,.94)
       pin(2,mix(x,w,.57)+(h===8?0:u*4),mix(y,tip,.71),mix(z,reach,.37)+7*(1-u*u),0,.91)
     }
     pin(rows.length-2,w,tip,reach-8*(1-u),0,.79)
@@ -989,7 +1036,7 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare){
   }
   for(let i=1;i<rows.length;i++)b.join(rows[i-1],rows[i],true)
   b.fan(rows.at(-1))
-  if(b.close&&bare)wisps(b,f,rows[0],rows[1],6,true)
+  if(b.close&&bare)wisps(b,f,rows[0],rows[1],6,true,false,join)
   if(b.close)for(const s of sides){
     const band=top=>[0,.25,.57,.85,1.12,1.36].map((t,j)=>{
       const x=t*f.mouth*s
@@ -1004,4 +1051,5 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare){
     b.join(upper,lower,true)
     for(const i of [...upper,...lower])b.normals[i].set(.18*s,-.2,1).normalize()
   }
+  return rows[0]
 }
