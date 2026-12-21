@@ -5,6 +5,7 @@ import {Mesh,Object3D,PerspectiveCamera,ShaderMaterial,Vector2,Vector3 as V,Vect
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {world,input,flat} from './fixture.mjs'
 import {View} from '../src/renderer.js'
+import {Photo} from '../src/photo.js'
 import {gunIds,guns,starterIds} from '../src/field-kit.js'
 import {pressFocus,liftFocus,reloadField,releaseFocus,selectGun} from '../src/field-state.js'
 import {weaponFit} from '../src/weapon-design.js'
@@ -206,6 +207,62 @@ async function load(name){
   const mesh=root.getObjectByProperty('isSkinnedMesh',true)
   return new Survivor({material:uniforms=>new ShaderMaterial({uniforms})},name,{root,mesh,animations})
 }
+// Locate each iris on the finished wardrobe mesh using the face atlas,
+// independently of the camera's estimate from the head joint.
+function iris(player,side){
+  const mesh=player.clothes,{finish}=mesh.geometry.attributes
+  const female=player.name==='female-mechanic'
+  const x=female?450+180*side:1342+181*side,y=female?254:232
+  let index=-1,error=Infinity
+  for(let i=0;i<finish.count;i++){
+    if(finish.getX(i)>-4)continue
+    const d=(finish.getZ(i)*1774+x)**2+(finish.getW(i)*887-y)**2
+    if(d<error){error=d;index=i}
+  }
+  assert(error<30**2)
+  return mesh.getVertexPosition(index,new V()).applyMatrix4(mesh.matrixWorld)
+}
+test('My portrait frames the fitted eyes at rest, walking and sprinting after an origin shift',async()=>{
+  for(const outfit of Object.keys(outfits)){
+    const player=await load(outfit),view=fixture(player),floor=flat(1,-1)
+    floor.heights.fill(37)
+    const g=world({mode:'explore',outfit},floor),scene=Object.create(g)
+    view.origin=[128,-128];g.p=view.origin.slice();g.y=37;g.camYaw=g.yaw=1.27
+    const photo=scene.photo=Object.assign(Object.create(Photo.prototype),{game:g,scene,view,update(){}})
+    for(const keys of [input,{...input,w:true,slow:true},{...input,w:true,run:true}]){
+      for(let i=0;i<72;i++){
+        g.update(1/60,keys)
+        view.pos(g.p,g.y,player.root.position)
+        player.pose(g,g.time,1/60)
+      }
+      if(keys.w)assert(keys.run?g.speed>5:g.speed>1&&g.speed<2)
+      player.root.updateMatrixWorld(true)
+      const eyes=iris(player,-1).lerp(iris(player,1),.5)
+      const focused=()=>{
+        view.camera(scene,0)
+        const depth=-eyes.clone().applyMatrix4(view.cam.matrixWorldInverse).z
+        assert(Math.abs(view.screen.portraitLens.value.x-depth)<.01,outfit+' focus at '+g.speed)
+      }
+      photo.frame('portrait');focused()
+      const p=eyes.clone().project(view.cam)
+      assert(Math.abs(p.x)<.01&&p.y>.28&&p.y<.43,outfit+' eye line at '+g.speed)
+      // Keep focus after a manual orbit, a height change and a nearby wall.
+      scene.camYaw+=1.1;scene.pitch=.53;photo.lift-=.08;photo.distance=2
+      scene.space=Object.assign(Object.create(g.space),{cast:()=>.7})
+      focused()
+      assert.equal(view.camDistance,1.4)
+      assert.equal(view.cam.rotation.y,-scene.camYaw)
+      assert.equal(view.cam.rotation.x,-scene.pitch)
+      delete scene.space
+    }
+    // Switching subjects must also release the player's focal plane.
+    g.partner={p:[128,-128],y:37,yaw:.6};view.friend=player
+    for(const kind of ['companion','pair']){
+      photo.frame(kind);view.camera(scene,0)
+      assert.equal(view.screen.portraitLens.value.x,view.camDistance-.135)
+    }
+  }
+})
 function armBounds(eyeView){
   const {arms,cam}=eyeView
   const vertices=new Set(arms.geometry.index.array)

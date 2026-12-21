@@ -1,3 +1,4 @@
+import {Matrix3,Vector3} from 'three'
 import {inLens} from './observations.js'
 import {keyText} from './control-labels.js'
 import {keepPrint,printLimit} from './finds.js'
@@ -82,8 +83,7 @@ export class Photo{
   }
   frame(kind){
     if(kind==='free'){this.reset();return}
-    const g=this.game,companion=kind==='companion'
-    const pair=kind==='pair',a=companion?g.partner:g
+    const g=this.game,companion=kind==='companion',pair=kind==='pair'
     this.subject=kind
     this.hide=companion
     this.blur=pair?46:79
@@ -92,12 +92,24 @@ export class Photo{
       this.scene.camYaw=heading(sub(g.partner.p,g.p))+Math.PI/2
       this.scene.pitch=.108;this.distance=clamp(dist(g.p,g.partner.p)*1.018+2.4,2.9,13)
       this.fov=42;this.lift=1.19
-    }else{
-      const actor=companion?this.view.friend:this.view.player
-      const z=actor.head.matrixWorld.elements[13]-a.y
+    }else if(companion){
+      const a=g.partner,z=this.view.friend.head.matrixWorld.elements[13]-a.y
       this.center=a.p;this.base=a.y
       this.scene.camYaw=a.yaw+Math.PI+.186;this.scene.pitch=.034
       this.distance=1.4;this.fov=31;this.lift=clamp(z-.052,.24,3.5)
+    }else{
+      // Sample the frozen pose once. The fitted eyes sit about 101 mm above
+      // the head joint and 142 mm forward in the wardrobe's bind frame.
+      const {player,origin}=this.view,{head,mesh}=player
+      const {bones,boneInverses}=mesh.skeleton
+      const inverse=boneInverses[bones.indexOf(head)]
+      const eyes=new Vector3(0,.101,.142).applyMatrix3(new Matrix3().setFromMatrix4(inverse))
+        .applyMatrix4(head.matrixWorld)
+      const front=new Vector3(0,0,1).transformDirection(inverse).transformDirection(head.matrixWorld)
+      this.center=[eyes.x+origin[0],eyes.z+origin[1]];this.base=g.y
+      this.scene.camYaw=Math.atan2(-front.x,front.z)+.186;this.scene.pitch=.034
+      this.eyeY=eyes.y
+      this.distance=1.2;this.fov=31;this.lift=clamp(eyes.y-g.y-.124,.24,3.5)
     }
     this.update()
   }
