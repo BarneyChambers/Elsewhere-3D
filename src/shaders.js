@@ -2742,7 +2742,13 @@ void main(){
    ao*=stairContact(vp,n);
  #endif
  #ifdef TAILORED
+   // The survivor's head uses the portrait atlas. Keep cloth rim
+   // lighting off adjacent bare skin so they share the same light.
+   #ifdef SURVIVOR_FACE
+   if(surfaceFinish.x>-.5){
+   #else
    if(surfaceFinish.x> -1.35){
+   #endif
      // Soft sky wrap and broad cloth sheen, strongest on the exposed
      // silks and weathered leathers. Suppress outside light indoors.
      float wrap=day*(1.-shelter)*(.43+.57*hemi);

@@ -426,3 +426,55 @@ test('torn fitted trousers stay outside the skin at both thighs and below the kn
     }
   }
 })
+
+test('the two sideburn edges join the full beard through speech and variation in jaw size',()=>{
+  for(const name of ['hiker','fisherman'])for(const hairstyle of ['crop','curls','quiff','fade','topknot']){
+    for(const jaw of [.8,1.2]){
+      const b=portrait(name,0,{},{jaw,beard:true,hairstyle,beardLength:jaw<1?8:29})
+      const shared=new Map()
+      for(let i=0;i<b.points.length;i++){
+        if(b.finishData[4*i]!==-3||b.uv[2*i+1]!==.094)continue
+        const key=b.points[i].toArray().join(',')
+        const other=shared.get(key)
+        if(other===undefined)shared.set(key,i)
+        else{
+          assert(b.normals[other].equals(b.normals[i]))
+          assert.deepEqual(b.finishData.slice(i*4,i*4+4),b.finishData.slice(other*4,other*4+4))
+          assert.equal(b.lids[2*i+1],b.lids[2*other+1])
+          shared.set(key,-1)
+        }
+      }
+      assert.equal([...shared.values()].filter(i=>i===-1).length,4)
+    }
+  }
+})
+
+test('gather a ponytail above the hood without losing the tie or adding any geometry',()=>{
+  for(const hat of [null,'beanie'])for(const strand of [.83,1.16]){
+    const fit=hood=>portrait('female-mechanic',0,{hat,hood},{hairstyle:'ponytail',strand})
+    const a=fit(false),b=fit(true)
+    const locks=t=>t.points.flatMap((p,i)=>t.uv[2*i+1]===.027?[i]:[])
+    const tail=locks(b)
+    assert(tail.length>60)
+    assert.deepEqual(tail,locks(a))
+    assert.equal(a.points.length,b.points.length)
+    assert.equal(a.triangles.length,b.triangles.length)
+    const bottom=t=>Math.min(...tail.map(i=>t.points[i].y))
+    assert(bottom(b)>bottom(a)+20)
+    const tip=tail.at(-1)*4
+    assert.equal(tall.bones[b.rig[tip+1]].name,'Spine01')
+    assert(b.rig[tip+2]>.9)
+  }
+})
+
+test('the hood gathers long hair without flattening the lower half of the length control',()=>{
+  for(const hairstyle of ['bob','lob','coils','waves','braid','plaits']){
+    const hair=strand=>portrait('female-mechanic',0,{hood:true},{hairstyle,strand}).points
+    const short=hair(.83),medium=hair(1),long=hair(1.16)
+    let growing=0
+    for(const [i,p] of short.entries()){
+      if(p.y>medium[i].y+4&&medium[i].y>long[i].y+4)growing++
+    }
+    assert(growing>80,hairstyle+' only moved '+growing+' points')
+  }
+})
