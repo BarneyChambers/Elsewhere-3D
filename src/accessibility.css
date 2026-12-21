@@ -188,6 +188,7 @@ label.setting+.note{margin-top:9px}
  .sheet :is(.row,.split)>:is(select,input),.sheet label.setting :is(select,.row){width:100%;max-width:100%}
  .sheet label.setting input[type=range]{width:100%}
  .sheet label.setting .row{flex-wrap:nowrap}
+ .sheet label.setting .row>b{flex:none;min-width:4ch}
  .sheet .setting{padding-block:8px}
  .sheet .save-row{flex-wrap:wrap;justify-content:flex-end}
  .sheet .save-row .choice{flex:1 0 100%}

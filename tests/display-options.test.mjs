@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {Object3D,PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
 import {applyDisplay,displayDefaults,flashesAllowed,loadDisplay} from '../src/display-options.js'
@@ -61,6 +62,19 @@ test('menus and HUD scale independently and invalid values cannot obscure the se
   }
   const invalid=loadDisplay({textScale:'150',hudScale:0,highContrast:'true'})
   assert.deepEqual(invalid,displayDefaults)
+})
+
+test('narrow Settings rows reserve a full decimal beside each sound slider',()=>{
+  const levels={volume:.53,effects:.93,ambience:.85,interface:.82,score:.69}
+  const html=settingsContent(levels)
+  const css=readFileSync(new URL('../src/accessibility.css',import.meta.url),'utf8')
+  const readout=css.match(/\.sheet label\.setting \.row>b\{([^}]+)\}/)?.[1]||''
+  assert.match(readout,/flex:none/)
+  const columns=Number(readout.match(/min-width:(\d+)ch/)?.[1])
+  for(const [key,value] of Object.entries(levels)){
+    assert(html.includes(`<span class="row"><b id="n-${key}" aria-hidden="true">${value}</b><input type="range" data-option="${key}"`),key)
+    assert(columns>=String(value).length,key)
+  }
 })
 
 test('steady warning lights stay legible through an off phase and expire at the same time',()=>{
