@@ -10,6 +10,7 @@ import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
 import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
+import {roadEdge} from './road-edge.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
 import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
@@ -337,11 +338,22 @@ function inPullIn(tile,p){
   return tile.pullIns.some(b=>dist2(b.p,p)<8.35**2)
 }
 
+// A flush soil well with a cast rim supports street planting. Keep
+// the rim within the footway and out of a falling tree's vertex range.
+function treeBed(tile,p,u,space){
+  const n=tile.near,v=normal(u),d=Math.min(.54,space-.01)
+  n.drape(tile,p,u,.021,1.264,2*d-.102,0x534135,T.gravel)
+  for(const s of [-1,1]){
+    n.drape(tile,add(p,v,s*(d-.03)),u,.032,1.363,.06,0x45423c,T.metal)
+    n.drape(tile,add(p,u,s*.654),u,.032,.057,2*d-.12,0x45423c,T.metal)
+  }
+}
+
 function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const t=f.tags,w=width(t),id=f.id+'/'+k
   const q=basis(a,u),n=tile.near
   const each=intervals(tile,id,s,e,len)
-  const urban=vergeWalk(t),rural=!urban&&linedRoute(t)
+  const urban=vergeWalk(t),rural=!urban&&linedRoute(t),edge=roadEdge(f),walk=edge.walk
   if(!t.bridge&&!t.tunnel){
     tile.debris?.road(id,a,b,u,len,w/2,urban)
     if(urban)kerbs(tile,f,u,q,s,e,len,k)
@@ -350,7 +362,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     streetBays(tile,f,k,u,q,s,e,len,clear,sides)
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
-      const p=q(x,side*(w/2+r(.78,1.71)))
+      const offset=r(.78,1.71),p=q(x,side*(w/2+offset))
       if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
       const a=r()
       if(a<.19)bin(tile,p,ax,ref,r)
@@ -360,8 +372,11 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
         loose(tile,tile.scenery.at(-1),tile.containers.at(-1))
       }
       else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.ref?t.ref+' · '+t.name:t.name)
-      else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
-      else bush(tile,p,r,r(.44,1.23))
+      else{
+        const planted=a<.78?tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true,walk):
+          bush(tile,p,r,r(.44,1.23))
+        if(walk&&planted)treeBed(tile,p,ax,edge.margin-offset)
+      }
     })
     if(!rural)each(29,5,(x,r,ref)=>{
       if(r()>.7||!tile.blocks.length)return
@@ -441,7 +456,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     // the wind carries the leaves. Check the full crossed blade panels.
     each(9.7,2,(x,r)=>{
       if(r()>(urban?.32:.73))return
-      const p=q(x,(r()<.5?-1:1)*(w/2+1.68)),span=r(.48,1.41)
+      const side=r()<.5?-1:1,span=r(.48,1.41)
+      const p=q(x,side*(w/2+(walk?edge.margin+.66*span+.09:1.68)))
       if(!tile.owns(p)||tile.crossings&&quayHeight(tile.crossings,q(x,0))!==undefined)return
       if(roadSpace(tile)(p,.66*span)&&clear(tile,p,.7*span))
         weeds(tile,p,r,r(.18,.5),span,2)

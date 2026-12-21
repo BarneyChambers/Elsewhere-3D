@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
+import {STRIDE,T} from '../src/mesh.js'
+import {roadEdge} from '../src/road-edge.js'
 import {canopy} from '../src/aerial.js'
 import {plantingSpace} from '../src/flora.js'
-import {line,point,polygon,centerBox,dist2,segDist2,width} from '../src/geo.js'
+import {line,point,polygon,centerBox,dist2,segDist2,width,tile} from '../src/geo.js'
 
 const road=line('road',[[-190,0],[40,0],[92,0],[180,88]],{highway:'primary',width:9})
 const orchard=polygon('orchard',[[-52,-49],[175,-49],[175,53],[-52,53]],{landuse:'orchard'})
@@ -41,4 +43,34 @@ test('road clearances account for trunk size, paved areas, bridges, turning circ
   assert.ok(plantingSpace(tile,[0,45]))
   assert.ok(plantingSpace(tile,[0,5.7],4))
   assert.ok(!plantingSpace(tile,[0,5.7],22))
+})
+
+test('the cycle on Karlsbygatan stands on clear paving and the street tree has a flush soil well',()=>{
+  const w=new World('Ledger-17'),land=new Land(w)
+  const bike=[607504.7,-3444556.4],tree=[607503,-3444572]
+  const f=w.query(centerBox(bike,22),19).find(f=>f.tags.name==='Karlsbygatan'&&f.tags.highway)
+  const edge=width(f.tags)*.5+roadEdge(f).margin
+  const x=tile(bike[0]),z=tile(bike[1])
+  const coarse=land.generate(x,z,0,'coarse')
+  const {data,indices}=land.generate(x,z,0,'near')
+  assert.deepEqual(coarse.detailLayout,[data.length/STRIDE,indices.length])
+  assert(coarse.solids.some(s=>s.tree&&dist2(s.a,tree)<.01))
+  const bed=[],rim=[]
+  let clumps=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    const m=data[i+8]
+    if(m!==T.weeds&&m!==T.gravel&&m!==T.metal)continue
+    const p=[data[i]+coarse.origin[0],data[i+2]+coarse.origin[1]]
+    const d=segDist2(p,f.p[0],f.p[1])
+    if(m===T.weeds&&dist2(p,bike)<4){
+      // The outermost few centimetres abut the snowbank at the hedge.
+      assert(d>=(edge-.08)**2)
+      clumps++
+    }
+    if(m!==T.weeds&&dist2(p,tree)<.9**2)(m===T.gravel?bed:rim).push(Math.sqrt(d))
+  }
+  assert(clumps>0)
+  assert.equal(bed.length,4)
+  assert(rim.length>=16)
+  assert(bed.every(d=>d>width(f.tags)*.5&&d<edge))
 })

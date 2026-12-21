@@ -205,7 +205,10 @@ export function kerbs(tile,f,u,q,s,e,len,k){
         if(hi-lo<.03||touchesJunction(tile.junctions,q((lo+hi)*.5,v+.01*side)))return
       }
       const x=(lo+hi)*.5
-      if(valid(q(x,v),(hi-lo)*.46,f.id,k,u))return {lo,hi,x,joinA,joinB}
+      if(!valid(q(x,v),(hi-lo)*.46,f.id,k,u))return
+      const id=f.id+'/kerb/'+k+'/'+j+'/'+side
+      const r=random(hash(id,tile.seed))
+      return {lo,hi,x,joinA,joinB,id,low:r()<.047,tint:r(.869,1.043)}
     }
     let previous=clear(start-1),current=clear(start)
     for(let j=start;j<count&&j*pitch<e+1.74;j++){
@@ -213,13 +216,13 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       previous=current
       current=clear(j+1)
       if(!draw||!tile.owns(q(draw.x,v)))continue
-      const {lo,hi,x,joinA,joinB}=draw
+      const {lo,hi,x,joinA,joinB,id,low,tint}=draw
       const a=q(lo,v),b=q(hi-(joinB?0:.012),v)
-      const id=f.id+'/kerb/'+k+'/'+j+'/'+side
-      const r=random(hash(id,tile.seed))
-      const low=r()<.047,h=low?.045:.106
-      const ha=joinA?.106:left?h:.016,hb=joinB?.106:current?h:.016
-      if(!kerbBlock(tile,a,b,out,out,ha,hb,r(.869,1.043),true))continue
+      // Both ends of a joint must agree, including when the next
+      // stone is owned by a different sector. Ease down on each side
+      // of a settled stone instead of leaving its neighbour suspended.
+      const rise=(join,other)=>join?.106:!other?.016:low||other.low?.045:.106
+      if(!kerbBlock(tile,a,b,out,out,rise(joinA,left),rise(joinB,current),tint,true))continue
       if(j%13===5&&!low&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)
