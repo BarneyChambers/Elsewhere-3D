@@ -83,18 +83,73 @@ function receiver(g){
   return '<section class="airwaves"><small>Local radio / '+esc(g.town)+'</small>'+report+
     '<p>'+utilityReport(g)+'</p><small>'+journeyName(g.rules)+' · '+rulesSummary(g.rules)+'</small></section>'
 }
-export function fieldLog(g,index){
-  const notes=g.fieldNotes||[],edit=notes[index],at=edit?.p||g.marker||g.p
-  const options=Object.keys(noteColours).map(key=>'<option'+(edit?.kind===key?' selected':'')+'>'+key+'</option>').join('')
+// Drafts belong to the active survivor, outside snapshots and the replaceable journal DOM.
+// Keep the mark itself so removing an earlier row cannot redirect an update.
+const drafts=new WeakMap()
+export function bindFieldNotes(g,host){
+  const marks=host.querySelector('.savedMarks')
+  marks.onkeydown=e=>{
+    if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()
+  }
+  marks.onclick=e=>{
+    if(e.detail>1)e.stopPropagation()
+  }
+  const text=host.querySelector('#noteText'),kind=host.querySelector('#noteKind')
+  if(!text)return
+  const sync=()=>{
+    const busy=drafts.has(g)
+    host.querySelector('[data-do="cancelEdit"]').hidden=!busy
+    for(const edit of marks.querySelectorAll('[data-do^="editNote:"]'))edit.disabled=busy
+  }
+  text.oninput=kind.oninput=()=>{
+    const note=drafts.get(g)?.note
+    if(note||text.value||kind.value!=='Camp')drafts.set(g,{note,kind:kind.value,text:text.value})
+    else drafts.delete(g)
+    sync()
+  }
+  sync()
+}
+
+export function fieldAction(app,cmd,index){
+  const g=app.game,note=g.fieldNotes?.[index],draft=drafts.get(g)
+  const pending=app.selected
+  if(cmd==='writeNote'){
+    const target=draft?.note?(g.fieldNotes||[]).indexOf(draft.note):undefined
+    if(!draft||!writeNote(g,draft.kind,draft.text,target))return false
+    drafts.delete(g)
+    app.selected=null
+    return true
+  }
+  app.selected=null
+  if(cmd==='listen')return listen(g)
+  if(cmd==='recallNote')return recallNote(g,index)
+  if(cmd==='removeNote'&&note&&note!==draft?.note){
+    if(pending!==note)app.selected=note
+  }else if(cmd==='deleteNote'&&note&&note===pending&&note!==draft?.note){
+    return recallNote(g,index,true)
+  }else if(cmd==='editNote'&&note&&!draft){
+    drafts.set(g,{note,kind:note.kind,text:note.text})
+  }else if(cmd==='cancelEdit')drafts.delete(g)
+  return false
+}
+
+export function fieldLog(g,pending){
+  const notes=g.fieldNotes||[],draft=drafts.get(g),edit=draft?.note,at=edit?.p||g.marker||g.p
+  const options=Object.keys(noteColours).map(key=>'<option'+(draft?.kind===key?' selected':'')+'>'+key+'</option>').join('')
   const form=edit||notes.length<noteLimit?
     '<div class="row"><select id="noteKind" aria-label="Mark type">'+options+'</select>'+
-    '<input id="noteText" aria-label="Field note" type="text" maxlength="60" placeholder="What did you find?" value="'+esc(edit?.text)+'">'+
-    button('writeNote',edit?'Update':'Save','check','primary')+(edit?button('cancelEdit','Cancel','x'):'')+'</div>':
+    '<input id="noteText" aria-label="Field note" type="text" maxlength="60" placeholder="What did you find?" value="'+esc(draft?.text)+'">'+
+    button('writeNote',edit?'Update':'Save','check','primary')+button('cancelEdit','Cancel','x')+'</div>':
     '<p>All 48 marks are in use. Remove a mark to make space.</p>'
-  const rows=notes.map(({p,kind,text},i)=>'<article><small style="color:'+noteColours[kind]+'">'+kind+' · '+
-    readableDistance(dist(p,g.p))+'</small><p>'+esc(text)+'</p><div class="tools">'+
-    button('recallNote:'+i,'Map','map')+button('editNote:'+i,'Edit','book')+
-    button('removeNote:'+i,'Remove','x')+'</div></article>').reverse().join('')
+  const rows=notes.map((note,i)=>{
+    const {p,kind,text}=note
+    // Reserve both columns so Keep stays under the pointer even when the controls wrap.
+    const remove='<span style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:242px">'+
+      (pending===note?button('removeNote:'+i,'Keep note','','primary')+button('deleteNote:'+i,'Delete note','','danger'):
+        button('removeNote:'+i,'Remove'))+'</span>'
+    return '<article><small style="color:'+noteColours[kind]+'">'+kind+' · '+readableDistance(dist(p,g.p))+'</small><p>'+esc(text)+'</p><div class="tools">'+
+      button('recallNote:'+i,'Map','map')+button('editNote:'+i,'Edit','book')+(note===edit?'':remove)+'</div></article>'
+  }).reverse().join('')
   return '<div class="fieldLog"><section><h3>Field notes</h3><p class="note">'+
     (edit?'Editing mark':g.marker?'At the map waypoint':'At your position')+' · '+at.map(Math.round).join(', ')+
     '</p>'+form+'<div class="savedMarks">'+(rows||'<p class="note">Select a spot on the map to mark it. Clear the waypoint to mark your current position.</p>')+

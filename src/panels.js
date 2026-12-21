@@ -12,7 +12,7 @@ import {sceneTools,bindSceneTools} from './scene-tools.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
-import {fieldLog} from './field-log.js'
+import {bindFieldNotes,fieldLog} from './field-log.js'
 import {shelterPanel} from './shelter-care.js'
 import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
@@ -139,7 +139,7 @@ function journal(app,g){
   if(group==='Shelter')return tabs+shelterPanel(g)
   if(group==='Herd')return tabs+herdPanel(g)
   if(group==='Team')return tabs+expeditionPanel(g)
-  if(group==='Field')return tabs+fieldLog(g,app.editMark)
+  if(group==='Field')return tabs+fieldLog(g,app.selected)
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Cars')return tabs+motorPanel(app,g)
@@ -732,6 +732,7 @@ export function panel(app){
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
+  if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
