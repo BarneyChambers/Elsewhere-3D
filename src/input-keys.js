@@ -58,8 +58,15 @@ export function navigateMenu(host,action,event){
     movePanelFocus(host,action.id==='previous')
     return true
   }
-  if(action.id!=='confirm'||['Enter','NumpadEnter','Space'].includes(event.code))return false
+  if(action.id!=='confirm'||event.code==='Space')return false
   const el=event.target
+  if(event.code==='Enter'||event.code==='NumpadEnter'){
+    // The journal replaces Select with a focused Confirm. A held Enter
+    // would otherwise trigger another native click on the new button.
+    if(!event.repeat||!/^(select|personal):(background|trait)\//.test(el.dataset?.do))return false
+    event.preventDefault()
+    return true
+  }
   if(el.matches('button,a[href],summary,input[type=checkbox],input[type=radio]')){
     event.preventDefault()
     if(!event.repeat)el.click()
