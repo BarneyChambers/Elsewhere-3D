@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {flat,world} from './fixture.mjs'
 import {items,contents} from '../src/items.js'
 import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
@@ -230,4 +231,11 @@ test('stacks keep exact cells across empty spaces and saves, reflow after closin
   const cells=packing(h).groups[0].cells.filter(Boolean)
   assert.equal(cells.filter(s=>s.id==='water').reduce((a,s)=>a+s.n,0),4)
   assert.equal(new Set(cells.map(s=>s.key)).size,5)
+})
+
+test('the single-column Backpack keeps Close and Vicinity above the fold when it overflows',()=>{
+  const css=readFileSync(new URL('../src/inventory.css',import.meta.url),'utf8')
+  const locker=css.match(/@media\(max-width:685px\)\s*\{\s*\.locker\{([^}]+)\}/)?.[1]||''
+  assert.match(locker,/flex-direction:column/)
+  assert.match(locker,/align-self:(?:safe center|start)/)
 })
