@@ -465,7 +465,7 @@ function wisps(b,f,edge,inside,count,beard,falling=false,join=false){
   // There is no exposed fringe on the common scalp and beard edge.
   const end=beard?0:15
   for(let k=0;k<edge.length-(beard?1:0);k++){
-    if(join&&(k===end||k===edge.length-2-end))continue
+    if(join&&(k===end||k===edge.length-(beard?2:1)-end))continue
     if(falling&&k>=2*temple&&k<edge.length-2*temple)continue
     const next=(k+1)%edge.length
     const a=b.points[edge[k]],d=b.points[edge[next]]
@@ -900,7 +900,10 @@ function locks(b,f,gear,tucked,covered,hem){
   }
   if(longCuts.includes(style)){
     const wave=style==='waves'||style==='coils'
-    const end=-Math.max(104,(tucked||shortNape||gear.hood?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
+    // Gather long cuts into the available space above a hood. Map
+    // the whole length control into that range so short cuts still vary.
+    const end=gear.hood?-(105+68*(f.strand-1)):
+      -Math.max(104,(tucked||shortNape?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
     if(hem)return longHair(b,f,hem,end,wave,gear.glasses,lock)
     // Hollow-backed bob. Each side falls in front of the ear, leaving
     // space at the temples for the stems of spectacles.
@@ -943,7 +946,7 @@ function locks(b,f,gear,tucked,covered,hem){
     const two=style==='plaits'
     // Keep the paired tips clear of the shoulders. A single braid can
     // drop further down the back unless the collar or pack is high.
-    const length=shortNape||gear.hood?78:(two?104:184)*f.strand*(1-.31*loss)
+    const length=gear.hood?67*f.strand:shortNape?78:(two?104:184)*f.strand*(1-.31*loss)
     const strands=b.far?4:5
     for(const side of two?sides:[0]){
       const x=side*69,z=two?-55:-96,w=two?22:30

@@ -466,3 +466,15 @@ test('gather a ponytail above the hood without losing the tie or adding any geom
     assert(b.rig[tip+2]>.9)
   }
 })
+
+test('the hood gathers long hair without flattening the lower half of the length control',()=>{
+  for(const hairstyle of ['bob','lob','coils','waves','braid','plaits']){
+    const hair=strand=>portrait('female-mechanic',0,{hood:true},{hairstyle,strand}).points
+    const short=hair(.83),medium=hair(1),long=hair(1.16)
+    let growing=0
+    for(const [i,p] of short.entries()){
+      if(p.y>medium[i].y+4&&medium[i].y>long[i].y+4)growing++
+    }
+    assert(growing>80,hairstyle+' only moved '+growing+' points')
+  }
+})
