@@ -1,5 +1,5 @@
 import {T} from './mesh.js'
-import {scale} from './geo.js'
+import {hash,roll,scale} from './geo.js'
 import {black,brass,ivory,metal,steel,potPlant,vessel} from './fitting-tools.js'
 import {chairFrame} from './fitted-seats.js'
 import {appliances} from './worktop.js'
@@ -95,7 +95,7 @@ function worktop(g,f,s){
   g.m.observe?.(mixer,'faucet')
 }
 
-function hob(g,f,s,r){
+function hob(g,f,s,r,salt){
   const {w,d,h,hob:x}=f
   const gas=!s.modern||r()<.47
   const width=Math.min(.618,w*.423)
@@ -117,7 +117,9 @@ function hob(g,f,s,r){
     }
   }
   if(w<1.33)return
-  const panX=x+width*(nx===2?.25:0)
+  // Keep the choice independent of cupboard and plumbing random draws.
+  const burner=roll(hash('hob',salt))<.5?-1:1
+  const panX=x+width*(nx===2?burner*.25:0)
   const pan=g.m.n
   g.pole(panX,-.095,h+.057,.127,.104,scale(metal,1.3),T.metal,12,.123)
   g.pole(panX,-.095,h+.184,.018,.127,steel,T.metal,12)
@@ -269,13 +271,13 @@ function island(frame,f,s,r){
   pole(w*.32,.038,h+.004,.119,.049,steel,T.enamel,9,.06)
 }
 
-export function kitchen(g,f,s,r,top){
+export function kitchen(g,f,s,r,top,salt=0){
   const witness=g.m.n
   if(f.type==='island')island(g,f,s,r)
   else if(f.sink!=null){
     lower(g,f,s,r)
     worktop(g,f,s)
-    hob(g,f,s,r)
+    hob(g,f,s,r,salt)
     if(!f.mobile)cupboards(g,f,s,r,top)
     g.m.observe?.(witness,'kitchen')
     if(f.type==='kitchenette')g.m.observe?.(witness,'kitchenette')

@@ -236,3 +236,29 @@ test('the measured GLB support heights match broad upward faces, including the l
     }
   }
 })
+
+test('household fridge details vary, clear the handles and stay on their own door after a revisit',()=>{
+  function make(salt,index,h,d){
+    const f={type:'fridge',p:[0,0],u:[1,0],w:.66,h,d}
+    const room={type:'home',salt,y:0,fittings:[...Array(index).fill({type:'chair'}),f]}
+    const m=new Batch()
+    dressFurniture(m,room,{scene:'meal',ink:0x873b25,spot:0x548888})
+    const {data,indices}=m.bake()
+    for(let i=0;i<data.length;i+=STRIDE){
+      const [x,y,z]=data.subarray(i,i+3)
+      assert(x>-.23&&x<f.w/2-.02,'clear the left handle and right edge')
+      assert(y>0&&y<h-.027&&(y<h*.695-.016||y>h*.695+.044),'clear the freezer joint')
+      assert(z>d/2+.024&&z<d/2+.055,'attach to the actual face')
+    }
+    return {data,indices}
+  }
+  const variants=new Set()
+  for(let salt=0;salt<80;salt++){
+    const first=make(salt,0,1.36,.63)
+    assert.deepEqual(first,make(salt,0,1.36,.63))
+    variants.add(first.indices.length)
+  }
+  assert(variants.has(0)&&variants.size>=6)
+  // Viale del Parco 182 (third floor) and 181 (ground floor).
+  assert.notDeepEqual(make(130923050,5,1.889,.711).indices,make(250593635,12,1.843,.711).indices)
+})

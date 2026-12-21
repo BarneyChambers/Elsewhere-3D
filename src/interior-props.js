@@ -28,6 +28,7 @@ function surface(m,f,y,r){
   const axis=a=>a?add([u[0]*Math.cos(a),u[1]*Math.cos(a)],v,Math.sin(a)):u
   return {
     point:p,
+    triangle:(x,z,b,w,h,c)=>m.tri(at(p(x-w/2,z),y+b),at(p(x+w/2,z),y+b),at(p(x,z),y+b+h),c),
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
     face:(x,z,b,w,h,c,t)=>m.panel(p(x,z),u,y+b,w,h,c,t),
@@ -140,11 +141,12 @@ function kitchen(s,style,r){
   s.box(-1.004,.355,.254,.612,.376,.035,dark,T.metal)
   s.face(-1.004,.375,.279,.538,.271,0x283733,T.glass)
   s.box(-1.004,.396,.596,.441,.027,.055,steel,T.metal)
-  if(!style.sparse){
-    s.pole(-.651,.121,1.021,.132,.127,ink,T.metal,10)
-    s.pole(-.651,.121,1.153,.033,.141,cream,T.metal,10,.084)
-    s.pole(-.651,.121,1.186,.037,.029,dark,T.metal)
-    for(const i of [-1,1])s.box(-.651+i*.152,.121,1.112,.079,.026,.059,dark)
+  if(!style.sparse&&r()>.23){
+    const panX=r.pick([-1.004,-.651])
+    s.pole(panX,.121,1.021,.132,.127,ink,T.metal,10)
+    s.pole(panX,.121,1.153,.033,.141,cream,T.metal,10,.084)
+    s.pole(panX,.121,1.186,.037,.029,dark,T.metal)
+    for(const i of [-1,1])s.box(panX+i*.152,.121,1.112,.079,.026,.059,dark)
   }
   // The towel folds over the worktop just above the last handle.
   s.flat(1.095,.201,.985,.282,.354,spot,T.plaid)
@@ -153,21 +155,61 @@ function kitchen(s,style,r){
   s.pole(1.089,-.151,.983,.154,.073,ink,T.slab,8,.083)
   for(let i=0;i<5;i++)s.rod(1.089,-.151,1.069,1.089+r(-.104,.111),-.15+r(-.074,.087),r(1.236,1.35),.009,i%2?brass:steel)
 }
-function magnets(s,style,r){
-  const color=style.ink
-  s.face(.074,.409,1.443,.222,.323,paper,T.cloth)
-  s.face(.074,.411,1.696,.219,.068,color)
-  for(let i=0;i<4;i++)for(let j=0;j<5;j++)
-    s.face(.002+.036*j,.412,1.48+i*.054,.022,.029,r()<.15?red:0xb5aa8c)
-  s.face(-.076,.415,1.046,.207,.224,cream)
-  s.face(-.076,.417,1.093,.181,.164,0x569294)
-  s.face(-.076,.419,1.093,.181,.06,scale(color,.66))
-  s.face(-.056,.421,1.122,.065,.058,0xe2b460)
-  s.face(-.056,.423,1.181,.081,.023,red)
-  if(style.scene==='radio')s.face(.202,.411,.711,.246,.354,paper,T.paper)
-  for(const [x,b] of [[.084,1.759],[-.111,1.261]]){
-    s.rod(x,.407,b,x,.438,b,.024,style.spot)
-    s.badge(x,.438,b,.024,style.spot)
+// The freezer and lower door open separately. Pin each item to one
+// panel and leave the handle strip free even on the narrowest appliance.
+function magnets(s,f,style,r){
+  const layout=r()
+  if(layout<.14)return
+  const z=f.d/2+.029,split=f.h*.695
+  const pin=(x,y,c)=>{
+    s.rod(x,z-.004,y,x,z+.021,y,.018,c)
+    s.badge(x,z+.021,y,.018,c)
+  }
+  if(layout<.32||layout>.83){
+    const x=r(-.03,.132),top=f.h-.071,marked=Math.floor(r()*28)
+    s.face(x,z,top-.246,.24,.246,paper,T.cloth)
+    s.face(x,z+.002,top-.055,.24,.055,style.ink)
+    for(let i=0;i<28;i++)
+      s.face(x+.031*(i%7-3),z+.003,top-.102-.041*Math.floor(i/7),.019,.024,i===marked?red:0xb5aa8c)
+    pin(x,top-.009,style.spot)
+    if(layout<.32)return
+  }
+  const x=r(-.044,.102),top=split-r(.085,.162)
+  if(layout<.5){
+    // Ruled shopping pad, with a few completed errands struck off.
+    const rows=4+Math.floor(r()*4),height=.073+.027*rows
+    s.face(x,z,top-height,.163,height,0xeee3bd,T.cloth)
+    s.face(x-.049,z+.002,top-height,.002,height,0xc67866)
+    for(let i=0;i<rows;i++){
+      const y=top-.068-i*.027,w=r(.041,.1)
+      s.face(x,z+.002,y,.161,.002,0x809fa0)
+      s.face(x-.04+w/2,z+.004,y+.007,w,.008,dark)
+      if(r()<.36)s.face(x-.04+w/2,z+.006,y+.01,w+.019,.004,red)
+    }
+    pin(x-.012,top-.014,style.ink)
+  }else if(layout<.71){
+    // A child's house drawing.
+    s.face(x,z,top-.232,.287,.232,cream,T.cloth)
+    s.face(x,z+.002,top-.2,.25,.037,0x849443)
+    s.face(x+.021,z+.004,top-.171,.113,.078,0xe2ad52)
+    s.triangle(x+.021,z+.006,top-.093,.15,.065,red)
+    s.face(x+.039,z+.007,top-.171,.028,.05,style.ink)
+    s.face(x-.008,z+.007,top-.142,.029,.027,0x538b9d)
+    s.badge(x-.089,z+.006,top-.057,.024,0xecab2f)
+    s.face(x-.091,z+.004,top-.18,.012,.052,0x754227)
+    s.badge(x-.091,z+.006,top-.126,.031,0x467348)
+    pin(x+.096,top-.013,style.spot)
+  }else{
+    // A print from the coast. Two headlands frame a little white sail.
+    const sunset=r()<.5
+    s.face(x,z,top-.185,.254,.185,cream)
+    s.face(x,z+.002,top-.151,.23,.136,sunset?0xd68c61:0x679ba6)
+    s.badge(x-.028,z+.004,top-.048,.021,0xffd478)
+    for(const side of [-1,1])s.triangle(x+side*.062,z+.006,top-.113,.106,r(.05,.089),scale(style.ink,.65))
+    s.face(x,z+.008,top-.151,.23,.053,0x386572)
+    s.triangle(x+.011,z+.01,top-.116,.044,.067,0xf2e5bf)
+    s.face(x+.011,z+.012,top-.129,.068,.011,red)
+    pin(x-.014,top-.008,style.spot)
   }
 }
 function workbench(s,scene,c,r){
@@ -393,7 +435,7 @@ export function dressFurniture(m,room,style,empty=false){
     const height=room.workplace&&type!=='fridge'?f.h:base
     const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+height,f===focus?r:null)
     if(type==='kitchen')kitchen(s,style,r)
-    else if(type==='fridge')magnets(s,style,r)
+    else if(type==='fridge')magnets(s,f,style,r)
     else if(type==='wardrobe'){
       linens(s,-.352,.033,ink)
       if(!style.sparse)hardbacks(s,.417,.047,spot,r)

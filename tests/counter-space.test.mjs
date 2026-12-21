@@ -71,3 +71,20 @@ test('small and mobile kitchen units leave the preparation area open',()=>{
     assert.deepEqual(f.worktopKit,[])
   }
 })
+
+test('neighbouring households can use opposite burners without moving the hob or its appliances',()=>{
+  const f={type:'kitchen',w:3.4,h:.914,d:.65,windows:[]}
+  fitKitchen(f,{activity:'cooking',seed:43,fittingsYear:2016,wealth:.55})
+  const pan=salt=>{
+    const m=new Batch(),frame=fittingFrame(m,{p:[0,0],u:[1,0]},0)
+    let start
+    m.observe=(first,key)=>{if(key==='saucepan')start=first}
+    kitchen(frame,f,{modern:false,age:.2,ink:0x873b25,cabinets:0x434140},random(42),2.93,salt)
+    assert(start!==undefined)
+    const {data}=m.bake()
+    return data[start*STRIDE]
+  }
+  const a=pan(130923050),b=pan(250593635)
+  assert.equal(a,pan(130923050))
+  assert(Math.abs(b-a-.309)<.001)
+})
