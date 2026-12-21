@@ -127,3 +127,47 @@ export function previewSprint(clip,skeleton){
   }
   return new AnimationClip(clip.name,clip.duration,Object.values(tracks))
 }
+
+// Walk and sprint load the same leg at different points in their cycles.
+// Line up midstance halfway through the blend, allowing for cadence.
+export function switchGait(from,to,walk,sprint,fade){
+  if(from!==walk&&from!==sprint||to!==walk&&to!==sprint)return
+  const a=from.getClip().duration,b=to.getClip().duration
+  const stance=to===walk?.39:-.39
+  to.time=((from.time+fade*.5)/a+stance+1)%1*b-fade*.5
+  if(to.time<0)to.time+=b
+}
+
+// Mixing two individually planted poses can lengthen the leg enough to
+// drive the boot through the floor. Cache support points on the actual
+// soles once. Only the short Studio crossfade needs a clearance check.
+export function previewFloor(skin){
+  const {skeleton,geometry:{attributes:{position:p}}}=skin
+  const toes=['LeftToeBase','RightToeBase'].map(name=>skeleton.getBoneByName(name))
+  const pitch=[-2,-.36,0,.36,2],size=pitch.length*2
+  const low=new Float32Array(size*2).fill(Infinity)
+  const at=new Int32Array(size*2).fill(-1)
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i)
+    if(y>.06)continue
+    const x=p.getX(i),z=p.getZ(i)
+    let k=x<0?size:0
+    for(const slope of pitch){
+      const h=y+slope*z
+      if(h-.28*x<low[k]){low[k]=h-.28*x;at[k]=i}
+      k++
+      if(h+.28*x<low[k]){low[k]=h+.28*x;at[k]=i}
+      k++
+    }
+  }
+  const supports=[...new Set(at)].filter(i=>i>=0),v=new Vector3()
+  return ()=>{
+    for(const toe of toes)toe.updateWorldMatrix(true,false)
+    let lift=0
+    for(const i of supports){
+      const point=skin.applyBoneTransform(i,v.fromBufferAttribute(p,i))
+      lift=Math.max(lift,-point.applyMatrix4(skin.matrixWorld).y)
+    }
+    return lift
+  }
+}
