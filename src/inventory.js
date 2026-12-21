@@ -11,7 +11,7 @@ import {esc,icon} from './icons.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {visibleWardrobe} from './wardrobe/gameplay.js'
 import {garments} from './wardrobe/catalogue.js'
-import {recoverable} from './wardrobe/ratings.js'
+import {coversEquipment,inventoryGear} from './wardrobe/ratings.js'
 import {autoWear,items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
@@ -29,17 +29,25 @@ const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
-function gear(g,selection){
-  const outfit=visibleWardrobe(g).items
+// A one-piece suit can hide real equipment without changing the
+// inventory. Name the outer layer while keeping the item actionable.
+function hiddenBy(outfit,id){
+  const cut=inventoryGear[id]
+  if(!cut||outfit.some(i=>i.id===cut))return ''
+  const outer=outfit.find(i=>['suit','dress','costume'].includes(garments[i.id].slot))
+  return 'Hidden by '+(outer?garments[outer.id].name:'outfit')
+}
+function gear(g,selection,outfit){
   return (g.equip.neck||Object.keys(g.bag).some(id=>items[id]?.slot==='neck')?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     // The visible base layer reserves no space. Keep its drop target
     // available and only offer inventory actions for owned items.
-    const base=!filled&&outfit.findLast(i=>recoverable.get(i.id)?.slot===slot)
+    const base=!filled&&outfit.findLast(i=>coversEquipment(i.id,slot))
     const name=filled?items[id].name:base?'Base outfit':'Empty'
     const label=titleOf[slot]
-    const hint=label+' · '+name+(base?' · '+garments[base.id].name+' · Appearance only. Equip an item here to replace it.':'')
+    const note=base?garments[base.id].name+' · Appearance only. No equipment bonuses.':filled?hiddenBy(outfit,id):''
+    const hint=label+' · '+name+(note?' · '+note:'')
     const state=filled?`data-held="${id}" data-inv="pick:${id}" draggable="false"`:''
     return `<button class="wearSlot ${filled?'filled':''} ${filled&&id===selection?'selected':''}" data-zone="wear" data-slot="${slot}" ${state}
       aria-label="${esc(hint)}" title="${esc(hint)}" ${filled?'':'aria-disabled="true" tabindex="-1"'}>
@@ -106,14 +114,14 @@ function slots(g,selection,groups,valueOf){
   }
   return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
 }
-function detail(g,id,valueOf){
+function detail(g,id,valueOf,outfit){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
     <small>${Math.round(g.charge)}% charge</small></div></div><p>Press ${keyText('torch')} to toggle the torch, or assign it to a slot below.</p></div>`
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
-  const care=garmentNote(g,id)
+  const care=garmentNote(g,id),cover=worn&&hiddenBy(outfit,id)
   const warning=consumptionWarning(g,i)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
@@ -122,7 +130,7 @@ function detail(g,id,valueOf){
     <div class="invIdentity">${packStamp(g,id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
+    <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
     <div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
@@ -131,6 +139,7 @@ function detail(g,id,valueOf){
   </div>`
 }
 function inventoryHTML(g,state,near,selected,sort){
+  const outfit=visibleWardrobe(g).items
   const context=priceContext(g),prices=new Map()
   const valueOf=id=>{
     if(!prices.has(id))prices.set(id,appraise(g,id,context))
@@ -156,14 +165,14 @@ function inventoryHTML(g,state,near,selected,sort){
         <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use ${keyText('modelLeft')} and ${keyText('modelRight')} to rotate."></canvas>
         <small>↔ &nbsp; Drag to rotate</small></div>
         <section class="wornGrid invPane" data-zone="wear"><div class="invSub"><strong>Equipped</strong></div>
-          <div class="wearGrid">${gear(g,selected)}</div></section>
+          <div class="wearGrid">${gear(g,selected,outfit)}</div></section>
       </section>
       <section class="invPane carried" data-zone="pack">
         <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
         <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
         <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>
-        ${detail(g,selected,valueOf)}
+        ${detail(g,selected,valueOf,outfit)}
       </section>
     </div>
     <section class="barEditor" aria-label="Edit action bar">

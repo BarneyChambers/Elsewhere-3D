@@ -134,8 +134,12 @@ function combatSight(g){
 const strips=new WeakMap()
 export function actionSlots(g,editing=false){
   let cache=!editing&&strips.get(g)
-  if(!cache||cache.map!==bindings.map||cache.layout!==bindings.layout){
-    cache={ids:[],counts:[],states:[],cells:[],map:bindings.map,layout:bindings.layout}
+  // The same recovered item can change dye on a wardrobe switch. Wetness
+  // and wear change the wardrobe object but leave its palette untouched.
+  const seed=g.wardrobe?.seed,preset=g.wardrobe?.preset,look=g.dna||g.outfit
+  if(!cache||cache.map!==bindings.map||cache.layout!==bindings.layout||
+    cache.seed!==seed||cache.preset!==preset||cache.look!==look){
+    cache={ids:[],counts:[],states:[],cells:[],map:bindings.map,layout:bindings.layout,seed,preset,look}
     if(!editing)strips.set(g,cache)
   }
   let changed=false

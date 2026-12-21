@@ -6,8 +6,10 @@ import {items,contents} from '../src/items.js'
 import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory} from '../src/inventory.js'
+import {actionSlots} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
+import {dress} from '../src/wardrobe/wardrobe.js'
 import {scale} from '../src/geo.js'
 
 function openPack(t,bag,setup){
@@ -375,6 +377,44 @@ test('base clothes explain a visible slot without granting a droppable item or p
   assert.match(html(),/Trousers · Base outfit · Cargos/)
   assert.deepEqual(g.bag,{found_jeans:1})
   assert.equal(slotLimit(g.equip),start)
+})
+
+test('cosmetic bags and coveralls are labelled without increasing capacity',t=>{
+  for(const [preset,cut] of [[5,'Daypack'],[26,'Coveralls']]){
+    const {g,html}=openPack(t,{},g=>{
+      g.wardrobe=dress(preset,48,-1)
+      g.equip={}
+    })
+    assert(html().includes((preset===5?'Bag':'Trousers')+' · Base outfit · '+cut))
+    assert.equal(slotLimit(g.equip),12)
+    assert.deepEqual(g.bag,{})
+  }
+})
+
+test('a sealed outfit explains hidden gear without losing the item or its pockets',t=>{
+  const {g,html}=openPack(t,{found_hoodie:1},g=>{
+    g.wardrobe=dress(17,48,-1)
+    g.equip={body:'found_hoodie'}
+  })
+  assert.match(html(),/Outerwear · Hoodie · Hidden by Coveralls/)
+  assert.match(html(),/<strong>Hidden by Coveralls<\/strong>/)
+  assert.match(html(),/data-inv="use:found_hoodie"/)
+  assert.equal(slotLimit(g.equip),14)
+})
+
+test('a wardrobe change refreshes the dye of a shortcut without rebinding it',()=>{
+  const g=world({mode:'explore'})
+  g.outfit='hiker'
+  g.bag={found_hoodie:1}
+  g.actionBar[0]='found_hoodie'
+  const first=actionSlots(g)
+  assert(first.includes(packStamp(g,'found_hoodie')))
+  g.wardrobe=dress(110,77,-1)
+  const current=actionSlots(g)
+  assert.notEqual(current,first)
+  assert(current.includes(packStamp(g,'found_hoodie')))
+  delete g.wardrobe
+  assert.equal(actionSlots(g),first)
 })
 
 test('recovered clothing has the same dye before and after pickup for each survivor',t=>{
