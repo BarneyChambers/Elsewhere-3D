@@ -202,6 +202,12 @@ test('a camp full of clothes sends the open crate first and delivers complete ne
   assert.equal(client.bag[id],g.bag[id])
   assert.deepEqual(client.cache[target],g.cache[target])
   assert.deepEqual(client.storedFabrics[target],g.storedFabrics[target])
+  for(const cmd of ['take','stow','all']){
+    client.cache[target]={}
+    refreshAfterAction(tx,{cmd,source:target})
+    assert.deepEqual(receive().stock.map(([key])=>key),[target])
+    assert.deepEqual(client.cache[target],g.cache[target])
+  }
   client.cache[rest[0][0]]={}
   while(tx.seq<18)receive()
   assert.deepEqual(client.cache[rest[0][0]],g.cache[rest[0][0]])

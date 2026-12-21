@@ -205,10 +205,10 @@ export function encodeFrame(g,context={},batch){
 export function refreshAfterAction(context,{cmd,kind,source}){
   if(cmd==='shot'||!context.previous)return
   for(const key of ['pack','stock','doors','transport','drops','appearance'])delete context.previous[key]
-  if(cmd==='pack'&&context.stockRows){
-    if(kind==='all')delete context.stockRows
-    else if(source)context.stockRows.delete(source)
-  }
+  // Take all in Vicinity spans containers. Loot panels and direct
+  // stack actions both name just one source.
+  if(cmd==='pack'&&kind==='all')delete context.stockRows
+  else if(source)context.stockRows?.delete(source)
 }
 
 function buildFrame(g,context,batch,channels){
