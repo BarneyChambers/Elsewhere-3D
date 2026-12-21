@@ -366,6 +366,40 @@ function shieldGrip(b){
   b.box(arm,leather,381,983,11,94,62,133)
   b.tube(arm,ink,[[376,915,21],[426,918,94],[426,1036,79],[368,1057,4]],15)
 }
+
+// Turn the pocket round the hip, out of the path of a high knee. The
+// mouth stays on the belt while the lower leather rides on the thigh.
+function toolPouch(b,c,s){
+  const dark=scale(c,.66),tab=scale(c,1.21)
+  const start=b.points.length
+  const at=(u,y,d)=>{
+    const top=Math.max(0,(y-850)/150)**2
+    return [s*(212-60*top+.53*u+.848*d),y,104-32*top-.848*u+.53*d]
+  }
+  const row=(y,w,d,z,color=c)=>ring(b.count(12,8,4),(u,v)=>
+    b.add(hip,color,...at(s*w*signed(u,.64),y,z+d*signed(v,.64))))
+  Form.prototype.loft.call(b,[
+    row(832,35,21,0,dark),row(845,50,31,0),row(882,58,36,0),
+    row(933,59,34,0),row(973,54,31,0,dark),row(1000,47,26,0)
+  ])
+  Form.prototype.loft.call(b,[
+    row(882,38,10,34,dark),row(892,47,14,32,tab),row(934,49,15,31,tab),row(945,47,11,30,dark)
+  ])
+  if(!b.far){
+    for(const u of [-28,28])b.ball(hip,brass,...at(u,919,43),5,5,5,6)
+    b.tube(hip,dark,[at(-21,938,36),at(-20,979,29),at(-19,1003,21)],10)
+  }
+  // Below the spine blend each point is already pinned to the hips.
+  // Give the flap, rivets and bag the same falloff, up to 26% at the base.
+  const thigh=b.joints[s>0?'LeftUpLeg':'RightUpLeg']
+  for(let i=start;i<b.points.length;i++){
+    const y=b.points[i].y*990/b.anchor.Hips.y
+    if(y>=947)continue
+    b.rig[4*i+1]=thigh
+    b.rig[4*i+2]=(947-y)*.0023
+  }
+  b.tube(hip,s>0?steel:leather,[at(-25,971,12),[s*167,1121,159]],12)
+}
 const gear={
   rescueHarness:(b,c)=>climbing(b,c,false),
   alpineHarness:(b,c)=>climbing(b,c,true),
@@ -375,25 +409,20 @@ const gear={
     b.box(chest,leather,-121,1335,186,182,49,61,.12,0,-.11)
   },
   toolRig(b,c){
-    if(b.outer?.grid)for(const q of [0,1])sew(b,b.outer.grid,c,
+    // A tucked shirt ends inside the waistband. Fit the belt over its
+    // loops instead of sewing the lower two rows to that buried hem.
+    if(b.tucked)b.loft(hip,c,[
+      [969,171,119,0,0,scale(c,.6)],[974,178,130],[1012,173,131],
+      [1025,168,125],[1029,161,115,0,0,scale(c,.7)]
+    ],26,.95,0)
+    else if(b.outer?.grid)for(const q of [0,1])sew(b,b.outer.grid,c,
       [[964,0,1,4,scale(c,.6)],[971,0,1,8],[1013,0,1,8],[1021,0,1,5,scale(c,.7)]],q)
     else b.loft(hip,c,[[961,192,156],[1021,189,153]],16,.8,0)
-    const dark=scale(c,.66),tab=scale(c,1.21)
-    for(const s of both){
-      const u=133*s
-      b.loft(hip,c,[[819,37,23,u,137,dark],[833,57,36,u,138],[882,68,43,u,133],
-        [932,69,41,u,130],[973,62,34,u,128,dark],[998,52,25,u,126]],12,.64)
-      b.loft(hip,tab,[[877,42,12,u,170,dark],[888,54,15,u,166],[929,59,18,u,161],[941,58,13,u,160,dark]],12,.67)
-      if(!b.far){
-        for(const dx of [-34,34])b.ball(hip,brass,u+dx,919,178,5,5,4,6)
-        b.tube(hip,dark,[[u-s*26,936,162],[u-s*24,980,157],[u-s*21,1008,136]],11)
-      }
-      b.tube(hip,s>0?steel:leather,[[s*119,954,155],[s*167,1121,159]],12)
-    }
+    for(const s of both)toolPouch(b,c,s)
     b.tube(hip,steel,[[-136,1117,165],[-183,1110,157],[-200,1107,155],[-223,1103,152]],21,8)
     b.tube(hip,steel,[[-164,1113,159],[-111,1117,165],[-90,1100,167]],10)
-    b.tube(hip,orange,[[148,1053,159],[168,1127,161]],19,8)
-    b.tube(hip,ink,[[163,1108,160],[168,1129,161]],20,8)
+    b.tube(hip,orange,[[169,1053,138],[168,1127,161]],19,8)
+    b.tube(hip,ink,[[168,1108,155],[168,1129,162]],20,8)
   },
   badgePass(b,c){
     necklace(b,c,1295,168)
