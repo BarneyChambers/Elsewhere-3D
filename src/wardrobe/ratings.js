@@ -98,7 +98,7 @@ protect('flightSuit raceSuit',.17,.36,.14,0,.03,.72)
 protect('dinosaur banana burger boxRobot',.018,.03,.036,0,0,0)
 
 const dark=c=>((c>>16)*.21+(c>>8&255)*.72+(c&255)*.07)/255
-const camo=['woodland','desert','arctic','jungle','urban','digital']
+export const camo=['woodland','desert','arctic','jungle','urban','digital']
 export function properties(item){
   const {id,condition:c}=item,g=garments[id],m=materials[item.material]
   const [mass,area,cost,pockets=0,mounts=0]=cuts[g.slot]

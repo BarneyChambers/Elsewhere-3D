@@ -4,7 +4,7 @@ import {icon} from './icons.js'
 import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {garments} from './wardrobe/catalogue.js'
-import {recoverable,inventoryGear} from './wardrobe/ratings.js'
+import {camo,recoverable,inventoryGear} from './wardrobe/ratings.js'
 import {survivorIdentity} from './wardrobe/gameplay.js'
 import {garmentFabric} from './wardrobe/wardrobe.js'
 import {scale} from './geo.js'
@@ -45,9 +45,14 @@ function workshopStamp(id,...art){
 }
 function workshopArt(light,dark,shape,detail,accent='',pattern){
   const check=pattern==='check'||pattern==='tartan'
-  const print=check||pattern==='stripe'?
+  const repeat=camo.includes(pattern)?
+    '<pattern id="p" patternUnits="userSpaceOnUse" width="19" height="16">'+
+    '<path d="M1 3Q5 1 7 4T15 4L13 8Q8 10 6 7T1 3M15 11L19 10V15H13Z" fill="#1c2118" opacity=".58"/>'+
+    '<path d="M1 12Q4 9 10 11L8 14H1Z" fill="#fff3c1" opacity=".46"/></pattern>':
+    check||pattern==='stripe'?
     '<pattern id="p" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M0 4H8'+(check?'M4 0V8':'')+
-    '" stroke="#241d1b" stroke-width="2.4" opacity=".38"/></pattern><path d="'+shape+'" fill="url(#p)"/>':''
+    '" stroke="#241d1b" stroke-width="2.4" opacity=".38"/></pattern>':''
+  const print=repeat?repeat+'<path d="'+shape+'" fill="url(#p)"/>':''
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
     '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
     '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+print+

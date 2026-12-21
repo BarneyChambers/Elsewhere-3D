@@ -22,7 +22,7 @@ import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
 import {restoredAttire,spawnAttire,unpackAttire} from './wardrobe/encounters.js'
 import {dutyRole} from './wardrobe/distributions.js'
-import {recoveredGarment} from './wardrobe/population.js'
+import {gearFabric,recoveredGarment} from './wardrobe/population.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
@@ -341,6 +341,8 @@ function dropBelongings(g,z){
   const piece=costume?undefined:recoveredGarment(g,z)
   const drop=g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume,piece?.id)
   if(drop&&piece)g.storedFabrics[drop.id]={[piece.id]:piece.fabric}
+  const fabric=drop?.gear&&!costume&&gearFabric(g,z)
+  if(fabric)(g.storedFabrics[drop.id]??={})[drop.gear]=fabric
 }
 // Reuse a small spatial hash. i,j remain the full cell coordinates, so a
 // distant pursuer carried over from a fast drive cannot alias a neighbour.

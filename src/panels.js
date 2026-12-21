@@ -45,6 +45,7 @@ import {relayNote,remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {packStamp} from './inventory-art.js'
+import {stackNote} from './wardrobe/recovery.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
@@ -69,15 +70,17 @@ const range=(key,a,b,step,val)=>`<span class="row"><b id="n-${key}" aria-hidden=
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
-function displayBag(g,bag,code,context,source){
+function displayBag(g,bag,code,context,f){
+  const source=code==='take'?f:null
   const dates=source?g.storedExpiry[source.id]:g.perishable
   const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
     const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const stack=stackNote(g,f,k,code==='stow')
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${packStamp(g,k,undefined,source)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
+      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
@@ -576,7 +579,7 @@ export function panel(app){
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
-        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
+        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break

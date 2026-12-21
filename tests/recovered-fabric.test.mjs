@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {flat,world} from './fixture.mjs'
 import {scale} from '../src/geo.js'
 import {actionSlots} from '../src/hud.js'
-import {packStamp} from '../src/inventory-art.js'
+import {packStamp,stamp} from '../src/inventory-art.js'
 import {PeerMotion,pose} from '../src/peer-motion.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
 import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
@@ -12,7 +12,8 @@ import {moveAmount} from '../src/transfer-plan.js'
 import {takeNearby} from '../src/vicinity.js'
 import {visibleWardrobe,wearOutfit} from '../src/wardrobe/gameplay.js'
 import {actorOutfit} from '../src/wardrobe/population.js'
-import {dress} from '../src/wardrobe/wardrobe.js'
+import {inventoryGear} from '../src/wardrobe/ratings.js'
+import {dress,equip} from '../src/wardrobe/wardrobe.js'
 
 const fabric=({color,pattern})=>({color,pattern})
 const worn=(g,cut)=>visibleWardrobe(g).items.find(i=>i.id===cut)
@@ -97,6 +98,41 @@ test('identical cuts keep separate dyes until stacked, split cleanly and release
   assert(!h.storedFabrics[stash.id])
   assert(h.use(id))
   assert.deepEqual(fabric(worn(h,'jeans')),dyes[0])
+})
+
+test('rolled outerwear uses its fitted dye and print alongside any independent garment drop',()=>{
+  for(const [n,id,other] of [[30,'jacket'],[201,'coat','found_leggings'],[290,'vest','found_combatPants'],[22,'jacket']]){
+    const tile=flat()
+    tile.spawns=[{id:'clothes/'+n,p:[0,37]}]
+    tile.features.push({kind:'area',p:[[-64,-64],[64,-64],[64,64],[-64,64]],tags:{landuse:'military'},id:'army'})
+    const g=world({testKit:false},tile)
+    g.readyAtSpawn()
+    const z=g.enemies[0],cut=inventoryGear[id],base=actorOutfit(g,z,true)
+    assert.equal(z.gear,id)
+    g.horde.hurt(z,400)
+    g.horde.prune(true)
+    const drop=g.drops.find(d=>d.id==='drop/'+z.id)
+    const rows=g.storedFabrics[drop.id]
+    if(n===22){
+      assert.equal(base.preset,52)
+      assert(!rows?.[id],'a hidden jacket has no displayed dye to recover')
+      continue
+    }
+    const original=fabric(equip(base,cut).items.find(i=>i.id===cut))
+    if(other)assert.deepEqual(rows[other],fabric(base.items.find(i=>i.id===inventoryGear[other])))
+    assert.deepEqual(rows[id],original)
+    const art=packStamp(g,id,undefined,drop)
+    if(n===30){
+      assert.equal(original.pattern,'woodland')
+      assert(decodeURIComponent(art).includes('patternUnits'))
+    }
+    assert.match(stamp(id),/background-image:var\(--/)
+    assert.equal(g.wearFrom(drop,id),1)
+    const h=resume(g)
+    assert.deepEqual(fabric(worn(h,cut)),original)
+    assert.equal(packStamp(h,id),art)
+    if(other)assert.deepEqual(h.storedFabrics[drop.id][other],rows[other])
+  }
 })
 
 test('older finds freeze on first drop and invalid swatches cannot replace real inventory or condition',()=>{

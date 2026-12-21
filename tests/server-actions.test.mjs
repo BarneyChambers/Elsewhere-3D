@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,advance} from './fixture.mjs'
 import {controls,readControls,action,keyAction,menuAction,packAction} from '../src/server-actions.js'
-import {makeFrame,applyFrame} from '../src/server-frame.js'
+import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
+import {recoverable} from '../src/wardrobe/ratings.js'
 import {infected} from '../src/horde.js'
 import {makeAnimal} from '../src/habitats.js'
 import {finishCare} from '../src/livestock.js'
@@ -138,6 +139,54 @@ test('loot panel messages are one-shot and stale withdrawals cannot reach a dist
   g.cache[target]={water:1}
   assert.equal(action(g,take),false)
   assert.equal(g.cache[target].water,1)
+})
+
+test('a camp full of clothes sends the open crate first and delivers complete nearby rows within budget',()=>{
+  const g=start('survival'),client=start('survival'),tx={},rx={}
+  const cuts=[...recoverable.values()].slice(0,42)
+  client.serverReplica=true
+  g.p=[0,0]
+  for(let i=0;i<8;i++){
+    g.camYaw=i*Math.PI/4
+    assert(g.build('stash'))
+    const {id}=g.structures.at(-1)
+    g.cache[id]=Object.fromEntries(cuts.map(c=>[c.id,1]))
+    g.storedFabrics[id]=Object.fromEntries(cuts.map(c=>[c.id,{color:0x4f6655+i,pattern:'plain'}]))
+  }
+  const source=g.structures.at(-1)
+  action(g,{cmd:'pack',kind:'bind',k:'water',index:0})
+  g.openLoot(source)
+  const receive=()=>{
+    const frame=JSON.parse(encodeFrame(g,tx).raw)
+    if(frame.stock){
+      assert(Buffer.byteLength(JSON.stringify(frame.stock))<=22000)
+      for(const [id,bag,,,,,fabric] of frame.stock){
+        assert.deepEqual(bag,g.cache[id])
+        assert.deepEqual(fabric,g.storedFabrics[id])
+      }
+    }
+    assert(applyFrame(client,frame,rx))
+    return frame
+  }
+  const first=receive()
+  assert.equal(first.panel.data.id,source.id)
+  assert.equal(first.stock[0][0],source.id)
+  assert(first.stock.length<8)
+  assert.deepEqual(client.cache[source.id],g.cache[source.id])
+  const rest=receive().stock
+  assert.equal(first.stock.length+rest.length,8)
+  for(const {id} of g.structures){
+    assert.deepEqual(client.cache[id],g.cache[id])
+    assert.deepEqual(client.storedFabrics[id],g.storedFabrics[id])
+  }
+  assert(!receive().stock,'do not retransmit unchanged pages on movement')
+  const id=cuts[0].id
+  g.storedFabrics[source.id][id].color++
+  assert.deepEqual(receive().stock.map(([key])=>key),[source.id])
+  assert.deepEqual(client.storedFabrics[source.id],g.storedFabrics[source.id])
+  client.cache[rest[0][0]]={}
+  while(tx.seq<18)receive()
+  assert.deepEqual(client.cache[rest[0][0]],g.cache[rest[0][0]])
 })
 
 test('passenger handoff uses the occupied vehicle pose without granting driving or inventory commands',()=>{

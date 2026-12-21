@@ -23,6 +23,7 @@ const point=p=>[round(p[0]),round(p[1])]
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
 const encode=new TextEncoder()
+const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
 const occupancy=new WeakSet()
 const near=(p,r)=>a=>dist2(p,a.p)<=r*r
 function nearest(p,rows,n){
@@ -75,6 +76,31 @@ function stock(g,source,drops=[]){
     if(g.storedFabrics[id])row.push(g.storedFabrics[id])
     return row
   })
+}
+
+// Each stock row replaces one whole container. A crowded camp can exceed
+// the channel budget, so remember rows already sent until the next baseline.
+// Keep the open container first and never split its bag from its dyes.
+function stockPage(rows,context,full,panel,limit){
+  const previous=full?null:context.stockRows
+  const sent=context.stockRows=new Map(),page=[]
+  let room=limit-1
+  for(const row of rows){
+    const id=row[0],value=JSON.stringify(row)
+    if(id!==panel?.data.id&&previous?.get(id)===value){
+      sent.set(id,value)
+      continue
+    }
+    const bytes=wireBytes(value)+1
+    if(bytes>room){
+      if(bytes>=limit)continue
+      break
+    }
+    room-=bytes
+    sent.set(id,value)
+    page.push(row)
+  }
+  return page
 }
 
 // Use fixed-width rows for moving street actors. Crashed cars leave this
@@ -185,7 +211,7 @@ function buildFrame(g,context,batch,channels){
     const value=JSON.stringify(data)
     if(value===undefined||!full&&!always&&previous[key]===value)return
     if(value.length>limit)return false
-    const bytes=typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
+    const bytes=wireBytes(value)
     if(bytes>available)return false
     available-=bytes
     previous[key]=value
@@ -196,6 +222,17 @@ function buildFrame(g,context,batch,channels){
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
+  const drops=nearest(g.p,g.drops.filter(near(g.p,115)),56)
+  function sendStock(){
+    const rows=stock(g,source,drops)
+    if(channel('stock',rows,22000,!!panel)!==false){
+      if(context.stockRows)delete context.stockRows
+      return
+    }
+    const page=stockPage(rows,context,full,panel,Math.min(22000,available))
+    if(page.length)channel('stock',page,22000,true)
+  }
+  if(source)sendStock()
   // Only the tap and expiry cross the wire. A missing value also
   // cancels a predicted activation rejected by the host.
   if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
@@ -253,9 +290,8 @@ function buildFrame(g,context,batch,channels){
     if(d.pocket&&timer&&timer.until>g.time)row.push(timer.from,timer.until,timer.length)
     return row
   }))
-  const drops=nearest(g.p,g.drops.filter(near(g.p,115)),56)
   channel('drops',drops,21000)
-  if(channel('stock',stock(g,source,drops),22000)===false)channel('stock',stock(g,source),22000)
+  if(!source)sendStock()
   encodeHorde(g,frame,context)
   const call=currentCall(g,g.p,context.call)
   if(call){frame.call=call.row.slice();context.call=call}
