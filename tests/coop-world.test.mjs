@@ -179,6 +179,33 @@ test('host can pass a dropped stack to the guest without colliding with local dr
   assert.equal(b.cache[b.drops[0].id].beans,1)
 })
 
+test('a guest can preview a dropped dye but owns it only after the host commits the receipt',()=>{
+  for(const overflow of [false,true]){
+    const {a,b,step,host,guest}=pair(),id='found_hoodie'
+    assert(a.give(id)&&a.drop(id))
+    const key=a.drops[0].id,original=a.storedFabrics[key][id]
+    step()
+    const mirror=b.drops[0]
+    assert.deepEqual(b.storedFabrics[mirror.id][id],original)
+    assert(!checkpoint(b,false).personal.storedFabrics[mirror.id])
+    const send=host.send
+    host.send=()=>false
+    assert.equal(takeNearby(b,mirror.id,id),0)
+    step()
+    assert(!b.fabrics&&!b.bag[id])
+    assert.deepEqual(a.storedFabrics[key][id],original)
+    if(overflow)b.bag.scrap=200
+    host.send=send
+    step()
+    assert(!a.cache[key]&&!a.storedFabrics[key]&&!b.storedFabrics[mirror.id])
+    if(overflow){
+      assert(!b.bag[id]&&!b.fabrics)
+      assert.deepEqual(b.storedFabrics[b.drops[0].id][id],original)
+    }else assert.deepEqual(b.fabrics[id],original)
+    guest.dispose()
+  }
+})
+
 test('host and guest can search a defeated infected, while mission supplies stay private',()=>{
   const {a,b,step}=pair()
   const f=a.space.nearby(a.p,'containers',4)[0]

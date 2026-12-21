@@ -203,13 +203,17 @@ export function recoveredGarment(game,actor){
   if(!actor.attire||roll(key)>=.25)return
   const pieces=actorOutfit(game,actor,true).items
   const options=new Map()
-  for(const {id,side} of pieces){
+  for(const item of pieces){
+    const {id,side}=item
     const piece=recoverable.get(id)
     if(!piece||side!=='both')continue
     if(piece.slot==='body'&&['vest','jacket','coat'].includes(actor.gear))continue
     // The catalogue layers a shirt underneath a jacket and armour.
     const prior=options.get(piece.slot)
-    if(!prior||layers.indexOf(garments[prior].slot)<layers.indexOf(garments[id].slot))options.set(piece.slot,id)
+    if(!prior||layers.indexOf(garments[prior.id].slot)<layers.indexOf(garments[id].slot))options.set(piece.slot,item)
   }
-  if(options.size)return recoverable.get(pick([...options.values()],key,1)).id
+  if(!options.size)return
+  // Keep just the dry dye and print. Fit and condition belong to the wearer.
+  const {id,color,pattern}=pick([...options.values()],key,1)
+  return {id:recoverable.get(id).id,fabric:{color,pattern}}
 }

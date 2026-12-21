@@ -74,7 +74,7 @@ function nearby(g,sources,valueOf,sort,selected){
       const help=[direct?'Take and equip':'',label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
       return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
         <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
-          ${packStamp(g,id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
+          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
         </button>
         ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+f.name,'moveCount'):''}
@@ -216,7 +216,7 @@ export function inventory(app,previousClick){
   const sources=vicinity(g),layout=packing(g)
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
-  const stampKey=JSON.stringify([g.outfit,g.equip,g.torch])
+  const stampKey=JSON.stringify([g.outfit,g.equip,g.torch,Object.values(g.equip).map(id=>g.fabrics?.[id])])
   host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'')
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
@@ -364,8 +364,8 @@ export function inventory(app,previousClick){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
       const ghost=drag.ghost=document.createElement('div')
       ghost.className='invGhost'
-      const id=drag.held||drag.shortcut||drag.loot.split(':')[1]
-      ghost.innerHTML=packStamp(g,id)+esc(actionName(id))
+      const [index,id]=drag.loot?drag.loot.split(':'):[null,drag.held||drag.shortcut]
+      ghost.innerHTML=packStamp(g,id,undefined,sources[index]?.f)+esc(actionName(id))
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'

@@ -6,7 +6,7 @@ import {costumes} from './wardrobe/costume-loot.js'
 import {garments} from './wardrobe/catalogue.js'
 import {recoverable,inventoryGear} from './wardrobe/ratings.js'
 import {survivorIdentity} from './wardrobe/gameplay.js'
-import {garmentDye} from './wardrobe/wardrobe.js'
+import {garmentFabric} from './wardrobe/wardrobe.js'
 import {scale} from './geo.js'
 
 const sheets={
@@ -43,10 +43,14 @@ export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
 function workshopStamp(id,...art){
   illustrations.set(id,workshopArt(...art))
 }
-function workshopArt(light,dark,shape,detail,accent=''){
+function workshopArt(light,dark,shape,detail,accent='',pattern){
+  const check=pattern==='check'||pattern==='tartan'
+  const print=check||pattern==='stripe'?
+    '<pattern id="p" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M0 4H8'+(check?'M4 0V8':'')+
+    '" stroke="#241d1b" stroke-width="2.4" opacity=".38"/></pattern><path d="'+shape+'" fill="url(#p)"/>':''
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
     '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
-    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+
+    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+print+
     '<path d="'+detail+'" stroke="#35281f" stroke-width="1.7" opacity=".72" fill="none"/>'+
     '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
   // Escape the gradient's parentheses inside the unquoted CSS url().
@@ -247,22 +251,27 @@ const cuts={
   sabatons:[boot,tread+'M11 20H35M11 28H35M27 30V46M33 33V47M46 36V47','M15 14L30 12M16 24H31']
 }
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
-const fabricArt=(cut,color)=>workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),...cuts[cut])
+function fabricArt(cut,{color,pattern}){
+  const [shape,detail,accent]=cuts[cut]
+  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern)
+}
 for(const [key,{id,existing}] of recoverable){
-  if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key].color))
+  if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key]))
 }
 
 // Keep at most one personalised drawing per cut, even across new games.
 // The regular action bar only requests art when a cell actually changes.
 const dyed=new Map()
-export function packStamp(g,id,fallback){
+export function packStamp(g,id,fallback,source){
   const cut=inventoryGear[id]
-  if(!cuts[cut]||recoverable.get(cut)?.existing)return stamp(id,fallback)
-  const base=g.wardrobe??survivorIdentity(g).state
+  if(!cuts[cut])return stamp(id,fallback)
+  const fabric=source?g.storedFabrics?.[source.id]?.[id]:g.fabrics?.[id]
+  const base=fabric?null:g.wardrobe??survivorIdentity(g).state
   const cached=dyed.get(id)
-  if(cached?.seed===base.seed&&cached.preset===base.preset)return cached.art
-  const art=fabricArt(cut,garmentDye(base,cut))
-  dyed.set(id,{seed:base.seed,preset:base.preset,art})
+  if(cached&&cached.color===fabric?.color&&cached.pattern===fabric?.pattern&&
+    cached.seed===base?.seed&&cached.preset===base?.preset)return cached.art
+  const art=fabricArt(cut,fabric??garmentFabric(base,cut))
+  dyed.set(id,{color:fabric?.color,pattern:fabric?.pattern,seed:base?.seed,preset:base?.preset,art})
   return art
 }
 

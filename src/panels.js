@@ -44,7 +44,7 @@ import {counterPanel} from './trade-panel.js'
 import {relayNote,remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
-import {stamp} from './inventory-art.js'
+import {packStamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
@@ -76,7 +76,7 @@ function displayBag(g,bag,code,context,source){
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
     const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
-    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
+    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${packStamp(g,k,undefined,source)}
       <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
