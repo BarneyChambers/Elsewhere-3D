@@ -35,7 +35,7 @@ function pointBone(bone,from,to){
   const q=new Quaternion().setFromUnitVectors(from.normalize(),to.normalize())
   setRotation(bone,q.multiply(rotation(bone)))
 }
-function solve(leg){
+function solve(leg,spread=0,basis){
   const {upper,lower,boot,target}=leg
   const h=point(upper),k=point(lower),a=point(boot)
   const footOrientation=rotation(boot)
@@ -49,6 +49,13 @@ function solve(leg){
   const original=a.clone().sub(h).normalize()
   const knee=k.clone().sub(h)
   const bend=knee.clone().addScaledVector(original,-original.dot(knee))
+  if(spread){
+    // Bias the knee plane outwards in the survivor's frame, leaving
+    // both ankles at their measured world-space contact points.
+    const reach=leg.offset?-spread:spread
+    bend.x+=basis[0]*reach
+    bend.z+=basis[2]*reach
+  }
   if(leg.tread){
     bend.normalize().lerp(leg.tread.forward,leg.tread.weight*.91)
   }
@@ -325,7 +332,12 @@ export class Footing{
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}
-    let sink=0
+    // Let a low step open the hips above the raised knee. The original
+    // boot markers and both legs' remaining reach bound any upward motion.
+    const crouch=actor.crouch>.001&&actor.land<.02&&!g.seat&&!actor.treads&&!g.interaction&&!g.down&&!actor.motion?
+      actor.crouch:0
+    const rise=crouch*clamp(.612+.092*actor.move-hips.position.y,0,.122)
+    let sink=-Infinity
     for(const leg of this.legs){
       leg.tread=null
       if(!actor.treads)leg.onTread=false
@@ -431,10 +443,13 @@ export class Footing{
       for(const b of [leg.upper,leg.lower,leg.boot])rotations.push([b,b.quaternion.clone()])
     }
     const onSteps=stair||actor.treads
-    this.sink=decay(this.sink,Math.min(onSteps?.15:.077,sink),sink>this.sink?31:13,dt)
+    const target=clamp(sink,-rise,onSteps?.15:.077)
+    this.sink=decay(this.sink,target,target<0?38:target>this.sink?31:13,dt)
+    // Smooth changes of stance, but never overextend a planted leg.
+    if(this.sink<0)this.sink=Math.max(this.sink,Math.min(0,sink))
     hips.position.y-=this.sink
     hips.updateMatrixWorld(true)
-    for(const leg of this.legs)solve(leg)
+    for(const leg of this.legs)solve(leg,.223*crouch,root.matrixWorld.elements)
   }
 }
 

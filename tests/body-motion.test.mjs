@@ -699,3 +699,47 @@ test('the fitted hands clear the tool pouches while listening, folding and lower
     assert(listened&&folded&&a.fold<.01)
   }
 })
+
+test('a crouched step carries both hands ahead of the raincoat and the knees below the chest',async()=>{
+  for(const build of [null,'Heavy']){
+    const name='fisherman',a=await rig(name),g=world({mode:'explore',outfit:name})
+    Object.defineProperty(g,'degrees',{value:18})
+    g.dna=build?changeBuild(starterDNA(name),build):starterDNA(name)
+    g.crouch=true
+    const local=bone=>a.root.worldToLocal(position(bone))
+    for(const keys of [{},{w:true},{s:true,a:true},{d:true},{}]){
+      let last
+      for(let i=0;i<68;i++){
+        tick(a,g,keys)
+        if(i<18)continue
+        const wrists=a.swing.arms.map(arm=>local(arm.hand))
+        const hips=local(a.hips)
+        for(const [j,wrist] of wrists.entries()){
+          assert(wrist.z>hips.z+.19,'hand behind the waist '+wrist.z)
+          assert(wrist.y>.39,'hand dropped to the shin '+wrist.y)
+          if(last)assert(wrist.distanceTo(last[j])<.075,'wrist jump '+wrist.distanceTo(last[j]))
+        }
+        last=wrists
+        for(const leg of a.feet.legs){
+          const knee=local(leg.lower)
+          assert(knee.y<hips.y-.03,'knee through the coat '+(hips.y-knee.y))
+        }
+        if(i%9===0)fittedClearance(a,true)
+      }
+    }
+  }
+})
+
+test('a slow sideways crouch keeps the Hiker cuffs above the raised knee',async()=>{
+  const a=await rig('hiker'),g=world({mode:'explore',outfit:'hiker'})
+  Object.defineProperty(g,'degrees',{value:18})
+  g.crouch=true
+  for(let i=0;i<270;i++){
+    tick(a,g,i<60?{}:{d:true,slow:true})
+    if(i<42)continue
+    for(const {hand,knee} of a.swing.arms){
+      const cuff=position(hand).lerp(position(hand.parent),.3),joint=position(knee)
+      assert(cuff.y>joint.y+.05&&cuff.distanceTo(joint)>.12,'cuff through the knee at '+i)
+    }
+  }
+})
