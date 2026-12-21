@@ -7,7 +7,7 @@ import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
-import { T,plus,norm,cross3,minus } from './mesh.js'
+import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 import {roadEdge} from './road-edge.js'
 
@@ -126,7 +126,10 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const tint=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
   const gap=clearance(tile,p,h*.81)
   const axis=dir(r(0,TAU)),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
-  const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
+  const trunk=t=>{
+    const bend=h*lean*t*t
+    return [p[0]+axis[0]*bend,y+t*h,p[1]+axis[1]*bend]
+  }
   tile.solid(p,p,y,h*.62,null,rad)
   tile.shadows.push([p,rad*6+.5,rad*6,0])
   const base=m.n,near=n.n
@@ -201,6 +204,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
 // silhouette from the side and from an aircraft immediately overhead.
 function pineCrown(tile,trunk,r,h,rad,gap,bark){
   const m=tile.base,n=tile.near,floor=trunk(0)[1]+2.35
+  const replay=m instanceof BatchLayout
   const hue=r.pick([0x636f42,0x66734b,0x586948,0x5e704f,0x747b51])
   const skirt=Math.max(3.15/h,r(.32,.51)),rings=Math.floor(r(7,10))
   const radius=Math.min(gap*.42,h*r(.191,.269))
@@ -214,19 +218,30 @@ function pineCrown(tile,trunk,r,h,rad,gap,bark){
   for(let i=0;i<rings;i++){
     const t=i/(rings-1),level=mix(skirt,.953,t)
     const span=radius*(1-.76*t**bias),limbs=r()<.38?5:4
+    // Rotating a unit direction preserves the length of the normal.
+    const lift=.86+.45*t,inverse=1/Math.sqrt(1+.51*.51+lift*lift)
     angle+=r(1.9,3)
     for(let j=0;j<limbs;j++){
       const u=dir(angle+j*TAU/limbs+r(-.22,.22)),v=normal(u)
       const length=span*r(.63,1.16),width=length*r(.46,.77)
       const a=trunk(level+r(-.029,.029))
       const drop=Math.min(length*(sweep+r(-.21,.29)-.42*t),a[1]-floor)
-      const tip=plus(a,[u[0]*length,-drop,u[1]*length])
-      const end=plus(a,minus(tip,a),.87)
-      n.beam(a,end,rad*(.31-.18*t),bark,T.bark,3,.012)
-      const tint=scale(hue,r(.91,1.12)*(.88+.27*t))
-      for(const side of [-1,1]){
-        const light=norm([u[0]+v[0]*side*.51,.86+.45*t,u[1]+v[1]*side*.51])
-        const wing=[v[0]*side*width,-Math.min(a[1]-floor,width*r(.47,1.15)),v[1]*side*width]
+      const tip=[a[0]+u[0]*length,a[1]-drop,a[2]+u[1]*length]
+      // Exposed lower stems need thickness. Higher up a baked rachis
+      // already covers the thin stems inside each folded pair of sprays.
+      if(t<.56){
+        const end=plus(a,minus(tip,a),.87)
+        n.beam(a,end,rad*(.31-.18*t),bark,T.bark,3,.012)
+      }
+      const shade=r(.91,1.12)*(.88+.27*t),left=r(.47,1.15),right=r(.47,1.15)
+      if(replay){
+        m.quad();m.quad()
+        continue
+      }
+      const tint=scale(hue,shade)
+      for(let side=-1;side<=1;side+=2){
+        const light=[(u[0]+v[0]*side*.51)*inverse,lift*inverse,(u[1]+v[1]*side*.51)*inverse]
+        const wing=[v[0]*side*width,-Math.min(a[1]-floor,width*(side<0?left:right)),v[1]*side*width]
         const inner=plus(a,wing,-.13),outer=plus(a,wing)
         const edge=plus(tip,wing,.47),ridge=plus(tip,wing,-.16)
         edge[1]=Math.max(floor,edge[1])
@@ -352,7 +367,7 @@ export function vegetation(tile,treesOnly=null){
   const {fs,origin,seed,env}=tile
   const mouths=fs.filter(f=>f.karst?.stream||f.karst?.kind==='tower')
   const tidal=fs.some(f=>f.delta&&f.kind==='area')
-  const occupied=[],layers=[],paths=[]
+  const occupied=[],layers=[],paths=[],gaps=[]
   for(const f of fs)if(f.kind==='area'&&hits(tile.box,f.box)){
     const t=f.tags
     if(t.building||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
@@ -458,8 +473,11 @@ export function vegetation(tile,treesOnly=null){
         bush(tile,p,r,r(.45,1.54))
         if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
       }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
+      // Keep a sample of unoccupied woodland sites without advancing
+      // any of the streams for trees, fruit or the aerial survey.
+      if(woods&&choice>=.31&&roll(h,95)<.19)gaps.push({p,h,x,z})
       if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
     }
   }
+  return gaps
 }
-

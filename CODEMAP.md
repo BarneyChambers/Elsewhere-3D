@@ -522,9 +522,9 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 
 Place plants and habitat-specific animals. Draw herds, update behaviour and preserve species observations in the journal.
 
-- **Source** [planting](src/planting.js) · [flora](src/flora.js) · [habitats](src/habitats.js) · [wildlife](src/wildlife.js) · [wildlife-panel](src/wildlife-panel.js) · [wildlife-view](src/wildlife-view.js) · [wildlife.css](src/wildlife.css) · [livestock](src/livestock.js)
+- **Source** [planting](src/planting.js) · [flora](src/flora.js) · [forest floor](src/forest-floor.js) · [habitats](src/habitats.js) · [wildlife](src/wildlife.js) · [wildlife-panel](src/wildlife-panel.js) · [wildlife-view](src/wildlife-view.js) · [wildlife.css](src/wildlife.css) · [livestock](src/livestock.js)
 - **Source** [fauna skin](src/fauna-skin.js) · [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js) · [wildlife-contact](src/wildlife-contact.js)
-- **Tests** [animal interactions](tests/fauna-hits.test.mjs) · [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs) · [wildlife-contact](tests/wildlife-contact.test.mjs)
+- **Tests** [forest floor](tests/forest-floor.test.mjs) · [animal interactions](tests/fauna-hits.test.mjs) · [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs) · [wildlife-contact](tests/wildlife-contact.test.mjs)
 - **Tools** [crowns](tools/crowns.mjs) · [wildlife](tools/wildlife.mjs)
 - **Assets** [assets/wildlife/](assets/wildlife/)
 
