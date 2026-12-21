@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {world,flat,advance} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {journeys,changeRule,journeyName,standardRules,rulesPanel,validRules} from '../src/world-rules.js'
-import {station,listen,fieldLog,writeNote,recallNote,outlook} from '../src/field-log.js'
+import {station,listen,bindFieldNotes,fieldAction,fieldLog,writeNote,recallNote,outlook} from '../src/field-log.js'
 import {utilityCutoff} from '../src/household.js'
 import {FieldMap} from '../src/map.js'
 import {forecast} from '../src/climate.js'
@@ -112,4 +112,77 @@ test('field notes keep independent coordinates and escaped names through edits, 
   assert.equal(b.fieldNotes.length,1)
   assert.throws(()=>validateSurvivor({...g.snapshot(),fieldNotes:[{kind:'toString',p:[0,0],text:'test'}]}),/field notes/)
   assert.throws(()=>validateSurvivor({...g.snapshot(),fieldNotes:Array(49).fill(g.fieldNotes[0])}),/field notes/)
+})
+
+function noteForm(g){
+  const edit={},cancel={},marks={querySelectorAll:()=>[edit]},text={value:''},kind={value:'Camp'}
+  const inputs={'.savedMarks':marks,'#noteText':text,'#noteKind':kind,'[data-do="cancelEdit"]':cancel}
+  bindFieldNotes(g,{querySelector:key=>inputs[key]})
+  return {text,kind,edit,cancel,marks}
+}
+test('new drafts survive journal rebuilds and stay out of saves and other survivors',()=>{
+  const g=world(),app={game:g}
+  const {text,kind,edit,cancel}=noteForm(g)
+  assert(cancel.hidden)
+  text.value='Bat <by shop>'
+  text.oninput()
+  kind.value='Water'
+  kind.oninput()
+  assert(edit.disabled&&!cancel.hidden)
+  assert.match(fieldLog(g),/<option selected>Water<.*value="Bat &lt;by shop&gt;".*<span>Save<\/span>/)
+  assert.doesNotMatch(fieldLog(resume(g)),/Bat &lt;/)
+  assert.doesNotMatch(fieldLog(world()),/Bat &lt;/)
+  assert(fieldAction(app,'writeNote'))
+  assert.equal(g.fieldNotes.length,1)
+  assert.equal(g.fieldNotes[0].text,'Bat <by shop>')
+  assert.equal(g.fieldNotes[0].kind,'Water')
+  assert.match(fieldLog(g),/value=""/)
+  assert(!noteForm(g).edit.disabled)
+})
+test('updates retain the mark and category across rebuilds, invalid submissions and other removals',()=>{
+  const g=world(),app={game:g}
+  writeNote(g,'Camp','Crow')
+  g.marker=[8,30]
+  writeNote(g,'Camp','Hare')
+  fieldAction(app,'editNote',1)
+  const {text,kind}=noteForm(g)
+  text.value=' '
+  text.oninput()
+  assert(!fieldAction(app,'writeNote'))
+  assert.match(fieldLog(g),/value=" ".*<span>Update<\/span>/)
+  text.value='Hare in woods';kind.value='Trail';text.oninput()
+  fieldAction(app,'editNote',0)
+  fieldAction(app,'removeNote',1)
+  assert(!fieldAction(app,'deleteNote',1))
+  fieldAction(app,'removeNote',0)
+  assert(fieldAction(app,'deleteNote',0))
+  assert.match(fieldLog(g),/Editing mark · 8, 30.*<option selected>Trail<.*value="Hare in woods"/)
+  assert.equal(g.fieldNotes[0].text,'Hare')
+  assert(fieldAction(app,'writeNote'))
+  assert.deepEqual(g.fieldNotes,[{kind:'Trail',text:'Hare in woods',p:[8,30]}])
+  fieldAction(app,'editNote',0)
+  text.value='Abandon this';text.oninput()
+  fieldAction(app,'cancelEdit')
+  assert.match(fieldLog(g),/value="".*<span>Save<\/span>.*<p>Hare in woods<\/p>/)
+})
+test('removal requires a separate confirmation for the same mark, including on repeated input',()=>{
+  const g=world(),app={game:g}
+  for(const name of ['Crow','Bat','Hare'])writeNote(g,'Camp',name)
+  const {marks}=noteForm(g)
+  let stopped=0
+  marks.onclick({detail:2,stopPropagation(){stopped++}})
+  marks.onkeydown({key:'Enter',repeat:true,preventDefault(){stopped++}})
+  assert.equal(stopped,2)
+  assert(!fieldAction(app,'removeNote',2))
+  assert.match(fieldLog(g,app.selected),/Keep note.*deleteNote:2.*Delete note/)
+  assert(!fieldAction(app,'removeNote',2))
+  assert.doesNotMatch(fieldLog(g,app.selected),/Delete note/)
+  assert(!fieldAction(app,'deleteNote',2))
+  fieldAction(app,'removeNote',2)
+  assert(!fieldAction(app,'deleteNote',1))
+  assert.equal(g.fieldNotes.length,3)
+  fieldAction(app,'removeNote',2)
+  assert(fieldAction(app,'deleteNote',2))
+  assert(!fieldAction(app,'deleteNote',1))
+  assert.deepEqual(g.fieldNotes.map(n=>n.text),['Crow','Bat'])
 })
