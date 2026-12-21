@@ -264,7 +264,16 @@ export function makeLabels(labels){
       ctx.fillStyle=style.glow?'#fff5dc':accent
       ctx.direction=style.rtl?'rtl':'ltr'
       if(style.glow){ctx.shadowColor=accent;ctx.shadowBlur=4}
-      if(style.local){
+      if(style.subtitle){
+        ctx.font='bold 27px Georgia,serif'
+        ctx.fillText(text,width*.5,17.5,width-26)
+        ctx.font='bold 12px Arial,sans-serif'
+        ctx.fillText(style.subtitle,width*.5,36,width-42)
+        const gap=ctx.measureText(style.subtitle).width*.5+10
+        if(width>2*gap+72)for(const s of [-1,1]){
+          ctx.fillRect(width*.5+gap*s,35,s*Math.min(width*.22,width*.5-gap-17),1)
+        }
+      }else if(style.local){
         ctx.font='bold 26px "Nirmala UI","Yu Gothic","Microsoft YaHei",Arial,sans-serif'
         ctx.fillStyle='#fff0cf'
         ctx.fillText(style.local,width*.5,17.5,width-22)

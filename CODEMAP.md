@@ -163,6 +163,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
 | Resolve vehicle impacts with wildlife | [vehicle-contact](src/vehicle-contact.js) → [wildlife-contact](src/wildlife-contact.js) → [wildlife](src/wildlife.js) → [cattle](src/cattle.js) → [cattle-pose](src/cattle-pose.js) → [wildlife-view](src/wildlife-view.js) | [wildlife-contact](tests/wildlife-contact.test.mjs) · [wildlife](tests/wildlife.test.mjs) |
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
+| Recognise a business from the pavement | [buildings](src/buildings.js) → [trade details](src/shopfronts.js) · [structure](src/aat-facades.js) → [entrance](src/door-leaf.js) · [lettering](src/textures.js) · [glass](src/shaders.js) → [renderer](src/renderer.js) | [shopfronts](tests/shopfronts.test.mjs) · [render](tests/render.test.mjs) |
 | Shelter on a wet shopping street | [storefronts](src/buildings.js) → [shop canopies](src/shop-display.js) → [awning runoff](src/awning.js) · [local lights](src/local-lights.js) → [shop lighting](src/shop-light.js) → [shaders](src/shaders.js) · [rain and halos](src/weather.js) → [renderer](src/renderer.js) | [shopfronts](tests/shop-weather.test.mjs) · [render](tests/render.test.mjs) |
 | Show warnings with sound muted | [events](src/audio.js) → [caption rules and direction](src/captions.js) → [HUD](src/shell.html) · [settings](src/panels.js) | [caption coverage and warning direction](tests/captions.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
@@ -411,7 +412,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tools** [lab build](tools/architecture-lab.mjs) · [lab controls](tools/architecture-view.js) · [lab layout](tools/architecture-lab.html) · [world addresses](tools/architecture-places.json)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [souq](src/souq.js) · [buildings](src/buildings.js) · [city-finish](src/city-finish.js) · [city-roofs](src/city-roofs.js) · [fascia](src/fascia.js) · [house-trim](src/house-trim.js) · [roof-works](src/roof-works.js) · [roofline](src/roofline.js)
-- **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js)
+- **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js) · [shopfronts](src/shopfronts.js)
 - **Tests** [regions](tests/regions.test.mjs) · [district](tests/district.test.mjs) · [coastal-town](tests/coastal-town.test.mjs) · [enclaves](tests/enclaves.test.mjs) · [windows](tests/windows.test.mjs)
 
 ### Interior plans
@@ -626,7 +627,7 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 
 - **Source** [companies](src/companies.js) · [delivery](src/delivery.js) · [directory-panel](src/directory-panel.js) · [directory-world](src/directory-world.js) · [households](src/households.js) · [shopbook](src/shopbook.js) · [trade](src/trade.js) · [trade-panel](src/trade-panel.js)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
-- **Tests** [shops](tests/shops.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
+- **Tests** [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 
 ### Vehicle models
 

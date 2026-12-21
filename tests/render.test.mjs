@@ -35,9 +35,9 @@ test('marker projection uses one view transform and returns independent results 
 })
 
 test('both faces of a swinging entrance present a real lever at the hand target',()=>{
-  for(const store of [false,true]){
+  for(const [store,front] of [[false],[true],[true,'salon'],[true,'jeweller'],[true,'dining']]){
     const f={w:store?1.83:1.42,a:[0,0],out:[0,1],u:[1,0],y:0}
-    const {data,indices}=doorLeaf(store,0x466260)
+    const {data,indices}=doorLeaf(store,0x466260,front)
     assert(data.every(Number.isFinite)&&indices.length<420*3)
     assert(indices.every(i=>i<data.length/STRIDE))
     let grip=0
