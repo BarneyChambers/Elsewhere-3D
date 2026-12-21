@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {frostField,buriedAt} from './frost.js'
-import {coverSize,furrowFrequency} from './ground-cover.js'
+import {coverSize} from './ground-cover.js'
+import {fieldProfile} from './furrows.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
 // A draw submits runs of eight adjacent blade cells. Only a whole block
@@ -96,7 +97,7 @@ class GrassRuns{
   }
 }
 
-const vertex=`
+const vertex=fieldProfile+`
 uniform sampler2D splat,heights,cloud,weatherField,habitat;
 varying vec3 bladeKey,bladeLight;
 uniform vec4 patchGrid;
@@ -186,7 +187,9 @@ void main(){
  if(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')}))return;
  vec2 mapXZ=root+modelMatrix[3].xz+shift;
  // Keep the dark grooves visible through the short, dry crop remains.
- if(kind==10&&sin(mapXZ.x*${furrowFrequency})<.4+.22*r.y)return;
+ int code=int(round(cover.b*255.));
+ bool farm=kind==10&&band==255.&&code>=112&&code<128;
+ if(kind==10&&furrow(mapXZ,farm?code:128)<(farm?.18:.4)+.22*r.y)return;
  float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
  float growth=smoothstep(1.,2.,zone);
  if(growth<=.0)return;
@@ -210,6 +213,7 @@ void main(){
  float scale=1.-smoothstep(endRange-bladeFade.x,endRange,range);
  float height=(.113+.082*patchy+.113*tuft+.103*r.x)*(.822+.305*sin(id*7.1+r.z*4.));
  if(kind==10)height=.078+.064*r.x;
+ if(farm)height+=(.072+.277*tuft)*(.74+.37*r.y);
  if(kind==18)height*=1.66;
  if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
  if(kind==12)height*=.35;
@@ -238,6 +242,7 @@ void main(){
  if(kind==2)wilt=.55+.23*r.z+.18*(1.-tuft);
  if(kind==19)wilt=mix(.96,mix(wilt,.57+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
  vec3 dye=kind==10?straw*vec3(.88,.79,.74):mix(green,straw,wilt);
+ if(farm)dye=code<120?mix(straw,vec3(.83,.692,.303),h*tuft):mix(green,vec3(.64,.713,.227),h*tuft);
  keepTint=kind==10?1.:ice;
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);

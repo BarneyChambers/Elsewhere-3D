@@ -91,10 +91,10 @@ function bankDetail(tile,p,r,q){
 export function plantingSpace(tile,p,height=6){
   return !onApron(tile,p)&&cropSpace(tile,p,height)
 }
-export function cropSpace(tile,p,height=6){
+export function cropSpace(tile,p,height=6,minimum=.56){
   if(surveyedPlanting(tile,p))return false
   const roots=clamp(height*.026,.079,.46)*2.96
-  const margin=Math.max(.56,roots-.1)
+  const margin=Math.max(minimum,roots-.1)
   if(!roadSpace(tile)(p,margin))return false
   const bank=roadsideSection(tile,p)
   if(bank&&(reservedBank(bank)||bank.exposure>.12||Math.abs(bank.depth)>1))return false

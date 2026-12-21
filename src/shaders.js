@@ -17,7 +17,7 @@ import {wakeShader,causticLight} from './wake.js'
 import {belowSurface,underwaterColour,underwaterLight} from './underwater.js'
 import {waveVertex,moveWater,waterFragment,distantWater} from './water-surface.js'
 import {frostField} from './frost.js'
-import {furrowFrequency} from './ground-cover.js'
+import {fieldProfile} from './furrows.js'
 import {atmosphere,dome} from './sky.js'
 import {uniformCloth} from './infected-designs.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
@@ -1124,7 +1124,7 @@ void main(){
  gl_FragColor=vec4(1.);
 }
 `
-export const fragment=globals+ironwork+cutoutSheet+`
+export const fragment=globals+ironwork+cutoutSheet+fieldProfile+`
 ${fasciaBeam}
 uniform float shopPower;
 #ifdef TAILORED
@@ -1569,7 +1569,22 @@ void main(){
  }else if(m==16)albedo=tex(6,uv*.34);
  else {
    albedo=tex(4,uv*.28);
-   if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency})*smoothstep(2.6,4.8,riverBank.x);
+   if(m==10){
+     int code=band==255.?int(round(inkCell.b*255.)):128;
+     float row=furrow(uv,code);
+     float ridge=smoothstep(2.6,4.8,riverBank.x);
+     if(code>=112&&code<128){
+       // Ridges carry plants. Patches of bare soil show through and
+       // long shadows break up the distant parallel lines.
+       float crest=smoothstep(.05,.81,row+(broad-.23)*2.3+grit-.07);
+       float coverage=smoothstep(.105,.337,broad+grit*.44);
+       vec3 straw=code<120?vec3(.69,.54,.29):vec3(.321,.414,.196);
+       float range=1.-smoothstep(42.,132.,d);
+       vec3 crop=straw*(.32+albedo.g*.85+broad*.77);
+       albedo=mix(albedo,crop,ridge*coverage*(.23+.39*mix(.38,crest,range)));
+       albedo*=1.+ridge*(.064*row*range-.17*(1.-coverage));
+     }else albedo*=.97+.21*row*ridge;
+   }
    if(m==9)albedo*=.79;
  }
  bool rockTint=band==1.&&inkCell.b<.04;
@@ -1754,7 +1769,7 @@ void main(){
  }
  float marking=(mask.b-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.

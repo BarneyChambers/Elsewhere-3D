@@ -208,7 +208,11 @@ export function siteFeature(tile,f){
         if(!tree(tile,a,id+x+'/'+z,4.1,'broad',true))continue
       }else if(!cropSpace(tile,a,d===10?4.1:6))continue
       else if(d!==10&&t.landuse!=='farmland')bush(tile,a,r,1.16)
-      if(r()<.044&&!paved)tile.loot(id+'/'+x+'/'+z,a,tile.h(a)+.36,'crops','Gather crops')
+      if(r()<.044&&!paved){
+        const key=id+'/'+x+'/'+z
+        tile.loot(key,a,tile.h(a)+.36,'crops','Gather crops')
+        if(t.landuse==='farmland'&&!f.polder)(tile.harvest??=[]).push({p:a,f,id:key})
+      }
     }
   }
   if(!tile.owns(p))return
