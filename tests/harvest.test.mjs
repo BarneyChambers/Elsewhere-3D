@@ -87,3 +87,19 @@ test('real green and grain plots keep their harvest and mesh layout after stream
     assert.deepEqual(restored,d.near)
   }
 })
+
+test('long river banks and wide channels stay reserved even when no corner lies in the sector',()=>{
+  // The long sides cross this sector but all the end points lie outside.
+  const ring=Array.from({length:60},(_,i)=>[-100+i*3.4,i%2?401:402])
+  const banks=polygon('reach',[...ring,[100,-400],[-100,-400]],{natural:'water'})
+  const channel=line('reach centre',[[-1000,8],[1000,8]],{waterway:'river',width:18})
+  for(const f of [banks,channel]){
+    const d=plot(false,[f])
+    harvest(d)
+    assert.equal(d.base.n+d.near.n,0)
+    assert.equal(d.containers[0].p,centre)
+  }
+  const dry=plot(true,[{...banks,holes:[rect(centre,[1,0],36,36)]}])
+  harvest(dry)
+  assert(dry.base.n>0)
+})

@@ -358,7 +358,7 @@ function coastGrowth(tile,p,cover,r){
 // Large water boundaries and forests can run for kilometres. Only edges
 // meeting this sector's north/south extent can cross a planting sample.
 // Preserve the original vertices, ring direction and crossing arithmetic.
-function plantingArea(f,box){
+export function plantingArea(f,box){
   if(f.p.length<48)return f
   const scanEdges=[]
   let a=f.p.at(-1)
@@ -368,7 +368,7 @@ function plantingArea(f,box){
   }
   return {...f,scanEdges}
 }
-function plantedInside(p,f){
+export function plantedInside(p,f){
   if(!f.scanEdges)return inShape(p,f)
   if(!inside(p,f.box))return false
   let yes=false
