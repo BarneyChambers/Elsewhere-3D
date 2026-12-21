@@ -2,7 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
-import {encodeFrame} from '../src/server-frame.js'
+import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {driveState} from '../src/vehicle-replay.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {packPeer} from '../src/peer-wire.js'
@@ -333,12 +333,7 @@ parentPort.on('message',m=>{
         const decisions=c.decisions??=[]
         if(decisions.length>=64)decisions.shift()
         decisions.push([m.seq,ok])
-        // A rejected optimistic edit may leave the server channel unchanged.
-        // Refresh just the affected state without resetting motion or shots.
-        if(m.data.cmd!=='shot'&&c.frame.previous){
-          const old=c.frame.previous
-          for(const key of ['pack','stock','doors','transport','drops','appearance'])delete old[key]
-        }
+        refreshAfterAction(c.frame,m.data)
       }
       catch{
         emit(c,{type:'error',message:'That action was invalid. Reopen the world.'})

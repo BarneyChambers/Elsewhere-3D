@@ -332,7 +332,9 @@ export class Survival {
       this.checkStorage(f.id)
       return this.cache[f.id]
     }
-    if(f.outfit)return {} // A stale menu cannot restock a collected body.
+    // A stash or a dropped item has no procedural stock. Its shell can
+    // arrive one frame before the bag in a crowded dedicated room.
+    if(f.outfit||this.serverReplica&&(f.type==='stash'||f.id.startsWith('drop/')))return {}
     if(f.caravan)return campStock(f)
     const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,advance} from './fixture.mjs'
 import {controls,readControls,action,keyAction,menuAction,packAction} from '../src/server-actions.js'
-import {makeFrame,encodeFrame,applyFrame} from '../src/server-frame.js'
+import {takeNearby,vicinity} from '../src/vicinity.js'
+import {makeFrame,encodeFrame,applyFrame,refreshAfterAction} from '../src/server-frame.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {infected} from '../src/horde.js'
 import {makeAnimal} from '../src/habitats.js'
@@ -173,6 +174,11 @@ test('a camp full of clothes sends the open crate first and delivers complete ne
   assert.equal(first.stock[0][0],source.id)
   assert(first.stock.length<8)
   assert.deepEqual(client.cache[source.id],g.cache[source.id])
+  const pending=vicinity(client).filter(({f})=>!Object.hasOwn(client.cache,f.id)&&f.type==='stash')
+  assert(pending.length)
+  for(const {bag} of pending)assert.deepEqual(bag,{})
+  assert.deepEqual(client.peekLoot({id:'drop/1',kind:'crate'}),{})
+  refreshAfterAction(tx,{cmd:'pack',kind:'bind',k:'water',index:0})
   const rest=receive().stock
   assert.equal(first.stock.length+rest.length,8)
   for(const {id} of g.structures){
@@ -184,6 +190,18 @@ test('a camp full of clothes sends the open crate first and delivers complete ne
   g.storedFabrics[source.id][id].color++
   assert.deepEqual(receive().stock.map(([key])=>key),[source.id])
   assert.deepEqual(client.storedFabrics[source.id],g.storedFabrics[source.id])
+  // The predicted take succeeds locally, but the server has moved
+  // outside interaction range. Its rejection must restore both stores.
+  const target=g.structures[0].id
+  const take={cmd:'pack',kind:'take',source:target,k:id,one:true}
+  assert.equal(takeNearby(client,target,id,1),1)
+  g.p=[0,.85]
+  assert.equal(action(g,take),false)
+  refreshAfterAction(tx,take)
+  assert.deepEqual(receive().stock.map(([key])=>key),[target])
+  assert.equal(client.bag[id],g.bag[id])
+  assert.deepEqual(client.cache[target],g.cache[target])
+  assert.deepEqual(client.storedFabrics[target],g.storedFabrics[target])
   client.cache[rest[0][0]]={}
   while(tx.seq<18)receive()
   assert.deepEqual(client.cache[rest[0][0]],g.cache[rest[0][0]])

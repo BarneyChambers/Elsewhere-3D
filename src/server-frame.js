@@ -199,6 +199,18 @@ export function encodeFrame(g,context={},batch){
   return {seq:frame.seq,raw:JSON.stringify(frame).slice(0,-1)+channels.join('')+'}'}
 }
 
+// A rejected prediction leaves the authoritative bag unchanged. Invalidate
+// the affected container in both the normal and paged change detectors.
+// Other commands must not restart a large stock transfer on every input.
+export function refreshAfterAction(context,{cmd,kind,source}){
+  if(cmd==='shot'||!context.previous)return
+  for(const key of ['pack','stock','doors','transport','drops','appearance'])delete context.previous[key]
+  if(cmd==='pack'&&context.stockRows){
+    if(kind==='all')delete context.stockRows
+    else if(source)context.stockRows.delete(source)
+  }
+}
+
 function buildFrame(g,context,batch,channels){
   const seq=context.seq=(context.seq||0)+1
   const previous=context.previous??={}
