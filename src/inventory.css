@@ -169,7 +169,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .invHead h2{font-size:29px}.invInspect p{font-size:15px}.wearSlot{padding:5px}
 }
 @media(max-width:685px){
- .locker{height:auto;min-height:97dvh;display:flex;flex-direction:column;margin:8px auto}
+ .locker{height:auto;min-height:97dvh;display:flex;flex-direction:column;margin:8px auto;align-self:safe center}
  .invColumns{display:flex;flex-direction:column}.invBar nav{gap:15px}.invBar nav kbd,.invBar button svg,.invBar .invInlay svg{display:none}
  .invBar button{font-size:16px}.invBar .invInlay{font-size:16px}.invBar>div>span:last-child{display:none}
  .invPane{padding:12px}.mannequin{order:1}.invScroll{max-height:48vh;flex:auto}.noVic{padding:12px 0;font-size:15px}.noVic svg,.floorTarget{display:none}
