@@ -7,6 +7,7 @@ import {Land} from '../src/tiles.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {add,centerBox,dist,dot,facing,hits,pad,sub,unit} from '../src/geo.js'
 import {panel} from '../src/panels.js'
+import {icon} from '../src/icons.js'
 import {bindings} from '../src/key-bindings.js'
 import {readLocation} from '../src/location.js'
 import {visitRun,positionVisit} from '../src/benchmark-camera.js'
@@ -61,15 +62,36 @@ test('direct encounters and the optional survivor picker use closed destinations
   }
 })
 
-test('the Explore bookmark can switch to either start and back, retaining the edited look, rules and kit',t=>{
+function setupPanel(t){
   const host={querySelectorAll:()=>[]}
   const original=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:()=>host}})
   t.after(()=>{
-    bindings.load()
     if(original)Object.defineProperty(globalThis,'document',original)
     else delete globalThis.document
   })
+  return host
+}
+
+test('New game marks and announces only the current mode after each choice',t=>{
+  const host=setupPanel(t),app={...setup(),panelId:'new'}
+  const modes=['survival','horde','explore']
+  for(const mode of modes){
+    app.mode=mode
+    panel(app)
+    assert.match(host.innerHTML,/role="group" aria-label="Game mode"/)
+    const choices=[...host.innerHTML.matchAll(/<button [^>]*data-do="mode:(\w+)"[^>]*>[\s\S]*?<\/button>/g)]
+    assert.deepEqual(choices.map(([,id])=>id),modes)
+    for(const [html,id] of choices){
+      assert.ok(html.includes(`aria-pressed="${id===mode}"`),id)
+      assert.equal(html.includes(icon('check')),id===mode,id)
+    }
+  }
+})
+
+test('the Explore bookmark can switch to either start and back, retaining the edited look, rules and kit',t=>{
+  const host=setupPanel(t)
+  t.after(()=>bindings.load())
   const app=setup(),link=readLocation(bookmark)
   Object.assign(app,{panelId:'new',link,seed:link.seed,point:link.point,mode:'explore'})
   const look=starterSelection(app)

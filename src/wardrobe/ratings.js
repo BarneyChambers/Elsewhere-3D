@@ -150,12 +150,28 @@ export const inventoryGear={
   vest:'vest',coat:'parka',gloves:'workGloves',trainers:'trainers',boots:'workBoots',scarf:'scarf',
   skylark:'slingBag',postbag:'mailBag',flightbag:'satchel',routezero:'mailBag'
 }
+// Stable inventory keys keep a recovered cut separate from an actor's rig,
+// colour, infection stage and identity. Reuse existing equipment when possible.
+const wearableSlots={trousers:'legs',shorts:'legs',skirt:'legs',shirt:'body',midlayer:'body',
+  jacket:'body',coat:'body',chestArmour:'body',footwear:'feet',gloves:'hands',neckwear:'neck'}
+const stocked=new Map(Object.entries(inventoryGear).map(([key,id])=>[id,key]))
+export const recoverable=new Map()
+for(const piece of Object.values(garments)){
+  const slot=wearableSlots[piece.slot]
+  if(!slot||piece.stagewear)continue
+  const existing=stocked.get(piece.id)
+  const id=existing??'found_'+piece.id
+  inventoryGear[id]=piece.id
+  recoverable.set(piece.id,{id,slot,name:piece.name,existing:!!existing})
+}
 export const issued=Object.fromEntries(Object.entries(inventoryGear).map(([key,id])=>[key,
   properties({...garments[id],side:'both',quality:1,condition:{}})]))
 
 // Existing survival tuning. A torso bite strikes the padded section 60%
 // of the time. Outdoor bonuses use the game's temperature and pace units.
-issued.vest.mitigation=construction.vest.bite*.6
+for(const [cut,{id}] of recoverable){
+  if(garments[cut].slot==='chestArmour'&&construction[cut])issued[id].mitigation=construction[cut].bite*.6
+}
 issued.vest.insulation=4
 issued.coat.insulation=15
 issued.jacket.insulation=4

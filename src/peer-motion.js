@@ -104,7 +104,9 @@ export function pose(g,paused,dedicated=false){
   // lightweight relay only accepts a vehicle once seated.
   const board=dedicated?g.board:null
   const v=g.vehicles[g.driving||board?.id]
-  const kit=held(g),appearance=peerAppearance(g)
+  // Dedicated peers already receive the rig, DNA and worn slots via
+  // movement(). A second wardrobe would replace the starter skin.
+  const kit=held(g),appearance=dedicated&&!g.wardrobe?'':peerAppearance(g)
   return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
     ...dedicated?{...movement(g,paused,v),...peerAction(g),appearance:appearance||null}:appearance&&{appearance},
     ...dedicated&&g.helm&&!g.dead&&{helm:g.helm.id,helmSeat:g.helmSeat||0},

@@ -85,6 +85,26 @@ test('typed letters and native inputs stay usable after remapping menu shortcuts
   assert(!navigateMenu({},menuActionFor('menu',event('Enter')),event('Enter',false,button)))
 })
 
+test('permanent journal choices require a fresh Enter after focus moves to Confirm',()=>{
+  function press(code,command,repeat){
+    const e={...event(code,false,{dataset:{do:command}}),repeat}
+    const handled=navigateMenu({},menuActionFor('journal',e),e)
+    assert.equal(handled,!!e.defaultPrevented)
+    return handled
+  }
+  for(const code of ['Enter','NumpadEnter']){
+    for(const choice of ['trait/restless','background/courier']){
+      assert(!press(code,'select:'+choice,false))
+      assert(press(code,'personal:'+choice,true))
+      assert(!press(code,'personal:'+choice,false))
+      // Committing a background can put the next Select under the held key.
+      assert(press(code,'select:'+choice,true))
+    }
+    assert(!press(code,'personal:exercise',true))
+    assert(!press(code,'select:none',true))
+  }
+})
+
 test('custom focus movement follows visible controls and wraps both ways',t=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})

@@ -9,7 +9,7 @@ import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
-import {listen,recallNote,writeNote} from './field-log.js'
+import {fieldAction} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
@@ -719,7 +719,7 @@ class App{
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.editMark=undefined;this.recipeSearch=''
+    this.recipeSearch=''
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -1092,24 +1092,15 @@ class App{
       panel(this)
     }
     else if(this.panelId==='journal'&&this.group==='Field'&&
-      ['writeNote','editNote','cancelEdit','removeNote','recallNote','listen'].includes(cmd)){
-      let changed=false
-      const draft=cmd==='listen'&&$('noteText')&&{text:$('noteText').value,kind:$('noteKind').value}
-      if(cmd==='listen')changed=listen(g)
-      else if(cmd==='editNote')this.editMark=Number(k)
-      else if(cmd==='cancelEdit')this.editMark=undefined
-      else if(cmd==='writeNote'){
-        changed=writeNote(g,$('noteKind').value,$('noteText').value,this.editMark)
-        if(!changed){$('noteText').focus();return}
-        this.editMark=undefined
-      }else{
-        changed=recallNote(g,Number(k),cmd==='removeNote')
-        this.editMark=undefined
-      }
+      ['writeNote','editNote','cancelEdit','removeNote','deleteNote','recallNote','listen'].includes(cmd)){
+      const changed=fieldAction(this,cmd,Number(k))
+      if(cmd==='writeNote'&&!changed){$('noteText')?.focus();return}
       if(changed)this.save()
       if(cmd==='recallNote'&&changed)this.show('map',{fieldMark:true})
-      else panel(this)
-      if(draft){$('noteText').value=draft.text;$('noteKind').value=draft.kind}
+      else{
+        panel(this)
+        if(cmd==='editNote'||cmd==='cancelEdit'||cmd==='deleteNote')$('noteText')?.focus()
+      }
     }
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)
@@ -1158,7 +1149,7 @@ class App{
       panel(this)
       $('panel').querySelector('.sheet').scrollTop=scroll
     }
-    else if(cmd==='group'){this.group=k;this.selected=null;this.editMark=undefined;panel(this)}
+    else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
       $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})

@@ -12,7 +12,7 @@ import {sceneTools,bindSceneTools} from './scene-tools.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
-import {fieldLog} from './field-log.js'
+import {bindFieldNotes,fieldLog} from './field-log.js'
 import {shelterPanel} from './shelter-care.js'
 import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
@@ -49,7 +49,7 @@ import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
-import {items,weight} from './items.js'
+import {autoWear,items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
@@ -75,7 +75,7 @@ function displayBag(g,bag,code,context,source){
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
-    const note=[freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
       <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
@@ -139,7 +139,7 @@ function journal(app,g){
   if(group==='Shelter')return tabs+shelterPanel(g)
   if(group==='Herd')return tabs+herdPanel(g)
   if(group==='Team')return tabs+expeditionPanel(g)
-  if(group==='Field')return tabs+fieldLog(g,app.editMark)
+  if(group==='Field')return tabs+fieldLog(g,app.selected)
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Cars')return tabs+motorPanel(app,g)
@@ -446,7 +446,11 @@ export function panel(app){
           <small>${esc(modes[visit.mode][0])} · ${identifier(visit.seed)}</small></div></div>
         <p class="note" id="visitHint" role="status">${visit.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
         <button type="button" data-do="unpin" class="unpin">Choose another location or mode</button>${hr}`:
-        `<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
+        `<div class="stack" role="group" aria-label="Game mode">${Object.entries(modes).map(([k,[name,desc,ico]])=>{
+          const selected=app.mode===k
+          return `<button class="choice ${selected?'selected':''}" data-do="mode:${k}" aria-pressed="${selected}">
+            ${icon(ico,25)}<div><strong>${name}${selected?icon('check'):''}</strong><small>${desc}</small></div></button>`
+        }).join('')}</div>
         ${starts}
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
@@ -460,6 +464,7 @@ export function panel(app){
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
         ${visit?.mode==='survival'?`<p class="note">With the combat kit, press ${cap('slot7')} to equip the Warden rifle, ${cap('attack')} to fire and ${cap('reload')} to reload.</p>`:''}
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
+        <p class="touchOnly">A keyboard and mouse are required to play. Tap Pause to open the menu.</p>
         ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),blocked?button('adjustPopulation','Set infected presence','settings','primary'):button('begin','Start game','arrow','primary'))}</div></div>`
       break
     }
@@ -732,6 +737,7 @@ export function panel(app){
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
+  if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)

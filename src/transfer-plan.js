@@ -1,4 +1,4 @@
-import {items,weight} from './items.js'
+import {autoWear,items,weight} from './items.js'
 import {fits,roomFor} from './packing.js'
 
 export const transferLimit=10000
@@ -39,6 +39,7 @@ export function transferPlan(g,source,contents,id,deposit=false){
 export function moveAmount(g,f,id,n,deposit=false){
   if(!validAmount(n)||!f||!Object.hasOwn(items,id))return 0
   g.checkStorage(f.id)
+  if(!deposit&&n===1&&autoWear(g,id,f))return g.wearFrom(f,id,'auto')
   const plan=transferPlan(g,f,g.cache[f.id],id,deposit)
   if(n>plan.max){
     g.message(!plan.available&&plan.reason?plan.reason:n>plan.available?'Quantity changed · '+plan.available+' available':plan.reason||'Choose a smaller quantity')

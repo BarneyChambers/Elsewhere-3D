@@ -9,7 +9,7 @@ import {sowingPlan} from './fieldwork.js'
 import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
-import {items,weight} from './items.js'
+import {autoWear,items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
 import {canUse,bindable,binding,bindAction,slotLabel,actionName} from './action-bar.js'
@@ -27,7 +27,7 @@ const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection){
-  return (g.equip.neck||g.bag.scarf||g.bag.skylark?[...equipSlots,'neck']:equipSlots).map(slot=>{
+  return (g.equip.neck||Object.keys(g.bag).some(id=>items[id]?.slot==='neck')?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     const name=filled?items[id].name:'Empty'
@@ -49,15 +49,16 @@ function nearby(g,sources,valueOf,sort,selected){
     const {f,bag,distance}=sources[index]
     const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
     const rows=ids.map(id=>{
-      const i=items[id],count=bag[id],n=fits(g,id,count)
-      const fit=i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
+      const i=items[id],count=bag[id],direct=count===1&&autoWear(g,id,f)
+      const n=direct?Number(canWear(g,id)):fits(g,id,count)
+      const fit=!direct&&i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
       const value=valueOf(id),{unit,rate,label,price,tone,status}=value
       const text=itemMass(count*i.weight)
       const amountLabel=unit?Math.round(sort==='rate'?rate:unit):'—'
-      const help=[label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
+      const help=[direct?'Take and equip':'',label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
       return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
         <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
-          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
+          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
         </button>
         ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+f.name,'moveCount'):''}
@@ -83,7 +84,7 @@ function slots(g,selection,groups,valueOf){
         if(!stack)return '<span class="packSlot free" data-cell="'+cell+'"></span>'
         const {id,n}=stack,i=items[id]
         const value=valueOf(id)
-        const hint=i.name+amount(n)+' · '+value.label+' · '+value.price,eq=i.slot&&g.equip[i.slot]===id
+        const hint=i.name+amount(n)+(autoWear(g,id)?' · Click to equip':'')+' · '+value.label+' · '+value.price,eq=i.slot&&g.equip[i.slot]===id
         return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" data-worth="${value.tone}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
           ${stamp(id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
         </button>`
@@ -171,7 +172,7 @@ export function bindNearby(g,index,id,source,one){
   // A direct drag has a destination. Ignore the temporary automatic
   // assignment so the previous occupant does not move to an unrelated key.
   const layout=g.actionBar.slice()
-  if(!takeNearby(g,source.f.id,id,one?1:source.bag[id]))return false
+  if(!takeNearby(g,source.f.id,id,one?1:source.bag[id],false,false))return false
   g.actionBar=layout
   return bindAction(g,index,id)
 }
@@ -190,7 +191,7 @@ export function editAction(app,index,id,source,one){
     g.messages.at(-1)!==before?g.messages.at(-1).text:'Choose equipment or an item you can use.'
 }
 
-export function inventory(app){
+export function inventory(app,previousClick){
   const host=document.getElementById('panel'),g=app.game
   const restore=preparePanel(host,'pack')
   host.hidden=false
@@ -252,13 +253,18 @@ export function inventory(app){
       inventory(app)
       return
     }
-    if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
+    if(cmd==='pick'){
+      app.selected=k
+      if(autoWear(g,k)&&g.bag[k])return perform('use:'+k)
+      g.sound('ui',null,.76)
+    }
     if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k,g)){
       app.show('craft',{group:'Ingredient',ingredient:k});return
     }
     if(cmd==='use'&&items[k]?.place){app.startPlacement(k);return}
-    if(['take','wear','deposit','drop','stack','all','use'].includes(cmd)){
-      const item=cmd==='deposit'?selected:cmd==='take'||cmd==='wear'?id:k
+    const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
+    if(pickup||['deposit','drop','stack','all','use'].includes(cmd)){
+      const item=cmd==='deposit'?selected:pickup?id:k
       app.online?.command(packAction(cmd,item,f,one,count))
     }
     if(cmd==='use'){
@@ -270,11 +276,11 @@ export function inventory(app){
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
     if(cmd==='all'&&!collectNearby(g))g.sound('deny')
-    if((cmd==='take'||cmd==='wear')&&f){
+    if(pickup&&f){
       const n=one?1:sources[k].bag[id]
-      if(takeNearby(g,f.id,id,n,cmd==='wear')){
+      if(takeNearby(g,f.id,id,n,cmd==='wear',cmd==='take')){
         app.selected=id
-        if(cmd==='take'&&cell!==undefined)placeStack(g,id,cell)
+        if(cmd==='pocket'&&cell!==undefined)placeStack(g,id,cell)
       }else{
         if(before===g.messages.at(-1))g.message(g.coopWorld?'Waiting for supplies':'Source out of reach or empty')
         g.sound('deny')
@@ -286,14 +292,27 @@ export function inventory(app){
     }
     if(app.panelId!=='pack')return
     if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
-    inventory(app)
+    inventory(app,itemClick)
     if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
   }
-  let suppress=false
+  let suppress=false,itemClick
   root.onclick=e=>{
     if(suppress){e.preventDefault();suppress=false;return}
     const action=e.target.closest('[data-inv]')
-    if(action){e.preventDefault();perform(action.dataset.inv,e.shiftKey)}
+    if(!action)return
+    e.preventDefault()
+    const key=action.dataset.inv,source=action.closest('[data-source-id]')?.dataset.sourceId
+    if(e.detail&&(source||action.closest('.invActions'))){
+      // A redraw can reset click counts, reuse a source index or turn Equip
+      // into Remove. Only repeat the original action on the original item.
+      const [cmd,id,item]=key.split(':')
+      const intent=source?[cmd,source,item||selected].join(':'):
+        cmd==='use'&&g.equip[items[id]?.slot]===id?'remove:'+id:key
+      if(previousClick&&previousClick.intent!==intent&&(e.detail>1||e.timeStamp-previousClick.time<350&&
+        Math.hypot(e.clientX-previousClick.x,e.clientY-previousClick.y)<6))return
+      itemClick={intent,time:e.timeStamp,x:e.clientX,y:e.clientY}
+    }
+    perform(key,e.shiftKey)
   }
   root.oncontextmenu=e=>{
     e.preventDefault()
@@ -353,7 +372,7 @@ export function inventory(app){
     }
     if(shortcut)return
     if(loot){
-      if(target.zone==='pack')perform('take:'+loot,e.shiftKey,cell)
+      if(target.zone==='pack')perform('pocket:'+loot,e.shiftKey,cell)
       if(target.zone==='wear')perform('wear:'+loot)
     }else if(held){
       if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count)

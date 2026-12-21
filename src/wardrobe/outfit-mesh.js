@@ -19,7 +19,8 @@ export const hasPattern=id=>registry.has(id)
 const layers=['costume','coat','jacket','midlayer','suit','dress','shirt','undershirt']
 const openShoe=g=>!g||['flipFlops','sandals'].includes(g.id)
 const part=g=>garments[g.id].slot
-function build(b,state,single,helmet){
+function build(b,state,single,helmet,panels){
+  const upper=!panels||panels.top,legs=!panels||panels.legs
   // The loaned helmet is visual only. Leave the saved clothing and every
   // layer's condition intact, including when the rider changes bikes.
   const items=helmet?state.items.filter(g=>{
@@ -45,10 +46,10 @@ function build(b,state,single,helmet){
     b.start(item)
     draw(b,item,...args)
   }
-  if(!single){
+  if(!single&&upper){
     b.start(skin)
     const sealed=['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet']
-    if(!costume&&helmet!=='closed'&&!sealed.includes(at('helmet')?.id)){
+    if(!panels&&!costume&&helmet!=='closed'&&!sealed.includes(at('helmet')?.id)){
       // The wound and teeth are modelled separately from cloth stains.
       b.stain=0
       face(b,person,{
@@ -73,10 +74,10 @@ function build(b,state,single,helmet){
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
   }
-  if(!costume)emit(main,torso,stack[1]?.color??skin.color)
+  if(upper&&!costume)emit(main,torso,stack[1]?.color??skin.color)
   // Show the folded hood and the inner neck binding even when a jacket
   // occludes the rest of the sweatshirt. Drop hidden cuffs and panels.
-  if(!single&&!costume&&stack.length>1){
+  if(upper&&!single&&!costume&&stack.length>1){
     const hood=stack.slice(1).find(g=>g.id==='hoodie')
     if(hood&&cuts[main.id][2]!=='hood'){
       b.start(hood)
@@ -85,12 +86,12 @@ function build(b,state,single,helmet){
     }
   }
 
-  if(costume?.id!=='dinosaur')emit(bottom,lower)
-  if(kilt)emit(kilt,skirt)
+  if(legs&&costume?.id!=='dinosaur')emit(bottom,lower)
+  if(legs&&kilt)emit(kilt,skirt)
   for(const s of sides){
     if(costume?.id==='dinosaur')continue
     let len=0
-    for(const g of stack){
+    if(upper)for(const g of stack){
       if(g===costume||bareShoulder)continue
       const to=sleeveLength(g,s)
       if(to<=len)continue
@@ -98,9 +99,10 @@ function build(b,state,single,helmet){
       len=to
     }
     const damaged=main&&cutaway(b,main,'arm',s)
-    if(!single&&(len<.99||damaged))emit(skin,sleeve,s,true,damaged?0:len)
+    if(upper&&!single&&(len<.99||damaged))emit(skin,sleeve,s,true,damaged?0:len)
     const glove=at('gloves',s),sock=at('socks',s),shoe=at('footwear',s)
-    emit(glove||skin,hand,s,!glove)
+    if(upper||panels.hands)emit(glove||skin,hand,s,!glove)
+    if(!legs)continue
     const height=shoes[shoe?.id]?.[0]??0
     b.boot=height>=94&&!openShoe(shoe)?height:0
     b.bareAnkle=b.stringBottom&&!sock&&!shoe
@@ -144,6 +146,7 @@ function build(b,state,single,helmet){
     // An ordinary trouser belt is completely covered below a long
     // untucked shirt. Keep utility belts and everything carried on them.
     if(g.id==='belt'&&b.outer?.ys[0]<963&&!b.waistband)continue
+    if(panels&&!(panels.neck&&part(g)==='neckwear')&&!(upper&&part(g)==='chestArmour'))continue
     const draw=kit[g.id]
     if(draw)emit(g,draw)
   }
@@ -151,13 +154,13 @@ function build(b,state,single,helmet){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits,build:body,bodySeed}={}){
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits,build:body,bodySeed,panels}={}){
   const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits,body,bodySeed))
   if(single){
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)
-  }else build(b,state,null,helmet)
+  }else build(b,state,null,helmet,panels)
   const geo=b.finish(skinned,true)
   shapeBody(geo,b.anchor,b.person,state.seed)
   // The morph Jacobian needs float normals. Quantise only the completed

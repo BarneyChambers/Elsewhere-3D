@@ -13,6 +13,7 @@ import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardr
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
 import {outfits} from '../src/survivor.js'
+import {recoverable} from '../src/wardrobe/ratings.js'
 
 async function rig(name){
   const io=new NodeIO()
@@ -204,4 +205,34 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
     mixer.uncacheRoot(scene)
   }
   t.diagnostic(count+' posed frames')
+})
+
+test('separate recovered garments keep the original survivor and use its animated skeleton',async()=>{
+  for(const name of Object.keys(outfits)){
+    const {mesh,sk}=await rig(name)
+    const actor={mesh,name,tailored:new Vector3(),view:{material:()=>new ShaderMaterial()}}
+    const game={outfit:name,equip:{}}
+    for(const [cut,{id,slot,existing}] of recoverable){
+      if(existing||name!=='hiker'&&!['jeans','flannel','gymShorts','mittens','tie'].includes(cut))continue
+      game.equip={[slot]:id}
+      fitSurvivor(actor,game)
+      assert(mesh.visible,name+' retained original head for '+id)
+      assert.equal(actor.clothes.skeleton,sk)
+      assert(actor.fitted.items.some(i=>i.id===cut),cut)
+      check(actor.clothes.geometry,name+' '+id)
+      if(slot==='legs'){
+        assert(actor.tailored.x>0)
+        assert.equal(actor.tailored.y,0)
+        assert.equal(actor.tailored.z,0)
+        actor.clothes.geometry.computeBoundingBox()
+        // Dungarees include a bib and shoulder straps.
+        assert(actor.clothes.geometry.boundingBox.max.y<(cut==='dungarees'?1.6:1.4),cut)
+      }
+    }
+    game.equip={}
+    fitSurvivor(actor,game)
+    assert(mesh.visible&&!actor.clothes)
+    assert.equal(actor.tailored.length(),0)
+    actor.outfitMaterial.dispose()
+  }
 })
