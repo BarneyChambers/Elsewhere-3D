@@ -10,7 +10,7 @@ import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {FightPose,fitSleeves} from './fight-pose.js'
 import {fistShape} from './fist.js'
-import {closeLoop,sprintClip,standingClip,travelLoops} from './stride.js'
+import {motionClips} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
 import {walkingStride} from './ground-motion.js'
@@ -56,10 +56,9 @@ export class Survivor{
     this.fist={value:0}
     this.swing=new ArmSwing(this,palmAxis)
     this.face=new Expression(name)
-    this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
-    for(const name of travelLoops)closeLoop(this.clips[name])
-    this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
-    this.clips.Standing=standingClip(this.clips.Idle_Loop,mesh.skeleton,name)
+    const motion=motionClips(animations,mesh.skeleton,name)
+    this.clips=motion.clips
+    this.fitMotion=motion.fit
     this.mixer=new THREE.AnimationMixer(root)
     this.actions={}
     this.used=[]
@@ -323,9 +322,11 @@ export class Survivor{
     const lookAt=gazeTarget&&this.rest>.23?turn(this.poseYaw,heading(sub(gazeTarget,g.p))):null
     let aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(this.poseYaw,g.camYaw)
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
-    // Looking back at a stationary survivor should let their gaze settle
-    // ahead, without a neck snap when the orbit crosses the half turn.
-    if(this.balance.idle&&Math.abs(aim)>2.1)aim*=smooth((Math.PI-Math.abs(aim))/(Math.PI-2.1))
+    // Let the head lead a turn briefly, then face along the stride. Ease
+    // the camera's influence across a half turn as movement starts or ends.
+    const travelling=walk>.001&&free&&ready&&!pinned&&!attacking&&!g.down&&!g.talking&&!g.interaction
+    if((this.balance.idle||travelling)&&Math.abs(aim)>2.1)aim*=smooth((Math.PI-Math.abs(aim))/(Math.PI-2.1))
+    if(travelling)aim+=(clamp(yawRate*.045,-.25,.25)-aim)*walk
     const glance=this.balance.scan+.063*smooth((this.rest-2)/1.6)*Math.sin(t*1.17)
     this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33+(g.talking?0:glance*.59):aim+glance,-.81,.81),10,dt)
     const conversation=!!g.talking||g.prompt?.action==='partner'

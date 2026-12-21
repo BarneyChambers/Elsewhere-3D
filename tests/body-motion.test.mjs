@@ -5,7 +5,8 @@ import {AnimationMixer,Box3,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {PackStage} from '../src/pack-stage.js'
-import {standingClip} from '../src/stride.js'
+import {motionClips,standingClip,travelLoops} from '../src/stride.js'
+import {equip,remove} from '../src/wardrobe/wardrobe.js'
 import {starterDNA} from '../src/wardrobe/identity.js'
 import {changeBuild} from '../src/wardrobe/dna.js'
 import {companionPose} from '../src/partner.js'
@@ -16,10 +17,11 @@ globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
 const field=()=>world({mode:'explore'})
 const dt=1/60
-async function rig(name){
+async function rig(name,inspect){
   const data=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
   const {scene:root,animations}=await new GLTFLoader().parseAsync(data.buffer,'')
   const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+  inspect?.(animations,mesh.skeleton)
   return new Survivor({material:()=>({defines:{}})},name,{root,mesh,animations})
 }
 function pose(a,g,step=dt,offset=0){
@@ -62,19 +64,19 @@ function standing(a){
 }
 
 // Test the fitted hands and clothing, not just the imported clearance hull.
-function fittedClearance(a){
+function fittedClearance(a,moving=false){
   const m=a.clothes,{position:p,skinIndex}=m.geometry.attributes
   const hands=[[],[]],body=[],floor=[Infinity,Infinity]
   for(let i=0;i<p.count;i++){
     const side=p.getX(i)>0?0:1,y=p.getY(i)
-    if(y>.06&&(y<.55||y>1.14))continue
+    if(y>.06&&(y<.55||!moving&&y>1.14))continue
     const b=m.skeleton.bones[skinIndex.getX(i)].name
     const v=m.applyBoneTransform(i,new Vector3().fromBufferAttribute(p,i)).applyMatrix4(m.matrixWorld)
     if(y<.06)floor[side]=Math.min(floor[side],v.y)
-    else if(b.endsWith('Hand'))hands[side].push(v)
+    else if(b.endsWith('Hand')||moving&&b.endsWith('ForeArm'))hands[side].push(v)
     else if(/Hips|UpLeg|Spine/.test(b))body.push(v)
   }
-  assert(floor.every(y=>Math.abs(y)<.015),'fitted boot heights '+floor)
+  if(!moving)assert(floor.every(y=>Math.abs(y)<.015),'fitted boot heights '+floor)
   assert(body.length)
   for(const points of hands){
     assert(points.length)
@@ -126,6 +128,84 @@ for(const name of Object.keys(outfits)){
       fittedClearance(a)
     }
     assert.deepEqual(source.tracks,original)
+  })
+
+  test(name+' keeps the arm swing low and looks along the stride after each turn',async()=>{
+    const a=await rig(name),sk=a.mesh.skeleton
+    const bind=sk.boneInverses[sk.bones.indexOf(a.head)]
+    for(const [speed,hz] of [[{slow:true},30],[{},60],[{run:true},120]]){
+      a.reset()
+      const g=world({mode:'explore',outfit:name})
+      Object.defineProperty(g,'degrees',{value:18})
+      let previous
+      for(const key of ['w','d','s','a']){
+        let front=0,back=0
+        for(let i=0;i<1.65*hz;i++){
+          tick(a,g,{[key]:true,...speed},1/hz)
+          const inverse=a.root.quaternion.clone().invert()
+          const local=b=>position(b).sub(a.root.position).applyQuaternion(inverse)
+          const face=new Vector3(0,0,1).transformDirection(bind).transformDirection(a.head.matrixWorld).applyQuaternion(inverse)
+          assert(Math.abs(face.x)<.31&&face.z>.9,'excessive gaze on turn '+face.toArray())
+          const wrists=a.swing.arms.map(arm=>local(arm.hand))
+          if(previous)wrists.forEach((p,j)=>assert(p.distanceTo(previous[j])*hz/60<.125,'wrist jump'))
+          previous=wrists
+          if(i<.58*hz)continue
+          assert(Math.abs(face.x)<.085&&face.y<.055&&face.y>-.225,'off-axis gaze '+face.toArray())
+          const [left,right]=a.feet.legs
+          const stride=local(left.boot).z-local(right.boot).z
+          const swing=wrists[0].z-wrists[1].z
+          if(Math.abs(stride)>.4)assert(swing*stride<0,'same-side hand and foot advanced together')
+          front=Math.max(front,swing);back=Math.min(back,swing)
+          for(const [j,{upper,hand}] of a.swing.arms.entries()){
+            const elbow=local(hand.parent),arm=elbow.clone().sub(local(upper))
+            const bend=arm.angleTo(wrists[j].clone().sub(elbow))
+            assert(arm.y<-.11&&Math.abs(arm.x)<.095,'high or wide elbow '+arm.toArray())
+            assert(bend>(speed.slow?.12:.9)&&bend<(speed.slow?.82:2.2),'elbow bend '+bend)
+          }
+        }
+        assert(front>.24&&back<-.24,'limited arm travel '+[front,back])
+      }
+    }
+  })
+
+  test(name+' shares fitted walk and sprint arcs with the studio without changing source keys or playback',async()=>{
+    let source,original,preview
+    const a=await rig(name,(animations,sk)=>{
+      source=animations.filter(clip=>travelLoops.includes(clip.name))
+      original=source.map(clip=>clip.clone().tracks)
+      preview=motionClips(animations,sk,name,true)
+    })
+    const g=world({mode:'explore',outfit:name}),starter=starterDNA(name)
+    const mixer=new AnimationMixer(a.root)
+    const upper=clip=>clip.tracks.filter(t=>/Hand|Arm|Shoulder|Head/.test(t.name))
+    for(const key of ['walk','Sprint_Loop']){
+      const clip=preview.clips[key],action=mixer.clipAction(clip).play()
+      const native=source.find(c=>c.name===key)
+      assert.equal(clip.duration,native.duration)
+      let stock,outfit
+      for(const build of [null,'Heavy','Skinny','tools',null]){
+        g.dna=build&&build!=='tools'?changeBuild(starter,build):starter
+        g.wardrobe=build==='tools'?(name==='female-mechanic'?remove(outfit,'specialist'):equip(outfit,'toolRig')):null
+        pose(a,g,0)
+        outfit??=a.fitted
+        const at=action.time
+        preview.fit(a.fitted,a.identity.traits)
+        preview.fit(a.fitted,a.identity.traits)
+        assert.equal(action.time,at)
+        assert.deepEqual(upper(clip),upper(a.clips[key]))
+        const arm=clip.tracks.find(t=>t.name==='RightArm.quaternion')
+        stock??=arm.values.slice()
+        if(build)assert.notDeepEqual(stock,arm.values)
+        else assert.deepEqual(stock,arm.values)
+        for(let i=0;i<16;i++){
+          mixer.setTime(i*clip.duration/16)
+          a.root.updateMatrixWorld(true)
+          fittedClearance(a,true)
+        }
+      }
+      mixer.stopAllAction()
+    }
+    assert.deepEqual(source.map(c=>c.tracks),original)
   })
 
   test(name+' releases the resting lean into the first step and settles facing forward after turning',async()=>{

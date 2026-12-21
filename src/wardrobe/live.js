@@ -38,7 +38,7 @@ export function fitSurvivor(actor,game,helmet=null){
   const blood=actor.view?.settings?.blood!==false
   if(!changed&&actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
   const mesh=actor.mesh
-  actor.clips?.Standing?.fit(state,profile.traits)
+  actor.fitMotion?.(state,profile.traits)
   actor.fitted=state
   actor.fittedBlood=blood
   actor.fittedHelmet=helmet

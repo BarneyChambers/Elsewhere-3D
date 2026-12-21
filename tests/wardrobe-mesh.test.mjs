@@ -8,7 +8,6 @@ import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
-import {identity,starterDNA} from '../src/wardrobe/identity.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
@@ -16,6 +15,9 @@ import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
 import {outfits} from '../src/survivor.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
+import {Ray} from 'three'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {sprintClip} from '../src/stride.js'
 
 async function rig(name){
   const io=new NodeIO()
@@ -231,6 +233,65 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
     mixer.uncacheRoot(scene)
   }
   t.diagnostic(count+' posed frames')
+})
+
+test('both tool pouches clear the raised thigh through a sprint on each survivor',async()=>{
+  for(const [model,name] of Object.keys(outfits).entries()){
+    const {mesh,sk,scene,animations}=await rig(name)
+    const {state,traits}=identity(starterDNA(name))
+    const worn=name==='female-mechanic'?state:equip(state,'toolRig')
+    const geo=mesh.geometry=outfitMesh(sk,model,worn,{skinned:true,traits})
+    const {position,uv,skinIndex,skinWeight}=geo.attributes
+    const tailor=new Tailor(sk,model,0,state.seed)
+    const offset=slot=>{
+      tailor.start(worn.items.find(g=>garments[g.id].slot===slot))
+      return Math.fround(tailor.offset)
+    }
+    const rigKey=offset('specialist'),pants=offset('trousers')
+    const points=new Map(),trousers=[],pouches=[[],[]]
+    // Sample the hanging leather below the belt, including the flaps.
+    const low=tailor.anchor.Hips.y*.001*.95
+    for(let i=0;i<position.count;i++){
+      const key=uv.getY(i),pouch=key===rigKey&&position.getY(i)<low
+      if(!pouch&&key!==pants)continue
+      const v=new Vector3()
+      points.set(i,v)
+      if(pouch){
+        const left=position.getX(i)>0
+        assert.equal(sk.bones[skinIndex.getX(i)].name,'Hips')
+        assert.equal(sk.bones[skinIndex.getY(i)].name,left?'LeftUpLeg':'RightUpLeg')
+        assert(skinWeight.getX(i)>.5&&skinWeight.getY(i)>0)
+        pouches[+left].push(v)
+      }
+    }
+    const index=geo.index.array
+    for(let i=0;i<index.length;i+=3)if(uv.getY(index[i])===pants)
+      trousers.push([points.get(index[i]),points.get(index[i+1]),points.get(index[i+2])])
+    assert(trousers.length&&pouches.every(p=>p.length))
+    const clip=id=>animations.find(c=>c.name===id)
+    const mixer=new AnimationMixer(scene),ray=new Ray(),hit=new Vector3()
+    const action=mixer.clipAction(sprintClip(clip('Sprint_Loop'),clip('run'))).play()
+    for(let j=0;j<12;j++){
+      action.time=action.getClip().duration*j/12
+      mixer.update(0)
+      scene.updateMatrixWorld(true)
+      for(const [i,v] of points)mesh.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+      // Look from the front quarter on each side. Only the pocket's
+      // inner wall should ever fall behind the trouser surface.
+      for(const [side,pocket] of pouches.entries()){
+        ray.direction.set(side?1:-1,0,1).normalize()
+        let obscured=0
+        for(const v of pocket){
+          ray.origin.copy(v)
+          if(trousers.some(([a,b,c])=>v.y>=Math.min(a.y,b.y,c.y)&&v.y<=Math.max(a.y,b.y,c.y)&&
+            ray.intersectTriangle(a,b,c,false,hit)))obscured++
+        }
+        assert(obscured<pocket.length*.16,name+' side '+side+' frame '+j)
+      }
+    }
+    mixer.uncacheRoot(scene)
+    geo.dispose()
+  }
 })
 
 test('the healthy wardrobe body is the only visible player skin before and after a swap',async()=>{
