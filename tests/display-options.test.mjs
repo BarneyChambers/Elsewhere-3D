@@ -270,3 +270,16 @@ test('setup scrolls on touch and wheel, while the studio still allows panning an
   assert.equal(fitting.zoom,1)
   assert.equal(fitting.pan,0)
 })
+
+test('a large setup wheel gesture stops at the face while the editor can inspect details',()=>{
+  const fitting=survivorPreview(420,600)
+  const wheel=()=>fitting.gl.domElement.onwheel({deltaY:-1800,preventDefault(){}})
+  fitting.setView(true)
+  const portrait=fitting.zoom
+  fitting.setView(false)
+  wheel()
+  assert.equal(fitting.zoom,portrait)
+  fitting.draft={}
+  wheel()
+  assert(fitting.zoom>portrait)
+})

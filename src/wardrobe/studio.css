@@ -306,6 +306,7 @@
 }
 @container sheet (max-width:695px){
   .creation:not(.isEditing) .fitting{grid-template-rows:auto 215px auto}
+  .creation .fitting #restoreFrame{inset:auto 6px 6px auto;padding-inline:9px}
 }
 @container sheet (max-width:1100px){
   .sheet.isEditing .createGrid{--gutter:18px}
@@ -337,7 +338,7 @@
   .isEditing .stageTop{inset:12px 12px auto}
   .creation .stageTop .stagePreview{padding:0 10px}
   .creation .fitting .viewStops button{padding:0 7px;font-size:16px}
-  .creation .stageTop .changeOutfit{width:auto;max-width:56%}
+  .creation.isEditing .stageTop .changeOutfit{width:auto;max-width:56%}
   .creation .fitting .changeOutfit select{font-size:17px}
   .creation .stageTop .changeOutfit button{width:28px}
   .sheet.isEditing .createGrid{grid-template-columns:minmax(0,1fr) 405px;--gutter:15px}

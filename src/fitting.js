@@ -92,7 +92,8 @@ export class Fitting{
   }
   get framing(){return this.zoom<=1?'body':this.zoom>=faceZoom?'face':''}
   zoomBy(factor){
-    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,faceZoom*3)
+    // Detailed inspection beyond the portrait belongs in the editor.
+    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,this.draft?faceZoom*3:faceZoom)
     // Re-centre a panned portrait as the frame widens.
     if(zoom<this.zoom)this.pan*=(zoom-minZoom)/(this.zoom-minZoom)
     this.zoom=zoom

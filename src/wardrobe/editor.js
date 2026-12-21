@@ -222,7 +222,12 @@ export function mountEditor(fitting,app,stand){
   by('previousRig').onclick=()=>step(rig,-1)
   by('nextRig').onclick=()=>step(rig,1)
   rig.onchange=()=>{
-    if(!draft){app.outfit=rig.value;refreshPreview();return}
+    if(!draft){
+      app.outfit=rig.value
+      fitting.setView(false)
+      refreshPreview()
+      return
+    }
     draft.choose(rig.value)
     if(tool==='code')showTool('')
     refresh()
