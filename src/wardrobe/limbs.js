@@ -278,6 +278,7 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
       const t=(top-y)/Math.max(top-hem,814)
       const tx=mix(radial(u),u,fade(y,715,846))
       if(g.id==='tightPants')printPanel(b,i,'denim',.86-.71*tx,.19+.73*t)
+      else if(g.id==='workPants')printPanel(b,i,'denim',.06+.44*(back?2-tx:tx),.32+.623*t)
       else if(denim)printPanel(b,i,back?'pocket':'denim',1-tx,t)
       else printPanel(b,i,back?'pocket':'denim',.06+.88*tx,.32+.623*t)
     }

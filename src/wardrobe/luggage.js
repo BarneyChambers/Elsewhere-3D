@@ -398,7 +398,28 @@ function toolPouch(b,c,s){
     b.rig[4*i+1]=thigh
     b.rig[4*i+2]=(947-y)*.0023
   }
-  b.tube(hip,s>0?steel:leather,[at(-25,971,12),[s*167,1121,159]],12)
+  // The pouch follows the body. Its contents only follow the socket.
+  // Keep both ends of each tool on one axis with a common joint blend.
+  const seat=at(-25,971,12)
+  const origin=b.fit(hip,...seat)
+  const up=b.fit(hip,s*167,1121,192).sub(origin).normalize()
+  const out=v().crossVectors(v(1,0,0),up).normalize()
+  const right=v().crossVectors(up,out)
+  // Angle the claw away from thick coat fronts.
+  if(s<0){
+    right.applyAxisAngle(up,-.57)
+    out.applyAxisAngle(up,-.57)
+  }
+  const mount={origin,right,up,out,weights:b.skin(hip,...seat)}
+  const tube=(color,points,radius,n=6)=>b.tube(hip,color,points,radius,n,mount)
+  tube(s>0?steel:leather,[[0,0,0],[0,154,0]],11)
+  if(s>0){
+    tube(orange,[[0,85,0],[0,154,0]],18,8)
+    tube(ink,[[0,141,0],[0,158,0]],19,8)
+  }else{
+    tube(steel,[[26,145,0],[-16,145,0],[-32,145,0],[-51,145,0]],19,8)
+    tube(steel,[[2,145,0],[46,145,0],[64,129,0]],9)
+  }
 }
 const gear={
   rescueHarness:(b,c)=>climbing(b,c,false),
@@ -419,10 +440,6 @@ const gear={
       [[964,0,1,4,scale(c,.6)],[971,0,1,8],[1013,0,1,8],[1021,0,1,5,scale(c,.7)]],q)
     else b.loft(hip,c,[[961,192,156],[1021,189,153]],16,.8,0)
     for(const s of both)toolPouch(b,c,s)
-    b.tube(hip,steel,[[-136,1117,165],[-183,1110,157],[-200,1107,155],[-223,1103,152]],21,8)
-    b.tube(hip,steel,[[-164,1113,159],[-111,1117,165],[-90,1100,167]],10)
-    b.tube(hip,orange,[[169,1053,138],[168,1127,161]],19,8)
-    b.tube(hip,ink,[[168,1108,155],[168,1129,162]],20,8)
   },
   badgePass(b,c){
     necklace(b,c,1295,168)
