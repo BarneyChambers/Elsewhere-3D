@@ -4,9 +4,12 @@ import {add,basis,dist2,hash,normal,roll} from './geo.js'
 // workstation. Keep the cushion, back, facing and landing in one frame.
 // The placement stream is separate from the clutter on the desktop.
 export const writingDepth=f=>f.chair?Math.min(.773,f.d-.502):f.d
+export const diningDepth=f=>f.chairs?f.ledge?.72:.821:f.d
+export const diningOffset=f=>f.ledge?(diningDepth(f)-f.d)/2:0
 
 export function chairFrame(f,i=0){
   const key=f.chairSeed||0
+  if(f.ledge)return {x:-.265,z:f.d/2-.23,angle:Math.PI,h:.469,depth:.411,hand:1}
   if(f.type==='island')return {x:f.w*((i+.5)/f.stools-.5),z:f.d/2-.23,
     angle:Math.PI,h:.696,depth:.386,hand:1}
   if(f.type==='desk')return {x:(roll(key,0)-.5)*.104,z:f.d/2-.279,

@@ -3,9 +3,9 @@ import {scale} from './geo.js'
 import {black,brass,ivory,metal,steel} from './fitting-tools.js'
 import {clinicalTrim} from './medical-fittings.js'
 import {framedOpening} from './pocket-doors.js'
-import {lettering} from './interior-art.js'
+import {framedPrint,lettering} from './interior-art.js'
 
-function partition(g,f,s){
+function partition(g,f,s,r){
   const {w,h,d,kind}=f,{box,flat,face}=g
   const glass=kind==='glass',tile=kind==='tile',paper=kind==='shoji'
   const steelFrame=glass||kind==='steel'
@@ -14,15 +14,24 @@ function partition(g,f,s){
   const wall=tile?0xc5c5b5:paper?0xf0e7cd:kind==='adobe'?0xccac86:s.wall
   // At street distance the glazing and openings still show through the
   // exterior. The battens, latches and framing are below a pixel here.
-  if(g.m.streetBlock){
+  if(g.m.streetBlock||g.m.coarse&&tile){
     const cloth=paper?T.frosted:kind==='jali'?T.fret:kind==='woven'?T.knit:T.screen
     box(0,0,.006,w,h-.01,d,wall,glass?T.partitionGlass:patterned?cloth:tile?T.wallTile:T.limewash)
+    if(f.hallFace)face(0,d/2+.002,.006,w,h-.01,s.wall,T.limewash)
     if(f.frame)box((w+framedOpening)/2,0,2.117,framedOpening,h-2.117,d,wall,T.limewash)
     return
   }
   const base=glass?.873:patterned?.344:h-.01
   const fabric=tile?T.wallTile:kind==='adobe'?T.clay:glass?T.wainscot:T.limewash
   box(0,0,.006,w,base,d-.009,wall,fabric)
+  // Continue the apartment finish round the entry. The tiles face the
+  // basin and the little framed print faces the household.
+  if(f.hallFace){
+    face(0,d/2,.006,w,base,s.wall,T.limewash)
+    box(0,d/2+.012,1.227,.836,.67,.023,trim,T.wood)
+    face(0,d/2+.026,1.249,.792,.626,ivory,T.cloth)
+    framedPrint(g.m,g.q(0,d/2+.029),g.u,g.y+1.302,.686,.52,s,r,r()<.5?'traveller':'garden')
+  }
   if(patterned||glass){
     const n=Math.max(1,Math.round(w/(paper?.74:glass?1.37:.72)))
     const interval=w/n
@@ -100,7 +109,7 @@ function files(g,f,r){
 export function partitions(g,f,s,r){
   const witness=g.m.n
   if(f.type==='partition'){
-    partition(g,f,s)
+    partition(g,f,s,r)
     g.m.observe?.(witness,f.partial?'divider':'partition')
     if(f.frame==='bedroom'||f.frame==='bathroom')g.m.observe?.(witness,f.frame)
   }else if(f.type==='files'){

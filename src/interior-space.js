@@ -91,9 +91,18 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
   const free=(f,gap=.066)=>!blocks.some(b=>overlap(f,b,gap))&&!clear.some(b=>overlap(f,b,.035))
   const fits=(f,gap)=>free(f,gap)&&safe(f)
   const pockets=[]
-  const walk=()=>grid.walk(pieces,pockets)&&pieces.every(f=>f.stools?usableIsland(f,grid):
-    !needsApproach(f)||grid.approach(f)&&(f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
-    gates.every(f=>grid.approach(f))
+  function usable(f){
+    if(f.stools)return usableIsland(f,grid)
+    if(!needsApproach(f))return true
+    if(!grid.approach(f))return false
+    if(f.hob!=null)return grid.approach(f,f.sink)&&grid.approach(f,f.hob)
+    // The washstand pickup and the two banks of drawers are off-centre.
+    // Keep the routes to them even after adding a desk or plant.
+    if(f.basin&&f.group==='bathroom')return grid.approach(f,f.w*.25)
+    if(f.drawers)return grid.approach(f,-f.w*.25)&&grid.approach(f,f.w*.25)
+    return true
+  }
+  const walk=()=>grid.walk(pieces,pockets)&&pieces.every(usable)&&gates.every(f=>grid.approach(f))
   const thresholds=()=>pockets.every(door=>{
     const mid=add(door.p,door.u,(door.w-door.travel)/2)
     return [-1,1].every(side=>{

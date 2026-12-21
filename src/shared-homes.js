@@ -1,4 +1,4 @@
-import {floorWings,washroomFit} from '../Elsewhere/src/installation.js'
+import {washroomFit} from '../Elsewhere/src/installation.js'
 import {random} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {privateRoom} from './room-runs.js'
@@ -131,9 +131,7 @@ function offer(site,p,proposal,i){
   return !!privateRoom(site,wing.role,anchor,3.644,3.439,make,'glass',wing)
 }
 
-export function sharedRooms(site,p,bay){
-  const {room,available}=site
-  const proposals=floorWings(room.brief,available,room.level||0)
+export function sharedRooms(site,p,bay,proposals){
   if(!proposals.length)return
   // The opening is committed after the partner floor passes its own
   // circulation checks. Reserve its entire footprint for this solve.

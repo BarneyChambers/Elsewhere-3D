@@ -2,7 +2,7 @@ import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,metal,ivory,brass,steel,potPlant,mug} from './fitting-tools.js'
 import {controller,gallery,shelving,tvUnit,speaker,acoustic} from './collections.js'
-import {chairFrame} from './fitted-seats.js'
+import {chairFrame,diningDepth,diningOffset} from './fitted-seats.js'
 import {shoes} from './hall-storage.js'
 import {throwPillow} from './upholstery.js'
 
@@ -91,14 +91,14 @@ function coffeeTable(g,f,s,r){
 
 function dining(g,f,s){
   const start=g.m.n
-  const {box,flat}=g,{w,d,h,chairs}=f
-  const depth=chairs?.821:d
+  const {box,flat}=g,{w,h,chairs}=f
+  const depth=diningDepth(f),z=diningOffset(f)
   const trestle=s.radial||f.trestle
   for(const side of [-1,1]){
     if(trestle)box(side*(w/2-.141),0,.014,.094,h-.032,depth-.173,s.wood,T.wood)
-    else for(const sign of [-1,1])box(side*(w/2-.104),sign*(depth/2-.084),.002,.082,h-.025,.083,s.trim,T.wood)
+    else for(const sign of [-1,1])box(side*(w/2-.104),z+sign*(depth/2-.084),.002,.082,h-.025,.083,s.trim,T.wood)
   }
-  box(0,0,h-.063,w,.063,depth,s.wood,T.wood,0,true)
+  box(0,z,h-.063,w,.063,depth,s.wood,T.wood,0,true)
   g.m.observe?.(start,'table')
   if(f.group==='dining')g.m.observe?.(start,'diningTable')
   if(!chairs)return

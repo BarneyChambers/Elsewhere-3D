@@ -227,6 +227,16 @@ export function drawFitting(m,f,y,style,timber,visited=0,brief){
     vanityBowl(m,f,y,cx)
     mixer(g,cx,spot,detail)
     m.observe?.(basin,'basin')
+    if(f.laundry){
+      // Woven hamper under the towel rail, folded linen on the rim.
+      box(tx,.036,.016,.424,.503,.413,0xa57c4c,T.knit)
+      for(const b of [.026,.487])box(tx,.036,b,.451,.042,.439,0x775231)
+      for(const z of [-.107,.181])box(tx,z,.525,.122,.026,.046,trim)
+      box(tx,.067,.527,.343,.062,.289,ivory,T.knit)
+      box(tx+.023,.081,.589,.312,.058,.273,spot,T.plaid)
+      bathLinen(m,f,y,style,brief)
+      return true
+    }
     const toilet=m.n
     // Cistern, flush button and a flared ceramic pedestal.
     box(tx,back+.183,.308,.427,.482,.202,ivory,T.porcelain)

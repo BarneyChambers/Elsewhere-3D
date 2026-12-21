@@ -51,10 +51,26 @@ export function alongRun(site,type,size,target,options={}){
     }
   }
   optionsByDistance.sort(byPlacementScore)
-  let floods=0
+  let floods=0,obstructed=false
   for(const {foot,x,edge} of optionsByDistance){
     if(!site.safe(foot))continue
     const {p,u}=foot
+    // The footprint is solid. The space to open it or pull out a seat
+    // must stay walkable, and later furniture cannot claim it.
+    const clear=options.clearance
+    const front=clear&&{p:add(p,normal(u),(d+clear)/2),u,w,d:clear}
+    if(front&&!site.fits(front,.012)){
+      // Only extend the search if an otherwise reachable clothes press
+      // would leave a drawer trapped. Preserve the usual attempt budget
+      // in rooms where the original footprint cannot fit at all.
+      if(options.fallback&&!obstructed){
+        site.pieces.push(foot)
+        obstructed=site.walk()
+        site.pieces.pop()
+        if(!obstructed&&++floods>=options.attempts)break
+      }
+      continue
+    }
     if(make){
       const f=make(foot,x,edge)
       if(f)return f
@@ -67,8 +83,15 @@ export function alongRun(site,type,size,target,options={}){
     if(masks.length)foot.windows=masks.map(c=>[c.x-x-c.w/2,c.x-x+c.w/2,c.b])
     if(type==='kitchen'||type==='kitchenette'||type==='sinkUnit')fitKitchen(foot,site.room.brief)
     const f=site.commit(foot,[foot],zone?{role:zone,p,u,w,d}:null)
-    if(f)return f
+    if(f){
+      if(front)site.reserve(front)
+      return f
+    }
     if(!constrained&&++floods>=(options.attempts||8))break
+  }
+  if(obstructed){
+    const [,depth,height]=options.fallback
+    return alongRun(site,type,options.fallback,target,{...options,height,clearance:depth+.08,fallback:null,step:.2,attempts:6})
   }
   return null
 }
@@ -192,6 +215,60 @@ export function bathroom(site,anchor){
   }
   return available>85&&privateRoom(site,'bathroom',anchor,r(2.91,3.48),r(2.53,3.05),make,'tile')||
     privateRoom(site,'bathroom',anchor,r(2.19,2.55),r(2.25,2.57),make,'tile')
+}
+
+// In a flat with no room for the full suite, put a small WC against a
+// solid pier. Enter from the side, past the end of the service wall.
+// The cistern sits behind the pocket even with the panel fully open.
+export function compactBathroom(site,anchor,stand){
+  const t=.105,w=1.58,d=2.74,opening=framedOpening,screen=.304
+  function make(foot,x,edge){
+    const {u,p}=foot,q=basis(p,u),v=normal(u)
+    const face=(t-w)/2,pier=d-opening-t
+    const door=q(face,(pier-t)/2)
+    const passage={p:door,u:v,w:1.19,d:2.23,entrance:door}
+    if(!site.fits(passage))return
+    const wash=item('washbasin',q(0,-d/2+.373),u,1.32,.697,1.84,{basin:true,group:'bathroom'})
+    const parts=[wash,
+      item('partition',q(face,(pier-d)/2),v,pier,t,site.ceiling,{kind:'tile',frame:'bathroom'}),
+      // A short return blocks the diagonal past the parked stile while
+      // leaving a metre between its end and the opposite wall.
+      item('partition',q(face+(t+screen)/2,-d/2+pier-.083),u,screen,t,site.ceiling,{kind:'tile'}),
+      item('partition',q(-face,-t/2),v,d-t,t,site.ceiling,{kind:'tile'}),
+      item('partition',q(0,(d-t)/2),u,w,t,site.ceiling,{kind:'tile',hallFace:true})]
+    const zone={role:'bathroom',p,u,w,d,door,gate:v,kind:'tile',opening,wall:edge.wall}
+    return site.commit(foot,parts,zone,passage)
+  }
+  // The fridge may hold player deposits. Keep the approved kitchen in
+  // place and exchange only the washstand and, if needed, a bed screen.
+  const {pieces,blocks,zones}=site
+  function lift(f){
+    const i=pieces.indexOf(f),j=blocks.indexOf(f)
+    pieces.splice(i,1)
+    blocks.splice(j,1)
+    return ()=>{
+      pieces.splice(i,0,f)
+      blocks.splice(j,0,f)
+    }
+  }
+  function fit(){
+    const start=pieces.length
+    if(!alongRun(site,'bathroom',[w,d,site.ceiling],anchor,{make,solid:true,pad:.13,gap:.026,step:.34}))return false
+    // Keep the washstand's original position in both ordering streams.
+    pieces.splice(slot,0,...pieces.splice(start))
+    const zone=zones.findIndex(z=>z.p===stand.p)
+    zones[zone]=zones.pop()
+    return true
+  }
+  const slot=pieces.indexOf(stand),restore=lift(stand)
+  if(fit())return
+  const screenWall=pieces.find(f=>f.type==='partition'&&f.partial)
+  if(screenWall){
+    const replace=lift(screenWall)
+    if(fit())return
+    replace()
+  }
+  restore()
 }
 
 // Test alternatives beside the primary fixture before giving up its axis.
