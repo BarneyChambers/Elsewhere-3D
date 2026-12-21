@@ -157,11 +157,12 @@ export class BodyMotion{
       this.cutZ=g.p[1]+across*s+along*c
       this.cutAge=0
     }
-    if(!loose||g.room?.stairs||g.support||g.crouch||actor.land>.001){
+    // Focused steps use the shorter contact cycle, including the first
+    // landing. A forward launch would keep the passing boot airborne.
+    if(!free||g.room?.stairs||g.support||g.crouch||actor.land>.001){
       this.launch=Infinity
       this.brake=null
-    }else if(!free)this.brake=null
-    else if(this.brake){
+    }else if(this.brake){
       this.brake.age+=dt
       if(this.brake.age>steps.brake.end||speed>this.cruise+.42)this.brake=null
     }else if(this.cruise>1.11&&speed<this.cruise*.768&&actor.move>.69&&
@@ -179,7 +180,7 @@ export class BodyMotion{
       this.brake={lead,age:0,x:lead.lastX,z:lead.lastZ,scale:clamp(this.cruise/4)}
       this.launch=Infinity
     }
-    if(loose&&!actor.land&&this.standing&&speed>.075&&!g.crouch&&!g.support){
+    if(free&&!actor.land&&this.standing&&speed>.075&&!g.crouch&&!g.support){
       this.brake=null
       this.launch=0
       const [x,z]=g.velocity
@@ -213,7 +214,8 @@ export class BodyMotion{
     const rest=speed<.075&&actor.move<.049
     if(rest)this.standing=true
     if(this.standing&&speed>.075){
-      actor.phase=Math.PI*(this.takeoff?.lead.offset?.867:1.867)
+      const right=this.takeoff?this.takeoff.lead.offset:actor.goLeft>actor.goRight
+      actor.phase=Math.PI*(right?.867:1.867)
       this.standing=false
     }
     this.advance=rest?0:this.travel/stride

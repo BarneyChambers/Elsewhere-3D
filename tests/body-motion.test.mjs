@@ -669,35 +669,52 @@ for(const name of Object.keys(outfits)){
     }
   })
 
-  test(name+' steps sideways over alternating knees and reverses without crossing or snapping',async()=>{
+  test(name+' lands each lateral footfall and keeps the passing boot outside the support through reversals',async()=>{
     const a=await rig(name)
-    for(const hz of [30,60,120])for(const dir of [-1,1]){
-      const g=field(),reference=field(),sounds=[]
+    // Adjacent 60 Hz inputs catch both sides of a stance transition.
+    const turns=[[1.05,null],[68/60,'Stocky'],[69/60,null],[1.25,'Heavy'],[1.45,null]]
+    for(const hz of [30,60,120])for(const dir of [-1,1])for(const [delay,build] of turns){
+      const options={mode:'explore',outfit:name}
+      const g=world(options),reference=world(options),sounds=[]
+      const swap=Math.round(hz*delay)
       a.reset()
+      if(build){
+        g.dna=reference.dna=changeBuild(starterDNA(name),build)
+        g.wardrobe=identity(g.dna).state
+        reference.wardrobe=identity(reference.dna).state
+      }
       g.focus=reference.focus=true
-      g.footfall=(p,side)=>sounds.push({p,side,t:g.time})
+      const footfall=g.footfall.bind(g)
+      g.footfall=(p,side)=>{
+        sounds.push({p,side,t:g.time})
+        footfall(p,side)
+      }
       let last,min=1,max=0,travel=0,load=0
       for(let i=0;i<hz*2.5;i++){
-        const right=(i<hz*1.45)===(dir===1)
+        const right=(i<swap)===(dir===1)
         const keys={...input,a:!right,d:right}
+        const count=sounds.length
         tick(a,g,keys,1/hz)
         reference.update(1/hz,keys)
         assert.deepEqual(g.p,reference.p)
         assert.equal(g.volume,reference.volume)
         assert.equal(g.speed,reference.speed)
-        if(i<.6*hz)continue
-        const feet=a.feet.legs.map(leg=>position(leg.boot).setY(0))
-        if(i<1.45*hz){
-          const span=feet[1].x-feet[0].x
-          min=Math.min(min,span);max=Math.max(max,span)
-          load=Math.max(load,Math.abs(a.hips.position.x-a.rootSample.x))
+        if(sounds.length>count){
+          const {side}=sounds[count]
+          const height=soles(a)[side>0?1:0]
+          assert(Math.abs(height)<.014,hz+'Hz footfall at frame '+i+' was '+height+' m above the floor')
         }
+        const feet=a.feet.legs.map(leg=>position(leg.boot).setY(0))
+        const span=feet[1].x-feet[0].x
+        min=Math.min(min,span);max=Math.max(max,span)
+        if(i>.6*hz&&i<swap)load=Math.max(load,Math.abs(a.hips.position.x-a.rootSample.x))
         if(last)feet.forEach((p,j)=>{travel=Math.max(travel,p.distanceTo(last[j])*hz/60)})
         last=feet
       }
-      assert(min>.13&&max<.91&&max-min>.43,'lateral stance '+[min,max])
+      assert(min>.14&&max<.91&&max-min>.43,'lateral stance '+[min,max])
       assert(load>.03&&travel<.122,'weight shift, ankle travel '+[load,travel])
       assert(sounds.length>=7&&sounds.length<=10)
+      assert.equal(sounds[0].side,dir)
       sounds.forEach(({p,t,side},i)=>{
         assert(p.every(Number.isFinite))
         if(i)assert(side!==sounds[i-1].side&&t-sounds[i-1].t>.19)

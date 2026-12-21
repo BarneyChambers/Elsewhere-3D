@@ -119,7 +119,7 @@ function fitStride(g,actor,leg,target,phase,ground,platform,cut){
   // its own side of the pelvis, even as direction reverses.
   const lateral=Math.abs(across)
   const width=.101+.039*crouch+(.147-.045*crouch)*lateral
-  const x=sign*clamp(width+arc*.019+sign*across*u,.079,.442)
+  const x=sign*clamp(width+arc*.019+sign*across*u,high.halfWidth,.442)
   const z=ahead*u-.033+.041*arc-sign*.053*lateral
   let dx=c*x+s*z,dz=s*x-c*z
   if(cut){
@@ -202,6 +202,21 @@ function catchUp(g,actor,leg,target,ox,oz,dt,cut){
   leg.shadow.opacity*=1-lift/.113
 }
 
+// A reversal can carry the hips past the planted boot. Keep the passing
+// ankle outside that world contact until the support rolls off its toe.
+function passOutside(actor,left,right){
+  if(left.locked===right.locked)return
+  const c=Math.cos(actor.poseYaw),s=Math.sin(actor.poseYaw)
+  const span=c*(right.target.x-left.target.x)+s*(right.target.z-left.target.z)
+  const gap=2*steps.side.halfWidth+.02-span
+  if(gap<=0)return
+  const leg=left.locked?right:left
+  // Ease into the same stance limit as the unplanted stride.
+  const shift=(leg.offset?1:-1)*(gap<.04?gap*gap/.08:gap-.02)
+  leg.target.x+=c*shift;leg.target.z+=s*shift
+  leg.shadow.x+=c*shift;leg.shadow.z+=s*shift
+}
+
 // Fit the ground plane at the final ankle, after any plant has moved
 // it away from the clip sample. The toe, heel and outside edge pick up
 // the slope in each direction. Leave the authored heel roll on top.
@@ -242,7 +257,7 @@ export class Footing{
     this.legs=['Left','Right'].map((side,i)=>({
       upper:root.getObjectByName(side+'UpLeg'),lower:root.getObjectByName(side+'Leg'),
       boot:root.getObjectByName(side+'Foot'),indices:sole(mesh,!i),
-      anchor:null,offset:i*steps.contact.otherFoot,blend:0,
+      anchor:null,offset:i*steps.contact.otherFoot,blend:0,soleHeight:0,
       target:new Vector3(),probe:[0,0],tilt:new Quaternion(),normal:new Vector3(),
       contactShadow:{x:0,y:0,z:0,opacity:0},
       stride:{rotation:new Quaternion(),forward:new Vector3(),weight:0}
@@ -459,7 +474,7 @@ export class Footing{
     const crouch=actor.crouch>.001&&actor.land<.02&&!g.seat&&!actor.treads&&!g.interaction&&!g.down&&!actor.motion?
       actor.crouch:0
     const rise=crouch*clamp(.612+.092*actor.move-hips.position.y,0,.122)
-    let sink=-Infinity
+    let sink=-Infinity,strike
     for(const leg of this.legs){
       leg.tread=null
       const shadow=leg.shadow=leg.contactShadow
@@ -479,7 +494,7 @@ export class Footing{
       }
       if(pick===undefined)return
       const target=leg.target.setFromMatrixPosition(leg.boot.matrixWorld)
-      const soleHeight=target.y-floor
+      leg.soleHeight=target.y-floor
       if(stationary)this.stance(actor,leg,target)
       const foot=leg.probe
       foot[0]=ox+leg.shadow.x;foot[1]=oz+leg.shadow.z
@@ -502,6 +517,7 @@ export class Footing{
       // phase once, then emit effects from the solved foot position below.
       const marker=(local+steps.contact.lead-steps.contact.sprintDelay*actor.sprint+1)%1
       const hit=marker<actor.balance.advance&&g.speed>.33&&actor.move>.52&&!actor.motion
+      if(hit&&!strike&&!actor.treads&&g.time-this.lastStep>.15)strike=leg
       leg.standing=contact
       if(!free&&contact&&!leg.anchor){
         leg.anchor={x:shadow.x+ox,z:shadow.z+oz,index:pick}
@@ -561,16 +577,21 @@ export class Footing{
         target.y+=.06*clearance
         leg.shadow.opacity*=1-clearance
       }
+      leg.height=Math.max(0,gap)+lift
+      leg.shadow.opacity*=1-clamp(lift/.126)
+    }
+    if(free&&!stationary&&actor.goLeft+actor.goRight>.41)passOutside(actor,this.legs[0],this.legs[1])
+    for(let i=0;i<2;i++){
+      const leg=this.legs[i]
+      const {target,soleHeight}=leg
       leg.graded=false
       if(free&&!g.room&&!platform)matchGrade(g,actor,leg,target,ox,oz,soleHeight)
-      if(hit&&!actor.treads&&g.time-this.lastStep>.15){
+      if(leg===strike){
         this.lastStep=g.time
         g.footfall([ox+leg.shadow.x,oz+leg.shadow.z],leg.offset?1:-1)
       }
-      leg.height=Math.max(0,gap)+lift
       leg.clearance=free?target.y-leg.shadow.y-(leg.tread?leg.profile.bottom:soleHeight):0
       leg.lastX=target.x+ox;leg.lastZ=target.z+oz
-      leg.shadow.opacity*=1-clamp(lift/.126)
       measure(leg)
       const stretch=hip.distanceTo(knee)+knee.distanceTo(ankle)-.001
       const extent=stretch*stretch-(hip.x-target.x)**2-(hip.z-target.z)**2
