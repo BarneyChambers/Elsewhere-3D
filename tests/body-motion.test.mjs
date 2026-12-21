@@ -729,3 +729,17 @@ test('a crouched step carries both hands ahead of the raincoat and the knees bel
     }
   }
 })
+
+test('a slow sideways crouch keeps the Hiker cuffs above the raised knee',async()=>{
+  const a=await rig('hiker'),g=world({mode:'explore',outfit:'hiker'})
+  Object.defineProperty(g,'degrees',{value:18})
+  g.crouch=true
+  for(let i=0;i<270;i++){
+    tick(a,g,i<60?{}:{d:true,slow:true})
+    if(i<42)continue
+    for(const {hand,knee} of a.swing.arms){
+      const cuff=position(hand).lerp(position(hand.parent),.3),joint=position(knee)
+      assert(cuff.y>joint.y+.05&&cuff.distanceTo(joint)>.12,'cuff through the knee at '+i)
+    }
+  }
+})
