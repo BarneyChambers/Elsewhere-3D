@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {Object3D,PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
 import {applyDisplay,displayDefaults,flashesAllowed,loadDisplay} from '../src/display-options.js'
-import {settingsContent} from '../src/panels.js'
+import {panel,settingsContent} from '../src/panels.js'
 import {LampPool} from '../src/local-lights.js'
 import {Plumes} from '../src/plumes.js'
 import {View} from '../src/renderer.js'
@@ -74,6 +74,34 @@ test('narrow Settings rows reserve a full decimal beside each sound slider',()=>
   for(const [key,value] of Object.entries(levels)){
     assert(html.includes(`<span class="row"><b id="n-${key}" aria-hidden="true">${value}</b><input type="range" data-option="${key}"`),key)
     assert(columns>=String(value).length,key)
+  }
+})
+
+test('device reset opens a separate confirmation with Cancel first and explains accessibility changes',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  const host={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>host}
+  const settings=Object.freeze({...displayDefaults,textScale:150,hudScale:150,mute:true,highContrast:true,captionMode:2})
+  panel({panelId:'settings',settings})
+  assert.match(host.innerHTML,/data-do="defaults"/)
+  assert.doesNotMatch(host.innerHTML,/data-do="applyDefaults"/)
+  assert.match(host.innerHTML,/id="settingsStatus" role="status"/)
+  panel({panelId:'defaults',settings})
+  assert.deepEqual([...host.innerHTML.matchAll(/data-do="(.*?)"/g)].map(m=>m[1]),['close','applyDefaults'])
+  for(const phrase of ['Cancel','100%','High contrast','captions','Motion','Sound','keyboard','Saved games','Reset settings'])
+    assert(host.innerHTML.includes(phrase),phrase)
+})
+
+test('music level preserves its value and describes the inactive Ambient score setting',()=>{
+  for(const music of [true,false]){
+    const content=settingsContent({score:.47,music})
+    const slider=content.match(/<input type="range" data-option="score"[^>]*>/)[0]
+    assert.match(slider,/value="0.47"/)
+    assert.doesNotMatch(slider,/disabled/)
+    assert.equal(slider.includes('aria-describedby="scoreState"'),!music)
+    assert.equal(content.includes('id="scoreState" class="note" role="status" hidden'),music)
+    assert.match(content,/Ambient score is off.*under Sound/)
   }
 })
 
