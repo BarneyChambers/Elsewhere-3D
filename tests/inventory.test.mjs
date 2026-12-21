@@ -5,7 +5,57 @@ import {flat,world} from './fixture.mjs'
 import {items,contents} from '../src/items.js'
 import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
+import {inventory} from '../src/inventory.js'
 import {stamp} from '../src/inventory-art.js'
+
+function openPack(t,bag){
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  let root
+  const panel={
+    querySelector:()=>root,
+    set innerHTML(html){
+      root={html,addEventListener(){},querySelector:()=>({dataset:{}})}
+    }
+  }
+  globalThis.document={getElementById:id=>id==='panel'?panel:{}}
+  const g=world({mode:'explore'}),app={game:g,panelId:'pack',selected:'water'}
+  g.bag=bag
+  inventory(app)
+  function click(inv,detail=1,timeStamp=100,clientX=100){
+    assert.ok(root.html.includes('data-inv="'+inv+'"'),inv)
+    const target={dataset:{inv},closest:q=>q==='[data-inv]'||q==='.invActions'?target:null}
+    root.onclick({target,detail,timeStamp,clientX,clientY:50,preventDefault(){}})
+  }
+  return {app,g,click}
+}
+test('a double-click on Drop stack cannot drop the automatically selected item',t=>{
+  const {app,g,click}=openPack(t,{water:2,beans:1})
+  click('stack:water')
+  assert.equal(app.selected,'beans')
+  click('drop:beans',2,150)
+  assert.deepEqual(g.bag,{beans:1})
+  assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:2}])
+  click('drop:beans',1,700)
+  assert.deepEqual(g.bag,{})
+})
+test('Drink can repeat on the same item, but a quick tap on its replacement cannot use a bandage',t=>{
+  const {app,g,click}=openPack(t,{water:2,bandage:2})
+  g.water=10
+  click('use:water')
+  click('use:water',2,150)
+  assert.equal(app.selected,'bandage')
+  click('use:bandage',1,210,101)
+  assert.equal(g.bag.bandage,2)
+  click('use:bandage',0,220)
+  assert.equal(g.bag.bandage,1)
+})
+test('an adjacent action stays available immediately after a stack disappears',t=>{
+  const {g,click}=openPack(t,{water:2,beans:1})
+  click('stack:water')
+  click('use:beans',1,150,40)
+  assert.ok(!g.bag.beans)
+})
 
 function place(g,id,p,loot){
   const f={id,p,kind:'bag',y:.2,name:'Travel bag'}
