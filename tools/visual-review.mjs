@@ -10,8 +10,13 @@ import {compareRegions} from './visual-metrics.mjs'
 
 const local=createRequire(import.meta.url)
 const {chromium}=local('playwright'),decode=local('sharp')
-const viewport={width:1280,height:720}
 const scenes={
+  'barchan-dune':[
+    // The foreground crosses the two terrain meshes. Check local spikes
+    // independently of the dune's textured sunlit face.
+    {name:'sand below the dune',box:[294,374,317,125],mean:14,changed:.15,detail:2.75,spikes:.02},
+    {name:'dune crest',box:[281,112,300,142],mean:9,changed:.06,detail:2}
+  ],
   rockslide:[
     {name:'snow and loose toe',box:[561,475,317,88],mean:9,changed:.055,detail:1.35,spikes:.029},
     {name:'exposed headwall',box:[440,200,197,128],mean:14,changed:.15,detail:2.1},
@@ -37,7 +42,7 @@ const release=JSON.parse(await readFile(join(root,'game-manifest.json'),'utf8'))
 const visits=JSON.parse(await readFile('assets/formations/visits.json','utf8'))
 const files=process.argv.slice(2)
 if(files.some(k=>!Object.hasOwn(scenes,k)))throw Error('Expected '+Object.keys(scenes).join(', '))
-const report={format:'elsewhere-visual/1',release,viewport,frames:[],errors:[]}
+const report={format:'elsewhere-visual/1',release,frames:[],errors:[]}
 await mkdir(dir,{recursive:true})
 const browser=await launchReview(chromium, {headless:true,channel:process.env.ELSEWHERE_BROWSER||'chrome',
   args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']})
@@ -45,6 +50,8 @@ report.browser=browser.version()
 try{
   for(const id of files.length?files:Object.keys(scenes)){
     const [seed,formation,camera]=visits[id]
+    const reference=await rgb('assets/formations/'+id+'.webp')
+    const viewport={width:reference.width,height:reference.height}
     const ctx=await browser.newContext({viewport,offline:true,deviceScaleFactor:1})
     const page=await ctx.newPage()
     page.setDefaultTimeout(60000)
@@ -67,10 +74,9 @@ try{
       })
       assert.equal(device.lock,false)
       const shot=await page.screenshot({path:join(dir,id+'.png')})
-      const reference=await rgb('assets/formations/'+id+'.webp')
       const results=compareRegions(reference,await rgb(shot),scenes[id])
       const failed=results.filter(t=>t.failures.length)
-      const frame={id,seed,formation,camera,device,results,passed:!failed.length}
+      const frame={id,seed,formation,camera,viewport,device,results,passed:!failed.length}
       report.frames.push(frame)
       console.log(id,failed.length?JSON.stringify(failed):'passed',device.name)
       // A short series of original frames for a human motion review.
@@ -87,6 +93,9 @@ try{
   }
 }finally{
   await browser.close()
+  // Keep the shared viewport on reports that use one reference size.
+  const viewport=report.frames[0]?.viewport
+  if(report.frames.every(f=>f.viewport.width===viewport.width&&f.viewport.height===viewport.height))report.viewport=viewport
   await writeFile(join(dir,'report.json'),JSON.stringify(report,null,2)+'\n')
 }
 assert.deepEqual(report.errors,[])

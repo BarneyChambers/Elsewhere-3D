@@ -534,7 +534,7 @@ export class View {
     }
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
-    this.screen={immersion:this.uniforms.immersion,waterRay:U(new M4()),lensXZ:U(new V2()),sunDir:this.uniforms.sun,
+    this.screen={flight:this.uniforms.flight,immersion:this.uniforms.immersion,waterRay:U(new M4()),lensXZ:U(new V2()),sunDir:this.uniforms.sun,
       solarPower:this.uniforms.directSun,waterSeconds:this.uniforms.time,lightNoise:this.uniforms.cloud,
       quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
       pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0),lensPower:U(0)}
