@@ -20,6 +20,7 @@ import {attic} from './attics.js'
 import {identity} from './local-stock.js'
 import {tenant,tradeDesign,serviceTenant} from './companies.js'
 import {streetCanopy} from './shop-display.js'
+import {shopFront,tradePane,tradeTrim,posterSpace,approachName} from './shopfronts.js'
 import {districtWall} from './worksite.js'
 import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
@@ -74,53 +75,83 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
   const address=[number,street].filter(Boolean).join(' ')
   const family=shop?.style||rr.int(1,4),gilt=family===1||family===3
   const paint=gilt?0xbf9f68:scale(color,1.31),iron=0x393b38
-  const canopy=r()<.56||!!shop
+  const cloth=r()<.56||!!shop
   if(regional?.chinese||regional?.medina){
     // The regional wall supplies the sign and canopy.
     if(regional.medina)return
     if(address)tile.label(q(mid,.408),u,y+2.376,dw+.147,.142,address,0x244867,flip,{ink:0xf0efe3})
     return
   }
-  const width=Math.min(len-.26,name?Math.max(4.4,Math.min(10,name.length*.46+1.6)):number?rr(3.2,5.8):3.8)
+  const kind=!shop&&len>dw+1.4?shopFront(door.tags):undefined
+  if(kind)door.shopfront=kind
+  const salon=kind==='salon',dining=kind==='dining',jeweller=kind==='jeweller'
+  const canopy=kind?dining||salon&&cloth&&family!==3:cloth
+  const marquee=shop&&[1,4,7].includes(shop.index)
+  const width=Math.min(len-.26,salon?Math.max(3.8,Math.min(6.2,name?.length*.32||4)):name?Math.max(4.4,Math.min(10,name.length*.46+1.6)):number?rr(3.2,5.8):3.8)
   const x=clamp(mid,width*.5+.08,len-width*.5-.08)
   const title=name||(number&&family!==1?number:address)
   const w=Math.min(len-.14,canopy?Math.max(width,7.38):width+.44)
   const z=canopy?2.57:2.52
-  if(title){
-    cornice(m,q(x,.129),u,y+z-.05,width,.69,.274,color)
-    tile.label(q(x,.278),u,y+z,width-.14,.57,title,color,flip,face||family)
+  const board=salon?0xead8b8:jeweller?scale(color,.53):color
+  const subtitle=regional?.city.lang==='en'&&(salon?'HAIR SALON':jeweller?'FINE JEWELLERY':null)
+  const lettering=salon||jeweller?{ink:salon?0x623c35:0xeacd8e,subtitle}:dining?3:face||family
+  if(title&&!marquee){
+    cornice(m,q(x,.129),u,y+z-.05,width,.69,.274,board)
+    tile.label(q(x,.278),u,y+z,width-.14,.57,title,board,flip,lettering)
     for(const h of [z-.066,z+.578])cornice(n,q(x,.178),u,y+h,width+.088,.056,.291,paint,T.metal)
     for(const s of [-1,1])cornice(n,q(x+s*(width*.5-.027),.23),u,y+z-.012,.069,.603,.13,paint,T.metal)
-    if(width>4.3&&family!==3){
-      // A pair of shades on one circuit. Keep the exact mounting points
-      // with the entrance, outside the sector's gameplay light list.
-      door.shopLamp={kind:'fascia',p:q(x,.63),y:y+z+.723,out:door.out,gap:width*.33}
-      for(const a of [-.33,.33]){
-        const xx=x+a*width
-        n.beam(at(q(xx,.26),y+z+.62),at(q(xx,.63),y+z+.81),.023,iron,T.metal)
-        n.pole(q(xx,.63),y+z+.732,.091,.127,iron,T.metal,8,.061)
-        n.pole(q(xx,.63),y+z+.723,.012,.106,0xe2bd78,T.shopLamp,7)
-      }
+  }
+  // Keep both shades on the same circuit. A lamp over a marquee
+  // projects beyond its leading edge and has no awning under its beam.
+  function lamps(cx,span,back,height){
+    if(width<=4.3||family===3)return
+    const depth=back+.37
+    door.shopLamp={kind:'fascia',p:q(cx,depth),y:y+height+.103,out:door.out,gap:span*.33}
+    for(const a of [-.33,.33]){
+      const xx=cx+a*span
+      n.beam(at(q(xx,back),y+height),at(q(xx,depth),y+height+.19),.023,iron,T.metal)
+      n.pole(q(xx,depth),y+height+.112,.091,.127,iron,T.metal,8,.061)
+      n.pole(q(xx,depth),y+height+.103,.012,.106,0xe2bd78,T.shopLamp,7)
     }
   }
+  if(title&&!marquee)lamps(x,width,.26,z+.62)
   const start=clamp(x-w*.5,.066,len-w-.066)
   const edge=(mid,depth,h,span)=>{
     const a=q(mid-span*.5,depth),b=q(mid+span*.5,depth)
     door.awning={p:q(mid,depth),y:y+h,depth,span,left:tile.h(a),right:tile.h(b)}
-    if(door.shopLamp)door.shopLamp.depth=depth
+    if(door.shopLamp&&!marquee)door.shopLamp.depth=depth
   }
   if(shop&&![3,6].includes(shop.index)){
-    const depth=streetCanopy(tile,shop,q,u,x,w,y)
-    edge(x,depth,2.19,w)
+    const centre=start+w*.5
+    const depth=streetCanopy(tile,shop,q,u,centre,w,y)
+    if(marquee&&title){
+      // Move the lettering out to the canopy lip. At arm's length the
+      // sightline to the wall passes through the underside of the roof.
+      m.box(q(centre,depth+.026),y+2.21,w+.077,.602,.096,color,T.metal,u,true)
+      tile.label(q(centre,depth+.081),u,y+2.244,w-.105,.525,title,color,flip,lettering)
+      lamps(centre,w,depth+.053,2.781)
+      approachName(tile,q,u,flip,y,mid,dw,centre,w,title,color,shop.trim)
+      for(const h of [2.218,2.777])n.box(q(centre,depth+.066),y+h,w+.083,.031,.077,shop.trim,T.metal,u)
+    }
+    edge(centre,depth,2.19,w)
   }else if(canopy){
     const count=Math.floor(w/rr(.35,.52))|1,deep=rr(.74,1.41)
     edge(start+w*.5,deep,2.054,w)
-    const light=family===1||family===2?0xd9c8ac:scale(color,1.17)
+    const scallop=dining&&(family===2||family===4)
+    const light=dining?0xe9d6b6:family===1||family===2?0xd9c8ac:scale(color,1.17)
     for(let j=0;j<count;j++){
       const px=start+w*j/count,dx=w/count,col=j%2===0?color:light
       n.quad(at(q(px,.17),y+2.477),at(q(px+dx,.17),y+2.477),at(q(px+dx,deep),y+2.197),at(q(px,deep),y+2.197),col,T.cloth,1,2)
       n.wall(q(px,deep),q(px+dx,deep),y+2.054,.15,col,T.cloth)
-      n.wall(q(px,deep+.004),q(px+dx,deep+.004),y+2.062,.014,0xd6bf95)
+      if(scallop){
+        // A folded corner on each drop. Keep the end points at the
+        // measured drip height so rain still falls from the cloth.
+        const drop=(a,z)=>at(q(px+dx*a,deep),y+z)
+        n.quad(drop(0,2.054),drop(.21,1.991),drop(.79,1.991),drop(1,2.054),col,T.cloth)
+        n.wall(q(px+.21*dx,deep+.004),q(px+.79*dx,deep+.004),y+1.995,.013,0xe5d0aa)
+      }else{
+        n.wall(q(px,deep+.004),q(px+dx,deep+.004),y+2.062,.014,0xd6bf95)
+      }
     }
     for(const px of [start,start+w]){
       n.beam(at(q(px,.12),y+1.79),at(q(px,deep),y+2.18),.021,iron,T.metal)
@@ -134,7 +165,8 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
     n.box(q(px,.189),y+.011,.23,.235,.17,iron,T.metal,u)
     n.box(q(px,.185),y+2.313,.246,.094,.185,paint,T.wood,u)
   }
-  if(len>5.6&&(name||number)&&rr()<.61&&!face){
+  if(kind)tradeTrim(tile,kind,q,u,y,mid,dw,len,color)
+  if(len>5.6&&(name||number)&&rr()<.61&&!face&&!kind){
     // Project a small two-sided blade sign perpendicular to the facade.
     const pos=mid>len/2?.65:len-.65,axis=normal(u)
     const mark=name?name.split(/\s+/u).slice(-2).map(a=>Array.from(a)[0]).join(''):number
@@ -568,7 +600,7 @@ export function building(tile,f){
           const glassColor=localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           const shade=home?shadeCode(household,i,x,tier):0
-          const [sx,sy]=home?shadeUV(shade):[0,0]
+          const [sx,sy]=retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
           const depth=cut&&home&&!level?recess(m,q,u,x,w,h,base,frame,household):.056
           if(interior&&level===0){
             interior.holes.push(cut)
@@ -630,9 +662,10 @@ export function building(tile,f){
           }
         }
       }
+      const posts=notice&&fabric?[]:undefined
       if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
-        articulateFacade(tile,f,fabric,style,wall,interior?.holes||[])
+        articulateFacade(tile,f,fabric,style,wall,interior?.holes||[],posts)
         masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
         if(front)entranceDetail(tile,f,fabric,style,wall,interior?.holes||[])
         rainDetail(tile,f,fabric,wall,plan)
@@ -652,14 +685,9 @@ export function building(tile,f){
         // and hangs in the air once shattered. Use the widest solid pier.
         const display=localFace&&(style.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display){
-          let start=0,width=0,centre=0
-          for(const hole of [...interior.holes,{x:len,w:0}]){
-            const span=hole.x-hole.w*.5-start
-            if(span>width){width=span;centre=start+span*.5}
-            start=hole.x+hole.w*.5
-          }
-          if(width>.64){
-            const w=Math.min(.89,width-.31)
+          const spot=posterSpace(interior.holes,len,posts)
+          if(spot){
+            const {w,centre}=spot
             n.box(q(centre,.079),y+1.47-w*.75-.044,w+.088,w*1.5+.088,.091,0x563020,T.wood,u)
             poster(n,q(centre,.131),u,y+1.47-w*.75,w,decor.ink,flip,0xf7dab9)
           }

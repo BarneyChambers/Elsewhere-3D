@@ -37,7 +37,7 @@ function piers(w,holes){
   return runs
 }
 
-function frame(tile,d,w,runs){
+function frame(tile,d,w,runs,posts){
   const {q,u,y,top,dy,len,levels,ink,trim,c,seed}=w
   const m=tile.base,n=tile.near,system=d.structure
   const height=top-y-.24
@@ -45,6 +45,7 @@ function frame(tile,d,w,runs){
   const material=steel?T.metal:concrete?T.precast:stone?T.ashlar:T.wood
   const colour=steel?iron:concrete?scale(c,.89):stone?trim:ink
   if(system==='log'){
+    if(posts)posts.push(...runs)
     // Hewn courses alternate the exposed end grain at each return. Only
     // the two faces visible from the street need geometry per course.
     const courses=clamp(Math.round(height/(.21+roll(seed,22)*.08)),4,32)
@@ -62,6 +63,13 @@ function frame(tile,d,w,runs){
   for(const [l,r] of runs){
     const x=l<.02?l+Math.min(.157,(r-l)/2):r>len-.02?r-Math.min(.157,(r-l)/2):(l+r)*.5
     const width=Math.min(r-l,.29,.145+.08*roll(seed,2)+(stone||concrete?.09:0))
+    if(posts){
+      if(system==='braced')posts.push([l,r])
+      else{
+        const reach=system==='earth'?.155:width*.5
+        posts.push([x-reach-.061,x+reach+.061])
+      }
+    }
     if(system==='earth'){
       // A tapering buttress, its foot wider and deeper than the head.
       const foot=Math.min(r-l,.31)*.5,head=foot*.57
@@ -360,13 +368,13 @@ function repairs(tile,d,w,runs){
 
 // Every decision is keyed by parcel and edge. Neither the distant layout
 // pass nor a change to an ornament can consume the building's RNG.
-export function articulateFacade(tile,f,design,style,wall,holes){
+export function articulateFacade(tile,f,design,style,wall,holes,posts){
   if(wall.len<1.5||wall.dock||wall.top-wall.y<2.8||!clearance(tile,f,wall))return
   const seed=hash(f.id+'/aat/'+wall.index,tile.seed)
   const wood=['timber','braced','log','bamboo'].includes(design.structure)
   const w={...wall,seed,c:style.c,trim:style.trim,ink:wood?scale(0x67442d,.81+.46*roll(seed,4)):scale(style.c,.42)}
   const runs=piers(w,holes)
-  frame(tile,design,w,runs)
+  frame(tile,design,w,runs,posts)
   // The thatched ring supplies its own projecting rafters and a lower
   // frieze. A high rectangular cornice here would pierce the cone.
   if(design.plan!=='radial')ornament(tile,design,w)
