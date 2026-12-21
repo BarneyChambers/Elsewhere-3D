@@ -106,7 +106,11 @@ export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
   const top=covered?Math.min(1463,1460-546*covered):1463
   if(hem>=top)return
   const rows=[hem]
-  if(!skin&&b.close&&hem+20<top)rows.push(hem+7,hem+15)
+  const fitted=hem===b.glove?.hem
+  if(!skin&&b.close&&hem+20<top){
+    rows.push(hem+7)
+    if(!fitted)rows.push(hem+15)
+  }
   rows.push(...armRows[b.lod].filter(y=>y>hem+(skin?5:20)&&y<top-7),top)
   const seed=b.offset*6.28+s*.9,T=hole&&/Shoulder/.test(g.zone)?1368:1110
   const skip=hole?(a,d,u,back)=>{
@@ -148,7 +152,7 @@ export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
     if(skin)b.skinPrint(i,s*(155+u*168),y,back,radial(u))
     else printPanel(b,i,'sleeve',.13*u+.87*radial(u),(1463-y)/610)
     return i
-  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:seam?1:3})
+  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:(seam?0:2)|(fitted?0:1)})
   if(seam){
     for(let face=0;face<2;face++)for(let k=0;k<=n;k++){
       const i=grid[face].at(-1)[k],d=seam[face][k]

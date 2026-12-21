@@ -91,6 +91,8 @@ function build(b,state,single,helmet){
   if(kilt)emit(kilt,skirt)
   for(const s of sides){
     if(costume?.id==='dinosaur')continue
+    const glove=at('gloves',s)
+    b.glove=glove&&!single?{hem:860+gloves[glove.id][1]}:null
     let len=0
     for(const g of stack){
       if(g===costume||bareShoulder)continue
@@ -101,7 +103,7 @@ function build(b,state,single,helmet){
     }
     const damaged=main&&cutaway(b,main,'arm',s)
     if(!single&&(len<.99||damaged))emit(skin,sleeve,s,true,damaged?0:len)
-    const glove=at('gloves',s),sock=at('socks',s),shoe=at('footwear',s)
+    const sock=at('socks',s),shoe=at('footwear',s)
     emit(glove||skin,hand,s,!glove)
     const height=shoes[shoe?.id]?.[0]??0
     b.boot=height>=94&&!openShoe(shoe)?height:0

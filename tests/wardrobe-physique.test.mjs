@@ -286,6 +286,56 @@ test('the bare palm shares its wrist boundary with the forearm on both sides',()
   }
 })
 
+// Compare actual triangle edges, including both joint weights.
+// A cap across a joined cuff would introduce extra diagonal edges.
+function rimEdges(geo,ids,y){
+  const {position,skinIndex,skinWeight}=geo.attributes
+  const loop=new Map(),edges=new Set(),tri=geo.index.array
+  for(const i of ids)if(y===undefined||position.getY(i)===y)loop.set(i,
+    [position.getX(i),position.getY(i),position.getZ(i),skinIndex.getX(i),skinIndex.getY(i),
+      skinWeight.getX(i),skinWeight.getY(i)].join('/'))
+  for(let i=0;i<tri.length;i++){
+    const a=loop.get(tri[i])
+    if(!a)continue
+    const b=loop.get(tri[i%3===2?i-2:i+1])
+    if(b)edges.add(a<b?a+' '+b:b+' '+a)
+  }
+  return edges
+}
+
+test('work gloves join long sleeves and bare forearms without a hidden second cuff',()=>{
+  for(const [id,glove,sleeve] of [[16,'workGloves','workShirt'],[26,'rubberGloves','coveralls'],[1,'leatherGloves','skin']]){
+    const state=dress(id,114,-1)
+    const offset=id=>Math.fround((hash(id,state.seed)>>>0)/4294967296)
+    const outfit=id===1?equip({...state,items:[]},glove,{side:'left'}):state
+    for(const lod of [0,1,2]){
+      const geo=outfitMesh(woman.sk,3,outfit,{lod,skinned:true,female:true})
+      const {position,skinIndex,uv}=geo.attributes
+      for(const side of ['Right','Left']){
+        const hand=[],arm=[]
+        for(let i=0;i<position.count;i++){
+          const bone=woman.sk.bones[skinIndex.getX(i)].name
+          if(!bone.startsWith(side)||!/(Arm|Hand)$/.test(bone))continue
+          if(uv.getY(i)===offset(glove))hand.push(i)
+          if(uv.getY(i)===offset(sleeve))arm.push(i)
+        }
+        const label=[glove,lod,side].join('/')
+        if(id===1&&side==='Right'){
+          assert.equal(hand.length,0,label)
+          assert(arm.length>0)
+          continue
+        }
+        // Unlike a boot, this boundary tilts across the wrist. Compare
+        // coincident edges with both joint indices and skin weights.
+        const cuff=rimEdges(geo,hand),sleeveEdges=rimEdges(geo,arm)
+        const seam=[...cuff].filter(edge=>sleeveEdges.has(edge))
+        assert.equal(seam.length,lod===0&&sleeve==='skin'?18:[16,10,6][lod],label)
+      }
+      geo.dispose()
+    }
+  }
+})
+
 test('trouser cuffs meet each boot at one closed edge with matching skin weights',async()=>{
   const {state,traits}=identity(starterDNA('hiker'))
   // The stain offset identifies pieces even when they share a dye.
@@ -296,7 +346,7 @@ test('trouser cuffs meet each boot at one closed edge with matching skin weights
       const sample=cut=>{
         const outfit=equip(equip(state,cut),right,{side:'right'})
         const geo=outfitMesh(sk,sk===woman.sk?3:0,outfit,{traits,lod,build,female:sk===woman.sk,skinned:true})
-        const {position,skinIndex,skinWeight,uv}=geo.attributes
+        const {position,skinIndex,uv}=geo.attributes
         const edge=(side,shoe)=>{
           const leg=[],boot=[],cloth=offset(cut),leather=offset(shoe)
           for(let i=0;i<position.count;i++){
@@ -307,24 +357,9 @@ test('trouser cuffs meet each boot at one closed edge with matching skin weights
           const message=[build,cut,shoe,lod].join('/')
           const y=Math.min(...leg.map(i=>position.getY(i)))
           assert.equal(Math.max(...boot.map(i=>position.getY(i))),y,message)
-          // Compare actual triangle edges, including both joint weights.
-          // A cap across the ankle would introduce extra diagonal edges.
-          const ring=ids=>{
-            const loop=new Map(),edges=new Set(),tri=geo.index.array
-            for(const i of ids)if(position.getY(i)===y)loop.set(i,
-              [position.getX(i),position.getZ(i),skinIndex.getX(i),skinIndex.getY(i),
-                skinWeight.getX(i),skinWeight.getY(i)].join('/'))
-            for(let i=0;i<tri.length;i++){
-              const a=loop.get(tri[i])
-              if(!a)continue
-              const b=loop.get(tri[i%3===2?i-2:i+1])
-              if(b)edges.add(a<b?a+' '+b:b+' '+a)
-            }
-            return edges
-          }
-          const rim=ring(boot)
+          const rim=rimEdges(geo,boot,y)
           assert.equal(rim.size,[16,10,6][lod],message)
-          assert.deepEqual(rim,ring(leg),message)
+          assert.deepEqual(rim,rimEdges(geo,leg,y),message)
           const x=leg.filter(i=>position.getY(i)===y).map(i=>position.getX(i))
           return {y,width:Math.max(...x)-Math.min(...x)}
         }

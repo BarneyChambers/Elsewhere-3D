@@ -272,10 +272,17 @@ export function sleeveLength(g,s){
 export function sleeve(b,g,s,skin=false,covered=0){
   const id=g.id,c=id==='varsityJacket'?ivory:g.color,j=bone(s)+'Arm',len=skin?1:sleeveLength(g,s)
   if(len<=0)return
-  const hem=1405-546*len,fluff=bulky[id]??(skin?-9:Math.max(-4,(cuts[id]?.[0]||0)*.59)+(g.fit-1||0)*60)
+  const hem=Math.max(1405-546*len,b.glove?.hem||0)
+  const fluff=bulky[id]??(skin?-9:Math.max(-4,(cuts[id]?.[0]||0)*.59)+(g.fit-1||0)*60)
   const hole=!skin&&cutaway(b,g,'arm',s)
   const panels=armPanels(b,{...g,color:c},j,s,skin,hem,covered,fluff,hole)
   if(!panels)return
+  if(hem===b.glove?.hem&&!b.glove.rim){
+    // Retain the outermost sleeve, or bare forearm where exposed.
+    const front=panels[0][0],rear=panels[1][0],n=front.length-1
+    const loop=front.concat(rear.slice(1,-1).reverse())
+    b.glove.rim=loop.map((_,k)=>loop[(Math.floor(n/2)+s*k+2*n)%(2*n)])
+  }
   if(skin&&b.close){
     b.wrists??={}
     b.wrists[s]=[panels[0][0],panels[1][0]]
