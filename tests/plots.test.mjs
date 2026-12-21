@@ -4,7 +4,8 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {dressWindow} from '../src/frontage.js'
 import {shadeCode,shadeUV} from '../src/window-dressing.js'
-import {Batch,STRIDE,T} from '../src/mesh.js'
+import {boundary} from '../src/boundaries.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {contains,dist2,segDist2,lerp,width,tile,surface} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
 
@@ -154,5 +155,41 @@ test('window plants stay rooted in the near box independent of level and preserv
     }
     assert(tips>=6&&roots>=6,'sill planting connects with the soil')
     assert(near.indices.length/3<112)
+  }
+})
+
+test('hedge foliage follows a sloping fence, leaves the path open and replays both breakable spans',()=>{
+  function draw(Mesh){
+    const plot={base:new Mesh(),near:new Mesh(),seed:0,solids:[],shadows:[],blocks:[],
+      h:([x,z])=>x*.071-z*.065,
+      solid(a,b,y,h,owner,r){this.solids.push({a,b,y,h,r})}}
+    const plan={id:'hedge',clear:([x],radius)=>Math.abs(x-4)>.28+radius}
+    boundary(plot,plan,[0,1],[17,9],{kind:'hedge',color:0x456734,h:1.03},true)
+    return plot
+  }
+  const full=draw(Batch),far=draw(BatchLayout)
+  assert.deepEqual(far.solids,full.solids)
+  assert.ok(full.solids.length>=4)
+  const base=full.base.bake(),near=full.near.bake()
+  for(const {a,b,r,span} of full.solids){
+    assert.equal(r,.266)
+    assert.ok(b[0]<3.4||a[0]>4.6)
+    const [kind,,first,count,detail,leaves]=span
+    assert.equal(kind,'hedge')
+    assert.ok(count>0&&count<=40*3)
+    assert.ok(leaves>0&&leaves<=96*3)
+    for(const [{data,indices},start,n,mat] of [[base,first,count,T.hedge],[near,detail,leaves,T.leaf]]){
+      const positions=new Set()
+      assert.ok(start+n<=indices.length)
+      for(const i of indices.subarray(start,start+n)){
+        const at=i*STRIDE
+        if(data[at+8]!==mat)continue // Weeds also come down with the fence.
+        const p=[data[at],data[at+2]]
+        assert.ok(segDist2(p,a,b)<.32**2)
+        assert.ok(data[at+1]-full.h(p)<1.24)
+        positions.add(i)
+      }
+      assert.ok(positions.size>=24)
+    }
   }
 })
