@@ -8,6 +8,7 @@ import {observeCondition,populateAt,restoreMetro,withInjury} from './population.
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
+import {validFabrics,withoutFabric} from './wardrobe/recovery.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {privateSignals,hearVisitor} from './raid-signals.js'
 import {observeThrows} from './raid-throws.js'
@@ -50,10 +51,15 @@ function stock(g,peer,reserved){
   for(const f of sources.sort((a,b)=>nearest(peer.p,a,b))){
     if(!Object.hasOwn(g.cache,f.id))continue
     g.checkStorage(f.id)
-    const bag=checkedBag(reserved.get(f.id)?.bag??(hasRegrown(g,f)?g.peekLoot(f):g.cache[f.id]))
+    const pending=reserved.get(f.id)
+    const bag=checkedBag(pending?.bag??(hasRegrown(g,f)?g.peekLoot(f):g.cache[f.id]))
     if(!bag||groundDrop(g,f)&&!Object.keys(bag).length)continue
     const row=[f.id,bag]
-    if(groundDrop(g,f))row.push(quantize(f.p[0]),quantize(f.y),quantize(f.p[1]))
+    if(groundDrop(g,f)){
+      row.push(quantize(f.p[0]),quantize(f.y),quantize(f.p[1]))
+      const fabrics=pending?pending.fabrics:g.storedFabrics[f.id]
+      if(fabrics)row.push(fabrics)
+    }
     size+=JSON.stringify(row).length
     if(size>2800||result.length>=16)break
     result.push(row)
@@ -341,8 +347,10 @@ export class CoopWorld{
     this.requests=[]
     // The transport accepted the receipts. Until this point neither a
     // congested socket nor a peer leaving can subtract anything from play.
-    for(const {f,bag} of reserved.values()){
+    for(const {f,bag,fabrics} of reserved.values()){
       g.cache[f.id]=bag
+      if(fabrics)g.storedFabrics[f.id]=fabrics
+      else delete g.storedFabrics[f.id]
       g.checkStorage(f.id)
       if(groundDrop(g,f)&&!Object.keys(bag).length)g.cleanDrop(f)
       else pickedClean(g,f)
@@ -469,7 +477,9 @@ export class CoopWorld{
     if(this.outbox.length>=24||this.pending.size>=24){this.g.message('Waiting for supplies');return true}
     const ticket=++this.ticket
     n=Math.min(10000,n)
-    this.pending.set(ticket,{f,id,n,mode})
+    // A ground pile cannot accept deposits. Hold its host-supplied dye
+    // across a delayed receipt, even if the mirror leaves streaming range.
+    this.pending.set(ticket,{f,id,n,mode,fabric:this.g.storedFabrics[f.id]?.[id]})
     this.outbox.push(['take',remote||f.id,id,n,ticket])
     return true
   }
@@ -489,12 +499,14 @@ export class CoopWorld{
         }
         if(f.fitting==='fridge')g.fridges[id]??={checked:g.clock}
         g.checkStorage(id)
-        const bag=reserved.get(id)?.bag??{...g.cache[id]}
+        const pending=reserved.get(id),bag=pending?.bag??{...g.cache[id]}
         amount=Math.min(n,bag[item]||0)
         if(amount){
           expiry=g.storedExpiry[id]?.[item]??null
           change(bag,item,-amount)
-          reserved.set(id,{f,bag})
+          let fabrics=pending?pending.fabrics:g.storedFabrics[id]
+          if(fabrics?.[item]&&!bag[item])fabrics=withoutFabric(fabrics,item)
+          reserved.set(id,{f,bag,fabrics})
         }
       }
     }
@@ -505,12 +517,13 @@ export class CoopWorld{
     const [ticket,amount,expiry]=receipt,request=this.pending.get(ticket)
     if(!request?.sent||!integer(amount,0,request.n)||!(expiry===null||number(expiry,0,1e9)))return
     this.pending.delete(ticket)
-    const {f,id,mode}=request,g=this.g
+    const {f,id,mode,fabric}=request,g=this.g
     if(!amount){g.message('Supplies unavailable');return true}
     const mirror=f.id.startsWith('drop/party/')
     if(!mirror)g.coopLive.stock.add(f.id)
     const bag=g.cache[f.id]??={}
     bag[id]=Math.max(amount,bag[id]||0)
+    if(fabric)(g.storedFabrics[f.id]??={})[id]=fabric
     if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
     if(expiry!==null)g.storeUntil(f.id,id,expiry)
     this.settling=true
@@ -523,6 +536,7 @@ export class CoopWorld{
         // The player may have filled the remaining slots while waiting.
         change(bag,id,accepted-amount)
         const overflow=g.addDrop(g.p,'dropped',null,{[id]:amount-accepted})
+        if(fabric)g.storedFabrics[overflow.id]={[id]:fabric}
         if(expiry!==null)g.storeUntil(overflow.id,id,expiry)
         g.message('Backpack full · supplies left at your feet')
       }
@@ -531,6 +545,7 @@ export class CoopWorld{
       if(mirror&&!this.drops?.has(f.id)){
         delete g.cache[f.id]
         delete g.storedExpiry[f.id]
+        delete g.storedFabrics[f.id]
       }
     }
     return true
@@ -543,6 +558,7 @@ export class CoopWorld{
       g.drops=g.drops.filter(d=>d!==f)
       delete g.cache[id]
       delete g.storedExpiry[id]
+      delete g.storedFabrics[id]
       this.drops.delete(id)
       changed=true
     }
@@ -553,11 +569,12 @@ export class CoopWorld{
     const local=new Set(g.space.nearby(g.p,'containers',10,g.space.room(g.p,g.y)).filter(f=>shared(g,f)).map(f=>f.id))
     let changed=false
     for(const row of rows){
-      if(!list(row,5)||!key(row[0]))continue
-      const [source,raw,x,y,z]=row,bag=checkedBag(raw)
+      if(!list(row,6)||!key(row[0]))continue
+      const [source,raw,x,y,z,fabrics]=row,bag=checkedBag(raw)
       if(!bag)continue
       let id=source
       if(source.startsWith('drop/')){
+        if(fabrics!==undefined&&!validFabrics(fabrics,bag))continue
         if(source.length===5||source.startsWith('drop/party/')||!Object.keys(bag).length||
           !integer(x,-5e9,5e9)||!integer(z,-5e9,5e9)||!integer(y,-2e6,2e6)||dist2(g.p,[x/100,z/100])>100)continue
         // A blocked confirmation can arrive after the leader's stock row.
@@ -571,6 +588,8 @@ export class CoopWorld{
           this.drops.set(id,{source,f})
           g.drops.push(f)
         }
+        if(fabrics)g.storedFabrics[id]={...fabrics}
+        else delete g.storedFabrics[id]
       }else{
         if(!local.has(id))continue
         g.coopLive.stock.add(id)
@@ -620,6 +639,7 @@ export class CoopWorld{
         const [f]=g.drops.splice(i,1)
         delete g.cache[f.id]
         delete g.storedExpiry[f.id]
+        delete g.storedFabrics[f.id]
       }
       if(r.counter&&g.stats[r.counter]>0)g.stats[r.counter]--
       if(r.cleared&&g.stats.holdouts>0)g.stats.holdouts--

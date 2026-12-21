@@ -23,6 +23,7 @@ const point=p=>[round(p[0]),round(p[1])]
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
 const encode=new TextEncoder()
+const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
 const occupancy=new WeakSet()
 const near=(p,r)=>a=>dist2(p,a.p)<=r*r
 function nearest(p,rows,n){
@@ -68,9 +69,38 @@ function stock(g,source,drops=[]){
   for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
   }
-  for(const d of drops)if(d.outfit||raidDrop(d))ids.add(d.id)
-  return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
-    g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
+  for(const d of drops)if(d.outfit||raidDrop(d)||g.storedFabrics[d.id])ids.add(d.id)
+  return Array.from(ids,id=>{
+    const row=[id,g.cache[id]??null,g.storedExpiry[id]??null,
+      g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null]
+    if(g.storedFabrics[id])row.push(g.storedFabrics[id])
+    return row
+  })
+}
+
+// Each stock row replaces one whole container. A crowded camp can exceed
+// the channel budget, so remember rows already sent until the next baseline.
+// Keep the open container first and never split its bag from its dyes.
+function stockPage(rows,context,full,panel,limit){
+  const previous=full?null:context.stockRows
+  const sent=context.stockRows=new Map(),page=[]
+  let room=limit-1
+  for(const row of rows){
+    const id=row[0],value=JSON.stringify(row)
+    if(id!==panel?.data.id&&previous?.get(id)===value){
+      sent.set(id,value)
+      continue
+    }
+    const bytes=wireBytes(value)+1
+    if(bytes>room){
+      if(bytes>=limit)continue
+      break
+    }
+    room-=bytes
+    sent.set(id,value)
+    page.push(row)
+  }
+  return page
 }
 
 // Use fixed-width rows for moving street actors. Crashed cars leave this
@@ -169,6 +199,18 @@ export function encodeFrame(g,context={},batch){
   return {seq:frame.seq,raw:JSON.stringify(frame).slice(0,-1)+channels.join('')+'}'}
 }
 
+// A rejected prediction leaves the authoritative bag unchanged. Invalidate
+// the affected container in both the normal and paged change detectors.
+// Other commands must not restart a large stock transfer on every input.
+export function refreshAfterAction(context,{cmd,kind,source}){
+  if(cmd==='shot'||!context.previous)return
+  for(const key of ['pack','stock','doors','transport','drops','appearance'])delete context.previous[key]
+  // Take all in Vicinity spans containers. Loot panels and direct
+  // stack actions both name just one source.
+  if(cmd==='pack'&&kind==='all')delete context.stockRows
+  else if(source)context.stockRows?.delete(source)
+}
+
 function buildFrame(g,context,batch,channels){
   const seq=context.seq=(context.seq||0)+1
   const previous=context.previous??={}
@@ -181,7 +223,7 @@ function buildFrame(g,context,batch,channels){
     const value=JSON.stringify(data)
     if(value===undefined||!full&&!always&&previous[key]===value)return
     if(value.length>limit)return false
-    const bytes=typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
+    const bytes=wireBytes(value)
     if(bytes>available)return false
     available-=bytes
     previous[key]=value
@@ -192,6 +234,17 @@ function buildFrame(g,context,batch,channels){
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
+  const drops=nearest(g.p,g.drops.filter(near(g.p,115)),56)
+  function sendStock(){
+    const rows=stock(g,source,drops)
+    if(channel('stock',rows,22000,!!panel)!==false){
+      if(context.stockRows)delete context.stockRows
+      return
+    }
+    const page=stockPage(rows,context,full,panel,Math.min(22000,available))
+    if(page.length)channel('stock',page,22000,true)
+  }
+  if(source)sendStock()
   // Only the tap and expiry cross the wire. A missing value also
   // cancels a predicted activation rejected by the host.
   if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
@@ -249,9 +302,8 @@ function buildFrame(g,context,batch,channels){
     if(d.pocket&&timer&&timer.until>g.time)row.push(timer.from,timer.until,timer.length)
     return row
   }))
-  const drops=nearest(g.p,g.drops.filter(near(g.p,115)),56)
   channel('drops',drops,21000)
-  if(channel('stock',stock(g,source,drops),22000)===false)channel('stock',stock(g,source),22000)
+  if(!source)sendStock()
   encodeHorde(g,frame,context)
   const call=currentCall(g,g.p,context.call)
   if(call){frame.call=call.row.slice();context.call=call}
@@ -333,10 +385,11 @@ function receiveTransport(g,t){
 
 function receiveStock(g,rows){
   let changed=false
-  for(const [id,bag,dates,regrowth,fridge,shelf] of rows){
-    if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag))changed=true
+  for(const [id,bag,dates,regrowth,fridge,shelf,fabrics] of rows){
+    if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag)||
+      g.storedFabrics[id]!==fabrics&&JSON.stringify(g.storedFabrics[id])!==JSON.stringify(fabrics))changed=true
     for(const [entries,data] of [[g.cache,bag],[g.storedExpiry,dates],[g.harvest.regrowth,regrowth],
-      [g.fridges,fridge],[g.finishedShelves,shelf]]){
+      [g.fridges,fridge],[g.finishedShelves,shelf],[g.storedFabrics,fabrics]]){
       if(data==null)delete entries[id]
       else entries[id]=data
     }
@@ -382,6 +435,7 @@ export function applyFrame(g,f,context={}){
   g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
   if(f.dead&&!g.dead)g.die()
   if(f.pack){
+    const fabrics=g.fabrics
     refresh=g.loan!==f.pack.loan||g.loanCount!==f.pack.loanCount||g.testKit!==f.pack.testKit||
       JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)||
       JSON.stringify(g.actionBar)!==JSON.stringify(f.pack.actionBar)
@@ -389,6 +443,10 @@ export function applyFrame(g,f,context={}){
     // missing optional key means the server has no active loan or last item.
     for(const key of optionalPack)if(!Object.hasOwn(f.pack,key))delete g[key]
     applyFields(g,f.pack,packFields)
+    if(fabrics!==g.fabrics){
+      if(JSON.stringify(fabrics)===JSON.stringify(g.fabrics))g.fabrics=fabrics
+      else refresh=true
+    }
   }
   if(f.gunOptics){
     const optics=cleanOptics(f.gunOptics)
@@ -435,7 +493,7 @@ export function applyFrame(g,f,context={}){
       delete g.injuredInfected[id]
     }
     for(const d of g.drops)if(!ids.has(d.id)&&dist2(g.p,d.p)<=115**2){
-      delete g.cache[d.id];delete g.storedExpiry[d.id];refresh=true
+      delete g.cache[d.id];delete g.storedExpiry[d.id];delete g.storedFabrics[d.id];refresh=true
     }
     g.drops=g.drops.filter(d=>!ids.has(d.id)&&dist2(g.p,d.p)>115**2).concat(f.drops)
   }

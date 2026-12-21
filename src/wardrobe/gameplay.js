@@ -39,7 +39,18 @@ export function visibleWardrobe(g,fallback,owner=g){
   }
   if(!key)return base
   const previous=visible.get(owner)
-  if(previous?.base===base&&previous.key===key)return previous.state
+  if(previous?.base===base&&previous.key===key){
+    // Fabric maps are replaced on transfer. A new *packed* item alone
+    // must not invalidate the fitted mesh, even on a full server refresh.
+    if(previous.fabrics===g.fabrics)return previous.state
+    if(worn.every(slot=>{
+      const id=inventoryId(g,slot),before=previous.fabrics?.[id],now=g.fabrics?.[id]
+      return before?.color===now?.color&&before?.pattern===now?.pattern
+    })){
+      previous.fabrics=g.fabrics
+      return previous.state
+    }
+  }
   let state=base
   for(const slot of worn){
     const key=inventoryId(g,slot)
@@ -59,9 +70,9 @@ export function visibleWardrobe(g,fallback,owner=g){
       state={...state,items:state.items.filter(i=>!blocked.includes(i.id))}
     }
     const condition=c?{wet:scale(c.wet),dirty:scale(c.dirt),worn:scale(c.wear),torn:clamp((scale(c.wear)-.55)*1.7)}:{}
-    state=equip(state,id,{condition})
+    state=equip(state,id,{...g.fabrics?.[key],condition})
   }
-  visible.set(owner,{base,key,state})
+  visible.set(owner,{base,key,state,fabrics:g.fabrics})
   return state
 }
 
