@@ -81,11 +81,11 @@ function build(b,state,single,helmet){
       if(!b.bra&&person.female&&(!main||tear))foundation(b,body,!main)
     }else{
       const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
-      // Stop just below the 1404 mm shirt opening. Deeper skin
+      // The high oilskin collar and shirt cover the sternum. Deeper skin
       // breaks through the placket on a wide torso in a crouch.
       // Keep the lower courses for open armholes and damaged sleeves.
-      const shirt=b.sleeveSides?.length===2&&['rolledShirt','dressShirt'].includes(main.id)
-      b.base=torso(b,skin,null,true,shirt?1384:low?1265:1342)
+      const high=b.sleeveSides?.length===2&&['rolledShirt','dressShirt','raincoat'].includes(main.id)
+      b.base=torso(b,skin,null,true,high?1384:low?1265:1342)
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
   }

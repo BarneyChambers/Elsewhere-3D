@@ -50,24 +50,123 @@ export function snap(b,grid,u,y,rise){
   for(let i=0;i<rim.length;i++)b.triangles.push(rim[(i+1)%rim.length],rim[i],centre)
 }
 
-// Leather anchors and a tilted horn toggle. The cord shares the
-// placket's slope across both halves of the raincoat.
-export function toggle(b,grid,y){
-  const at=(u,h,rise,col)=>panelPoint(b,grid,0,.5+u,y+h,col,rise)
-  for(const s of [-1,1]){
-    const lo=at(.106*s,-15,2,0x533424),hi=at(.106*s,15,2,0x906043)
-    const peak=at(.06*s,0,6,0x493124)
-    b.triangles.push(lo,hi,peak)
+// Follow every course from the top of the vent to the throat. Use
+// the double stitching already printed along the sleeve in the atlas.
+export function stormFlap(b,grid,c,vent){
+  const mid=(grid[0][0].length-1)/2
+  let last
+  for(let r=grid.stations.indexOf(vent);r<grid.stations.length;r++){
+    const y=grid.stations[r],row=grid[0][r]
+    const t=(1466-y)/(1466-vent)
+    // Reflect the strip halfway down to stay above the elbow fold.
+    const seam=1-Math.abs(2*t-1),x=1383-19*seam,v=575+96*seam
+    const edge=s=>{
+      const i=row[mid+s]
+      const id=b.pin(b.points[i].clone(),b.rig.slice(4*i,4*i+4),0,1,b.flex,b.offset)
+      b.normals[id].copy(b.normals[i])
+      b.paint(c,s<0?.65:.88)
+      b.print(id,x+(s<0?-8:14),v)
+      return id
+    }
+    const line=[edge(-1),row[mid],edge(1)]
+    b.print(line[1],x+3,v)
+    if(last)b.join(last,line,true)
+    last=line
   }
-  const strap=u=>[at(u,-3,7,0x35251a),at(u,3,7,0xa68152)]
-  const mid=strap(0)
-  b.join(strap(-.086),mid,true)
-  b.join(mid,strap(.086),true)
-  const wood=(u,tilt,rise,col)=>[at(u*.72-.012,-19+tilt,rise,tint(col,.73)),
-    at(u-.002,tilt,rise+2,col),at(u*.88+.013,19+tilt,rise,col)]
-  const crest=wood(0,0,15,0xc08343)
-  b.join(wood(-.01,3,8,0x674124),crest,true)
-  b.join(crest,wood(.009,-3,8,0x442515),true)
+}
+
+// Sweep one section over a pinned stitch. Share its weights around
+// the circumference so the ferrules and horn stay solid in a fold.
+function section(b,i,n,right,r,c){
+  const centre=b.points[i].clone(),normal=b.normals[i].clone()
+  const joint=b.rig.slice(4*i,4*i+4)
+  return ring(n,(x,z,k)=>{
+    const id=k?b.pin(centre.clone(),joint,0,1,b.flex,b.offset):i
+    b.points[id].addScaledVector(right,r*x).addScaledVector(normal,r*z)
+    b.normals[id].copy(right).multiplyScalar(x).addScaledVector(normal,z)
+    b.paint(c,.81+.19*z-.13*x)
+    return id
+  })
+}
+
+export function drawstring(b,grid,s,ivory,ink,steel){
+  let last
+  const band=(h,x,rise,radius=3.5,c=ivory,offset=0)=>{
+    const i=panelPoint(b,grid,0,.5+s*x,h,c,rise)
+    // A little slack over the inward slope of the chest.
+    b.points[i].y+=20*limit((1410-h)/87)
+    const normal=b.normals[i],right=v(0,1,0).cross(normal).normalize()
+    if(offset)b.points[i].addScaledVector(v().crossVectors(normal,right),offset)
+    const line=section(b,i,3,right,radius,c)
+    if(last)b.join(last,line)
+    else b.fan(line)
+    last=line
+  }
+  // Carry the cord all the way into the upper ring of the ferrule.
+  // Both end above the compressed courses of the chest.
+  const end=1299+s*8,tip=.149+s*.002
+  band(end,tip,17,4.1,ink,-10)
+  band(end,tip,15,4.9,steel,-5)
+  band(end,tip,13,4.8,ink)
+  band(1322,.149,12)
+  band(1353,.144,11)
+  band(1384,.135,9)
+  band(1408,.128,9)
+  band(1430,.121,8)
+  band(1466,.122,6,5.4,ink)
+  band(1466,.122,6,6.1,steel,6)
+  b.fan(last)
+}
+
+// Each leather tab narrows into the cord that holds the toggle.
+// A horn is carved in three sections. Its cross sections are rigid,
+// even when the bindings compress into the fold beneath the chest.
+export function toggle(b,grid,y,fold){
+  const {fat,strong}=b.person.physique
+  // Keep the second clasp above a full abdomen. Ease the middle
+  // loop and horn out together over a more pronounced rib cage.
+  const lift=fold?fat*fat*(b.person.female?17:4):0
+  const at=(u,h,rise,col)=>{
+    const i=panelPoint(b,grid,0,.5+u,y+h,col,rise)
+    if(fold){
+      b.points[i].y+=lift
+      b.points[i].z+=3
+    }
+    return i
+  }
+  // Turn the lower edge out over the crease to keep the strap visible.
+  const roll=fold?5:0,ends=[]
+  for(const s of [-1,1]){
+    const tab=[at(.106*s,-15,3+roll,0x533424),at(.106*s,15,3,0x906043)]
+    const loop=[at(.069*s,-4,7+roll,0x392316),at(.069*s,4,7,0xae7c4a)]
+    const base=at(.112*s,0,4,0x3b2416)
+    b.triangles.push(tab[0],base,tab[1])
+    b.join(tab,loop,true)
+    ends.push(loop)
+  }
+  const rise=fold?15+8*strong:12
+  const mid=[at(0,-4,rise+roll,0x392316),at(0,4,rise,0xcca366)]
+  for(const end of ends)b.join(end,mid,true)
+
+  const band=(h,r,c)=>{
+    const height=fold?14:18,shift=fold?15:10
+    const i=at(0,h*height,fold?22:18,c)
+    const normal=b.normals[i],right=v(0,1,0).cross(normal).normalize()
+    const up=v().crossVectors(normal,right)
+    b.points[i].addScaledVector(right,h*shift)
+    if(fold){
+      b.points[i].addScaledVector(up,h*3)
+      b.points[i].y+=3*strong
+      b.points[i].z+=8*strong
+    }
+    const across=right.addScaledVector(up,-shift/height).normalize()
+    return section(b,i,4,across,r,c)
+  }
+  const lo=band(-1,6.3,0x815233),rim=band(0,9,0xd99b54),hi=band(1,7.4,0xb07239)
+  b.join(lo,rim)
+  b.join(rim,hi)
+  b.fan(lo)
+  b.fan(hi)
 }
 
 // Each line is [height, first column, last column, offset in mm, dye].

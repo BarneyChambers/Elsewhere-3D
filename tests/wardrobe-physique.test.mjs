@@ -558,12 +558,12 @@ test('chains, pearls and lanyards return behind the neck instead of ending in mi
   }
 })
 
-test('an intact work shirt covers the chest but an opened sleeve keeps the skin underneath',()=>{
+test('an intact high collar covers the chest but an opened sleeve keeps the skin underneath',()=>{
   const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),'Heavy'))
-  for(const id of ['rolledShirt','dressShirt']){
+  for(const id of ['rolledShirt','dressShirt','raincoat']){
     const base=equip({...state,items:[]},id)
     for(const changes of [{},{sleeve:0},{zone:'rightSleeve',condition:{torn:.98}},{zone:'torso',condition:{torn:.98}}]){
-      const item=edit(base,'shirt',changes)
+      const item=edit(base,id==='raincoat'?'coat':'shirt',changes)
       const geo=outfitMesh(woman.sk,3,item,{female:true,traits})
       const {finish,fabricUV}=geo.attributes
       let low=Infinity
