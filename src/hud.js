@@ -1,5 +1,5 @@
 import {drawRaidAlert} from './raid-alert.js'
-import {choiceCaption} from './interaction-choice.js'
+import {choiceCaption,offeredChoice} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
 import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
 import {bikeType,isBike} from './cycles/catalogue.js'
@@ -348,13 +348,15 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
       ?guide.ready?cap('detach')+' Detach trailer':'Stop to detach trailer'
       :(guide.ready?cap(pump?'hitch':'workshop')+' ':'')+esc(guide.label)
     const canRide=g.serverReplica&&!g.driving&&!g.board&&g.ridePeer
+    const offer=offeredChoice(g)
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':cap('leave')+' Leave passenger seat'):
       canRide?cap('ride')+' Ride with '+esc(canRide.name):
-      pump?(g.speed>.35?'Stop for service':cap('workshop')+' '+esc(pump.name)):g.prompt&&!g.driving?`${cap('use')} ${esc(g.prompt.label)}`:''
+      pump?(g.speed>.35?'Stop for service':cap('workshop')+' '+esc(pump.name)):offer&&!g.driving?`${cap('use')} ${esc(offer.label)}`:''
     const choices=g.interactionChoices
-    const select=choices?.length&&(choices.length>1||!g.prompt||g.pinnedChoice)&&!g.driving&&!g.board&&!g.interaction?
-      cap('before')+' '+cap('after')+' '+choiceCaption(g)+
-      (g.pinnedChoice?' · '+cap('back')+' Cancel':''):''
+    const select=choices?.length&&!g.driving&&!g.board&&!g.interaction?
+      choices.length>1?cap('before')+' '+cap('after')+' '+choiceCaption(g)+
+        (g.pinnedChoice?' · '+cap('back')+' Cancel':''):
+        offer.tier===4||offer.action==='search'||offer.action==='door'?choiceCaption(g):'':''
     const interact=rolled?(rolled.rest&&g.speed<=.12?cap('recover')+' Right vehicle &nbsp; '+cap('exit')+' Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,select,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?cap('boot')+' '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
@@ -365,7 +367,10 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
       const turn=site.type==='board'?'':' · '+cap('turn')+' Rotate '+site.turn*15+'°'
       update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+' · '+state+turn+' · '+cap('back')+' Cancel</div>')
     }
-    else update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / '+cap('attack')+'</div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+    else{
+      const reaching=g.interaction&&!(g.interaction.done&&offer?.repeat)
+      update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / '+cap('attack')+'</div>':reaching||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+    }
   }
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''

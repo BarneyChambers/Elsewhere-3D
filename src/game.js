@@ -1,6 +1,6 @@
 import {relayDefence,relayStages} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
-import {choiceKey,choiceIntent,resolveChoices,sideTarget} from './interaction-choice.js'
+import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './interaction-choice.js'
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
@@ -579,6 +579,7 @@ export class Game extends Survival{
   }
   updateContext(){
     const pin=this.pinnedChoice,choices=this.interactionChoices=[]
+    const last=repeatSearch(this)
     this.pinnedChoice=null
     if(this.board?.pickup){
       const b=this.board
@@ -626,6 +627,13 @@ export class Game extends Survival{
         label='Search wreck  ·  '+item.name
       }
       rank??=sideTarget(this,view,item,action,range)
+      if(last&&action==='search'&&item.id===last.id){
+        // The container loop already rechecked floor, reach and the
+        // survivor's clear path. Recheck the camera path for a low lid.
+        if(!rank&&dist2(p,item.p)<=range**2&&a.cast(view.p,view.y,item.p,(item.y??a.height(item.p))+.28,.012,item.id)>.985)
+          rank={tier:4,score:0,d:Math.sqrt(dist2(p,item.p))}
+        if(rank){this.lastSearch=last;rank.repeat=true}
+      }
       if(rank)choices.push({item,action,label,...rank})
     }
     if(!this.room?.level)for(const f of a.nearby(p,'doors',doorScan)){
@@ -714,7 +722,8 @@ export class Game extends Survival{
     if(this.board?.pickup){cancelLift(this,true);this.updateContext();return}
     if(this.helm){exitBoat(this);return}
     if(this.pilot){exitAircraft(this);return}
-    if(this.vault||this.descent||this.interaction)return
+    const releasing=this.interaction?.done&&this.lastSearch?.id===this.interaction.obj.id
+    if(this.vault||this.descent||this.interaction&&!releasing)return
     if(this.support){this.message('Walk off the edge to climb down',1.8);return}
     if(this.seat){stand(this);return}
     this.updateContext()
@@ -726,7 +735,14 @@ export class Game extends Survival{
       this.message(expected?'Target changed · Choose again':'Aim at a door or supplies within reach',1.8)
       return false
     }
-    this.prompt=f;this.pinnedChoice=null
+    // The panel pauses the reach clip at contact. A quick retry during
+    // release may only reopen the same still-valid search, never a neighbour.
+    if(releasing){
+      if(!f.repeat||f.item.id!==this.interaction.obj.id)return false
+      this.openLoot(f.item)
+      return true
+    }
+    this.prompt=f;this.pinnedChoice=null;this.lastSearch=null
     const obj=f.item
     if(f.action==='helm'){boardBoat(this,obj);return}
     if(f.action==='pilot'){boardAircraft(this,obj);return}

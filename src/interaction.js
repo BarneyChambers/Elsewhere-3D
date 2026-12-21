@@ -88,7 +88,13 @@ function finish(g,f){
   f.done=true
   if(f.door)useDoor(g,f.obj)
   else if(f.obj.feedTarget)finishCare(g,f.obj.feedTarget,f.obj.care)
-  else g.openLoot(f.obj)
+  else{
+    g.openLoot(f.obj)
+    if(!f.obj.pickup){
+      g.lastSearch={id:f.obj.id,p:g.p.slice(),yaw:g.camYaw,pitch:g.pitch}
+      g.updateContext()
+    }
+  }
 }
 function handleSide(g,f,open){
   const p=sub(g.p,open?f.a:f.p)

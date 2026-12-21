@@ -5,7 +5,8 @@ import {phrase} from './message-format.js'
 import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
 import {cap,keyName,keyText} from './control-labels.js'
-import {preparePanel} from './panel-focus.js'
+import {preparePanel,watchOverflow} from './panel-focus.js'
+import {roomFor,slotLimit,usedSlots} from './packing.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
 import {sceneTools,bindSceneTools} from './scene-tools.js'
@@ -77,11 +78,14 @@ function displayBag(g,bag,code,context,f){
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
-    const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const wear=source&&autoWear(g,k,source)
+    const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
+    const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
-    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${packStamp(g,k,undefined,source)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
-      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
+    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${packStamp(g,k,undefined,source)}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
+      ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
+      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
 export function settingsContent(s,warning=''){
@@ -554,7 +558,10 @@ export function panel(app){
       body=conversation(g);size='talk';break
     case 'loot':{
       const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
-      title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
+      const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
+      const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
+      const stacks=Object.keys(a).filter(k=>items[k]).length
+      title=f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
@@ -578,8 +585,10 @@ export function panel(app){
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
-        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
-        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
+        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
+          <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
+          <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>
+        ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
@@ -746,6 +755,7 @@ export function panel(app){
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
   if(id==='new')app.fitting.mount(app)
   restore()
+  if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
     if(active)list.scrollTop=Math.max(0,active.offsetTop-list.clientHeight/2+active.offsetHeight/2)
