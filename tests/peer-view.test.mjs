@@ -228,7 +228,7 @@ for(const outfit of Object.keys(outfits))test('remote '+outfit+' walks, jumps, s
   }
   g.peer={...peer(),outfit}
   remote.sync(v,g,dt,shadow)
-  assert.ok(!actor.dna&&mesh.visible&&!actor.clothes)
+  assert.ok(!actor.dna&&!mesh.visible&&actor.clothes?.visible)
   assert.equal(clothes.parent,null)
   g.boats.delete(boat.id)
   for(const state of [{},{air:true,y:.53},{crouch:true},{immersion:1,y:-.81},{car},{dead:true}]){

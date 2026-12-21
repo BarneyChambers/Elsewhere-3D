@@ -1,7 +1,5 @@
 import {Helmet} from './cycles/helmet.js'
 import {fitSurvivor,hasFittedHelmet} from './wardrobe/live.js'
-import {fitWorkwear} from './workwear.js'
-import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -21,7 +19,6 @@ import {ShelterEyes} from './shelter-eyes.js'
 import {braceLedge} from './climb-pose.js'
 import {Expression} from './expression.js'
 import {compressed} from './files.js'
-import {optionalTexture,plainTexture} from './image-recovery.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
 
 export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
@@ -31,49 +28,13 @@ export async function loadRig(name){
   const meshes=[]
   gltf.scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
   meshes.sort((a,b)=>b.geometry.index.count-a.geometry.index.count)
+  for(const skin of meshes)skin.visible=false
   const mesh=meshes[0]
   if(!mesh)throw Error('Missing character skin in '+name)
   mesh.frustumCulled=false
-  // The model loader may omit an embedded sheet if a decoder failed.
-  mesh.material.map??=plainTexture([157,142,122])
-  if(Object.hasOwn(outfits,name))mesh.material.normalMap??=plainTexture([128,128,255])
-  // The custom world shader does lighting in display RGB.
-  for(const t of [mesh.material.map,mesh.material.normalMap])if(t){
-    t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true
-  }
-  let patch
-  if(Object.hasOwn(outfits,name)){
-    patch=await optionalTexture(GAME_FILES.images?.['face-'+name],[153,123,110])
-    patch.flipY=false;patch.colorSpace=THREE.NoColorSpace
-  }
-  return {root:gltf.scene,mesh,meshes,animations:gltf.animations,patch}
+  return {root:gltf.scene,mesh,meshes,animations:gltf.animations}
 }
 
-// Derive clothing boundaries once from anatomical weights on the imported
-// skeleton. The patterns stay in the rest pose while the body moves.
-export function clothingMasks(name,mesh){
-  const {position:p,skinIndex,skinWeight}=mesh.geometry.attributes
-  const bones=mesh.skeleton.bones,css=new Float32Array(4*p.count)
-  const mechanic=name==='female-mechanic',hiker=name==='hiker'
-  const top=hiker?1.466:mechanic?1.35:1.39
-  const waist=hiker?1.028:mechanic?.993:.946
-  const parts=bones.map(b=>/Hand|Finger|Thumb|Index|Pinky/.test(b.name)?0:/Foot|Toe/.test(b.name)?1:/Spine|Hips|Shoulder/.test(b.name)?2:/Arm/.test(b.name)?3:-1)
-  for(let i=0;i<p.count;i++){
-    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
-    const coverage=[0,0,0,0]
-    for(let k=0;k<4;k++){
-      const part=parts[skinIndex.getComponent(i,k)]
-      if(part!==-1)coverage[part]+=skinWeight.getComponent(i,k)
-    }
-    const hand=smooth((coverage[0]-.17)/.37)
-    const foot=smooth((coverage[1]-.18)/.51)
-    const back=hiker?smooth((z+.095)/.05):1
-    const vest=smooth((coverage[2]-.4)/.5)*smooth((y-waist)/.022)*smooth((top-y+.042*smooth((x-.078)/.044))/.025)
-    const torso=Math.max(vest,smooth((coverage[2]-.3)/.4)*smooth((y-waist+.105)/.084)*smooth((top+.043-y)/.048))
-    css.set([hand,foot,vest*back,Math.max(torso*back,smooth((coverage[3]-.15)/.5))*(1-hand)],i*4)
-  }
-  return new THREE.BufferAttribute(css,4)
-}
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const mod=x=>x-Math.floor(x)
 // All movement is in place. Share a left-foot contact phase between different
@@ -82,28 +43,19 @@ export class Survivor{
   static async create(view,name){
     return new Survivor(view,name,await loadRig(name))
   }
-  constructor(view,name,{root,mesh,animations,patch}){
+  constructor(view,name,{root,mesh,animations}){
     this.name=name;this.root=root;this.mesh=mesh
     this.view=view
-    const base=mesh.material
+    mesh.visible=false
     mesh.layers.enable(1);mesh.layers.enable(3)
     if(name==='hiker')fitSleeves(mesh)
-    mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
-    this.worn=new THREE.Vector4()
-    this.tailored=new THREE.Vector3()
-    this.carry=new THREE.Vector2()
     this.gripWeight={value:0}
     this.bend=new THREE.Vector2()
     const palmAxis=fingerArcs(mesh,name)
     fistShape(mesh,name)
     this.fist={value:0}
     this.swing=new ArmSwing(this,palmAxis)
-    this.face=new Expression(name,patch)
-    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},tailored:{value:this.tailored},carry:{value:this.carry},clothColor:{value:base.map},
-      clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:name==='fisherman'?-1:0},
-      palmAxis:{value:palmAxis},fingerBend:{value:this.bend},fist:this.fist})
-    mesh.material.defines.SURVIVOR=1
-    base.dispose()
+    this.face=new Expression(name)
     this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
     for(const name of travelLoops)closeLoop(this.clips[name])
     this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
@@ -129,8 +81,6 @@ export class Survivor{
     this.shade=new ShelterEyes(this)
     this.fight=new FightPose(this)
     this.feet=new Footing(root,mesh)
-    this.fitWorkwear=fitWorkwear(mesh,name)
-    if(name==='hiker')this.fitCoat=shellFit(mesh)
     // Three skips writes for constant animation tracks. Preserve the sampled
     // pose so secondary motion never accumulates on a held keyframe.
     this.restorable=mesh.skeleton.bones.map(b=>[b,b.quaternion.clone()])
@@ -172,12 +122,6 @@ export class Survivor{
     const ride=mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null
     this.helmet.fit(ride&&!hasFittedHelmet(g.wardrobe)?ride:null)
     fitSurvivor(this,g,this.helmet.coverage)
-    const outfit=g.equip
-    this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
-    this.fitCoat?.(this.carry.x<2)
-    this.fitWorkwear(this.carry.x>=2)
-    this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
-      outfit.body==='vest'?1:outfit.body==='coat'?2:outfit.body==='jacket'?3:0,Math.max(g.damp||0,g.room?0:g.rain||0))
     this.restore()
     this.fist.value=0
     this.balance.prepare(this,g,dt)
@@ -457,8 +401,8 @@ export class Survivor{
     this.mixer.stopAllAction()
     this.mesh.skeleton.dispose()
     this.mesh.geometry.dispose()
-    const m=this.mesh.material
-    m.uniforms.facePatch.value?.dispose()
-    m.uniforms.clothColor.value.dispose();m.uniforms.clothNormals.value.dispose();m.dispose()
+    this.mesh.material.map?.dispose()
+    this.mesh.material.normalMap?.dispose()
+    this.mesh.material.dispose()
   }
 }

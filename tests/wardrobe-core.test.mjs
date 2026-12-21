@@ -221,7 +221,7 @@ test('cosmetic issue grants no supplies, equipped kit and wear take effect and s
   const g=world({mode:'survival',testKit:false})
   const original=structuredClone(g.bag)
   const limit=slotLimit(g.equip)
-  assert.equal(visibleWardrobe(g),undefined)
+  assert.equal(visibleWardrobe(g).stage,-1)
   assert(wearOutfit(g,dress(49)))
   assert.equal(slotLimit(g.equip),limit)
   assert.deepEqual(g.bag,original)
@@ -249,7 +249,7 @@ test('cosmetic issue grants no supplies, equipped kit and wear take effect and s
   delete saved.wardrobe
   assert.equal(world({saved:validateSurvivor(saved)}).wardrobe,undefined)
   assert(wearOutfit(g,null))
-  assert.equal(visibleWardrobe(g),undefined)
+  assert.equal(visibleWardrobe(g).stage,-1)
 })
 
 test('dedicated frames, commands and room interpolation synchronise validated appearances',()=>{

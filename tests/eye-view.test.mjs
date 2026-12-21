@@ -10,7 +10,10 @@ import {pressFocus,liftFocus,reloadField,releaseFocus,selectGun} from '../src/fi
 import {weaponFit} from '../src/weapon-design.js'
 import {fieldRay} from '../src/fire-control.js'
 import {EyeView} from '../src/eye-view.js'
+import {Cockpit} from '../src/cockpit.js'
 import {outfits,Survivor} from '../src/survivor.js'
+import {fitSurvivor} from '../src/wardrobe/live.js'
+import {dress} from '../src/wardrobe/wardrobe.js'
 import {propMesh} from '../src/field-props.js'
 
 globalThis.self=globalThis
@@ -206,19 +209,19 @@ async function load(name){
 function armBounds(eyeView){
   const {arms,cam}=eyeView
   const vertices=new Set(arms.geometry.index.array)
-  const arc=arms.geometry.attributes.fingerArc
+  const drop=arms.geometry.attributes.sleeveDrop
   const p=new V()
   let count=0,left=0,right=0,top=-Infinity,clearance=Infinity
   for(const i of vertices){
     p.fromBufferAttribute(arms.geometry.attributes.position,i)
     arms.applyBoneTransform(i,p).applyMatrix4(arms.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
     // Match the eye-only shoulder offset in the shared vertex program.
-    const w=Math.min(0,arc.getZ(i))
-    p.x+=w*.105*arc.getW(i);p.y+=w*.574;p.z-=w*.037
+    const w=drop.getX(i)
+    p.x-=w*.105*drop.getY(i);p.y-=w*.574;p.z+=w*.037
     p.applyMatrix4(cam.projectionMatrix)
     assert([p.x,p.y,p.z].every(Number.isFinite))
     if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
-      assert(w>-.99,'exposed shoulder edge')
+      assert(w<.99,'exposed shoulder edge')
       count++
       if(p.x<0)left++
       else right++
@@ -228,8 +231,44 @@ function armBounds(eyeView){
   }
   return {count,left,right,top,clearance}
 }
+test('eye and cockpit sleeves follow outfit changes without replacing the animation rig',async()=>{
+  const player=await load('hiker'),view=fixture(player),source=new Mesh()
+  const eye=view.eyeView,cabin=new Cockpit()
+  view.scene=new Object3D()
+  cabin.fascia={fit(){},update(){}}
+  const g={wardrobe:dress(1),equip:{},cockpit:true,driving:'demo',vehicles:{demo:{model:1}}}
+  const refit=()=>{
+    fitSurvivor(player,g)
+    eye.attach(player,source)
+    cabin.sync(view,g)
+    cabin.sit(view,g)
+    for(const arms of [eye.arms,cabin.arms]){
+      assert.equal(arms.skeleton,player.clothes.skeleton)
+      assert.equal(arms.geometry.attributes.position,player.clothes.geometry.attributes.position)
+      assert.equal(arms.geometry.attributes.dye,player.clothes.geometry.attributes.dye)
+      assert(arms.geometry.index.count>0)
+    }
+    assert.equal(cabin.arms.material,player.clothes.material)
+    assert(!cabin.arms.geometry.attributes.sleeveDrop)
+    assert(!player.clothes.material.defines.EYE_SLEEVE)
+  }
+  refit()
+  const eyeArms=eye.arms,cabinArms=cabin.arms
+  let released=0
+  for(const arms of [eyeArms,cabinArms])arms.geometry.addEventListener('dispose',()=>released++)
+  refit()
+  assert.equal(eye.arms,eyeArms)
+  assert.equal(cabin.arms,cabinArms)
+  g.equip.hands='found_mittens'
+  refit()
+  assert.notEqual(eye.arms,eyeArms)
+  assert.notEqual(cabin.arms,cabinArms)
+  assert.equal(released,2)
+  assert.equal(view.scene.children.length,1)
+  assert.equal(eye.arms.material,eyeArms.material)
+})
 for(const outfit of Object.keys(outfits)){
-  test(outfit+' projects the original sleeves and held prop through the eye pose, arc and origin shift',async()=>{
+  test(outfit+' projects the fitted sleeves and held prop through the eye pose, arc and origin shift',async()=>{
     const player=await load(outfit)
     const v=fixture(player),e=v.eyeView
     for(const id of review){
@@ -239,10 +278,13 @@ for(const outfit of Object.keys(outfits)){
       tap(g);render(v,g,45)
       assert(e.active&&!player.root.visible)
       assert.equal(e.arms.skeleton,player.mesh.skeleton)
-      assert.equal(e.arms.material,player.mesh.material)
-      assert.notEqual(e.arms.geometry.attributes.fingerArc,player.mesh.geometry.attributes.fingerArc)
+      assert.equal(e.arms.material.defines.TAILORED,1)
+      assert.equal(e.arms.material.defines.EYE_SLEEVE,1)
+      assert.equal(e.arms.material.uniforms.fabric,player.clothes.material.uniforms.fabric)
+      assert.equal(e.arms.geometry.attributes.position,player.clothes.geometry.attributes.position)
+      assert(e.arms.geometry.attributes.sleeveDrop)
       assert.equal(e.prop.material,propGeometry.get(id).material)
-      assert(e.arms.geometry.index.count<player.mesh.geometry.index.count*.5)
+      assert(e.arms.geometry.index.count<player.clothes.geometry.index.count*.5)
       const box=armBounds(e)
       assert(box.count>90&&box.top<.04,JSON.stringify({id,...box}))
       const fit=weaponFit(id)

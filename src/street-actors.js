@@ -1,5 +1,6 @@
 import {selectedQuality} from './display-options.js'
-import {identity} from './wardrobe/identity.js'
+import {survivorIdentity,visibleWardrobe} from './wardrobe/gameplay.js'
+import {visibleGear} from './peer-motion.js'
 import {FittingRoom} from './wardrobe/live.js'
 import {actorOutfit} from './wardrobe/population.js'
 import {driverLean} from './driver-exit.js'
@@ -332,12 +333,13 @@ export class StreetActors{
         phase==='toss'?9:phase==='shot'&&a.kit[4]<.15?5:phase==='load'?11:
         phase&&phase!=='idle'&&phase!=='shot'?10:a.focus&&a.kit?4:0
       b.geometry.attributes.crossPose.setXY(i,seat+overlay,!overlay?0:a.crouch?.24:a.speed>.1?.43:.93)
-      if(entry.dna!==a.dna){
-        entry.dna=a.dna
-        entry.identity=a.dna?identity(a.dna):null
-      }
-      const clothes=a.wardrobe??entry.identity?.state
-      if(clothes)this.fittings.show(g,a,model,lod,b,i,m,clothes,entry.identity?.traits)
+      const peer=entry.look??={equip:{}}
+      peer.dna=a.dna
+      peer.wardrobe=a.wardrobe
+      peer.outfit=a.outfit
+      for(let j=0;j<visibleGear.length;j++)peer.equip[visibleGear[j]]=a.wear?.[j]
+      const profile=survivorIdentity(peer)
+      this.fittings.show(g,a,model,lod,b,i,m,visibleWardrobe(peer,profile.state),profile.traits)
     }
     n=this.encounters(view,g,n,near,mid,far)
     for(const b of this.bands){

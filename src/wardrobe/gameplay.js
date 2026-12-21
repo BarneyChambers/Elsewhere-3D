@@ -1,4 +1,4 @@
-import {identity} from './identity.js'
+import {identity,starterDNA} from './identity.js'
 import {clamp} from '../geo.js'
 import {garments,materials,paired,slots} from './catalogue.js'
 import {inventoryGear} from './ratings.js'
@@ -7,23 +7,19 @@ import {conflicts,damage,dress,equip,validate} from './wardrobe.js'
 
 const worn=['body','back','hands','feet','legs','neck']
 const visible=new WeakMap(),encoded=new WeakMap()
-// The original survivors use baked clothing until a separate cut needs
-// fitting. Never overwrite the saved wardrobe or the survivor DNA.
-const plain=new Map(),profiles=new WeakMap()
+const profiles=new WeakMap()
 const outer=['shirt','midlayer','jacket','coat','chestArmour']
-function stockLook(g){
-  if(!worn.some(slot=>inventoryId(g,slot)?.startsWith('found_')||inventoryId(g,slot)==='cargo'))return
-  if(g.dna){
-    let profile=profiles.get(g)
-    if(profile?.dna!==g.dna){
-      profile={dna:g.dna,state:identity(g.dna).state}
-      profiles.set(g,profile)
-    }
-    return profile.state
+
+// The same healthy identity supplies the body, head and clothing in the
+// studio, on foot and in the inventory, even for saves without a DNA code.
+export function survivorIdentity(g,name=g.outfit,owner=g){
+  const code=g.dna||starterDNA(name)
+  let profile=profiles.get(owner)
+  if(profile?.code!==code){
+    profile={code,...identity(code)}
+    profiles.set(owner,profile)
   }
-  const color=g.outfit==='female-mechanic'?0xa2552c:g.outfit==='fisherman'?0x515235:0x424550
-  if(!plain.has(color))plain.set(color,equip(dress(1),'workPants',{color}))
-  return plain.get(color)
+  return profile
 }
 const scale=n=>Math.round(n/5)/20
 const inventoryId=(g,slot)=>g.equip?.[slot]
@@ -31,9 +27,8 @@ const inventoryId=(g,slot)=>g.equip?.[slot]
 // Keep changes in the saved appearance separate from the inventory. A
 // purchased, scavenged or crafted piece wins its slot while worn. A sealed
 // suit hides incompatible loose pieces without dropping or duplicating them.
-export function visibleWardrobe(g,fallback){
-  const base=g.wardrobe??fallback??stockLook(g)
-  if(!base)return
+export function visibleWardrobe(g,fallback,owner=g){
+  const base=g.wardrobe??fallback??survivorIdentity(g).state
   let key=''
   for(const slot of worn){
     const id=inventoryId(g,slot)
@@ -43,7 +38,7 @@ export function visibleWardrobe(g,fallback){
     if(c)key+=':'+scale(c.wear)+':'+scale(c.dirt)+':'+scale(c.wet)
   }
   if(!key)return base
-  const previous=visible.get(g)
+  const previous=visible.get(owner)
   if(previous?.base===base&&previous.key===key)return previous.state
   let state=base
   for(const slot of worn){
@@ -53,18 +48,20 @@ export function visibleWardrobe(g,fallback){
     // A fitted top replaces cosmetic layers covering the same area.
     // Keep underlying shirts when the recovered item is an outer layer.
     const level=outer.indexOf(garments[id].slot)
-    if(level>=0&&key.startsWith('found_')){
+    if(level>=0){
       state={...state,items:state.items.filter(i=>outer.indexOf(garments[i.id].slot)<=level)}
     }
     const blocked=conflicts(state,id).filter(other=>garments[other].slot!==garments[id].slot)
     if(blocked.length){
-      if(blocked.some(other=>!['trousers','shorts','skirt'].includes(garments[other].slot)))continue
+      // Never strip a full suit, or an item worn in another real slot.
+      if(blocked.some(other=>['costume','suit','dress'].includes(garments[other].slot)||
+        worn.some(s=>s!==slot&&inventoryGear[inventoryId(g,s)]===other)))continue
       state={...state,items:state.items.filter(i=>!blocked.includes(i.id))}
     }
     const condition=c?{wet:scale(c.wet),dirty:scale(c.dirt),worn:scale(c.wear),torn:clamp((scale(c.wear)-.55)*1.7)}:{}
     state=equip(state,id,{condition})
   }
-  visible.set(g,{base,key,state})
+  visible.set(owner,{base,key,state})
   return state
 }
 

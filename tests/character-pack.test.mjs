@@ -68,6 +68,12 @@ test('the web payload separates living town skins from the infected and matches 
   assert.equal(report.characters.length,7)
   assert.deepEqual(Object.keys(townspeople),library)
   const io=new NodeIO()
+  for(const [name,rig] of Object.entries(rigs)){
+    const source=(await io.readBinary(gunzipSync(Buffer.from(rig,'base64')))).getRoot()
+    assert.equal(source.listTextures().length,0,name+' carries no legacy skin textures')
+    assert.deepEqual(source.listSkins()[0].listJoints().map(b=>b.getName()),report.joints)
+    assert(source.listAnimations().length>0)
+  }
   for(const name of library){
     const skin=(await io.readBinary(gunzipSync(Buffer.from(townspeople[name],'base64')))).getRoot()
     assert.equal(skin.listAnimations().length,0,'retarget the living poses without shipping an unused animation set')

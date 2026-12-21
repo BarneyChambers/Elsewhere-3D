@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {garments} from '../src/wardrobe/catalogue.js'
-import {identity,starterLook,starterSelection,saveStarterLook} from '../src/wardrobe/identity.js'
+import {identity,starterDNA,starterLook,starterSelection,saveStarterLook} from '../src/wardrobe/identity.js'
 import {startAgain} from '../src/load-control.js'
 import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
@@ -10,7 +10,7 @@ import {studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
 
 const rigs={hiker:'Hiker','female-mechanic':'Mechanic',fisherman:'Fisherman'}
 const start={dna:generateDNA(55),outfit:'female-mechanic'}
-const draft=()=>new SurvivorDraft(start,11)
+const draft=()=>new SurvivorDraft(start)
 
 test('a remembered look is limited to a valid rig and an optional survivor code',()=>{
   assert.deepEqual(starterLook({...start,seed:'Other',inventory:[1],online:true},rigs),start)
@@ -68,8 +68,8 @@ test('clearing a starter after retry leaves the active game and unrelated edits 
 
 test('creating a draft never edits the original rig, even after a preset and a rig change',()=>{
   const original={outfit:'hiker'}
-  const d=new SurvivorDraft(original,47)
-  assert.equal(d.profile.dna,generateDNA(47))
+  const d=new SurvivorDraft(original)
+  assert.equal(d.code,starterDNA('hiker'))
   assert(!d.edited)
   assert(!d.canUndo)
   d.choose('fisherman')
@@ -78,10 +78,61 @@ test('creating a draft never edits the original rig, even after a preset and a r
   assert.equal(d.profile.outfit,'fisherman')
   assert.deepEqual(original,{outfit:'hiker'})
   d.undo()
-  assert.equal(d.profile.dna,generateDNA(47))
+  assert.equal(d.code,starterDNA('fisherman'))
   d.undo()
   assert(!d.edited)
   assert.equal(d.profile.outfit,'hiker')
+})
+
+test('the selector and editor use the same healthy starter until a trait is edited',()=>{
+  const d=new SurvivorDraft({outfit:'hiker'})
+  for(const outfit of Object.keys(rigs)){
+    d.choose(outfit)
+    const code=starterDNA(outfit),look=identity(code)
+    assert.equal(d.code,code)
+    assert.deepEqual(studioIdentity(d.code,-1,false).state,look.state)
+    assert.deepEqual(d.values,look.traits)
+    assert.equal(look.state.stage,-1)
+    assert.equal(d.values[underwearField],0)
+    d.trait(0,(d.values[0]+1)%64)
+    assert.notEqual(d.code,code)
+    d.reset([0])
+    assert.equal(d.profile.dna,undefined)
+    assert.equal(d.code,code)
+  }
+})
+
+test('starter outfits and the first regular clothing style are separately selectable',()=>{
+  for(const outfit of Object.keys(rigs)){
+    const d=new SurvivorDraft({outfit})
+    const initial=identity(d.code).state
+    assert.match(traitRows(d,'Look'),/<option value="0" selected>Starter outfit<\/option>/)
+    d.trait(37,1)
+    const regular=identity(d.code).state
+    assert.notDeepEqual(regular.items,initial.items)
+    assert.match(traitRows(d,'Look'),/<option value="1" selected>/)
+    d.trait(37,0)
+    assert.deepEqual(identity(d.code).state,initial)
+    assert(!d.edited)
+    d.lock(37)
+    d.random(33,'Civilian',groups.Look,1)
+    assert.deepEqual(identity(d.code).state.items,initial.items)
+  }
+  const d=draft()
+  d.trait(37,0)
+  assert(!traitRows(d,'Look').includes('Starter outfit'))
+})
+
+test('switching a customised survivor to a different rig retains edits until Reset look',()=>{
+  const d=draft()
+  d.choose('fisherman')
+  assert.equal(d.code,start.dna)
+  d.resetLook()
+  assert.equal(d.code,starterDNA('fisherman'))
+  d.undo()
+  assert.equal(d.code,start.dna)
+  d.redo()
+  assert.equal(d.code,starterDNA('fisherman'))
 })
 
 test('a continuous adjustment is one undo step and switching controls starts a new one',()=>{
@@ -123,8 +174,9 @@ test('a profile import and Undo restore both the survivor and rig, including ext
   assert.deepEqual(d.profile,{dna:copy.dna,outfit:'hiker'})
   d.undo()
   assert.deepEqual(d.profile,start)
-  d.original()
+  d.resetLook()
   assert.equal(d.profile.dna,undefined)
+  assert.equal(d.code,starterDNA(start.outfit))
   d.undo()
   assert.deepEqual(d.profile,start)
 })
@@ -158,6 +210,7 @@ test('studio exposes labelled navigation, accessible colour choices and matching
   assert.match(html,/role="tablist"/)
   assert.match(html,/data-edit="cancel"/)
   assert.match(html,/data-edit="done"/)
+  assert.match(html,/aria-label="Reset look"/)
   assert.match(html,/aria-label="Zoom out"/)
   assert.match(html,/aria-label="Zoom in"/)
   const rows=traitRows(d,'Build')

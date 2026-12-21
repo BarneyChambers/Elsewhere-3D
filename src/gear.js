@@ -1,5 +1,4 @@
 import {rationBatch} from './food-props.js'
-import {satchelMesh,scarfMesh} from './outerwear.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
@@ -46,16 +45,14 @@ export class Gear{
     this.ready=Promise.all(Object.keys(GAME_FILES.gear).map(async key=>{
       const model=await loadProp(view,key)
       this.props[key]=model
-      if(['pack','lamp','roll'].includes(key)){
+      if(key==='lamp'){
         this.slots[key]=model.clone()
         this.slots[key].layers.enable(3)
         this.root.add(this.slots[key])
       }
     }))
     await this.ready
-    const {pack,roll,lamp}=this.slots
-    pack.rotation.y=Math.PI
-    roll.scale.set(1,.76,.81)
+    const {lamp}=this.slots
     lamp.rotation.x=.101
     this.lens=new T.Mesh(new T.SphereGeometry(.016,10,7),new T.MeshBasicMaterial({color:0xffefbb}))
     this.lens.position.set(0,.149,.032)
@@ -85,47 +82,20 @@ export class Gear{
       prop.quaternion.copy(grip.rotation)
       prop.scale.setScalar(grip.scale)
     }
-    const back=!actor.identity&&!g.wardrobe&&g.equip.back,small=back==='satchel'||back==='postbag'||back==='flightbag'||back==='routezero',large=back==='ruck'
-    const wearing=large||small||back==='pack'
-    const scarf=!actor.identity&&!g.wardrobe&&g.equip.neck==='scarf'
-    this.root.visible=visible&&(wearing||g.torch||scarf)
+    // Clothing, scarves and luggage are part of the fitted body.
+    // The light is a separate prop attached to the animated spine.
+    this.root.visible=visible&&g.torch
     if(!this.root.visible)return
-    const {pack,lamp,roll}=this.slots
+    const {lamp}=this.slots
     if(this.actor!==actor){
       this.actor=actor
-      const parts=sockets[actor.name]
-      for(const [key,m] of Object.entries(this.slots)){
-        if(parts[key])m.position.fromArray(parts[key])
-      }
-      if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose();this.satchel=null}
-      if(this.scarf){this.scarf.removeFromParent();this.scarf.geometry.dispose();this.scarf=null}
-      const s=actor.mesh.skeleton
-      this.joint=s.bones.findIndex(b=>b.name==='Spine01')
+      lamp.position.fromArray(sockets[actor.name].lamp)
+      this.joint=actor.mesh.skeleton.bones.findIndex(b=>b.name==='Spine01')
     }
     const s=actor.mesh.skeleton,bone=s.bones[this.joint]
     bone.updateWorldMatrix(true,false)
     this.root.matrix.multiplyMatrices(bone.matrixWorld,s.boneInverses[this.joint])
     this.root.matrixWorldNeedsUpdate=true
-    if(scarf&&!this.scarf){
-      this.scarf=new T.Mesh(scarfMesh(actor.name),view.mat)
-      this.scarf.layers.enable(1);this.scarf.layers.enable(3);this.root.add(this.scarf)
-    }
-    if(this.scarf)this.scarf.visible=scarf
-    if(small&&(!this.satchel||this.bagType!==back)){
-      if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose()}
-      this.satchel=new T.Mesh(satchelMesh(actor.name,back),view.mat)
-      this.satchel.layers.enable(1);this.satchel.layers.enable(3);this.root.add(this.satchel)
-      this.bagType=back
-    }
-    if(this.satchel)this.satchel.visible=small
-    pack.visible=wearing&&!small&&actor.name!=='hiker'
-    pack.scale.setScalar(large?1.16:1)
-    roll.visible=large
-    if(large&&pack.visible){
-      roll.position.copy(pack.position)
-      roll.position.y+=.62
-      roll.position.z-=.084
-    }
     lamp.visible=g.torch
     if(lamp.visible)this.lens.getWorldPosition(view.uniforms.lampOrigin.value)
   }
