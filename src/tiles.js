@@ -53,7 +53,7 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
-import {backyards} from './backyards.js'
+import {backyards,vergeClumps} from './backyards.js'
 import {StreetDebris} from './street-debris.js'
 import {planJunctions} from './junctions.js'
 import {junctionKerbs} from './roadside.js'
@@ -400,7 +400,8 @@ class Sector {
     parkHomeCars(this)
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
-    forestFloor(this,vegetation(this))
+    const clumps=this.district&&this.rooms.length?[]:null
+    forestFloor(this,vegetation(this,null,clumps))
     this.debris?.finish(this)
     if(this.riverFlow)buildRiverCover(this)
     for(const site of this.waterscapes){
@@ -411,7 +412,8 @@ class Sector {
     if(this.signs)for(const sign of this.signs)placeSign(this,sign)
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
-    backyards(this)
+    const yards=backyards(this)
+    if(clumps)vergeClumps(this,clumps,yards)
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }

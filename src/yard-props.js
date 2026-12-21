@@ -16,7 +16,7 @@ export function yardScene(tile,{p,u,out},kind,style,seed){
   // Ground accents follow the actual grade, including on sloping plots.
   const patch=(x,z,w,d,c,t,angle=0,lift=.023)=>n.drape(tile,q(x,z),dir(Math.atan2(u[1],u[0])+angle),lift,w,d,c,t)
   tile.shadows.push([p,1.68,.85,Math.atan2(u[1],u[0])])
-  scenes[kind]({m,n,u,y,q,point,box:block(m),detail:block(n),solid,patch,r,ink,wood,dye})
+  scenes[kind]({m,n,u,y,q,point,box:block(m),detail:block(n),solid,patch,r,ink,wood,dye,frozen:style.city?.frozen})
 }
 
 // Split logs left under a tied cover. Only the exposed ends need rounds.
@@ -92,8 +92,18 @@ function washing({m,n,q,point:a,y,box,detail,solid,patch,r,ink,wood,dye}){
   for(let j=0;j<4;j++)patch(r(-.707,-.394),r(.493,.741),.099,.031,gold,T.wood,r(-1,1),.038)
 }
 
-function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye}){
-  patch(0,.204,2.48,1.48,ink,T.rug,r(-.055,.055))
+function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye,frozen}){
+  if(frozen){
+    // Outdoor seats stand on old planks with a tread worn in front.
+    // Sink the base past the steepest grade accepted for a yard.
+    box(0,.186,-.055,2.486,.068,1.427,0x423735,T.wood)
+    for(let i=0;i<8;i++){
+      const z=i*.178-.437
+      n.flat(q(r(-.027,.027),z),u,y+.017,2.51,.168,scale(wood,r(.65,1.13)),T.boards)
+      for(const end of [-1,1])n.flat(q(end*1.17,z),u,y+.019,.018,.02,iron)
+    }
+    n.flat(q(.145,.72),u,y+.021,1.55,.314,0x715541,T.grime)
+  }else patch(0,.204,2.48,1.48,ink,T.rug,r(-.055,.055))
   for(const s of [-1,1]){
     const x=s*.838
     box(x,0,-.051,.458,.357,.486,wood,T.boards)
@@ -108,8 +118,13 @@ function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye}){
   detail(0,0,.558,.522,.027,.522,ivory)
   const cell=(x,z)=>q(.061*(x-3.5),.061*(z-3.5))
   for(let i=0;i<8;i++)for(let j=i%2;j<8;j+=2)n.flat(cell(i,j),u,y+.586,.061,.061,0x402c25)
-  for(const [i,j] of [[1,1],[4,4],[2,6],[7,3],[6,6],[5,1],[2,0],[4,6]]){
-    n.pole(cell(i,j),y+.587,.023,.027,i>3?red:ivory,T.ceramic,5)
+  // Two players face each other across the short side. A few games
+  // are almost over. Every piece is on a dark square.
+  const late=r()<.41
+  const light=late?[11,29,34]:[0,18,27,34,43]
+  const dark=late?[22,38,50,59]:[6,15,20,38,45]
+  for(const side of [light,dark])for(const square of side){
+    n.pole(cell(square%8,square>>3),y+.587,.023,.027,side===dark?red:ivory,T.ceramic,5)
   }
   // A vacuum flask and a cup with the handle facing its player.
   const flask=q(.319,-.173)
@@ -120,7 +135,8 @@ function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye}){
   n.pole(p,y+.558,.117,.045,ivory,T.ceramic,7,.058,false)
   n.pole(p,y+.672,.003,.053,0x43241c,T.solid,6)
   detail(-.383,.159,.583,.037,.069,.019,ivory,T.ceramic)
-  patch(.444,.691,.225,.331,0xd8bc90,T.paper,-.392,.036)
+  if(frozen)n.flat(q(.438,.694),dir(Math.atan2(u[1],u[0])-.392),y+.025,.225,.331,0xd8bc90,T.paper)
+  else patch(.444,.691,.225,.331,0xd8bc90,T.paper,-.392,.036)
 }
 
 // Herbs trained up a cane frame, low terracotta pots and a spilled
@@ -216,6 +232,7 @@ function delivery(scene){
   }
   for(const h of [.43,.873,1.134])box(0,-.183-h*.101,h,.46,.097,.051,colour,T.metal)
   solid(0,0,.63,.638,.908)
+  solid(0,-.237,.514,.185,1.29)
   carton(scene,0,.073,.083,.628,.432,.459,0xca995d)
   carton(scene,.058,.05,.515,.528,.393,.437,0xad7844)
   carton(scene,.777,-.028,-.056,.661,.503,.581,0xb5864a)
@@ -320,6 +337,7 @@ function recycling({m,n,u,y,q,point:a,box,detail,solid,patch,r,ink,dye}){
     detail(r(-.049,.049),z,.951,r(.359,.503),r(.171,.427),.069,i%2?0xb88954:0xc09865)
   }
   solid(0,.02,.627,.55,.953)
+  solid(0,-.204,.657,.174,1.58)
   box(.854,0,-.06,.716,.32,.521,0xb5834b)
   for(let i=0;i<5;i++)detail(.833,.005,.261+i*.026,r(.671,.788),.025,r(.519,.61),i%2?0x997040:0xcda876)
   for(const x of [.611,1.062])detail(x,0,-.045,.022,.442,.621,ivory,T.cloth)

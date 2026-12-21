@@ -1,5 +1,6 @@
 import {prepareVariants} from './recipe-variants.js'
 import {extraDraw} from './skills.js'
+import {yardFinds} from './yard-finds.js'
 import {guns,gunIds,starterIds} from './field-kit.js'
 import {armory} from './armory.js'
 import {blades} from './melee-kit.js'
@@ -216,6 +217,11 @@ const pools={
 }
 export {pools,storageDraw,collection,handTools,throwables,starterIds}
 export function contents(id,kind,seed,skill=0){
+  if(Object.hasOwn(yardFinds,kind)){
+    const draw=random(hash(id,seed)).pick(yardFinds[kind].stock),bag={}
+    for(const item of draw.split(' '))change(bag,item,1)
+    return bag
+  }
   if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
   const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
   const n=kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<extraDraw(skill)?1:0)

@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {flat,world as play} from './fixture.mjs'
+import {takeNearby,vicinity} from '../src/vicinity.js'
 import {World} from '../Elsewhere/src/world.js'
 import {add,dist,line,polygon,rect,sub,tileAt} from '../src/geo.js'
 import {roomWalls} from '../src/interior.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {backyards} from '../src/backyards.js'
+import {yardFinds} from '../src/yard-finds.js'
+import {items,contents} from '../src/items.js'
 import {yardScene} from '../src/yard-props.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
@@ -21,6 +25,7 @@ function yard(){
     blocks:[f],fs:[f],box:[-64,-64,64,64],paths:[],tracks:[],scenery:[],fixtures:[],doors:[],entrances:[],
     vehicles:[],spawns:[],containers:[],yardSpace:[],solids:[],shadows:[],
     h:()=>0,base:new Batch(),near:new Batch(),bodies:[],
+    loot(id,p,y,kind,name){this.containers.push({id,p,y,kind,name})},
     obstacle(p,u,w,d,y,h){this.bodies.push({p,u,w,d,y,h})}
   }
 }
@@ -143,11 +148,29 @@ test('the Karlsbygatan lane stays open beside the checkerboard in both streaming
   const detail=land.generate(i,j,0,'explore','near')
   assert.deepEqual(coarse.base,full.base)
   assert.deepEqual(coarse.solids,full.solids)
+  const supplies=t=>t.containers.filter(c=>Object.hasOwn(yardFinds,c.kind))
+  assert.deepEqual(supplies(full),supplies(coarse))
+  assert.equal(new Set(full.containers.map(c=>c.id)).size,full.containers.length)
+  const board=supplies(full).find(c=>c.kind==='yard-game'&&dist(c.p,[607493,-3444561])<2)
+  assert(board)
   assert.deepEqual(coarse.detailLayout,[detail.data.length/STRIDE,detail.indices.length])
   assert.deepEqual(detail,full.near)
   const site=[607493,-3444561]
-  const rug=detail.data.some((m,k,a)=>k%STRIDE===8&&m===T.rug&&dist(add(full.origin,[a[k-8],a[k-6]]),site)<2)
-  assert(rug)
+  const planks=[],tufts=[]
+  for(let i=0;i<detail.data.length;i+=STRIDE){
+    const a=detail.data,p=add(full.origin,[a[i],a[i+2]])
+    if(a[i+8]===T.boards&&dist(p,site)<2)planks.push(p)
+    if(a[i+8]===T.weeds&&a[i+1]===a[i+STRIDE+1]){
+      const next=add(full.origin,[a[i+STRIDE],a[i+STRIDE+2]])
+      tufts.push([(p[0]+next[0])*.5,(p[1]+next[1])*.5])
+    }
+  }
+  assert(planks.length>=8*4)
+  assert(tufts.length>0)
+  for(const p of tufts){
+    assert(dist(p,site)>.86,'weed through the checkers deck')
+    assert(dist(p,[607497.28,-3444550.33])>.42,'weed through the chalk squares')
+  }
   assert(full.solids.some(s=>s.shape&&dist(s.a,site)<.6&&Math.abs(s.h-.613)<.001))
   walk(coarse,null,[607501.4,-3444563.9],[607485,-3444561.6])
 })
@@ -168,4 +191,45 @@ test('market deliveries and the boreal service yard preserve two-way movement, i
   assert.equal(tileAt(a),d.key)
   assert.equal(tileAt(b),e.key)
   walk(d,e,a,b)
+})
+
+test('household supplies fit the activity, stay modest and vary independently of other loot',()=>{
+  for(const [kind,{stock}] of Object.entries(yardFinds)){
+    const choices=new Set()
+    for(let i=0;i<128;i++){
+      const id='address/'+i+'/yard',bag=contents(id,kind,376)
+      assert.deepEqual(bag,contents(id,kind,376,10))
+      for(const k in bag)assert.ok(items[k],k)
+      const draw=Object.keys(bag).flatMap(k=>Array(bag[k]).fill(k)).join(' ')
+      assert(stock.includes(draw),kind+' / '+draw)
+      choices.add(draw)
+    }
+    assert.equal(choices.size,new Set(stock).size)
+  }
+})
+
+test('the checkers table can be searched from the lane and stays empty after a reload',()=>{
+  const t=yard()
+  backyards(t)
+  assert.equal(t.containers.length,1)
+  const [f]=t.containers
+  assert.equal(f.kind,'yard-game')
+  assert.equal(f.id,t.rooms[0].id+'/yard')
+  const block=flat()
+  block.containers.push(f)
+  const g=play({},block)
+  g.p=add(f.p,[0,-1])
+  const seen=vicinity(g).find(v=>v.f.id===f.id)
+  assert.deepEqual(seen.bag,contents(f.id,f.kind,g.seedInt))
+  assert.equal(g.cache[f.id],undefined)
+  const counts=Object.entries(seen.bag)
+  for(const [item,n] of counts){
+    const prev=g.bag[item]??0
+    assert(takeNearby(g,f.id,item,n))
+    assert.equal(g.bag[item],prev+n)
+  }
+  assert.deepEqual(g.peekLoot(f),{})
+  const restored=play({saved:structuredClone(g.snapshot())},block)
+  assert.deepEqual(restored.peekLoot(f),{})
+  assert(!takeNearby(restored,f.id,counts[0][0]))
 })

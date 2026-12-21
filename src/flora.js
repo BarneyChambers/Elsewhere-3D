@@ -263,14 +263,16 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
   start[1]=clamp(start[1],floor,top)
   leafFan(n,start,d,w*.856,scale(tint,r(.86,1.2)),r(-2,2),floor,top)
 }
-export function weeds(tile,p,r,h=.48,w=.87,count=2){
+export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
   const y=tile.h(p),hidden=onApron(tile,p,w*.65)
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
     const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
-    if(!hidden)tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
+    if(hidden)continue
+    if(clumps)clumps.push({p,u,y,width,height,ink})
+    else tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }
 }
 export function bush(tile,p,r,h,solid=false,canopy){
@@ -363,7 +365,7 @@ function freeSite(tile,p,obstacles,roads){
 
 // Sample a seed-stable jittered lattice. Every test is against actual land cover,
 // rights of way, water and building polygons, including across the tile margin.
-export function vegetation(tile,treesOnly=null){
+export function vegetation(tile,treesOnly=null,clumps){
   const {fs,origin,seed,env}=tile
   const mouths=fs.filter(f=>f.karst?.stream||f.karst?.kind==='tower')
   const tidal=fs.some(f=>f.delta&&f.kind==='area')
@@ -466,13 +468,13 @@ export function vegetation(tile,treesOnly=null){
             }
             rock(tile,p,r,size)
           }
-        }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28)
+        }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28,.87,2,clumps)
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
       }else if(!hard&&choice<(woods?.31:park?.144:.084)){
         bush(tile,p,r,r(.45,1.54))
         if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
-      }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
+      }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2,clumps)
       // Keep a sample of unoccupied woodland sites without advancing
       // any of the streams for trees, fruit or the aerial survey.
       if(woods&&choice>=.31&&roll(h,95)<.19)gaps.push({p,h,x,z})

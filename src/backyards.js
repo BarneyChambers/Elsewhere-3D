@@ -1,5 +1,7 @@
 import {add,dist2,hash,inShape,inside,pad,roll,segDist2,water} from './geo.js'
+import {T} from './mesh.js'
 import {architecture} from './regions.js'
+import {yardFinds} from './yard-finds.js'
 import {roadSpace} from './roadside.js'
 import {obstructed} from './boundaries.js'
 import {yardScene,serviceApron,levelPaving} from './yard-props.js'
@@ -130,7 +132,12 @@ export function backyards(tile){
         const kind=choices[(seed+i)%choices.length]
         if(places.some(b=>b.kind===kind&&dist2(p,b.p)<33**2))continue
         yardScene(tile,site,kind,style,seed)
-        places.push({p,kind})
+        // One persistent stash per address. Keep the ID stable even
+        // when later decoration changes move the same scene along a wall.
+        const supply='yard-'+kind,{at:[x,z,h],name}=yardFinds[supply]
+        const front=add(add(p,site.u,x),site.out,z)
+        tile.loot(room.id+'/yard',front,tile.h(p)+h,supply,name)
+        places.push({p,u:site.u,kind})
         groups++
         continue address
       }
@@ -141,9 +148,26 @@ export function backyards(tile){
     if(apron){
       const chalk=!room.store&&roll(seed,1)<.29&&!places.some(b=>b.kind==='chalk'&&dist2(apron.p,b.p)<33**2)
       serviceApron(tile,apron,chalk,seed)
-      places.push({p:apron.p,kind:chalk?'chalk':'apron'})
+      places.push({p:apron.p,u:apron.u,kind:chalk?'chalk':'apron'})
       aprons++
     }
   }
   return places
+}
+
+// The split worker must see the same grass and count the same vertices.
+// Decide on the jittered grid as usual, then trim only free-growing
+// tufts once the actual yard surfaces and their walking sides are known.
+export function vergeClumps(tile,clumps,yards){
+  next:for(const {p,u,y,width,height,ink} of clumps){
+    for(const site of yards){
+      const x=p[0]-site.p[0],z=p[1]-site.p[1]
+      if(x*x+z*z>25)continue
+      const [a,b]=site.u
+      const paved=site.kind==='apron'||site.kind==='chalk'
+      const margin=width*.5
+      if(Math.abs(a*x+b*z)<(paved?2.61:1.4)+margin&&Math.abs(b*x-a*z)<(paved?.78:1.04)+margin)continue next
+    }
+    tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
+  }
 }
