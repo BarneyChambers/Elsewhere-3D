@@ -62,6 +62,39 @@ export function leaves(b,j,x,y,z,width,height,count){
   }
   b.flex=0
 }
+// A turned facing closes the distance from the hood to the neck.
+// Both edges follow the actual pattern points and joints, including
+// on the narrower skin panels. Keep a separate print inside the coat.
+function neckFacing(b,grid,c){
+  for(let side=0;side<2;side++){
+    const neck=b.base.grid[side][0],coat=grid[side].at(-1)
+    const band=(row,lift,depth,shade,v)=>row.map((i,k)=>{
+      const p=b.points[i].clone(),n=b.normals[i]
+      p.x+=depth*n.x
+      p.z+=depth*n.z
+      p.y+=lift
+      const j=b.pin(p,b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
+      b.normals[j].copy(n).multiplyScalar(.55).setY(.84).normalize()
+      b.paint(c,shade)
+      printPanel(b,j,'jersey',.16+.68*k/(row.length-1),v)
+      return j
+    })
+    const edge=band(neck,0,0,.46,.09)
+    const welt=band(neck,3,5,.95,.112)
+    const inside=band(neck,-1,10,.59,.13)
+    const outside=band(coat,0,0,.4,.23)
+    b.join(edge,welt,true)
+    b.join(welt,inside,true)
+    // Ease the two extra coat segments over the facing.
+    const m=inside.length-1,n=outside.length-1
+    let i=0,j=0
+    while(i<m||j<n){
+      const a=inside[i],d=outside[j]
+      const next=(i+.5)*n<(j+.5)*m?inside[++i]:outside[++j]
+      b.triangles.push(a,d,next)
+    }
+  }
+}
 // The hood is cut from the neckline, including the upper chest
 // and shoulder weights. Ease two edges into each fold of the rim.
 function foldedHood(b,grid,c){
@@ -261,7 +294,7 @@ export function torso(b,g,inner,skin=false,collar=false){
   const pad=allowance+(skin?0:((g.fit||1)-1)*72)
   const vent=g.id==='raincoat'||g.id==='parka'
   const hem=vent?end:b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
-    b.tucked&&!skin?981:Math.min(skin?1410:993,end>=750?end:815)
+    b.tucked&&!skin?981:Math.min(skin?1466:993,end>=750?end:815)
   const hole=!skin&&cutaway(b,g,'torso')
   const oilskin=g.id==='raincoat'&&b.sleeveTop===g.id&&b.sleeveSides?.length===2
   const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true,oilskin}:null)
@@ -272,6 +305,7 @@ export function torso(b,g,inner,skin=false,collar=false){
   if(g.condition.patched>.15)sew(b,surface.grid,0x987561,[[Math.max(hem,1120),.206,.417],[1222,.247,.447]])
   if(oilskin){
     const {grid}=surface
+    if(b.base?.ys[0]===1466)neckFacing(b,grid,g.color)
     foldedHood(b,grid,g.color)
     for(const s of sides)drawstring(b,grid,s,ivory,ink,steel)
     // The second clasp lies on the compressing fold above the belly.

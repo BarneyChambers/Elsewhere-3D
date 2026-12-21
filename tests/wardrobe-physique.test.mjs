@@ -571,9 +571,33 @@ test('an intact high collar covers the chest but an opened sleeve keeps the skin
         // The fifth skin panel covers the front of the torso.
         if(finish.getX(i)<-.5&&fabricUV.getX(i)>.9)low=Math.min(low,Math.round(fabricUV.getY(i)*1600))
       }
-      assert(Object.keys(changes).length?low<=1265:low===1384,id+' '+JSON.stringify(changes)+' '+low)
+      const hem=id==='raincoat'?1466:1384
+      assert(Object.keys(changes).length?low<=1265:low===hem,id+' '+JSON.stringify(changes)+' '+low)
       geo.dispose()
     }
+  }
+})
+
+test('the oilskin facing meets the full neck ring with identical moving edges',async()=>{
+  const {sk}=await rig('fisherman')
+  for(const build of ['Skinny','Heavy'])for(const fine of [false,true]){
+    const {state,traits}=identity(changeBuild(starterDNA('fisherman'),build))
+    // With only a coat over the base layer the skin has two extra
+    // columns per panel. Both cuts must meet the same outer collar.
+    traits[fields.indexOf('Underwear')]=+fine
+    const outfit=fine?equip({...state,items:[]},'raincoat'):state
+    const geo=outfitMesh(sk,2,outfit,{traits,skinned:true})
+    const {position,finish,uv}=geo.attributes
+    const coat=Math.fround((hash('raincoat',state.seed)>>>0)/4294967296)
+    const throat=[],lining=[]
+    for(let i=0;i<position.count;i++){
+      if(uv.getY(i)===coat)lining.push(i)
+      if(finish.getX(i)===-1)throat.push(i)
+    }
+    const edges=rimEdges(geo,lining)
+    const seam=[...rimEdges(geo,throat)].filter(edge=>edges.has(edge))
+    assert.equal(seam.length,fine?32:28,build)
+    geo.dispose()
   }
 })
 

@@ -108,8 +108,10 @@ export function drawstring(b,grid,s,ivory,ink,steel){
   band(end,tip,17,4.1,ink,-10)
   band(end,tip,15,4.9,steel,-5)
   band(end,tip,13,4.8,ink)
-  band(1322,.149,12)
-  band(1353,.144,11)
+  // Ease the next two sections uphill over the compressing sternum.
+  // Otherwise they buckle against the end fitting in a diagonal step.
+  band(1322,.149,13,3.5,ivory,9)
+  band(1353,.144,12,3.5,ivory,16)
   band(1384,.135,9)
   band(1408,.128,9)
   band(1430,.121,8)

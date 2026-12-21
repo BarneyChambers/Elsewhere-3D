@@ -684,7 +684,7 @@ function hairline(b,f,mesh,gear,bearded){
             angle=mix(angle,base+(x<0?2*Math.PI:0),turn)
           }
           const burn=burns?bell(z+.38,.29):0
-          const edge=style==='fade'&&!covered?.15:z<0?.107:.116
+          const edge=style==='fade'&&!covered?.15:z<-.18?.144:.116
           const tone=z<-.43?.85+.071*bell(z+1,.32):1.03-.25*bell(z+.28,.74)
           const root=r>1?f.skin:blend(tint(f.skin,tone),hair,.48*burn)
           grain(b,j,angle,(texture?3.6:1.48)*t+(falling&&z<.05?.24:.08*burn-edge),texture?66:94,root)
@@ -787,14 +787,16 @@ export function face(b,f,covered){
 // Lofts follow the head at the root. Long ends blend progressively toward
 // the spine and get a small amount of the same secondary motion as cloth.
 // Eye-line coordinates keep the choices independent of the rig's height.
-function hang(b,row,y,hood=0){
+function hang(b,row,y,hood=0,braid=false){
   // Remove any speech weights picked up near the jaw.
   if(b.close&&y< -48)for(const i of row)b.lids[2*i+1]=0
-  const w=limit((-y-73)/166)
+  // A long single braid lies against the back. Start following the
+  // upper spine sooner so it does not swing through a rising shoulder.
+  const w=braid?limit((-y-60)/125):limit((-y-73)/166)
   if(!w&&!hood)return
   // Hair gathered above a hood follows the collar at the tip. Use
   // the existing two joint weights even as the head tips into a run.
-  const weights=hood?b.bone('Head','Spine01',hood):b.bone('Head','Spine',.64*w)
+  const weights=hood?b.bone('Head','Spine01',hood):b.bone('Head','Spine',(braid?.8:.64)*w)
   for(const index of row){
     b.uv[2*index]=w*.47
     for(let i=0;i<4;i++)b.rig[4*index+i]=weights[i]
@@ -803,10 +805,11 @@ function hang(b,row,y,hood=0){
 
 // Continue both temples and the entire back of the crown as a single
 // sheet. Return along the inside to close the ends and hide the nape.
-function longHair(b,f,hem,end,wave,glasses,lock){
+function longHair(b,f,hem,end,wave,gear,lock){
   const eye=b.fit('Head',0,1640,0),size=b.fit('Head',1,1640,0).x-eye.x
   const coils=f.hairstyle==='coils'
   const bands=Array.from({length:wave?13:11},()=>[])
+  const drop=gear.hood?0:Math.max(0,-end-105)
   const n=hem.length
   for(let k=0;k<n;k++){
     const i=hem[k],p=b.points[i]
@@ -814,13 +817,17 @@ function longHair(b,f,hem,end,wave,glasses,lock){
     const a=Math.atan2(b.finishData[i*4+2]+2,b.finishData[i*4+3])
     const front=limit(z/72),phase=2*a+f.part*.8
     const radius=b.uv[2*i+1]*1000
-    const bottom=end+front*10+(wave?6:3)*Math.sin(k*1.22)+roll(b.seed,302+k)*8
+    // Part the long ends over the shoulder. Sweep the front locks
+    // past the cheek and the back ones away from a rising collar.
+    const rear=limit((-z-53)/53)
+    const bottom=end+drop*(.87-.3*rear-.37*front)+front*10+(wave?6:3)*Math.sin(k*1.22)+roll(b.seed,302+k)*8
     for(let r=0;r<bands.length;r++){
       const t=r/(bands.length-1)
       const curl=Math.sin(t*(coils?16:8.6)+phase)*Math.sin(Math.PI*t)
       const width=t*(16-24*t)+(coils?4.2:wave?8.5:2)*curl
       const u=x*(1+width*.011)
-      const v=z*(1+width*.008)-(glasses?35:15)*front*limit(4*t)+t*7
+      const sweep=drop*(.44*front-.49*rear)*t*t*(2-t)
+      const v=z*(1+width*.008)-(gear.glasses?35:15)*front*limit(4*t)+t*7+sweep
       const h=mix(y,bottom,t)
       const shade=.98+.063*Math.sin(3*k+5*t)
       const thickness=1-(.25-.104*front)*(1-.8*t**4)
@@ -832,7 +839,7 @@ function longHair(b,f,hem,end,wave,glasses,lock){
       if(r)grain(b,outer,angle,length,radius,f.skin)
       bands[r][k]=outer
       bands[r][2*n-1-k]=inner
-      hang(b,[inner,outer],h)
+      hang(b,[inner,outer],h-.5*drop*t)
     }
   }
   Form.prototype.loft.call(b,bands,0)
@@ -849,11 +856,17 @@ function longHair(b,f,hem,end,wave,glasses,lock){
       const t=r/(bands.length-1)
       const width=(coils?3:!j?7:wave?4:3)*Math.sin(t*Math.PI)+.45
       const bend=side*Math.sin(t*7.5+j*1.9)*(wave&&j<2?4:2)
-      const tuck=1-.085*bell(t,.29)
+      const tuck=1-.16*bell(t,.4)
       rows.push([(p.y-eye.y)/size+9-(j>1?12:17)*t,width,width*1.36,
         (p.x-eye.x)/size*tuck+bend,(p.z-eye.z)/size*tuck+(j?1:-2)])
     }
-    lock(tint(f.hair,j%3?1.036:.96),rows,5)
+    const strand=lock(tint(f.hair,j%3?1.036:.96),rows,5)
+    // Tuck each lock into the crown without a hard ridge at its root.
+    for(let r=0;r<bands.length/2;r++){
+      const root=b.normals[bands[r][column]]
+      const weight=bell(2*r/bands.length,1)
+      for(const i of strand.at(-1-r))b.normals[i].lerp(root,weight).normalize()
+    }
   }
 }
 
@@ -899,6 +912,8 @@ function ponytail(b,f,covered,hood){
     hang(b,band,y,.93*fold)
     return band
   }
+  // Let the loose end trail behind the raised shoulders in a sprint.
+  if(!hood)for(const row of path)row[1]-=25*limit((-row[0]-68)/90)
   const rings=[]
   path.forEach((p,k)=>{
     if(b.far&&!covered&&(k===1||k===5||k===8))return
@@ -911,6 +926,7 @@ function ponytail(b,f,covered,hood){
 function locks(b,f,gear,tucked,covered,hem){
   const {hairstyle:style,part:s,hair:c,loss}=f
   const shortNape=gear.pack||gear.collar
+  const trailing=b.close&&style==='braid'&&!gear.hood&&!shortNape
   const highlight=tint(c,1.19),shadow=tint(c,.78)
   const texture=style==='curls'||style==='coils'
   function lock(col,rows,n=9,sideburn=false,twist=0){
@@ -923,8 +939,9 @@ function locks(b,f,gear,tucked,covered,hem){
         const angle=j*2*Math.PI/band.length+twist*k/(bands.length-1)
         grain(b,i,angle,.23+(rows[k][0]-rows[0][0])*.008,width,f.skin)
       })
-      hang(b,band,rows[k][0])
+      hang(b,band,rows[k][0],0,trailing)
     })
+    return bands
   }
   const tie=(x,y,z,w)=>lock(0x373242,[[y-5,w,w,x,z],[y+8,w+1,w,x,z]],8)
   const sidePart=['part','pixie','quiff','pompadour'].includes(style)
@@ -969,7 +986,7 @@ function locks(b,f,gear,tucked,covered,hem){
     // the whole length control into that range so short cuts still vary.
     const end=gear.hood?-(105+68*(f.strand-1)):
       -Math.max(104,(tucked||shortNape?103:style==='lob'||wave?167:119)*f.strand*(1-.22*loss))
-    if(hem)return longHair(b,f,hem,end,wave,gear.glasses,lock)
+    if(hem)return longHair(b,f,hem,end,wave,gear,lock)
     // Hollow-backed bob. Each side falls in front of the ear, leaving
     // space at the temples for the stems of spectacles.
     const width=tucked?82:style==='coils'?105:94
@@ -1015,14 +1032,14 @@ function locks(b,f,gear,tucked,covered,hem){
     const two=style==='plaits'
     // Keep the paired tips clear of the shoulders. A single braid can
     // drop further down the back unless the collar or pack is high.
-    const length=gear.hood?67*f.strand:shortNape?78:(two?104:184)*f.strand*(1-.31*loss)
+    const length=gear.hood?67*f.strand:shortNape?78:(two?82:150)*f.strand*(1-.31*loss)
     const strands=b.far?4:5
     for(const side of two?sides:[0]){
       const x=side*69,z=two?-55:-96,w=two?22:30
       if(b.close){
         // Three sections cross alternately in front and behind, passing
         // together through the binding before they separate at the tip.
-        const tip=-35-length,tx=x+side*27,tz=z-21
+        const tip=-35-length,tx=x+side*27,tz=z-(gear.hood||shortNape?21:two?40:72)
         for(let j=0;j<3;j++){
           const phase=2*j*Math.PI/3
           const dx=Math.sin(phase)*w*.22,dz=Math.sin(phase*2)*w*.16
@@ -1031,7 +1048,7 @@ function locks(b,f,gear,tucked,covered,hem){
           for(let k=1;k<=13;k++){
             const t=k/13,a=phase+2.64*Math.PI*t,r=w*(.78+.22*t)
             rows.push([mix(tip+21,-35,t),r*.64,r*.68,
-              mix(tx,x*.91,t)+.47*r*Math.sin(a),mix(tz,z-(two?10:0),t)+.23*r*Math.sin(2*a)])
+              mix(tx,x*.91,t)+.47*r*Math.sin(a),mix(tz,z-(two?10:0),trailing?t*t:t)+.23*r*Math.sin(2*a)])
           }
           rows.push([-3,w*.61,w*.61,x*.91+dx,z+12+dz],[24,w*.52,w*.49,x*.68,z+27])
           lock(tint(c,.95+.053*j),rows,4)

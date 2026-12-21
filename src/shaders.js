@@ -1273,7 +1273,15 @@ void main(){
  vec3 n=normalize(cross(dFdx(vp),dFdy(vp)));
  #else
  vec3 n=normalize(vn);
+ #ifdef TAILORED
+ // Skin has outward normals on both halves of the body. Flipping an
+ // interpolated normal at grazing angles makes bright islands slide
+ // across the throat as the camera moves. Keep cloth two-sided.
+ bool skin=surfaceFinish.x< -3.5||(surfaceFinish.x<-.5&&surfaceFinish.x> -1.35);
+ if(!skin&&dot(n,ray)>0.)n=-n;
+ #else
  if(dot(n,ray)>0.)n=-n;
+ #endif
  #endif
  vec3 albedo=vc;
  float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;

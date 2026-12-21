@@ -10,7 +10,7 @@ import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
-import {changeBuild} from '../src/wardrobe/dna.js'
+import {changeBuild,fields} from '../src/wardrobe/dna.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
@@ -20,7 +20,7 @@ import {recoverable} from '../src/wardrobe/ratings.js'
 import {Ray} from 'three'
 import {identity,starterDNA} from '../src/wardrobe/identity.js'
 import {snap} from '../src/wardrobe/stitch.js'
-import {sprintClip} from '../src/stride.js'
+import {motionClips,sprintClip} from '../src/stride.js'
 
 async function rig(name){
   const io=new NodeIO()
@@ -238,6 +238,54 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
   t.diagnostic(count+' posed frames')
 })
 
+test('long waves and plaits clear the moving shirt at full length and volume',async()=>{
+  const name='female-mechanic'
+  const {scene,mesh,sk,animations}=await rig(name)
+  const {state,traits}=identity(changeBuild(starterDNA(name),'Heavy'))
+  const {clips,fit}=motionClips(animations,sk,name,true)
+  const mixer=new AnimationMixer(scene)
+  traits[fields.indexOf('Lock length')]=traits[fields.indexOf('Hair volume')]=63
+  for(const cut of [29,61]){
+    traits[fields.indexOf('Haircut')]=cut
+    fit(state,traits)
+    const geo=mesh.geometry=outfitMesh(sk,1,state,{skinned:true,traits})
+    const {position,finish}=geo.attributes,index=geo.index.array
+    const tips=[],shirt=[],points=new Map()
+    const tailor=new Tailor(sk,1,0,state.seed)
+    const jaw=tailor.fit('Head',0,1550,0).y*.001
+    for(let i=0;i<position.count;i++){
+      const hair=finish.getX(i)===-3&&position.getY(i)<jaw
+      if(!hair&&(finish.getX(i)<0||position.getY(i)<jaw-.18))continue
+      const p=new Vector3()
+      points.set(i,p)
+      if(hair)tips.push(p)
+    }
+    for(let k=0;k<index.length;k+=3){
+      const a=index[k],b=index[k+1],c=index[k+2]
+      if(finish.getX(a)>=0&&points.has(a)&&points.has(b)&&points.has(c))
+        shirt.push([points.get(a),points.get(b),points.get(c)])
+    }
+    assert(tips.length&&shirt.length)
+    const ray=new Ray(new Vector3(),new Vector3(0,1,0)),hit=new Vector3()
+    for(const clip of [clips.Standing,clips.Sprint_Loop]){
+      const action=mixer.clipAction(clip).play()
+      for(const phase of [0,.25,.5,.75]){
+        mixer.setTime(clip.duration*phase)
+        scene.updateMatrixWorld(true)
+        for(const [i,p] of points)mesh.applyBoneTransform(i,p.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+        for(const p of tips){
+          ray.origin.copy(p)
+          assert(!shirt.some(([a,b,c])=>p.y<=Math.max(a.y,b.y,c.y)&&ray.intersectTriangle(a,b,c,false,hit)),
+            'hair below the shoulder in '+clip.name)
+        }
+      }
+      action.stop()
+    }
+    geo.dispose()
+  }
+  mixer.uncacheRoot(scene)
+})
+
 test('both tool pouches clear the raised thigh and cargo pockets through a sprint',async()=>{
   const names=Object.keys(outfits),looks=names.map(name=>[name])
   looks.push(['female-mechanic','Skinny'],['female-mechanic','Heavy'])
@@ -432,7 +480,33 @@ test('the Fisherman’s raincoat follows the thighs without pinching up at the c
   mesh.geometry.dispose()
 })
 
-test('Fisherman cords clear the crease and the upper toggles retain their shape in a crouch',async()=>{
+// Compare posed shading at each triangle centre with the actual surface.
+// A normal borrowed too far down from the underside of the jaw can
+// point away from the viewer even when the whole triangle faces them.
+function checkThroat(mesh){
+  const {position,normal,fabricUV,finish}=mesh.geometry.attributes
+  const points=[],normals=[],indices=mesh.geometry.index.array
+  for(let i=0;i<position.count;i++){
+    if(finish.getX(i)!==-1||fabricUV.getX(i)<.9||Math.round(fabricUV.getY(i)*1600)<1466)continue
+    const p=new Vector3().fromBufferAttribute(position,i)
+    const end=p.clone().add(new Vector3().fromBufferAttribute(normal,i))
+    points[i]=mesh.applyBoneTransform(i,p)
+    normals[i]=mesh.applyBoneTransform(i,end).sub(p)
+  }
+  const out=new Vector3(),lit=new Vector3()
+  let count=0
+  for(let k=0;k<indices.length;k+=3){
+    const a=indices[k],d=indices[k+1],e=indices[k+2]
+    if(!points[a]||!points[d]||!points[e])continue
+    Triangle.getNormal(points[e],points[d],points[a],out)
+    lit.addVectors(normals[a],normals[d]).add(normals[e]).normalize()
+    assert(out.dot(lit)>.82,'throat shading turns away from the surface')
+    count++
+  }
+  assert.equal(count,224)
+}
+
+test('the Fisherman’s throat, cords and upper toggles follow a crouched step',async()=>{
   const name='fisherman',starter=starterDNA(name)
   for(const dna of [starter,changeBuild(starter,'Heavy')]){
     const {scene:root,mesh,animations,sk}=await rig(name)
@@ -495,6 +569,7 @@ test('Fisherman cords clear the crease and the upper toggles retain their shape 
       return cloth.some(([a,d,e])=>ray.intersectTriangle(a,d,e,false,hit))
     }
     const checkFront=()=>{
+      checkThroat(coat)
       const model=root.matrixWorld.clone().invert().multiply(coat.matrixWorld)
       for(const [i,v] of points)coat.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(model)
       for(const p of cords.flat())assert(!covered(p),'drawstring under the coat')
