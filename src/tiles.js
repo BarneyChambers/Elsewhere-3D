@@ -59,6 +59,7 @@ import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
 import {placeSign,pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
+import {forestFloor} from './forest-floor.js'
 import {courtyards} from './courtyards.js'
 import {furnishCourts} from './market.js'
 import {gardens} from './gardens.js'
@@ -398,7 +399,7 @@ class Sector {
     parkHomeCars(this)
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
-    vegetation(this)
+    forestFloor(this,vegetation(this))
     this.debris?.finish(this)
     if(this.riverFlow)buildRiverCover(this)
     for(const site of this.waterscapes){
