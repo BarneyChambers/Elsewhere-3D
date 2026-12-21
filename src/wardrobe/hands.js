@@ -17,9 +17,9 @@ function digit(b,j,c,s,path,nail,broken){
     if(n)return ring(n,(u,v)=>point(u,v,c,shade))
     return [-.58,0,.58].map(u=>point(u,1-.51*u*u,nail,1))
   }
-  const rows=path.map((_,r)=>row(r,8))
+  const rows=path.map((_,r)=>row(r,nail?8:6))
   Form.prototype.loft.call(b,rows,2)
-  if(!nail)return
+  if(!nail)return flexDigits(b,s,rows)
   // A shallow, curved plate follows the dorsal arc. A broken nail
   // finishes at the first bevel, short of the pad of the finger.
   const plate=[row(length-4,0,1.04),row(length-3,0,1.066)]
@@ -46,8 +46,21 @@ function curlTable(angles){
   })
 }
 const turns=curlTable([0,.36,.53,.78,1.15,1.29,1.48,1.69,1.75,1.75,1.75])
-const gloveTurns=curlTable([0,.86,1.68])
-export function flexDigits(b,s,rows,nail){
+const gloveTurns=curlTable([0,.45,.85,1.49,1.65])
+
+// The stitched cover follows the same knuckle arc as a bare hand.
+// Keep the pinkie shorter and graduate the resting curl across the palm.
+export function gloveFinger(b,j,c,s,k){
+  const size=b.person?.female?.94:1
+  const radius=(k===3?9.6:11)*size
+  const bend=[12,18,27,33][k]
+  const span=[79,84,76,61][k]*size-bend*.24
+  const point=(u,x,r,shade)=>[390+x-bend*u*u,766-span*u,27+size*(31-20.5*k+(1.5-k)*u),radius*r,shade]
+  digit(b,j,c,s,[point(0,1,1.1,.86),point(.32,10,1,1),point(.59,13,.92,.92),
+    point(.89,11,.83,1),point(1,7,.44,.89)])
+}
+
+function flexDigits(b,s,rows,nail){
   if(!b.flexHands)return
   const angles=nail?turns:gloveTurns
   let ax=0,ay=0,dx=0,dy=0

@@ -1,4 +1,4 @@
-import {bareHand,flexDigits} from './hands.js'
+import {bareHand,gloveFinger} from './hands.js'
 import {onChest} from './panels.js'
 import {lastMesh,pump,barefoot,sandal,heelRim,fittedShaft} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
@@ -120,16 +120,22 @@ export function hand(b,g,s,skin=false){
   }
   const slim=skin&&b.person?.female?.91:1
   const hard=big||id==='mittens'
+  // Move resolution from the broad palm into the fingertips on
+  // close survivor gloves. Keep mittens and reaching hands intact.
+  const tailored=b.close&&!hard&&!skin&&!(b.person?.loss>0)
   const thickness=hard?w:skin?22*slim:w*.79
   const breadth=hard?d:skin?41*slim:Math.max(42,d)
   const palm=b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
     [763,thickness*.86,breadth,s*388,27,knuckle],[784,thickness,breadth*1.01,s*381,27,tendon],
     [808,thickness*1.08,breadth*.92,s*373,23],[835,thickness*1.1,breadth*.83,s*367,20],
-    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],b.close?14:8,.86,fitted?1:3)
+    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],tailored?10:b.close?14:8,.86,fitted?1:3)
   if(fitted)joinCuff(b,palm.at(-1),c)
   // The thenar pad joins the palm and first finger. The opposable thumb
   // bends in toward the index instead of hovering beside the wrist.
-  if(!hard&&b.close){
+  if(tailored){
+    b.loft(j,c,[[747,6,7,s*350,81],[757,11,12,s*347,78],[775,14,15,s*348,69],
+      [795,19,20,s*354,56],[820,15,17,s*363,42]],6)
+  }else if(!hard&&b.close){
     b.loft(j,c,[[752,8,9,s*344,79],[763,12,14,s*346,76],[779,13,14,s*349,68],
       [796,17,18,s*354,56],[819,18,22,s*361,44],[832,14,17,s*367,38]],9)
   }
@@ -153,10 +159,7 @@ export function hand(b,g,s,skin=false){
       const joints=[[s*389,766,56-k*19],[s*399,742+k*1.5,58-k*20],
         [s*(407-curl*.18),717+k*3,61-k*22],[s*(405-curl*.54),tip+16,z],[s*x,tip,z]]
       b.tube(j,loss?tint(c,.87):c,joints,r,7)
-    }else{
-      const rows=b.tube(j,c,[[s*389,765,55-k*19],[s*403,724,56-k*20],[s*386,696+k*6,53-k*19]],skin?9:11)
-      flexDigits(b,s,rows)
-    }
+    }else gloveFinger(b,j,c,s,k)
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }
   if(big)b.box(j,cream,s*365,842,81,81,39,9)

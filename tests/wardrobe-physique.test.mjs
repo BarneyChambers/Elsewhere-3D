@@ -269,6 +269,31 @@ test('finger motion stays on the hands of a skinned survivor and shares the port
   }
 })
 
+test('glove fingers curl progressively from the knuckles and taper to staggered tips',()=>{
+  for(const {sk} of [man,woman])for(const side of [-1,1]){
+    const state=dress(1,42,-1)
+    const b=new Tailor(sk,0,0,42,true,features(state,sk===woman.sk))
+    b.flexHands=true
+    hand(b,{id:'workGloves',color:0x654321},side)
+    // Preserve the original close glove budget including its separate cuff.
+    assert(b.points.length<=20+84+54+4*18)
+    const flex=b.points.flatMap((p,i)=>b.uv[2*i]<0?[{angle:-b.uv[2*i],p}]:[])
+    const bends=[...new Set(flex.map(v=>v.angle))]
+    assert(bends.length>=4)
+    for(let n=1;n<bends.length;n++)assert(bends[n]>bends[n-1]&&bends[n]-bends[n-1]<.8)
+    const rings=bends.map(a=>flex.filter(v=>v.angle===a).map(v=>v.p))
+    const width=points=>Math.max(...points.map(p=>p.z))-Math.min(...points.map(p=>p.z))
+    // Each level emits the four digits from index to little finger.
+    const tips=Array.from({length:4},(_,k)=>{
+      const section=row=>row.slice(k*row.length/4,(k+1)*row.length/4)
+      const root=section(rings[0]),tip=section(rings.at(-1))
+      assert(tip.length>=4&&width(tip)<width(root)*.65)
+      return tip.reduce((y,p)=>y+p.y,0)/tip.length
+    })
+    assert(tips[1]<tips[0]&&tips[2]<tips[3]&&tips[3]-tips[1]>16)
+  }
+})
+
 test('the bare palm shares its wrist boundary with the forearm on both sides',()=>{
   const state=dress(8,132,2)
   for(const name of ['Skinny','Athletic','Chubby','Heavy'])for(const side of [-1,1]){
