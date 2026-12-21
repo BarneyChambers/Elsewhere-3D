@@ -117,7 +117,7 @@ export function cropSpace(tile,p,height=6){
 export function tree(tile,p,id,size,mode='broad',decor=false){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
-  const r=random(hash(id,tile.seed))
+  const key=hash(id,tile.seed),r=random(key)
   const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
   mode=planting(tile.env,tile.district,p,tile.seed,mode)
   const ever=mode==='pine'||mode==='cypress'
@@ -150,7 +150,10 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   // and narrow towards the leader. Keep the random stream common with
   // standing timber so forage and nearby props keep the same identities.
   const floor=y+.088*h,top=y+1.096*h
-  const count=ever?16:(decor?8:12)
+  // Wind-exposed conifers have thinner, less uniform crowns. Limit the
+  // extra leafy branches on the sparse, dry fringe of a mapped stand.
+  const sparse=decor&&mode==='pine'&&['steppe','scrub','savanna','dunes','desert'].includes(tile.env.biome)
+  const count=sparse?9+key%4:ever?16:(decor?8:12)
   for(let i=0;i<count;i++){
     const phase=(i+.25)/count
     const d=dir(i*2.399+r(-.35,.35)),v=normal(d)
@@ -372,7 +375,10 @@ export function vegetation(tile,treesOnly=null){
       if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
       const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
       const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
-      const style=needles?'pine':dry?'bare':'broad'
+      // A mapped wood can straddle a dry sector and a taiga sector.
+      // Keep the survey species on both sides, including in the panorama.
+      const conifers=woods&&area?.tags.leaf_type==='needleleaved'
+      const style=needles||conifers?'pine':dry?'bare':'broad'
       if(treesOnly){
         if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
         continue
