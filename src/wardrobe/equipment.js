@@ -1,6 +1,6 @@
 import {bareHand} from './hands.js'
 import {onChest} from './panels.js'
-import {lastMesh,pump,barefoot,sandal,heelRim} from './footwear.js'
+import {lastMesh,pump,barefoot,sandal,heelRim,fittedShaft} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
 import {stageShoes,stageFoot,stageExtras} from './stagewear.js'
@@ -40,9 +40,20 @@ export function foot(b,g,s,skin=false,rise=0){
   const z=(l-76)/2,d=l-z
   if(kind==='heel')return pump(b,g,s)
   if(!skin)b.loft(j,sole,[[kind==='blade'?39:2,w*.94,d,x,z],[t,w+2,d+2,x,z],[t+5,w,d,x,z]],12,.66)
-  if(!open)b.loft(j,c,[[t,w,d,x,z],[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],
-    [Math.max(t+70,Math.min(120,h)),w*.8,74,x,7],...(h>130&&!shaft?[[h,w*.94,76,x,0]]:[])],12,.74,3,
-    torn?(r,k,n)=>r<3&&(k===0||k===n-1):null)
+  if(!open){
+    const base=[t,w,d,x,z],ankle=[Math.max(t+70,Math.min(120,h)),w*.8,74,x,7]
+    const hole=torn?(r,k,n)=>r<3&&(k===0||k===n-1):null
+    if(b.cuff){
+      // The joined shaft has more sides than the rigid last. One
+      // bevel between toe and instep keeps it within the same budget.
+      const instep=b.far?[base,ankle]:[base,[t+45,w*.94,d*.94,x,z*.91],ankle]
+      fittedShaft(b,j,c,instep,.74,hole)
+    }else{
+      const path=[base,[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],ankle]
+      if(h>130&&!shaft)path.push([h,w*.94,76,x,0])
+      b.loft(j,c,path,12,.74,3,hole)
+    }
+  }
   if(shaft){
     // Skin tall boots to the calf. A rigid foot-mounted tube lets the
     // shin protrude through its front and swings away on ankle flexion.
@@ -59,7 +70,7 @@ export function foot(b,g,s,skin=false,rise=0){
     else for(const v of [63,134])b.tube(j,c,[[x-w,18,v],[x-53,82,v],[x+53,82,v],[x+w,18,v]],17)
   }
   if(b.far)return
-  if(h>140&&!shaft)b.loft(j,tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
+  if(h>140&&!shaft&&!b.cuff)b.loft(j,tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
   if(kind==='western')for(const q of sides)b.tube(calf,tint(c,1.5),[[x+q*42,324,101],[x,258,107]],7)
   if(['plate','ski','fire','strap'].includes(kind))for(let k=0;k<(kind==='strap'?1:3);k++){
     b.box(j,kind==='fire'?gold:tint(c,1.28),x,t+59+k*13,145-k*35,w*1.68,18,29,.18)

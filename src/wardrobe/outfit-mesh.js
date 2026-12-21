@@ -2,7 +2,7 @@ import {BufferAttribute} from 'three'
 import {underwearField} from './physique.js'
 import {shapeBody} from './morph.js'
 import {features,face} from './portrait.js'
-import {stageSkirts} from './stagewear.js'
+import {stageShoes,stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
@@ -106,11 +106,18 @@ function build(b,state,single,helmet){
     const height=shoes[shoe?.id]?.[0]??0
     b.boot=height>=94&&!openShoe(shoe)?height:0
     b.bareAnkle=b.stringBottom&&!sock&&!shoe
+    const end=bottom?hemAt(b,bottom):844
+    // A narrow cut enters the boot at the collar. A loose cut falls
+    // over it. Each foot can have a different shoe, or none at all.
+    b.cuff=null
+    if(bottom&&end<=height&&height>170&&!stageShoes[shoe.id]){
+      const tucked=bottoms[bottom.id]?.[2]<55
+      b.cuff={item:bottom,tucked,hem:tucked?height:end}
+    }
     // Build only the skin exposed below a hem, above a sock or just
     // behind a torn knee. A full hidden second leg costs more than the
     // outer trousers and is prone to poking through on deep bends.
     if(!single){
-      const end=bottom?hemAt(b,bottom):844
       const top=b.stringBottom?997:kilt?.id==='weddingDress'?116:Math.min(903,end+39)
       const low=sock&&sock.id!=='fishnets'?(bottoms[sock.id]?.[0]||0)-32:0
       if(low<top&&(!bottom||end>Math.max(b.boot,hemAt(b,skin,true))))
@@ -123,7 +130,7 @@ function build(b,state,single,helmet){
     if(sock){
       // The upper sock is inside the trouser leg. Clip only the hidden
       // part and keep a little overlap for ankle flexion and torn knees.
-      const edge=bottom?hemAt(b,bottom):900
+      const edge=bottom?end:900
       const knee=bottom&&cutaway(b,bottom,'leg',s)
       const length=bottoms[sock.id]?.[0]||900
       const exposed=!bottom||edge>Math.max(b.boot,hemAt(b,sock))
