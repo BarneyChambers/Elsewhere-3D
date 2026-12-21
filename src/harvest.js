@@ -30,7 +30,7 @@ function leaf(m,p,u,y,length,lift,drop,width,colour){
 // large seed heads or open leaves marks the actual gathering point.
 function plants(tile,p,u,grain,r){
   const m=tile.base,n=tile.near,y=tile.h(p)
-  const hue=grain?r.pick([0xe2b557,0xb7994c,0xe4c67b]):r.pick([0x86974f,0x748942,0x889e60])
+  const hue=grain?r.pick([0xe2b557,0xb7994c,0xe4c67b]):r.pick([0x758e36,0x658334,0x7f994c])
   const h=grain?r(.71,.94):r(.48,.66)
   // Leave an airy fan of light, uneven ears above the shorter stubble.
   // Background stalks survive the near-mesh cutoff.
@@ -42,7 +42,7 @@ function plants(tile,p,u,grain,r){
     for(let j=0;j<11;j++){
       const d=dir(j*2.4),rad=j/10
       const reach=r(.16,.26)+rad*.31,lift=h*(1.12-rad*.54)
-      leaf(j%2?n:m,add(p,d,.015),d,y-.032,reach,lift,r(.018,.09)+.157*rad,.068+.084*rad,scale(hue,r(.92,1.35)))
+      leaf(j%2?n:m,add(p,d,.015),d,y-.032,reach,lift,r(.018,.09)+.157*rad,.068+.084*rad,scale(hue,r(.76,1.11)))
     }
   }else{
     for(let j=0;j<17;j++){
@@ -54,16 +54,24 @@ function plants(tile,p,u,grain,r){
       const g=j<5?m:n
       g.tri(base,at(add(top,v,-.012),level),at(add(top,v,.012),level),hue)
       const end=at(tip,level+r(.146,.228))
-      const q=add(top,d,.028),l=at(add(q,v,-.034),level+.069),right=at(add(q,v,.034),level+.069)
-      const ear=at(top,level-.022)
-      g.tri(ear,l,right,scale(seed,.92))
-      g.tri(l,end,right,seed)
-      const side=at(add(q,d,.03),level+.066)
-      n.tri(ear,side,end,seed)
+      // Rounded heads read against both sky and stubble. Keep the
+      // narrow side of the ear, even when viewed down the row.
+      const q=add(top,d,.028)
+      const k=g.vertex(at(top,level-.022),[0,1,0],0,0,T.solid,scale(seed,.64))
+      const node=(axis,w,light)=>{
+        const pos=at(add(q,axis,w),level+.072)
+        const sign=Math.sign(w)
+        g.vertex(pos,norm([axis[0]*sign,.74,axis[1]*sign]),.5,.5,T.solid,scale(seed,light))
+      }
+      node(v,-.035,.96)
+      node(d,.026,1.07)
+      node(v,.035,.98)
+      g.vertex(end,[0,1,0],.5,1,T.solid,seed)
+      g.indices.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
       if(j%2){
-        const node=at(add(b,d,.107),y+h*.42)
-        n.tri(base,at(add(b,v,.03),y+.036),node,hue)
-        n.tri(node,at(add(top,v,.058),level-.2),at(add(tip,v,.24),level-.115),scale(hue,1.23))
+        const bend=at(add(b,d,.107),y+h*.42)
+        n.tri(base,at(add(b,v,.03),y+.036),bend,hue)
+        n.tri(bend,at(add(top,v,.058),level-.2),at(add(tip,v,.24),level-.115),scale(hue,1.23))
       }
     }
   }
@@ -97,7 +105,7 @@ function bale(tile,p,u,r){
     for(let i=0;i<=21;i++){
       const a=i*.645,w=radius*(.067+.039*i)
       const l=point(a,w),h=point(a,w+.027)
-      if(i)n.quad(prev,edge,h,l,scale(colour,.579),T.wood)
+      if(i)n.quad(prev,edge,h,l,scale(colour,.694),T.wood)
       prev=l;edge=h
     }
   }
@@ -131,7 +139,7 @@ function frame(tile,p,u,r){
       const joint=pt(x,z,mid)
       const axis=unit(add([(i%2?-1:1)*u[0],(i%2?-1:1)*u[1]],v,s*r(-.5,1.4)))
       const stem=add(add(p,u,x),v,z)
-      leaf(m,stem,axis,y+mid,r(.18,.302),r(.047,.142),r(.052,.165),r(.067,.128),scale(colour,r(.91,1.32)))
+      leaf(m,stem,axis,y+mid,r(.18,.302),r(.047,.142),r(.052,.165),r(.067,.128),scale(colour,r(.76,1.13)))
       if(i>2&&i%3===0){
         const bud=pt(x,z+s*.05,mid-.152)
         n.tri(joint,pt(x+.034,z,mid),bud,0xd0d66b)
