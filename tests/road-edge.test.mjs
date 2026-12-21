@@ -233,3 +233,34 @@ test('a dry paving blend cannot spread a false water ink or cross a real channel
   resolveSurface(data,res,{},null,true)
   for(let k=0;k<data.length;k+=4)assert.equal(data[k]>>3===5,k/4%res>=10)
 })
+
+test('a sloping paved bank cannot mistake blended sand or water for a road along the shore',()=>{
+  for(const [bank,ramp] of [[7,[28,28,32,36,36,44,44,60]],[5,[28,28,29,33,37,42,44,44]]]){
+    for(const vertical of [false,true])for(const reverse of [false,true])for(const flip of [false,true]){
+      const data=new Uint8Array(8*8*4),sector={}
+      function at(i,j){
+        if(reverse)i=7-i
+        if(flip)j=7-j
+        return 4*(vertical?i*8+j:i+j*8)
+      }
+      for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+        data.set([j<3?28:j===3?ramp[i]:groundInk(bank),195,128,255],at(i,j))
+      }
+      resolveSurface(data,8,sector,null,true)
+      assert.equal(sector.terrainMaterials,(1<<3)|(1<<bank))
+      for(let i=0;i<8;i++){
+        assert.equal(data[at(i,2)]>>3,3)
+        assert.equal(data[at(i,4)]>>3,bank)
+      }
+    }
+  }
+})
+
+test('a shadow beside an angled pavement needs a real water sample to turn wet',()=>{
+  for(const near of [43,45]){
+    const data=new Uint8Array(8*8*4)
+    for(let i=0;i<64;i++)data.set([i%8<3?28:i%8===3?38:i%8===4?near:76,194,129,255],i*4)
+    resolveSurface(data,8,{},null,true)
+    for(let i=0;i<8;i++)assert.notEqual(data[(i*8+3)*4]>>3,5)
+  }
+})

@@ -373,20 +373,24 @@ const pavementInk=groundInk(paving),carriageInk=groundInk(asphalt)
 // and 4 are neutral (rounding after a shadow multiply). Paver cells
 // have three levels each towards asphalt or earth. Other cells can
 // only blend towards pavers. See walkSample in the terrain shader.
-function walkEdge(a,v,b,k,fringe){
+function walkPair(a,b,v){
   const left=Math.abs(a-pavementInk)<=1
   if(!left&&Math.abs(b-pavementInk)>1)return -1
   const far=left?b:a,c=(far&248)+4
   if(Math.abs(far-c)>1)return -1
   if(c===pavementInk)return Math.abs(v-c)<=1?c:-1
-  const street=c===carriageInk||c>=groundInk(20)&&c<=groundInk(26)
-  if(c>groundInk(leaves)&&c!==groundInk(mats.blend)&&!street)return -1
+  // A shadow on the verge can round to either side of water.
+  if(c===groundInk(sea)&&far!==c)return -1
   const t=(v-pavementInk)/(c-pavementInk)
-  if(t<-.14||t>1.14)return -1
-  if(!street||c===carriageInk){
+  return t<-.14||t>1.14?-1:c
+}
+function walkEdge(c,v,k,fringe){
+  if(c===pavementInk)return c
+  const t=(v-pavementInk)/(c-pavementInk)
+  if(c<=groundInk(leaves)||c===groundInk(mats.blend)||c===carriageInk){
     if(t<=.5){
       const part=Math.round(t*6)
-      if(part>0)fringe.push(k*8+(street?3-part:4+part))
+      if(part>0)fringe.push(k*8+(c===carriageInk?3-part:4+part))
     }else{
       const part=Math.round((1-t)*12)
       if(part>0)fringe.push(k*8+((4+part)&7))
@@ -411,9 +415,16 @@ function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
     // a flat colour. Read the opposing sides of the pavement before
     // allowing a diagonal neighbour to pull paving out onto asphalt.
     const x=k%row
-    let value=x&&x<row-4?walkEdge(data[k-4],v,data[k+4],k,fringe):-1
-    if(value<0&&k>=row&&k+row<data.length)value=walkEdge(data[k-row],v,data[k+row],k,fringe)
-    if(value>=0){data[k]=value;return}
+    const across=x&&x<row-4?walkPair(data[k-4],data[k+4],v):-1
+    const along=k>=row&&k+row<data.length?walkPair(data[k-row],data[k+row],v):-1
+    // A run along the slope may look like asphalt when it is just
+    // a partial sample of sand or water. Prefer the full ink range.
+    const c=across<0||along>=0&&Math.abs(along-pavementInk)>Math.abs(across-pavementInk)?along:across
+    if(c>=0){
+      const value=walkEdge(c,v,k,fringe)
+      data[k]=value>>3===sea&&dryEdge?dryEdge(k)??value:value
+      return
+    }
   }
   let best=256,next=v
   const x=k%row,edge=x===0||x===row-4
