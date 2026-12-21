@@ -69,7 +69,7 @@ function stock(g,source,drops=[]){
   for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
   }
-  for(const d of drops)if(d.outfit||raidDrop(d))ids.add(d.id)
+  for(const d of drops)if(d.outfit||raidDrop(d)||g.storedFabrics[d.id])ids.add(d.id)
   return Array.from(ids,id=>{
     const row=[id,g.cache[id]??null,g.storedExpiry[id]??null,
       g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null]

@@ -142,6 +142,21 @@ test('loot panel messages are one-shot and stale withdrawals cannot reach a dist
   assert.equal(g.cache[target].water,1)
 })
 
+test('a visible pile beyond reach keeps its fabric on export and a pending shell cannot reroll',()=>{
+  const g=start('survival'),client=start('survival')
+  client.serverReplica=true
+  const pos=[g.p[0],g.p[1]+8]
+  const pile=g.addDrop(pos,'dropped',null,{found_jeans:1})
+  const other=g.addDrop(pos,'dropped',null,{water:1})
+  g.storedFabrics[pile.id]={found_jeans:{color:0x335599,pattern:'plain'}}
+  assert(applyFrame(client,makeFrame(g)))
+  const copy=client.snapshot()
+  assert.deepEqual(copy.cache[pile.id],{found_jeans:1})
+  assert.deepEqual(copy.storedFabrics[pile.id],g.storedFabrics[pile.id])
+  assert.deepEqual(copy.cache[other.id],{})
+  assert(!Object.hasOwn(client.cache,other.id))
+})
+
 test('a camp full of clothes sends the open crate first and delivers complete nearby rows within budget',()=>{
   const g=start('survival'),client=start('survival'),tx={},rx={}
   const cuts=[...recoverable.values()].slice(0,42)
