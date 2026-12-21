@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Mesh,Scene,ShaderMaterial,Vector3} from 'three'
+import {DoubleSide,Group,Mesh,Raycaster,Scene,ShaderMaterial,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {world} from './fixture.mjs'
+import {starterDNA} from '../src/wardrobe/identity.js'
+import {changeBuild} from '../src/wardrobe/dna.js'
+import {world,input} from './fixture.mjs'
 import {outfits,Survivor} from '../src/survivor.js'
 import {gunIds} from '../src/field-kit.js'
 import {FieldProps,propMesh} from '../src/field-props.js'
@@ -69,5 +71,48 @@ for(const name of Object.keys(outfits))test(name+' inventory attaches the equipp
     }
     assert.equal(root.parent,null)
     assert(player.root.visible)
+  }
+})
+
+test('the lit torch stays on the outer chest through a refit, walk and sprint',async()=>{
+  for(const name of Object.keys(outfits)){
+    const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
+    const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+    const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+    const player=new Survivor({material:()=>new ShaderMaterial({side:DoubleSide})},name,{root,mesh,animations})
+    const g=world({mode:'explore',outfit:name})
+    const lamp=new Group(),lens=new Group(),origin=new Vector3()
+    const gear=Object.assign(new Gear(),{root:new Group(),slots:{lamp},lens,rations:new Map()})
+    gear.root.matrixAutoUpdate=false
+    gear.root.add(lamp)
+    lamp.add(lens)
+    lens.position.set(0,.155,.039)
+    const view={player,uniforms:{lampOrigin:{value:origin}}}
+    const ray=new Raycaster()
+    const depth=y=>{
+      ray.ray.origin.set(0,y,.08).applyMatrix4(lamp.matrixWorld)
+      ray.ray.direction.set(0,0,-1).transformDirection(lamp.matrixWorld)
+      return (ray.intersectObject(player.clothes,false)[0]?.distance??Infinity)-.08
+    }
+    for(const build of ['Regular','Skinny','Heavy']){
+      g.dna=changeBuild(starterDNA(name),build)
+      for(const keys of [{},{s:true,slow:true},{s:true,run:true}]){
+        for(let i=0;i<34;i++){
+          g.update(1/60,{...input,...keys})
+          player.pose(g,g.time,1/60)
+          root.updateMatrixWorld(true)
+          if(i%10!==3)continue
+          g.torch=true
+          gear.sync(view,g)
+          assert(gear.root.visible)
+          assert(origin.distanceTo(lens.getWorldPosition(new Vector3()))<1e-6)
+          const label=name+' '+build+' '+i
+          assert(depth(.155)>-.03,'buried lens '+label)
+          assert(depth(.13)<.039||depth(.10)<.019,'detached lamp '+label)
+        }
+      }
+    }
+    gear.sync(view,{...g,torch:false})
+    assert(!gear.root.visible)
   }
 })
