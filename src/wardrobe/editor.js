@@ -1,7 +1,7 @@
 import {bodyTypes,buildFields,underwearField} from './physique.js'
 import {fields,groups,limitByte} from './dna.js'
 import {SurvivorDraft} from './studio-draft.js'
-import {buildChoices,sectionTitles,traitRows} from './studio-view.js'
+import {buildChoices,hairPreview,sectionTitles,traitRows} from './studio-view.js'
 
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0]
 const all=fields.map((_,i)=>i)
@@ -25,8 +25,9 @@ export function mountEditor(fitting,app,stand){
   const tools=one('.studioTools'),code=by('dnaCode'),note=by('dnaNote')
   let draft,group='Look',tool='',returnTo,timer,expanded,scroll=0
   let locks=new Set()
-  const report=text=>{
+  const report=(text,announceOnly=false)=>{
     clearTimeout(timer)
+    note.classList.toggle('srOnly',announceOnly)
     note.textContent=text
     if(text)timer=setTimeout(()=>{note.textContent=''},2600)
   }
@@ -61,6 +62,7 @@ export function mountEditor(fitting,app,stand){
   }
   function render(){
     const values=draft.values
+    fitting.section=group
     box.classList.toggle('usingTool',!!tool)
     tools.hidden=!tool
     for(const section of tools.querySelectorAll('[data-tool]'))section.hidden=section.dataset.tool!==tool
@@ -102,9 +104,15 @@ export function mountEditor(fitting,app,stand){
   }
   const showGroup=name=>{
     const changeCamera=closeView(name)!==closeView(group)||group===name
+    const changeTarget=name==='Profile'||group==='Profile'
     group=name
     render()
-    if(changeCamera)fitting.setView(closeView(name))
+    if(changeCamera||changeTarget&&fitting.framing!=='face')fitting.setView(closeView(name))
+    else if(changeTarget){
+      // Keep the current magnification, but discard a pan from the old target.
+      fitting.pan=0
+      fitting.updateCamera()
+    }
     page.scrollTop=0
     action(group).focus({preventScroll:true})
   }
@@ -254,6 +262,7 @@ export function mountEditor(fitting,app,stand){
       history()
       refreshPreview()
       if(group==='Build')showBuild(draft.values)
+      if(i===0)by('hairShade').innerHTML=hairPreview(draft.values)
     }
     range.value=value+min
     if(number!==el||commit)number.value=value+min
@@ -382,8 +391,8 @@ export function mountEditor(fitting,app,stand){
       else if(key.startsWith('zero'))draft.reset([i])
       else random([i])
       refresh()
-      action('more'+i)?.focus({preventScroll:true})
-      if(key.startsWith('lock'))report(fields[i]+(draft.locks.has(i)?' locked for randomisation.':' unlocked.'))
+      action('more'+i)?.focus()
+      if(key.startsWith('lock'))report(fields[i]+(draft.locks.has(i)?' locked for randomisation.':' unlocked.'),true)
     }
   }
 

@@ -8,11 +8,15 @@ To reuse a look on this device, select **Remember this look for new games** befo
 
 Drag horizontally to rotate or vertically to pan. Use the mouse wheel, pinch, or the zoom buttons. With the preview focused, the arrow keys turn the character and plus or minus changes the zoom. **Full body** fits the character from head to toe. **Face** takes you to a close-up. The Face, Eyes, Nose & lips and Hair sections start close. In close-up, the camera temporarily hides hats, helmets, glasses and masks. **Show headgear** lets you check the complete look again. Your equipment stays the same.
 
+In **Nose & lips**, zoom past the Face view to bring the nose tip and smile to the centre of the preview. Choose **Face** to return to the portrait.
+
 Open **Preview** to try Idle, Walk, Sprint or Talk, adjust the lighting or check six infection stages. The survivor starts healthy. The preview settings do not affect the survivor code.
 
 Choose **Bra + G-string** to remove the cosmetic outfit and open **Build**. The fitted bra and G-string stay opaque. **Outfit** puts the same clothes back on. You can switch between them without losing your edits. Selecting a different clothing style in **Look** shows that outfit. Both the survivor code and the game save remember the choice. Equipment you put on during play still appears.
 
 In **Look**, use the colour swatches for complexion, hair and eyes. The selected colour has a check mark and a name. Select a style by name or step through it with the arrows. Age displays the 64 appearance settings as adult years from 18 to 81. You can drag a slider or type the exact number into its value box.
+
+**Base hair colour** keeps your choice as the survivor ages. The small swatch below shows the shade at the current age, including any greying. For Hiker and Fisherman, **Hair → Facial hair** offers Clean shaven, Stubble and Beard. Only Beard has a length control. Existing survivor codes keep their appearance.
 
 The first three sliders in **Build** are **Breast**, **Waist** and **Hip**. Each reads from 0 to 63. Breast adjusts projection separately from **Chest width**, with 32 keeping the current physique’s natural contour.
 
