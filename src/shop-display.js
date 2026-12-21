@@ -34,6 +34,7 @@ export function streetCanopy(tile,shop,q,u,x,w,y){
     n.beam(at(q(dx,.137),y+1.991),at(q(dx,deep),y+2.317),.04,frame,T.metal,4)
     n.box(q(x+sign*w*.262,.588),y+2.314,Math.min(w*.32,1.368),.04,.139,chalk,T.light,u,true)
   }
+  return deep+.075
 }
 
 function tyres({m,n,q,h,u,shop}){

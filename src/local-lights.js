@@ -50,7 +50,7 @@ export class LampPool{
     this.chosen=Array(count)
     this.score=new Float64Array(count)
   }
-  select(lights,p,y,day){
+  select(lights,p,y,day,shopPower){
     const {slots,chosen,score}=this
     chosen.fill(null)
     score.fill(Infinity)
@@ -64,6 +64,12 @@ export class LampPool{
       // visible from the foot even in a kitchen full of small pendants.
       if(l.metro&&l.signal)rank*=.28
       else if(l.kind==='stair')rank*=.178
+      else if(l.kind==='fascia'){
+        // A twilight sign should not displace a working streetlight
+        // while the brass shades are barely visible.
+        if(!shopPower)continue
+        rank*=.47/shopPower
+      }
       else if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
       else if(l.kind==='display'||l.fitting)rank*=.758
       else if(l.bounds)rank=rank*1.34+14
@@ -83,7 +89,7 @@ export class LampPool{
       (p[0]-this.x)**2+(p[1]-this.z)**2>24**2
     this.time=g.time;this.day=day;this.x=p[0];this.z=p[1]
     if(jump)for(const s of slots){s.lamp=null;s.alpha=0}
-    this.select(lights,p,g.flight?.y??g.y,day)
+    this.select(lights,p,g.flight?.y??g.y,day,u.shopPower?.value)
     for(const s of slots){
       if(!s.lamp)continue
       let j=0
@@ -108,6 +114,14 @@ export class LampPool{
       }
       const l=s.lamp,c=l.ink,b=l.bounds
       const energy=s.alpha*s.alpha*(3-2*s.alpha)
+      if(l.kind==='fascia'){
+        // The two brass shades share one slot. A tag above the neon
+        // strength range uses the free box for normal, span and overhang.
+        v.set(l.p[0]-x,l.y,l.p[1]-z,u.shopPower.value*energy)
+        u.lampBounds.value[i].set(l.out[0],l.out[1],l.gap,l.depth||0)
+        tint.set(1.54,.941,.456,4)
+        continue
+      }
       v.set(l.p[0]-x,l.y,l.p[1]-z,power(l,day,g.time,u.steadyLights?.value)*energy)
       if(b){
         // Negative w reserves a volume inside this storey. Positive w

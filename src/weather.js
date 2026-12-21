@@ -158,7 +158,7 @@ export class LampHalos extends Points{
   constructor(uniforms){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new BufferAttribute(new Float32Array(64*3),3).setUsage(DynamicDrawUsage))
-    geometry.setAttribute('marine',new BufferAttribute(new Uint8Array(64),1).setUsage(DynamicDrawUsage))
+    geometry.setAttribute('marine',new BufferAttribute(new Float32Array(64),1).setUsage(DynamicDrawUsage))
     super(geometry,new ShaderMaterial({uniforms,transparent:true,blending:AdditiveBlending,depthWrite:false,
       vertexShader:`
       uniform float day,screenHeight,mistLevel,rain,fog;
@@ -177,7 +177,13 @@ export class LampHalos extends Points{
           spread=7.37+2.7*damp;
           p.xyz*=1.-min(.71,1.84/max(.1,d));
         }
-        intensity=fade*(1.-smoothstep(.14,.69,day))*exp(-d*fog*mix(.39,.18,marine))*(.67+damp);
+        if(marine<0.){
+          // Small shielded fittings get a soft nimbus below the hood.
+          spread=.51+.61*damp;
+          fade=-marine*(.23+.34*damp);
+          p.xyz*=1.-min(.26,.124/max(.1,d));
+        }
+        intensity=fade*(1.-smoothstep(.14,.69,day))*exp(-d*fog*mix(.39,.18,max(.0,marine)))*(.67+damp);
         gl_Position=projectionMatrix*p;
         gl_PointSize=clamp(screenHeight*projectionMatrix[1][1]*spread/max(1.,-p.z),9.,192.);
       }`,
@@ -193,7 +199,7 @@ export class LampHalos extends Points{
     this.frustumCulled=false
     this.layers.enable(2)
   }
-  sync(tiles,p,origin){
+  sync(tiles,p,origin,pool){
     const {position:pos,marine}=this.geometry.attributes
     let count=0,tail=pos.count-1
     if(this.material.uniforms.day.value<.69){
@@ -211,6 +217,20 @@ export class LampHalos extends Points{
           const i=count<pos.count?count++:tail--
           pos.setXYZ(i,l.p[0]-origin[0],l.y-.046,l.p[1]-origin[1])
           marine.setX(i,l.marine?1:0)
+        }
+      }
+    }
+    // Unused points can light the paired brass shades on a storefront.
+    // Street and harbour lights retain first claim on the full budget.
+    if(pool&&this.material.uniforms.day.value<.69&&count<pos.count){
+      const energy=this.material.uniforms.pools.value
+      for(let i=0;i<pool.slots.length&&count+1<pos.count;i++){
+        const l=pool.slots[i].lamp
+        if(l?.kind!=='fascia'||!energy[i].w)continue
+        const dx=l.out[1]*l.gap,dz=-l.out[0]*l.gap
+        for(let j=-1;j<=1;j+=2){
+          pos.setXYZ(count,energy[i].x+j*dx,l.y-.021,energy[i].z+j*dz)
+          marine.setX(count++,-energy[i].w)
         }
       }
     }

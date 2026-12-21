@@ -155,6 +155,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
 | Resolve vehicle impacts with wildlife | [vehicle-contact](src/vehicle-contact.js) → [wildlife-contact](src/wildlife-contact.js) → [wildlife](src/wildlife.js) → [cattle](src/cattle.js) → [cattle-pose](src/cattle-pose.js) → [wildlife-view](src/wildlife-view.js) | [wildlife-contact](tests/wildlife-contact.test.mjs) · [wildlife](tests/wildlife.test.mjs) |
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
+| Shelter on a wet shopping street | [storefronts](src/buildings.js) → [shop canopies](src/shop-display.js) → [awning runoff](src/awning.js) · [local lights](src/local-lights.js) → [shop lighting](src/shop-light.js) → [shaders](src/shaders.js) · [rain and halos](src/weather.js) → [renderer](src/renderer.js) | [shopfronts](tests/shop-weather.test.mjs) · [render](tests/render.test.mjs) |
 | Show warnings with sound muted | [events](src/audio.js) → [caption rules and direction](src/captions.js) → [HUD](src/shell.html) · [settings](src/panels.js) | [caption coverage and warning direction](tests/captions.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Find and enter parked cars, restore saved kerb spaces | [streets](src/streets.js) → [parking](src/parking.js) → [tiles](src/tiles.js) → [vehicles](src/vehicles.js) → [game](src/game.js) | [city-parking](tests/city-parking.test.mjs) |
@@ -321,8 +322,8 @@ Sample the shared height and water surveys, bend road surfaces, blend banks and 
 Advance local weather, snow and light. Inspect sky controls, drifting frost, particles and smoke.
 
 - **Source** [climate](src/climate.js) · [weather](src/weather.js) · [sky](src/sky.js) · [sky-controls](src/sky-controls.js) · [frost](src/frost.js) · [effects](src/effects.js) · [plumes](src/plumes.js) · [fire](src/fire.js)
-- **Source** [density](src/density.js) · [traces](src/traces.js)
-- **Tests** [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) · [flow-layers](tests/flow-layers.test.mjs)
+- **Source** [density](src/density.js) · [traces](src/traces.js) · [awning runoff](src/awning.js) · [shop lighting](src/shop-light.js)
+- **Tests** [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) · [flow-layers](tests/flow-layers.test.mjs) · [rain and storefronts](tests/shop-weather.test.mjs)
 
 ### City levels and stations
 
