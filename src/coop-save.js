@@ -46,7 +46,8 @@ export function validateCheckpoint(game,personal,shared){
   validateSurvivor(personal,game.seed)
   check(record(personal.fridges)&&record(personal.finishedShelves)&&record(personal.harvest)&&
     record(personal.storedExpiry)&&record(personal.killed)&&Array.isArray(personal.closed)&&personal.closed.every(id))
-  check(!personal.drops.some(f=>mirror(f.id))&&![personal.cache,personal.storedExpiry].some(o=>Object.keys(o).some(mirror)))
+  check(!personal.drops.some(f=>mirror(f.id))&&
+    ![personal.cache,personal.storedExpiry,personal.storedFabrics||{}].some(o=>Object.keys(o).some(mirror)))
 }
 
 export function checkpoint(g,leader){
@@ -56,6 +57,7 @@ export function checkpoint(g,leader){
   const doors=new Set(s.open)
   const personal=g.dead||s.health<=0?null:{
     ...s,cache:select(s.cache,personalKey),storedExpiry:select(s.storedExpiry,personalKey),
+    storedFabrics:select(s.storedFabrics||{},personalKey),
     harvest:{...s.harvest,regrowth:select(s.harvest.regrowth,personalKey)},
     finishedShelves:select(s.finishedShelves,personalKey),
     drops:s.drops.filter(f=>!mirror(f.id)),

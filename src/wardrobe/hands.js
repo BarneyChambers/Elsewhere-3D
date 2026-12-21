@@ -17,9 +17,9 @@ function digit(b,j,c,s,path,nail,broken){
     if(n)return ring(n,(u,v)=>point(u,v,c,shade))
     return [-.58,0,.58].map(u=>point(u,1-.51*u*u,nail,1))
   }
-  const rows=path.map((_,r)=>row(r,8))
+  const rows=path.map((_,r)=>row(r,nail?8:6))
   Form.prototype.loft.call(b,rows,2)
-  if(!nail)return
+  if(!nail)return flexDigits(b,s,rows)
   // A shallow, curved plate follows the dorsal arc. A broken nail
   // finishes at the first bevel, short of the pad of the finger.
   const plate=[row(length-4,0,1.04),row(length-3,0,1.066)]
@@ -30,6 +30,61 @@ function digit(b,j,c,s,path,nail,broken){
       const source=rows[length-4+r][(k+7)%8]
       b.normals[plate[r][k]].copy(b.normals[source])
     }
+  }
+  if(length===turns.length)flexDigits(b,s,rows,plate)
+}
+
+// Bake one hinge per cross section. Integrating the turned segments
+// keeps their lengths and the thickness of the pads as the hand closes.
+// Offset from that hinge uses the two spare motion bytes on the fingers.
+// Store the angle as a negative wind weight. The nail follows its pad.
+function curlTable(angles){
+  return angles.map((angle,i)=>{
+    if(!i)return null
+    const arc=(angles[i-1]+angle)*.5
+    return {angle,cos:Math.cos(arc)-1,sin:Math.sin(arc),pivot:.5/Math.tan(angle*.5)}
+  })
+}
+const turns=curlTable([0,.36,.53,.78,1.15,1.29,1.48,1.69,1.75,1.75,1.75])
+const gloveTurns=curlTable([0,.45,.85,1.49,1.65])
+
+// The stitched cover follows the same knuckle arc as a bare hand.
+// Keep the pinkie shorter and graduate the resting curl across the palm.
+export function gloveFinger(b,j,c,s,k){
+  const size=b.person?.female?.94:1
+  const radius=(k===3?9.6:11)*size
+  const bend=[12,18,27,33][k]
+  const span=[79,84,76,61][k]*size-bend*.24
+  const point=(u,x,r,shade)=>[390+x-bend*u*u,766-span*u,27+size*(31-20.5*k+(1.5-k)*u),radius*r,shade]
+  digit(b,j,c,s,[point(0,1,1.1,.86),point(.32,10,1,1),point(.59,13,.92,.92),
+    point(.89,11,.83,1),point(1,7,.44,.89)])
+}
+
+function flexDigits(b,s,rows,nail){
+  if(!b.flexHands)return
+  const angles=nail?turns:gloveTurns
+  let ax=0,ay=0,dx=0,dy=0
+  for(let r=0;r<rows.length;r++){
+    const ids=rows[r],a=b.points[ids[0]],d=b.points[ids[ids.length/2]]
+    const x=(a.x+d.x)*.5,y=(a.y+d.y)*.5
+    if(r){
+      const {angle,cos:c,sin,pivot}=angles[r],t=s*sin
+      dx+=c*(x-ax)+t*(y-ay)
+      dy+=c*(y-ay)-t*(x-ax)
+      // Solve (rotation - identity) * offset = displacement.
+      const k=s*pivot
+      const hingeX=x+dx*.5+k*dy,hingeY=y+dy*.5-k*dx
+      const mark=i=>{
+        const p=b.points[i]
+        b.uv[i*2]=-angle
+        b.lids[i*2]=.016*(p.x-hingeX)/96
+        b.lids[i*2+1]=(p.y-hingeY)/96
+      }
+      for(const i of ids)mark(i)
+      const plate=nail?.[r-rows.length+4]
+      if(plate)for(const i of plate)mark(i)
+    }
+    ax=x;ay=y
   }
 }
 

@@ -1,12 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {Ray,Vector3} from 'three'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {features,face} from '../src/wardrobe/portrait.js'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {leg} from '../src/wardrobe/patterns.js'
+import {bodice} from '../src/wardrobe/bodice.js'
 import {hand} from '../src/wardrobe/equipment.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
@@ -50,6 +53,105 @@ test('portrait atlas stays in its assigned column at every mapped distance',()=>
       assert.equal(pixels>0,lod===0||stage>=0&&lod===1)
       inspect(geo)
     }
+  }
+})
+
+function portrait(name,lod=0,gear={},changes={}){
+  const {state,traits}=identity(starterDNA(name))
+  const person={...features(state,name==='female-mechanic',traits),...changes}
+  const b=new Tailor(tall,3,lod,state.seed,false,person)
+  face(b,person,gear)
+  return b
+}
+
+test('starter hair and skin fit the original vertex and triangle budgets at every detail',()=>{
+  const men=[[3207,5276],[675,1121],[130,212]]
+  const women=[[3083,5083],[640,1068],[158,260]]
+  for(const name of ['hiker','female-mechanic','fisherman'])for(const lod of [0,1,2]){
+    const [vertices,triangles]=(name==='female-mechanic'?women:men)[lod]
+    const b=portrait(name,lod)
+    assert(b.points.length<=vertices&&b.triangles.length<=triangles*3,name+' detail '+lod)
+    inspect(b.finish())
+  }
+})
+
+test('beard length moves a broad chin, and face coverings suppress the beard',()=>{
+  for(const name of ['hiker','fisherman']){
+    const beard=(length,gear)=>{
+      const b=portrait(name,0,gear,{beardLength:length})
+      const eye=b.fit('Head',0,1640,0)
+      return b.points.filter((p,i)=>b.finishData[4*i]===-3&&p.z>eye.z&&p.y<eye.y-70)
+        .map(p=>p.clone().sub(eye))
+    }
+    const chin=length=>{
+      const hair=beard(length)
+      const low=Math.min(...hair.map(p=>p.y))
+      // Both sides should reach the bottom six millimetres of the
+      // beard. A pointed wedge on the centreline fails at either end.
+      for(const side of [-1,1])assert(hair.some(p=>p.y<=low+6&&side*p.x>15))
+      return low
+    }
+    assert(chin(29)<chin(8)-14)
+    assert.equal(beard(29,{respirator:true}).length,0)
+    assert.equal(beard(29,{mask:'balaclava'}).length,0)
+  }
+})
+
+test('side skin keeps cheek detail behind both ears without beard dye on the nape',()=>{
+  for(const name of ['hiker','female-mechanic','fisherman']){
+    const b=portrait(name),shaved=portrait(name,0,{},{beard:false,stubble:false})
+    const eye=b.fit('Head',0,1640,0)
+    const sides=new Set()
+    for(const [i,p] of b.points.entries()){
+      const x=p.x-eye.x,z=p.z-eye.z
+      if(b.finishData[4*i]>-3.5||p.y>eye.y||z>=-20||z< -60||Math.abs(x)<55)continue
+      assert(b.finishData[4*i+1]>.3)
+      const y=887*b.finishData[4*i+3]
+      assert(y>350&&y<630)
+      for(let k=3*i;k<3*i+3;k++)assert.equal(b.color[k],shaved.color[k])
+      sides.add(Math.sign(x))
+    }
+    assert.equal(sides.size,2)
+  }
+})
+
+test('a wide jaw stays inside the portrait crop and clear of the inner ear',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const name of ['hiker','female-mechanic','fisherman'])for(const ear of [.82,1.1]){
+    const female=name==='female-mechanic'
+    const b=portrait(name,0,{},{width:female?1.015:1.056,jaw:female?.985:1.126,ear})
+    const {points,triangles,finishData:f}=b
+    const first=points.findIndex((_,i)=>f[4*i]===-4)
+    assert(first>0)
+    let checks=0,crop=0
+    for(let i=0;i<points.length;i++){
+      if(i<first&&f[4*i]<-3.5&&f[4*i+1]>.4&&887*f[4*i+3]>730){
+        const x=Math.abs(-1774*f[4*i+2]-(female?450:1342))
+        assert(x<(female?260:325),name+' samples the jaw background at '+x)
+        crop++
+      }
+      if(f[4*i]!==-4||Math.abs(f[4*i+1]-.41)>.001)continue
+      ray.origin.copy(points[i])
+      ray.direction.set(Math.sign(ray.origin.x),0,0)
+      for(let k=0;k<triangles.length;k+=3){
+        if(triangles[k]>=first)continue
+        const a=points[triangles[k]],d=points[triangles[k+1]],c=points[triangles[k+2]]
+        assert(!ray.intersectTriangle(a,d,c,false,hit),name+' cheek crosses ear at '+i)
+      }
+      checks++
+    }
+    assert(crop>10&&checks===22,[name,crop,checks].join(' '))
+  }
+})
+
+test('skin coordinates keep their spacing around the neck and never collapse on the flanks',()=>{
+  const person=features(dress(1,42))
+  const b=new Tailor(tall,3,0,42,false,person)
+  const {grid,ys}=bodice(b,{color:person.skin},997,0,null,true)
+  for(const side of grid)for(const [r,row] of side.entries()){
+    const steps=row.slice(1).map((i,k)=>b.texels[2*i]-b.texels[2*row[k]])
+    assert(Math.min(...steps)>0)
+    if(ys[r]>=1512)assert(Math.max(...steps)<1.25*Math.min(...steps))
   }
 })
 
@@ -174,6 +276,77 @@ test('haircuts change the mesh independently of face shape, and tuck under prote
   }
 })
 
+test('swept and cropped hairlines touch the smoothed forehead',()=>{
+  for(const hairstyle of ['quiff','ponytail','pompadour','crop']){
+    const b=portrait(hairstyle==='ponytail'?'female-mechanic':'fisherman',0,{},{hairstyle})
+    const eye=b.fit('Head',0,1640,0)
+    const centre=b.points.map((_,i)=>i).filter(i=>{
+      const p=b.points[i]
+      return Math.abs(p.x-eye.x)<.01&&p.y>eye.y+21&&p.z>eye.z+52
+    })
+    const root=centre.find(i=>b.finishData[4*i]===-3&&b.finishData[4*i+1]<0)
+    assert.notEqual(root,undefined,hairstyle)
+    const p=b.points[root]
+    const skin=centre.filter(i=>b.finishData[4*i]<-3.5).sort((a,d)=>b.points[a].y-b.points[d].y)
+    const high=skin.findIndex(i=>b.points[i].y>p.y)
+    assert(high>0,hairstyle)
+    const low=skin[high-1],a=b.points[low],d=b.points[skin[high]]
+    const t=(p.y-a.y)/(d.y-a.y)
+    assert(Math.abs(p.z-a.z-(d.z-a.z)*t)<1.5,hairstyle)
+    assert(b.normals[root].dot(b.normals[low])>.93)
+  }
+})
+
+test('close waves and bobs share a continuous strand surface from crown to moving ends',()=>{
+  for(const hairstyle of ['waves','bob','lob','fringe','coils']){
+    const b=portrait('female-mechanic',0,{},{hairstyle})
+    const eye=b.fit('Head',0,1640,0)
+    const parent=b.points.map((_,i)=>i)
+    const root=i=>{
+      while(parent[i]!==i)i=parent[i]
+      return i
+    }
+    for(let j=0;j<b.triangles.length;j+=3){
+      const a=b.triangles[j],c=b.triangles[j+1],d=b.triangles[j+2]
+      parent[root(c)]=parent[root(d)]=root(a)
+    }
+    const hair=parent.map((_,i)=>i).filter(i=>b.finishData[4*i]===-3)
+    const triangles=b.triangles.filter(i=>b.finishData[4*i]===-3).length/3
+    const [points,faces]=hairstyle==='waves'?[2140,3394]:hairstyle==='coils'?[2420,3914]:[1804,2746]
+    assert(hair.length<=points&&triangles<=faces)
+    const crown=hair.reduce((a,i)=>b.points[a].y>b.points[i].y?a:i)
+    const ends=hair.filter(i=>root(i)===root(crown)&&b.points[i].z<eye.z-62&&b.points[i].y<eye.y-84)
+    for(const side of [-1,1])assert(ends.some(i=>side*(b.points[i].x-eye.x)>30))
+    for(const i of ends){
+      assert(b.uv[2*i]>0)
+      assert.equal(b.uv[2*i+1],b.uv[2*crown+1])
+      assert(b.texels[2*i]>0)
+    }
+  }
+})
+
+test('ponytail binding encloses both ends of the gathered section even under a hat',()=>{
+  for(const hat of [undefined,'beanie'])for(const lod of [0,1,2]){
+    const b=portrait('female-mechanic',lod,{hat},{hairstyle:'ponytail'})
+    const axis=hat?'y':'z'
+    const rims=new Map(),tail=[]
+    for(const [i,p] of b.points.entries()){
+      if(b.finishData[4*i]!==-3)continue
+      // The violet binding is the only part with more blue than red.
+      if(b.color[3*i+2]<=b.color[3*i]){tail.push(p);continue}
+      if(!rims.has(p[axis]))rims.set(p[axis],[])
+      rims.get(p[axis]).push(p)
+    }
+    assert.equal(rims.size,2)
+    for(const [station,rim] of rims){
+      const centre=rim.reduce((p,q)=>p.add(q),rim[0].clone().setScalar(0)).divideScalar(rim.length)
+      const radius=Math.min(...rim.map(p=>p.distanceTo(centre)))
+      const enclosed=tail.filter(p=>Math.abs(p[axis]-station)<.001&&p.distanceTo(centre)<=radius+.001)
+      assert(enclosed.length>=rim.length)
+    }
+  }
+})
+
 test('same rig and outfit yield distinct fitted body, facial and garment geometry',()=>{
   const state=dress(1,93)
   const shape=(model,female,single)=>inspect(outfitMesh(tall,model,state,{female,single}))
@@ -251,5 +424,57 @@ test('torn fitted trousers stay outside the skin at both thighs and below the kn
         for(const [i,width] of bare.entries())assert(dressed[i]>width+3,id+' at '+fit+' ring '+i+' LOD '+lod)
       }
     }
+  }
+})
+
+test('the two sideburn edges join the full beard through speech and variation in jaw size',()=>{
+  for(const name of ['hiker','fisherman'])for(const hairstyle of ['crop','curls','quiff','fade','topknot']){
+    for(const jaw of [.8,1.2]){
+      const b=portrait(name,0,{},{jaw,beard:true,hairstyle,beardLength:jaw<1?8:29})
+      const shared=new Map()
+      for(let i=0;i<b.points.length;i++){
+        if(b.finishData[4*i]!==-3||b.uv[2*i+1]!==.094)continue
+        const key=b.points[i].toArray().join(',')
+        const other=shared.get(key)
+        if(other===undefined)shared.set(key,i)
+        else{
+          assert(b.normals[other].equals(b.normals[i]))
+          assert.deepEqual(b.finishData.slice(i*4,i*4+4),b.finishData.slice(other*4,other*4+4))
+          assert.equal(b.lids[2*i+1],b.lids[2*other+1])
+          shared.set(key,-1)
+        }
+      }
+      assert.equal([...shared.values()].filter(i=>i===-1).length,4)
+    }
+  }
+})
+
+test('gather a ponytail above the hood without losing the tie or adding any geometry',()=>{
+  for(const hat of [null,'beanie'])for(const strand of [.83,1.16]){
+    const fit=hood=>portrait('female-mechanic',0,{hat,hood},{hairstyle:'ponytail',strand})
+    const a=fit(false),b=fit(true)
+    const locks=t=>t.points.flatMap((p,i)=>t.uv[2*i+1]===.027?[i]:[])
+    const tail=locks(b)
+    assert(tail.length>60)
+    assert.deepEqual(tail,locks(a))
+    assert.equal(a.points.length,b.points.length)
+    assert.equal(a.triangles.length,b.triangles.length)
+    const bottom=t=>Math.min(...tail.map(i=>t.points[i].y))
+    assert(bottom(b)>bottom(a)+20)
+    const tip=tail.at(-1)*4
+    assert.equal(tall.bones[b.rig[tip+1]].name,'Spine01')
+    assert(b.rig[tip+2]>.9)
+  }
+})
+
+test('the hood gathers long hair without flattening the lower half of the length control',()=>{
+  for(const hairstyle of ['bob','lob','coils','waves','braid','plaits']){
+    const hair=strand=>portrait('female-mechanic',0,{hood:true},{hairstyle,strand}).points
+    const short=hair(.83),medium=hair(1),long=hair(1.16)
+    let growing=0
+    for(const [i,p] of short.entries()){
+      if(p.y>medium[i].y+4&&medium[i].y>long[i].y+4)growing++
+    }
+    assert(growing>80,hairstyle+' only moved '+growing+' points')
   }
 })

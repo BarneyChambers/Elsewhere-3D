@@ -35,7 +35,7 @@ function pointBone(bone,from,to){
   const q=new Quaternion().setFromUnitVectors(from.normalize(),to.normalize())
   setRotation(bone,q.multiply(rotation(bone)))
 }
-function solve(leg){
+function solve(leg,spread=0,basis){
   const {upper,lower,boot,target}=leg
   const h=point(upper),k=point(lower),a=point(boot)
   const footOrientation=rotation(boot)
@@ -49,6 +49,13 @@ function solve(leg){
   const original=a.clone().sub(h).normalize()
   const knee=k.clone().sub(h)
   const bend=knee.clone().addScaledVector(original,-original.dot(knee))
+  if(spread){
+    // Bias the knee plane outwards in the survivor's frame, leaving
+    // both ankles at their measured world-space contact points.
+    const reach=leg.offset?-spread:spread
+    bend.x+=basis[0]*reach
+    bend.z+=basis[2]*reach
+  }
   if(leg.tread){
     bend.normalize().lerp(leg.tread.forward,leg.tread.weight*.91)
   }
@@ -141,6 +148,7 @@ export class Footing{
       anchor:null,offset:i*steps.contact.otherFoot,blend:0
     }))
     for(const leg of this.legs)leg.profile=soleProfile(leg,mesh)
+    this.adjustment={length:.265}
     this.reset()
   }
   reset(){
@@ -185,9 +193,14 @@ export class Footing{
       step.t=Math.min(1,step.t+dt/step.length)
       const swing=smooth((step.t-steps.pivot.plant)/(steps.pivot.land-steps.pivot.plant))
       step.leg.plantedYaw=step.from+turn(step.from,yaw)*swing
+      if(step===this.adjustment){
+        step.leg.stance.x=step.startX+(step.x-step.startX)*swing
+        step.leg.stance.z=step.startZ+(step.z-step.startZ)*swing
+      }
       if(step.t===1)this.pivot=null
     }
-    const pressure=step?Math.sin(step.t*Math.PI)*(step.leg.offset?1:-1):0
+    const lift=step===this.adjustment?.55:1
+    const pressure=step?lift*Math.sin(step.t*Math.PI)*(step.leg.offset?1:-1):0
     this.transfer=decay(this.transfer,pressure,41,dt)
     if(stable){
       const bias=this.transfer*.058
@@ -201,7 +214,7 @@ export class Footing{
       const error=turn(leg.plantedYaw,yaw)
       leg.plantedYaw=yaw-clamp(error,-.81,.81)
       leg.twist=stable?yaw-leg.plantedYaw:decay(leg.twist,0,21,dt)
-      const lifting=step?.leg===leg?Math.sin(Math.PI*clamp((step.t-.083)/.84))**2*.092:0
+      const lifting=step?.leg===leg?Math.sin(Math.PI*clamp((step.t-.083)/.84))**2*.092*lift:0
       leg.lift=decay(leg.lift,lifting,51,dt)
     }
     return planted
@@ -211,15 +224,29 @@ export class Footing{
   stance(actor,leg,target){
     const yaw=actor.poseYaw,p=this.root.position
     const dx=target.x-p.x,dz=target.z-p.z
-    if(!leg.stance){
+    // A landing or a crouched stop can plant the boots well before the
+    // standing clip takes over. Check that plant once after settling and
+    // let the usual turn step bring one boot in at a time, without sliding.
+    if(!leg.stance||leg.stance.check&&actor.balance.idle>.9&&actor.relaxed>.95&&!this.pivot){
       const c=Math.cos(yaw),s=Math.sin(yaw)
-      leg.stance={x:-c*dx-s*dz-actor.balance.shiftX-this.transfer*.058,
-        z:s*dx-c*dz-actor.balance.shiftZ}
+      const x=-c*dx-s*dz-actor.balance.shiftX-this.transfer*.058,z=s*dx-c*dz-actor.balance.shiftZ
+      if(!leg.stance)leg.stance={x,z,check:actor.land>0||actor.crouch>.2}
+      else{
+        const {x:startX,z:startZ}=leg.stance
+        leg.stance.check=false
+        if(Math.hypot(x-startX,z-startZ)>.078){
+          const step=this.pivot=this.adjustment
+          step.leg=leg;step.from=leg.plantedYaw;step.t=0
+          step.startX=startX;step.startZ=startZ;step.x=x;step.z=z
+        }
+      }
     }
     const c=Math.cos(leg.plantedYaw),s=Math.sin(leg.plantedYaw)
     const {x,z}=leg.stance
     const moveX=-c*x+s*z-dx,moveZ=-s*x-c*z-dz
-    const w=Math.min(1,(.174+.183*Math.abs(leg.twist))/(Math.hypot(moveX,moveZ)||1))
+    // A deep crouch puts the rear boot up to 27 cm behind standing.
+    // Keep the original plant through either direction of the crossfade.
+    const w=Math.min(1,(.287+.183*Math.abs(leg.twist))/(Math.hypot(moveX,moveZ)||1))
     target.x+=moveX*w;target.z+=moveZ*w
     leg.shadow.x+=moveX*w;leg.shadow.z+=moveZ*w
   }
@@ -305,7 +332,12 @@ export class Footing{
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}
-    let sink=0
+    // Let a low step open the hips above the raised knee. The original
+    // boot markers and both legs' remaining reach bound any upward motion.
+    const crouch=actor.crouch>.001&&actor.land<.02&&!g.seat&&!actor.treads&&!g.interaction&&!g.down&&!actor.motion?
+      actor.crouch:0
+    const rise=crouch*clamp(.612+.092*actor.move-hips.position.y,0,.122)
+    let sink=-Infinity
     for(const leg of this.legs){
       leg.tread=null
       if(!actor.treads)leg.onTread=false
@@ -411,10 +443,13 @@ export class Footing{
       for(const b of [leg.upper,leg.lower,leg.boot])rotations.push([b,b.quaternion.clone()])
     }
     const onSteps=stair||actor.treads
-    this.sink=decay(this.sink,Math.min(onSteps?.15:.077,sink),sink>this.sink?31:13,dt)
+    const target=clamp(sink,-rise,onSteps?.15:.077)
+    this.sink=decay(this.sink,target,target<0?38:target>this.sink?31:13,dt)
+    // Smooth changes of stance, but never overextend a planted leg.
+    if(this.sink<0)this.sink=Math.max(this.sink,Math.min(0,sink))
     hips.position.y-=this.sink
     hips.updateMatrixWorld(true)
-    for(const leg of this.legs)solve(leg)
+    for(const leg of this.legs)solve(leg,.223*crouch,root.matrixWorld.elements)
   }
 }
 

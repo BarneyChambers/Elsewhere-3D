@@ -8,7 +8,11 @@ import {packAction} from './server-actions.js'
 import {sowingPlan} from './fieldwork.js'
 import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
-import {stamp} from './inventory-art.js'
+import {stamp,packStamp} from './inventory-art.js'
+import {visibleWardrobe} from './wardrobe/gameplay.js'
+import {garments} from './wardrobe/catalogue.js'
+import {coversEquipment,hiddenBy} from './wardrobe/ratings.js'
+import {stackNote,takeAllNote} from './wardrobe/recovery.js'
 import {autoWear,items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
@@ -26,16 +30,21 @@ const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
-function gear(g,selection){
+function gear(g,selection,outfit){
   return (g.equip.neck||Object.keys(g.bag).some(id=>items[id]?.slot==='neck')?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
-    const name=filled?items[id].name:'Empty'
+    // The visible base layer reserves no space. Keep its drop target
+    // available and only offer inventory actions for owned items.
+    const base=!filled&&outfit.findLast(i=>coversEquipment(i.id,slot))
+    const name=filled?items[id].name:base?'Base outfit':'Empty'
     const label=titleOf[slot]
+    const note=base?garments[base.id].name+' · Appearance only. No equipment bonuses.':filled?hiddenBy(outfit,id):''
+    const hint=label+' · '+name+(note?' · '+note:'')
     const state=filled?`data-held="${id}" data-inv="pick:${id}" draggable="false"`:''
     return `<button class="wearSlot ${filled?'filled':''} ${filled&&id===selection?'selected':''}" data-zone="wear" data-slot="${slot}" ${state}
-      aria-label="${label} · ${name}" title="${label} · ${name}" ${filled?'':'aria-disabled="true" tabindex="-1"'}>
-      ${filled?stamp(id):'<span class="seam">+</span>'}<span><small>${label}${slotBonus(id)?' +'+slotBonus(id):''}</small>${name}</span></button>`
+      aria-label="${esc(hint)}" title="${esc(hint)}" ${filled?'':'aria-disabled="true" tabindex="-1"'}>
+      ${filled?packStamp(g,id):'<span class="seam">+</span>'}<span><small>${label}${slotBonus(id)?' +'+slotBonus(id):''}</small>${name}</span></button>`
   }).join('')
 }
 function priceSort(sort){
@@ -48,6 +57,7 @@ function nearby(g,sources,valueOf,sort,selected){
   const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
     const {f,bag,distance}=sources[index]
     const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
+    const stow=f.storage&&stackNote(g,f,selected,true)
     const rows=ids.map(id=>{
       const i=items[id],count=bag[id],direct=count===1&&autoWear(g,id,f)
       const n=direct?Number(canWear(g,id)):fits(g,id,count)
@@ -55,20 +65,22 @@ function nearby(g,sources,valueOf,sort,selected){
       const value=valueOf(id),{unit,rate,label,price,tone,status}=value
       const text=itemMass(count*i.weight)
       const amountLabel=unit?Math.round(sort==='rate'?rate:unit):'—'
-      const help=[direct?'Take and equip':'',label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
+      const note=stackNote(g,f,id)
+      const help=[direct?'Take and equip':'',note,label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
       return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
         <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
-          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
+          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
+          ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
         ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+f.name,'moveCount'):''}
-        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name,'smallGold'):''}
+        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name+(note?' · '+note:''),'smallGold'):''}
       </div>`
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
       ${rows}
-      ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)} Stow selected item</button>
+      ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
         ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
     </section>`
   }).join('')
@@ -86,7 +98,7 @@ function slots(g,selection,groups,valueOf){
         const value=valueOf(id)
         const hint=i.name+amount(n)+(autoWear(g,id)?' · Click to equip':'')+' · '+value.label+' · '+value.price,eq=i.slot&&g.equip[i.slot]===id
         return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" data-worth="${value.tone}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
-          ${stamp(id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
+          ${packStamp(g,id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
         </button>`
       }).join('')}</div></section>`
   }).join('')
@@ -98,23 +110,23 @@ function slots(g,selection,groups,valueOf){
   }
   return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
 }
-function detail(g,id,valueOf){
+function detail(g,id,valueOf,outfit){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
     <small>${Math.round(g.charge)}% charge</small></div></div><p>Press ${keyText('torch')} to toggle the torch, or assign it to a slot below.</p></div>`
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
-  const care=garmentNote(g,id)
+  const care=garmentNote(g,id),cover=worn&&hiddenBy(outfit,id)
   const warning=consumptionWarning(g,i)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect">
-    <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
+    <div class="invIdentity">${packStamp(g,id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
+    <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
     <div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
@@ -123,6 +135,7 @@ function detail(g,id,valueOf){
   </div>`
 }
 function inventoryHTML(g,state,near,selected,sort){
+  const outfit=visibleWardrobe(g).items
   const context=priceContext(g),prices=new Map()
   const valueOf=id=>{
     if(!prices.has(id))prices.set(id,appraise(g,id,context))
@@ -131,6 +144,7 @@ function inventoryHTML(g,state,near,selected,sort){
   const {used,limit}=state
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
+  const bulk=takeAllNote(g,near)
   const free=limit-used
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
@@ -139,7 +153,8 @@ function inventoryHTML(g,state,near,selected,sort){
       <button data-do="close" aria-label="Close inventory">Close ${cap('back')} ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
-        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all '+cap('takeAll'),'all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
+        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all '+cap('takeAll'),'all','Take all nearby'+(bulk?' · '+bulk:''),'gold'):'<small>Within 2.75 m</small>'}</div>
+        ${bulk?'<small class="stackNote">'+esc(bulk)+'</small>':''}
         ${available?priceSort(sort):''}
         <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort,selected)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
@@ -148,14 +163,14 @@ function inventoryHTML(g,state,near,selected,sort){
         <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use ${keyText('modelLeft')} and ${keyText('modelRight')} to rotate."></canvas>
         <small>↔ &nbsp; Drag to rotate</small></div>
         <section class="wornGrid invPane" data-zone="wear"><div class="invSub"><strong>Equipped</strong></div>
-          <div class="wearGrid">${gear(g,selected)}</div></section>
+          <div class="wearGrid">${gear(g,selected,outfit)}</div></section>
       </section>
       <section class="invPane carried" data-zone="pack">
         <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
         <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
         <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>
-        ${detail(g,selected,valueOf)}
+        ${detail(g,selected,valueOf,outfit)}
       </section>
     </div>
     <section class="barEditor" aria-label="Edit action bar">
@@ -199,7 +214,7 @@ export function inventory(app,previousClick){
   const sources=vicinity(g),layout=packing(g)
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
-  const stampKey=JSON.stringify([g.outfit,g.equip,g.torch])
+  const stampKey=JSON.stringify([g.outfit,g.equip,g.torch,Object.values(g.equip).map(id=>g.fabrics?.[id])])
   host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'')
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
@@ -347,8 +362,8 @@ export function inventory(app,previousClick){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
       const ghost=drag.ghost=document.createElement('div')
       ghost.className='invGhost'
-      const id=drag.held||drag.shortcut||drag.loot.split(':')[1]
-      ghost.innerHTML=stamp(id)+esc(actionName(id))
+      const [index,id]=drag.loot?drag.loot.split(':'):[null,drag.held||drag.shortcut]
+      ghost.innerHTML=packStamp(g,id,undefined,sources[index]?.f)+esc(actionName(id))
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'

@@ -30,6 +30,7 @@ attribute vec2 faceMotion;
 #endif
 #ifdef USE_SKINNING
  uniform vec4 speechPose;
+ uniform vec2 handCurl;
 #endif
 attribute vec3 dye;
 attribute vec2 fabricUV;
@@ -38,7 +39,7 @@ attribute vec4 finish;
 varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
-void tailor(inout vec3 p,float clock){
+void tailor(inout vec3 p,inout vec3 n,float clock){
   clothPoint=vec4(p,uv.y);
   threadUV=fabricUV;
   surfaceFinish=finish;
@@ -46,8 +47,25 @@ void tailor(inout vec3 p,float clock){
   if(finish.x< -3.5)surfaceFinish.z=-finish.z;
   #ifndef STATIC_PORTRAIT
   else if(finish.x< -2.5&&finish.z<0.)surfaceFinish.z+=2.;
+  #ifdef USE_SKINNING
+    // The same motion bytes encode a pivot offset below the wrist.
+    // Only the fingers bend, bypassing blink, speech and fabric sway.
+    if(uv.x<0.){
+      float angle=uv.x*(p.x>0.?handCurl.x:-handCurl.y);
+      float c=cos(angle),s=sin(angle);
+      mat2 turn=mat2(c,s,-s,c);
+      vec2 radius=faceMotion*.096;
+      p.xy+=turn*radius-radius;
+      n.xy=turn*n.xy;
+      return;
+    }
+  #endif
   float lid=faceMotion.x*.016;
-  float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
+  #ifdef USE_SKINNING
+    float blink=speechPose.x;
+  #else
+    float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
+  #endif
   if(faceMotion.y<0.){
     float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
     p.y+=faceMotion.y*.0036*tremor;
@@ -64,6 +82,9 @@ void tailor(inout vec3 p,float clock){
 }
 `
 export const clothFragment=`
+#ifdef SURVIVOR_FACE
+ uniform vec4 speechPose;
+#endif
 uniform sampler2D dermis;
 uniform sampler2D fabric;
 varying vec2 threadUV;
@@ -176,11 +197,35 @@ vec3 printCloth(vec3 col){
     vec2 st=surfaceFinish.zw;
     bool infected=surfaceFinish.x< -11.75;
     vec2 atlas=vec2(st.x,(clamp(st.y,.002,.998)+(infected?1.:0.))*.5);
-    vec3 texel=texture2D(dermis,atlas).rgb;
     bool female=st.x<.5;
     vec2 pixel=st*vec2(1774.,887.);
     float u=pixel.x-(female?450.:1342.);
     vec2 offset=vec2(u-(female?180.:181.)*sign(u),pixel.y-(female?254.:232.));
+    #ifdef SURVIVOR_FACE
+      // Deform the original atlas sample locally. Keep lashes, tear
+      // ducts and the corners of the mouth fixed to their landmarks.
+      vec2 gaze=speechPose.yz*vec2(5.6,-5.6);
+      gaze*=1.-smoothstep(24.,67.,length(offset*vec2(1.,1.7)));
+      offset-=gaze;
+      atlas-=gaze/1774.;
+      float gap=0.,teeth=0.;
+      if(speechPose.w>.01&&abs(u)<154.&&pixel.y>522.&&pixel.y<765.){
+        float x=u/(female?140.:147.);
+        float arch=max(0.,1.-x*x);
+        float seam=female?644.+11.*x*x-2.*x:631.5+8.*x*x;
+        float d=pixel.y-seam;
+        float opening=smoothstep(.02,1.,speechPose.w)*arch;
+        float upper=-11.*opening,lower=21.*opening;
+        float pull=clamp(d,upper,lower)*(1.-smoothstep(16.,89.,abs(d)));
+        atlas.y-=pull/1774.;
+        gap=smoothstep(-1.,2.,min(d-upper,lower-d))*smoothstep(0.,.15,opening);
+        // Shade the incisors below the upper lip and into the corners.
+        float edge=8.-2.*abs(fract(x*3.)-.5);
+        teeth=(1.-smoothstep(edge-2.,edge+2.,d-upper))*smoothstep(.26,.94,opening);
+        teeth*=.5+.5*smoothstep(0.,4.,d-upper);
+      }
+    #endif
+    vec3 texel=texture2D(dermis,atlas).rgb;
     float r=length(offset);
     if(infected){
       bool blood=surfaceFinish.x< -13.5;
@@ -233,18 +278,43 @@ vec3 printCloth(vec3 col){
     float bag=length((offset-vec2(0.,6.))*vec2(.58,1.));
     float crease=1.-smoothstep(1.,6.,abs(bag-49.+3.*sin(offset.x*.05)));
     face*=1.-age*.22*crease*smoothstep(18.,44.,offset.y);
+    #ifdef SURVIVOR_FACE
+      // The compressed eyelid still spans a few pixels in close-up.
+      // Close the last sliver of sclera without flattening the lash line.
+      float shut=smoothstep(.62,.98,speechPose.x)*(1.-smoothstep(.8,1.1,length(offset/vec2(85.,38.))));
+      face=mix(face,col*.48,shut);
+      glint*=1.-shut;
+      face=mix(face,mix(vec3(.16,.052,.046),vec3(.7,.58,.49),teeth),gap);
+      // Continue skin detail through the fade at the temple in bind
+      // space. The projected eye texture stops before this point.
+      if(surfaceFinish.y<.99){
+        vec2 side=vec2(clothPoint.z-.53*abs(clothPoint.x),clothPoint.y+.33*clothPoint.z);
+        float grain=fleck(side*2220.)-.5;
+        col*=vec3(.94,.913,.899)+.144*grain;
+      }
+    #endif
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
   #ifndef STATIC_PORTRAIT
-  if(surfaceFinish.x< -2.5&&dot(surfaceFinish.zw,surfaceFinish.zw)>.8){
+  if(surfaceFinish.x< -2.5&&threadUV.x>0.){
+    // Measure along the lock's circumference in millimetres. A narrow
+    // curl needs fewer fibres than a whole crown, even at close range.
     float t=surfaceFinish.y;
-    float a=atan(surfaceFinish.z,surfaceFinish.w);
-    float u=a*75.+4.*sin(4.*a+t*3.)+t*t*8.;
-    float broad=fleck(vec2(u*.44,t*3.));
-    float strand=fleck(vec2(u*3.7,t*6.+broad));
-    float fine=fleck(vec2(u*8.,t*8.));
-    float aa=1.-smoothstep(.6,3.,fwidth(u));
-    return col*(.70+.59*broad+aa*(.66*(strand-.5)+.38*(fine-.5)))*(.75+.25*smoothstep(0.,.09,t));
+    float u=atan(surfaceFinish.z,surfaceFinish.w)*(1000.*clothPoint.w);
+    float wave=sin(u*.19+t*7.7);
+    float bundle=u*.14+.18*wave;
+    float tuft=mix(loom(vec2(floor(bundle),1.)),loom(vec2(floor(bundle)+1.,1.)),
+      smoothstep(0.,1.,fract(bundle)))-.5;
+    float line=u+tuft*1.95+.86*wave;
+    float footprint=fwidth(line);
+    float strand=fleck(vec2(line*1.88,t*10.))-.5;
+    float fine=(fleck(vec2(line*4.23+strand*.71,t*23.))-.5)*(1.-smoothstep(.2,.78,footprint));
+    float fibre=strand*(1.-smoothstep(.36,1.36,footprint))+.59*fine;
+    tuft*=clamp(1.36-.12*footprint,0.,1.);
+    vec3 hair=col*(.98+.26*tuft+.56*fibre)+.067*(.36+tuft+fibre);
+    float root=smoothstep(-.115,.071,t+.081*tuft+.19*fibre);
+    vec3 skin=threadUV.xyy*vec3(2.,1.,.78);
+    return mix(skin*(1.+.09*fine),hair,root);
   }
   #endif
   bool exposed=surfaceFinish.x<-.5&&surfaceFinish.x> -1.32;
@@ -277,11 +347,14 @@ vec3 printCloth(vec3 col){
   vec2 offset=fract(vec2(37.411,13.593)*clothPoint.w);
   if(exposed){
     float loss=clamp((-surfaceFinish.x-1.)*4.,0.,1.);
-    vec2 dermal=threadUV.x>.0001&&threadUV.x<.5?threadUV*vec2(5.06,4.11):vec2(rest.x,-rest.y)*vec2(4.4,3.3);
+    // The anatomical panels and the swatches both follow the skin.
+    // Use the same surface coordinates for pores and underlying grain.
+    vec2 scale=threadUV.x<.5?vec2(5.06,4.11):vec2(15.7,-5.28);
+    vec2 dermal=threadUV.x>.0001?threadUV*scale:vec2(rest.x,-rest.y)*vec2(4.4,3.3);
     vec3 skin=swatch(0.,dermal+offset);
     float bruise=smoothstep(.07,.24,skin.r-skin.g)*(1.-smoothstep(.27,.45,skin.g));
     vec3 aged=skin/vec3(.63,.53,.49);
-    float pores=fleck(rest*670.+offset);
+    float pores=fleck(dermal*vec2(152.,-203.)+offset);
     col*=mix(vec3(1.),clamp(aged,.34,1.58),.19+.74*loss);
     clothHeight=(skin.g-.49)*.00084+(pores-.5)*.00015;
     #ifndef STATIC_PORTRAIT
@@ -291,7 +364,13 @@ vec3 printCloth(vec3 col){
       clothHeight+=detail*.00132;
     }
     #endif
-    col*=1.+.13*(pores-.5);
+    #ifdef SURVIVOR_FACE
+      // Keep exposed skin at the same relief scale as the portrait.
+      clothHeight*=.36;
+      col*=1.+.085*(pores-.5);
+    #else
+      col*=1.+.13*(pores-.5);
+    #endif
     col*=mix(vec3(1.),vec3(1.,.938,.957),loss);
     col*=1.-bruise*vec3(.22,.46,.29)*loss;
   }else if(surfaceFinish.x>-.5){

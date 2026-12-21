@@ -750,13 +750,13 @@ uniform vec2 windVelocity;
 void main(){
  cutaway=0.;
  vec3 transformed=position;
+ vec3 objectNormal=normal;
 #ifdef TAILORED
- tailor(transformed,time);
+ tailor(transformed,objectNormal,time);
  #ifdef USE_INSTANCING
    coverage=instanceMatrix[3].w;
  #endif
 #endif
- vec3 objectNormal=normal;
  #ifdef USE_BATCHING
    float row=getIndirectIndex(gl_DrawID);
    mat4 chassis=getBatchingMatrix(row);
@@ -2742,7 +2742,13 @@ void main(){
    ao*=stairContact(vp,n);
  #endif
  #ifdef TAILORED
+   // The survivor's head uses the portrait atlas. Keep cloth rim
+   // lighting off adjacent bare skin so they share the same light.
+   #ifdef SURVIVOR_FACE
+   if(surfaceFinish.x>-.5){
+   #else
    if(surfaceFinish.x> -1.35){
+   #endif
      // Soft sky wrap and broad cloth sheen, strongest on the exposed
      // silks and weathered leathers. Suppress outside light indoors.
      float wrap=day*(1.-shelter)*(.43+.57*hemi);

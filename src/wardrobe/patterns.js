@@ -1,6 +1,6 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
 import {fitUnderwear} from './underwear.js'
-import {binding,cargo,sew} from './stitch.js'
+import {binding,cargo,panelPoint,sew,snap,toggle} from './stitch.js'
 import {onChest} from './panels.js'
 import {bodice} from './bodice.js'
 import {tint,limit} from './tailor.js'
@@ -64,15 +64,36 @@ export function leaves(b,j,x,y,z,width,height,count){
 function jacketDetails(b,g,z,hem,neck,trim,inner){
   const c=g.color,dark=tint(c,.68),light=tint(c,1.21)
   const tab=(col,x,y,w,h,d=9,rz=0)=>b.box(chest,col,x,y,z+6,w,h,d,0,0,rz)
-  const line=(col,r,...p)=>b.tube(chest,col,p,r)
   const grid=b.outer.grid
+  const fitted=b.sleeveTop===g.id
+  const field=fitted&&g.id==='fieldJacket'
+  const oilskin=fitted&&g.id==='raincoat'&&b.sleeveSides.length===2
   // Use the cut edge for ribbed and V-neck garments. A stiff raised
   // collar is reserved for a sealed or band collar.
   const bib=neck==='lapel'||neck==='wrap'||neck==='wing'
   if(bib){
     b.patch(chest,inner,[[0,neck==='lapel'?1114:1331,z+9],[-82,1410,z],[0,1457,79],[82,1410,z]])
   }
-  if(['shirt','lapel','wing','wrap'].includes(neck)){
+  if(neck==='shirt'){
+    // Pick up the shirt's own surface and joint weights at the two
+    // collar folds. A fixed plate leaves the body on narrow shoulders.
+    for(const s of sides){
+      const at=(u,y,rise,col)=>panelPoint(b,grid,0,.5+s*u,y,col,rise)
+      const tip=field?[at(.081,1342,7,dark),at(.092,1345,9,light)]:
+        [at(.077,1341,4,dark),at(.094,1346,5,light)]
+      const fold=[at(.019,1401,9,tint(c,1.39)),at(.159,1404,12,light)]
+      const rim=[at(.084,1466,3,c),at(.176,1466,4,light)]
+      if(field){
+        const edge=tint(c,.45)
+        const low=[at(.081,1337,2,edge),at(.097,1341,2,edge)]
+        const under=[at(.012,1399,2,edge),at(.166,1402,3,edge)]
+        b.join(low,tip,true)
+        for(let k=0;k<2;k++)b.join([low[k],under[k]],[tip[k],fold[k]],true)
+      }
+      b.join(tip,fold,true)
+      b.join(fold,rim,true)
+    }
+  }else if(bib){
     for(const s of sides){
       const w=neck==='lapel'?128:96
       b.patch(chest,neck==='lapel'?dark:light,[[0,1404,z+11],[s*58,1481,51],[s*w,1408,z-11],
@@ -84,7 +105,35 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     }
   }else if(neck==='hood'){
     b.loft(chest,dark,[[1260,104,52,0,-138],[1363,162,86,0,-132],[1472,139,94,0,-83],[1502,95,58,0,-63]])
-    if(!b.lod)for(const s of sides)line(ivory,4,[s*45,1444,99],[s*42,1370,z+7],[s*53,1248+s*18,z+12])
+    if(b.close)for(const s of sides){
+      const u=.5+s*.084,y=1248+s*18
+      if(oilskin){
+        // Let each cord fall outside the wooden toggles. Pin both
+        // edges over the slope of the chest and finish in a metal tip.
+        let last
+        const band=(h,x,r,w=.005,dye=ivory)=>{
+          const row=[panelPoint(b,grid,0,.5+s*x-w,h,tint(dye,.70),r),
+            panelPoint(b,grid,0,.5+s*x+w,h,dye,r)]
+          if(last)b.join(last,row,true)
+          last=row
+        }
+        const tip=.132+.009*s
+        band(y,tip,7,.005,ink)
+        band(y+11,tip+.002,8,.007,steel)
+        band(y+14,tip+.003,9,.007,ink)
+        band(y+19,tip+.004,8)
+        band(1296,.139,8)
+        band(1348,.134,9)
+        band(1384,.123,9)
+        band(1408,.111,8)
+        band(1430,.098,6)
+        band(1450,.088,5)
+        band(1466,.085,3,.007,dark)
+        continue
+      }
+      sew(b,grid,ivory,[[y,u-.007,u+.007,5,ink],[y+13,u-.006,u+.006,7],
+        [1363,u-.012,u+.002,6],[1430,u-.006,u+.008,5],[1466,u-.007,u+.007,3,c]])
+    }
   }else if(neck==='seal'||neck==='band'){
     const seal=neck==='seal',high=neck==='band'||seal
     b.loft(chest,seal?ink:dark,[[1420,seal?153:103,seal?128:95],[high?1497:1459,seal?154:95,seal?132:85]],16)
@@ -94,6 +143,14 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     for(const s of sides){
       if(trim==='pocket'&&s<0)continue
       const u=.5+s*.177
+      if(field){
+        sew(b,grid,c,[[1227,u-.069,u+.069,2,dark],[1240,u-.094,u+.094,7],[1283,u-.094,u+.094,9],
+          [1304,u-.094,u+.094,5,tint(c,.49)],[1320,u-.094,u+.094,3,dark]])
+        sew(b,grid,light,[[1286,u-.018,u+.018,9,tint(c,.46)],[1294,u-.076,u+.076,13],
+          [1304,u-.098,u+.098,13],[1336,u-.098,u+.098,4,c]])
+        snap(b,grid,u,1304,14)
+        continue
+      }
       sew(b,grid,c,[[1234,u-.068,u+.068,3,dark],[1243,u-.098,u+.098,6],[1303,u-.101,u+.101,7],
         [1325,u-.101,u+.101,3]])
       if(trim!=='pocket')sew(b,grid,light,[[1299,u-.084,u+.084,8,dark],[1306,u-.105,u+.105,11],[1337,u-.105,u+.105,3]])
@@ -118,12 +175,20 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     sew(b,grid,steel,[[1340,u-.014,u+.014,12],[1371,u-.014,u+.014,12]])
   }
   if(['buttons','half','rank','tailored','brass','double','toggle','flap','pocket'].includes(trim)){
+    if(oilskin){
+      // Place the clasps on the chest and belly panels, clear of the
+      // crease between them when the wearer bends forward.
+      for(const level of [1374,1198,1076,956])toggle(b,grid,level)
+      return
+    }
     const n=trim==='half'?2:trim==='tailored'?3:6
+    if(field)sew(b,grid,tint(c,.86),[[hem,.466,.534,3,dark],[1298,.469,.531,5],[1416,.473,.527,5]])
     if(trim==='buttons')sew(b,grid,tint(c,.8),[[hem,.470,.526,3],[1298,.474,.525,3],[1466,.466,.533,2]])
     for(const x of trim==='double'||trim==='brass'?[-68,68]:[0])for(let i=0;i<n;i++){
       const y=(n===3?1145:1353)-i*67
       if(y<hem+7)continue
-      if(trim==='toggle')b.box(chest,0x896042,...onChest(b,x,y,6),65,12,8)
+      if(field)snap(b,grid,.5,y,6)
+      else if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
       else b.ball(chest,trim==='brass'?gold:trim==='double'?ink:ivory,...onChest(b,x,y,6),7,7,3,6)
     }
   }
@@ -167,16 +232,17 @@ export function torso(b,g,inner,skin=false,collar=false){
   if(!skin&&stageCuts[g.id])return stageTorso(b,g,inner)
   const [allowance,end,neck,trim]=skin?[0,collar||925]:cuts[g.id]
   const pad=allowance+(skin?0:((g.fit||1)-1)*72)
-  const hem=b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
+  const vent=g.id==='raincoat'||g.id==='parka'
+  const hem=vent?end:b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
     b.tucked&&!skin?981:Math.min(skin?1410:993,end>=750?end:815)
   const hole=!skin&&cutaway(b,g,'torso')
-  const surface=bodice(b,g,hem,pad,neck,skin,hole)
+  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true}:null)
   if(skin)return surface
   const {fabric}=surface
   b.outer=surface
   const z=133+pad
   if(g.condition.patched>.15)sew(b,surface.grid,0x987561,[[Math.max(hem,1120),.206,.417],[1222,.247,.447]])
-  if(end<750)skirt(b,g,end,true)
+  if(end<750&&!vent)skirt(b,g,end,true)
   if(['hide','uniform','satin','wrap','formal','rib','knit'].includes(fabric))return
   if(!trim&&['round','scoop','rib'].includes(neck))return
   if(!b.far&&fabric==='fleece')jacketDetails(b,g,z,hem,'hood',null,inner)
@@ -272,10 +338,17 @@ export function sleeveLength(g,s){
 export function sleeve(b,g,s,skin=false,covered=0){
   const id=g.id,c=id==='varsityJacket'?ivory:g.color,j=bone(s)+'Arm',len=skin?1:sleeveLength(g,s)
   if(len<=0)return
-  const hem=1405-546*len,fluff=bulky[id]??(skin?-9:Math.max(-4,(cuts[id]?.[0]||0)*.59)+(g.fit-1||0)*60)
+  const hem=Math.max(1405-546*len,b.glove?.hem||0)
+  const fluff=bulky[id]??(skin?-9:Math.max(-4,(cuts[id]?.[0]||0)*.59)+(g.fit-1||0)*60)
   const hole=!skin&&cutaway(b,g,'arm',s)
   const panels=armPanels(b,{...g,color:c},j,s,skin,hem,covered,fluff,hole)
   if(!panels)return
+  if(hem===b.glove?.hem&&!b.glove.rim){
+    // Retain the outermost sleeve, or bare forearm where exposed.
+    const front=panels[0][0],rear=panels[1][0],n=front.length-1
+    const loop=front.concat(rear.slice(1,-1).reverse())
+    b.glove.rim=loop.map((_,k)=>loop[(Math.floor(n/2)+s*k+2*n)%(2*n)])
+  }
   if(skin&&b.close){
     b.wrists??={}
     b.wrists[s]=[panels[0][0],panels[1][0]]
@@ -339,7 +412,7 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   const c=g.color,id=g.id,j=bone(s)+'UpLeg'
   const [end,ease,cuff,trim]=skin?[67,-10,39]:bottoms[id]||[132,bulky[id]||4,64+(bulky[id]||0),id==='flightSuit'?'cargo':'']
   const sock=garments[id]?.slot==='socks'
-  const hem=Math.max(lo,skin&&b.bareAnkle?42:hemAt(b,g,skin))
+  const hem=b.cuff?.item===g?b.cuff.hem:Math.max(lo,skin&&b.bareAnkle?42:hemAt(b,g,skin))
   const top=underHem||(sock?end:997)
   if(hem>=top)return
   const fit=(g.fit||1)-1
@@ -365,7 +438,11 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   if(stageBottoms[id]&&(!sock||top>=end))stageLegTrim(b,g,s,sock?end:hem,easeAt)
   if(trim==='cargo'||trim==='tool')cargo(b,panels,c,hem)
   if(trim==='pad')b.ball(j,tint(c,.8),s*130,697,65,74,166,73)
-  if(trim==='hiVis')for(const y of [260,336])binding(b,panels,reflective,y,37)
+  if(trim==='hiVis')for(const y of [260,336]){
+    // A tall boot can cover all or part of a reflective strip.
+    const start=Math.max(y,hem+4),height=y+37-start
+    if(height>8)binding(b,panels,reflective,start,height)
+  }
   if(trim==='leaves')leaves(b,j,s*100,852,116,171,612,b.close?61:14)
   if(trim==='stripe'||trim==='pleats'||trim==='zip'||trim==='rib'){
     const [front,back]=panels

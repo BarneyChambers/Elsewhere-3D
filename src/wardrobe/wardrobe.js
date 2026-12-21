@@ -76,6 +76,13 @@ function aged(item,stage,key){
   return {...clean,condition,healthy:base}
 }
 
+// Older saves and shop stock have no recorded fabric. Use the very
+// same recipe as equip for their icons and any subsequent drops.
+export function garmentFabric(state,id){
+  const {color,pattern}=makeItem(id,state.seed,template(state.preset))
+  return {color,pattern}
+}
+
 function makeItem(id,seed,preset){
   const g=definition(id),key=keyFor(seed,id)
   const mix=!!seed&&(preset.id<=15||preset.id===114)

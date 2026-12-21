@@ -199,7 +199,13 @@ export function mountEditor(fitting,app,stand){
     }else cancel()
     return true
   }
+  const restore=by('restoreFrame')
+  restore.onclick=()=>{
+    fitting.setView(false)
+    stand.focus({preventScroll:true})
+  }
   fitting.cameraChanged=()=>{
+    restore.hidden=!!draft||fitting.zoom===1&&!fitting.pan
     for(const key of ['body','face'])by(key+'View').setAttribute('aria-pressed',String(fitting.framing===key))
   }
   fitting.headgearChanged=available=>{
@@ -216,7 +222,12 @@ export function mountEditor(fitting,app,stand){
   by('previousRig').onclick=()=>step(rig,-1)
   by('nextRig').onclick=()=>step(rig,1)
   rig.onchange=()=>{
-    if(!draft){app.outfit=rig.value;refreshPreview();return}
+    if(!draft){
+      app.outfit=rig.value
+      fitting.setView(false)
+      refreshPreview()
+      return
+    }
     draft.choose(rig.value)
     if(tool==='code')showTool('')
     refresh()
@@ -247,14 +258,7 @@ export function mountEditor(fitting,app,stand){
     range.value=value+min
     if(number!==el||commit)number.value=value+min
     progress(range)
-    if(commit){
-      draft.end()
-      if(i===23){
-        const hadFocus=document.activeElement===el
-        render()
-        if(hadFocus)one(el.type==='number'?'[data-number="23"]':'#trait23').focus({preventScroll:true})
-      }
-    }
+    if(commit)draft.end()
   }
   rows.oninput=e=>{
     if(e.target.tagName==='INPUT')adjust(e.target)
@@ -393,6 +397,7 @@ export function mountEditor(fitting,app,stand){
       return
     }
     if(target===stand){
+      if(e.key==='Home'){e.preventDefault();fitting.setView(false);return}
       const key={ArrowLeft:'turnLeft',ArrowRight:'turnRight','+':'zoomIn','=':'zoomIn','-':'zoomOut'}[e.key]
       if(key){e.preventDefault();cameras[key]()}
       return

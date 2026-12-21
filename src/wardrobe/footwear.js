@@ -5,6 +5,21 @@ import {tint,limit} from './tailor.js'
 const flex=(x,a,b)=>limit((x-a)/(b-a))
 const steel=0x96928c
 
+// The last course of leather shares the trouser edge in bind space
+// and in motion. Separate vertices keep dye, print and normals on
+// their own side. Neither layer needs a cap across the join.
+export function fittedShaft(b,j,c,path,power,skip){
+  const {rim}=b.cuff
+  const bands=path.map(([y,w,d,x,z=0,color=c],r)=>ring(rim.length,(a,h)=>
+    b.add(j,color,x+signed(a,power)*w,y,z+signed(h,power)*d,r===0?.86:1)))
+  bands.push(rim.map(i=>{
+    const k=b.pin(b.points[i].clone(),b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
+    b.paint(c,.68)
+    return k
+  }))
+  return Form.prototype.loft.call(b,bands,1,skip&&((r,k)=>r<path.length&&skip(r,k,rim.length)))
+}
+
 // Shoe lasts run heel-to-toe. Each section defines the waist, outside
 // edge, instep, toe spring and lateral bias. A horizontal oval would make
 // the heel as high and wide as the toe and disconnect it from the ankle.
@@ -33,10 +48,13 @@ export function lastMesh(b,g,s,shape,skin,sole){
     const z=length*.5-73*size
     const shade=skin?c:sole
     const low=b.far
-    b.loft(j,c,[[2,width,length*.48,x,z,shade],
+    const base=[[2,width,length*.48,x,z,shade],
       ...(!low?[[soleHeight,width,length*.49,x,z,shade]]:[]),
-      [soleHeight+28,width*.94,length*.477,x,z],
-      [soleHeight+57,width*.85,length*.31,x,z*.41],
+      [soleHeight+28,width*.94,length*.477,x,z]]
+    // One continuous low-detail last from sole to hem. The instep
+    // ring is also the base of the shaft, anchored to the foot.
+    if(b.cuff&&!skin)return fittedShaft(b,j,c,[...base,[soleHeight+74,width*.87,61,x,5]],.8)
+    b.loft(j,c,[...base,[soleHeight+57,width*.85,length*.31,x,z*.41],
       [soleHeight+78,width*.87,56,x,0]],12,.8)
     if(!skin&&(boot||!low)){
       const calf=(s===1?'Left':'Right')+'UpLeg'
@@ -73,28 +91,36 @@ export function lastMesh(b,g,s,shape,skin,sole){
   loft(vamp)
   if(skin)return
   const calf=(s===1?'Left':'Right')+'UpLeg'
-  const top=boot?h:Math.max(94,Math.min(139,h)),tall=h>215
+  const top=b.cuff?.hem??(boot?h:Math.max(94,Math.min(139,h))),tall=h>215
   const neck=boot?width*.94:Math.max(45,width*.95)
-  const shaft=calf
+  const shade=tint(c,.54)
   const path=boot?
-    [[64,neck*.84,61,x,7],[96,neck,67,x,3],[122,neck*.95,66,x,3],
-      ...(tall?[[158,neck*.96,64,x,4],[192,neck+3,69,x,6]]:[]),
-      [top-10,neck+(tall?9:4),tall?82:72,x,tall?9:3],[top,neck+(tall?8:3),tall?81:69,x,tall?9:3]]:
+    [[64,neck*.84,61,x,7],[96,neck,67,x,3],[122,neck*.95,66,x,3]]:
     [[48,neck*.93,57,x],[top-18,neck,64,x],[top-4,neck+1,62,x],[top,neck,59,x]]
-  const rows=b.loft(shaft,c,path,b.count(16,14,12),.92)
+  if(boot){
+    if(tall){
+      path.push([158,neck*.96,64,x,4])
+      if(192<top-15)path.push([192,neck+3,69,x,6])
+    }
+    // Leave space for the turn under a loose cuff. Only an exposed
+    // shaft flares out around the calf and has a darker collar.
+    if(b.cuff&&!b.cuff.tucked)path.push([top-5,neck,67,x,6])
+    else path.push([top-10,neck+(tall?9:4),tall?82:72,x,tall?9:3],
+      [top-(b.cuff?4:0),neck+(tall?8:3),tall?81:69,x,tall?9:3,b.cuff?shade:c])
+  }
+  const rows=b.cuff?fittedShaft(b,calf,c,path,.92):b.loft(calf,c,path,16,.92)
   if(tall&&['steel','lace'].includes(kind)){
     rows.forEach((row,r)=>row.forEach((i,k)=>{
       // Keep the back of the boot free of eyelets.
       const angle=2*Math.PI*k/row.length
       const u=Math.sin(angle)
-      const v=.19+.79*(h-path[r][0])/(h-55)
+      const v=.19+.79*(h-(path[r]?.[0]??top))/(h-55)
       printPanel(b,i,'boot',Math.cos(angle)<-.1?(u<0?.033:.967):.5+.475*u,v)
     }))
   }
   if(b.far)return
-  const shade=tint(c,.54)
   const [rim,radius,deep,,z=0]=path.at(-1)
-  b.loft(shaft,shade,[[rim-8,radius+1,deep+2,x,z],[rim-2,radius+2,deep+2,x,z],[rim+1,radius,deep,x,z]],14,.91,0)
+  if(!b.cuff)b.loft(calf,shade,[[rim-8,radius+1,deep+2,x,z],[rim-2,radius+2,deep+2,x,z],[rim+1,radius,deep,x,z]],14,.91,0)
   if(kind==='steel'){
     const cap=knots.filter(([t])=>t>.72).map(([f,w,h,d])=>ring(n,(a,y)=>
       b.add(j,tint(c,.74),centre(f,d)+signed(a,.88)*width*w*.985,base(f)+Math.max(0,y)**.78*(ankle*h+1.4),at(f)+1)))
@@ -118,8 +144,8 @@ export function lastMesh(b,g,s,shape,skin,sole){
       if(b.close&&boot)for(const q of [-1,1])
         b.ball(j,steel,x+q*gap,q>0?right:left,v-dir*5*q,3.9,3.3,3.7,4)
     }
-    if(b.close&&boot)for(let k=139;k<h-12;k+=26){
-      const forward=mix(69,deep+z,flex(k,139,h))
+    if(b.close&&boot)for(let k=139;k<top-12;k+=26){
+      const forward=mix(69,deep+z,flex(k,139,top))
       b.tube(calf,lace,[[x-19,k-6,forward-3],[x,k+2,forward+2],[x+19,k+9,forward-3]],3,4)
     }
     if(light){

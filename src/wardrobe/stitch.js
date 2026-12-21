@@ -1,4 +1,4 @@
-import {v,mix} from '../infected-form.js'
+import {v,mix,ring} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
 
 // Locate a stitch on the same two triangles used by Form.join. Widths
@@ -31,10 +31,50 @@ export function panelPoint(b,grid,side,u,y,color,rise){
   return stitch(b,grid,side,u,r,limit((y-ys[r-1])/(ys[r]-ys[r-1])),color,rise)
 }
 
+// Press a metal snap onto the same triangle as the placket. Sharing
+// the centre's skin weights keeps the rim round when the wearer bends.
+export function snap(b,grid,u,y,rise){
+  const centre=panelPoint(b,grid,0,u,y,0x926843,rise+3.4)
+  const p=b.points[centre],normal=b.normals[centre],joint=b.rig.slice(4*centre,4*centre+4)
+  const right=v(0,1,0).cross(normal).normalize(),up=v().crossVectors(normal,right)
+  const band=(radius,offset,slope,color)=>ring(8,(x,h)=>{
+    const radial=v().copy(right).multiplyScalar(x).addScaledVector(up,h)
+    const pos=p.clone().addScaledVector(radial,radius).addScaledVector(normal,offset)
+    const i=b.pin(pos,joint,0,1,b.flex,b.offset)
+    b.normals[i].copy(normal).addScaledVector(radial,slope).normalize()
+    b.paint(color,1+.15*h)
+    return i
+  })
+  const edge=band(8.4,-3,2,0x412f21),rim=band(6.2,.6,.54,0xd6a864)
+  b.join(edge,rim)
+  for(let i=0;i<rim.length;i++)b.triangles.push(rim[(i+1)%rim.length],rim[i],centre)
+}
+
+// Leather anchors and a tilted horn toggle. The cord shares the
+// placket's slope across both halves of the raincoat.
+export function toggle(b,grid,y){
+  const at=(u,h,rise,col)=>panelPoint(b,grid,0,.5+u,y+h,col,rise)
+  for(const s of [-1,1]){
+    const lo=at(.106*s,-15,2,0x533424),hi=at(.106*s,15,2,0x906043)
+    const peak=at(.06*s,0,6,0x493124)
+    b.triangles.push(lo,hi,peak)
+  }
+  const strap=u=>[at(u,-3,7,0x35251a),at(u,3,7,0xa68152)]
+  const mid=strap(0)
+  b.join(strap(-.086),mid,true)
+  b.join(mid,strap(.086),true)
+  const wood=(u,tilt,rise,col)=>[at(u*.72-.012,-19+tilt,rise,tint(col,.73)),
+    at(u-.002,tilt,rise+2,col),at(u*.88+.013,19+tilt,rise,col)]
+  const crest=wood(0,0,15,0xc08343)
+  b.join(wood(-.01,3,8,0x674124),crest,true)
+  b.join(crest,wood(.009,-3,8,0x442515),true)
+}
+
 // Each line is [height, first column, last column, offset in mm, dye].
+// An optional depth profile scales that offset across the panel.
 // Include internal rows and seams so a wider section follows a curved
 // belly, a shoulder or a moving thigh without standing away from it.
-export function sew(b,grid,c,lines,side=0){
+export function sew(b,grid,c,lines,side=0,depth){
   const ys=grid.stations,n=grid[0][0].length-1
   const stops=[0,1]
   for(const [,lo,hi] of lines){
@@ -50,7 +90,10 @@ export function sew(b,grid,c,lines,side=0){
     let row=1
     while(row<ys.length-1&&ys[row]<y)row++
     const f=limit((y-ys[row-1])/(ys[row]-ys[row-1]))
-    const ids=stops.map(t=>stitch(b,grid,side,mix(lo,hi,t),row,f,col,rise))
+    const ids=stops.map(t=>{
+      const u=mix(lo,hi,t)
+      return stitch(b,grid,side,u,row,f,col,depth?rise*depth(u):rise)
+    })
     if(last)b.join(last,ids,true)
     last=ids
   }
@@ -72,14 +115,21 @@ export function binding(b,grid,c,y,h){
       [[y,0,1],[y+h,0,1]],side)
 }
 
+// Centre the volume over the outside seam and press both edges flat.
+// The flap and its tabs follow the same curve as the pocket underneath.
+const pocketDepth=u=>.08+.6*limit(1-((u-1)/.22)**2)
 export function cargo(b,grid,c,hem){
-  const y=Math.max(hem+18,646),top=Math.min(894,y+154)
+  // Keep the flap below the hanging tools when the thigh swings up.
+  // Leave the lower seam in place above knee pads or a short hem.
+  const y=Math.max(hem+18,b.toolRig?(b.kneePad?660:606):646)
+  const top=Math.min(894,b.toolRig?Math.max(y+(b.kneePad?60:72),718):y+154)
+  const depth=b.toolRig?pocketDepth:null
   const dark=tint(c,.61),light=tint(c,1.16)
   sew(b,grid,c,[[y,.85,1.14,2,dark],[y+9,.77,1.2,10],[y+21,.764,1.21,16],
-    [top-30,.751,1.2,12],[top-12,.766,1.2,4,dark]])
+    [top-30,.751,1.2,12],[top-12,.766,1.2,4,dark]],0,depth)
   sew(b,grid,light,[[top-52,.793,1.147,15,dark],[top-41,.734,1.22,20],
-    [top-13,.743,1.21,16],[top,.763,1.2,2,c]])
+    [top-13,.743,1.21,16],[top,.763,1.2,2,c]],0,depth)
   if(b.close)for(const edge of [.832,1.108]){
-    sew(b,grid,dark,[[top-46,edge-.021,edge+.022,22],[top-32,edge-.021,edge+.022,22]])
+    sew(b,grid,dark,[[top-46,edge-.021,edge+.022,22],[top-32,edge-.021,edge+.022,22]],0,depth)
   }
 }

@@ -23,7 +23,7 @@ import {checkpointName} from './save-status.js'
 import {ariaKeys,keyName,keyText,cap,compactKey} from './control-labels.js'
 import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
-import {stamp} from './inventory-art.js'
+import {packStamp} from './inventory-art.js'
 import {icon,esc,button,identifier} from './icons.js'
 import {metres} from './location.js'
 import {airframes} from './airframes.js'
@@ -134,8 +134,12 @@ function combatSight(g){
 const strips=new WeakMap()
 export function actionSlots(g,editing=false){
   let cache=!editing&&strips.get(g)
-  if(!cache||cache.map!==bindings.map||cache.layout!==bindings.layout){
-    cache={ids:[],counts:[],states:[],cells:[],map:bindings.map,layout:bindings.layout}
+  // Legacy finds follow the base palette. Recovered stacks keep their own
+  // fabric across wardrobe changes, including a swap of the same cut.
+  const seed=g.wardrobe?.seed,preset=g.wardrobe?.preset,look=g.dna||g.outfit
+  if(!cache||cache.map!==bindings.map||cache.layout!==bindings.layout||
+    cache.seed!==seed||cache.preset!==preset||cache.look!==look||cache.fabrics!==g.fabrics){
+    cache={ids:[],counts:[],states:[],cells:[],map:bindings.map,layout:bindings.layout,seed,preset,look,fabrics:g.fabrics}
     if(!editing)strips.set(g,cache)
   }
   let changed=false
@@ -151,7 +155,7 @@ export function actionSlots(g,editing=false){
     const label=esc(slotLabel(i)+' · '+actionName(id)+(value?' · '+value:'')+(active?' · Active':'')+
       (editing&&id?' · Clear with '+bindings.label(clearId):''))
     const attrs='class="slot'+state+'" aria-label="'+label+'" title="'+label+'"'
-    const content='<b'+(short.length>3?' class="longKey"':'')+'>'+esc(short)+'</b>'+(id?stamp(id):'')+'<em>'+value+'</em>'
+    const content='<b'+(short.length>3?' class="longKey"':'')+'>'+esc(short)+'</b>'+(id?packStamp(g,id):'')+'<em>'+value+'</em>'
     cache.cells[i]=editing?'<button '+attrs+' aria-keyshortcuts="'+ariaKeys([slotId,clearId])+'" data-inv="bind:'+i+'" data-zone="bar" data-key="'+i+'"'+
       (id?' data-shortcut="'+id+'" draggable="false"':'')+'>'+content+'</button>':
       '<span '+attrs+'>'+content+'</span>'

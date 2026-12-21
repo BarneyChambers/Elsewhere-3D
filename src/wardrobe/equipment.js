@@ -1,6 +1,6 @@
-import {bareHand} from './hands.js'
+import {bareHand,gloveFinger} from './hands.js'
 import {onChest} from './panels.js'
-import {lastMesh,pump,barefoot,sandal,heelRim} from './footwear.js'
+import {lastMesh,pump,barefoot,sandal,heelRim,fittedShaft} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
 import {stageShoes,stageFoot,stageExtras} from './stagewear.js'
@@ -40,9 +40,20 @@ export function foot(b,g,s,skin=false,rise=0){
   const z=(l-76)/2,d=l-z
   if(kind==='heel')return pump(b,g,s)
   if(!skin)b.loft(j,sole,[[kind==='blade'?39:2,w*.94,d,x,z],[t,w+2,d+2,x,z],[t+5,w,d,x,z]],12,.66)
-  if(!open)b.loft(j,c,[[t,w,d,x,z],[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],
-    [Math.max(t+70,Math.min(120,h)),w*.8,74,x,7],...(h>130&&!shaft?[[h,w*.94,76,x,0]]:[])],12,.74,3,
-    torn?(r,k,n)=>r<3&&(k===0||k===n-1):null)
+  if(!open){
+    const base=[t,w,d,x,z],ankle=[Math.max(t+70,Math.min(120,h)),w*.8,74,x,7]
+    const hole=torn?(r,k,n)=>r<3&&(k===0||k===n-1):null
+    if(b.cuff){
+      // The joined shaft has more sides than the rigid last. One
+      // bevel between toe and instep keeps it within the same budget.
+      const instep=b.far?[base,ankle]:[base,[t+45,w*.94,d*.94,x,z*.91],ankle]
+      fittedShaft(b,j,c,instep,.74,hole)
+    }else{
+      const path=[base,[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],ankle]
+      if(h>130&&!shaft)path.push([h,w*.94,76,x,0])
+      b.loft(j,c,path,12,.74,3,hole)
+    }
+  }
   if(shaft){
     // Skin tall boots to the calf. A rigid foot-mounted tube lets the
     // shin protrude through its front and swings away on ankle flexion.
@@ -59,7 +70,7 @@ export function foot(b,g,s,skin=false,rise=0){
     else for(const v of [63,134])b.tube(j,c,[[x-w,18,v],[x-53,82,v],[x+53,82,v],[x+w,18,v]],17)
   }
   if(b.far)return
-  if(h>140&&!shaft)b.loft(j,tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
+  if(h>140&&!shaft&&!b.cuff)b.loft(j,tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
   if(kind==='western')for(const q of sides)b.tube(calf,tint(c,1.5),[[x+q*42,324,101],[x,258,107]],7)
   if(['plate','ski','fire','strap'].includes(kind))for(let k=0;k<(kind==='strap'?1:3);k++){
     b.box(j,kind==='fire'?gold:tint(c,1.28),x,t+59+k*13,145-k*35,w*1.68,18,29,.18)
@@ -76,6 +87,23 @@ export function foot(b,g,s,skin=false,rise=0){
 
 export const gloves={dinoClaws:[54,87,51],leatherGloves:[42,58,35],workGloves:[49,84,48],medicalGloves:[38,95,28],
   boxingGloves:[85,92,82],gauntlets:[52,149,56],mittens:[56,52,44],tacticalGloves:[46,53,39],rubberGloves:[43,193,38]}
+// Join the palm to the real cuff. Both ends retain their own resolution.
+// Duplicate the seam for glove fabric but keep the sleeve skin weights.
+function joinCuff(b,palm,color){
+  const cuff=b.glove.rim.map(i=>{
+    const k=b.pin(b.points[i].clone(),b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
+    b.normals[k].copy(b.normals[i])
+    b.paint(color,.75)
+    return k
+  })
+  const n=palm.length,m=cuff.length
+  for(let i=0,k=0;i<n||k<m;){
+    const a=palm[i%n],d=cuff[k%m]
+    if((i+1)*m<=(k+1)*n)b.triangles.push(palm[++i%n],a,d)
+    else b.triangles.push(a,d,cuff[++k%m])
+  }
+}
+
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
   if(skin&&b.close)return bareHand(b,g,s,j)
@@ -83,22 +111,31 @@ export function hand(b,g,s,skin=false){
   const loss=skin&&b.person?.loss
   const tendon=loss?tint(c,1.12):c
   const knuckle=loss?tint(c,.76-loss*.18):c
-  if(!skin)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
+  const fitted=b.glove?.rim
+  if(!skin&&!fitted)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
   if(b.far&&!big){
-    b.loft(j,c,[[706,13,19,s*389,35],[765,29,39,s*390,27],[858,28,32,s*363,20]],10)
+    const palm=b.loft(j,c,[[706,13,19,s*389,35],[765,29,39,s*390,27],[858,28,32,s*363,20]],10,1,fitted?1:3)
+    if(fitted)joinCuff(b,palm.at(-1),c)
     return
   }
   const slim=skin&&b.person?.female?.91:1
   const hard=big||id==='mittens'
+  // Move resolution from the broad palm into the fingertips on
+  // close survivor gloves. Keep mittens and reaching hands intact.
+  const tailored=b.close&&!hard&&!skin&&!(b.person?.loss>0)
   const thickness=hard?w:skin?22*slim:w*.79
   const breadth=hard?d:skin?41*slim:Math.max(42,d)
-  b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
+  const palm=b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
     [763,thickness*.86,breadth,s*388,27,knuckle],[784,thickness,breadth*1.01,s*381,27,tendon],
     [808,thickness*1.08,breadth*.92,s*373,23],[835,thickness*1.1,breadth*.83,s*367,20],
-    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],b.close?14:8,.86)
+    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],tailored?10:b.close?14:8,.86,fitted?1:3)
+  if(fitted)joinCuff(b,palm.at(-1),c)
   // The thenar pad joins the palm and first finger. The opposable thumb
   // bends in toward the index instead of hovering beside the wrist.
-  if(!hard&&b.close){
+  if(tailored){
+    b.loft(j,c,[[747,6,7,s*350,81],[757,11,12,s*347,78],[775,14,15,s*348,69],
+      [795,19,20,s*354,56],[820,15,17,s*363,42]],6)
+  }else if(!hard&&b.close){
     b.loft(j,c,[[752,8,9,s*344,79],[763,12,14,s*346,76],[779,13,14,s*349,68],
       [796,17,18,s*354,56],[819,18,22,s*361,44],[832,14,17,s*367,38]],9)
   }
@@ -122,7 +159,7 @@ export function hand(b,g,s,skin=false){
       const joints=[[s*389,766,56-k*19],[s*399,742+k*1.5,58-k*20],
         [s*(407-curl*.18),717+k*3,61-k*22],[s*(405-curl*.54),tip+16,z],[s*x,tip,z]]
       b.tube(j,loss?tint(c,.87):c,joints,r,7)
-    }else b.tube(j,c,[[s*389,765,55-k*19],[s*403,724,56-k*20],[s*386,696+k*6,53-k*19]],skin?9:11)
+    }else gloveFinger(b,j,c,s,k)
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }
   if(big)b.box(j,cream,s*365,842,81,81,39,9)

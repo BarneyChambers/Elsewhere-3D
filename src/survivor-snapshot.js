@@ -5,7 +5,7 @@ import {boatSnapshot} from './boats/records.js'
 import {currentJourney,routeIntent} from './itinerary.js'
 
 // The simulation and the checkpoint reader share the same scalar and collection fields.
-export const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+export const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 
 export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   if(g.trainTrip)return g.trainTrip.checkpoint
@@ -20,7 +20,7 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
     // can have a visible shell without known contents. Never generate
     // fresh loot for that shell or change the online cache on export.
     state.cache={...g.cache}
-    for(const d of g.drops)if(d.outfit||d.kind==='raider')state.cache[d.id]??={}
+    for(const d of g.drops)if(d.outfit||d.kind==='raider'||d.id.startsWith('drop/'))state.cache[d.id]??={}
     for(const s of g.structures)if(s.type==='stash')state.cache[s.id]??={}
     state.enemies=state.enemies.filter(z=>z.hp<=0||!Object.hasOwn(g.killed,z.id))
   }

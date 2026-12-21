@@ -4,7 +4,9 @@ import {icon} from './icons.js'
 import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {garments} from './wardrobe/catalogue.js'
-import {recoverable} from './wardrobe/ratings.js'
+import {camo,recoverable,inventoryGear} from './wardrobe/ratings.js'
+import {survivorIdentity} from './wardrobe/gameplay.js'
+import {garmentFabric} from './wardrobe/wardrobe.js'
 import {scale} from './geo.js'
 
 const sheets={
@@ -38,15 +40,27 @@ for(const [name,items] of Object.entries(sheets)){
 export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
 // Compact linework for workshop goods stays legible at both sizes of the
 // pack. Encode a complete SVG for each background so gradients stay local.
-function workshopStamp(id,light,dark,shape,detail,accent=''){
+function workshopStamp(id,...art){
+  illustrations.set(id,workshopArt(...art))
+}
+function workshopArt(light,dark,shape,detail,accent='',pattern){
+  const check=pattern==='check'||pattern==='tartan'
+  const repeat=camo.includes(pattern)?
+    '<pattern id="p" patternUnits="userSpaceOnUse" width="19" height="16">'+
+    '<path d="M1 3Q5 1 7 4T15 4L13 8Q8 10 6 7T1 3M15 11L19 10V15H13Z" fill="#1c2118" opacity=".58"/>'+
+    '<path d="M1 12Q4 9 10 11L8 14H1Z" fill="#fff3c1" opacity=".46"/></pattern>':
+    check||pattern==='stripe'?
+    '<pattern id="p" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M0 4H8'+(check?'M4 0V8':'')+
+    '" stroke="#241d1b" stroke-width="2.4" opacity=".38"/></pattern>':''
+  const print=repeat?repeat+'<path d="'+shape+'" fill="url(#p)"/>':''
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
     '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
-    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+
+    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+print+
     '<path d="'+detail+'" stroke="#35281f" stroke-width="1.7" opacity=".72" fill="none"/>'+
     '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
   // Escape the gradient's parentheses inside the unquoted CSS url().
   const data=encodeURIComponent(svg).replaceAll('(','%28').replaceAll(')','%29')
-  illustrations.set(id,'<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>')
+  return '<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>'
 }
 workshopStamp('clay','#feb07d','#884329','M5 40L10 25 27 14 49 17 58 32 52 46 22 52Z','M10 25L26 33 49 17M22 52L26 33 43 39 58 32M38 24l7 4','M14 24L28 17 42 19M12 31l9 5')
 workshopStamp('gravel','#e4ddcc','#68696d','M8 42L15 28 23 29 28 17 44 14 50 26 43 33 53 33 60 46 47 53 29 49 18 54Z','M23 29L32 39 26 49M32 39L43 33M17 31l1 11 11 4M29 18l9 9 12-1M47 52l-2-10 9-4','M28 24l4-4 9-2M12 41l4-7M40 38l9-2')
@@ -124,6 +138,18 @@ const laces='M29 28L33 25M33 32L37 29M37 36L41 33'
 const tread='M8 46L22 46 34 49 57 47M12 29Q22 30 23 45M34 48Q37 37 44 36'
 const bootLaces='M28 16L34 15M28 22L34 21M29 28L35 27M32 34L38 32'
 const cuts={
+  // Older supplies keep their painted shop art. Inside a pack give
+  // each the same dyed fabric and details as its wearable counterpart.
+  scarf:['M11 12Q25 3 45 7L54 15 49 27 53 50 39 55 34 32 26 58 12 54 20 29 9 21Z',
+    'M12 12Q31 24 53 14M10 21Q28 33 49 23M20 29L34 32M14 48L27 52M38 49L51 44',
+    'M17 16Q33 9 46 13M18 44L25 46M38 44L48 40'],
+  fieldJacket:[shirt,collar+pockets+'M21 23H29V30H21ZM35 23H43V30H35Z',cuffs+'M23 26H27M37 26H41'],
+  parka:[coat,'M16 11Q32 35 48 11M32 22V58'+pockets,'M20 9Q32 23 44 9M17 31H47M16 51H48'],
+  vest:[vest,'M17 24H47M15 33H49M16 43H48M32 15V55','M20 18L23 12M44 18L41 12M19 39H27M37 39H45'],
+  workGloves:[glove,'M20 47H45M20 53H45M17 31L25 42 40 39 44 28','M23 34Q34 27 43 33M28 25L29 28M36 25V28'],
+  cargos:[trousers,waist+'M14 29H26L25 40H12M50 29H38L39 40H52',hems+'M16 33H24M40 33H48'],
+  trainers:[shoe,sole+'M32 23L25 37M40 31L32 45M8 33H21',laces+'M42 40H55'],
+  workBoots:[boot,tread+'M11 16L35 13M11 22L20 21V30',bootLaces+'M41 42H55'],
   tie:['M22 6H42L37 17 43 49 32 59 21 49 27 17Z','M27 17H37M25 30L37 23M23 43L39 34','M27 10H37M26 48L37 42'],
   bowTie:['M7 15L29 26H35L57 15V49L35 38H29L7 49Z','M27 25V39M37 25V39M14 27L27 32 14 37M50 27L37 32 50 37','M11 20L22 25M31 29V35M42 26L53 20'],
   cravat:['M15 7H49L40 21 49 52 28 58 16 48 25 21Z','M25 21H40L16 48M21 9L36 18M26 52L39 33','M33 13L42 10M24 45L36 30'],
@@ -242,10 +268,28 @@ const cuts={
   sabatons:[boot,tread+'M11 20H35M11 28H35M27 30V46M33 33V47M46 36V47','M15 14L30 12M16 24H31']
 }
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
+function fabricArt(cut,{color,pattern}){
+  const [shape,detail,accent]=cuts[cut]
+  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern)
+}
 for(const [key,{id,existing}] of recoverable){
-  if(existing||!cuts[key])continue
-  const {color}=garments[key]
-  workshopStamp(id,hex(scale(color,.6)+0x666666),hex(scale(color,.8)),...cuts[key])
+  if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key]))
+}
+
+// Keep at most one personalised drawing per cut, even across new games.
+// The regular action bar only requests art when a cell actually changes.
+const dyed=new Map()
+export function packStamp(g,id,fallback,source){
+  const cut=inventoryGear[id]
+  if(!cuts[cut])return stamp(id,fallback)
+  const fabric=source?g.storedFabrics?.[source.id]?.[id]:g.fabrics?.[id]
+  const base=fabric?null:g.wardrobe??survivorIdentity(g).state
+  const cached=dyed.get(id)
+  if(cached&&cached.color===fabric?.color&&cached.pattern===fabric?.pattern&&
+    cached.seed===base?.seed&&cached.preset===base?.preset)return cached.art
+  const art=fabricArt(cut,fabric??garmentFabric(base,cut))
+  dyed.set(id,{color:fabric?.color,pattern:fabric?.pattern,seed:base?.seed,preset:base?.preset,art})
+  return art
 }
 
 // A paper band identifies the shelf-stable version of a familiar ration.

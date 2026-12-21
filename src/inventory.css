@@ -401,6 +401,10 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .amountRow .item,.depositRow .deposit{flex:1;min-width:0}
 .amountRow .item>span,.vicTake>span{min-width:0;overflow-wrap:anywhere}
 .vicTake{min-width:0}
+.vicTake:has(.stackNote){flex-wrap:wrap;row-gap:0}
+.vicTake .stackNote{flex-basis:100%}
+.vicinity>.stackNote{margin-bottom:8px}
+.vicinity .stackNote,.item.searchItem .stackNote{color:var(--warm);font:600 clamp(14px,1vw,17px)/1.12 Barlow,sans-serif;text-transform:none;letter-spacing:.01em}
 .moveCount{font:600 15px/1.15 Barlow,sans-serif;color:#ffda92;background:#152c36;border:1px solid #ac9768;border-radius:4px;min-width:45px;padding:9px 6px;cursor:pointer}
 .moveCount:hover{background:#394e51}
 .vicRow .moveCount,.depositRow .moveCount{margin-right:4px}

@@ -41,9 +41,11 @@ function throat(b,c,y,u,back){
   const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.21)*muscle(t-.46,.59)
   const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.8:5.8)
   const z=-7+inset*11+front*(back?-d:d+ridge*4.6+larynx)
-  const shade=1-.2*t-.29*front*muscle(y-1549,56)+ridge*.093
+  const shade=1-.20*t-.17*(1-base)-.19*front*muscle(y-1549,56)+ridge*.05
   const i=b.add(chest,c,x,y,z,shade)
-  b.skinPrint(i,x,y,back?-1:4,.5+x/328)
+  // Follow the arc of the neck. Projecting onto a plane collapses
+  // pores into streaks where the profile turns away from that plane.
+  b.skinPrint(i,(u-.5)*478,y,back?-1:4,.5+(u-.5)*.49)
   b.points[i].lerp(b.fit('Head',x,y,z-19+inset*15),t*t*(3-2*t))
   const joint=y<1512?b.skin(chest,x,y,z):b.bone('neck','Head',limit((y-1512)/65))
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
@@ -67,9 +69,39 @@ function courses(b,hem,skin){
     b.far?[995,1084,1258,1376,1427]:[934,997,1045,1084,1161,1226,1265,1305,1359,1415,1441]
   return [hem,...(!skin&&b.close?[hem+6,hem+14]:[]),...fixed.filter(y=>y>hem+20),1466]
 }
+const ventTop=895,thigh=819
+function coatHem(b,index,row,hem,side,across,back,lip){
+  const s=Math.abs(side),sign=Math.sign(side),leg=side>0?'LeftUpLeg':'RightUpLeg'
+  const point=b.points[index],fat=b.person.physique.fat
+  // Carry the front over a raised knee. Graduate the back all the way
+  // to the side seam so the centre stays with the pelvis during a stride.
+  const t=limit((row-767-(back?0:32*across))/147)
+  const follow=(1-t*t*(3-2*t))*(back?s*(.7+.3*s):1)
+  const joint=b.bone('Hips',leg,side===0?0:follow)
+  for(let q=0;q<4;q++)b.rig[index*4+q]=joint[q]
+
+  // The vent starts a few millimetres either side of the centre line.
+  // Allow for the longer chords across the hips on coarser panels.
+  if(lip)point.x=sign*(4+(40+14*fat)*(ventTop-row)/(ventTop-hem))
+  const clearance=(back?0:20+40*fat)+(b.far?38:0)
+  point.z+=(back?-1:1)*muscle(row-842,146)*across**2*clearance
+  if(row>=thigh)return
+  // Round the front corners in towards the fitted trouser leg and let
+  // the back hang lower. Both faces arrive at the same point at the side.
+  const flare=(thigh-row)/(thigh-hem)
+  if(back)point.y-=32*flare*across**3
+  else point.y+=flare*(lip?40-19*fat:22*across**6)
+  const depth=back?-234:(lip?77+23*fat:114+16*s*s)+b.count(0,23,39)
+  const rim=b.fit(leg,sign*217,row,12+depth*across**.6)
+  if(!lip)point.x=mix(point.x,s*rim.x,flare)
+  point.z=mix(point.z,rim.z,back?flare:flare**1.6)
+  b.uv[index*2]=flare*.12
+}
 export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   const id=g.id,f=b.person,form=f.physique,close=b.close
   const fabric=frontPanel(id,f.female)
+  // Match the raincoat grain at both side seams.
+  const backPanel=id==='raincoat'?fabric:'back'
   const deep=['satin','wrap','uniform','vest','knit','poplin'].includes(fabric)
   const tank=fabric==='rib'||fabric==='wrap'||id==='rescueSwimsuit'
   const fitted=tight.has(id)||cut?.fitted
@@ -79,6 +111,9 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // the waistband, allowing the lower edge to fall away in loose jackets.
   const rise=skin?0:Math.max(5,(fitted?6:10)+ease*.76)
   const base=courses(b,hem,skin),bra=skin&&b.bra
+  // Continue the two fabric panels to the upper thigh. Reuse the
+  // courses that used to form a separate overlapping shell at the hips.
+  if(cut?.vent)base.splice(close?3:1,0,...(b.far?[ventTop]:[mix(hem,thigh,.48),thigh,close?861:ventTop]))
   const ys=bra?underwearRows(base,true):base
   const n=skin?(b.stringBottom?b.count(16,10,6):b.count(14,8,4)):b.count(16,10,5)
   const start=b.triangles.length
@@ -92,8 +127,13 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     const depth=limit(g.condition.torn||g.condition.punctured||.4)
     return (dx/(17+depth*27))**2+((y-1264)/(34+depth*31))**2<1+.42*Math.cos(x*3+y)
   }:null
-  const omit=skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
-    (k<2&&b.armholes.includes(-1)||k>=n-2&&b.armholes.includes(1)):null
+  // A coat can have both a centre vent and fitted armholes.
+  const holes=skin?b.armholes:g.id===b.sleeveTop?b.sleeveSides:null
+  const omit=cut?.vent||holes?.length?(a,d,k,back)=>{
+    if(cut?.vent&&!back&&a<ventTop&&Math.abs(k+.5-n/2)<1)return true
+    return holes?.length&&a>=(skin?1322:1353)&&d<=1449&&
+      (k<2&&holes.includes(-1)||k>=n-2&&holes.includes(1))
+  }:null
   // Turn several columns over the shoulder. Closing the armhole at
   // a single vertex leaves two pointed flaps when the back rounds.
   const strap=tank&&!cut?.rim?b.count(2,1,1):0
@@ -176,18 +216,25 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     const hollow=skin&&!back?across*(.176*muscle(y-1434,23)*muscle(Math.abs(x)-64,66)+
       .14*muscle(y-1425,28)*muscle(x,22)-.09*muscle(y-1409,16)*muscle(Math.abs(x)-46,76)):0
     const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
-    const index=b.add(chest,g.color,x,y,z,shade)
-    if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)
-    else{
-      const tx=.5+.5*(side*.87+.13*(2*u-1))
+    const lip=cut?.vent&&!back&&Math.abs(k-n/2)<=1&&row<=ventTop
+    const index=b.add(chest,g.color,x,y,z,lip?shade*.91:shade)
+    if(cut?.vent&&row<947)coatHem(b,index,row,hem,side,across,back,lip)
+    if(skin){
+      // Keep the sternum centred. Follow the arc round each flank so
+      // a broad chest never clamps the last columns to one texel.
+      const arc=(u-.5)*Math.min(1,radius/164)
+      const across=mix(x/328,arc,limit((Math.abs(center)-.36)/.64))
+      b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+across)
+    }else{
+      const tx=.5+.5*(lip?side*.16:side*.87+.13*(2*u-1))
       const v=high?(1466-row)/(1466-hem):(1466-height)/(1466-hem)
       const margin=back?0:fabric==='knit'?.45:fabric==='vest'?.29:fabric==='poplin'?.31:0
       const start=margin*shape
       const course=margin?start+(1-start)*(1466-row)/(1466-hem):v
-      printPanel(b,index,back?'back':fabric,tx,course)
+      printPanel(b,index,back?backPanel:fabric,tx,course)
     }
     return index
-  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open?0:1})
+  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open||cut?.vent?0:1})
   if(bra)fitUnderwear(b,grid,start,true)
   if(strap){
     const [a,d]=grid.map(rows=>rows.at(-1))

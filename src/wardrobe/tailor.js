@@ -263,7 +263,7 @@ export class Tailor extends Form{
       return [y+h*Math.sin(a),w*scale,d*scale,x,z]
     }),n)
   }
-  tube(j,c,points,radius,n=6){
+  tube(j,c,points,radius,n=6,mount){
     if(j==='Spine02'){
       const path=[points[0]]
       for(let k=1;k<points.length;k++){
@@ -288,15 +288,22 @@ export class Tailor extends Form{
       across=v().crossVectors(up,axis).normalize()
       return ring(this.close?n:4,(s,h)=>{
         const a=p.clone().addScaledVector(across,radius*s).addScaledVector(up,radius*h)
-        return this.add(j,c,a.x,a.y,a.z)
+        if(!mount)return this.add(j,c,a.x,a.y,a.z)
+        const {origin,right,up:axis,out,weights}=mount
+        const fitted=origin.clone().addScaledVector(right,a.x).addScaledVector(axis,a.y).addScaledVector(out,a.z)
+        const index=this.pin(fitted,weights,0,1,this.flex,this.offset)
+        this.paint(c,1)
+        return index
       })
     })
     super.loft(bands)
+    return bands
   }
   finish(skin=false,deferBounds=false){
     const geo=super.finish(!skin)
     // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
     // error). The other component is a signed unit jaw influence.
+    // On fingers these two bytes store a hinge offset over ±96 mm.
     if(this.lids){
       const motion=new Int8Array(2*this.points.length)
       for(let i=0;i<motion.length;i+=2){

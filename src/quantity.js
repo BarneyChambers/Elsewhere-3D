@@ -2,6 +2,7 @@ import {itemMass} from './appraisal.js'
 import {items,weight} from './items.js'
 import {esc} from './icons.js'
 import {transferPlan,validAmount} from './transfer-plan.js'
+import {stackNote} from './wardrobe/recovery.js'
 import {menuActionFor,navigateMenu} from './input-keys.js'
 
 export function readAmount(value,max){
@@ -16,6 +17,7 @@ export function chooseAmount(g,source,contents,id,deposit,commit){
   const dlg=document.createElement('dialog'),verb=deposit?'Stow':'Take'
   const plan=transferPlan(g,source,contents,id,deposit),item=items[id]
   const title=verb+' '+item.name
+  const stack=stackNote(g,source,id,deposit)
   const remaining=deposit?(source.capacity?itemMass(Math.max(0,source.capacity-weight(contents||{})))+' free':'Storage'):
     itemMass(Math.max(0,g.capacity-g.load))+' free'
   dlg.className='moveQuantity'
@@ -24,7 +26,7 @@ export function chooseAmount(g,source,contents,id,deposit,commit){
   dlg.innerHTML=`<form novalidate>
     <div class="eyebrow">${esc(source.name||'Supplies')} · ${remaining}</div>
     <h2 id="moveTitle">${esc(title)}</h2>
-    <div id="moveLimit">${plan.available} available · ${plan.max} fit${plan.reason?' · '+esc(plan.reason):''}</div>
+    <div id="moveLimit">${plan.available} available · ${plan.max} fit${plan.reason?' · '+esc(plan.reason):''}${stack?'<br>'+esc(stack):''}</div>
     <label for="moveNumber">Quantity</label>
     <div class="countAdjust">
       <button type="button" data-adjust="-1" aria-label="Decrease by one">−</button>

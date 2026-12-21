@@ -51,12 +51,12 @@ const jeans=new Set(['jeans','skinnyJeans','rippedJeans','denimHotpants','dungar
 const stretch=new Set(['leggings','tightPants','danceTrousers','briefs','stockings','thighHighs','whiteStockings','boxers',
   'gymShorts','trunks','swimShorts','bunnyLeotard','mankini','catLeotard','rescueSwimsuit'])
 
-// A nine-edge path on each half of the chest goes from the armpit
-// round the armhole to the top of the shoulder. The final deltoid loop
+// Follow the front and back from the armpit to the top of the shoulder.
+// Cloth starts one row higher (eight edges) than skin (nine). The last loop
 // must coincide with that path, including its joint weights and normals.
-function armhole({grid,ys},s){
-  const r=ys.indexOf(1322),end=ys.indexOf(1449)
-  if(r<0||end-r!==5)throw Error('Shoulder stations missing')
+function armhole({grid,ys},s,skin=true){
+  const r=ys.indexOf(skin?1322:1353),end=ys.indexOf(1449)
+  if(r<0||end-r!==(skin?5:4))throw Error('Shoulder stations missing')
   return grid.map(rows=>{
     const k=s>0?rows[r].length-1:0
     const seam=[rows[r][k],rows[r][k-s]]
@@ -65,7 +65,39 @@ function armhole({grid,ys},s){
   })
 }
 
-function deltoid(b,j,s,i,base,rim,y,u,back){
+// Two passes of midpoint smoothing. Keep the original neighbours as we
+// walk along an armhole or up one column of the sleeve, fixing both ends.
+function soften(points,rows,start,col,t){
+  for(let pass=0;pass<2;pass++){
+    const first=points[col==null?rows[start]:rows[start][col]]
+    let x=first.x,y=first.y,z=first.z
+    for(let i=start+1;i<rows.length-1;i++){
+      const at=points[col==null?rows[i]:rows[i][col]]
+      const next=points[col==null?rows[i+1]:rows[i+1][col]]
+      const a=at.x,d=at.y,h=at.z
+      at.set(mix(a,(x+next.x)*.5,t),mix(d,(y+next.y)*.5,t),mix(h,(z+next.z)*.5,t))
+      x=a;y=d;z=h
+    }
+  }
+}
+
+// The clothed shoulder has a round seam above the armpit. Ease the
+// concealed clavicle inside that seam, fading back to skin toward
+// the neckline. Keep the uncut backing on a missing or torn sleeve.
+function easeShoulder(b,s){
+  const {grid,ys}=b.base
+  const start=ys.findIndex(y=>y>=1342),end=ys.indexOf(1449)
+  if(start<0)return
+  for(const rows of grid)for(let r=start;r<=end;r++){
+    const margin=12*fade(ys[r],1322,1384)
+    for(let k=0;k<4;k++){
+      const i=rows[r].at(s===1?-k-1:k)
+      b.points[i].addScaledVector(b.normals[i],-margin*(k===3?.48:1))
+    }
+  }
+}
+
+function deltoid(b,j,s,i,base,rim,y,u,back,cloth){
   const a=b.points[base],d=b.points[rim],p=b.points[i]
   const t=(y-1297)/166,h=1-t
   const side=fade(u,.16,1),crest=Math.sin(Math.PI*u)
@@ -76,9 +108,9 @@ function deltoid(b,j,s,i,base,rim,y,u,back){
   const z=face(back)*crest*bulge
   const rawX=p.x,rawY=p.y,rawZ=p.z
   p.lerpVectors(a,d,t*t*(3-2*t))
-  p.x+=q*x+w*s*(3+side*69)*Math.sqrt(bulge)
+  p.x+=q*x+w*s*(cloth?10+side*68:3+side*69)*Math.sqrt(bulge)
   p.y+=height*(.53*q-.082*w)
-  p.z+=z*(q*5+w*11)
+  p.z+=z*(cloth?q*29+w*52:q*5+w*11)
   const blend=smooth(fade(t,.07,.78+.20*u))
   p.set(mix(rawX,p.x,blend),mix(rawY,p.y,blend),mix(rawZ,p.z,blend))
   const joint=t===1?b.rig.slice(4*rim,4*rim+4):
@@ -89,32 +121,33 @@ function deltoid(b,j,s,i,base,rim,y,u,back){
 function relaxShoulder({points},rows,ys){
   // Relax the bend in the longitudinal loops without touching the two
   // matched boundaries. Recompute the panel normals after this pass.
-  const start=ys.indexOf(1297),end=rows.length-1
-  for(let pass=0;pass<2;pass++)for(let col=0;col<rows[0].length;col++){
-    let previous=points[rows[start-1][col]].clone()
-    for(let r=start;r<end;r++){
-      const point=points[rows[r][col]],next=points[rows[r+1][col]]
-      const target=previous.lerp(next,.5)
-      previous=point.clone()
-      point.lerp(target,.54)
-    }
-  }
+  const start=ys.indexOf(1297)-1
+  for(let col=0;col<rows[0].length;col++)soften(points,rows,start,col,.54)
 }
 
 export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
   const p=b.person.physique
   const top=covered?Math.min(1463,1460-546*covered):1463
   if(hem>=top)return
+  const setIn=!skin&&!covered&&b.sleeveTop===g.id&&b.sleeveSides?.includes(s)
   const rows=[hem]
-  if(!skin&&b.close&&hem+20<top)rows.push(hem+7,hem+15)
-  rows.push(...armRows[b.lod].filter(y=>y>hem+(skin?5:20)&&y<top-7),top)
+  const fitted=hem===b.glove?.hem
+  if(!skin&&b.close&&hem+20<top){
+    rows.push(hem+7)
+    if(!fitted)rows.push(hem+15)
+  }
+  rows.push(...armRows[b.lod].filter(y=>y>hem+(skin?5:20)&&y<top-7&&(!setIn||y!==1442)),top)
   const seed=b.offset*6.28+s*.9,T=hole&&/Shoulder/.test(g.zone)?1368:1110
   const skip=hole?(a,d,u,back)=>{
     const y=(a+d)*.5
     return !back&&muscle((u-.47)+(y-T)*.0015,.195)*muscle(y-T,75)>.16
   }:null
   const c=g.id==='varsityJacket'?0xeee8d6:g.color
-  const seam=skin&&!covered&&b.armholes?.includes(s)?armhole(b.base,s):null
+  const seam=setIn?armhole(b.outer,s,false):skin&&!covered&&b.armholes?.includes(s)?armhole(b.base,s):null
+  if(setIn){
+    if(b.base)easeShoulder(b,s)
+    for(const side of seam)soften(b.points,side,0,null,.68)
+  }
   const base=seam?[[],[]]:null
   const n=seam?seam[0].length-1:b.count(8,5,3)
   const profile=rows.map(y=>section(shoulder,y))
@@ -144,11 +177,15 @@ export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
       .05*peak-.08*muscle(y-1300,35)*muscle(side-.26,.51))
     const i=b.add(j,c,x,y,z+face(back)*out*depth,shade)
     if(seam&&y===1297)base[back][k]=i
-    if(seam&&y>1297)deltoid(b,j,s,i,base[back][k],seam[back][k],y,u,back)
+    if(seam&&y>1297)deltoid(b,j,s,i,base[back][k],seam[back][k],y,u,back,setIn)
     if(skin)b.skinPrint(i,s*(155+u*168),y,back,radial(u))
-    else printPanel(b,i,'sleeve',.13*u+.87*radial(u),(1463-y)/610)
+    else{
+      const cut=setIn?fade(y,1220,1463):0
+      const tx=.13*u+.87*radial(u)
+      printPanel(b,i,'sleeve',mix(tx,.08+.78*u,cut),((1463-y)+cut*(48+94*(1-u)))/610)
+    }
     return i
-  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:seam?1:3})
+  },{orientation:s,skip,relax:seam?relaxShoulder:null,cap:(seam?0:2)|(fitted?0:1)})
   if(seam){
     for(let face=0;face<2;face++)for(let k=0;k<=n;k++){
       const i=grid[face].at(-1)[k],d=seam[face][k]
@@ -183,6 +220,7 @@ export function bareWidth(y){
 export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
   const n=b.count(8,5,3)
   const p=b.person.physique
+  const seam=b.cuff?.item===g
   const baseRows=[hem]
   if(skin&&b.bareAnkle&&b.close)baseRows.push(62,80,101,128)
   if(!skin&&b.close&&hem+17<top)baseRows.push(hem+7,hem+14)
@@ -273,11 +311,18 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
       const t=(top-y)/Math.max(top-hem,814)
       const tx=mix(radial(u),u,fade(y,715,846))
       if(g.id==='tightPants')printPanel(b,i,'denim',.86-.71*tx,.19+.73*t)
+      else if(g.id==='workPants')printPanel(b,i,'denim',.06+.44*(back?2-tx:tx),.32+.623*t)
       else if(denim)printPanel(b,i,back?'pocket':'denim',1-tx,t)
       else printPanel(b,i,back?'pocket':'denim',.06+.88*tx,.32+.623*t)
     }
     return i
-  },{orientation:s,skip,inseam:split,cap:split?1:3})
+  },{orientation:s,skip,inseam:split,cap:seam?0:split?1:3})
+  if(seam){
+    // Walk the sewn edge once, starting at the instep and turning
+    // towards +x like the horizontal rings of the boot shaft.
+    const loop=grid[0][0].concat(grid[1][0].slice(1,-1).reverse())
+    b.cuff.rim=loop.map((_,k)=>loop[(Math.floor(n/2)+s*k+2*n)%(2*n)])
+  }
   if(string&&top===997&&b.base.ys[0]===997)for(let back=0;back<2;back++){
     const waist=b.base.grid[back][0],rim=grid[back].at(-1)
     for(let k=0;k<=n;k++){

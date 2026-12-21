@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {changeBuild,decodeDNA,encodeDNA,generateDNA,fields} from '../src/wardrobe/dna.js'
-import {identity} from '../src/wardrobe/identity.js'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {hash} from '../src/geo.js'
 import {AnimationMixer,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {bodyTypes,buildFor,physique,crowdFrame} from '../src/wardrobe/physique.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {armPanels} from '../src/wardrobe/limbs.js'
 import {torso,sleeve} from '../src/wardrobe/patterns.js'
+import {luggage} from '../src/wardrobe/luggage.js'
 import {accessories,hand} from '../src/wardrobe/equipment.js'
 import {dress,infect,edit,equip,remove,serialize} from '../src/wardrobe/wardrobe.js'
 import {actorOutfit,generateOutfit} from '../src/wardrobe/population.js'
@@ -163,6 +165,37 @@ test('armpit and shoulder loops stay welded through a reaching pose',()=>{
   }finally{action.stop();mixer.uncacheRoot(scene)}
 })
 
+test('set-in sleeves share the fitted coat edge on both sides and follow its joints',()=>{
+  for(const [id,len] of [['raincoat',1],['fieldJacket',1],['rolledShirt',.63],['tee',.28]]){
+    for(const name of builds){
+      const state=equip({...dress(1,42,-1),items:[]},id)
+      const item={...state.items[0],sleeve:len}
+      const b=new Tailor(man.sk,0,0,state.seed,true,features(state,false,null,name))
+      b.sleeveTop=id
+      b.sleeveSides=[-1,1]
+      b.start(item)
+      torso(b,item,0)
+      const {ys,grid}=b.outer
+      const r=ys.indexOf(1353)
+      for(const sign of b.sleeveSides){
+        const arm=armPanels(b,item,sign===1?'LeftArm':'RightArm',sign,false,1405-546*len,0,11,false)
+        for(const side of [0,1]){
+          const edge=arm[side].at(-1),front=grid[side],k=sign>0?front[r].length-1:0
+          const seam=[front[r][k],front[r][k-sign],...front.slice(r,r+5).map(row=>row[k-2*sign]),
+            front[r+4][k-sign],front[r+4][k]]
+          assert.equal(edge.length,seam.length)
+          for(const [col,i] of edge.entries()){
+            const j=seam[col]
+            assert(b.points[i].distanceToSquared(b.points[j])<1e-8,id+' / '+name)
+            assert.deepEqual(b.rig.slice(i*4,i*4+4),b.rig.slice(j*4,j*4+4))
+            assert(b.normals[i].dot(b.normals[j])>.9999)
+          }
+        }
+      }
+    }
+  }
+})
+
 test('a cropped outfit survives all LODs and decay stages without mutating its source',()=>{
   const base=edit(dress(15,99,-1),'shirt',{length:.68})
   const saved=serialize(base)
@@ -230,6 +263,69 @@ test('front and back panels meet at each side of a shirt and the neck down to th
   }
 })
 
+test('finger motion stays on the hands of a skinned survivor and shares the portrait buffer',async()=>{
+  for(const name of ['hiker','female-mechanic','fisherman']){
+    const {sk}=await rig(name)
+    const {state,traits}=identity(starterDNA(name))
+    for(const outfit of [state,equip(state,'workGloves')]){
+      const live=outfitMesh(sk,0,outfit,{traits,skinned:true})
+      const still=outfitMesh(sk,0,outfit,{traits})
+      const {position,skinIndex,uv,faceMotion}=live.attributes
+      assert.equal(position.count,still.attributes.position.count)
+      assert.equal(live.index.count,still.index.count)
+      assert.equal(faceMotion.array.byteLength,position.count*2)
+      const tips={LeftHand:0,RightHand:0},moving={LeftHand:0,RightHand:0}
+      for(let i=0;i<position.count;i++){
+        assert(still.attributes.uv.getX(i)>=0)
+        if(uv.getX(i)>=0)continue
+        const hand=sk.bones[skinIndex.getX(i)].name
+        const side=hand==='LeftHand'?1:-1
+        assert(Object.hasOwn(tips,hand))
+        assert(side*position.getX(i)>0)
+        moving[hand]++
+        // At full bend the fingertips turn in towards each palm.
+        const a=side*uv.getX(i),x=faceMotion.getX(i)*96,y=faceMotion.getY(i)*96
+        const dx=(Math.cos(a)-1)*x-Math.sin(a)*y
+        const dy=Math.sin(a)*x+(Math.cos(a)-1)*y
+        if(side*dx< -24&&dy>22)tips[hand]++
+      }
+      assert.equal(moving.LeftHand,moving.RightHand)
+      assert(moving.LeftHand>0)
+      for(const key of Object.keys(tips))assert(tips[key]>=.2*moving[key],name)
+      live.dispose()
+      still.dispose()
+    }
+    const infected=outfitMesh(sk,0,infect(state,4),{traits,skinned:true})
+    assert(infected.attributes.uv.array.every((x,i)=>i%2||x>=0))
+    infected.dispose()
+  }
+})
+
+test('glove fingers curl progressively from the knuckles and taper to staggered tips',()=>{
+  for(const {sk} of [man,woman])for(const side of [-1,1]){
+    const state=dress(1,42,-1)
+    const b=new Tailor(sk,0,0,42,true,features(state,sk===woman.sk))
+    b.flexHands=true
+    hand(b,{id:'workGloves',color:0x654321},side)
+    // Preserve the original close glove budget including its separate cuff.
+    assert(b.points.length<=20+84+54+4*18)
+    const flex=b.points.flatMap((p,i)=>b.uv[2*i]<0?[{angle:-b.uv[2*i],p}]:[])
+    const bends=[...new Set(flex.map(v=>v.angle))]
+    assert(bends.length>=4)
+    for(let n=1;n<bends.length;n++)assert(bends[n]>bends[n-1]&&bends[n]-bends[n-1]<.8)
+    const rings=bends.map(a=>flex.filter(v=>v.angle===a).map(v=>v.p))
+    const width=points=>Math.max(...points.map(p=>p.z))-Math.min(...points.map(p=>p.z))
+    // Each level emits the four digits from index to little finger.
+    const tips=Array.from({length:4},(_,k)=>{
+      const section=row=>row.slice(k*row.length/4,(k+1)*row.length/4)
+      const root=section(rings[0]),tip=section(rings.at(-1))
+      assert(tip.length>=4&&width(tip)<width(root)*.65)
+      return tip.reduce((y,p)=>y+p.y,0)/tip.length
+    })
+    assert(tips[1]<tips[0]&&tips[2]<tips[3]&&tips[3]-tips[1]>16)
+  }
+})
+
 test('the bare palm shares its wrist boundary with the forearm on both sides',()=>{
   const state=dress(8,132,2)
   for(const name of ['Skinny','Athletic','Chubby','Heavy'])for(const side of [-1,1]){
@@ -244,6 +340,95 @@ test('the bare palm shares its wrist boundary with the forearm on both sides',()
     const palm=new Set(b.triangles.slice(start))
     assert(boundary.every(i=>palm.has(i)))
     assert(boundary.every(i=>b.normals[i].lengthSq()>.99))
+  }
+})
+
+// Compare actual triangle edges, including both joint weights.
+// A cap across a joined cuff would introduce extra diagonal edges.
+function rimEdges(geo,ids,y){
+  const {position,skinIndex,skinWeight}=geo.attributes
+  const loop=new Map(),edges=new Set(),tri=geo.index.array
+  for(const i of ids)if(y===undefined||position.getY(i)===y)loop.set(i,
+    [position.getX(i),position.getY(i),position.getZ(i),skinIndex.getX(i),skinIndex.getY(i),
+      skinWeight.getX(i),skinWeight.getY(i)].join('/'))
+  for(let i=0;i<tri.length;i++){
+    const a=loop.get(tri[i])
+    if(!a)continue
+    const b=loop.get(tri[i%3===2?i-2:i+1])
+    if(b)edges.add(a<b?a+' '+b:b+' '+a)
+  }
+  return edges
+}
+
+test('work gloves join long sleeves and bare forearms without a hidden second cuff',()=>{
+  for(const [id,glove,sleeve] of [[16,'workGloves','workShirt'],[26,'rubberGloves','coveralls'],[1,'leatherGloves','skin']]){
+    const state=dress(id,114,-1)
+    const offset=id=>Math.fround((hash(id,state.seed)>>>0)/4294967296)
+    const outfit=id===1?equip({...state,items:[]},glove,{side:'left'}):state
+    for(const lod of [0,1,2]){
+      const geo=outfitMesh(woman.sk,3,outfit,{lod,skinned:true,female:true})
+      const {position,skinIndex,uv}=geo.attributes
+      for(const side of ['Right','Left']){
+        const hand=[],arm=[]
+        for(let i=0;i<position.count;i++){
+          const bone=woman.sk.bones[skinIndex.getX(i)].name
+          if(!bone.startsWith(side)||!/(Arm|Hand)$/.test(bone))continue
+          if(uv.getY(i)===offset(glove))hand.push(i)
+          if(uv.getY(i)===offset(sleeve))arm.push(i)
+        }
+        const label=[glove,lod,side].join('/')
+        if(id===1&&side==='Right'){
+          assert.equal(hand.length,0,label)
+          assert(arm.length>0)
+          continue
+        }
+        // Unlike a boot, this boundary tilts across the wrist. Compare
+        // coincident edges with both joint indices and skin weights.
+        const cuff=rimEdges(geo,hand),sleeveEdges=rimEdges(geo,arm)
+        const seam=[...cuff].filter(edge=>sleeveEdges.has(edge))
+        assert.equal(seam.length,lod===0&&sleeve==='skin'?18:[16,10,6][lod],label)
+      }
+      geo.dispose()
+    }
+  }
+})
+
+test('trouser cuffs meet each boot at one closed edge with matching skin weights',async()=>{
+  const {state,traits}=identity(starterDNA('hiker'))
+  // The stain offset identifies pieces even when they share a dye.
+  const offset=id=>Math.fround((hash(id,state.seed)>>>0)/4294967296)
+  for(const [{sk},build,right] of [[await rig('hiker'),undefined,'highTops'],
+    [woman,'Skinny','combatBoots'],[man,'Heavy','wellies'],[woman,'Athletic','skiBoots']]){
+    for(const lod of [0,1,2]){
+      const sample=cut=>{
+        const outfit=equip(equip(state,cut),right,{side:'right'})
+        const geo=outfitMesh(sk,sk===woman.sk?3:0,outfit,{traits,lod,build,female:sk===woman.sk,skinned:true})
+        const {position,skinIndex,uv}=geo.attributes
+        const edge=(side,shoe)=>{
+          const leg=[],boot=[],cloth=offset(cut),leather=offset(shoe)
+          for(let i=0;i<position.count;i++){
+            if(!sk.bones[skinIndex.getX(i)].name.startsWith(side))continue
+            if(uv.getY(i)===cloth)leg.push(i)
+            if(uv.getY(i)===leather)boot.push(i)
+          }
+          const message=[build,cut,shoe,lod].join('/')
+          const y=Math.min(...leg.map(i=>position.getY(i)))
+          assert.equal(Math.max(...boot.map(i=>position.getY(i))),y,message)
+          const rim=rimEdges(geo,boot,y)
+          assert.equal(rim.size,[16,10,6][lod],message)
+          assert.deepEqual(rim,rimEdges(geo,leg,y),message)
+          const x=leg.filter(i=>position.getY(i)===y).map(i=>position.getX(i))
+          return {y,width:Math.max(...x)-Math.min(...x)}
+        }
+        edge('Right',right)
+        const left=edge('Left','workBoots')
+        geo.dispose()
+        return left
+      }
+      const narrow=sample('skinnyJeans'),regular=sample('jeans'),loose=sample('dungarees')
+      assert(narrow.y>regular.y+.02,'skinny denim enters the full boot collar')
+      assert(narrow.width+.01<regular.width&&regular.width+.01<loose.width,'distinct cuff widths')
+    }
   }
 })
 
@@ -370,5 +555,52 @@ test('chains, pearls and lanyards return behind the neck instead of ending in mi
     assert.deepEqual(cord[0],cord.at(-1))
     assert(cord.some(([x,y,z])=>Math.abs(x)<1&&y>1466&&z<-65))
     assert(cord.every((v,i)=>!i||new Vector3(...v).distanceTo(new Vector3(...cord[i-1]))<95))
+  }
+})
+
+test('an intact work shirt covers the chest but an opened sleeve keeps the skin underneath',()=>{
+  const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),'Heavy'))
+  for(const id of ['rolledShirt','dressShirt']){
+    const base=equip({...state,items:[]},id)
+    for(const changes of [{},{sleeve:0},{zone:'rightSleeve',condition:{torn:.98}},{zone:'torso',condition:{torn:.98}}]){
+      const item=edit(base,'shirt',changes)
+      const geo=outfitMesh(woman.sk,3,item,{female:true,traits})
+      const {finish,fabricUV}=geo.attributes
+      let low=Infinity
+      for(let i=0;i<finish.count;i++){
+        // The fifth skin panel covers the front of the torso.
+        if(finish.getX(i)<-.5&&fabricUV.getX(i)>.9)low=Math.min(low,Math.round(fabricUV.getY(i)*1600))
+      }
+      assert(Object.keys(changes).length?low<=1265:low===1384,id+' '+JSON.stringify(changes)+' '+low)
+      geo.dispose()
+    }
+  }
+})
+
+test('changing waist size moves the belt tools without stretching either one',()=>{
+  const reference=[]
+  for(const build of builds){
+    const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),build))
+    const b=new Tailor(woman.sk,3,0,state.seed,false,features(state,true,traits))
+    const belt=state.items.find(g=>g.id==='toolRig')
+    b.start(belt)
+    const groups=[[],[]],tube=b.tube.bind(b)
+    b.tube=(...args)=>{
+      const start=b.points.length
+      tube(...args)
+      if(!args[5])return // Skip the flexible leather tab.
+      for(let i=start;i<b.points.length;i++)groups[+(b.points[i].x>0)].push(i)
+    }
+    luggage.toolRig(b,belt)
+    for(const [side,ids] of groups.entries()){
+      assert(ids.length>12)
+      const first=ids[0],weights=i=>b.rig.slice(4*i,4*i+4)
+      const points=ids.map(i=>b.points[i])
+      for(const i of ids)assert.deepEqual(weights(i),weights(first))
+      const distances=points.flatMap((p,i)=>points.slice(i+1).map(q=>p.distanceTo(q)))
+      reference[side]??=distances
+      assert.equal(distances.length,reference[side].length)
+      assert(distances.every((d,i)=>Math.abs(d-reference[side][i])<.001),build)
+    }
   }
 })

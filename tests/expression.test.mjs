@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import sharp from 'sharp'
+import {FittingRoom,survivorMaterial} from '../src/wardrobe/live.js'
 import {Expression,blink} from '../src/expression.js'
 import {landmarks} from '../src/portraits.js'
 
@@ -49,3 +50,27 @@ test('talking uses short phrases, then returns to a neutral jaw without moving o
   assert.equal(actor.state.x,1)
 })
 
+
+test('the fitted face follows the active expression without sharing player motion with crowds',()=>{
+  const view={material:uniforms=>({defines:{},uniforms})}
+  const actor={face:new Expression('hiker'),view}
+  const skin=survivorMaterial(actor),pose=skin.uniforms.speechPose.value
+  assert.equal(skin.defines.SURVIVOR_FACE,1)
+  assert.equal(pose,actor.face.state)
+  for(let i=0;i<30;i++)actor.face.animate(i/60,1/60,{talking:true})
+  assert.notEqual(pose.y,0)
+  assert.notEqual(pose.z,0)
+  assert(pose.w>.1)
+  assert.equal(survivorMaterial(actor),skin)
+  actor.face.reset()
+  assert.deepEqual(pose.toArray(),[0,0,0,0])
+
+  for(const infected of [false,true]){
+    const room=new FittingRoom(view,[{}],infected,null)
+    for(let lod=0;lod<3;lod++){
+      const material=room.material(0,lod,{material:{uniforms:{}}})
+      assert(!material.defines.SURVIVOR_FACE)
+      assert(!material.uniforms.speechPose)
+    }
+  }
+})

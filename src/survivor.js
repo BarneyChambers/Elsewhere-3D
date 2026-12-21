@@ -10,7 +10,7 @@ import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {FightPose,fitSleeves} from './fight-pose.js'
 import {fistShape} from './fist.js'
-import {closeLoop,sprintClip,travelLoops} from './stride.js'
+import {motionClips} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
 import {walkingStride} from './ground-motion.js'
@@ -56,16 +56,16 @@ export class Survivor{
     this.fist={value:0}
     this.swing=new ArmSwing(this,palmAxis)
     this.face=new Expression(name)
-    this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
-    for(const name of travelLoops)closeLoop(this.clips[name])
-    this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
+    const motion=motionClips(animations,mesh.skeleton,name)
+    this.clips=motion.clips
+    this.fitMotion=motion.fit
     this.mixer=new THREE.AnimationMixer(root)
     this.actions={}
     this.used=[]
     for(const a of Object.values(this.clips)){
       this.bindAction(a)
       // Prepare concurrent samples for stair entry and boarding before play.
-      if(a.name==='walk'||a.name==='Idle_Loop'||a.name==='Crouch_Fwd_Loop')this.bindAction(a,a.name+'#1')
+      if(a.name==='walk'||a.name==='Crouch_Fwd_Loop')this.bindAction(a,a.name+'#1')
     }
     this.head=root.getObjectByName('Head')
     this.chest=root.getObjectByName('Spine')
@@ -160,7 +160,7 @@ export class Survivor{
       layers.push({name,weight,f:clamp(f,0,.99998)})
     }
     const walk=(1-this.crouch)*this.move
-    loop('Idle_Loop',(1-this.crouch)*(1-this.move))
+    loop('Standing',(1-this.crouch)*(1-this.move))
     loop('walk',walk*(forward+side)*(1-this.jog),phase+.54)
     loop('Walking_Backwards',walk*this.back,phase+.838)
     // At walking pace the base provides the arm swing. The legs follow
@@ -182,7 +182,8 @@ export class Survivor{
     this.balance.jump(this,g,dt,overlay)
     const seated=g.seat&&g.seat.phase!=='approach'
     const fold=this.balance.ambient(this,g,dt)
-    this.fold=decay(this.fold,fold,fold>0?9:17,dt)
+    // Carry the release into the first step. Urgent actions still take priority.
+    this.fold=decay(this.fold,fold,fold>0||this.move>.001&&!pinned&&!g.vault&&!g.evading&&!g.interaction?9:17,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
     this.talk=decay(this.talk,g.talking?1-.86*this.face.listening:0,g.talking?11:6,dt)
@@ -320,8 +321,13 @@ export class Survivor{
     const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
     const gazeTarget=g.interaction?.target.p||g.prompt?.item?.p
     const lookAt=gazeTarget&&this.rest>.23?turn(this.poseYaw,heading(sub(gazeTarget,g.p))):null
-    const aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(this.poseYaw,g.camYaw)
+    let aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(this.poseYaw,g.camYaw)
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
+    // Let the head lead a turn briefly, then face along the stride. Ease
+    // the camera's influence across a half turn as movement starts or ends.
+    const travelling=walk>.001&&free&&ready&&!pinned&&!attacking&&!g.down&&!g.talking&&!g.interaction
+    if((this.balance.idle||travelling)&&Math.abs(aim)>2.1)aim*=smooth((Math.PI-Math.abs(aim))/(Math.PI-2.1))
+    if(travelling)aim+=(clamp(yawRate*.045,-.25,.25)-aim)*walk
     const glance=this.balance.scan+.063*smooth((this.rest-2)/1.6)*Math.sin(t*1.17)
     this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33+(g.talking?0:glance*.59):aim+glance,-.81,.81),10,dt)
     const conversation=!!g.talking||g.prompt?.action==='partner'
@@ -341,7 +347,7 @@ export class Survivor{
       // support as the leading leg reaches for the lower tread.
       this.hips.position.y+=w*((g.crouch?.021:.046)-(travel<0?.056:0)*this.sprint)
     }
-    const upright=.078*this.relaxed+(free?lowRun*.115:0)
+    const upright=free?lowRun*.115:0
     this.lowerBack.rotateX(upright+this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)
     this.chest.rotateZ(this.lean*.3)
@@ -358,7 +364,7 @@ export class Survivor{
     }
     this.head.rotateZ(-this.lean*.52)
     this.head.rotateY(-this.look*.68)
-    const headUp=this.raise=decay(this.raise,free&&!g.seat&&!browsing&&!g.down?.123:0,21,dt)
+    const headUp=this.raise=decay(this.raise,free&&!g.seat&&!browsing&&!g.down?.123-.057*this.relaxed:0,21,dt)
     this.head.rotateX(-upright*.91+this.tilt*.81-this.drive*.74-(free?winded*.64:0)-headUp-.115*this.talk)
     if(this.talk>.001)this.head.rotateY(-this.talk*.083)
     this.hips.position.y+=this.swim*(.64+.182*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
@@ -372,8 +378,8 @@ export class Survivor{
     }
     this.balance.apply(this,g,free)
     this.balance.posture(this,g)
+    if(this.fold>.001&&this.fold<.999)this.clips.Standing.clearPouches(this.swing.arms,this.fold)
     seatedPose(g,this)
-    this.swing.relax(this,this.relaxed)
     if(blade)this.fight.weapon.body(this,g,dt)
     else if(toss)this.fight.reset()
     else this.fight.fit(this,g)

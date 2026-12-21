@@ -3,17 +3,23 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {AnimationMixer,Vector3,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
+import {AnimationMixer,Vector3,Triangle,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
 import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
+import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
+import {changeBuild} from '../src/wardrobe/dna.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
 import {outfits} from '../src/survivor.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
+import {Ray} from 'three'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {snap} from '../src/wardrobe/stitch.js'
+import {sprintClip} from '../src/stride.js'
 
 async function rig(name){
   const io=new NodeIO()
@@ -231,6 +237,80 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
   t.diagnostic(count+' posed frames')
 })
 
+test('both tool pouches clear the raised thigh and cargo pockets through a sprint',async()=>{
+  const names=Object.keys(outfits),looks=names.map(name=>[name])
+  looks.push(['female-mechanic','Skinny'],['female-mechanic','Heavy'])
+  for(const [name,build] of looks){
+    const model=names.indexOf(name),starter=starterDNA(name)
+    const {mesh,sk,scene,animations}=await rig(name)
+    const {state,traits}=identity(build?changeBuild(starter,build):starter)
+    const worn=name==='female-mechanic'?state:equip(state,'toolRig')
+    const geo=mesh.geometry=outfitMesh(sk,model,worn,{skinned:true,traits})
+    const {position,uv,fabricUV,skinIndex,skinWeight}=geo.attributes
+    const tailor=new Tailor(sk,model,0,state.seed)
+    const offset=slot=>{
+      tailor.start(worn.items.find(g=>garments[g.id].slot===slot))
+      return Math.fround(tailor.offset)
+    }
+    const rigKey=offset('specialist'),pants=offset('trousers')
+    const points=new Map(),trousers=[],pouches=[[],[]],cargo=[[],[]]
+    // Sample the hanging leather below the belt, including the flaps.
+    const low=tailor.anchor.Hips.y*.001*.95
+    for(let i=0;i<position.count;i++){
+      const key=uv.getY(i),pouch=key===rigKey&&position.getY(i)<low
+      if(!pouch&&key!==pants)continue
+      const v=new Vector3(),left=position.getX(i)>0
+      points.set(i,v)
+      if(pouch){
+        assert.equal(sk.bones[skinIndex.getX(i)].name,'Hips')
+        assert.equal(sk.bones[skinIndex.getY(i)].name,left?'LeftUpLeg':'RightUpLeg')
+        assert(skinWeight.getX(i)>.5&&skinWeight.getY(i)>0)
+        pouches[+left].push(v)
+      }else if(position.getY(i)<low&&!fabricUV.getX(i)&&!fabricUV.getY(i)){
+        // The sewn pocket below the belt has no trouser panel print.
+        cargo[+left].push(v)
+      }
+    }
+    const index=geo.index.array
+    for(let i=0;i<index.length;i+=3)if(uv.getY(index[i])===pants)
+      trousers.push([points.get(index[i]),points.get(index[i+1]),points.get(index[i+2])])
+    assert(trousers.length&&pouches.every(p=>p.length)&&cargo.every(p=>p.length))
+    const clip=id=>animations.find(c=>c.name===id)
+    const mixer=new AnimationMixer(scene),ray=new Ray(),hit=new Vector3()
+    const sprint=sprintClip(clip('Sprint_Loop'),clip('run'))
+    const action=mixer.clipAction(sprint).play()
+    // Include the authored peaks of both knee lifts.
+    const frames=sprint.tracks.find(t=>t.name==='LeftUpLeg.quaternion').times
+    for(const [j,time] of frames.entries()){
+      action.time=time
+      mixer.update(0)
+      scene.updateMatrixWorld(true)
+      for(const [i,v] of points)mesh.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+      for(const [side,pocket] of pouches.entries()){
+        // A single flap corner can cross the leather without noticeably
+        // obscuring it. Separate the two surfaces along the moving thigh.
+        const leg=side?'Left':'Right'
+        const up=sk.getBoneByName(leg+'UpLeg').getWorldPosition(new Vector3())
+        up.sub(sk.getBoneByName(leg+'Leg').getWorldPosition(new Vector3())).normalize()
+        const gap=Math.min(...pocket.map(v=>v.dot(up)))-Math.max(...cargo[side].map(v=>v.dot(up)))
+        assert(gap>.005,[name,build,leg,j,gap].join(' '))
+        // From the front quarter, only the inner wall of the pouch
+        // should ever fall behind the trouser surface.
+        ray.direction.set(side?1:-1,0,1).normalize()
+        let obscured=0
+        for(const v of pocket){
+          ray.origin.copy(v)
+          if(trousers.some(([a,b,c])=>v.y>=Math.min(a.y,b.y,c.y)&&v.y<=Math.max(a.y,b.y,c.y)&&
+            ray.intersectTriangle(a,b,c,false,hit)))obscured++
+        }
+        assert(obscured<pocket.length*.16,name+' side '+side+' frame '+j)
+      }
+    }
+    mixer.uncacheRoot(scene)
+    geo.dispose()
+  }
+})
+
 test('the healthy wardrobe body is the only visible player skin before and after a swap',async()=>{
   for(const name of Object.keys(outfits)){
     const {mesh,sk,scene}=await rig(name)
@@ -266,5 +346,147 @@ test('the healthy wardrobe body is the only visible player skin before and after
     assert.equal(actor.fitted,person.state)
     actor.clothes.geometry.dispose()
     actor.outfitMaterial.dispose()
+  }
+})
+
+test('short coats have a continuous fabric back, an open vent and hems driven by the thighs',()=>{
+  for(const id of ['raincoat','parka'])for(const lod of [0,1,2]){
+    const state=equip({...dress(1),items:[]},id)
+    const b=new Tailor(baseline.sk,0,lod,state.seed,true,features(state,false))
+    const item=state.items[0]
+    b.start(item)
+    torso(b,item,0)
+    const {grid,ys}=b.outer
+    assert.equal(ys[0],cuts[id][1])
+    const [front,back]=grid
+    const adjacent=(a,d)=>{
+      for(let i=0;i<b.triangles.length;i+=3){
+        const tri=b.triangles.slice(i,i+3)
+        if(tri.includes(a)&&tri.includes(d))return true
+      }
+      return false
+    }
+    const middle=Math.floor((front[0].length-1)/2)
+    const opening=front.findIndex(row=>adjacent(row[middle],row[middle+1]))
+    assert(opening>0,'open front below the last fastening')
+    const right=middle+1,left=front[0].length-1-right
+    const gap=row=>b.points[row[right]].x-b.points[row[left]].x
+    assert(gap(front[opening])<10,'vent narrows to a slit at the top')
+    for(let r=1;r<=opening;r++)assert(gap(front[r])<gap(front[r-1]),'vent widens towards the hem')
+    for(let k=1;k<back[0].length;k++)assert(adjacent(back[0][k-1],back[0][k]))
+    for(let r=1;ys[r]<=995;r++)assert(adjacent(back[r-1][middle],back[r][middle]),'back seam')
+    const uv=v=>b.texels.slice(2*v,2*v+2)
+    for(const [i,joint] of [[0,'RightUpLeg'],[front[0].length-1,'LeftUpLeg']]){
+      const a=front[0][i],d=back[0][i]
+      assert(b.points[a].distanceTo(b.points[d])<.01)
+      assert.deepEqual(b.rig.slice(a*4,a*4+4),b.rig.slice(d*4,d*4+4))
+      assert.equal(b.rig[4*a+1],b.joints[joint])
+      assert(b.rig[4*a+2]>.95)
+      if(id==='raincoat')for(let r=0;r<ys.length;r++){
+        assert.deepEqual(uv(front[r][i]),uv(back[r][i]),'raincoat grain meets at the side')
+      }
+    }
+  }
+})
+
+test('the Fisherman’s raincoat follows the thighs without pinching up at the centre back',async()=>{
+  const {scene,animations,mesh,sk}=await rig('fisherman')
+  const {state,traits}=identity(starterDNA('fisherman'))
+  const b=new Tailor(sk,2,0,state.seed,true,features(state,false,traits))
+  const coat=state.items.find(g=>g.id==='raincoat'),pants=state.items.find(g=>g.id==='workPants')
+  b.start(coat)
+  torso(b,coat,0)
+  const [front,back]=b.outer.grid.map(rows=>rows[0])
+  const middle=(front.length-1)/2
+  const start=b.triangles.length
+  b.start(pants)
+  for(const side of [-1,1])leg(b,pants,side)
+  mesh.geometry=b.finish(true)
+  const points=b.points.map(()=>new Vector3()),nearest=new Vector3()
+  const surface=[]
+  for(let i=start;i<b.triangles.length;i+=3){
+    const [a,d,e]=b.triangles.slice(i,i+3)
+    surface.push(new Triangle(points[a],points[d],points[e]))
+  }
+  const mixer=new AnimationMixer(scene)
+  for(const name of ['walk','run','Sprint_Loop','Running_Strafe_Left','Running_Strafe_Right']){
+    const clip=animations.find(c=>c.name===name)
+    const action=mixer.clipAction(clip).play()
+    for(let frame=0;frame<8;frame++){
+      mixer.setTime(frame*clip.duration/8)
+      scene.updateMatrixWorld(true)
+      points.forEach((p,i)=>mesh.applyBoneTransform(i,p.fromBufferAttribute(mesh.geometry.attributes.position,i)))
+      // Check each moving corner against the actual trouser triangles.
+      for(const index of [front[middle-1],front[middle+1]]){
+        const p=points[index]
+        const gap=Math.min(...surface.map(t=>t.closestPointToPoint(p,nearest).distanceTo(p)))
+        assert(gap>.005&&gap<.035,`${name} frame ${frame} vent clearance ${gap} m`)
+      }
+      const y=k=>points[back[middle+k]].y
+      assert(y(0)-(y(-4)+y(4))/2<.095,`${name} frame ${frame} pinches up at centre back`)
+    }
+    action.stop()
+  }
+  mixer.uncacheRoot(scene)
+  mesh.geometry.dispose()
+})
+
+test('the field jacket snaps stay round on a moving placket and the pocket flaps',()=>{
+  const state=equip({...dress(1),items:[]},'fieldJacket')
+  for(const fit of [.9,1.15]){
+    const b=new Tailor(baseline.sk,0,0,state.seed,true,features(state,false))
+    const item={...state.items[0],fit}
+    b.start(item)
+    torso(b,item,0)
+    for(const [u,y,rise] of [[.5,1018,6],[.5,1353,6],[.323,1304,14],[.677,1304,14]]){
+      const centre=b.points.length
+      snap(b,b.outer.grid,u,y,rise)
+      const first=b.points[centre],normal=b.normals[centre]
+      const weights=k=>b.rig.slice(k*4,k*4+4)
+      assert.equal(b.points.length-centre,17)
+      for(let i=centre+1;i<b.points.length;i++){
+        const d=b.points[i].clone().sub(first)
+        assert.deepEqual(weights(i),weights(centre))
+        const depth=d.dot(normal)
+        assert(Math.abs(depth-(i<=centre+8?-3:.6))<1e-6)
+        assert(Math.abs(d.addScaledVector(normal,-depth).length()-(i<=centre+8?8.4:6.2))<1e-6)
+      }
+    }
+  }
+})
+
+test('fitted outerwear stays within the three starter mesh budgets',async()=>{
+  const budget={hiker:[16315,9375],'female-mechanic':[17784,10150],fisherman:[16245,9043]}
+  for(const [name,[tris,vertices]] of Object.entries(budget)){
+    const {sk}=await rig(name)
+    const {state,traits}=identity(starterDNA(name))
+    const geo=outfitMesh(sk,name==='female-mechanic'?1:name==='hiker'?0:2,state,{skinned:true,traits})
+    check(geo,name)
+    assert(geo.attributes.position.count<=vertices)
+    assert(geo.index.count<=tris*3)
+    geo.dispose()
+  }
+})
+
+test('shirt collar folds sit against the fitted front panel across jacket fits',()=>{
+  for(const fit of [.9,1,1.15]){
+    const state=equip({...dress(1),items:[]},'fieldJacket')
+    const b=new Tailor(baseline.sk,0,0,state.seed,true,features(state,false))
+    const item={...state.items[0],fit}
+    b.start(item)
+    torso(b,item,0)
+    const panel=new Set(b.outer.grid.flat(2))
+    const surface=[]
+    for(let i=0;i<b.triangles.length;i+=3){
+      const tri=b.triangles.slice(i,i+3)
+      if(tri.every(v=>panel.has(v)))surface.push(new Triangle(...tri.map(v=>b.points[v])))
+    }
+    const nearest=new Vector3()
+    const folds=b.points.filter((p,i)=>!panel.has(i)&&p.y>b.anchor.neck.y*.93&&p.z>0)
+    assert(folds.length>=8)
+    for(const p of folds){
+      const distance=Math.min(...surface.map(t=>t.closestPointToPoint(p,nearest).distanceTo(p)))
+      assert(distance<=13,`collar stands ${distance} mm away from the shirt`)
+    }
   }
 })

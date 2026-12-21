@@ -2,7 +2,7 @@ import {parentPort,workerData} from 'node:worker_threads'
 import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
-import {encodeFrame} from '../src/server-frame.js'
+import {encodeFrame,refreshAfterAction} from '../src/server-frame.js'
 import {driveState} from '../src/vehicle-replay.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {packPeer} from '../src/peer-wire.js'
@@ -122,15 +122,16 @@ function display(c,grid=samples()){
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
-    const peer=message.peer
+    const peer=message.peer,prior=peer&&known.get(peer.role)
     // Refresh sparse identities with the other baselines. A client can
-    // discard its first frame while waiting for a streamed sector.
-    if(peer&&(data.seq%16===1||known.get(peer.role)?.epoch!==peer.epoch)){
+    // discard its first frame while waiting for a streamed sector. Omit
+    // unchanged fitted clothes, but always send a reset to the base look.
+    if(peer&&(data.seq%16===1||prior?.epoch!==peer.epoch)){
       const dna=clients.get(peer.role)?.g.dna
       if(dna)message.peer={...peer,dna}
-    }
+    }else if(peer?.appearance&&prior.appearance===peer.appearance)message.peer={...peer,appearance:undefined}
     known.clear()
-    if(peer)known.set(peer.role,{epoch:peer.epoch})
+    if(peer)known.set(peer.role,{epoch:peer.epoch,appearance:peer.appearance})
   }else{
     const peers=[]
     for(const {v} of near){
@@ -332,12 +333,7 @@ parentPort.on('message',m=>{
         const decisions=c.decisions??=[]
         if(decisions.length>=64)decisions.shift()
         decisions.push([m.seq,ok])
-        // A rejected optimistic edit may leave the server channel unchanged.
-        // Refresh just the affected state without resetting motion or shots.
-        if(m.data.cmd!=='shot'&&c.frame.previous){
-          const old=c.frame.previous
-          for(const key of ['pack','stock','doors','transport','drops','appearance'])delete old[key]
-        }
+        refreshAfterAction(c.frame,m.data)
       }
       catch{
         emit(c,{type:'error',message:'That action was invalid. Reopen the world.'})
