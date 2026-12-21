@@ -6,6 +6,21 @@ import {loading} from '../src/hud.js'
 import {panel} from '../src/panels.js'
 import {runId} from '../src/saves.js'
 
+test('touch players see the input requirement before launch and can pause from the live HUD',t=>{
+  const host={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>host}
+  t.after(()=>{delete globalThis.document})
+  panel({panelId:'new',mode:'explore',outfit:'hiker',fitting:{mount(){}}})
+  assert.match(host.innerHTML,/class="touchOnly"[^>]*>[^<]*keyboard and mouse[\s\S]*data-do="begin"/i)
+  const shell=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8')
+  const hud=shell.slice(shell.indexOf('<div id="hud"'),shell.indexOf('<main id="home"'))
+  assert.match(hud,/<button [^>]*data-do="pause"[^>]*>Pause<\/button>/)
+  const css=readFileSync(new URL('../src/ui.css',import.meta.url),'utf8')
+  assert.match(css,/\.touchOnly\{display:none\}/)
+  assert.match(css,/@media\(pointer:coarse\)\s*\{\s*\.touchOnly\{display:block\}/)
+  assert.match(css,/#touchPause\{[^}]*pointer-events:auto/)
+})
+
 test('status updates keep a single focused cancel button and expose the true progress',t=>{
   const source=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8')
   assert.match(source,/id="loadDetail" role="status"/)
