@@ -568,6 +568,7 @@ for(const name of Object.keys(outfits)){
     g.space.move=p=>[p[0]+.061,p[1]]
     tick(a,g,{w:true,slow:true},.025)
     assert.equal(a.phase,held,'depenetration and teleport must not pay for a step')
+    for(const leg of a.feet.legs)assert(leg.target.distanceTo(a.root.position)<1,'old plant survived a teleport')
     g.air=true;g.vertical=3
     tick(a,g,{w:true},.025)
     assert.equal(a.phase,held)
@@ -636,6 +637,118 @@ for(const name of Object.keys(outfits)){
       assert(maxDrift<.03,JSON.stringify(keys)+' planted drift '+maxDrift)
       assert(contacts.length>=4,JSON.stringify(keys)+' crouched '+crouch+' '+hz+'Hz '+contacts.length)
       assert(contacts.every(({t,side},i)=>!i||(side!==contacts[i-1].side&&t-contacts[i-1].t>.152)))
+    }
+  })
+
+  test(name+' keeps the loaded ankle still while following a curve across a world rebase',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120])for(const keys of [{w:true,slow:true},{w:true},{w:true,run:true},{d:true}]){
+      const g=field(),anchors=[null,null]
+      a.reset()
+      g.focus=!!keys.d
+      let drift=0,measured=0
+      for(let i=0;i<hz*2.7;i++){
+        const dt=i===hz?.05:1/hz
+        const offset=i%7<3?128:0
+        g.camYaw+=dt*2.5
+        tick(a,g,keys,dt,offset)
+        if(i<hz*.8)continue
+        for(const [j,leg] of a.feet.legs.entries()){
+          const phase=(a.phase/(2*Math.PI)+leg.offset+.5)%1-.5
+          if(Math.abs(phase)>(keys.run?.053:.092)){anchors[j]=null;continue}
+          const ankle=position(leg.boot).setY(0)
+          ankle.x-=offset
+          if(anchors[j]){
+            drift=Math.max(drift,anchors[j].distanceTo(ankle))
+            measured++
+          }else anchors[j]=ankle
+        }
+      }
+      assert(measured>2)
+      assert(drift<.022,hz+'Hz '+JSON.stringify(keys)+' drift '+drift)
+    }
+  })
+
+  test(name+' lands each lateral footfall and keeps the passing boot outside the support through reversals',async()=>{
+    const a=await rig(name)
+    // Adjacent 60 Hz inputs catch both sides of a stance transition.
+    const turns=[[1.05,null],[68/60,'Stocky'],[69/60,null],[1.25,'Heavy'],[1.45,null]]
+    for(const hz of [30,60,120])for(const dir of [-1,1])for(const [delay,build] of turns){
+      const options={mode:'explore',outfit:name}
+      const g=world(options),reference=world(options),sounds=[]
+      const swap=Math.round(hz*delay)
+      a.reset()
+      if(build){
+        g.dna=reference.dna=changeBuild(starterDNA(name),build)
+        g.wardrobe=identity(g.dna).state
+        reference.wardrobe=identity(reference.dna).state
+      }
+      g.focus=reference.focus=true
+      const footfall=g.footfall.bind(g)
+      g.footfall=(p,side)=>{
+        sounds.push({p,side,t:g.time})
+        footfall(p,side)
+      }
+      let last,min=1,max=0,travel=0,load=0
+      for(let i=0;i<hz*2.5;i++){
+        const right=(i<swap)===(dir===1)
+        const keys={...input,a:!right,d:right}
+        const count=sounds.length
+        tick(a,g,keys,1/hz)
+        reference.update(1/hz,keys)
+        assert.deepEqual(g.p,reference.p)
+        assert.equal(g.volume,reference.volume)
+        assert.equal(g.speed,reference.speed)
+        if(sounds.length>count){
+          const {side}=sounds[count]
+          const height=soles(a)[side>0?1:0]
+          assert(Math.abs(height)<.014,hz+'Hz footfall at frame '+i+' was '+height+' m above the floor')
+        }
+        const feet=a.feet.legs.map(leg=>position(leg.boot).setY(0))
+        const span=feet[1].x-feet[0].x
+        min=Math.min(min,span);max=Math.max(max,span)
+        if(i>.6*hz&&i<swap)load=Math.max(load,Math.abs(a.hips.position.x-a.rootSample.x))
+        if(last)feet.forEach((p,j)=>{travel=Math.max(travel,p.distanceTo(last[j])*hz/60)})
+        last=feet
+      }
+      assert(min>.14&&max<.91&&max-min>.43,'lateral stance '+[min,max])
+      assert(load>.03&&travel<.122,'weight shift, ankle travel '+[load,travel])
+      assert(sounds.length>=7&&sounds.length<=10)
+      assert.equal(sounds[0].side,dir)
+      sounds.forEach(({p,t,side},i)=>{
+        assert(p.every(Number.isFinite))
+        if(i)assert(side!==sounds[i-1].side&&t-sounds[i-1].t>.19)
+      })
+    }
+  })
+
+  test(name+' takes a short catch step when reversing a sprint in mid-flight',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120]){
+      let caught=0,peak=0
+      for(const interval of [.76,.88,1,1.12]){
+        const g=field()
+        a.reset()
+        for(let i=0;i<Math.round(interval*hz);i++)tick(a,g,{w:true,run:true},1/hz)
+        let last=a.feet.legs.map(l=>position(l.boot).setY(0))
+        for(let i=0;i<hz*.29;i++){
+          const offset=i>=2?128:0
+          tick(a,g,{s:true,run:true},1/hz,offset)
+          const feet=a.feet.legs.map(l=>position(l.boot).setY(0))
+          for(const [j,p] of feet.entries()){
+            p.x-=offset
+            peak=Math.max(peak,p.distanceTo(last[j])*hz/60)
+          }
+          if(a.balance.cutAge>.064&&a.balance.cutAge<.104){
+            const side=a.balance.cutFoot.offset?1:0
+            assert(Math.abs(soles(a)[side])<.024,'catch step missed the floor')
+            caught++
+          }
+          last=feet
+        }
+      }
+      assert(caught>0,'no mid-flight catch at '+hz+' Hz')
+      assert(peak<.245,'reversal moved an ankle '+peak+' m per 1/60 s')
     }
   })
 }
