@@ -32,6 +32,18 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 #viewLink,#reportBody,#sceneBody{display:block;box-sizing:border-box;width:100%;height:11em;resize:vertical;color:var(--paper);background:#0004;font:14px/1.45 monospace;border:1px solid #ffffff40;border-radius:7px;padding:12px}
 
 #hud{pointer-events:none;text-shadow:0 1px 5px #000a}
+.touchOnly{display:none}
+@media(pointer:coarse){
+ .touchOnly{display:block}
+ .tag span:first-of-type{display:none}
+ .worldPick .touchOnly{margin-top:12px;padding-left:10px;border-left:3px solid var(--warm);color:var(--paper)}
+ #touchPause{
+   position:absolute;top:50%;right:max(2%,env(safe-area-inset-right) + 8px);transform:translateY(-50%);z-index:3;
+   pointer-events:auto;min-height:46px;padding:8px 12px;border:1px solid var(--warm);background:var(--ink);
+   color:var(--paper);font:400 20px/1 var(--credit);letter-spacing:.06em;text-transform:uppercase
+ }
+ #touchPause::before{content:'';display:inline-block;width:4px;height:14px;border-inline:4px solid var(--warm);margin-right:8px}
+}
 /* Only paint a staged HUD behind an opaque, active loading screen. */
 #hud[hidden][inert].preparing:has(~ #loading:not([hidden])){display:block!important;z-index:0}
 #loading:not([hidden]){background-color:#071116}
