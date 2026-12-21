@@ -5,13 +5,35 @@ import {compressed} from './files.js'
 import {firePlume} from './fire.js'
 import {geometry} from './actors.js'
 
-// Locations in each mesh's bind pose, in metres. A rigid accessory uses the
-// same transform as a vertex that is fully weighted to the upper spine.
-const sockets={
-  hiker:{roll:[0,.927,-.186],lamp:[-.119,1.213,.219]},
-  'female-mechanic':{pack:[0,.856,-.187],lamp:[-.124,1.175,.132]},
-  fisherman:{pack:[0,.90,-.268],lamp:[-.12,1.17,.214]}
+// Depth at a stitch on the front of the fitted shirt, including
+// pockets, harnesses and outer layers. Probe in the bind pose only
+// when the torch first meets a new mesh. No raycasts during motion.
+function front({attributes:{position:p},index},x,y){
+  let depth=-Infinity
+  for(let i=0;i<index.count;i+=3){
+    const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+    const ay=p.getY(a)-y,by=p.getY(b)-y,cy=p.getY(c)-y
+    if(ay>0&&by>0&&cy>0||ay<0&&by<0&&cy<0)continue
+    const ax=p.getX(a)-x,bx=p.getX(b)-x,cx=p.getX(c)-x
+    const u=bx*cy-by*cx,v=cx*ay-cy*ax,w=ax*by-ay*bx
+    if((u<0||v<0||w<0)&&(u>0||v>0||w>0))continue
+    const sum=u+v+w
+    if(sum)depth=Math.max(depth,(u*p.getZ(a)+v*p.getZ(b)+w*p.getZ(c))/sum)
+  }
+  return depth
 }
+
+function fitLamp(lamp,geometry,spine){
+  const p=lamp.position.setFromMatrixPosition(spine)
+  const x=p.x-.05*p.y,y=p.y-.013
+  const top=front(geometry,x,y),base=front(geometry,x,y-.084)
+  // Seat the neck just below the lens against the chest. Limit the
+  // pitch so a raised pocket cannot tip the handle out horizontally.
+  const angle=Number.isFinite(top-base)?T.MathUtils.clamp((top-base)/.084-.12,-.375,.04):0
+  lamp.rotation.x=angle
+  p.set(x,y-.122*Math.cos(angle),(Number.isFinite(top)?top:p.z+.14)+.015-.122*Math.sin(angle))
+}
+
 async function loadProp(view,key){
   const bytes=await compressed(GAME_FILES.gear[key]).arrayBuffer()
   const gltf=await new GLTFLoader().parseAsync(bytes,'')
@@ -53,9 +75,8 @@ export class Gear{
     }))
     await this.ready
     const {lamp}=this.slots
-    lamp.rotation.x=.101
-    this.lens=new T.Mesh(new T.SphereGeometry(.016,10,7),new T.MeshBasicMaterial({color:0xffefbb}))
-    this.lens.position.set(0,.149,.032)
+    this.lens=new T.Mesh(new T.CircleGeometry(.0178,24),new T.MeshBasicMaterial({color:0xffefbb}))
+    this.lens.position.set(0,.155,.039)
     lamp.add(this.lens)
   }
   object(type){
@@ -84,20 +105,19 @@ export class Gear{
     }
     // Clothing, scarves and luggage are part of the fitted body.
     // The light is a separate prop attached to the animated spine.
-    this.root.visible=visible&&g.torch
+    this.root.visible=visible&&g.torch&&!!actor.clothes
     if(!this.root.visible)return
-    const {lamp}=this.slots
-    if(this.actor!==actor){
-      this.actor=actor
-      lamp.position.fromArray(sockets[actor.name].lamp)
-      this.joint=actor.mesh.skeleton.bones.findIndex(b=>b.name==='Spine01')
+    const {lamp}=this.slots,{geometry,skeleton:s}=actor.clothes
+    if(this.fitting!==geometry.id){
+      this.fitting=geometry.id
+      this.joint=s.bones.findIndex(b=>b.name==='Spine')
+      fitLamp(lamp,geometry,this.root.matrix.copy(s.boneInverses[this.joint]).invert())
     }
-    const s=actor.mesh.skeleton,bone=s.bones[this.joint]
+    const bone=s.bones[this.joint]
     bone.updateWorldMatrix(true,false)
     this.root.matrix.multiplyMatrices(bone.matrixWorld,s.boneInverses[this.joint])
     this.root.matrixWorldNeedsUpdate=true
-    lamp.visible=g.torch
-    if(lamp.visible)this.lens.getWorldPosition(view.uniforms.lampOrigin.value)
+    this.lens.getWorldPosition(view.uniforms.lampOrigin.value)
   }
 }
 
