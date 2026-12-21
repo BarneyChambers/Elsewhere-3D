@@ -6,7 +6,7 @@ import {tree} from '../src/flora.js'
 import {Land} from '../src/tiles.js'
 import {Flow} from '../src/horde.js'
 import {geometry} from '../src/actors.js'
-import {Batch,T,STRIDE} from '../src/mesh.js'
+import {Batch,BatchLayout,T,STRIDE} from '../src/mesh.js'
 import {add,centerBox,dist2,dot,heading,point,tile} from '../src/geo.js'
 import {bendTrees} from '../src/tree-impact.js'
 import {flat,world,advance} from './fixture.mjs'
@@ -179,6 +179,29 @@ test('standing crowns fit the distant tree and keep low sprays above the ground'
   }
 })
 
+// Count occupied cells through the middle of each tapered spray. Extra
+// overlapping layers cannot inflate the profile from the path or the air.
+function profile(data,h){
+  const side=new Set(),above=new Set(),front=new Set()
+  for(let k=0;k<data.length;k+=STRIDE){
+    if(data[k+8]!==T.leaf)continue
+    for(let j=0;j<5;j++)for(let i=0;i<5;i++){
+      const t=.18+.16*j,u=.5+(i-2)*(.19-.09*t)
+      const bin=axis=>{
+        const a=k+axis,b=a+STRIDE,c=b+STRIDE,d=c+STRIDE
+        const value=(data[a]*(1-u)+data[b]*u)*(1-t)+(data[d]*(1-u)+data[c]*u)*t
+        return Math.floor((value-(axis===1?17:0))*30/h)
+      }
+      const x=bin(0),y=bin(1),z=bin(2)
+      side.add(x+','+y)
+      above.add(x+','+z)
+      front.add(z+','+y)
+    }
+    k+=3*STRIDE
+  }
+  assert.ok(side.size>=105&&front.size>=105&&above.size>=75)
+}
+
 test('forest pines keep a clear understory and a bounded canopy in the static leaf batch',()=>{
   const profiles=new Set()
   for(let seed=0;seed<32;seed++){
@@ -198,9 +221,42 @@ test('forest pines keep a clear understory and a bounded canopy in the static le
       count++
     }
     assert.ok(peak>=h&&peak<1.1*h)
-    assert.ok(count>=232&&count<=368)
-    assert.ok(d.base.n+d.near.n<=920)
+    profile(data,h)
+    assert.ok(count<=264)
+    assert.ok(d.base.n+d.near.n<=520)
     profiles.add(count)
   }
   assert.ok(profiles.size>5)
+})
+
+test('root flares follow the hillside and replay inside the same impact ranges',()=>{
+  const height=([x,z])=>17+x*.28-z*.23
+  function grow(base,near){
+    const d={seed:68,box:centerBox([0,0],64),fs:[],blocks:[],shadows:[],solids:[],
+      env:{biome:'taiga'},base,near,h:height,solid(a,b,y,h,door,r){this.solids.push({a,y,r})}}
+    for(let i=0;i<5;i++)tree(d,[i*7,-i],'fir/'+i,6+i,'pine',true)
+    return d
+  }
+  const d=grow(new Batch(),new Batch())
+  const coarse=grow(new Batch(),new BatchLayout()),late=grow(new BatchLayout(),new Batch())
+  assert.deepEqual(d.solids,coarse.solids)
+  assert.deepEqual(d.solids,late.solids)
+  assert.deepEqual(d.base.bake(),coarse.base.bake())
+  assert.deepEqual(d.near.bake(),late.near.bake())
+  assert.equal(d.near.indices.length,coarse.near.indices.length)
+  assert.equal(d.base.indices.length,late.base.indices.length)
+  const {data,indices}=d.near.bake()
+  for(const {a,r,tree:{near}} of d.solids){
+    // The two outer vertices of each spoke are buried in soil and bark.
+    const at=i=>Array.from(data.subarray(i*STRIDE,i*STRIDE+3))
+    for(let i=0;i<12;i++){
+      const [x,y,z]=at(near+i*3),[u,,v]=at(near+i*3+2)
+      assert.ok(y<height([x,z]))
+      assert.ok(Math.hypot(u-a[0],v-a[1])<r)
+    }
+    for(let i=0;i<3;i++)assert.deepEqual(at(near+i),at(near+36+i))
+    const strip=indices.filter(i=>i>=near&&i<near+39)
+    assert.equal(strip.length,12*12)
+    assert.equal(new Set(strip).size,39)
+  }
 })

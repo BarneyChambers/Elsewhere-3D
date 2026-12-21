@@ -12,22 +12,24 @@ function firSpray(c,r){
     c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
   }
   c.lineCap='round'
-  for(let i=0;i<24;i++){
-    const t=i/24,y=9+464*t,x=256+10*Math.sin(t*4.6)
-    stem(x,y,256+10*Math.sin((t+1/24)*4.6),y+20,12-9*t,116)
+  for(let i=0;i<22;i++){
+    const t=i/22,y=9+469*t,x=256+10*Math.sin(t*4.6)
+    stem(x,y,256+10*Math.sin((t+1/22)*4.6),y+22,13-9*t,107)
     for(const side of [-1,1]){
-      const width=(1-t**1.42)*r(145,218)+10
-      const lift=Math.min(476-y,r(65,139))
-      const depth=r(103,172)
-      const point=f=>[x+side*width*f,y+lift*f*(.71+.29*f)]
-      stem(x,y,...point(1),7.3-4*t,depth)
-      for(let k=0;k<16;k++){
-        const f=k/16,[a,b]=point(f),reach=r(13,42)*(1-.37*f)
-        const d=Math.min(498-b,reach*(k%2?1.19:.51))
-        const shade=Math.floor(depth+r(-24,35)+32*f)
-        const u=clamp(a+side*reach*(k%2?.34:1),8,504)
-        stem(a,b,u,b+d,11-5*f,shade)
-        stem(u,b+d,clamp(u+side*r(2,11),6,506),Math.min(505,b+d+r(4,18)),3.8,shade+14)
+      // Stagger the twigs and let the outer sprays fan apart. A single
+      // comb of parallel strokes makes every branch look like a feather.
+      const width=(1-t**1.83)*r(113,226)+15
+      const origin=y+r(-4,17),lift=Math.min(477-origin,r(42,154))
+      const depth=r(91,184),sweep=r(-.47,.62)
+      const point=f=>[x+side*width*f,origin+lift*f*(1+sweep*(1-f))]
+      stem(x,origin,...point(1),6.7-4*t,depth)
+      for(let k=0;k<18;k++){
+        const f=k/18,[a,b]=point(f),reach=r(17,47)*(1-.33*f)
+        const d=clamp(reach*r(-.41,1.31),9-b,494-b)
+        const shade=Math.floor(depth+r(-31,28)+32*f)
+        const u=clamp(a+side*reach*r(.36,1.1),9,503)
+        stem(a,b,u,b+d,13-7*f,shade)
+        stem(u,b+d,clamp(u+side*r(3,18),6,506),clamp(b+d+r(-9,16),5,505),3.3,shade+17)
       }
     }
   }

@@ -125,13 +125,17 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
   const tint=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
   const gap=clearance(tile,p,h*.81)
-  const axis=dir(r(0,TAU)),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
+  const bearing=r(0,TAU),axis=dir(bearing),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>{
     const bend=h*lean*t*t
     return [p[0]+axis[0]*bend,y+t*h,p[1]+axis[1]*bend]
   }
   tile.solid(p,p,y,h*.62,null,rad)
-  tile.shadows.push([p,rad*6+.5,rad*6,0])
+  const stand=mode==='pine'&&decor&&h>=5
+  if(stand){
+    const reach=.19*h+rad*2
+    tile.shadows.push([p,reach,reach*.89,bearing,'pine'])
+  }else tile.shadows.push([p,rad*6+.5,rad*6,0])
   const base=m.n,near=n.n
   function finish(){
     // Mature trunks over 63 cm across stay rigid. Otherwise remember
@@ -146,18 +150,14 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
   m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
-  const stand=mode==='pine'&&decor&&h>=5
-  for(let i=0;i<4;i++){
-    const d=dir(i*1.57+r())
-    if(stand){
-      // A short root flare, embedded in the slope at both ends.
-      const q=add(p,d,rad*r(2.2,3.3))
-      n.beam(trunk(rad*r(1.02,1.83)/h),at(q,Math.min(y+rad*.71,tile.h(q))-.048),rad*.86,bark,T.bark,5,rad*.22)
-    }else n.beam(trunk(.09),at(add(p,d,rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
-  }
   if(stand){
+    pineFoot(tile,p,y,r,rad,bark)
     pineCrown(tile,trunk,r,h,rad,gap,bark)
     return finish()
+  }
+  for(let i=0;i<4;i++){
+    const d=dir(i*1.57+r())
+    n.beam(trunk(.09),at(add(p,d,rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
   }
   // The broad crown fills in at the shoulder. Conifers keep a low tier
   // and narrow towards the leader. Keep the random stream common with
@@ -199,16 +199,47 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   if(!bare)leafFan(m,trunk(.689),trunk(1.074),Math.min(h*(mode==='cypress'?.102:ever?.175:.307),gap*1.19),tint,r(-1,1),floor,top)
   return finish()
 }
-// The lower limbs clear the path below a mature stand. Alternate the
-// whorls and fold pairs of sprays over each limb so they still read in
-// silhouette from the side and from an aircraft immediately overhead.
+// Let the bark flare from the shaft in a single skirt. Each root has
+// two hollows, a raised ridge and a toe buried in the actual slope.
+function pineFoot(tile,p,y,r,rad,bark){
+  const n=tile.near
+  if(n instanceof BatchLayout){
+    // Three vertices per spoke, with a duplicated seam and two quads
+    // between adjacent spokes. Consume all four sets of root dimensions.
+    n.n+=13*3
+    n.indices.length+=12*12
+    for(let i=0;i<12;i++)r()
+    return
+  }
+  const root=()=>[r(-.22,.22),r(2.24,3.19),r(2.4,3.7)]
+  const start=root(),dark=scale(bark,.59),mid=scale(bark,.81)
+  for(let i=0;i<=4;i++){
+    const [turn,length,rise]=i===0||i===4?start:root()
+    for(let j=0;j<(i===4?1:3);j++){
+      const angle=i%4*TAU/4+turn+(j-1)*.443,u=dir(angle),ridge=j===1
+      const toe=add(p,u,rad*(ridge?length:1.57))
+      const foot=Math.min(y+rad*.58,tile.h(toe))-.055
+      const join=y+rise*rad
+      const uv=(i*3+j)/12,k=n.n
+      const outward=[u[0],0,u[1]]
+      n.vertex(at(toe,foot),norm([u[0],ridge?1.18:.56,u[1]]),uv,0,T.bark,dark)
+      n.vertex(at(add(p,u,rad*(ridge?1.74:1.28)),mix(foot,join,ridge?.44:.29)),
+        norm([u[0],ridge?.46:.18,u[1]]),uv,.19,T.bark,mid)
+      n.vertex(at(add(p,u,rad*.91),join),outward,uv,.43,T.bark,bark)
+      if(i||j)n.indices.push(k-3,k-2,k+1,k-3,k+1,k,k-2,k-1,k+2,k-2,k+2,k+1)
+    }
+  }
+}
+// Pairs of drooping sprays give the low boughs depth against the sky.
+// Each upper bough carries one banked spray. Stagger their inclinations
+// so the crown stays full without stacking two sheets at every tip.
 export function pineCrown(tile,trunk,r,h,rad,gap,bark){
   const m=tile.base,n=tile.near,floor=trunk(0)[1]+2.35
   const replay=m instanceof BatchLayout
   const hue=r.pick([0x636f42,0x66734b,0x586948,0x5e704f,0x747b51])
   const skirt=Math.max(3.15/h,r(.32,.51)),rings=Math.floor(r(7,10))
   const radius=Math.min(gap*.42,h*r(.191,.269))
-  const sweep=r(.09,.47),bias=r(.93,1.79)
+  const sweep=r(.09,.51),bias=r(1.24,2.01)
   // Snapped lower twigs break up the bare shaft below the first live tier.
   for(let k=0;k<3;k++){
     const a=trunk(skirt*r(.46,.91)),u=dir(r(0,TAU)),length=radius*r(.13,.36)
@@ -216,40 +247,42 @@ export function pineCrown(tile,trunk,r,h,rad,gap,bark){
   }
   let angle=r(0,TAU)
   for(let i=0;i<rings;i++){
-    const t=i/(rings-1),level=mix(skirt,.953,t)
-    const span=radius*(1-.76*t**bias),limbs=r()<.38?5:4
-    // Rotating a unit direction preserves the length of the normal.
-    const lift=.86+.45*t,inverse=1/Math.sqrt(1+.51*.51+lift*lift)
+    const t=i/(rings-1),level=mix(skirt,.945,t)
+    const span=radius*(1-.7*t**bias),limbs=r()<.38?5:4
+    const lift=.81+.47*t,stem=t<.32
     angle+=r(1.9,3)
     for(let j=0;j<limbs;j++){
-      const u=dir(angle+j*TAU/limbs+r(-.22,.22)),v=normal(u)
-      const length=span*r(.63,1.16),width=length*r(.46,.77)
-      const a=trunk(level+r(-.029,.029))
-      const drop=Math.min(length*(sweep+r(-.21,.29)-.42*t),a[1]-floor)
-      const tip=[a[0]+u[0]*length,a[1]-drop,a[2]+u[1]*length]
-      // Exposed lower stems need thickness. Higher up a baked rachis
-      // already covers the thin stems inside each folded pair of sprays.
-      if(t<.56){
-        const end=plus(a,minus(tip,a),.87)
-        n.beam(a,end,rad*(.31-.18*t),bark,T.bark,3,.012)
-      }
-      const shade=r(.91,1.12)*(.88+.27*t),left=r(.47,1.15),right=r(.47,1.15)
+      const heading=angle+j*TAU/limbs+r(-.22,.22)
+      const length=span*r(.69,1.17),width=length*r(.322,.486)
+      const seat=Math.min(.973,level+r(-.048,.048)),drop=length*(sweep+r(-.23,.36)-.39*t)
+      const shade=r(.91,1.12)*(.88+.27*t),left=r(.44,1.2),right=r(.44,1.2)
+      const folded=t<.24||t<.66&&(j+i)%2===0
       if(replay){
-        m.quad();m.quad()
-        continue
+        m.quad()
+        if(folded)m.quad()
+        if(!stem)continue
       }
-      const tint=scale(hue,shade)
-      for(let side=-1;side<=1;side+=2){
-        const light=[(u[0]+v[0]*side*.51)*inverse,lift*inverse,(u[1]+v[1]*side*.51)*inverse]
-        const wing=[v[0]*side*width,-Math.min(a[1]-floor,width*(side<0?left:right)),v[1]*side*width]
-        const inner=plus(a,wing,-.13),outer=plus(a,wing)
-        const edge=plus(tip,wing,.47),ridge=plus(tip,wing,-.16)
+      const a=trunk(seat),u=dir(heading)
+      const tip=[a[0]+u[0]*length,Math.max(floor,a[1]-drop),a[2]+u[1]*length]
+      if(stem)n.beam(a,plus(a,minus(tip,a),.56),rad*(.31-.18*t),bark,T.bark,3,.012)
+      if(replay)continue
+      const tint=scale(hue,shade),v=normal(u)
+      for(let side=folded?-1:1;side<=1;side+=2){
+        const bank=folded?(side<0?left:right):(left<right?1:-1)*(.45+left*right*.53)
+        const slope=folded?side*.61:bank*.46
+        const light=norm([u[0]+v[0]*slope,lift,u[1]+v[1]*slope])
+        const wing=[v[0]*width*side,-width*bank,v[1]*width*side]
+        const inner=plus(a,wing,folded?-.31:-1),outer=plus(a,wing,folded?.63:1)
+        const edge=plus(tip,wing,folded?.88:.68),ridge=plus(tip,wing,folded?-.02:-.68)
+        inner[1]=Math.max(floor,inner[1])
+        outer[1]=Math.max(floor,outer[1])
         edge[1]=Math.max(floor,edge[1])
+        ridge[1]=Math.max(floor,ridge[1])
         m.quad(inner,outer,edge,ridge,tint,T.leaf,1,1,light,-2)
       }
     }
   }
-  const top=trunk(r(1.004,1.052)),start=trunk(.809),w=Math.min(.103*h,radius*.49)
+  const top=trunk(r(1.004,1.052)),start=trunk(.798),w=Math.min(.097*h,radius*.47)
   for(let j=0;j<2;j++){
     const [x,z]=dir(angle+j*TAU/4),axis=[x*w,0,z*w]
     m.quad(plus(start,axis,-1),plus(start,axis),plus(top,axis,.19),plus(top,axis,-.19),

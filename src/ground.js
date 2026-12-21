@@ -626,6 +626,27 @@ export function trimCrops(data,res,tile){
   }
 }
 
+// Cache a soft contact print for the woodland floor. The denser centre
+// grounds the trunk. Ragged bands of lighter litter follow the roots.
+// As for the radial gradients, multiply only the green occlusion channel.
+let pinePrint
+function pineShade(){
+  if(pinePrint)return pinePrint
+  const size=64,canvas=new OffscreenCanvas(size,size)
+  const ctx=canvas.getContext('2d'),stamp=ctx.createImageData(size,size)
+  for(let i=0;i<size*size;i++){
+    const x=2*(i%size+.5)/size-1,z=2*(Math.floor(i/size)+.5)/size-1
+    const r=Math.sqrt(x*x+z*z),a=Math.atan2(z,x)
+    const rim=.79+.094*Math.sin(5*a+r*3)+.081*Math.sin(9*a-4*r)
+    const patch=Math.sin(x*19+z*7)+Math.sin(z*16-x*9)+Math.cos(a*7+r*7)
+    const shade=113*Math.exp(-r*r*11)+Math.max(0,1-r/rim)*(81+21*patch)
+    stamp.data.set([255,255-shade,255,255],4*i)
+  }
+  ctx.putImageData(stamp,0,0)
+  pinePrint=canvas
+  return canvas
+}
+
 // Keep a single backing surface per worker. getImageData returns a fresh
 // transfer buffer, and the next sector fully repaints this canvas.
 let brush
@@ -773,10 +794,15 @@ export function paint(tile,res=1024) {
     }
     ctx.fillStyle='rgb(255,120,255)';ctx.fill(p,'evenodd')
   }
-  for(const [pt,w,d,angle] of tile.shadows){
+  for(const [pt,w,d,angle,kind] of tile.shadows){
     const r=Math.abs(w)+Math.abs(d)+1
     if(Math.abs(pt[0]-o[0])>HALF+r||Math.abs(pt[1]-o[1])>HALF+r)continue
     ctx.save();ctx.translate(...sub(pt,o));ctx.rotate(angle);ctx.scale(w,d)
+    if(kind==='pine'){
+      ctx.drawImage(pineShade(),-1,-1,2,2)
+      ctx.restore()
+      continue
+    }
     const g=ctx.createRadialGradient(0,0,.1,0,0,1)
     g.addColorStop(0,'#ff45ff');g.addColorStop(.64,'#ff9aff');g.addColorStop(1,'#ffffff')
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
