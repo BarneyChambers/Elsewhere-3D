@@ -446,7 +446,11 @@ export function panel(app){
           <small>${esc(modes[visit.mode][0])} · ${identifier(visit.seed)}</small></div></div>
         <p class="note" id="visitHint" role="status">${visit.mode==='survival'?danger+' Death ends this run.':'Explore without infected or lethal needs.'} Start game creates a separate survivor.</p>
         <button type="button" data-do="unpin" class="unpin">Choose another location or mode</button>${hr}`:
-        `<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
+        `<div class="stack" role="group" aria-label="Game mode">${Object.entries(modes).map(([k,[name,desc,ico]])=>{
+          const selected=app.mode===k
+          return `<button class="choice ${selected?'selected':''}" data-do="mode:${k}" aria-pressed="${selected}">
+            ${icon(ico,25)}<div><strong>${name}${selected?icon('check'):''}</strong><small>${desc}</small></div></button>`
+        }).join('')}</div>
         ${starts}
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
