@@ -6,7 +6,7 @@ import {bindings} from '../src/key-bindings.js'
 import {ariaKeys,keyText,compactKey} from '../src/control-labels.js'
 import {settingsContent} from '../src/panels.js'
 import {actionDetails,bindControlSearch,controlGuide} from '../src/control-guide.js'
-import {actionSlots,helpKeys} from '../src/hud.js'
+import {actionSlots,helpKeys,mainMenu} from '../src/hud.js'
 import {binding} from '../src/action-bar.js'
 import {ammoReadout} from '../src/vitals.js'
 import {aircraftHud} from '../src/aircraft-hud.js'
@@ -101,6 +101,26 @@ test('Team finds the Journal and arrow names follow displayed main and secondary
   assert(group.open)
   results('')
   assert(!group.open)
+})
+
+test('the title screen separates Multiplayer from the in-world Journal shortcut for Team',t=>{
+  const page=Object.getOwnPropertyDescriptor(globalThis,'document'),files=globalThis.GAME_FILES
+  t.after(()=>{
+    bindings.load()
+    if(page)Object.defineProperty(globalThis,'document',page)
+    else delete globalThis.document
+    if(files)globalThis.GAME_FILES=files
+    else delete globalThis.GAME_FILES
+  })
+  const nodes={home:{querySelectorAll:()=>[]},menu:{},'home-footer':{}}
+  globalThis.document={getElementById:id=>nodes[id]}
+  globalThis.GAME_FILES={build:'01234567'}
+  mainMenu(null,{})
+  assert.match(nodes.menu.innerHTML,/data-do="multiplayer"/)
+  assert.match(nodes['home-footer'].innerHTML,/In a solo world · Journal \(J\) → Team/)
+  assert(bindings.assign('journal',0,'KeyB',true).ok)
+  mainMenu(null,{})
+  assert.match(nodes['home-footer'].innerHTML,/In a solo world · Journal \(B\) → Team/)
 })
 
 test('HUD, action strip and accessible inventory refresh without changing items or reloading',t=>{
