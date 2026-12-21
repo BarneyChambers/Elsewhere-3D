@@ -8,13 +8,16 @@ import {portico} from './frontage.js'
 import {gardenProps} from './garden-props.js'
 import {bush,weeds} from './flora.js'
 
-function roomFor(tile,g,p,u,w,d,margin=.21){
+function openSite(tile,g,p,u,w,d,margin=.21){
   for(const pos of [...rect(p,u,w,d),p]){
     if(!g.clear(pos,margin)||obstructed(tile,pos,margin))return false
     if(tile.vehicles.some(v=>dist2(v.p,pos)<6.25))return false
   }
   if(tile.scenery.some(v=>dist2(v.p,p)<.72*(w+d)**2*.25))return false
   return true
+}
+function roomFor(tile,g,p,u,w,d,margin){
+  return !g.overlaps(p,u,w,d)&&openSite(tile,g,p,u,w,d,margin)
 }
 function prop(tile,g,key,p,u,loot=null){
   const [w,h,d]=gardenProps[key],y=tile.h(p)
@@ -63,7 +66,7 @@ function gardenBed(tile,g,x,z,w){
   }
   tile.base.box(p,y-.167,w-.06,.37,d-.08,0x513525,T.gravel,u)
   tile.shadows.push([p,w*.72,d*.97,Math.atan2(u[1],u[0])])
-  tile.yardSpace.push([p,w*.5,.46,u])
+  g.reserve(p,w+.11,.98)
   const tint=r.pick([0xcd421c,0xf7b42f,0xf1dfa0,0xcc482a])
   for(let i=-w*.5+.19;i<w*.5;i+=.24){
     const a=q(x+i,z+r(-.24,.24)),h=r(.281,.56),axis=dir(r()*TAU)
@@ -297,13 +300,29 @@ function frontage(tile,g,d){
     if(r()<.57)boundary(tile,g,q(rx,rear),q(rx,g.back+.3),style)
   }
   if(front>2.55&&wide>4){
-    const s=r()<.5?-1:1,p=q(aim*front+s*(corridor+1.43),front*.56)
+    const s=r()<.5?-1:1
     const list=[['mower','parts','Abandoned mower'],['rose'],['barrow','tools','Garden tools'],['case','bag','Travel case'],['grill','food','Garden grill']]
     const [key,loot,label]=list[hash(id+'/frontprop',tile.seed)%list.length]
     const angle=Math.atan2(u[1],u[0])+r(-.58,.58)
-    if(prop(tile,g,key,p,dir(angle),loot?[loot,label]:null)){
+    const axis=dir(angle),load=loot?[loot,label]:null
+    const spot=(side,z)=>q(aim*front+side*(corridor+1.43),z)
+    const z=front*.56,home=spot(s,z)
+    const [w,,depth]=gardenProps[key]
+    const displaced=g.overlaps(home,axis,w,depth)
+    // Move a displaced find to the other strip or park it parallel
+    // to a fence or wall. Keep its original key and stay off the path.
+    if(displaced&&!openSite(tile,g,home,axis,w,depth))return
+    const sites=[]
+    if(!displaced)sites.push([home,axis])
+    else{
+      sites.push([spot(s,z+.24),axis])
+      if(loot)sites.push([spot(-s,z),axis])
+      sites.push([spot(s,front-w*.5-.43),g.out],[spot(s,1.16),g.out],[add(spot(s,1.16),u,s*.95),axis])
+    }
+    for(const [p,heading] of sites)if(prop(tile,g,key,p,heading,load)){
       if(key==='case')prop(tile,g,'rucksack',add(p,u,.662),u,['bag','Traveller’s rucksack'])
       weeds(tile,add(p,u,.55),r,.267,.67)
+      break
     }
   }
 }

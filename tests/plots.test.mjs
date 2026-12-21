@@ -50,6 +50,44 @@ test('yard contents have independent save keys and repeat for the same seed',()=
   assert.deepEqual(again.containers,sectors[0].containers)
 })
 
+test('Ledger decks and raised beds stay clear of shrubs and searchable equipment',()=>{
+  const s=new Land(new World('Ledger-17')).generate(...[607493.177,-3444600.843].map(tile),0)
+  const porch=s.doors.find(d=>d.name==='46 Karlsbygatan')
+  const garden=s.doors.find(d=>d.name==='50 Karlsbygatan')
+  const local=(d,p)=>[dot(sub(p,d.p),d.u),dot(sub(p,d.p),d.out)]
+  function points(d,mesh,material){
+    const a=mesh.data,result=[]
+    for(let k=0;k<a.length;k+=STRIDE){
+      if(a[k+8]!==material)continue
+      const p=[s.origin[0]+a[k],s.origin[1]+a[k+2]]
+      if(dist2(p,d.p)<25)result.push([...local(d,p),a[k+1]-d.y])
+    }
+    return result
+  }
+  const leaves=points(porch,s.base,T.leaf)
+  assert.ok(leaves.length)
+  for(const [x,z,h] of leaves)if(h>0&&h<1){
+    assert.ok(Math.abs(x)>3.5||z<.03||z>1.88,'shrub through the porch at 46')
+  }
+  const lamp=points(garden,s.near,T.light).filter(([x,z])=>x>.9&&x<1.4&&z>0&&z<.45)
+  assert.ok(lamp.length&&lamp.every(([,,h])=>h>1.86),'porch light above the number at 50')
+  const plot=s.containers.find(c=>c.id===garden.id+'/plot/right')
+  const tools=s.containers.find(c=>c.id===garden.id+'/front/barrow')
+  assert.ok(plot&&tools&&s.containers.some(c=>c.id===porch.id+'/front/mower'))
+  const [bedX]=local(garden,plot.p)
+  for(const [d,key] of [[garden,'barrow'],[porch,'mower']]){
+    const item=s.scenery.find(c=>c.key===key&&dist2(c.p,d.p)<25)
+    assert.ok(item)
+    const edges=s.solids.filter(f=>f.garden&&f.h===gardenProps[key][1]&&dist2(f.a,item.p)<1)
+    assert.equal(edges.length,4)
+    for(const {a} of edges){
+      const [x,z]=local(d,a)
+      if(key==='barrow')assert.ok(Math.abs(x-bedX)>1.8,'wheelbarrow out of flowerbed')
+      else assert.ok(z>1.97,'mower clear of deck edge')
+    }
+  }
+})
+
 test('Hollow post growth stays behind real access paths and pipe shoes meet the graded yard',t=>{
   const paths=sectors.flatMap(s=>s.doors.map(d=>features.get(d.id+'/access')).filter(Boolean))
   let shrubs=0,drops=0,clearance=Infinity
@@ -265,8 +303,18 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
       }
       assert.ok(positions.size>=24)
       assert.ok(roots.length,'lower foliage meets the slope')
-      if(mat!==T.hedge)continue
       const axis=unit(sub(b,a))
+      if(mat===T.leaf){
+        for(const [end,sign] of [[a,-1],[b,1]]){
+          const tips=Array.from(positions,i=>i*STRIDE).filter(k=>{
+            const p=[data[k],data[k+2]]
+            return dot(sub(p,end),axis)*sign>.04&&data[k+1]>full.h(p)+.54
+          })
+          assert.ok(tips.some(k=>data[k+4]>.7),'leaves drape over the cut end')
+          assert.ok(tips.some(k=>data[k+4]<.5),'foliage in front of the end face')
+        }
+        continue
+      }
       for(const end of [a,b])assert.ok(roots.some(p=>Math.abs(dot(sub(p,end),axis))<.01),
         'adjacent roots meet at a breakable join')
       for(let i=start;i<start+n;i+=3){

@@ -90,12 +90,29 @@ export function plot(tile,door){
     }
     return true
   }
+  // Walkable decking and raised beds have no collision walls. Reserve
+  // them for this garden and for the later wild vegetation pass.
+  const fixed=[]
+  const reserve=(p,w,d)=>{
+    const bounds=[p,w*.5,d*.5,u]
+    fixed.push(bounds)
+    tile.yardSpace.push(bounds)
+  }
+  const covered=(p,w,d)=>fixed.some(([center,x,z])=>{
+    const delta=sub(p,center)
+    return Math.abs(dot(delta,u))<w+x&&Math.abs(dot(delta,out))<d+z
+  })
+  const overlaps=(p,axis,w,d)=>{
+    if(!fixed.length)return false
+    const a=Math.abs(dot(axis,u)),b=Math.abs(dot(axis,out))
+    return covered(p,(w*a+d*b)*.5+.04,(d*a+w*b)*.5+.04)
+  }
   const facing=out[0]*u[1]-out[1]*u[0]>0?u:[-u[0],-u[1]]
   function canopy(p,r){
     const z=forward(p)
     if(z>=-r&&Math.abs(along(p)-aim*z)<corridor+r*Math.hypot(1,aim))return false
-    return clear(p,r)
+    return !covered(p,r,r)&&clear(p,r)
   }
   return {f,r,id:door.id,q,o,u,out,facing,left,right,back,front,rear,wide,lx,rx,gateX,corridor,drive,aim,clear,canopy,access,
-    path:gate?unit(sub(gate,o)):out}
+    reserve,overlaps,path:gate?unit(sub(gate,o)):out}
 }

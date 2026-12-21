@@ -115,6 +115,7 @@ export function portico(tile,g,d){
   const h=2.532
   if(posts){
     // Keep the walkable top level with the floor, with a low stone lip.
+    g.reserve(q(0,deep*.5),half*2,deep+.154)
     m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,local?0x948b7f:0xad9275,local?T.ashlar:T.wood,u)
     n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,T.wood,u)
     for(const s of [-1,1]){
@@ -170,13 +171,16 @@ export function portico(tile,g,d){
       m.beam(point(x,deep+.044,h),point(x,0,h+.341),.049,paint,T.wood,4)
     }
   }
-  if(clearance>1.175){
+  // A fitted threshold already has a lamp. Raise the porch lantern
+  // above the plaque when its bracket uses the same side of the door.
+  if(clearance>1.175&&!d.porch){
     const v=r()<.5?-1.038:1.038,p=q(v,.281)
-    n.box(q(v,.097),y+1.719,.088,.317,.179,timber,T.metal,u)
-    n.box(q(v,.185),y+2.011,.064,.054,.262,0x534333,T.metal,u)
-    n.pole(p,y+1.677,.274,.079,r()<.59?0xffca70:0xa2764c,T.light,6,.103)
-    n.pole(p,y+1.928,.093,.148,timber,T.metal,6,.043)
-    n.pole(p,y+1.626,.063,.038,timber,T.metal,6,.111)
+    const base=y+(v>0&&f.tags['addr:housenumber']?.32:0)
+    n.box(q(v,.097),base+1.719,.088,.317,.179,timber,T.metal,u)
+    n.box(q(v,.185),base+2.011,.064,.054,.262,0x534333,T.metal,u)
+    n.pole(p,base+1.677,.274,.079,r()<.59?0xffca70:0xa2764c,T.light,6,.103)
+    n.pole(p,base+1.928,.093,.148,timber,T.metal,6,.043)
+    n.pole(p,base+1.626,.063,.038,timber,T.metal,6,.111)
   }
 }
 
