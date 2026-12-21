@@ -53,6 +53,7 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {backyards} from './backyards.js'
 import {StreetDebris} from './street-debris.js'
 import {planJunctions} from './junctions.js'
 import {junctionKerbs} from './roadside.js'
@@ -409,6 +410,7 @@ class Sector {
     if(this.signs)for(const sign of this.signs)placeSign(this,sign)
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
+    backyards(this)
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
