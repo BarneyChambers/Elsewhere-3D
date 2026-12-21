@@ -79,6 +79,9 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // the waistband, allowing the lower edge to fall away in loose jackets.
   const rise=skin?0:Math.max(5,(fitted?6:10)+ease*.76)
   const base=courses(b,hem,skin),bra=skin&&b.bra
+  // Continue the two fabric panels to the upper thigh. Reuse the
+  // courses that used to form a separate overlapping shell at the hips.
+  if(cut?.vent)base.splice(close?3:1,0,...(b.far?[819]:[mix(hem,819,.48),819,861]))
   const ys=bra?underwearRows(base,true):base
   const n=skin?(b.stringBottom?b.count(16,10,6):b.count(14,8,4)):b.count(16,10,5)
   const start=b.triangles.length
@@ -92,7 +95,9 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     const depth=limit(g.condition.torn||g.condition.punctured||.4)
     return (dx/(17+depth*27))**2+((y-1264)/(34+depth*31))**2<1+.42*Math.cos(x*3+y)
   }:null
-  const omit=skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
+  // Split the centre front below the last fastening for a running stride.
+  const omit=cut?.vent?(a,d,k,back)=>!back&&a<819&&Math.abs(k+.5-n/2)<1:
+    skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
     (k<2&&b.armholes.includes(-1)||k>=n-2&&b.armholes.includes(1)):null
   // Turn several columns over the shoulder. Closing the armhole at
   // a single vertex leaves two pointed flaps when the back rounds.
@@ -177,6 +182,24 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       .14*muscle(y-1425,28)*muscle(x,22)-.09*muscle(y-1409,16)*muscle(Math.abs(x)-46,76)):0
     const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
     const index=b.add(chest,g.color,x,y,z,shade)
+    if(cut?.vent&&row<920){
+      // Each side travels with its thigh. Leave a soft bridge across the
+      // back and blend into the pelvis over the same zone as trousers.
+      const s=Math.abs(side)
+      const t=limit((914-row)/147)
+      const follow=t*t*(3-2*t)*(back?limit(s*1.65):1)
+      const leg=side>0?'LeftUpLeg':'RightUpLeg'
+      const joint=b.bone('Hips',leg,follow)
+      for(let q=0;q<4;q++)b.rig[index*4+q]=joint[q]
+      const flare=limit((850-row)/142)
+      const point=b.points[index]
+      // The vent opens toward the lower edge, with an eased return
+      // into the centre front rather than a rectangular cut-out.
+      point.x*=1+.05*flare
+      if(!back&&row<819&&s<.4)point.x*=.36+.55*flare
+      point.z+=front*flare*(7+12*s)*across
+      b.uv[index*2]=flare*.12
+    }
     if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)
     else{
       const tx=.5+.5*(side*.87+.13*(2*u-1))
@@ -187,7 +210,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       printPanel(b,index,back?'back':fabric,tx,course)
     }
     return index
-  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open?0:1})
+  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open||cut?.vent?0:1})
   if(bra)fitUnderwear(b,grid,start,true)
   if(strap){
     const [a,d]=grid.map(rows=>rows.at(-1))
