@@ -79,6 +79,25 @@ try{
     evidence.runs.push({mode,gpu})
     record('ready '+mode,gpu)
     if(mode==='explore'){
+      const original=p.viewportSize()
+      await p.keyboard.press('Tab')
+      for(const height of [540,600]){
+        await p.setViewportSize({width:960,height})
+        await p.locator('#pocketList [data-inv="pick:water"]').click()
+        await p.locator('[data-inv="stack:water"]').click()
+        const list=p.locator('#nearList'),drop=list.locator('.vicSource').first()
+        const box=await list.boundingBox(),group=await drop.boundingBox()
+        assert.ok(group&&box&&group.y>=Math.max(0,box.y)&&group.y+group.height<=Math.min(height,box.y+box.height),
+          'Vicinity must show the whole dropped stack and heading')
+        const gear=await p.locator('.wearGrid').boundingBox(),bar=await p.locator('.barEditor').boundingBox()
+        assert.ok(gear.y+gear.height<=bar.y,'Equipped must fit above the action bar')
+        await drop.locator('.moveCount').click()
+        await p.getByRole('button',{name:'Take 1',exact:true}).click()
+        await drop.getByRole('button',{name:/^Take Spring water/}).click()
+        record('selective pickup',{height,listHeight:box.height})
+      }
+      await p.keyboard.press('Escape')
+      await p.setViewportSize(original)
       await p.keyboard.press('m')
       await p.locator('#fieldmap').waitFor()
       await click('copyView')
