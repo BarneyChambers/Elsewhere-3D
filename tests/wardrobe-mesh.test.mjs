@@ -166,6 +166,30 @@ test('all complete presets render both healthy and decomposed at three detail le
   assert(sums[2]<sums[1]&&sums[1]<sums[0])
   assert.equal(shapes.size,presets.length)
 })
+test('outer layers cover the bib and straps while the dungaree legs stay visible',()=>{
+  const base=equip(dress(1),'dungarees')
+  // The stain offset identifies vertices from the same garment in a merged mesh.
+  const single=outfitMesh(baseline.sk,0,base,{single:'dungarees'})
+  const denim=single.attributes.uv.getY(0)
+  single.dispose()
+  for(const lod of [0,1,2]){
+    const checkDenim=(state,exposed)=>{
+      const geo=outfitMesh(baseline.sk,0,state,{lod})
+      const {position,uv}=geo.attributes
+      let low=Infinity,high=-Infinity
+      for(const i of geo.index.array)if(uv.getY(i)===denim){
+        low=Math.min(low,position.getY(i))
+        high=Math.max(high,position.getY(i))
+      }
+      geo.dispose()
+      assert(low<.25&&high>.9,'denim covers the legs from waist to cuffs')
+      assert(exposed?high>1.35:high<1.1,state.items.at(-1).id+' at detail '+lod)
+    }
+    for(const id of ['hoodie','fieldJacket','raincoat','plateCarrier'])checkDenim(equip(base,id),false)
+    checkDenim(remove(equip(base,'hoodie'),'midlayer'),true)
+  }
+})
+
 test('ripped knees, one shoe, missing sleeves, and coat layers affect geometry',()=>{
   const state=equip(equip(equip(equip(dress(1),'hoodie'),'fieldJacket'),'plateCarrier'),'rucksack')
   const seen=new Set()

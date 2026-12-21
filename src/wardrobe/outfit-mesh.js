@@ -35,6 +35,8 @@ function build(b,state,single,helmet){
   const underwear=!single&&!costume&&person.traits?.[underwearField]===1
   b.bra=underwear&&!main
   b.stringBottom=underwear&&!bottom&&!kilt
+  // Dungarees go over a shirt but under outer clothing and armour.
+  b.bibExposed=!costume&&(!main||['shirt','undershirt'].includes(part(main)))&&!at('chestArmour')
   b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
   b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
   b.waistband=b.tucked||b.cropped||!main&&!b.stringBottom||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
