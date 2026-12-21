@@ -82,8 +82,8 @@ const pocketDepth=u=>.08+.6*limit(1-((u-1)/.22)**2)
 export function cargo(b,grid,c,hem){
   // Keep the flap below the hanging tools when the thigh swings up.
   // Leave the lower seam in place above knee pads or a short hem.
-  const y=Math.max(hem+18,b.toolRig&&!b.kneePad?606:646)
-  const top=Math.min(894,b.toolRig?Math.max(y+72,718):y+154)
+  const y=Math.max(hem+18,b.toolRig?(b.kneePad?660:606):646)
+  const top=Math.min(894,b.toolRig?Math.max(y+(b.kneePad?60:72),718):y+154)
   const depth=b.toolRig?pocketDepth:null
   const dark=tint(c,.61),light=tint(c,1.16)
   sew(b,grid,c,[[y,.85,1.14,2,dark],[y+9,.77,1.2,10],[y+21,.764,1.21,16],
