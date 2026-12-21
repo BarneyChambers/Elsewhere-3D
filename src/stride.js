@@ -1,5 +1,6 @@
 import {AnimationClip,Euler,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 import {walkClip} from './walk.js'
+import {garments} from './wardrobe/catalogue.js'
 import {physique} from './wardrobe/physique.js'
 
 export const travelLoops=['walk','run','Sprint_Loop','Crouch_Fwd_Loop','Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards']
@@ -244,10 +245,26 @@ export function standingClip(idle,skeleton,name){
     const track=tracks.find(t=>t.name===s+'Arm.quaternion')
     return {axis,back,track,base:track.values.slice()}
   })
-  // Edit only the standing keys on a refit. Restart from the original
-  // shoulder angles on every edit without seeking or rebinding the mixer.
   const female=name==='female-mechanic'
   let last,tools
+  // The forearms fold around the pouches. Start wide, bending the
+  // elbows first, then tuck them in as the hands cross the chest.
+  const hinge=new Vector3()
+  clip.clearPouches=(limbs,weight)=>{
+    if(!tools)return
+    const arc=4*weight*(1-weight)
+    for(let i=0;i<2;i++){
+      const {axis,back}=arms[i],upper=limbs[i].upper.quaternion
+      first.setFromAxisAngle(axis,arc*(1-weight)*.45)
+      first.premultiply(q.setFromAxisAngle(back,-arc*(.29+.115*weight*weight)))
+      upper.premultiply(first)
+      // Rotate the forearm in the same plane as its moving shoulder.
+      hinge.copy(back).applyQuaternion(q.copy(upper).invert())
+      q.setFromAxisAngle(hinge,-arc*(1.58-weight)*1.25)
+      limbs[i].hand.parent.quaternion.premultiply(q)
+    }
+  }
+  // Always restart from the original keys on a refit, preserving mixer time.
   clip.fit=({seed,items},traits)=>{
     const {arm,hip,belt}=physique(seed,female,traits)
     const pouches=items.some(i=>i.id==='toolRig')
@@ -257,12 +274,16 @@ export function standingClip(idle,skeleton,name){
     // The pockets follow the outer hip. Rest the thumbs just behind them
     // and allow the longer sleeves room to pass the tools during a stride.
     const hipRoom=(female?.063:.154)+(hip>1?.48:.35)*(hip-1)
-    const spread=pouches?Math.max(room,.018,hipRoom):room
+    // A padded sleeve needs extra room at the pouch mouth on a turn.
+    const layered=pouches&&female&&items.some(i=>i.id==='parka'||i.id==='raincoat'||garments[i.id]?.slot==='gloves')
+    const spread=pouches?Math.max(room,.018,hipRoom)+(layered?.04:0):room
     const stride=pouches&&!female?spread*1.5:spread
     if(spread===last&&tools===pouches)return stride
     last=spread;tools=pouches
+    // Allow for the weight transfer and chest turn when listening at rest.
+    const rest=spread+(pouches?(female?.146:.102):0)
     for(const {axis,back,track,base} of arms){
-      first.setFromAxisAngle(axis,spread+(pouches?(female?.098:.064):0))
+      first.setFromAxisAngle(axis,rest)
       if(pouches)first.premultiply(q.setFromAxisAngle(back,.067))
       for(let i=0;i<base.length;i+=4)q.fromArray(base,i).premultiply(first).toArray(track.values,i)
     }
