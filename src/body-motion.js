@@ -86,6 +86,7 @@ export class BodyMotion{
     this.standing=true;this.launch=Infinity;this.brake=this.takeoff=null
     this.meter=this.facing=null;this.distance=this.travel=this.nextSide=0
     this.pushLoad=this.pushShift=this.turnLoad=0
+    this.cutAge=Infinity;this.cutFoot=null
     this.plantClock=Infinity;this.plantForce=0
   }
   prepare(actor,g,dt){
@@ -138,13 +139,36 @@ export class BodyMotion{
     const speed=active?0:Math.min(g.speed,6.4)
     this.cruise=decay(this.cruise,speed,6.65,dt)
     this.inertia=decay(this.inertia,active?0:clamp((speed-this.cruise)/2.72,-1,1),21,dt)
-    if(!free||g.room?.stairs||g.support||g.crouch||actor.land>.001){
+    // A sprint reversal can stall the distance clock with both feet
+    // in the air. Catch the turn with the lower boot on the new side
+    // of the body without advancing the stride or footfall markers.
+    const steering=Math.abs(turn(actor.lastYaw??g.yaw,g.yaw))
+    this.cutAge+=dt
+    if(!free||g.support||g.crouch||actor.land>.001||this.takeoff||
+       this.cutAge<steps.cut.end&&Math.hypot(this.cutX-g.p[0],this.cutZ-g.p[1])>1.1)this.cutAge=Infinity
+    else if(this.cutAge>steps.cut.end&&steering>dt*12&&this.cruise>3.7&&speed<this.cruise*.741&&actor.move>.9&&
+        actor.feet.legs[0].clearance>.044&&actor.feet.legs[1].clearance>.044){
+      const [left,right]=actor.feet.legs
+      const foot=this.cutFoot=left.clearance<right.clearance?left:right
+      const c=Math.cos(actor.lastYaw),s=Math.sin(actor.lastYaw)
+      const across=foot.offset?-.159:.159
+      const along=clamp((foot.lastZ-g.p[1])*c-(foot.lastX-g.p[0])*s,-.062,.16)
+      this.cutX=g.p[0]+across*c-along*s
+      this.cutZ=g.p[1]+across*s+along*c
+      this.cutAge=0
+    }
+    if(!loose||g.room?.stairs||g.support||g.crouch||actor.land>.001){
       this.launch=Infinity
       this.brake=null
-    }else if(this.brake){
+    }else if(!free)this.brake=null
+    else if(this.brake){
       this.brake.age+=dt
       if(this.brake.age>steps.brake.end||speed>this.cruise+.42)this.brake=null
-    }else if(this.cruise>1.11&&speed<this.cruise*.768&&actor.move>.69){
+    }else if(this.cruise>1.11&&speed<this.cruise*.768&&actor.move>.69&&
+        steering<dt*2.5&&this.cutAge>steps.cut.end){
+      // The velocity also dips while steering around a tight corner.
+      // Keep the stride through that change of heading. A full braking
+      // step would release a planted foot until speed recovered.
       // At sprint toe-off the lower boot can be half a metre behind the
       // pelvis and already out of reach. Let the incoming foot take the load.
       const legs=actor.feet.legs
@@ -166,8 +190,8 @@ export class BodyMotion{
       this.takeoff={lead,x:lead.lastX,z:lead.lastZ}
     }
     this.launch+=this.travel
-    if(this.launch>steps.push.release||speed<.02)this.takeoff=null
-    if(!loose||g.support||g.crouch){this.launch=Infinity;this.takeoff=null}
+    if(this.launch>steps.push.release)this.takeoff=null
+    if(!loose||g.support||g.crouch||speed<.02){this.launch=Infinity;this.takeoff=null}
     const drive=this.takeoff?pulse(this.launch,0,.106,steps.push.release):0
     this.pushLoad=decay(this.pushLoad,drive,37,dt)
     this.pushShift=decay(this.pushShift,(this.pushSide||1)*drive*.046,39,dt)
@@ -382,13 +406,14 @@ export class BodyMotion{
     const air=actor.land>0?pulse(1-actor.land/this.recovery,0,.231,.85):0
     const load=air*(.033+.048*this.landing)
     const plant=this.plantForce*pulse(this.plantClock,0,.108,.394)
+    const cut=pulse(this.cutAge,0,.089,steps.cut.end)
     const push=this.inertia*(1-.59*crouch)
     const carry=({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3}[g.equip?.back]||0)*.012
     this.shiftX=w*(sway+.012*ease*Math.sin(.566*t)+this.stopShift+this.pushShift)
     this.shiftZ=w*(.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant)
     hips.position.x+=this.shiftX
     hips.position.z+=this.shiftZ
-    hips.position.y-=w*((.004+.018*crouch)*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad)
+    hips.position.y-=w*((.004+.018*crouch)*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad+.086*cut)
     const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant+.102*this.stopLoad
     lowerBack.rotateX(w*lean)
     lowerBack.rotateZ(w*(sway*.987-.76*this.stopShift-.69*this.pushShift))

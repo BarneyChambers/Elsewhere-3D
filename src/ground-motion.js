@@ -18,12 +18,13 @@ export function groundStep(actor,from,to,requested,supported=true){
 // cycles so stops, crouch transitions and diagonals share a contact clock.
 export const steps={
   contact:{lead:.11,sprintDelay:.047,otherFoot:.5},
-  side:{stride:1.19,lift:.102,stance:.204},
+  side:{stride:1.02,lift:.104,stance:.169},
   back:{stride:1.37,lift:.104,stance:.213},
-  lowSide:{stride:.942,lift:.069,stance:.227},
+  lowSide:{stride:.912,lift:.069,stance:.193},
   lowBack:{stride:1.06,lift:.076,stance:.227},
   push:{hold:.206,release:.524,end:.933},
   brake:{hold:.146,release:.349,end:.391},
+  cut:{land:.061,hold:.104,release:.201,end:.24},
   pivot:{quarter:Math.PI/2,half:Math.PI,plant:.115,land:.942}
 }
 

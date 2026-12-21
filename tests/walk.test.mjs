@@ -6,7 +6,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {closeLoop,motionClips} from '../src/stride.js'
 import {walkClip,previewFloor,switchGait} from '../src/walk.js'
-import {world,input} from './fixture.mjs'
+import {GRID,SIZE} from '../src/geo.js'
+import {flat,world,input} from './fixture.mjs'
 
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -21,11 +22,12 @@ function boot(skin,leg){
   for(let i=0;i<p.count;i++)if(p.getY(i)<.04&&p.getX(i)*ankle.x>0)sole.push(i)
   let push=0
   return {
-    sample(){
+    sample(terrain){
       let heel=Infinity,ball=Infinity,low=Infinity
       for(const i of sole){
         const z=p.getZ(i)-ankle.z
-        const y=skin.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(skin.matrixWorld).y
+        skin.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(skin.matrixWorld)
+        const y=v.y-(terrain?terrain(v.x,v.z):0)
         if(z<0)heel=Math.min(heel,y)
         if(z>.05&&z<.115)ball=Math.min(ball,y)
         low=Math.min(low,y)
@@ -49,6 +51,41 @@ function boot(skin,leg){
 }
 
 for(const name of Object.keys(outfits)){
+  test(name+' plants the fitted heel and ball together across a changing grade',async()=>{
+    const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
+    const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+    const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+    const actor=new Survivor({material:()=>({defines:{}})},name,{root,mesh,animations})
+    const tile=flat()
+    for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
+      const x=SIZE*(i/GRID-.5),z=SIZE*(j/GRID-.5)
+      tile.heights[j*(GRID+1)+i]=.095*x-.116*z+.139*Math.sin(z*1.41)
+    }
+    const g=world({mode:'explore',outfit:name},tile)
+    let boots,offset=0,low=Infinity,high=0,measured=0
+    const ground=(x,z)=>g.space.height([x-offset,z])
+    for(let i=0;i<220;i++){
+      g.update(1/60,{...input,w:true,slow:true})
+      offset=i>127?128:0
+      root.position.set(g.p[0]+offset,g.y,g.p[1])
+      actor.pose(g,g.time,1/60)
+      root.updateMatrixWorld(true)
+      if(i<45)continue
+      boots??=actor.feet.legs.map(leg=>boot(actor.clothes,leg))
+      for(const [j,b] of boots.entries()){
+        const {heel,ball,low:sole}=b.sample(ground)
+        low=Math.min(low,sole)
+        const phase=(actor.phase/(2*Math.PI)+actor.feet.legs[j].offset+.5)%1-.5
+        if(Math.abs(phase)<.077){
+          high=Math.max(high,heel,ball)
+          measured++
+        }
+      }
+    }
+    assert(measured>32)
+    assert(low>-.014&&high<.025,'grade penetration, planted gap '+[low,high])
+  })
+
   test(name+' rolls through Walk without changing game travel or lifting the supporting boot in Studio',async()=>{
     const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
     const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
