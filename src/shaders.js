@@ -1052,6 +1052,7 @@ void main(){
  }
  if(matID==14||matID==16||matID==91){
    float h=st.y*(matID==14?.089:matID==91?.128:.041);
+   if(matID==14&&st.x>7.5)h*=.19;
    // Fallen foliage keeps its atlas ID and a little wind near the ground.
    h*=1.-3.6*fract(surfaceData.x);
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
@@ -1278,6 +1279,7 @@ void main(){
  vec3 albedo=vc;
  float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;
  bool foliage=false;
+ float hedgeSnow=1.;
  vec2 worldXZ=vp.xz+shift;
  float shadow=visShadow(n)*cloudShadow(vp);
  float shelter=0.;
@@ -1908,10 +1910,11 @@ void main(){
  }
  if(m==52){
    vec2 coords=vec2(worldXZ.x+worldXZ.y*.57,vp.y-worldXZ.x*.13+worldXZ.y*.23);
-   vec3 hedge=texture(book,vec3(st*vec2(.92,1.41),14.)).rgb;
-   float leaf=noise2(coords*11.)*.46+noise2(coords*24.)*.28+.26*hedge.g;
+   vec4 hedge=texture(book,vec3(coords*vec2(1.67,1.87),14.));
+   float leaf=noise2(coords*11.)*.31+noise2(coords*24.)*.24+.45*hedge.r*hedge.a;
    if(n.y<.65&&leaf<.163)discard;
-   albedo*=.37+leaf*1.09;
+   hedgeSnow=smoothstep(.16,.73,leaf*.78+hedge.a*.27);
+   albedo*=.52+leaf*1.13;
    ao*=.71+max(n.y,0.)*.33;
    foliage=true;
  }
@@ -2679,8 +2682,12 @@ void main(){
    float drift=snowDrift(worldXZ);
    float coverage=settled(icy,drift,gritCleared)*smoothstep(.35,.91,n.y);
    #ifndef TERRAIN
+    if(m==52)coverage*=hedgeSnow;
     if(m==16||m==14){
       float cap=m==16?.69+.28*st.y:.61+.34*st.y;
+      // Trimmed sprays use an integral U offset. Let snow lodge on
+      // upward growth while the sides retain their evergreen colour.
+      if(m==14&&st.x>7.5)cap*=.07+.72*smoothstep(.34,.97,n.y);
       coverage=settled(icy,drift,0.)*cap;
     }
    #endif
