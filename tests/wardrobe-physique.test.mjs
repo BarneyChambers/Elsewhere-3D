@@ -164,6 +164,37 @@ test('armpit and shoulder loops stay welded through a reaching pose',()=>{
   }finally{action.stop();mixer.uncacheRoot(scene)}
 })
 
+test('set-in sleeves share the fitted coat edge on both sides and follow its joints',()=>{
+  for(const [id,len] of [['raincoat',1],['fieldJacket',1],['rolledShirt',.63],['tee',.28]]){
+    for(const name of builds){
+      const state=equip({...dress(1,42,-1),items:[]},id)
+      const item={...state.items[0],sleeve:len}
+      const b=new Tailor(man.sk,0,0,state.seed,true,features(state,false,null,name))
+      b.sleeveTop=id
+      b.sleeveSides=[-1,1]
+      b.start(item)
+      torso(b,item,0)
+      const {ys,grid}=b.outer
+      const r=ys.indexOf(1353)
+      for(const sign of b.sleeveSides){
+        const arm=armPanels(b,item,sign===1?'LeftArm':'RightArm',sign,false,1405-546*len,0,11,false)
+        for(const side of [0,1]){
+          const edge=arm[side].at(-1),front=grid[side],k=sign>0?front[r].length-1:0
+          const seam=[front[r][k],front[r][k-sign],...front.slice(r,r+5).map(row=>row[k-2*sign]),
+            front[r+4][k-sign],front[r+4][k]]
+          assert.equal(edge.length,seam.length)
+          for(const [col,i] of edge.entries()){
+            const j=seam[col]
+            assert(b.points[i].distanceToSquared(b.points[j])<1e-8,id+' / '+name)
+            assert.deepEqual(b.rig.slice(i*4,i*4+4),b.rig.slice(j*4,j*4+4))
+            assert(b.normals[i].dot(b.normals[j])>.9999)
+          }
+        }
+      }
+    }
+  }
+})
+
 test('a cropped outfit survives all LODs and decay stages without mutating its source',()=>{
   const base=edit(dress(15,99,-1),'shirt',{length:.68})
   const saved=serialize(base)

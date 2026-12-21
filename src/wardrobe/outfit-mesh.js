@@ -2,7 +2,7 @@ import {BufferAttribute} from 'three'
 import {underwearField} from './physique.js'
 import {shapeBody} from './morph.js'
 import {features,face} from './portrait.js'
-import {stageShoes,stageSkirts} from './stagewear.js'
+import {stageCuts,stageShoes,stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
@@ -74,6 +74,13 @@ function build(b,state,single,helmet){
       b.base=torso(b,skin,null,true,low?1265:1342)
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
+  }
+  // Close the outside sleeve onto its own armhole. A torn or
+  // missing sleeve retains the complete layer underneath it.
+  if(!single&&b.close&&!costume&&state.stage<0&&main&&!bareShoulder&&!stageCuts[main.id]){
+    // Leave enough length below the shoulder for the 1297 mm course.
+    b.sleeveSides=sides.filter(s=>sleeveLength(main,s)>.27&&!cutaway(b,main,'arm',s))
+    b.sleeveTop=main.id
   }
   if(!costume)emit(main,torso,stack[1]?.color??skin.color)
   // Show the folded hood and the inner neck binding even when a jacket
