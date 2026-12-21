@@ -54,6 +54,27 @@ test('a conflict has context, never displaces another action silently and can sw
   assert.deepEqual(copy.save(),{layout:'us',overrides:{}})
 })
 
+test('a blocked reset can reverse a reciprocal swap without losing other bindings',()=>{
+  const k=new KeyBindings()
+  assert(k.assign('lookUp',1,'Numpad8').ok)
+  assert(k.assign('lookDown',0,'ArrowUp',true).ok)
+  const before=k.save()
+  const blocked=k.reset('lookDown')
+  assert.equal(blocked.conflicts[0].action.id,'lookUp')
+  assert(blocked.canSwap)
+  assert.deepEqual(k.save(),before)
+  assert(k.reset('lookDown',true).ok)
+  assert.deepEqual(k.save().overrides,{lookUp:['ArrowUp','Numpad8']})
+
+  // After another edit the pair is no longer reciprocal.
+  assert(k.assign('lookDown',0,'ArrowUp',true).ok)
+  assert(k.assign('lookDown',0,'Numpad2').ok)
+  const custom=k.save()
+  assert(!k.reset('lookDown').canSwap)
+  assert(k.reset('lookDown',true).conflicts)
+  assert.deepEqual(k.save(),custom)
+})
+
 test('many conflicts, reserved menu keys and overwritten recovery bindings cannot break navigation',()=>{
   const k=new KeyBindings()
   const conflict=k.assign('hud',0,'KeyW')

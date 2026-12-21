@@ -44,8 +44,17 @@ export function menuActionFor(context,e){
   if(e.target?.matches?.('input,textarea,select,[contenteditable]')){
     const search=context==='armoury'&&['ArrowDown','ArrowUp'].includes(e.code)
     const typing=e.target.matches('select,textarea,[contenteditable],input:not([type=range]):not([type=checkbox])')
-    if(typing&&!search&&e.code!=='Escape'&&!/^F\d+$/.test(e.code))return
-    if(!typing&&(['Space','Home','End','PageUp','PageDown'].includes(e.code)||e.code.startsWith('Arrow')))return
+    const adjust=['Space','Home','End','PageUp','PageDown'].includes(e.code)||e.code.startsWith('Arrow')
+    if(typing&&!search&&e.code!=='Escape'&&!/^F\d+$/.test(e.code)){
+      // A closed dropdown treats letters as type-ahead. Only assigned focus
+      // keys take priority there. Leave editing and native selection intact.
+      if(!adjust&&e.target.tagName==='SELECT'&&!e.target.multiple&&e.target.size<=1&&!e.target.matches(':is(:open)')){
+        const action=bindings.resolve(context,e)
+        if(action?.id==='next'||action?.id==='previous')return action
+      }
+      return
+    }
+    if(!typing&&adjust)return
   }
   return bindings.resolve(context,e)
 }
