@@ -258,8 +258,8 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
         assert.ok(segDist2(p,a,b)<.32**2)
         assert.ok(data[at+1]-full.h(p)<1.24)
         // Across the sector edge the actual ground can be lower than
-        // the parent garden's samples, as at Stone Beach in Harbor-49.
-        const ground=full.h(p)-(full.owns(p)?0:.5)
+        // the parent garden's samples, including the Hollow hillside.
+        const ground=full.h(p)-(full.owns(p)?0:.815)
         if(data[at+1]<ground-.05)roots.push(p)
         positions.add(i)
       }

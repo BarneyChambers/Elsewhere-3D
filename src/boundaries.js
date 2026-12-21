@@ -30,7 +30,7 @@ function hedge(tile,a,b,u,v,y,z,h,len,c,r){
   // A garden can reach beyond its sector's graded ground grid. Allow
   // for a lower neighbouring surface without moving the fence or path.
   const seam=tile.owns&&(!tile.owns(a)||!tile.owns(b))
-  const rootDepth=seam?.66:.26
+  const rootDepth=seam?.91:.26
   const trim=random(hash(a.join('/')+'/clip',tile.seed))
   const ground=t=>y+(z-y)*t/len
   const q=(t,w,lift)=>at(add(add(a,u,t),v,w),ground(t)+lift)
