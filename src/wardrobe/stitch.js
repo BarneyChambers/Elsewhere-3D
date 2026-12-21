@@ -32,9 +32,10 @@ export function panelPoint(b,grid,side,u,y,color,rise){
 }
 
 // Each line is [height, first column, last column, offset in mm, dye].
+// An optional depth profile scales that offset across the panel.
 // Include internal rows and seams so a wider section follows a curved
 // belly, a shoulder or a moving thigh without standing away from it.
-export function sew(b,grid,c,lines,side=0){
+export function sew(b,grid,c,lines,side=0,depth){
   const ys=grid.stations,n=grid[0][0].length-1
   const stops=[0,1]
   for(const [,lo,hi] of lines){
@@ -50,7 +51,10 @@ export function sew(b,grid,c,lines,side=0){
     let row=1
     while(row<ys.length-1&&ys[row]<y)row++
     const f=limit((y-ys[row-1])/(ys[row]-ys[row-1]))
-    const ids=stops.map(t=>stitch(b,grid,side,mix(lo,hi,t),row,f,col,rise))
+    const ids=stops.map(t=>{
+      const u=mix(lo,hi,t)
+      return stitch(b,grid,side,u,row,f,col,depth?rise*depth(u):rise)
+    })
     if(last)b.join(last,ids,true)
     last=ids
   }
@@ -72,14 +76,21 @@ export function binding(b,grid,c,y,h){
       [[y,0,1],[y+h,0,1]],side)
 }
 
+// Centre the volume over the outside seam and press both edges flat.
+// The flap and its tabs follow the same curve as the pocket underneath.
+const pocketDepth=u=>.08+.6*limit(1-((u-1)/.22)**2)
 export function cargo(b,grid,c,hem){
-  const y=Math.max(hem+18,646),top=Math.min(894,y+154)
+  // Keep the flap below the hanging tools when the thigh swings up.
+  // Leave the lower seam in place above knee pads or a short hem.
+  const y=Math.max(hem+18,b.toolRig&&!b.kneePad?606:646)
+  const top=Math.min(894,b.toolRig?Math.max(y+72,718):y+154)
+  const depth=b.toolRig?pocketDepth:null
   const dark=tint(c,.61),light=tint(c,1.16)
   sew(b,grid,c,[[y,.85,1.14,2,dark],[y+9,.77,1.2,10],[y+21,.764,1.21,16],
-    [top-30,.751,1.2,12],[top-12,.766,1.2,4,dark]])
+    [top-30,.751,1.2,12],[top-12,.766,1.2,4,dark]],0,depth)
   sew(b,grid,light,[[top-52,.793,1.147,15,dark],[top-41,.734,1.22,20],
-    [top-13,.743,1.21,16],[top,.763,1.2,2,c]])
+    [top-13,.743,1.21,16],[top,.763,1.2,2,c]],0,depth)
   if(b.close)for(const edge of [.832,1.108]){
-    sew(b,grid,dark,[[top-46,edge-.021,edge+.022,22],[top-32,edge-.021,edge+.022,22]])
+    sew(b,grid,dark,[[top-46,edge-.021,edge+.022,22],[top-32,edge-.021,edge+.022,22]],0,depth)
   }
 }

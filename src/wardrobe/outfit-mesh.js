@@ -40,6 +40,8 @@ function build(b,state,single,helmet){
   b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
   b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
   b.waistband=b.tucked||b.cropped||!main&&!b.stringBottom||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
+  b.toolRig=at('specialist')?.id==='toolRig'
+  b.kneePad=b.toolRig&&at('kneeProtection')
   const bareShoulder=person.female&&['satinShirt','blouse'].includes(main?.id)
   const skin={color:person.skin,loss:person.loss,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
   const emit=(item,draw,...args)=>{
