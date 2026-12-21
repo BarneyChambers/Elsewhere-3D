@@ -53,6 +53,9 @@ uniform vec4 roomLamp,roomExtent;
 uniform vec2 shadowStep;
 uniform int quality;
 float sat(float v){return clamp(v,0.,1.);}
+float detailWeight(float range){
+ return 1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
+}
 // Both flight passes use the same screen-door pattern. Keep one coverage
 // bit per 128 m sector, so the distance mesh also covers worker latency.
 bool fullDetail(vec3 p){
@@ -64,12 +67,22 @@ bool fullDetail(vec3 p){
  // to the horizon mesh. The compressed vertical range belongs to ground
  // cameras, where we want the detailed roofs of nearby tall buildings.
  float range=flight>.5?length(rel):length(vec3(rel.x,rel.y*.36,rel.z));
- float coverage=1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
+ float coverage=detailWeight(range);
  // The threshold is in [0,1). Only the transition band needs a hash.
  if(coverage==1.)return true;
  if(coverage==0.)return false;
  float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  return coverage>threshold;
+}
+// During a flight the distant handoff is well outside the 48 m AO pass.
+// Store the layer and its contribution in the opaque colour buffer's
+// unused intermediate alpha values. Preserve the land and water flags
+// everywhere else, including before the aerial chart is ready.
+float flightLayer(float d,bool fine,float alpha){
+ if(flight<1.5||detailFade<=0.)return alpha;
+ float w=detailWeight(d);
+ if(w<=0.||w>=1.)return alpha;
+ return (fine?.55:.05)+.40*w;
 }
 float hash2(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -427,7 +440,9 @@ void main(){
    // lowered the playable ground. Its rear vertices have negative W, so
    // interpolating a depth offset alone leaves a band across the camera.
    // In the fully resolved inner area, trust only the loaded fine surface.
-   if((built||canopy||d<drawLimit*.46||(!canopy&&abs(driftSurvey.w)>0.))&&fullDetail(worldPos))discard;
+   // From above, retain the depth-biased terrain under the fade. The
+   // two slope samples can disagree on range and both discard a pixel.
+   if((built||canopy||d<drawLimit*.46||(flight<1.5&&abs(driftSurvey.w)>0.))&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  vec3 air=airColor(ray);
  vec2 p=worldPos.xz+shift;
@@ -611,7 +626,7 @@ void main(){
  float appear=coverage.x<-.5?mix(1.,backdrop,smoothstep(drawLimit*.97,drawLimit*1.31,range)):backdrop;
  if(coverage.y>6.5)visibility=pow(sat(visibility),mix(.61,1.,day));
  col=mix(air,col,visibility*appear);
- gl_FragColor=vec4(aerialClouds(col,worldPos),1.);
+ gl_FragColor=vec4(aerialClouds(col,worldPos),flightLayer(d,false,1.));
 }
 `
 export const skyVertex=`
@@ -3115,6 +3130,9 @@ void main(){
    float rim=pow(1.-max(0.,studio.z),3.)*max(0.,studio.x);
    col=albedo*(vec3(.57,.65,.71)+key*vec3(.87,.77,.58))+rim*vec3(.71,.46,.23);
  }
+ #ifdef TERRAIN
+ opacity=flightLayer(d,true,opacity);
+ #endif
  gl_FragColor=vec4(col,opacity);
 }
 `
@@ -3129,6 +3147,7 @@ export const screenFragment=`
 uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
+uniform float flight;
 uniform vec2 sunScreen,portraitLens;
 uniform vec4 immersion;
 uniform float sunFacing,boost,damage,lowLife,wetLens,focus,lensPower;
@@ -3234,10 +3253,30 @@ vec3 sightGlass(vec3 c,float grain){
  vec3 rim=vec3(.009,.011,.014)+vec3(.27,.31,.34)*rings*(.33+glint+.16*p.y)*(1.-smoothstep(1.054,1.081,r));
  return mix(glass,rim,smoothstep(.99,1.003,r));
 }
+// Resolve the screen-door transition before sharpening. A neighbour
+// from the other layer supplies the missing colour. Keep the current
+// texel's own detail and never average in an unmarked foreground object.
+vec3 flightResolve(vec4 center){
+ vec3 sum=vec3(0.);
+ float count=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+   if(i==0&&j==0)continue;
+   vec4 tap=textureLod(frame,st+vec2(i,j)*pixel,0.);
+   if(tap.a>.04&&tap.a<.96&&(tap.a-.5)*(center.a-.5)<0.){
+     sum+=tap.rgb;
+     count+=1.;
+   }
+ }
+ // Ease out sparse samples toward either end of the transition so
+ // individual 3x3 footprints don't show up in low-contrast terrain.
+ float weight=smoothstep(.05,.45,abs(center.a-.5));
+ return count>0.?mix(sum/count,center.rgb,weight):center.rgb;
+}
 void main(){
  vec4 sampleFrame=texture(frame,st);
  vec3 c=sampleFrame.rgb;
- if(quality>0)c=smoothEdge(c);
+ if(flight>1.5&&sampleFrame.a>.04&&sampleFrame.a<.96)c=flightResolve(sampleFrame);
+ else if(quality>0)c=smoothEdge(c);
  float center=z(st);
  float j=hash(gl_FragCoord.xy);
  if(quality>0&&center<48.&&sampleFrame.a>.9){
