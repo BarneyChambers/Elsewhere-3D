@@ -118,7 +118,7 @@ function hob(g,f,s,r,salt){
   }
   if(w<1.33)return
   // Keep the choice independent of cupboard and plumbing random draws.
-  const burner=roll(hash('hob',salt))<.5?-1:1
+  const burner=salt!=null&&roll(hash('hob',salt))<.5?-1:1
   const panX=x+width*(nx===2?burner*.25:0)
   const pan=g.m.n
   g.pole(panX,-.095,h+.057,.127,.104,scale(metal,1.3),T.metal,12,.123)
@@ -271,7 +271,7 @@ function island(frame,f,s,r){
   pole(w*.32,.038,h+.004,.119,.049,steel,T.enamel,9,.06)
 }
 
-export function kitchen(g,f,s,r,top,salt=0){
+export function kitchen(g,f,s,r,top,salt){
   const witness=g.m.n
   if(f.type==='island')island(g,f,s,r)
   else if(f.sink!=null){

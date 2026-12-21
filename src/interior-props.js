@@ -130,7 +130,7 @@ function flowers(s,x,z,c,r){
   }
 }
 
-function kitchen(s,style,r){
+function kitchen(s,style,r,home){
   const {ink,spot}=style
   // Recessed hob on the left leaves the working tap and basin free.
   s.box(-.828,0,.982,.783,.022,.518,dark,T.metal)
@@ -141,8 +141,8 @@ function kitchen(s,style,r){
   s.box(-1.004,.355,.254,.612,.376,.035,dark,T.metal)
   s.face(-1.004,.375,.279,.538,.271,0x283733,T.glass)
   s.box(-1.004,.396,.596,.441,.027,.055,steel,T.metal)
-  if(!style.sparse&&r()>.23){
-    const panX=r.pick([-1.004,-.651])
+  if(!style.sparse&&(!home||r()>.23)){
+    const panX=home?r.pick([-1.004,-.651]):-.651
     s.pole(panX,.121,1.021,.132,.127,ink,T.metal,10)
     s.pole(panX,.121,1.153,.033,.141,cream,T.metal,10,.084)
     s.pole(panX,.121,1.186,.037,.029,dark,T.metal)
@@ -155,9 +155,26 @@ function kitchen(s,style,r){
   s.pole(1.089,-.151,.983,.154,.073,ink,T.slab,8,.083)
   for(let i=0;i<5;i++)s.rod(1.089,-.151,1.069,1.089+r(-.104,.111),-.15+r(-.074,.087),r(1.236,1.35),.009,i%2?brass:steel)
 }
+function magnets(s,style,r){
+  const color=style.ink
+  s.face(.074,.409,1.443,.222,.323,paper,T.cloth)
+  s.face(.074,.411,1.696,.219,.068,color)
+  for(let i=0;i<4;i++)for(let j=0;j<5;j++)
+    s.face(.002+.036*j,.412,1.48+i*.054,.022,.029,r()<.15?red:0xb5aa8c)
+  s.face(-.076,.415,1.046,.207,.224,cream)
+  s.face(-.076,.417,1.093,.181,.164,0x569294)
+  s.face(-.076,.419,1.093,.181,.06,scale(color,.66))
+  s.face(-.056,.421,1.122,.065,.058,0xe2b460)
+  s.face(-.056,.423,1.181,.081,.023,red)
+  if(style.scene==='radio')s.face(.202,.411,.711,.246,.354,paper,T.paper)
+  for(const [x,b] of [[.084,1.759],[-.111,1.261]]){
+    s.rod(x,.407,b,x,.438,b,.024,style.spot)
+    s.badge(x,.438,b,.024,style.spot)
+  }
+}
 // The freezer and lower door open separately. Pin each item to one
 // panel and leave the handle strip free even on the narrowest appliance.
-function magnets(s,f,style,r){
+function homeMagnets(s,f,style,r){
   const layout=r()
   if(layout<.14)return
   const z=f.d/2+.029,split=f.h*.695
@@ -423,6 +440,11 @@ export function placeFind(tile,room,place){
   tile.loot(id,point(x,z),room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
   room.display={id,item}
 }
+// A flat above a shop has its own home layout. Staff kitchens and
+// cold storage keep their existing workplace fixtures.
+export function homeKitchen(room){
+  return room.type==='home'&&!room.store&&!room.hall&&!room.workplace&&!room.office
+}
 export function dressFurniture(m,room,style,empty=false){
   const {scene,ink,spot}=style
   const focus=focusTable(room)
@@ -434,8 +456,11 @@ export function dressFurniture(m,room,style,empty=false){
     if(base===undefined)continue
     const height=room.workplace&&type!=='fridge'?f.h:base
     const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+height,f===focus?r:null)
-    if(type==='kitchen')kitchen(s,style,r)
-    else if(type==='fridge')magnets(s,f,style,r)
+    if(type==='kitchen')kitchen(s,style,r,homeKitchen(room))
+    else if(type==='fridge'){
+      if(homeKitchen(room))homeMagnets(s,f,style,r)
+      else magnets(s,style,r)
+    }
     else if(type==='wardrobe'){
       linens(s,-.352,.033,ink)
       if(!style.sparse)hardbacks(s,.417,.047,spot,r)
