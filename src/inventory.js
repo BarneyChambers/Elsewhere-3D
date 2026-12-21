@@ -190,7 +190,7 @@ export function editAction(app,index,id,source,one){
     g.messages.at(-1)!==before?g.messages.at(-1).text:'Choose equipment or an item you can use.'
 }
 
-export function inventory(app){
+export function inventory(app,previousClick){
   const host=document.getElementById('panel'),g=app.game
   const restore=preparePanel(host,'pack')
   host.hidden=false
@@ -286,14 +286,23 @@ export function inventory(app){
     }
     if(app.panelId!=='pack')return
     if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
-    inventory(app)
+    inventory(app,g.bag[selected]?null:itemClick)
     if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
   }
-  let suppress=false
+  let suppress=false,itemClick
   root.onclick=e=>{
     if(suppress){e.preventDefault();suppress=false;return}
     const action=e.target.closest('[data-inv]')
-    if(action){e.preventDefault();perform(action.dataset.inv,e.shiftKey)}
+    if(!action)return
+    e.preventDefault()
+    if(e.detail&&action.closest('.invActions')){
+      // The last item disappeared under the pointer. Replacing the button
+      // can reset the browser's click count even during a double-click.
+      if(previousClick&&(e.detail>1||e.timeStamp-previousClick.time<350&&
+        Math.hypot(e.clientX-previousClick.x,e.clientY-previousClick.y)<6))return
+      itemClick={time:e.timeStamp,x:e.clientX,y:e.clientY}
+    }
+    perform(action.dataset.inv,e.shiftKey)
   }
   root.oncontextmenu=e=>{
     e.preventDefault()
