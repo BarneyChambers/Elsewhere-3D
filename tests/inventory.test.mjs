@@ -6,8 +6,10 @@ import {items,contents} from '../src/items.js'
 import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory} from '../src/inventory.js'
+import {panel} from '../src/panels.js'
 import {actionSlots} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
+import {inventoryGear} from '../src/wardrobe/ratings.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {scale} from '../src/geo.js'
@@ -391,6 +393,34 @@ test('cosmetic bags and coveralls are labelled without increasing capacity',t=>{
   }
 })
 
+test('taking a different fabric explains the stack colour before merging in both loot views',t=>{
+  const id='found_jeans',held={color:0x405260,pattern:'plain'}
+  const {g,click,html}=openPack(t,{[id]:1},g=>{
+    g.equip={}
+    g.fabrics={[id]:held}
+    const first=place(g,'first',[0,0],{[id]:1}),second=place(g,'second',[0,1],{[id]:1})
+    g.storedFabrics[first.id]={[id]:{...held,color:0x5b3955}}
+    g.storedFabrics[second.id]={[id]:{...held}}
+  })
+  const warning='Uses your stack’s colour'
+  assert.match(html(),/aria-label="Take Jeans · Take and equip · Uses your stack’s colour/)
+  assert.equal(html().split('<small class="stackNote">'+warning+'</small>').length,2,'warn once and only on the different pair')
+  click('take:0:'+id)
+  assert.equal(g.bag[id],2)
+  assert.equal(g.equip.legs,id)
+  assert.deepEqual(g.fabrics[id],held)
+  assert(!html().includes(warning))
+  const source=g.drops[0]
+  const show=()=>panel({game:g,panelId:'loot',data:{...source,storage:true}})
+  g.storedFabrics[source.id][id].pattern='check'
+  show()
+  assert.match(html(),/data-do="take:found_jeans".*?<small class="stackNote">Uses your stack’s print<\/small>/s)
+  assert.match(html(),/data-do="stow:found_jeans".*?<small class="stackNote">Uses the stored stack’s print<\/small>/s)
+  g.storedFabrics[source.id][id].color++
+  show()
+  assert(html().includes(warning+' and print'))
+})
+
 test('a sealed outfit explains hidden gear without losing the item or its pockets',t=>{
   const {g,html}=openPack(t,{found_hoodie:1},g=>{
     g.wardrobe=dress(17,48,-1)
@@ -400,6 +430,22 @@ test('a sealed outfit explains hidden gear without losing the item or its pocket
   assert.match(html(),/<strong>Hidden by Coveralls<\/strong>/)
   assert.match(html(),/data-inv="use:found_hoodie"/)
   assert.equal(slotLimit(g.equip),14)
+})
+
+test('Take all warns when mixing two different dyes even before picking up the first pair',t=>{
+  const id='found_jeans'
+  const {g,click,html}=openPack(t,{},g=>{
+    for(const i of [1,2]){
+      const f=place(g,'pair'+i,[0,i],{[id]:1})
+      g.storedFabrics[f.id]={[id]:{color:0x405260+i,pattern:'plain'}}
+    }
+  })
+  assert.match(html(),/Take all keeps the first colour and print in each stack/)
+  assert(!html().includes('Uses your stack’s'))
+  click('all')
+  assert.equal(g.bag[id],2)
+  assert.equal(g.fabrics[id].color,0x405261)
+  assert(!html().includes('Take all keeps'))
 })
 
 test('a wardrobe change refreshes the dye of a shortcut without rebinding it',()=>{
@@ -437,4 +483,18 @@ test('recovered clothing has the same dye before and after pickup for each survi
     swatches.push(art)
   }
   assert.notEqual(swatches[0],swatches[1])
+})
+
+test('original supplies show their wearable dye in the pack and keep their painted shop art',()=>{
+  const g=world({mode:'explore'})
+  for(const rig of ['hiker','female-mechanic','fisherman']){
+    g.outfit=rig
+    for(const id of ['cargo','scarf','coat','jacket','gloves','boots','trainers','vest']){
+      g.equip={[items[id].slot]:id}
+      const art=packStamp(g,id),worn=visibleWardrobe(g).items.find(i=>i.id===inventoryGear[id])
+      const dark=scale(worn.color,.78).toString(16).padStart(6,'0')
+      assert(decodeURIComponent(art).includes('#'+dark),rig+' '+id)
+      assert.notEqual(art,stamp(id))
+    }
+  }
 })

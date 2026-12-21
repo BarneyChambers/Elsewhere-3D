@@ -1,4 +1,6 @@
 import {button,esc} from '../icons.js'
+import {items} from '../items.js'
+import {hiddenBy,inventoryGear} from './ratings.js'
 import {slots,paired,garments,presets,materials,patterns} from './catalogue.js'
 import {dress,remove,conflicts,equip,deserialize,serialize} from './wardrobe.js'
 import {visibleWardrobe,wearOutfit} from './gameplay.js'
@@ -39,11 +41,14 @@ function choices(g,slot,side){
 function editor(g,slot,side){
   const state=g.wardrobe
   const positions=paired.includes(slot)?row('Side',picker('Side',['both','left','right'].map(s=>option(s,title(s),side)).join(''))):''
-  const visible=sourceItems(visibleWardrobe(g),slot)
-  const previous=sourceItems(state,slot)
-  const worn=visible.length?names(visible):'Empty'
-  const override=visible.some(i=>!previous.includes(i))
-  return '<p class="note">Visible now · '+esc(worn)+(override?' · From backpack':'')+'</p>'+positions+
+  const outfit=visibleWardrobe(g)
+  const visible=sourceItems(outfit,slot)
+  const worn=Object.values(g.equip||{}).find(id=>garments[inventoryGear[id]]?.slot===slot)
+  const cover=worn&&hiddenBy(outfit.items,worn)
+  const note=worn?(cover?'Equipped · '+items[worn].name+' · '+cover:
+    'Visible now · '+items[worn].name+' · From backpack'):
+    'Visible now · '+(visible.length?names(visible):'Empty')
+  return '<p class="note">'+esc(note)+'</p>'+positions+
     '<div id="closetChoices">'+choices(g,slot,side)+'</div>'
 }
 

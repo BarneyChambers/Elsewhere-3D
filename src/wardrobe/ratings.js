@@ -98,7 +98,7 @@ protect('flightSuit raceSuit',.17,.36,.14,0,.03,.72)
 protect('dinosaur banana burger boxRobot',.018,.03,.036,0,0,0)
 
 const dark=c=>((c>>16)*.21+(c>>8&255)*.72+(c&255)*.07)/255
-const camo=['woodland','desert','arctic','jungle','urban','digital']
+export const camo=['woodland','desert','arctic','jungle','urban','digital']
 export function properties(item){
   const {id,condition:c}=item,g=garments[id],m=materials[item.material]
   const [mass,area,cost,pockets=0,mounts=0]=cuts[g.slot]
@@ -162,6 +162,14 @@ export function coversEquipment(id,slot){
   if(cut==='suit'||cut==='dress'||cut==='costume')return slot==='body'||slot==='legs'
   if(cut==='undershirt')return slot==='body'
   return wearableSlots[cut]===slot
+}
+// A one-piece suit can hide real equipment without changing the
+// inventory. Name the outer layer while keeping the item actionable.
+export function hiddenBy(outfit,id){
+  const cut=inventoryGear[id]
+  if(!cut||outfit.some(i=>i.id===cut))return ''
+  const outer=outfit.find(i=>['suit','dress','costume'].includes(garments[i.id].slot))
+  return 'Hidden by '+(outer?garments[outer.id].name:'outfit')
 }
 const stocked=new Map(Object.entries(inventoryGear).map(([key,id])=>[id,key]))
 export const recoverable=new Map()

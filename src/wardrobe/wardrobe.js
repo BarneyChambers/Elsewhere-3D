@@ -76,10 +76,11 @@ function aged(item,stage,key){
   return {...clean,condition,healthy:base}
 }
 
-// Predict the dry fabric colour for a recovered cut with the very same
-// recipe used to equip it. This only runs on a pack art cache miss.
-export function garmentDye(state,id){
-  return makeItem(id,state.seed,template(state.preset)).color
+// Older saves and shop stock have no recorded fabric. Use the very
+// same recipe as equip for their icons and any subsequent drops.
+export function garmentFabric(state,id){
+  const {color,pattern}=makeItem(id,state.seed,template(state.preset))
+  return {color,pattern}
 }
 
 function makeItem(id,seed,preset){

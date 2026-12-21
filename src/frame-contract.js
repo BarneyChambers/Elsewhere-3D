@@ -4,6 +4,7 @@ import {airframes,liveries} from './airframes.js'
 import {cars} from './car-models.js'
 import {validCall} from './pursuit-cues.js'
 import {validGetaway,validRaidChannel} from './raid-channel.js'
+import {validFabrics} from './wardrobe/recovery.js'
 
 // These two channels directly update a Game. Keep the sender and receiver
 // on the same field lists so optional future metadata cannot change seats,
@@ -12,7 +13,7 @@ import {validGetaway,validRaidChannel} from './raid-channel.js'
 // release and exhaustion. Replace prediction with these absolute values.
 export const actorFields=('health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial '+
   'holdingBreath breathLeft breathRecover breathPhase breathAmount breathLock').split(' ')
-export const optionalPack=['loan','loanCount','lastGun']
+export const optionalPack=['loan','loanCount','lastGun','fabrics']
 export const packFields='bag equip loaded actionBar perishable prepared order testKit'.split(' ').concat(optionalPack)
 
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -143,9 +144,12 @@ export function validateFrame(f,g){
       finite(f.flight.scale)&&f.flight.scale>=.125&&f.flight.scale<=4&&
       !t?.driving&&!t?.passenger&&!t?.pilot&&!t?.board&&!t?.rideBoard)
   }
+  if(f.stock!==undefined)check(Array.isArray(f.stock)&&f.stock.every(row=>Array.isArray(row)&&
+    (row[6]==null||id(row[0])&&validFabrics(row[6],row[1]))))
   if(f.pack!==undefined){
     const p=f.pack
     check(record(p)&&inventory(p.bag)&&inventory(p.loaded)&&inventory(p.equip,id)&&
+      (p.fabrics===undefined||validFabrics(p.fabrics,p.bag))&&
       optional(p,['testKit'],flag)&&optional(p,['loanCount'],count)&&optional(p,['actionBar'],validBar)&&
       optional(p,['order'],v=>Array.isArray(v)&&v.every(k=>k===null||id(k)))&&
       optional(p,['perishable'],v=>inventory(v,finite))&&optional(p,['prepared'],v=>inventory(v)))

@@ -3,13 +3,12 @@ import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
 import {outfitMesh} from './outfit-mesh.js'
 import {assemblyPool} from './assembly.js'
 import {decodeGeometry} from './mesh-packet.js'
-import {actorOutfit} from './population.js'
+import {actorOutfit,gearCut} from './population.js'
 import {survivorIdentity,visibleWardrobe} from './gameplay.js'
 import {wornGear,bags} from '../infected-gear.js'
 import {infectedFemale} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
-import {conflicts,equip} from './wardrobe.js'
-import {inventoryGear} from './ratings.js'
+import {equip} from './wardrobe.js'
 import {costumeFor} from './costume-loot.js'
 
 // A full costume has its own integrated head. Keep it and any helmet
@@ -69,11 +68,8 @@ function overlay(game,actor,state){
   if(!gear||costumeFor(state.preset))return state
   // Lootable bags have their own pose-driven draw in InfectedPacks.
   if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
-  const id=inventoryGear[gear]
-  if(!id)return state
-  const slot=garments[id].slot
-  if(conflicts(state,id).some(k=>garments[k].slot!==slot))return state
-  return equip(state,id)
+  const id=gearCut(state,gear)
+  return id?equip(state,id):state
 }
 
 // Detailed bodies reuse the pose matrix already prepared by Crowd or

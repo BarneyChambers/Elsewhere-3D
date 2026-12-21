@@ -1,4 +1,7 @@
-import {AnimationClip,Quaternion,Vector3} from 'three'
+import {AnimationClip,MathUtils,Quaternion,QuaternionKeyframeTrack,Vector3} from 'three'
+import {reach} from './grip.js'
+
+const bind=(skeleton,name)=>skeleton.boneInverses[skeleton.bones.indexOf(skeleton.getBoneByName(name))].clone().invert()
 
 // The imported walk holds the heel up and the toe bent back even at
 // midstance. Use each boot's own planted key as its neutral orientation.
@@ -6,15 +9,14 @@ import {AnimationClip,Quaternion,Vector3} from 'three'
 export function walkClip(walk,skeleton,preview=false){
   const tracks=Object.fromEntries(walk.tracks.map(t=>[t.name,t]))
   const edit=name=>(tracks[name]=tracks[name].clone())
-  const bind=name=>skeleton.boneInverses[skeleton.bones.indexOf(skeleton.getBoneByName(name))].clone().invert()
   const pelvis=tracks['Hips.quaternion'].createInterpolant()
   const hips=preview&&edit('Hips.position')
   const rest=new Quaternion(),shin=new Quaternion(),q=new Quaternion(),joint=new Quaternion()
   const offset=new Vector3(),v=new Vector3()
   for(const side of ['Left','Right']){
     const boot=side+'Foot',toe=side+'ToeBase',stance=side==='Left'?walk.duration*.5:0
-    const axis=bind(boot),flat=new Quaternion().setFromRotationMatrix(axis)
-    const localToe=new Quaternion().setFromRotationMatrix(axis.clone().invert().multiply(bind(toe)))
+    const axis=bind(skeleton,boot),flat=new Quaternion().setFromRotationMatrix(axis)
+    const localToe=new Quaternion().setFromRotationMatrix(axis.clone().invert().multiply(bind(skeleton,toe)))
     const chain=[side+'UpLeg',side+'Leg',boot].map(name=>({
       position:hips&&tracks[name+'.position'].createInterpolant(),
       rotation:tracks[name+'.quaternion'].createInterpolant()
@@ -61,4 +63,67 @@ export function walkClip(walk,skeleton,preview=false){
     }
   }
   return new AnimationClip(walk.name,walk.duration,Object.values(tracks))
+}
+
+// The sprint folds the toe back almost 40 degrees and leaves a gap
+// under the shorter legs. In play the terrain solver sets the feet.
+// For Studio, bake contact into copies of the two leg chains once.
+// Keep the original pelvis motion and allow flight between supports.
+export function previewSprint(clip,skeleton){
+  const tracks=Object.fromEntries(clip.tracks.map(t=>[t.name,t]))
+  const position=tracks['Hips.position'].createInterpolant()
+  const {smoothstep}=MathUtils
+  const q=new Quaternion(),tilt=new Quaternion()
+  const up=new Vector3(),goal=new Vector3(),ahead=new Vector3(0,0,1)
+  for(const side of ['Left','Right']){
+    const phase=f=>(f+(side==='Left'?.5:1))%1-.5
+    const joints=['Hips',side+'UpLeg',side+'Leg',side+'Foot'].map(name=>skeleton.getBoneByName(name).clone(false))
+    const [hips,thigh,shin,boot]=joints
+    hips.add(thigh);thigh.add(shin);shin.add(boot)
+    const axis=bind(skeleton,boot.name),flat=new Quaternion().setFromRotationMatrix(axis)
+    const span=shin.position.length()+boot.position.length()-.002
+    const rotation=joints.map(j=>tracks[j.name+'.quaternion'].createInterpolant())
+    const times=[],values=joints.map(()=>[])
+    // Sample halfway between the 20 imported intervals during contact.
+    // The knee straightens fast enough to dip the sole between keys.
+    for(let k=0;k<=40;k++){
+      const time=clip.duration*k/40,t=phase(k/40)
+      const support=smoothstep(t,0,.05)-smoothstep(t,.175,.25)
+      if(k%2&&!support)continue
+      hips.position.fromArray(position.evaluate(time))
+      joints.forEach((j,i)=>j.quaternion.fromArray(rotation[i].evaluate(time)))
+      hips.updateMatrixWorld(true)
+      const level=smoothstep(t,-.085,.06)-smoothstep(t,.11,.28)
+      q.setFromRotationMatrix(boot.matrixWorld).slerp(flat,level)
+      if(support){
+        // Project the lower of the heel and ball. Limit the drop before
+        // solving so full extension cannot pull the boot back inwards.
+        tilt.copy(q).invert().premultiply(flat)
+        up.set(0,1,0).applyQuaternion(tilt)
+        const sole=axis.elements[13]*up.y-Math.min(-.09*up.z,.108*up.z)
+        goal.setFromMatrixPosition(boot.matrixWorld)
+        goal.y+=(sole+.005-goal.y)*support
+        const hip=up.setFromMatrixPosition(thigh.matrixWorld)
+        const extent=span*span-(goal.x-hip.x)**2-(goal.z-hip.z)**2
+        goal.y=Math.max(goal.y,hip.y-Math.sqrt(Math.max(0,extent)))
+        reach(thigh,shin,boot,goal,ahead,support)
+      }
+      boot.quaternion.setFromRotationMatrix(shin.matrixWorld).invert().multiply(q).normalize()
+      times.push(time)
+      for(let i=1;i<joints.length;i++)joints[i].quaternion.toArray(values[i],values[i].length)
+    }
+    for(let i=1;i<joints.length;i++){
+      const name=joints[i].name+'.quaternion'
+      tracks[name]=new QuaternionKeyframeTrack(name,times,values[i])
+    }
+    // Bring the toe along with the heel until the forefoot takes the load.
+    const toe=side+'ToeBase',tip=tracks[toe+'.quaternion'].clone()
+    const neutral=new Quaternion().setFromRotationMatrix(axis.invert().multiply(bind(skeleton,toe)))
+    for(const [i,time] of tip.times.entries()){
+      const flex=.39*smoothstep(phase(time/clip.duration),.115,.2)
+      q.fromArray(tip.values,4*i).slerp(neutral,1-flex).normalize().toArray(tip.values,4*i)
+    }
+    tracks[tip.name]=tip
+  }
+  return new AnimationClip(clip.name,clip.duration,Object.values(tracks))
 }

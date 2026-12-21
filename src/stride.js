@@ -1,5 +1,5 @@
 import {AnimationClip,Euler,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
-import {walkClip} from './walk.js'
+import {walkClip,previewSprint} from './walk.js'
 import {garments} from './wardrobe/catalogue.js'
 import {physique} from './wardrobe/physique.js'
 
@@ -161,6 +161,7 @@ export function motionClips(animations,skeleton,name,preview=false){
   for(const key of preview?[...poses,'run']:[...travelLoops,'Crouch_Idle_Loop'])clips[key]=closeLoop(clips[key].clone())
   clips.walk=walkClip(clips.walk,skeleton,preview)
   clips.Sprint_Loop=sprintClip(clips.Sprint_Loop,clips.run)
+  if(preview)clips.Sprint_Loop=previewSprint(clips.Sprint_Loop,skeleton)
   for(const key of poses)clips[key]=strideClip(clips[key],bind,arms)
   clips.Standing=standingClip(clips.Idle_Loop,skeleton,name)
   const q=new Quaternion(),offset=new Quaternion()

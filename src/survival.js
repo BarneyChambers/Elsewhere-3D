@@ -15,6 +15,7 @@ import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
 import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
 import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
+import {transferFabric,takeFabric,withoutFabric} from './wardrobe/recovery.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
@@ -79,7 +80,7 @@ export class Survival {
     this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.finds=[];this.prints=[];this.alarm=-1;this.trades={}
-    this.records=[];this.notes=0;this.cache={};this.killed={}
+    this.records=[];this.notes=0;this.cache={};this.storedFabrics={};this.killed={}
     this.harvest={regrowth:{},shoals:{}}
     this.fridges={};this.taps={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
@@ -128,6 +129,7 @@ export class Survival {
     }
     if(!this.bag[id]){
       delete this.perishable[id]
+      if(this.fabrics?.[id])this.fabrics=withoutFabric(this.fabrics,id)
       if(this.loan===id){delete this.loan;delete this.loanCount}
       if(items[id].costume)releaseCostume(this)
       const slot=items[id].slot
@@ -312,9 +314,10 @@ export class Survival {
       this.message('Returned '+items[id].name+' to the rack')
       return true
     }
-    const expires=this.perishable[id]
+    const expires=this.perishable[id],fabric=transferFabric(this,id)
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
     const f=this.addDrop(this.p,'dropped',null,{[id]:n})
+    if(fabric)this.storedFabrics[f.id]={[id]:fabric}
     if(expires)this.storeUntil(f.id,id,expires)
     this.sound('drop',null,1,undefined,{item:id})
     this.message('Dropped '+items[id].name+(n>1?' × '+n:''))
@@ -329,7 +332,9 @@ export class Survival {
       this.checkStorage(f.id)
       return this.cache[f.id]
     }
-    if(f.outfit)return {} // A stale menu cannot restock a collected body.
+    // A stash or a dropped item has no procedural stock. Its shell can
+    // arrive one frame before the bag in a crowded dedicated room.
+    if(f.outfit||this.serverReplica&&(f.type==='stash'||f.id.startsWith('drop/')))return {}
     if(f.caravan)return campStock(f)
     const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
@@ -395,6 +400,7 @@ export class Survival {
     if(this.coopWorld?.requestLoot(f,id,1,mode))return 0
     change(container,id,-1)
     change(this.bag,id,1)
+    takeFabric(this,f.id,id,1)
     offerAction(this,id)
     this.equip=next
     if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
@@ -409,6 +415,7 @@ export class Survival {
         this.drops.splice(i,1)
         if(f.id!==this.mission?.cache)delete this.cache[f.id]
         delete this.storedExpiry[f.id]
+        delete this.storedFabrics[f.id]
       }
     }
   }
@@ -430,11 +437,14 @@ export class Survival {
     }
     if(!deposit&&this.coopWorld?.requestLoot(f,id,n))return 0
     const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
+    const fabric=deposit&&!container[id]&&transferFabric(this,id)
     if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
       this.message('Empty some pockets before stowing '+items[id].name)
       return 0
     }
     change(container,id,deposit?n:-n)
+    if(fabric)(this.storedFabrics[f.id]??={})[id]=fabric
+    if(!deposit)takeFabric(this,f.id,id,n)
     if(recording(id))noteTapes(this)
     if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
     this.checkStorage(f.id)
@@ -483,7 +493,7 @@ export class Survival {
       if(!this.give(obj.type)){this.message('Backpack full');return false}
     }
     this.structures=this.structures.filter(s=>s!==obj)
-    if(obj.type==='stash'){delete this.cache[obj.id];delete this.storedExpiry[obj.id]}
+    if(obj.type==='stash'){delete this.cache[obj.id];delete this.storedExpiry[obj.id];delete this.storedFabrics[obj.id]}
     if(obj.door)this.space.blocked.delete(obj.door)
     this.sound(reclaim?'stow':'bash',obj.p);this.reindex();return true
   }

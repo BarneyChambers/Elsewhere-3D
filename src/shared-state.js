@@ -26,7 +26,8 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // One worker owns all actors. The original game mutates objects in place
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
-const refs=['cache','storedExpiry','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+const stores=['cache','storedExpiry','storedFabrics']
+const refs=[...stores,'killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
@@ -35,6 +36,8 @@ const legacy=new WeakMap()
 const loaded=new WeakMap()
 const savedActors=new WeakMap()
 const crew=id=>id.startsWith('crew/')
+const validStores=(s,accept)=>stores.every(key=>key==='storedFabrics'&&s[key]===undefined||
+  s[key]&&typeof s[key]==='object'&&!Array.isArray(s[key])&&Object.keys(s[key]).every(accept))
 const select=(obj,fn)=>Object.fromEntries(Object.entries(obj||{}).filter(([id])=>fn(id)))
 const common=obj=>select(obj,id=>!crew(id))
 export const validSeat=role=>typeof role==='string'&&/^(?:host|guest(?:[2-9]|[1-9]\d|1\d\d)?)$/.test(role)
@@ -64,7 +67,7 @@ function verifyShared(game,s){
     }
   }
   unique(s.structures);unique(s.drops)
-  check(!Object.keys(s.cache).some(crew)&&!Object.keys(s.storedExpiry).some(crew))
+  check(validStores(s,id=>!crew(id)))
   // A world may outlive both characters. Even when neither has a living
   // survivor to validate against, run the native inventory/transport checks.
   validateSurvivor({...s,format:gameFormat,town:'World',p:[0,0],yaw:0,camYaw:0,pitch:0,time:0,
@@ -199,6 +202,8 @@ function migrateRaids(world,old,visitor){
 // repopulate a generated container already collected in the live world.
 function migrate(world,old,visitor){
   world.serial=Math.max(world.serial,old.serial||0)
+  world.storedFabrics??={}
+  old.storedFabrics??={}
   // Exploration also allocated vehicle IDs from personal serial numbers.
   // Preserve each custom build, along with its boot and any hitched trailer.
   for(const [key,v] of Object.entries(old.vehicles)){
@@ -210,7 +215,7 @@ function migrate(world,old,visitor){
     old.vehicles[id]=v
     v.id=id
     if(v.tow&&old.caravans[v.tow])old.caravans[v.tow].puller=id
-    for(const name of ['cache','storedExpiry']){
+    for(const name of stores){
       const source=old[name]['boot/'+key]
       if(!source)continue
       old[name]['boot/'+id]=source
@@ -224,7 +229,7 @@ function migrate(world,old,visitor){
     delete old.caravans[key]
     old.caravans[id]=t
     t.id=old.vehicles[t.puller].tow=id
-    for(const name of ['cache','storedExpiry'])if(old[name][key]){
+    for(const name of stores)if(old[name][key]){
       old[name][id]=old[name][key]
       delete old[name][key]
     }
@@ -243,7 +248,7 @@ function migrate(world,old,visitor){
       }
       world[field].push(item)
       used.add(item.id)
-      for(const name of ['cache','storedExpiry'])if(old[name][key])world[name][item.id]=old[name][key]
+      for(const name of stores)if(old[name][key])world[name][item.id]=old[name][key]
     }
   }
   for(const site of old.shelter||[]){
@@ -251,9 +256,10 @@ function migrate(world,old,visitor){
     if(!world.shelter.some(s=>s.id===site.id)&&world.shelter.length<4)world.shelter.push(site)
   }
   for(const field of ['vehicles','caravans','wreckage','garages','killed','brokenPanes','doorDamage','crashed',
-    'salvaged','cache','storedExpiry','taps','fridges','finishedShelves']){
+    'salvaged',...stores,'taps','fridges','finishedShelves']){
     for(const [key,value] of Object.entries(old[field]||{})){
       if(crew(key)||Object.hasOwn(world[field],key))continue
+      if(field==='storedFabrics'&&world.cache[key]!==old.cache[key])continue
       world[field][key]=value
     }
   }
@@ -306,7 +312,7 @@ export function restoreState(game,personal,shared){
     merged.open=[...merged.open]
     merged.planes=[...merged.planes.values()]
     const saved=normalize({...old,...merged})
-    for(const key of ['cache','storedExpiry'])Object.assign(saved[key],select(old[key],crew))
+    for(const key of stores)Object.assign(saved[key],select(old[key],crew))
     delete saved.version
     if(shared.roomLures!==undefined)delete saved.lures
     loaded.set(saved.structures,merged.roomLures)
@@ -322,14 +328,14 @@ export function restoreState(game,personal,shared){
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
   check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures'].some(key=>Object.hasOwn(personal,key)))
-  check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
+  check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat
   // An empty room list is authoritative too. An absent survivor may
   // still have a personal checkpoint from before room alarms existed.
   if(shared.roomLures!==undefined)delete saved.lures
   for(const key of worldKeys)if(Object.hasOwn(shared,key))saved[key]=shared[key]
-  for(const key of ['cache','storedExpiry'])saved[key]={...shared[key],...personal[key]}
+  for(const key of stores)saved[key]={...shared[key],...personal[key]}
   return saved
 }
 
@@ -397,7 +403,7 @@ function companion(g,role){
   const next=seatKey(id,role)
   if(id===next)return
   g.partner.id=next
-  for(const obj of [g.cache,g.storedExpiry])if(Object.hasOwn(obj,id)){
+  for(const obj of [g.cache,g.storedExpiry,g.storedFabrics])if(Object.hasOwn(obj,id)){
     obj[next]=obj[id]
     delete obj[id]
   }
@@ -425,9 +431,9 @@ export class SharedState{
     if(!this.body){
       if(this.initial&&!old&&!loaded.has(g.structures)){
         // A fresh guest can be the first player to return to a saved world.
-        const privateCache=select(g.cache,crew),privateExpiry=select(g.storedExpiry,crew)
+        const privateStores=stores.map(key=>select(g[key],crew))
         applyState(g,this.initial)
-        Object.assign(g.cache,privateCache);Object.assign(g.storedExpiry,privateExpiry)
+        for(const [i,key] of stores.entries())Object.assign(g[key],privateStores[i])
       }
       alarms=loaded.get(g.structures)
       this.initial=null
@@ -440,7 +446,7 @@ export class SharedState{
     }else{
       const b=this.body
       if(old)migrate(b,structuredClone(old),g.raids)
-      for(const key of ['cache','storedExpiry'])Object.assign(b[key],select(g[key],crew))
+      for(const key of stores)Object.assign(b[key],select(g[key],crew))
       const other=this.games.values().next().value
       if(other){
         g.clock=other.clock
@@ -681,7 +687,7 @@ export class SharedState{
     g.roomLures=null
     this.indexes.delete(g)
     this.pending.delete(g)
-    for(const obj of [g.cache,g.storedExpiry])for(const id of Object.keys(obj))if(crew(id)&&id.endsWith('/'+role))delete obj[id]
+    for(const obj of [g.cache,g.storedExpiry,g.storedFabrics])for(const id of Object.keys(obj))if(crew(id)&&id.endsWith('/'+role))delete obj[id]
     for(const list of [g.vehicles,g.caravans]){
       for(const [id,v] of Object.entries(list)){
         if(v.generated&&!v.modified&&!g.vehicles[v.puller]?.modified&&
@@ -703,7 +709,7 @@ export class SharedState{
     shared.roomLures=[]
     for(const e of this.body.lures)if(e.until>g.time)
       shared.roomLures.push([e.seat,...e.p,e.y,e.metro,Math.min(8,e.until-g.time)])
-    shared.cache=common(g.cache);shared.storedExpiry=common(g.storedExpiry)
+    for(const key of stores)shared[key]=common(g[key])
     shared.brokenPanes=g.brokenPanes
     shared.salvaged=g.salvaged||{}
     const copy=structuredClone(shared)
@@ -768,7 +774,7 @@ export class SharedState{
     if(!g.dead&&g.health>0){
       personal={...raw,worldFormat:2}
       for(const key of [...worldKeys,'slot','prints','pilot','driving','helm','lures'])delete personal[key]
-      for(const key of ['cache','storedExpiry'])personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
+      for(const key of stores)personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
       if(g.trainTrip)personal=structuredClone(personal)
       else{
         delete personal.enemies

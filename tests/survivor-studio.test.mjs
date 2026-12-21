@@ -6,6 +6,7 @@ import {startAgain} from '../src/load-control.js'
 import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
 import {underwearField,breastField} from '../src/wardrobe/physique.js'
+import {features} from '../src/wardrobe/portrait.js'
 import {studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
 
 const rigs={hiker:'Hiker','female-mechanic':'Mechanic',fisherman:'Fisherman'}
@@ -235,5 +236,23 @@ test('close-up inspection clears hats and glasses without changing clothing or t
     assert.deepEqual(clear.traits,original.traits)
     assert.deepEqual(clear.state.items,original.state.items.filter(g=>!slots.has(garments[g.id].slot)))
     assert.deepEqual(studioIdentity(dna,3,false).state,original.state)
+  }
+})
+
+test('named facial hair styles preserve every saved value and only a beard offers length',()=>{
+  for(const outfit of ['hiker','fisherman']){
+    const d=new SurvivorDraft({outfit,dna:starterDNA(outfit)})
+    for(let value=0;value<64;value++){
+      d.trait(23,value)
+      const {state,traits}=identity(d.profile.dna)
+      const f=features(state,false,traits)
+      const html=traitRows(d,'Hair')
+      const name=value<11?'Beard':value<26?'Stubble':'Clean shaven'
+      assert(html.includes('selected>'+name+'</option>'))
+      assert.equal(html.includes('Beard length'),f.beard)
+      assert.equal(f.beard,name==='Beard')
+      assert.equal(f.stubble,name!=='Clean shaven')
+      assert.equal(d.read().values[23],value)
+    }
   }
 })
