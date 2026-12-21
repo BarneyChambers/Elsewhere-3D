@@ -1206,6 +1206,32 @@ uniform sampler2D signs;
  uniform sampler2D mirror;
  uniform mat4 mirrorPV;
  uniform float mirrorOn;
+ bool snowCleared(int m){
+   return m==4||m==14||m==15||m==13||m==3||(m>=20&&m<=26);
+ }
+ // Pavers, asphalt and cleared fraction. Decode the dry texel
+ // before filtering so a material number can never blend into water.
+ vec3 walkSample(ivec2 p,ivec2 size){
+   vec4 ink=texelFetch(splat,clamp(p,ivec2(0),size-1),0);
+   if(ink.a!=1.)return vec3(0.);
+   int code=int(ink.r*255.+.5),m=code>>3,k=code&7;
+   if(m==3){
+     float road=float(max(0,3-k))/6.,soil=float(max(0,k-4))/6.;
+     return vec3(1.-road-soil,road,1.-soil);
+   }
+   float edge=k==3?0.:float((k+4)&7)/12.;
+   if(m==4)return vec3(edge,1.-edge,1.);
+   if(m<=2||m==19)return vec3(edge,0.,edge);
+   return vec3(0.,0.,snowCleared(m)?1.:0.);
+ }
+ vec3 walkBlend(vec2 xy,ivec2 size){
+   vec2 grid=xy*vec2(size)-.5;
+   ivec2 p=ivec2(floor(grid));
+   vec2 f=fract(grid);
+   vec3 a=mix(walkSample(p,size),walkSample(p+ivec2(1,0),size),f.x);
+   vec3 b=mix(walkSample(p+ivec2(0,1),size),walkSample(p+ivec2(1,1),size),f.x);
+   return mix(a,b,f.y);
+ }
 #endif
 // A continuous 1-2-1 tent in texel space. Combine adjacent taps into
 // four bilinear depth comparisons so the edge can move sub-texel distances
@@ -1293,7 +1319,7 @@ void main(){
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
  vec4 surveyInk=texelFetch(splat,cell,0);
  vec3 inkCell=surveyInk.rgb;
- int m=int(floor(inkCell.r*255./8.));
+ int groundRed=int(inkCell.r*255.+.5),m=groundRed>>3;
  float band=floor(surveyInk.a*255.+.5);
  bool shallows=band>=3.&&band<=210.;
  if(m==5&&band>=211.&&band<255.&&abs(inkCell.b-129./255.)<.001&&vp.y-breaker.x>.12)m=6;
@@ -1691,6 +1717,21 @@ void main(){
    soil=mix(soil,sod,smoothstep(.66,2.29,rise+broad*2.58+grit-.44));
    albedo=mix(albedo,soil,beach);
    spec+=.079*wetSilt;
+ }
+ float swept=snowCleared(m)?1.:0.;
+ int subcell=groundRed&7;
+ if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
+    (m<=4||m==19)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
+   vec3 blend=walkBlend(st,size);
+   float close=1.-smoothstep(29.,42.,d);
+   swept=mix(swept,blend.z,close);
+   // Feather the last few centimetres between hard surfaces. The
+   // surveyed street still controls its road paint and vehicle grip.
+   if(m==3&&blend.y>0.)albedo=mix(albedo,vec3(.17,.188,.21)*(.79+grit*2.8),blend.y*close);
+   if(m!=3&&blend.x>0.){
+     vec3 tile=tex(3,uv*.34)*vec3(.94,.989,1.05);
+     albedo=mix(albedo,tile,blend.x*close);
+   }
  }
  float marking=(mask.b-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
@@ -2665,7 +2706,7 @@ void main(){
  #ifdef TERRAIN
   bool canSettle=m!=5;
   float icy=m==8&&!rockTint?1.:powder;
-  float gritCleared=m==4||m==14||m==15||m==13||m==3||(m>=20&&m<=26)?.42:0.;
+  float gritCleared=snowCleared(m)?.42:0.;
  #else
   bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
@@ -2681,7 +2722,12 @@ void main(){
  if(icy>.023&&canSettle&&shelter<.1){
    float drift=snowDrift(worldXZ);
    float coverage=settled(icy,drift,gritCleared)*smoothstep(.35,.91,n.y);
-   #ifndef TERRAIN
+   #ifdef TERRAIN
+    if(swept>0.&&swept<1.){
+      float edge=smoothstep(.41,.93,swept+1.72*(grit-.07)+.42*(drift-.5));
+      coverage=mix(settled(icy,drift,0.),settled(icy,drift,.42),edge)*smoothstep(.35,.91,n.y);
+    }
+   #else
     if(m==52)coverage*=hedgeSnow;
     if(m==16||m==14){
       float cap=m==16?.69+.28*st.y:.61+.34*st.y;

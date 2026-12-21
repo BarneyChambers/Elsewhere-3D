@@ -193,3 +193,84 @@ test('the map and terrain show a narrow gravel edge and retain the mapped crossi
     assert.ok(chips>12)
   }
 })
+
+test('an oblique paving joint keeps fractional coverage without extending asphalt, adding water or erasing paint',()=>{
+  const res=12,stone=groundInk(3),road=groundInk(4),lawn=groundInk(19)
+  // A shadow multiply rounds a uniform stroke down by one. The sample
+  // at the actual kerb blends two different inks over the same pixel.
+  for(const vertical of [true,false])for(const flip of [true,false]){
+    const data=new Uint8Array(res*res*4)
+    function offset(i,j){
+      if(flip)i=res-1-i
+      return (vertical?i+j*res:j+i*res)*4
+    }
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const r=i<3?road-(j%2):i===3?30:i<7?stone-(j%2):i===7?stone+Math.round((lawn-stone)*j/12):lawn
+      data.set([r,118+i,128+j,255],offset(i,j))
+    }
+    const sector={}
+    resolveSurface(data,res,sector,null,true)
+    assert.equal(sector.terrainMaterials,(1<<3)|(1<<4)|(1<<19))
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const k=offset(i,j),r=data[k],m=r>>3
+      if(i!==7||j!==6)assert.equal(m,i<3?4:i<7||i===7&&j<6?3:19)
+      assert.deepEqual(Array.from(data.subarray(k+1,k+4)),[118+i,128+j,255])
+      if(i!==7)continue
+      const part=r&7
+      const paving=m===3?1-Math.max(0,part-4)/6:((part+4)&7)/12
+      assert.ok(Math.abs(paving-(1-j/12))<=.086,'recover the dry coverage within half a step')
+    }
+  }
+})
+
+test('a dry paving blend cannot spread a false water ink or cross a real channel',()=>{
+  const res=16,data=new Uint8Array(res*res*4),wet=groundInk(5)
+  for(let k=0;k<data.length;k+=4){
+    const x=k/4%res
+    const r=x<3?groundInk(3):x===3?wet:x<10?groundInk(19):wet
+    data.set([r,194,128,255],k)
+  }
+  resolveSurface(data,res,{},null,true)
+  for(let k=0;k<data.length;k+=4)assert.equal(data[k]>>3===5,k/4%res>=10)
+})
+
+test('a sloping paved bank cannot mistake blended sand or water for a road along the shore',()=>{
+  for(const [bank,ramp] of [[7,[28,28,32,36,36,44,44,60]],[5,[28,28,29,33,37,42,44,44]]]){
+    for(const vertical of [false,true])for(const reverse of [false,true])for(const flip of [false,true])for(const shade of [-1,0,1]){
+      const data=new Uint8Array(8*8*4),sector={}
+      function at(i,j){
+        if(reverse)i=7-i
+        if(flip)j=7-j
+        return 4*(vertical?i*8+j:i+j*8)
+      }
+      for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+        data.set([j<3?28:j===3?ramp[i]:groundInk(bank)+(j===4?shade:0),195,128,255],at(i,j))
+      }
+      resolveSurface(data,8,sector,null,true)
+      assert.equal(sector.terrainMaterials,(1<<3)|(1<<bank))
+      for(let i=0;i<8;i++){
+        assert.equal(data[at(i,2)]>>3,3)
+        assert.equal(data[at(i,4)]>>3,bank)
+      }
+    }
+  }
+})
+
+test('a shadow beside an angled pavement needs a real water sample to turn wet',()=>{
+  for(const near of [43,45]){
+    const data=new Uint8Array(8*8*4)
+    for(let i=0;i<64;i++)data.set([i%8<3?28:i%8===3?38:i%8===4?near:76,194,129,255],i*4)
+    resolveSurface(data,8,{},null,true)
+    for(let i=0;i<8;i++)assert.notEqual(data[(i*8+3)*4]>>3,5)
+  }
+})
+
+test('a wet sample in the next row cannot confirm an angled bank at the sector edge',()=>{
+  for(const reverse of [false,true]){
+    const data=new Uint8Array(4*4*4),row=[44,28,38,43]
+    if(reverse)row.reverse()
+    for(let i=0;i<16;i++)data.set([row[i%4],195,128,255],4*i)
+    resolveSurface(data,4,{},null,true)
+    for(let i=0;i<4;i++)assert.notEqual(data[(i*4+(reverse?1:2))*4]>>3,5)
+  }
+})
