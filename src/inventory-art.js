@@ -4,7 +4,9 @@ import {icon} from './icons.js'
 import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {garments} from './wardrobe/catalogue.js'
-import {recoverable} from './wardrobe/ratings.js'
+import {recoverable,inventoryGear} from './wardrobe/ratings.js'
+import {survivorIdentity} from './wardrobe/gameplay.js'
+import {garmentDye} from './wardrobe/wardrobe.js'
 import {scale} from './geo.js'
 
 const sheets={
@@ -38,7 +40,10 @@ for(const [name,items] of Object.entries(sheets)){
 export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
 // Compact linework for workshop goods stays legible at both sizes of the
 // pack. Encode a complete SVG for each background so gradients stay local.
-function workshopStamp(id,light,dark,shape,detail,accent=''){
+function workshopStamp(id,...art){
+  illustrations.set(id,workshopArt(...art))
+}
+function workshopArt(light,dark,shape,detail,accent=''){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
     '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
     '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+
@@ -46,7 +51,7 @@ function workshopStamp(id,light,dark,shape,detail,accent=''){
     '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
   // Escape the gradient's parentheses inside the unquoted CSS url().
   const data=encodeURIComponent(svg).replaceAll('(','%28').replaceAll(')','%29')
-  illustrations.set(id,'<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>')
+  return '<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>'
 }
 workshopStamp('clay','#feb07d','#884329','M5 40L10 25 27 14 49 17 58 32 52 46 22 52Z','M10 25L26 33 49 17M22 52L26 33 43 39 58 32M38 24l7 4','M14 24L28 17 42 19M12 31l9 5')
 workshopStamp('gravel','#e4ddcc','#68696d','M8 42L15 28 23 29 28 17 44 14 50 26 43 33 53 33 60 46 47 53 29 49 18 54Z','M23 29L32 39 26 49M32 39L43 33M17 31l1 11 11 4M29 18l9 9 12-1M47 52l-2-10 9-4','M28 24l4-4 9-2M12 41l4-7M40 38l9-2')
@@ -242,10 +247,23 @@ const cuts={
   sabatons:[boot,tread+'M11 20H35M11 28H35M27 30V46M33 33V47M46 36V47','M15 14L30 12M16 24H31']
 }
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
+const fabricArt=(cut,color)=>workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),...cuts[cut])
 for(const [key,{id,existing}] of recoverable){
-  if(existing||!cuts[key])continue
-  const {color}=garments[key]
-  workshopStamp(id,hex(scale(color,.6)+0x666666),hex(scale(color,.8)),...cuts[key])
+  if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key].color))
+}
+
+// Keep at most one personalised drawing per cut, even across new games.
+// The regular action bar only requests art when a cell actually changes.
+const dyed=new Map()
+export function packStamp(g,id,fallback){
+  const cut=inventoryGear[id]
+  if(!cuts[cut]||recoverable.get(cut)?.existing)return stamp(id,fallback)
+  const base=g.wardrobe??survivorIdentity(g).state
+  const cached=dyed.get(id)
+  if(cached?.seed===base.seed&&cached.preset===base.preset)return cached.art
+  const art=fabricArt(cut,garmentDye(base,cut))
+  dyed.set(id,{seed:base.seed,preset:base.preset,art})
+  return art
 }
 
 // A paper band identifies the shelf-stable version of a familiar ration.
