@@ -373,14 +373,19 @@ const pavementInk=groundInk(paving),carriageInk=groundInk(asphalt)
 // and 4 are neutral (rounding after a shadow multiply). Paver cells
 // have three levels each towards asphalt or earth. Other cells can
 // only blend towards pavers. See walkSample in the terrain shader.
-function walkPair(a,b,v){
+function walkPair(data,k,v,step,row){
+  const a=data[k-step],b=data[k+step]
   const left=Math.abs(a-pavementInk)<=1
   if(!left&&Math.abs(b-pavementInk)>1)return -1
   const far=left?b:a,c=(far&248)+4
   if(Math.abs(far-c)>1)return -1
   if(c===pavementInk)return Math.abs(v-c)<=1?c:-1
-  // A shadow on the verge can round to either side of water.
-  if(c===groundInk(sea)&&far!==c)return -1
+  // If a shadow rounded the water ink, check for a real water
+  // sample one step farther offshore. Never wrap across rows.
+  if(c===groundInk(sea)&&far!==c){
+    const next=k+(left?2:-2)*step
+    if(data[next]!==c||step===4&&Math.abs(next%row-k%row)!==8)return -1
+  }
   const t=(v-pavementInk)/(c-pavementInk)
   return t<-.14||t>1.14?-1:c
 }
@@ -415,8 +420,8 @@ function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
     // a flat colour. Read the opposing sides of the pavement before
     // allowing a diagonal neighbour to pull paving out onto asphalt.
     const x=k%row
-    const across=x&&x<row-4?walkPair(data[k-4],data[k+4],v):-1
-    const along=k>=row&&k+row<data.length?walkPair(data[k-row],data[k+row],v):-1
+    const across=x&&x<row-4?walkPair(data,k,v,4,row):-1
+    const along=k>=row&&k+row<data.length?walkPair(data,k,v,row,row):-1
     // A run along the slope may look like asphalt when it is just
     // a partial sample of sand or water. Prefer the full ink range.
     const c=across<0||along>=0&&Math.abs(along-pavementInk)>Math.abs(across-pavementInk)?along:across

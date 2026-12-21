@@ -236,7 +236,7 @@ test('a dry paving blend cannot spread a false water ink or cross a real channel
 
 test('a sloping paved bank cannot mistake blended sand or water for a road along the shore',()=>{
   for(const [bank,ramp] of [[7,[28,28,32,36,36,44,44,60]],[5,[28,28,29,33,37,42,44,44]]]){
-    for(const vertical of [false,true])for(const reverse of [false,true])for(const flip of [false,true]){
+    for(const vertical of [false,true])for(const reverse of [false,true])for(const flip of [false,true])for(const shade of [-1,0,1]){
       const data=new Uint8Array(8*8*4),sector={}
       function at(i,j){
         if(reverse)i=7-i
@@ -244,7 +244,7 @@ test('a sloping paved bank cannot mistake blended sand or water for a road along
         return 4*(vertical?i*8+j:i+j*8)
       }
       for(let i=0;i<8;i++)for(let j=0;j<8;j++){
-        data.set([j<3?28:j===3?ramp[i]:groundInk(bank),195,128,255],at(i,j))
+        data.set([j<3?28:j===3?ramp[i]:groundInk(bank)+(j===4?shade:0),195,128,255],at(i,j))
       }
       resolveSurface(data,8,sector,null,true)
       assert.equal(sector.terrainMaterials,(1<<3)|(1<<bank))
