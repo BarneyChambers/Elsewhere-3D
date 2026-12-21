@@ -11,7 +11,8 @@ export function wallStyle(r){
   return {kind,color,h}
 }
 function pier(tile,p,u,style,y,gate){
-  const {h,kind,color}=style
+  const {h,kind}=style
+  const color=kind==='hedge'?0x765941:style.color
   if(kind==='hedge'&&!gate)return
   const c=kind==='brick'||kind==='stone'||kind==='iron',w=c?gate?.383:.29:gate?.18:.119
   const m=tile.base,level=h+(gate?.19:.062)
@@ -19,6 +20,81 @@ function pier(tile,p,u,style,y,gate){
   if(c||gate){
     m.box(p,y+level,w+.072,.08,w+.072,c?0xb8ad94:scale(color,1.08),c?T.slab:T.wood,u)
     if(gate)m.box(p,y+level+.079,w*.79,.042,w*.79,c?0x958773:scale(color,.76),c?T.slab:T.wood,u)
+  }
+}
+// The clipped interior carries the silhouette beyond the detail ring.
+// Six points per cross section round the shoulders and expose a little
+// earth beneath the branches. Both mesh ranges stay on the same fence.
+function hedge(tile,a,u,v,y,z,h,len,c,r){
+  const m=tile.base,n=tile.near
+  const trim=random(hash(a.join('/')+'/clip',tile.seed))
+  const ground=t=>y+(z-y)*t/len
+  const q=(t,w,lift)=>at(add(add(a,u,t),v,w),ground(t)+lift)
+  const width=trim(.194,.221),shoulder=trim(.59,.78)
+  const leaf=trim(.81,1.03),rise=trim(-.052,.051)
+  const caps=[]
+  for(let i=0;i<4;i++){
+    const end=!i||i===3
+    const t=[.061,len*.23,len*.79,len-.061][i]
+    const w=width*(end?.71:trim(.95,1.06)),level=h+rise+(end?-.21:trim(-.14,-.065))
+    const start=m.n,row=end?[]:null
+    for(let k=0;k<6;k++){
+      const side=k<3?-1:1,tier=k<3?k:5-k
+      const lift=tier===0?-.064:tier===1?level*shoulder:level+side*rise*.52
+      const spread=w*side*(tier===0?.79:tier===1?1:.62)
+      const pos=q(t,spread,lift)
+      const axis=tier===2?.45:1,cap=(!i?-.48:i===3?.48:0)
+      const facing=[v[0]*axis*side+u[0]*cap,tier===2?.9:tier===1?.28:0,v[1]*axis*side+u[1]*cap]
+      m.vertex(pos,facing,t,lift,T.hedge,scale(c,(.74+tier*.27)*leaf))
+      if(end)row.push(pos)
+      if(i&&k){
+        const b=start+k
+        m.indices.push(b-7,b,b-1,b-7,b-6,b)
+      }
+    }
+    if(end)caps.push(i?row:row.reverse())
+  }
+  // Keep the four profiles contiguous for the strips above. Each cap
+  // has a flat normal and shares its vertices across the end fan.
+  for(let i=0;i<2;i++){
+    const start=m.n,sign=i?1:-1,facing=[sign*u[0],0,sign*u[1]]
+    for(const p of caps[i])m.vertex(p,facing,0,0,T.hedge,c)
+    for(let k=1;k<5;k++)m.indices.push(start,start+k,start+k+1)
+  }
+  // Keep the five original rolls per spray, including spacing. Gate
+  // placement and every later gap on the property use this same stream.
+  for(let t=.19;t<len;t+=r(.28,.53)){
+    const stagger=r(-.24,.24),size=r(.55,.83),height=r(.44,.68),ink=scale(c,r(.84,1.42))
+    const x=Math.min(len-.19,t),half=Math.min(size*.43,x,len-x)
+    for(const side of [-1,1]){
+      const root=width*.85*side,tip=side*.291,a=x-half,b=x+half
+      const level=h*.09+stagger*side*.29,top=h+stagger*side*.48+(height-.6)*.45
+      n.quad(q(a,root,level),q(b,root,level),q(b,tip,top),q(a,tip,top),ink,
+        T.leaf,1,1,[v[0]*side,.29,v[1]*side],8)
+    }
+    // Two sloping sprays drape out from the trimmed crown. Never
+    // extend past the gate or expose a continuous horizontal snow cap.
+    const top=h+stagger*.38+rise*.37
+    for(const sign of [-1,1]){
+      const shoulder=top+height*.28-.27+sign*stagger*.21
+      n.quad(q(x-half,-sign*.13,top),q(x+half,-sign*.13,top+.04),
+        q(x+half,sign*.29,shoulder),q(x-half,sign*.29,shoulder-.04),
+        scale(ink,1.09),T.leaf,1,1,[v[0]*sign*.42,.83,v[1]*sign*.42],8)
+    }
+  }
+  for(const sign of [-1,1]){
+    const from=sign<0?.063:len-.063,to=sign<0?-.012:len+.012
+    const edge=from-sign*.092
+    n.quad(q(from,-.233,.008),q(from,.233,.008),q(edge,.267,h-.043),q(to,-.276,h-.145),
+      scale(c,1.21),T.leaf,1,1,[sign*u[0],.39,sign*u[1]],8)
+    n.quad(q(edge,-.276,.051),q(edge,.276,.051),q(to,.287,h*.84),q(from,-.274,h*.67),
+      scale(c,1.07),T.leaf,1,1,[sign*u[0],.21,sign*u[1]],8)
+    for(const side of [-1,1]){
+      const along=from-sign*.27
+      n.quad(q(edge,side*.12,h*.32),q(along,side*.2,h*.31),
+        q(along,side*.27,h+.074),q(to,side*.25,h-.027),
+        scale(c,1.23),T.leaf,1,1,[u[0]*sign+v[0]*side,.73,u[1]*sign+v[1]*side],8)
+    }
   }
 }
 function section(tile,a,b,y,z,style,u,v,r){
@@ -48,14 +124,7 @@ function section(tile,a,b,y,z,style,u,v,r){
     top(.17,foot+.074,0xaf9f86,T.slab,len*.58)
     ribbon(0,foot+.054,h,0x323632,T.iron,Math.round(len/.153))
   }else if(kind==='hedge'){
-    const w=.276
-    for(const sign of [-1,1])ribbon(w*sign,-.05,h,c0,T.hedge,len,h)
-    top(w,h,scale(c,1.08),T.hedge,len)
-    for(const [p,low] of [[a,y],[b,z]])m.wall(add(p,v,-w),add(p,v,w),low,h,c,T.hedge)
-    for(let t=.19;t<len;t+=r(.28,.53)){
-      const p=add(add(a,u,t),v,r(-.24,.24))
-      n.panel(p,u,y+(z-y)*t/len+h-.296,r(.55,.83),r(.44,.68),scale(c,r(.84,1.42)),T.leaf)
-    }
+    hedge(tile,a,u,v,y,z,h,len,c0,r)
   }else{
     const brick=kind==='brick',w=brick?.109:.14
     for(const side of [-1,1]){

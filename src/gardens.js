@@ -133,10 +133,25 @@ function gardenFeature(tile,g,p,urn,palette){
     const c=[0xbda787,0xc9b792,0x98735d][palette]
     m.pole(p,y-.132,.584,.217,c,T.ashlar,8,.338)
     n.pole(p,y+.448,.074,.358,scale(c,1.09),T.slab,8)
-    n.pole(p,y+.512,.385,.041,0x5d4532,T.bark,5)
-    m.pole(p,y+.793,.292,.196,0x42582c,T.hedge,8,.393)
-    m.pole(p,y+1.085,.291,.393,0x486431,T.hedge,8,.365)
-    m.pole(p,y+1.376,.229,.365,0x56753d,T.hedge,8,.195)
+    m.pole(p,y+.44,.457,.041,0x5d4532,T.bark,5,.041,false)
+    // Plant a matched pair at each gate, varying the crown from the
+    // next house without touching the seed stream for the yard plan.
+    const form=hash(g.id+'/bay',tile.seed)%5
+    const green=[0x516b31,0x506b44,0x7a8039,0x475a35,0x405f46][form]
+    const spread=[.33,.31,.267,.26,.25][form],neck=[.27,.16,.23,.108,.196][form],tip=[.19,.072,.145,.197,.069][form]
+    const shoulder=[1.24,1.08,1.36,1.17,1.24][form]
+    m.pole(p,y+.793,shoulder-.793,neck,scale(green,.84),T.hedge,8,spread,'base')
+    m.pole(p,y+shoulder,1.58-shoulder,spread,green,T.hedge,8,tip,true)
+    const radius=z=>z<shoulder?neck+(spread-neck)*(z-.793)/(shoulder-.793):
+      spread+(tip-spread)*Math.min(1,(z-shoulder)/(1.58-shoulder))
+    for(let i=0;i<12;i++){
+      const d=dir(i*2.4+form),v=normal(d),f=(i+.5)/12
+      const top=1.01+f*.66
+      const a=add(p,d,radius(top-.28)*.91),b=add(p,d,radius(top)+.037)
+      n.quad(at(add(a,v,-.087),y+top-.31),at(add(a,v,.087),y+top-.31),
+        at(add(b,v,.141),y+top),at(add(b,v,-.141),y+top),
+        scale(green,.94+f*.37),T.leaf,1,1,[d[0],.25+f*.7,d[1]],8)
+    }
   }else{
     const c=[0x346461,0x7d4e37,0x375973][palette]
     m.pole(p,y-.092,1.038,.306,c,T.metal,9,.331)
