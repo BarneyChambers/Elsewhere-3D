@@ -12,11 +12,17 @@ import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
 import {outfits,rewards,profession,outfitLoot} from './professions.js'
 import {random,hash,clamp} from './geo.js'
-import {issued} from './wardrobe/ratings.js'
+import {issued,recoverable} from './wardrobe/ratings.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {dress,stats} from './wardrobe/wardrobe.js'
 
 export const items={}
+// Direct pickup is allowed to fill an empty slot, never to swap gear.
+export function autoWear(g,id,source){
+  const item=items[id]
+  return !!item?.slot&&!g.equip?.[item.slot]&&(item.recovered||id==='cargo'||
+    (!source||!!source.outfit||source.kind==='dropped')&&!!item.fieldWear)
+}
 function item(id,name,group,weight,icon,properties={}){
   if(Object.hasOwn(items,id))throw Error('Duplicate item '+id)
   items[id]={id,name,group,weight,icon,...properties}
@@ -169,6 +175,15 @@ for(const id of gunIds){
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
 item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
+for(const {id,name,slot,existing} of recoverable.values()){
+  if(existing){
+    items[id].fieldWear=true
+    continue
+  }
+  const {weight,storage:slots}=issued[id]
+  item(id,name,'Equipment',weight,'pack',{slot,slots,recovered:true,
+    note:issued[id].mitigation?'Recovered armour. Reduces incoming damage.':'Recovered clothing. Wear it or keep it in your backpack.'})
+}
 for(const {id,preset,name} of costumes){
   const mass=Math.round(stats(dress(preset)).weight*100)/100
   item(id,name,'Equipment',mass,'pack',{costume:preset,value:35,action:'Wear costume',

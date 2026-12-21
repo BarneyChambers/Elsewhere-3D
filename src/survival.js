@@ -262,7 +262,7 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume,garment){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
@@ -272,6 +272,7 @@ export class Survival {
       const row=outfits[f.outfit]
       f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
       bag=outfitLoot(ref,this.seedInt,f.outfit)
+      if(garment)change(bag,garment,1)
       if(costume){
         change(bag,costume.id,1)
         f.name='Super rare · '+costume.name+' · '+row.role
@@ -384,13 +385,14 @@ export class Survival {
     this.melee?.reset(this)
     delete this.equip[slot==='gun'?'blade':'gun']
   }
-  wearFrom(f,id){
+  wearFrom(f,id,mode='wear'){
+    if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return 0
     const slot=items[id]?.slot,container=this.cache[f.id]
     if(!slot||!container?.[id])return 0
     const next={...this.equip,[slot]:id}
     const problem=roomFor(this,{[id]:1},next)
     if(problem){this.message(problem);return 0}
-    if(this.coopWorld?.requestLoot(f,id,1,true))return 0
+    if(this.coopWorld?.requestLoot(f,id,1,mode))return 0
     change(container,id,-1)
     change(this.bag,id,1)
     offerAction(this,id)
@@ -426,7 +428,7 @@ export class Survival {
       this.message(deposit?(f.companion?'Their pack is full':'Storage full'):roomFor(this,{[id]:1})||'Backpack full')
       return 0
     }
-    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,false))return 0
+    if(!deposit&&this.coopWorld?.requestLoot(f,id,n))return 0
     const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
     if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
       this.message('Empty some pockets before stowing '+items[id].name)

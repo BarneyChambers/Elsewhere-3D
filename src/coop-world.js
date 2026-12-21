@@ -2,7 +2,7 @@ import {dist2,turn,clamp} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
-import {items,change} from './items.js'
+import {autoWear,items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
 import {observeCondition,populateAt,restoreMetro,withInjury} from './population.js'
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
@@ -455,7 +455,7 @@ export class CoopWorld{
   }
   // Reserve from the host's actual source first. Guest inventory never
   // receives a requested quantity until the host has committed that take.
-  requestLoot(f,id,n,equip){
+  requestLoot(f,id,n,mode='take'){
     if(this.settling||typeof f.id!=='string')return false
     const remote=this.drops?.get(f.id)?.source
     if(f.id.startsWith('drop/party/')&&(!remote||!this.nearby))return true
@@ -469,7 +469,7 @@ export class CoopWorld{
     if(this.outbox.length>=24||this.pending.size>=24){this.g.message('Waiting for supplies');return true}
     const ticket=++this.ticket
     n=Math.min(10000,n)
-    this.pending.set(ticket,{f,id,n,equip})
+    this.pending.set(ticket,{f,id,n,mode})
     this.outbox.push(['take',remote||f.id,id,n,ticket])
     return true
   }
@@ -505,7 +505,7 @@ export class CoopWorld{
     const [ticket,amount,expiry]=receipt,request=this.pending.get(ticket)
     if(!request?.sent||!integer(amount,0,request.n)||!(expiry===null||number(expiry,0,1e9)))return
     this.pending.delete(ticket)
-    const {f,id,equip}=request,g=this.g
+    const {f,id,mode}=request,g=this.g
     if(!amount){g.message('Supplies unavailable');return true}
     const mirror=f.id.startsWith('drop/party/')
     if(!mirror)g.coopLive.stock.add(f.id)
@@ -515,6 +515,9 @@ export class CoopWorld{
     if(expiry!==null)g.storeUntil(f.id,id,expiry)
     this.settling=true
     try{
+      // Earlier receipts may already have filled the slot. Only an explicit
+      // Wear action can replace gear that is now in use.
+      const equip=mode==='wear'||mode==='auto'&&autoWear(g,id,f)
       const accepted=equip?g.wearFrom(f,id):g.transfer(f,id,amount)
       if(accepted<amount){
         // The player may have filled the remaining slots while waiting.

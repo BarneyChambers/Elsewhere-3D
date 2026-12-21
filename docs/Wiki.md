@@ -178,6 +178,10 @@ The 200 occupations vary with nearby businesses, roads and districts. A clinic i
 
 Check the occupation on fallen belongings. Each outfit has three possible pocket items, weighted 50%, 35% and 15% in catalogue order. Visible equipment can add another item. Reopening the same belongings preserves what you left behind.
 
+Ordinary infected have a one-in-four chance to leave one wearable piece from their outfit. Look for trousers, shorts, skirts, tops, outerwear, gloves, shoes or neckwear. A lone shoe or glove does not make a pair. You get the same cut fitted to your survivor, in its standard colour. Recovered chest armour uses the same protection rule as a padded vest, based on its construction.
+
+Click a recovered piece to take and wear it if its equipment slot is empty. If you already have something there, the new piece goes into your backpack. Select it and choose **Equip** to swap. **Take all** packs the clothes with your other supplies. Click recovered trousers in your pack to wear them when the legs slot is free.
+
 The eight super-rare occupations together have a one in 1,000 chance per infected. Each carries a bonus unique to that role. The **Flight doctor** carries the **Skylark medical roll**, which adds six pockets and leaves your back free for a pack.
 
 [Outfit catalogue](../docs/Zombie-outfits.json) · [Occupation and loot rules](../src/professions.js) · [Costumes](../src/infected-costumes.js) · [Loot tests](../tests/professions.test.mjs)

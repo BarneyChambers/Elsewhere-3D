@@ -5,7 +5,7 @@ import {validDNA} from '../src/dna-format.mjs'
 import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles,changeBuild,fields,groups} from '../src/wardrobe/dna.js'
 import {buildFields,bodyTypes,physique} from '../src/wardrobe/physique.js'
 import {pursuitStyle} from '../src/infected-motion.js'
-import {visibleWardrobe,appearanceCode,readAppearance} from '../src/wardrobe/gameplay.js'
+import {peerAppearance,visibleWardrobe,appearanceCode,readAppearance} from '../src/wardrobe/gameplay.js'
 import {identity,parseSurvivor} from '../src/wardrobe/identity.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {target,applyTarget} from '../src/wardrobe/morph.js'
@@ -163,4 +163,12 @@ test('changing build preserves the seed, all other fields and locked proportions
     }
     assert.throws(()=>changeBuild(code,'constructor'),/Unknown physique/)
   }
+})
+
+test('a relayed recovered garment retains the survivor’s other customised clothing',()=>{
+  const g={dna:generateDNA(45),equip:{legs:'found_jeans'}}
+  const expected=visibleWardrobe(g,identity(g.dna).state)
+  assert.deepEqual(readAppearance(peerAppearance(g)),expected)
+  assert(expected.items.some(i=>i.id==='jeans'))
+  assert(expected.items.some(i=>i.id==='hawaiian'))
 })

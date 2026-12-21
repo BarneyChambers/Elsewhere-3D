@@ -7,6 +7,10 @@ import {infected} from '../src/horde.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {useDoor} from '../src/interaction.js'
 import {items} from '../src/items.js'
+import {packing} from '../src/packing.js'
+import {action,packAction} from '../src/server-actions.js'
+import {moveAmount} from '../src/transfer-plan.js'
+import {takeNearby} from '../src/vicinity.js'
 import {world,flat,advance} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
@@ -114,6 +118,49 @@ test('guest only receives committed stock, even across a simultaneous search and
   assert.equal(b.bag.wood,1)
   assert.equal(b.bag.coat,1)
   assert.equal(a.bag.wood,1)
+})
+
+test('two pending clothing pickups fill the slot once, while explicit Wear still swaps',()=>{
+  for(const first of ['found_jeans','found_workPants']){
+    const {a,b,step}=pair(),f=b.space.nearby(b.p,'containers',4)[0]
+    const second=first==='found_jeans'?'found_workPants':'found_jeans'
+    a.cache[f.id]={[first]:1,[second]:1,cargo:1}
+    step()
+    const take=id=>id==='found_jeans'?moveAmount(b,f,id,1):takeNearby(b,f.id,id)
+    take(first)
+    take(second)
+    assert.equal(b.equip.legs,undefined)
+    assert.equal(b.bag[first],undefined)
+    step()
+    assert.equal(b.equip.legs,first)
+    assert.equal(b.bag[first],1)
+    assert.equal(b.bag[second],1)
+    assert(packing(b).order.includes(second))
+    takeNearby(b,f.id,'cargo',1,true)
+    step()
+    assert.equal(b.equip.legs,'cargo')
+    assert(packing(b).order.includes(first))
+    assert.deepEqual(a.cache[f.id],{})
+  }
+})
+
+test('pocket drags and ordinary shoes from a shelf stay in the pack',()=>{
+  const {a,b,step}=pair(),f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={found_jeans:1,found_workPants:1,trainers:1}
+  step()
+  for(const n of [0,1.5,Infinity,'1'])assert.equal(takeNearby(b,f.id,'found_jeans',n),0)
+  takeNearby(b,f.id,'found_jeans',1,false,false)
+  takeNearby(b,f.id,'trainers')
+  step()
+  assert.equal(b.equip.legs,undefined)
+  assert.equal(b.equip.feet,undefined)
+  assert(packing(b).order.includes('trainers'))
+  assert(packing(b).order.includes('found_jeans'))
+  const command=wire(packAction('pocket','found_workPants',f))
+  assert(action(a,command))
+  assert(!action(a,command))
+  assert.equal(a.equip.legs,undefined)
+  assert(packing(a).order.includes('found_workPants'))
 })
 
 test('host can pass a dropped stack to the guest without colliding with local drop IDs',()=>{
