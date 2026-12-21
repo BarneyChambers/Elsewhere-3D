@@ -162,7 +162,7 @@ function complexion(b,f,i,x,y,z){
     // around the jaw instead of projecting eyes onto the nape.
     px=316-119*Math.abs(1-Math.abs(z)/42)
     py=356+limit((7-u)/91)*284
-    mask=.75*limit((54-z)/17)*limit((a-24)/30)
+    mask=.72*limit((52-z)/19)*limit((a-28)/32)*limit((u+96)/21)
   }
   const j=4*i
   // Infection stage and blood setting are constant over each head.
@@ -552,13 +552,23 @@ const earRim=[
   [-23,9,73,375,63,367],[-11,12,68,297,57,288]
 ]
 function ear(b,f,s){
-  const rows=[[.83,66,.86],[1,79,.89],[.84,84,1.01],[.62,82,.89],[.38,80,.76]].map(
-    ([radius,w,shade])=>earRim.map(([y,z,fx,fy,mx,my])=>{
-      const i=b.add('Head',f.skin,s*(w*f.width+y*.098-z*.22),1626+(y+14)*radius*f.ear,4+z*radius,shade)
+  const rows=[[.85,66,.83],[1,79,.91],[.84,85,1.07],[.62,82,.89],[.32,80,.75]].map(
+    ([radius,w,shade],ring)=>earRim.map(([y,z,fx,fy,mx,my],j)=>{
+      // Fold the helix over the bowl, tuck the lobe in and raise the
+      // tragus in front of the canal with the two existing inner rings.
+      const lobe=limit((-y-19)/17)
+      const bowl=ring===4
+      const tragus=bowl&&j===10
+      const relief=bowl?(tragus?4.5:z<0?1.6:-1.5):0
+      const colour=shade*(bowl&&z>0&&!tragus?.74:1)
+      const i=b.add('Head',f.skin,s*((w+relief)*f.width+y*.075-z*.18-1.6*lobe),
+        1626+(y+14)*radius*f.ear*1.06,4+z*radius*1.13,colour)
       if(f.loss)b.finishData[i*4]=-1.25
       else{
         b.finishData[i*4]=-4
-        b.finishData[i*4+1]=.82
+        // The back of the rim turns perpendicular to the atlas.
+        // Fade the projection there to avoid stripes in frontal views.
+        b.finishData[i*4+1]=ring<2?.06:bowl?.41:.85
         b.finishData[i*4+2]=-(f.female?mix(53,fx,radius):887+mix(36,mx,radius))/1774
         b.finishData[i*4+3]=(f.female?mix(339,fy,radius):mix(317,my,radius))/887
       }
@@ -570,7 +580,7 @@ function ear(b,f,s){
     // point out of the ear, unlike a cylindrical loft's inner rings.
     const n=b.normals[i]
     if(n.x*s<0)n.negate()
-    n.x+=1.12*s
+    n.x+=(row===rows[4]?2.5:.96)*s
     n.normalize()
   }
 }

@@ -285,6 +285,13 @@ vec3 printCloth(vec3 col){
       face=mix(face,col*.48,shut);
       glint*=1.-shut;
       face=mix(face,mix(vec3(.16,.052,.046),vec3(.7,.58,.49),teeth),gap);
+      // Continue skin detail through the fade at the temple in bind
+      // space. The projected eye texture stops before this point.
+      if(surfaceFinish.y<.99){
+        vec2 side=vec2(clothPoint.z-.53*abs(clothPoint.x),clothPoint.y+.33*clothPoint.z);
+        float grain=fleck(side*2220.)-.5;
+        col*=vec3(.94,.913,.899)+.144*grain;
+      }
     #endif
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
@@ -347,7 +354,13 @@ vec3 printCloth(vec3 col){
       clothHeight+=detail*.00132;
     }
     #endif
-    col*=1.+.13*(pores-.5);
+    #ifdef SURVIVOR_FACE
+      // Keep exposed skin at the same relief scale as the portrait.
+      clothHeight*=.36;
+      col*=1.+.085*(pores-.5);
+    #else
+      col*=1.+.13*(pores-.5);
+    #endif
     col*=mix(vec3(1.),vec3(1.,.938,.957),loss);
     col*=1.-bruise*vec3(.22,.46,.29)*loss;
   }else if(surfaceFinish.x>-.5){
