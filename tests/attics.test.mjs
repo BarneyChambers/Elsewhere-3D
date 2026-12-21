@@ -86,6 +86,33 @@ test('exchanges fit their lots, have a clear approach and do not conflict with m
   }
   assert.deepEqual(seen,new Set(Object.keys(stalls)))
 })
+test('moving front garden equipment preserves saved exchanges and their approaches',()=>{
+  // The first two counters lost their standing space to parked equipment.
+  // The other two disappeared when planting margins grew around raised beds.
+  const fixtures=[
+    ['Halcyon',17309,-70619,'p1/141/-576/b19xykla~bbbaa/lot3-2',[2215592.720,-9039219.769]],
+    ['Halcyon',17312,-70616,'p1/141/-576/b1l897kq~aba/lot0-3',[2215971.261,-9038787.646]],
+    [seed,-29070,68540,'p1/-237/559/b178pmd5~aabbba/lot0-1',[-3720925.658,8773155.150]],
+    [seed,-29067,68536,'p1/-237/559/b178pmd5~bbbbbb/lot9-1',[-3720568.922,8772633.523]]
+  ]
+  const lands=new Map()
+  for(const [seed,x,y,lot,point] of fixtures){
+    if(!lands.has(seed))lands.set(seed,new Land(new World(seed)))
+    const l=lands.get(seed),d=l.generate(x,y,0),id=lot+'/exchange'
+    const f=d.containers.find(c=>c.id===id)
+    assert(f?.storage&&Math.hypot(...sub(f.p,point))<.001,id)
+    const walls=d.solids.filter(s=>s.entity===id)
+    const centre=middle(walls[0].a,walls[2].a),p=add(f.p,unit(sub(f.p,centre)),.373)
+    const g=new Game({seed,town:'Exchange',p,centre:p,yaw:0})
+    g.integrate(d)
+    if(!g.space.get(p))g.integrate(l.generate(...p.map(tile),0))
+    g.y=g.space.height(p)
+    assert(!d.solids.some(s=>segDist2(p,s.a,s.b)<(s.r+.19)**2),id)
+    assert(withinReach(g,f),id)
+    g.cache[id]={water:1}
+    assert.equal(g.transfer(f,'water',1),1,id)
+  }
+})
 test('a cleared exchange can be used as a cache and remains empty of its original loot on reload',()=>{
   for(const [kind,entry] of Object.entries(stalls)){
     for(const choice of entry.stock)for(const item of choice.split(' '))assert(items[item],item)

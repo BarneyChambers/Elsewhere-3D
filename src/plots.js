@@ -96,7 +96,7 @@ export function plot(tile,door){
   const reserve=(p,w,d)=>{
     const bounds=[p,w*.5,d*.5,u]
     fixed.push(bounds)
-    tile.yardSpace.push(bounds)
+    return bounds
   }
   const covered=(p,w,d)=>fixed.some(([center,x,z])=>{
     const delta=sub(p,center)

@@ -115,7 +115,7 @@ export function portico(tile,g,d){
   const h=2.532
   if(posts){
     // Keep the walkable top level with the floor, with a low stone lip.
-    g.reserve(q(0,deep*.5),half*2,deep+.154)
+    g.deck=g.reserve(q(0,deep*.5),half*2,deep+.154)
     m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,local?0x948b7f:0xad9275,local?T.ashlar:T.wood,u)
     n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,T.wood,u)
     for(const s of [-1,1]){

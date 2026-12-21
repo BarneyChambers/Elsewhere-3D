@@ -88,6 +88,24 @@ test('Ledger decks and raised beds stay clear of shrubs and searchable equipment
   }
 })
 
+test('cramped front gardens retain each prior search, including the companion pack',()=>{
+  const ledger=new Land(new World('Ledger-17'))
+  const fixtures=[
+    [ledger,4748,-26912,'p1/39/-219/b1xw9fbk~aaba/lot5-1',['barrow']],
+    [ledger,4748,-26909,'p1/39/-219/bf0ot9u~aa/lot0-5',['barrow']],
+    [ledger,4748,-26909,'p1/39/-219/bf0ot9u~aa/lot0-6',['case','rucksack']],
+    [ledger,4745,-26907,'p1/39/-219/beju7lx~abbabb/lot6-1',['rucksack']],
+    [land,-29073,68540,'p1/-237/559/b1kd36hy~aabaa/lot0-2',['barrow']]
+  ]
+  for(const [l,x,y,lot,keys] of fixtures){
+    const s=l.generate(x,y,0)
+    for(const key of keys){
+      const id=lot+'/front/'+key
+      assert.equal(s.containers.filter(f=>f.id===id).length,1,id)
+    }
+  }
+})
+
 test('Hollow post growth stays behind real access paths and pipe shoes meet the graded yard',t=>{
   const paths=sectors.flatMap(s=>s.doors.map(d=>features.get(d.id+'/access')).filter(Boolean))
   let shrubs=0,drops=0,clearance=Infinity
