@@ -90,9 +90,11 @@ export function editKeys(host,settings,save,finish){
     clearConflict()
     notice.textContent=''
     conflict.innerHTML='<div id="resetIssue" role="status"></div>'+
-      (result.canSwap?button('swapBack','Swap keys back',true):'')
+      (result.canSwap?button('swapBack','Undo swap',true):'')
     row.append(conflict)
-    find('#resetIssue').textContent=assignmentIssue(result)
+    const [other]=result.conflicts
+    find('#resetIssue').textContent=result.canSwap?
+      other.action.name+' uses '+bindings.label(other.action.id,other.slot,true)+'.':assignmentIssue(result)
     const resetButton=row.querySelector('[data-key-reset]')
     resetButton.setAttribute('aria-describedby','resetIssue')
     resetButton.focus({preventScroll:true})

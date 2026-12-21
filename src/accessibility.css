@@ -74,8 +74,9 @@ label.setting+.note{margin-top:9px}
 #panel dialog.sheet.keyCapture{zoom:1;width:min(540px,calc(94vw / var(--menu-scale)))}
 .keyCapture:has(#captureStatus:not(:empty)) :is([data-bind=tab],[data-bind=reverse]){display:none}
 .keyEditor::backdrop,.keyCapture::backdrop{background:#030d10c9}
+.keyEditor{container-type:inline-size}
 .keyEditor>header{flex-wrap:wrap;margin:0 0 16px}
-.keyEditor>header h2{margin-top:0;font-size:33px}
+.keyEditor>header h2{margin-top:0;font-size:clamp(24px,15cqi,33px)}
 .keyEditor .controlGuide{margin-top:14px}
 .keyEditor .setting{margin-top:8px}
 #keyNotice:not(:empty),#captureStatus:not(:empty),.resetConflict{margin:10px 0;background:#102a2b;border-left:3px solid var(--warm);padding:10px 14px}
