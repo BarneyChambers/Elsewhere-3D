@@ -93,6 +93,8 @@ function deadwood(tile,p,u,r,stump){
     }
     const ring=[],moss=r.pick([0x69653c,0x656038,0x60643e])
     const phase=r(-.23,.23),size=Array.from({length:steps},()=>r(.86,1.14))
+    // End grain owns separate vertices between the first two rings.
+    let previous
     for(let j=0;j<=4;j++){
       const t=j/4,base=m.n,c=centre(t)
       const row=[]
@@ -111,7 +113,7 @@ function deadwood(tile,p,u,r,stump){
         const {corner,normal,tint}=row[i]
         m.vertex(corner,normal,i/steps,t*1.34,T.bark,tint)
         if(j&&i){
-          const a=base+i,b=a-steps-1
+          const a=base+i,b=previous+i
           m.indices.push(a-1,b-1,a,a,b-1,b)
         }
       }
@@ -125,6 +127,7 @@ function deadwood(tile,p,u,r,stump){
           else m.tri(a,b,mid,scale(heart,r(.56,.98)),T.wood)
         }
       }
+      previous=base
       ring.push(row)
     }
     for(let i=0;i<3;i++){

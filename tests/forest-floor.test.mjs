@@ -3,7 +3,7 @@ import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {forestFloor} from '../src/forest-floor.js'
 import {centerBox,dist2,gridHash,line,polygon,rect} from '../src/geo.js'
-import {Batch,STRIDE} from '../src/mesh.js'
+import {Batch,STRIDE,T} from '../src/mesh.js'
 import {Land} from '../src/tiles.js'
 
 const origin=[0,0]
@@ -82,4 +82,34 @@ test('a Halcyon windfall survives coarse loading, the near replay and a separate
   assert.deepEqual(coarse.containers,d.containers)
   const restored=new Land(new World('Halcyon')).generate(i,j,0,'explore','near')
   assert.deepEqual(restored,d.near)
+})
+
+test('fallen trunks close at both ends without mixing bark and end grain',()=>{
+  let logs=0
+  for(let h=0;h<300&&logs<12;h++){
+    const d=plot()
+    d.h=([x,z])=>20+x*.15-z*.06
+    forestFloor(d,[{x:0,z:0,h,p:origin}])
+    if(!windfalls(d).length)continue
+    const {data,indices}=d.base.bake(),edges=new Set(),textures=new Set()
+    const point=i=>data.subarray(i*STRIDE,i*STRIDE+3).join(',')
+    const material=i=>data[i*STRIDE+8]
+    for(let i=0;i<indices.length;i+=3){
+      const triangle=indices.subarray(i,i+3)
+      const tex=material(triangle[0])
+      assert.ok(triangle.every(k=>material(k)===tex))
+      textures.add(tex)
+      // Match by location across the UV seam and flat-shaded end caps.
+      for(let j=0;j<3;j++){
+        const edge=point(triangle[j])+'/'+point(triangle[(j+1)%3])
+        assert.ok(!edges.has(edge))
+        edges.add(edge)
+      }
+    }
+    for(const edge of edges)assert.ok(edges.has(edge.split('/').reverse().join('/')))
+    assert.deepEqual(textures,new Set([T.bark,T.wood]))
+    assert.equal(new Set(indices).size,d.base.n)
+    logs++
+  }
+  assert.equal(logs,12)
 })
