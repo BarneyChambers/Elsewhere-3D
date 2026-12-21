@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindings} from '../src/key-bindings.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from '../src/input-keys.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from '../src/input-keys.js'
 import {Effort} from '../src/effort.js'
 import {MapControls} from '../src/map-controls.js'
 
@@ -102,6 +102,25 @@ test('permanent journal choices require a fresh Enter after focus moves to Confi
     }
     assert(!press(code,'personal:exercise',true))
     assert(!press(code,'select:none',true))
+  }
+})
+
+test('a double-click on Select leaves the permanent journal choice waiting for Confirm',()=>{
+  for(const choice of ['background/courier','trait/studious']){
+    const repeat=journalClickGuard()
+    const click=(timeStamp,detail=1,clientX=45)=>({timeStamp,detail,clientX,clientY:95})
+    const select='select:'+choice,confirm='personal:'+choice
+    assert(!repeat(select,click(100)))
+    assert(repeat(confirm,click(170,2)))
+    assert(!repeat(confirm,click(800)))
+    // The browser can forget the preceding click when the sheet is replaced.
+    assert(!repeat(select,click(1400)))
+    assert(repeat(confirm,click(1490,1,47)))
+    assert(!repeat(confirm,click(1500,0))) // keyboard or assistive activation
+    assert(!repeat(select,click(1510)))
+    assert(!repeat(confirm,click(1560,1,65))) // deliberate reposition
+    assert(!repeat('personal:exercise',click(1580,2)))
+    assert(!repeat('select:none',click(1600,2)))
   }
 })
 

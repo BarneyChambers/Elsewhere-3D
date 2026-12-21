@@ -50,6 +50,24 @@ export function menuActionFor(context,e){
   return bindings.resolve(context,e)
 }
 
+const permanentChoice=/^(select|personal):(background|trait)\//
+
+// Rebuilding the journal can reset the browser's click count even though
+// Confirm appeared under the pointer. Keep only the last activation point.
+export function journalClickGuard(){
+  let last
+  return (command,e)=>{
+    if(!e.detail||!permanentChoice.test(command)){
+      last=null
+      return false
+    }
+    const repeat=e.detail>1||!!last&&e.timeStamp-last.time<350&&
+      Math.hypot(e.clientX-last.x,e.clientY-last.y)<6
+    last={time:e.timeStamp,x:e.clientX,y:e.clientY}
+    return repeat
+  }
+}
+
 export function navigateMenu(host,action,event){
   if(!action)return false
   if(action.id==='next'||action.id==='previous'){
@@ -63,7 +81,7 @@ export function navigateMenu(host,action,event){
   if(event.code==='Enter'||event.code==='NumpadEnter'){
     // The journal replaces Select with a focused Confirm. A held Enter
     // would otherwise trigger another native click on the new button.
-    if(!event.repeat||!/^(select|personal):(background|trait)\//.test(el.dataset?.do))return false
+    if(!event.repeat||!permanentChoice.test(el.dataset?.do))return false
     event.preventDefault()
     return true
   }
