@@ -182,7 +182,8 @@ export class Survivor{
     this.balance.jump(this,g,dt,overlay)
     const seated=g.seat&&g.seat.phase!=='approach'
     const fold=this.balance.ambient(this,g,dt)
-    this.fold=decay(this.fold,fold,fold>0?9:17,dt)
+    // Carry the release into the first step. Urgent actions still take priority.
+    this.fold=decay(this.fold,fold,fold>0||this.move>.001&&!pinned&&!g.vault&&!g.evading&&!g.interaction?9:17,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
     this.talk=decay(this.talk,g.talking?1-.86*this.face.listening:0,g.talking?11:6,dt)
@@ -377,6 +378,7 @@ export class Survivor{
     }
     this.balance.apply(this,g,free)
     this.balance.posture(this,g)
+    if(this.fold>.001&&this.fold<.999)this.clips.Standing.clearPouches(this.swing.arms,this.fold)
     seatedPose(g,this)
     if(blade)this.fight.weapon.body(this,g,dt)
     else if(toss)this.fight.reset()

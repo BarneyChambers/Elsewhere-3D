@@ -7,7 +7,8 @@ import {Survivor,outfits} from '../src/survivor.js'
 import {PackStage} from '../src/pack-stage.js'
 import {motionClips,standingClip,travelLoops} from '../src/stride.js'
 import {equip,remove} from '../src/wardrobe/wardrobe.js'
-import {starterDNA} from '../src/wardrobe/identity.js'
+import {Tailor} from '../src/wardrobe/tailor.js'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
 import {changeBuild} from '../src/wardrobe/dna.js'
 import {companionPose} from '../src/partner.js'
 import {roofAt} from '../src/vehicle-surface.js'
@@ -64,7 +65,7 @@ function standing(a){
 }
 
 // Test the fitted hands and clothing, not just the imported clearance hull.
-function fittedClearance(a,moving=false){
+function fittedClearance(a,moving=false,material=null){
   const m=a.clothes,{position:p,skinIndex}=m.geometry.attributes
   const hands=[[],[]],body=[],floor=[Infinity,Infinity]
   for(let i=0;i<p.count;i++){
@@ -74,7 +75,7 @@ function fittedClearance(a,moving=false){
     const v=m.applyBoneTransform(i,new Vector3().fromBufferAttribute(p,i)).applyMatrix4(m.matrixWorld)
     if(y<.06)floor[side]=Math.min(floor[side],v.y)
     else if(b.endsWith('Hand')||moving&&b.endsWith('ForeArm'))hands[side].push(v)
-    else if(/Hips|UpLeg|Spine/.test(b))body.push(v)
+    else if(material!==null?m.geometry.attributes.uv.getY(i)===material:/Hips|UpLeg|Spine/.test(b))body.push(v)
   }
   if(!moving)assert(floor.every(y=>Math.abs(y)<.015),'fitted boot heights '+floor)
   assert(body.length)
@@ -668,4 +669,33 @@ test('a companion looks back, pauses between phrases and returns to travel witho
   for(let i=0;i<70;i++)pose(a,companionPose(g,friend))
   assert(a.talk<.01&&Math.abs(a.look)<.05)
   assert.equal(g.camYaw,0)
+})
+
+test('the fitted hands clear the tool pouches while listening, folding and lowering the arms',async()=>{
+  for(const [name,coat,turn] of [
+    ['female-mechanic',null,'a'],['female-mechanic','parka','d'],['hiker','parka','a'],['fisherman','parka','d']
+  ]){
+    const a=await rig(name),g=world({mode:'explore',outfit:name})
+    Object.defineProperty(g,'degrees',{value:18})
+    g.dna=changeBuild(starterDNA(name),'Heavy')
+    g.wardrobe=identity(g.dna).state
+    for(const id of ['toolRig',coat]){
+      if(id&&!g.wardrobe.items.some(i=>i.id===id))g.wardrobe=equip(g.wardrobe,id)
+    }
+    for(let i=0;i<46;i++)tick(a,g)
+    for(let i=0;i<101;i++)tick(a,g,{s:true,run:true})
+    for(let i=0;i<46;i++)tick(a,g,{[turn]:true,run:true})
+    // A folded arm may touch the chest. Measure only against the belt.
+    const tailor=new Tailor(a.clothes.skeleton,Object.keys(outfits).indexOf(name),0,a.fitted.seed)
+    tailor.start(a.fitted.items.find(g=>g.id==='toolRig'))
+    const belt=Math.fround(tailor.offset)
+    let listened=false,folded=false
+    for(let i=0;i<920;i++){
+      tick(a,g)
+      if(a.balance.listening>.5)listened=true
+      if(a.fold>.95)folded=true
+      if(i%12===0)fittedClearance(a,true,belt)
+    }
+    assert(listened&&folded&&a.fold<.01)
+  }
 })
