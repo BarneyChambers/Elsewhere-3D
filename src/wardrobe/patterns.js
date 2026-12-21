@@ -315,7 +315,7 @@ export function lower(b,g,isSkin=false){
     }
   }else if(!b.far)b.loft(hip,tint(c,.85),[[971,161,109,0,-3],[985,158,108,0,-3],[997,155,105,0,-3]],20,.94)
   if(stage)stageWaist(b,g)
-  if(trim==='bib'){
+  if(trim==='bib'&&b.bibExposed){
     b.box(chest,c,0,1147,150,239,344,19)
     for(const s of sides){
       b.tube(chest,c,[[s*87,1245,155],[s*124,1418,81],[s*90,1440,-61],[s*58,963,-130]],23)
