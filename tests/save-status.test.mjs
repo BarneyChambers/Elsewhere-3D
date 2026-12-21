@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
-import {Records,summary} from '../src/saves.js'
+import {Records,summary,backupFilename} from '../src/saves.js'
 import {saveLocal} from '../src/run-session.js'
-import {checkpointName,localStamp,saveReference} from '../src/save-status.js'
+import {checkpointName,localStamp,saveReference,importName,worldTime} from '../src/save-status.js'
 import {panel} from '../src/panels.js'
 
 const copy='81ac65f0-17b4-4a4c-a0e1-fe3cbcfdf4ae'
@@ -15,6 +15,20 @@ function player(){
   const records=new Records(store,storage)
   return {game,storage,store,records,panelId:'pause',status:[],saveStatus(text){this.status.push(text)}}
 }
+
+test('the suggested download identifies an instant and a survivor without exposing the world or file path',()=>{
+  const at=Date.UTC(2026,11,19,0,0,5,37)
+  const original={seed:'Private / 海',mode:'explore',nonce:42,savedAt:at}
+  const a=backupFilename(original),b=backupFilename({...original,slot:copy})
+  assert.match(a,/^Elsewhere-3D-backup-2026-12-19T000005037Z-run-[a-f0-9]{8}\.json$/)
+  assert.match(b,/-copy-[a-f0-9]{8}\.json$/)
+  assert.notEqual(b,backupFilename({...original,slot:copy.slice(0,-1)+'0'}))
+  assert.notEqual(a,backupFilename({...original,seed:'Another world'}))
+  assert(a<backupFilename({...original,savedAt:at+1}))
+  assert.equal(a,backupFilename({...original,savedAt:undefined},at))
+  assert.equal(importName({name:'C:\\Users\\Someone\\trip-a.json'}),'trip-a.json')
+  assert.equal(importName({name:'/private/path/旅程.json'}),'旅程.json')
+})
 
 test('local confirmations and catalogue entries identify the same run or full copy, including midnight',()=>{
   const at=new Date(2026,11,19,0,0,5).getTime()
@@ -142,12 +156,38 @@ test('identical seeds and towns remain distinguishable in the list and delete co
   const state=player().game.snapshot()
   state.seed='旭川 & <شجر>'
   state.savedAt=new Date(2026,11,19,4,5,6).getTime()
-  const one=summary(state),two=summary({...state,slot:copy})
+  const one=summary({...state,clock:518.99}),two=summary({...state,slot:copy,clock:0})
   panel({panelId:'saves',data:[one,two]})
+  assert.match(element.innerHTML,/2 local survivors/)
+  assert.match(element.innerHTML,/Day 1 · 08:38/)
+  assert.match(element.innerHTML,/Day 1 · 00:00/)
+  assert.equal(worldTime({clock:1440}),'Day 2 · 00:00')
+  assert.match(element.innerHTML,/More saves/)
   assert.match(element.innerHTML,/旭川 &amp; &lt;شجر&gt;/)
   assert.ok(element.innerHTML.includes(checkpointName(one)))
   assert.ok(element.innerHTML.includes(checkpointName(two)))
   panel({panelId:'confirmDelete',data:{entry:two,index:1}})
   assert.ok(element.innerHTML.includes(checkpointName(two)))
   assert.ok(!element.innerHTML.includes(checkpointName(one)))
+  panel({panelId:'saves',data:[two]})
+  assert.match(element.innerHTML,/1 local survivor</)
+})
+
+test('export shows the selected saved world and import labels are isolated from markup',t=>{
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  const saved={...player().game.snapshot(),clock:8*60,seed:'Cairn',town:'Леснск'}
+  panel({panelId:'exportReview',seed:'Wintercove',data:{saved}})
+  assert.match(element.innerHTML,/Cairn/)
+  assert.match(element.innerHTML,/Леснск/)
+  assert.match(element.innerHTML,/Day 1 · 08:00/)
+  assert.match(element.innerHTML,/0 down/)
+  assert.doesNotMatch(element.innerHTML,/Wintercove/)
+  const name=importName({name:'/private/folder/<img>.json'})
+  for(const panelId of ['runCopy','importFailed']){
+    panel({panelId,data:{name,saved,seed:saved.seed}})
+    assert.match(element.innerHTML,/<bdi translate="no">&lt;img&gt;.json<\/bdi>/)
+    assert.doesNotMatch(element.innerHTML,/private|<img>/)
+  }
 })

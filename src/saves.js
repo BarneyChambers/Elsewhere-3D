@@ -1,6 +1,7 @@
 import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES,saveWorld} from '../Elsewhere/src/saves.js'
 import {VERSION} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {hash} from '../Elsewhere/src/math.js'
 
 export const gameFormat='elsewhere3d/2'
 export const mapChanged=state=>state?.savedGenerator!==undefined&&state.savedGenerator!==GENERATOR_ID
@@ -30,6 +31,15 @@ export function backupNotice(state){
 export const saveKey='elsewhere-3d.survivor.2'
 const legacyPrefix='elsewhere-3d.local-run.'
 export const runId=s=>JSON.stringify(s.slot?[s.seed,s.mode,s.nonce,s.slot]:[s.seed,s.mode,s.nonce])
+// The same gameplay nonce can belong to several imported copies. Avoid
+// exposing user-provided seeds or settlement names in the download path.
+export function backupFilename(state,now=Date.now()){
+  const at=state.savedAt||now
+  const date=new Date(at).toISOString().replace(/[:.]/g,'')
+  const tag=hash(runId(state)).toString(16).padStart(8,'0')
+  return 'Elsewhere-3D-backup-'+date+'-'+(state.slot?'copy':'run')+'-'+tag+'.json'
+}
+
 export function summary(state,at=state.savedAt||Date.now()){
   const {seed,mode,nonce,town,street,clock,outfit,health}=state
   return {id:runId(state),...(state.postcard&&{postcard:state.postcard}),seed,mode,nonce,town,street,clock,outfit,health,kills:state.stats.kills,at}

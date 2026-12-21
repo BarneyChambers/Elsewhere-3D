@@ -2,12 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
-import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
+import {panelRequest,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,readBackup,validateLocalRun} from '../src/run-session.js'
 import {localTrail} from '../src/trail-library.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {panel} from '../src/panels.js'
 import {createWorld} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+
+test('an empty, unreadable or malformed file leaves the next valid backup available',async()=>{
+  const current=()=>true
+  await assert.rejects(readBackup({size:0,text:assert.fail},current),/empty.*no saved progress/)
+  await assert.rejects(readBackup({size:9*1024**2,text:assert.fail},current),/8 MiB/)
+  const bad={size:5,text(){throw Error('/private/directory')}}
+  await assert.rejects(readBackup(bad,current),e=>e.message.includes('Could not read')&&!e.message.includes('private'))
+  await assert.rejects(readBackup(new Blob(['{']),current),/complete Elsewhere save/)
+  assert.equal(await readBackup(new Blob(['{']),()=>false),undefined)
+  const progress=state()
+  const text=await saveWorld(createWorld(progress.seed),{progress})
+  const preview=await readBackup(new Blob([text]),current)
+  assert.equal(preview.saved.nonce,progress.nonce)
+  assert.equal(preview.seed,progress.seed)
+})
 
 test('superseding a menu read prevents a stale selection, including same-panel revisits',()=>{
   const app={game:null,panelId:'saves'}

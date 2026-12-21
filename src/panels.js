@@ -61,7 +61,7 @@ import {selectedMetro} from './underworld-visits.js'
 import {encounters,needsPursuit} from './encounter-visits.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
-import {checkpointName} from './save-status.js'
+import {checkpointName,worldTime} from './save-status.js'
 export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
@@ -334,8 +334,26 @@ function survivorHeading(e,town=esc){
   return (trip?esc(trip.title)+' · ':'')+town(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
 function survivorDetails(e){
-  return '<strong>'+survivorHeading(e,identifier)+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-    ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+identifier(e.seed)+' / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
+  return '<strong>'+survivorHeading(e,identifier)+'</strong><small><b class="save-clock">'+worldTime(e)+'</b> · '+esc(outfits[e.outfit]||'Hiker')+
+    ' · '+Math.round(e.health)+' HP · '+esc(e.kills??e.stats?.kills)+' down</small><small>'+identifier(e.seed)+' / <bdi dir="ltr" translate="no">'+esc(checkpointName(e))+'</bdi></small>'
+}
+
+// Scroll one viewport at a time without moving focus to a different survivor.
+const moreSaves=list=>list.scrollTop+list.clientHeight<list.scrollHeight-1
+export function updateSaveStep(){
+  const list=$('saveList'),step=$('saveStep')
+  if(!list||!step)return
+  step.hidden=list.scrollHeight<=list.clientHeight+1
+  const label=moreSaves(list)?'More saves ↓':'Back to top ↑'
+  if(step.textContent!==label)step.textContent=label
+}
+
+function bindSaves(host){
+  const list=host.querySelector?.('#saveList'),step=host.querySelector?.('#saveStep')
+  if(!list||!step)return
+  list.onscroll=updateSaveStep
+  step.onclick=()=>{list.scrollTop=moreSaves(list)?list.scrollTop+list.clientHeight*.86:0}
+  updateSaveStep()
 }
 
 const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
@@ -364,7 +382,8 @@ export function panel(app){
         problem?problem+' You can still explore the map with a new character.':
         saved?'Open a separate copy of this survivor or explore the map with a new character. Existing saves stay intact.':
         'This file contains a world without a survivor. Start a new Exploration run at the saved location.'
-      body=(saved?'<h3>'+identifier(saved.town)+' · Day '+(1+Math.floor(saved.clock/1440))+'</h3>':'')+
+      body=(saved?'<h3>'+identifier(saved.town)+' · '+esc(modes[saved.mode][0])+' · '+worldTime(saved)+'</h3>':'')+
+        (app.data.name?'<p class="note save-file">'+identifier(app.data.name)+'</p>':'')+
         '<p>'+esc(note)+'</p>'+
         (app.data.omittedTrail?'<p>The trail pack and its progress stay in the original save. The new copy opens without them.</p>':'')+
         actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
@@ -373,7 +392,16 @@ export function panel(app){
     }
     case 'importFailed':
       title='Could not open save'
-      body='<p role="alert">'+esc(app.data)+'</p>'+actions(close,button('import','Choose another file','import','primary'))
+      body='<p role="alert" class="save-file">'+(app.data.name?'<strong>'+identifier(app.data.name)+'</strong><br>':'')+
+        esc(app.data.problem??app.data)+'</p>'+actions(close,button('import','Choose another file','import','primary'))
+      break
+    case 'exportReview':
+      title='Export latest save?'
+      tag='Saved survivor'
+      body='<div class="save-review">'+survivorDetails(app.data.saved)+'</div>'+hr+
+        '<p>This backup uses the saved world above. Editing the New game seed only changes your next start.</p>'+
+        '<p class="note">The file includes your location, notes, inventory and progress.</p>'+exportStatus+
+        actions(button('close','Back','back'),button('export','Export save','load','primary'))
       break
     case 'saving':
       title='Saving…'
@@ -414,16 +442,18 @@ export function panel(app){
       break
     }
     case 'saves':{
-      title='Saved games';tag='Local survivors';size='medium'
+      title='Saved games';size='medium saves'
+      tag=app.data.length===1?'1 local survivor':phrase('saves.count','{count} local survivors',{count:app.data.length})
       const entries=app.data.map((e,k)=>{
-        const name='save '+(k+1)+' · '+survivorHeading(e)+' · '+esc(checkpointName(e))
+        const name='save '+(k+1)+' · '+survivorHeading(e)+' · '+worldTime(e)+' · '+esc(checkpointName(e))
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
           '<div>'+survivorDetails(e)+'</div></button>'+
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
       }).join('')
-      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Files include the seed, location, notes and progress. Survival and Horde runs end on death.</p>'+
+      body='<p class="note">Saves stay in this browser profile for this site or file. Export a backup before moving the game or clearing data. Backups include your seed, location, notes and progress. Death ends Survival and Horde runs.</p>'+
         (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+exportStatus+hr+
-        '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
+        '<div class="list" id="saveList" role="region" aria-label="Local survivors">'+(entries||'<p>No survivors yet.</p>')+'</div>'+
+        actions('<button type="button" id="saveStep" aria-controls="saveList" hidden>More saves ↓</button>',close,button('import','Load file','import','primary'))
       break
     }
     case 'new':{
@@ -468,12 +498,12 @@ export function panel(app){
         ${visit?.mode==='survival'?`<p class="note">With the combat kit, press ${cap('slot7')} to equip the Warden rifle, ${cap('attack')} to fire and ${cap('reload')} to reload.</p>`:''}
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         <p class="touchOnly">A keyboard and mouse are required to play. Tap Pause to open the menu.</p>
-        ${exportStatus}${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),blocked?button('adjustPopulation','Set infected presence','settings','primary'):button('begin','Start game','arrow','primary'))}</div></div>`
+        ${actions(app.saved?button('export','Export latest save','load'):'',button('import','Load file','import'),blocked?button('adjustPopulation','Set infected presence','settings','primary'):button('begin','Start game','arrow','primary'))}</div></div>`
       break
     }
     case 'pause':
       if(app.online){
-        title='Multiplayer';size='crewMenu';body=roomPause(app.online,g)
+        title='Multiplayer';size='crewMenu';body=exportStatus+roomPause(app.online,g)
         break
       }
       title='Paused'
@@ -745,6 +775,7 @@ export function panel(app){
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
   if(id==='new')app.fitting.mount(app)
+  if(id==='saves')bindSaves(panel)
   restore()
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
