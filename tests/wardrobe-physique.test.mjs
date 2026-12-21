@@ -231,6 +231,44 @@ test('front and back panels meet at each side of a shirt and the neck down to th
   }
 })
 
+test('finger motion stays on the hands of a skinned survivor and shares the portrait buffer',async()=>{
+  for(const name of ['hiker','female-mechanic','fisherman']){
+    const {sk}=await rig(name)
+    const {state,traits}=identity(starterDNA(name))
+    for(const outfit of [state,equip(state,'workGloves')]){
+      const live=outfitMesh(sk,0,outfit,{traits,skinned:true})
+      const still=outfitMesh(sk,0,outfit,{traits})
+      const {position,skinIndex,uv,faceMotion}=live.attributes
+      assert.equal(position.count,still.attributes.position.count)
+      assert.equal(live.index.count,still.index.count)
+      assert.equal(faceMotion.array.byteLength,position.count*2)
+      const tips={LeftHand:0,RightHand:0},moving={LeftHand:0,RightHand:0}
+      for(let i=0;i<position.count;i++){
+        assert(still.attributes.uv.getX(i)>=0)
+        if(uv.getX(i)>=0)continue
+        const hand=sk.bones[skinIndex.getX(i)].name
+        const side=hand==='LeftHand'?1:-1
+        assert(Object.hasOwn(tips,hand))
+        assert(side*position.getX(i)>0)
+        moving[hand]++
+        // At full bend the fingertips turn in towards each palm.
+        const a=side*uv.getX(i),x=faceMotion.getX(i)*96,y=faceMotion.getY(i)*96
+        const dx=(Math.cos(a)-1)*x-Math.sin(a)*y
+        const dy=Math.sin(a)*x+(Math.cos(a)-1)*y
+        if(side*dx< -24&&dy>22)tips[hand]++
+      }
+      assert.equal(moving.LeftHand,moving.RightHand)
+      assert(moving.LeftHand>0)
+      for(const key of Object.keys(tips))assert(tips[key]>=.2*moving[key],name)
+      live.dispose()
+      still.dispose()
+    }
+    const infected=outfitMesh(sk,0,infect(state,4),{traits,skinned:true})
+    assert(infected.attributes.uv.array.every((x,i)=>i%2||x>=0))
+    infected.dispose()
+  }
+})
+
 test('the bare palm shares its wrist boundary with the forearm on both sides',()=>{
   const state=dress(8,132,2)
   for(const name of ['Skinny','Athletic','Chubby','Heavy'])for(const side of [-1,1]){

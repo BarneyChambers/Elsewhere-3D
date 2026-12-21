@@ -1,4 +1,4 @@
-import {bareHand} from './hands.js'
+import {bareHand,flexDigits} from './hands.js'
 import {onChest} from './panels.js'
 import {lastMesh,pump,barefoot,sandal,heelRim,fittedShaft} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
@@ -133,7 +133,10 @@ export function hand(b,g,s,skin=false){
       const joints=[[s*389,766,56-k*19],[s*399,742+k*1.5,58-k*20],
         [s*(407-curl*.18),717+k*3,61-k*22],[s*(405-curl*.54),tip+16,z],[s*x,tip,z]]
       b.tube(j,loss?tint(c,.87):c,joints,r,7)
-    }else b.tube(j,c,[[s*389,765,55-k*19],[s*403,724,56-k*20],[s*386,696+k*6,53-k*19]],skin?9:11)
+    }else{
+      const rows=b.tube(j,c,[[s*389,765,55-k*19],[s*403,724,56-k*20],[s*386,696+k*6,53-k*19]],skin?9:11)
+      flexDigits(b,s,rows)
+    }
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }
   if(big)b.box(j,cream,s*365,842,81,81,39,9)

@@ -30,6 +30,7 @@ attribute vec2 faceMotion;
 #endif
 #ifdef USE_SKINNING
  uniform vec4 speechPose;
+ uniform vec2 handCurl;
 #endif
 attribute vec3 dye;
 attribute vec2 fabricUV;
@@ -38,7 +39,7 @@ attribute vec4 finish;
 varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
-void tailor(inout vec3 p,float clock){
+void tailor(inout vec3 p,inout vec3 n,float clock){
   clothPoint=vec4(p,uv.y);
   threadUV=fabricUV;
   surfaceFinish=finish;
@@ -46,6 +47,19 @@ void tailor(inout vec3 p,float clock){
   if(finish.x< -3.5)surfaceFinish.z=-finish.z;
   #ifndef STATIC_PORTRAIT
   else if(finish.x< -2.5&&finish.z<0.)surfaceFinish.z+=2.;
+  #ifdef USE_SKINNING
+    // The same motion bytes encode a pivot offset below the wrist.
+    // Only the fingers bend, bypassing blink, speech and fabric sway.
+    if(uv.x<0.){
+      float angle=uv.x*(p.x>0.?handCurl.x:-handCurl.y);
+      float c=cos(angle),s=sin(angle);
+      mat2 turn=mat2(c,s,-s,c);
+      vec2 radius=faceMotion*.096;
+      p.xy+=turn*radius-radius;
+      n.xy=turn*n.xy;
+      return;
+    }
+  #endif
   float lid=faceMotion.x*.016;
   float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
   if(faceMotion.y<0.){

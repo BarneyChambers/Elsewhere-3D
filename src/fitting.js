@@ -213,13 +213,17 @@ export class Fitting{
     if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       rig.clock={value:0}
+      rig.curl=new THREE.Vector2()
       material.onBeforeCompile=shader=>{
         shader.uniforms.dermis=skinAtlas()
         shader.uniforms.fabric=fabricAtlas()
         shader.uniforms.studioTime=rig.clock
         shader.uniforms.speechPose={value:this.face.state}
+        shader.uniforms.handCurl={value:rig.curl}
         shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
-          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tailor(transformed,studioTime);paint=dye;')
+          shader.vertexShader.replace('#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\n vec3 fitted=position;tailor(fitted,objectNormal,studioTime);paint=dye;')
+            .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed=fitted;')
         shader.fragmentShader=clothFragment+'varying vec3 paint;\n'+
           shader.fragmentShader.replace('#include <normal_fragment_begin>',
             '#include <normal_fragment_begin>\n normal*=faceDirection; normal=fabricNormal(normal,-vViewPosition);')
@@ -281,7 +285,12 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
-    if(this.rig.clock)this.rig.clock.value=this.mixer.time
+    if(this.rig.clock){
+      this.rig.clock.value=this.mixer.time
+      // Match the open walking hand and the softer fist at a sprint.
+      const sprint=this.actions[2]
+      this.rig.curl.setScalar(.33+.45*(sprint.isRunning()?sprint.getEffectiveWeight():0))
+    }
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
     const target=(this.target??=new THREE.Vector3()).set(0,.94,0)

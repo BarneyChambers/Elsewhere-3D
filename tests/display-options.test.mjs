@@ -181,6 +181,23 @@ test('zooming out after a vertical drag and using Full body both frame wide and 
   }
 })
 
+test('the skinned preview curls the hands smoothly with the sprint blend',()=>{
+  const preview=survivorPreview()
+  preview.rig.clock={value:0}
+  preview.rig.curl=new Vector3()
+  const sprint={weight:0,isRunning(){return this.weight>0},getEffectiveWeight(){return this.weight}}
+  preview.actions=[null,null,sprint]
+  const bend=weight=>{
+    sprint.weight=weight
+    preview.force=true
+    preview.draw(100,false)
+    return preview.rig.curl.x
+  }
+  const walk=bend(0),blend=bend(.5),run=bend(1)
+  assert(walk<blend&&blend<run)
+  assert.equal(bend(0),walk)
+})
+
 test('the still survivor preview settles each selected pose once and dragging leaves time fixed',()=>{
   const deltas=[],speech=[],rig=survivorPreview()
   rig.rig.head.position.z=0
