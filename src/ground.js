@@ -127,7 +127,15 @@ function curve(ctx,f,p,stage,o){
       // Keep the dark verge from looping across the pavement where
       // two lengths of the same mapped street join end to end.
       if(f.source)ctx.lineCap='butt'
-      stroke(ctx,p,soil,w+2*(edge.margin+.275),118)
+      // Darken the verge without cutting an unpaved strip across
+      // each driveway and snow-covered doorstep.
+      ctx.save()
+      ctx.globalCompositeOperation='multiply'
+      ctx.lineWidth=w+2*(edge.margin+.275)
+      ctx.setLineDash([])
+      ctx.strokeStyle='#ffaaff'
+      ctx.stroke(p)
+      ctx.restore()
       ctx.lineCap='round'
       stroke(ctx,p,paving,w+2*edge.margin,202)
       // Light kerb lip and a narrow occlusion line against the carriageway.
@@ -146,7 +154,11 @@ function curve(ctx,f,p,stage,o){
       stroke(ctx,p,rail,.67,144,0,[3.13,1.41])
       return
     }
-    stroke(ctx,p,m,w,t.waterway?185:t.railway?157:174)
+    // The kerb stones straddle the surveyed edge, with a 55 mm lip
+    // over the road and a 214 mm crown on the sidewalk. Hide the
+    // raster join underneath the stone, including oblique streets.
+    const kerb=t.highway&&w>=5&&roadEdge(f).walk
+    stroke(ctx,p,m,kerb?w+.16:w,t.waterway?185:t.railway?157:174)
     if(f.ghost?.kind==='lane'){
       stroke(ctx,p,soil,w-.46,152)
       stroke(ctx,p,grass,1.08,129,0,[7.76,3.15])
@@ -354,16 +366,54 @@ function markCrossings(ctx,fs,o){
     }
   }
 }
+const pavementInk=groundInk(paving),carriageInk=groundInk(asphalt)
+
+// A dry paving boundary is a two-ink blend, not a new material. Keep
+// the high five bits for material. In the remaining three bits, 3
+// and 4 are neutral (rounding after a shadow multiply). Paver cells
+// have three levels each towards asphalt or earth. Other cells can
+// only blend towards pavers. See walkSample in the terrain shader.
+function walkEdge(a,v,b,k,fringe){
+  const left=Math.abs(a-pavementInk)<=1
+  if(!left&&Math.abs(b-pavementInk)>1)return -1
+  const far=left?b:a,c=(far&248)+4
+  if(Math.abs(far-c)>1)return -1
+  if(c===pavementInk)return Math.abs(v-c)<=1?c:-1
+  const street=c===carriageInk||c>=groundInk(20)&&c<=groundInk(26)
+  if(c>groundInk(leaves)&&c!==groundInk(mats.blend)&&!street)return -1
+  const t=(v-pavementInk)/(c-pavementInk)
+  if(t<-.14||t>1.14)return -1
+  if(!street||c===carriageInk){
+    if(t<=.5){
+      const part=Math.round(t*6)
+      if(part>0)fringe.push(k*8+(street?3-part:4+part))
+    }else{
+      const part=Math.round((1-t)*12)
+      if(part>0)fringe.push(k*8+((4+part)&7))
+    }
+  }
+  return t<=.5?pavementInk:c
+}
+
 // Canvas blends the numeric material channel too. Halfway between a dirt
 // drive and a lawn is code 5 (water), even if neither was ever painted.
 // Snap edge texels to a locally present ink. Continuous AO and road paint
 // stay untouched. Run this once in the generation worker, never per frame.
-function repairTexel(data,k,v,row,stencil,dryEdge){
+function repairTexel(data,k,v,row,stencil,dryEdge,fringe){
   if(v%8===4&&
     (k+4<data.length&&v===data[k+4]||k>=4&&v===data[k-4])&&
     (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row])){
     if(dryEdge&&v>>3===sea)data[k]=dryEdge(k)??v
     return
+  }
+  if(fringe){
+    // Canvas rounding after a shadow multiply can take one unit off
+    // a flat colour. Read the opposing sides of the pavement before
+    // allowing a diagonal neighbour to pull paving out onto asphalt.
+    const x=k%row
+    let value=x&&x<row-4?walkEdge(data[k-4],v,data[k+4],k,fringe):-1
+    if(value<0&&k>=row&&k+row<data.length)value=walkEdge(data[k-row],v,data[k+row],k,fringe)
+    if(value>=0){data[k]=value;return}
   }
   let best=256,next=v
   const x=k%row,edge=x===0||x===row-4
@@ -372,19 +422,23 @@ function repairTexel(data,k,v,row,stencil,dryEdge){
     if(a<0||a>=data.length||edge&&Math.abs(a%row-x)>4)continue
     const r=data[a]
     if(r===v||r%8!==4)continue
+    // A single intermediate colour can be exactly the water ink. Do
+    // not let it seed a spurious wet strip down a diagonal road.
+    if(fringe&&r===groundInk(sea)&&data[a-row]!==r&&data[a+row]!==r&&
+       (a%row===0||data[a-4]!==r)&&(a%row===row-4||data[a+4]!==r))continue
     const delta=Math.abs(v-r)
     if(delta<best){best=delta;next=r}
   }
   data[k]=next>>3===sea&&dryEdge?dryEdge(k)??next:next
 }
 
-export function resolveSurface(data,res,tile,dryEdge){
+export function resolveSurface(data,res,tile,dryEdge,walk=false){
   const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
-  const last=data.length-row
+  const last=data.length-row,fringe=walk?[]:null
   let k=0,materials=0
   for(;k<last;k+=4){
     const v=data[k]
-    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil,dryEdge)
+    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil,dryEdge,fringe)
     // Four consecutive texels can pass together when each matches
     // its right and lower neighbours. AO and line paint may still vary.
     else if(k+16<=last&&v===data[k+8]&&v===data[k+12]&&v===data[k+16]&&
@@ -395,8 +449,14 @@ export function resolveSurface(data,res,tile,dryEdge){
   }
   // No row below the final scanline. Keep all hot-loop reads in range.
   for(;k<data.length;k+=4){
-    repairTexel(data,k,data[k],row,stencil,dryEdge)
+    repairTexel(data,k,data[k],row,stencil,dryEdge,fringe)
     materials|=1<<(data[k]>>3)
+  }
+  // Apply the sub-texel amounts after the neighbourhood pass so they
+  // cannot affect the choice of material in a subsequent row.
+  if(fringe)for(const p of fringe){
+    const i=p>>3
+    data[i]=(data[i]&248)|(p&7)
   }
   if(tile)tile.terrainMaterials=materials
   return data
@@ -708,7 +768,7 @@ export function paint(tile,res=1024) {
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
-    dryRoadEdges(tile,res,baseMaterial,roads,sorted))
+    dryRoadEdges(tile,res,baseMaterial,roads,sorted),roads.some(([f])=>roadEdge(f).walk))
   gravelPixels(tile,res,k=>{
     if(mask[k]>>3===sea||mask[k+2]!==128)return
     mask[k]=groundInk(roadMaterials.gravel)

@@ -193,3 +193,43 @@ test('the map and terrain show a narrow gravel edge and retain the mapped crossi
     assert.ok(chips>12)
   }
 })
+
+test('an oblique paving joint keeps fractional coverage without extending asphalt, adding water or erasing paint',()=>{
+  const res=12,stone=groundInk(3),road=groundInk(4),lawn=groundInk(19)
+  // A shadow multiply rounds a uniform stroke down by one. The sample
+  // at the actual kerb blends two different inks over the same pixel.
+  for(const vertical of [true,false])for(const flip of [true,false]){
+    const data=new Uint8Array(res*res*4)
+    function offset(i,j){
+      if(flip)i=res-1-i
+      return (vertical?i+j*res:j+i*res)*4
+    }
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const r=i<3?road-(j%2):i===3?30:i<7?stone-(j%2):i===7?stone+Math.round((lawn-stone)*j/12):lawn
+      data.set([r,118+i,128+j,255],offset(i,j))
+    }
+    const sector={}
+    resolveSurface(data,res,sector,null,true)
+    assert.equal(sector.terrainMaterials,(1<<3)|(1<<4)|(1<<19))
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const k=offset(i,j),r=data[k],m=r>>3
+      if(i!==7||j!==6)assert.equal(m,i<3?4:i<7||i===7&&j<6?3:19)
+      assert.deepEqual(Array.from(data.subarray(k+1,k+4)),[118+i,128+j,255])
+      if(i!==7)continue
+      const part=r&7
+      const paving=m===3?1-Math.max(0,part-4)/6:((part+4)&7)/12
+      assert.ok(Math.abs(paving-(1-j/12))<=.086,'recover the dry coverage within half a step')
+    }
+  }
+})
+
+test('a dry paving blend cannot spread a false water ink or cross a real channel',()=>{
+  const res=16,data=new Uint8Array(res*res*4),wet=groundInk(5)
+  for(let k=0;k<data.length;k+=4){
+    const x=k/4%res
+    const r=x<3?groundInk(3):x===3?wet:x<10?groundInk(19):wet
+    data.set([r,194,128,255],k)
+  }
+  resolveSurface(data,res,{},null,true)
+  for(let k=0;k<data.length;k+=4)assert.equal(data[k]>>3===5,k/4%res>=10)
+})
