@@ -66,7 +66,7 @@ function cornice(mesh,p,u,y,w,h,d,c,tex=T.solid){
 }
 // Decoration uses its own sequence, so a new trim style never changes
 // a parcel's openings, room contents, or safety along the pavement.
-function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional){
+function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,door){
   const n=tile.near,m=tile.base,t=f.tags,rr=random(hash(f.id+'/front',tile.seed))
   const face=fascia(regional,shop)
   const name=business?.tags.name||t.name||shop?.name
@@ -92,18 +92,29 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional)
     for(const h of [z-.066,z+.578])cornice(n,q(x,.178),u,y+h,width+.088,.056,.291,paint,T.metal)
     for(const s of [-1,1])cornice(n,q(x+s*(width*.5-.027),.23),u,y+z-.012,.069,.603,.13,paint,T.metal)
     if(width>4.3&&family!==3){
+      // A pair of shades on one circuit. Keep the exact mounting points
+      // with the entrance, outside the sector's gameplay light list.
+      door.shopLamp={kind:'fascia',p:q(x,.63),y:y+z+.723,out:door.out,gap:width*.33}
       for(const a of [-.33,.33]){
         const xx=x+a*width
         n.beam(at(q(xx,.26),y+z+.62),at(q(xx,.63),y+z+.81),.023,iron,T.metal)
         n.pole(q(xx,.63),y+z+.732,.091,.127,iron,T.metal,8,.061)
-        n.pole(q(xx,.63),y+z+.723,.012,.106,0xe2bd78,T.light,7)
+        n.pole(q(xx,.63),y+z+.723,.012,.106,0xe2bd78,T.shopLamp,7)
       }
     }
   }
   const start=clamp(x-w*.5,.066,len-w-.066)
-  if(shop&&![3,6].includes(shop.index))streetCanopy(tile,shop,q,u,x,w,y)
-  else if(canopy){
+  const edge=(mid,depth,h,span)=>{
+    const a=q(mid-span*.5,depth),b=q(mid+span*.5,depth)
+    door.awning={p:q(mid,depth),y:y+h,depth,span,left:tile.h(a),right:tile.h(b)}
+    if(door.shopLamp)door.shopLamp.depth=depth
+  }
+  if(shop&&![3,6].includes(shop.index)){
+    const depth=streetCanopy(tile,shop,q,u,x,w,y)
+    edge(x,depth,2.19,w)
+  }else if(canopy){
     const count=Math.floor(w/rr(.35,.52))|1,deep=rr(.74,1.41)
+    edge(start+w*.5,deep,2.054,w)
     const light=family===1||family===2?0xd9c8ac:scale(color,1.17)
     for(let j=0;j<count;j++){
       const px=start+w*j/count,dx=w/count,col=j%2===0?color:light
@@ -494,7 +505,7 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional)
+          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
         }else{
           if(!fabric&&!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)

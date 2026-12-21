@@ -7,6 +7,7 @@ import {needlework} from './upholstery.js'
 import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
+import {fasciaBeam,fasciaSpill} from './shop-light.js'
 import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
@@ -1116,6 +1117,8 @@ void main(){
 }
 `
 export const fragment=globals+ironwork+cutoutSheet+`
+${fasciaBeam}
+uniform float shopPower;
 #ifdef TAILORED
  ${clothFragment}
 #endif
@@ -2837,6 +2840,9 @@ void main(){
    #endif
  }
  if(emissive>0.)col=albedo*emissive;
+ #ifndef TERRAIN
+ if(m==${T.shopLamp})col=mix(col,albedo*1.35,shopPower);
+ #endif
  #if defined(INFECTED) || defined(GEAR)
  // A cloth normal map can face away from the camera inside a fold.
  // Only real silhouette edges should have the warm backlight.
@@ -2924,6 +2930,7 @@ void main(){
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
      if(fall>0.){
+       ${fasciaSpill}
        if(paintLight[j].w<0.){
          #ifdef TERRAIN
            continue;

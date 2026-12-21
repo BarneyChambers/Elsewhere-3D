@@ -62,6 +62,8 @@ import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {LampPool,fixtureLights} from './local-lights.js'
+import {Awnings,runoff} from './awning.js'
+import {litRain,shopPower} from './shop-light.js'
 import {burning,circuitMask,mains,switchedOff,unitAt} from './room-power.js'
 import {stairLight} from './stair-landing.js'
 import {RoadEffects} from './road-effects.js'
@@ -466,7 +468,9 @@ export class View {
     this.wake=new Wake()
     this.bowSpray=new Spray()
     this.stairShade=new StairShade()
+    this.awnings=new Awnings()
     this.uniforms={
+      shopPower:U(0),
       ...this.stairShade.uniforms,
       ...weatherUniforms(),
       ...wakeUniforms(),
@@ -783,18 +787,22 @@ export class View {
     }
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
     g.setAttribute('drop',new THREE.Float32BufferAttribute(meta,3))
-    const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms},transparent:true,depthWrite:false,
+    const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms,...this.awnings.uniforms},transparent:true,depthWrite:false,
       vertexShader:`
       uniform float time,rain,snow,day,flash,storm,flight;
       uniform vec2 shift,windVelocity,windOffset;
       ${shelterMask}
       attribute vec3 drop;
       varying vec4 color;
+      ${litRain}
+      ${runoff}
       void main(){
         float h=drop.x,a=drop.y;
         vec3 p=position;
         bool leaf=drop.z==1.;
         bool localRain=drop.z==2.;
+        int stream=gl_VertexID/2-216;
+        if(localRain&&stream<edgeCount*edgeLines){runoff(stream,a);return;}
         p.y-=time*(leaf?.74+h*.62:13.+h*4.);
         p.xz+=windOffset*(leaf?.25:.5);
         if(leaf){p.z+=cos(h*73.+time*2.)*.72;p.x+=sin(time*1.4+h*23.)*.83;}
@@ -804,6 +812,7 @@ export class View {
         vec3 cell=localRain?vec3(16.,8.,16.):vec3(32.,16.,32.);
         p=mod(p-cameraPosition,cell)-cell*vec3(.5,.3125,.5)+cameraPosition;
         float outside=exposed(p);
+        if(edgeCount>0&&!leaf&&sheltered(p))outside=0.;
         float len=leaf?.047:localRain?.136+.094*h:.28+.125*h;
         p.y+=a*len;
         p.xz-=a*windVelocity*(leaf?.008:len*.036);
@@ -813,6 +822,7 @@ export class View {
         float lit=.515+.485*day+.43*flash;
         color=leaf?vec4(vec3(1.,.69,.31)*lit,near*.75*(1.-rain)*step(flight,.1)):
           vec4(vec3(.796,.882,.953)*lit,(.566+.14*storm)*(.687+.41*h)*(1.-.64*a)*near*max(.0,rain-snow));
+        if(!leaf&&day<.92&&color.a>.0)color.rgb+=litRain(p);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
@@ -1171,6 +1181,9 @@ export class View {
         }
         mesh.visible=true
         if(f.porch&&distance<100&&u.day.value<.98&&!g.room)lights.push(f.porch)
+        if(f.shopLamp&&u.shopPower.value>0&&distance<32**2&&t.near?.visible&&(!g.room||g.room.id===f.id))
+          lights.push(f.shopLamp)
+        if(f.awning&&this.awnings.limit&&t.near?.visible)this.awnings.offer(f,p)
         const open=openAmount(g,f)
         if(door.open!==open){
           door.open=open
@@ -1242,13 +1255,17 @@ export class View {
     }
     this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
-    this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
+    u.shopPower.value=shopPower(g,u.day.value,cover)
+    const lines=Math.ceil(showers*[953,2185,3240][q])
+    this.awnings.begin(lines,q)
+    this.particles.geometry.setDrawRange(0,2*(216+lines))
     this.syncSkyline(g.flight||g.pilot?.airborne||onObservationDeck(g),dt)
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     const lights=this.sources
     lights.length=0
     this.syncTiles(g,lights)
+    this.awnings.write(origin)
     syncShower(this,g)
     let n=0
     for(const v of u.soles.value)v.w=0
@@ -1324,10 +1341,10 @@ export class View {
     for(const [id,a] of this.objects)if(!keep.has(id)){
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
     }
-    this.halos.sync(this.tiles,p,origin)
     const room=this.roomDetails(g,lights)
     this.scenery.sync(this,g)
     this.lamps.write(u,lights,g,origin)
+    this.halos.sync(this.tiles,p,origin,this.lamps)
     return room
   }
   camera(g,dt){
