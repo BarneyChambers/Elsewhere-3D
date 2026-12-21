@@ -9,6 +9,8 @@ import {panel} from '../src/panels.js'
 import {View} from '../src/renderer.js'
 import {Survivor} from '../src/survivor.js'
 import {world} from './fixture.mjs'
+import {changeBuild} from '../src/wardrobe/dna.js'
+import {starterDNA} from '../src/wardrobe/identity.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {wearOutfit,visibleWardrobe} from '../src/wardrobe/gameplay.js'
 
@@ -57,10 +59,15 @@ function peers(t){
       }
     }
   }
-  async function connect(){
+  async function connect(legacy=false){
+    function description(g){
+      const code=JSON.parse(output(g))
+      if(legacy)delete code.survivor
+      return JSON.stringify(code)
+    }
     await act(a,'invite')
-    await act(b,'join',output(a))
-    await act(a,'accept',output(b))
+    await act(b,'join',description(a))
+    await act(a,'accept',description(b))
     for(const {channel} of sockets){
       channel.readyState='open';channel.onopen()
     }
@@ -158,8 +165,49 @@ test('Team negotiates custom clothing, sends changes once and refuses malformed 
   assert(wearOutfit(a,null))
   stepExpedition(a,.11);drain()
   assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
-  sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','[12,0,-1,9999]'])})
+  sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','[12,0,-1,9999]',''])})
   assert(!teammate(b)&&sockets[1].closed)
+})
+
+test('Team sends the selected build with clothing, retains it on a snap and clears a restored look',async t=>{
+  const {a,b,connect,sockets,drain}=peers(t)
+  a.dna=changeBuild(starterDNA('hiker'),'Curvy')
+  b.dna=changeBuild(starterDNA('hiker'),'Heavy')
+  await connect()
+  assert.equal(teammate(a).dna,b.dna)
+  assert.equal(teammate(b).dna,a.dna)
+  a.p=[80,22]
+  stepExpedition(a,.11)
+  assert.deepEqual(sockets[0].channel.data.map(v=>JSON.parse(v)[0]),['position'])
+  drain()
+  assert.equal(teammate(b).dna,a.dna)
+  const look=teammate(b).wardrobe
+  a.wardrobe=look
+  a.dna=changeBuild(a.dna,'Athletic')
+  stepExpedition(a,.11);drain()
+  assert.equal(teammate(b).dna,a.dna)
+  delete a.dna
+  stepExpedition(a,.11);drain()
+  assert.equal(teammate(b).dna,undefined)
+  assert.deepEqual(teammate(b).wardrobe,look)
+  sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','','invalid'])})
+  assert(!teammate(b)&&sockets[1].closed)
+})
+
+test('a wardrobe-only peer still receives the old attire shape and sees the selected rig',async t=>{
+  const {a,b,connect,sockets,drain}=peers(t)
+  a.dna=changeBuild(starterDNA('hiker'),'Heavy')
+  await connect(true)
+  assert.equal(teammate(b).dna,undefined)
+  assert.equal(teammate(b).outfit,'hiker')
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
+  a.wardrobe=dress(11,34,-1)
+  stepExpedition(a,.11)
+  const packet=JSON.parse(sockets[0].channel.data[0])
+  assert.equal(packet[0],'wardrobe')
+  assert.equal(packet.length,2)
+  drain()
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
 })
 
 test('J → Team is available in both open-world modes and never opens a connection on its own',t=>{
@@ -205,6 +253,7 @@ test('expiry, network failure and cancellation each release the peer with no aut
 
 test('the nearby teammate uses a real animated rig, never writes footsteps and releases on disconnect',async t=>{
   const {a,b,connect,drain}=peers(t)
+  b.dna=changeBuild(starterDNA('hiker'),'Powerful')
   await connect()
   globalThis.self=globalThis
   globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -228,6 +277,7 @@ test('the nearby teammate uses a real animated rig, never writes footsteps and r
     View.prototype.drawTeammate.call(view,a,pose)
   }
   assert.equal(frames,40)
+  assert.equal(actor.identity.code,b.dna)
   for(const bone of mesh.skeleton.bones)assert(bone.matrixWorld.elements.every(Number.isFinite))
   assert.equal(a.tracks.length,start)
   let disposed=false

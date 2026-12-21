@@ -2,6 +2,7 @@ import {button,esc} from './icons.js'
 import {decay,dist,dist2,facing,readableDistance,turn} from './geo.js'
 import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {codeLimit,ExpeditionLink,readDescription} from './expedition-link.js'
+import {validDNA} from './dna-format.mjs'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 
 // A connection belongs to one live game. Descriptions, network addresses
@@ -46,17 +47,29 @@ function broadcast(g,s,idle=false){
   const [x,z]=g.p
   if(!point(x,z)||!Number.isFinite(g.y)||!Number.isFinite(g.yaw))return
   if(s.link.wardrobe){
-    const code=peerAppearance(g)
-    if(code!==(s.appearance??'')&&s.link.send(['wardrobe',code]))s.appearance=code
+    // Older Team builds accept exactly two entries. Negotiate the optional
+    // Studio code separately, and send it only with appearance changes.
+    const code=peerAppearance(g),dna=s.link.survivor?g.dna??'':''
+    if(code!==(s.appearance??'')||dna!==(s.sentDNA??'')){
+      if(s.link.send(s.link.survivor?['wardrobe',code,dna]:['wardrobe',code])){
+        s.appearance=code
+        s.sentDNA=dna
+      }
+    }
   }
   s.link.send(['position',x,z,g.y,radians(g.yaw),idle?0:Math.min(12,Math.max(0,g.speed||0)),style(g),
     suits.includes(g.outfit)?g.outfit:'hiker',s.goal?.id??0])
 }
 function receive(g,s,m){
   if(m[0]==='wardrobe'){
-    if(!s.link.wardrobe||m.length!==2)return false
+    if(!s.link.wardrobe||m.length!==(s.link.survivor?3:2))return false
+    if(s.link.survivor&&m[2]!==''&&!validDNA(m[2]))return false
     s.wardrobe=readAppearance(m[1])
-    if(s.actor)s.actor.wardrobe=s.wardrobe
+    s.dna=m[2]||undefined
+    if(s.actor){
+      s.actor.wardrobe=s.wardrobe
+      s.actor.dna=s.dna
+    }
     return true
   }
   if(m[0]==='rally'){
@@ -78,7 +91,7 @@ function receive(g,s,m){
     !styles.includes(mode)||!suits.includes(outfit)||!Number.isSafeInteger(id)||id<0||
     s.actor&&s.actor.outfit!==outfit)return false
   const first=!s.actor
-  s.target={p:[x,z],y,yaw,speed,mode,outfit,wardrobe:s.wardrobe}
+  s.target={p:[x,z],y,yaw,speed,mode,outfit,wardrobe:s.wardrobe,dna:s.dna}
   if(first||dist2(s.actor.p,s.target.p)>25**2){
     s.actor={...s.target,p:[x,z],velocity:[0,0],attack:0,stagger:0,health:100,vertical:0}
   }
@@ -234,5 +247,5 @@ export function expeditionPanel(g){
         '<p>Keep this game open while the host accepts your answer.</p>')+finish
   }
   return '<section class="teamPanel"><p id="teamFeedback" role="status">'+esc(s.note)+'</p>'+content+
-    '<p class="note">Live positions and rally points are shared. Time, supplies, hazards and saves stay local. Leaving the game ends the link.</p></section>'
+    '<p class="note">Your appearance, live position and rally points are shared. Time, supplies, hazards and saves stay local. Leaving the game ends the link.</p></section>'
 }
