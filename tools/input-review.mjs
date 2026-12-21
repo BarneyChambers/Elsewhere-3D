@@ -4,6 +4,17 @@ import assert from 'node:assert/strict'
 import {reviewSession} from './review-session.mjs'
 
 await reviewSession('input',async({page,click,key,option,snap,begin,ready,pause,download,record})=>{
+  const newGame=page.locator('#menu [data-do="new"]:focus-visible')
+  await key('Tab')
+  assert.ok(await newGame.isVisible())
+  await key('Enter')
+  assert.ok(await page.locator('#panel [data-do="close"]:focus').isVisible())
+  await key('Escape')
+  assert.ok(await newGame.isVisible())
+  await key('Shift+Tab')
+  assert.equal(await page.locator('#game:focus').count(),0)
+  record('Tab reaches New game and Escape restores focus')
+
   await click('settings')
   await option('captureMouse').uncheck()
   await option('mute').check()
@@ -14,6 +25,7 @@ await reviewSession('input',async({page,click,key,option,snap,begin,ready,pause,
   await snap('drag-controls')
   await key('Escape')
   await begin()
+  assert.ok(await page.locator('#game:focus').isVisible())
   await key('u')
   const camera=async()=>{
     await key('v')
