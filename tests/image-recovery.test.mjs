@@ -64,7 +64,7 @@ test('an undecodable or missing surface cannot turn valid textures into placehol
   assert(alpha.includes(255)&&alpha.includes(0))
 })
 
-test('fallback layers retain both window slots and transparent masks when all canvas reads fail',async t=>{
+test('fallback layers retain the shared window sheet and transparent foliage masks when all canvas reads fail',async t=>{
   const {flags,size}=sheets(t)
   flags.noCanvas=true
   const texture=await loadTextures(size)
@@ -72,9 +72,9 @@ test('fallback layers retain both window slots and transparent masks when all ca
   assert.deepEqual([width,height,depth],[size,size,32])
   const bytes=size*size*4
   const layer=i=>data.subarray(i*bytes,(i+1)*bytes)
-  assert.deepEqual(layer(15),layer(23))
+  assert(texture.userData.missing.includes(23))
   assert(layer(15).some(Boolean))
-  for(const i of [16,17,18,24])assert(layer(i).every(v=>v===0))
+  for(const i of [16,17,18,23,24])assert(layer(i).every(v=>v===0))
   assert(texture.userData.missing.includes('windows'))
   assert(texture.userData.missing.includes(16))
   texture.dispose()

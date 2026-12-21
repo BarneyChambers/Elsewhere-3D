@@ -1064,6 +1064,13 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*p;
 }
 `
+// Negative U selects the conifer sheet. The integer offset wraps away
+// in the sampler, retaining the leaf material's wind, snow and fall state.
+const cutoutSheet=`
+float cutoutLayer(int id,vec2 uv){
+ return id==14&&uv.x<-.5?23.:float(id);
+}
+`
 const ironwork=`
 ${reliefCuts}
 // The depth pass uses the same cutouts as the painted side. st.x runs
@@ -1089,7 +1096,7 @@ bool ironGap(vec2 uv){
  return rail>.023 && x>.058+.116*tip;
 }
 `
-export const shadowFragment=ironwork+`
+export const shadowFragment=ironwork+cutoutSheet+`
 varying float cutaway;
 uniform highp sampler2DArray book;
 flat varying int matID;
@@ -1097,7 +1104,7 @@ varying vec2 st;
 void main(){
  if(cutaway>.5)discard;
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.stairGlass})discard;
- if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
+ if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,cutoutLayer(matID,st))).a<.44)discard;
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
  if(matID==63&&ironGap(st))discard;
@@ -1107,7 +1114,7 @@ void main(){
  gl_FragColor=vec4(1.);
 }
 `
-export const fragment=globals+ironwork+`
+export const fragment=globals+ironwork+cutoutSheet+`
 #ifdef TAILORED
  ${clothFragment}
 #endif
@@ -1858,7 +1865,7 @@ void main(){
  #endif
  #if !defined(WINDOW_PASS) && !defined(RIGID_TRIM)
  if(m==14||m==16||m==17||m==18||m==24){
-   vec4 a=texture(book,vec3(st,float(m)));
+   vec4 a=texture(book,vec3(st,cutoutLayer(m,st)));
    if(a.a<.38)discard;
    if(m==24){
      vec2 uv=worldXZ*vec2(1.4,.96)+vp.y;

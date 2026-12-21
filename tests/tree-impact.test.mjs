@@ -178,3 +178,29 @@ test('standing crowns fit the distant tree and keep low sprays above the ground'
     }
   }
 })
+
+test('forest pines keep a clear understory and a bounded canopy in the static leaf batch',()=>{
+  const profiles=new Set()
+  for(let seed=0;seed<32;seed++){
+    const d={seed,box:centerBox([0,0],64),fs:[],blocks:[],shadows:[],solids:[],
+      env:{biome:'taiga'},base:new Batch(),near:new Batch(),
+      h:()=>17,solid(){this.solids.push({})},loot(){}}
+    const h=5.3+seed%11
+    assert.ok(tree(d,[0,0],'stand',h,'pine',true))
+    const {data}=d.base.bake()
+    assert.equal(d.solids.length,1)
+    let count=0,peak=0
+    for(let k=0;k<data.length;k+=STRIDE)if(data[k+8]===T.leaf){
+      const height=data[k+1]-17
+      assert.ok(height>2.34)
+      assert.ok(data[k+6]===-2||data[k+6]===-1)
+      peak=Math.max(height,peak)
+      count++
+    }
+    assert.ok(peak>=h&&peak<1.1*h)
+    assert.ok(count>=232&&count<=368)
+    assert.ok(d.base.n+d.near.n<=920)
+    profiles.add(count)
+  }
+  assert.ok(profiles.size>5)
+})
