@@ -172,7 +172,7 @@ for(const name of Object.keys(outfits)){
   test(name+' shares fitted walk and sprint arcs with the studio without changing source keys or playback',async()=>{
     let source,original,preview
     const a=await rig(name,(animations,sk)=>{
-      source=animations.filter(clip=>travelLoops.includes(clip.name))
+      source=animations.filter(clip=>travelLoops.includes(clip.name)||clip.name==='Idle_Talking_Loop')
       original=source.map(clip=>clip.clone().tracks)
       preview=motionClips(animations,sk,name,true)
     })
@@ -206,6 +206,18 @@ for(const name of Object.keys(outfits)){
       }
       mixer.stopAllAction()
     }
+    const talk=source.find(c=>c.name==='Idle_Talking_Loop')
+    const fitted=preview.clips.Idle_Talking_Loop
+    const {state,traits}=identity(changeBuild(starter,'Heavy'))
+    const gear=name==='female-mechanic'?state:equip(state,'toolRig')
+    preview.fit(gear,traits)
+    const gesture=fitted.tracks.find(t=>t.name==='LeftArm.quaternion')
+    const raised=gesture.values.slice()
+    preview.fit(remove(gear,'specialist'),traits)
+    assert.notDeepEqual(gesture.values,raised)
+    assert.deepEqual(fitted.tracks,talk.tracks)
+    preview.fit(gear,traits)
+    assert.deepEqual(gesture.values,raised)
     assert.deepEqual(source.map(c=>c.tracks),original)
   })
 
@@ -671,7 +683,7 @@ test('a companion looks back, pauses between phrases and returns to travel witho
   assert.equal(g.camYaw,0)
 })
 
-test('the fitted hands clear the tool pouches while listening, folding and lowering the arms',async()=>{
+test('the fitted hands clear the tool pouches while speaking, listening, folding and lowering the arms',async()=>{
   for(const [name,coat,turn] of [
     ['female-mechanic',null,'a'],['female-mechanic','parka','d'],['hiker','parka','a'],['fisherman','parka','d']
   ]){
@@ -697,5 +709,11 @@ test('the fitted hands clear the tool pouches while listening, folding and lower
       if(i%12===0)fittedClearance(a,true,belt)
     }
     assert(listened&&folded&&a.fold<.01)
+    g.talking=true
+    for(let i=0;i<240;i++){
+      pose(a,g)
+      if(i%6===0)fittedClearance(a,true,belt)
+    }
+    assert(a.talk>.1)
   }
 })

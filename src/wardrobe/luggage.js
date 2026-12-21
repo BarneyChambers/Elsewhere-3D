@@ -402,7 +402,8 @@ function toolPouch(b,c,s){
   // Keep both ends of each tool on one axis with a common joint blend.
   const seat=at(-25,971,12)
   const origin=b.fit(hip,...seat)
-  const up=b.fit(hip,s*167,1121,192).sub(origin).normalize()
+  const tip=s>0&&!b.person?.female?187:s*167
+  const up=b.fit(hip,tip,1121,192).sub(origin).normalize()
   const out=v().crossVectors(v(1,0,0),up).normalize()
   const right=v().crossVectors(up,out)
   // Angle the claw away from thick coat fronts.
