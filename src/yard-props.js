@@ -16,7 +16,7 @@ export function yardScene(tile,{p,u,out},kind,style,seed){
   // Ground accents follow the actual grade, including on sloping plots.
   const patch=(x,z,w,d,c,t,angle=0,lift=.023)=>n.drape(tile,q(x,z),dir(Math.atan2(u[1],u[0])+angle),lift,w,d,c,t)
   tile.shadows.push([p,1.68,.85,Math.atan2(u[1],u[0])])
-  scenes[kind]({m,n,u,y,q,point,box:block(m),detail:block(n),solid,patch,r,ink,wood,dye,frozen:style.city?.frozen})
+  scenes[kind]({m,n,u,y,q,point,box:block(m),detail:block(n),solid,patch,r,ink,wood,dye,tile,frozen:style.city?.frozen})
 }
 
 // Split logs left under a tied cover. Only the exposed ends need rounds.
@@ -92,17 +92,25 @@ function washing({m,n,q,point:a,y,box,detail,solid,patch,r,ink,wood,dye}){
   for(let j=0;j<4;j++)patch(r(-.707,-.394),r(.493,.741),.099,.031,gold,T.wood,r(-1,1),.038)
 }
 
-function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye,frozen}){
-  if(frozen){
+function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye,tile,frozen}){
+  // Probe the outer board edges as well as the centre. A wall may be
+  // level enough for seating but the last plank can still meet a bank.
+  let rise=0,low=0
+  if(frozen)for(const x of [-1.282,0,1.282])for(const z of [-.525,.186,.897]){
+    const dy=tile.h(q(x,z))-y
+    rise=Math.max(rise,dy)
+    low=Math.min(low,dy)
+  }
+  const deck=frozen&&rise-low<.077
+  if(deck){
     // Outdoor seats stand on old planks with a tread worn in front.
-    // Sink the base past the steepest grade accepted for a yard.
-    box(0,.186,-.055,2.486,.068,1.427,0x423735,T.wood)
+    box(0,.186,low-.033,2.486,rise-low+.046,1.427,0x423735,T.wood)
     for(let i=0;i<8;i++){
       const z=i*.178-.437
-      n.flat(q(r(-.027,.027),z),u,y+.017,2.51,.168,scale(wood,r(.65,1.13)),T.boards)
-      for(const end of [-1,1])n.flat(q(end*1.17,z),u,y+.019,.018,.02,iron)
+      n.flat(q(r(-.027,.027),z),u,y+rise+.017,2.51,.168,scale(wood,r(.65,1.13)),T.boards)
+      for(const end of [-1,1])n.flat(q(end*1.17,z),u,y+rise+.019,.018,.02,iron)
     }
-    n.flat(q(.145,.72),u,y+.021,1.55,.314,0x715541,T.grime)
+    n.flat(q(.145,.72),u,y+rise+.021,1.55,.314,0x715541,T.grime)
   }else patch(0,.204,2.48,1.48,ink,T.rug,r(-.055,.055))
   for(const s of [-1,1]){
     const x=s*.838
@@ -135,7 +143,7 @@ function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye,frozen}){
   n.pole(p,y+.558,.117,.045,ivory,T.ceramic,7,.058,false)
   n.pole(p,y+.672,.003,.053,0x43241c,T.solid,6)
   detail(-.383,.159,.583,.037,.069,.019,ivory,T.ceramic)
-  if(frozen)n.flat(q(.438,.694),dir(Math.atan2(u[1],u[0])-.392),y+.025,.225,.331,0xd8bc90,T.paper)
+  if(deck)n.flat(q(.438,.694),dir(Math.atan2(u[1],u[0])-.392),y+rise+.025,.225,.331,0xd8bc90,T.paper)
   else patch(.444,.691,.225,.331,0xd8bc90,T.paper,-.392,.036)
 }
 

@@ -233,3 +233,23 @@ test('the checkers table can be searched from the lane and stays empty after a r
   assert.deepEqual(restored.peekLoot(f),{})
   assert(!takeNearby(restored,f.id,counts[0][0]))
 })
+
+test('the winter deck sits level above a gentle slope in both directions',()=>{
+  for(const axis of [0,1])for(const grade of [-.027,-.02,0,.02,.027]){
+    const t=yard()
+    t.h=p=>grade*(p[axis]+(axis?.92:0))
+    yardScene(t,{p:[0,-.92],u:[1,0],out:[0,1]},'game',{city:{frozen:true},ink:0x274548},42)
+    const {data}=t.near.bake()
+    const top=new Set()
+    let count=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(data[i+8]!==T.boards)continue
+      const gap=data[i+1]-t.h([data[i],data[i+2]])
+      assert(gap>.009&&gap<.095,'board clearance '+gap+' at slope '+grade)
+      top.add(data[i+1])
+      count++
+    }
+    assert.equal(count,32)
+    assert.equal(top.size,1)
+  }
+})
