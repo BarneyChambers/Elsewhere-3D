@@ -5,6 +5,7 @@ import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression} from './expression.js'
+import {previewFloor,switchGait} from './walk.js'
 import {motionClips} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {studioHTML} from './wardrobe/studio-view.js'
@@ -240,6 +241,7 @@ export class Fitting{
       rig.skin.geometry.dispose()
       rig.skin.geometry=geo
     }
+    rig.raise=null
     rig.code=code;rig.stage=this.stage
   }
   transition(){
@@ -248,10 +250,16 @@ export class Fitting{
     const old=this.active
     this.active=this.actions[this.pose]
     if(old===this.active)return
-    old?.fadeOut(.22)
+    const fade=.22
+    old?.fadeOut(fade)
     this.active.reset().play()
     this.force=this.poseChanged=true
-    if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
+    if(old){
+      switchGait(old,this.active,this.actions[1],this.actions[2],fade)
+      this.active.fadeIn(fade)
+      this.rig.blendEnd=this.mixer.time+fade
+      this.blendingUntil=performance.now()+260
+    }
   }
   // Project the existing shadow plane only when the view changes. Using
   // the near and far edges accounts for perspective on tall setup sheets.
@@ -285,6 +293,14 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
+    if(this.rig.blendEnd){
+      const rig=this.rig
+      rig.root.position.y=0
+      if(this.mixer.time<rig.blendEnd){
+        rig.raise??=previewFloor(rig.skin)
+        rig.root.position.y=rig.raise()
+      }else rig.blendEnd=0
+    }
     if(this.rig.clock){
       this.rig.clock.value=this.mixer.time
       // Match the open walking hand and the softer fist at a sprint.

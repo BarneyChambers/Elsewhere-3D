@@ -486,7 +486,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [studio draft](src/wardrobe/studio-draft.js) · [studio layout](src/wardrobe/studio-view.js) · [studio styles](src/wardrobe/studio.css)
 - **Tests** [survivor studio](tests/survivor-studio.test.mjs)
-- **Source** [walking boot angles and Studio sprint contact](src/walk.js)
+- **Source** [walking boot angles, Studio contact and gait transitions](src/walk.js)
 - **Tests** [walk and sprint cycles with fitted soles](tests/walk.test.mjs)
 - **Source** [DNA format](src/dna-format.mjs) · [editor](src/wardrobe/editor.js) · [traits](src/wardrobe/dna.js) · [identity](src/wardrobe/identity.js) · [morph fields](src/wardrobe/morph.js)
 - **Source** [physique profiles and fit](src/wardrobe/physique.js) · [panel seams and cut edges](src/wardrobe/panels.js) · [fitted underwear](src/wardrobe/underwear.js) · [torso and neckline](src/wardrobe/bodice.js) · [limb sections](src/wardrobe/limbs.js) · [hands](src/wardrobe/hands.js) · [shoe lasts](src/wardrobe/footwear.js)

@@ -5,7 +5,7 @@ import {AnimationMixer,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {closeLoop,motionClips} from '../src/stride.js'
-import {walkClip} from '../src/walk.js'
+import {walkClip,previewFloor,switchGait} from '../src/walk.js'
 import {world,input} from './fixture.mjs'
 
 globalThis.self=globalThis
@@ -100,6 +100,45 @@ for(const name of Object.keys(outfits)){
       assert(height>-.004&&height<.009,'studio support '+height)
     }
     preview.forEach(b=>b.finish())
+  })
+
+  test(name+' clears the Studio floor when changing pace or coming to rest',async()=>{
+    const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
+    const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+    const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+    const {clips}=motionClips(animations,mesh.skeleton,name,true)
+    const actor=new Survivor({material:()=>({defines:{}})},name,{root,mesh,animations})
+    actor.pose(world({mode:'explore',outfit:name}),0,0)
+    const boots=actor.feet.legs.map(leg=>boot(actor.clothes,leg))
+    const mixer=new AnimationMixer(root),raise=previewFloor(actor.clothes)
+    const [idle,walk,sprint,talk]=[clips.Standing,clips.walk,clips.Sprint_Loop,clips.Idle_Talking_Loop]
+      .map(clip=>mixer.clipAction(clip))
+    for(const [from,to] of [[walk,sprint],[sprint,walk],[idle,sprint],[sprint,idle],[walk,talk],[talk,walk]]){
+      for(let j=0;j<8;j++){
+        root.rotation.y=j*.71
+        from.reset().play()
+        from.time=from.getClip().duration*j/8
+        mixer.update(0)
+        from.fadeOut(.22)
+        to.reset().play().fadeIn(.22)
+        switchGait(from,to,walk,sprint,.22)
+        if(from===idle||to===idle||from===talk||to===talk)assert.equal(to.time,0)
+        else{
+          const phase=a=>(a.time+.11)/a.getClip().duration-(a===walk?.5:.11)
+          const beat=phase(from)-phase(to)
+          assert(Math.abs(beat-Math.round(beat))<1e-6)
+        }
+        for(let i=1;i<=15;i++){
+          mixer.update(1/60)
+          root.position.y=0
+          if(i/60<.22)root.position.y=raise()
+          root.updateMatrixWorld(true)
+          assert(root.position.y<.065)
+          for(const b of boots)assert(b.sample().low>-.006,'boot crossed the shadow plane')
+        }
+        mixer.stopAllAction()
+      }
+    }
   })
 
   test(name+' rolls through the Studio sprint and leaves the live contact tracks intact',async()=>{
