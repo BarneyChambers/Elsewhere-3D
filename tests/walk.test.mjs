@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {AnimationMixer,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
-import {closeLoop} from '../src/stride.js'
+import {closeLoop,motionClips} from '../src/stride.js'
 import {walkClip} from '../src/walk.js'
 import {world,input} from './fixture.mjs'
 
@@ -21,8 +21,7 @@ function boot(skin,leg){
   for(let i=0;i<p.count;i++)if(p.getY(i)<.04&&p.getX(i)*ankle.x>0)sole.push(i)
   let push=0
   return {
-    check(time){
-      const phase=(time+leg.offset)%1
+    sample(){
       let heel=Infinity,ball=Infinity,low=Infinity
       for(const i of sole){
         const z=p.getZ(i)-ankle.z
@@ -31,7 +30,11 @@ function boot(skin,leg){
         if(z>.05&&z<.115)ball=Math.min(ball,y)
         low=Math.min(low,y)
       }
-      const bend=toe.quaternion.angleTo(localToe)
+      return {heel,ball,low,bend:toe.quaternion.angleTo(localToe)}
+    },
+    check(time){
+      const phase=(time+leg.offset)%1
+      const {heel,ball,low,bend}=this.sample()
       assert(bend<.26,'toe bend '+bend)
       if(phase>.75&&phase<.85)push=Math.max(push,bend)
       if(Math.abs(phase-.5)<.105){
@@ -97,5 +100,46 @@ for(const name of Object.keys(outfits)){
       assert(height>-.004&&height<.009,'studio support '+height)
     }
     preview.forEach(b=>b.finish())
+  })
+
+  test(name+' rolls through the Studio sprint and leaves the live contact tracks intact',async()=>{
+    const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
+    const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+    const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+    const source=closeLoop(animations.find(a=>a.name==='Sprint_Loop').clone())
+    const preview=motionClips(animations,mesh.skeleton,name,true).clips.Sprint_Loop
+    const actor=new Survivor({material:()=>({defines:{}})},name,{root,mesh,animations})
+    const live=actor.clips.Sprint_Loop
+    const legs=t=>/(Leg|Foot|ToeBase)\.quaternion$/.test(t.name)
+    assert.deepEqual(live.tracks.filter(legs),source.tracks.filter(legs))
+    assert.deepEqual(preview.tracks.filter(t=>!legs(t)),live.tracks.filter(t=>!legs(t)))
+    assert.equal(preview.tracks.length,live.tracks.length)
+    assert.equal(preview.duration,source.duration)
+    actor.pose(world({mode:'explore',outfit:name}),0,0)
+    const mixer=new AnimationMixer(root)
+    const boots=actor.feet.legs.map(leg=>boot(actor.clothes,leg))
+    const ankle=leg=>leg.boot.getWorldPosition(new Vector3()).setY(0)
+    const travel=[]
+    mixer.clipAction(live).play()
+    for(let i=0;i<=160;i++){
+      mixer.setTime(live.duration*i/160)
+      travel.push(actor.feet.legs.map(ankle))
+    }
+    mixer.stopAllAction()
+    mixer.clipAction(preview).play()
+    for(let i=0;i<=160;i++){
+      mixer.setTime(preview.duration*i/160)
+      root.updateMatrixWorld(true)
+      for(const [j,leg] of actor.feet.legs.entries()){
+        const t=(i/160+leg.offset)%1
+        const {heel,ball,low,bend}=boots[j].sample()
+        assert(ankle(leg).distanceTo(travel[i][j])<.004,'sprint reach changed')
+        assert(low>-.005&&bend<.29,'sole or toe at '+t+' '+[low,bend])
+        if(t>=.05&&t<=.175)assert(ball<.012,'supporting sole '+ball)
+        if(t>=.06&&t<=.11)assert(heel<.012&&bend<.06,'landing '+[heel,bend])
+        if(t>=.17&&t<=.18)assert(heel-ball>.017&&bend>.13,'no toe-off')
+        if(t%.5>.31&&t%.5<.37)assert(low>.07,'lost sprint flight')
+      }
+    }
   })
 }
