@@ -2,6 +2,7 @@ import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
 import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
 import {surfaces} from './furnishings.js'
+import {chairFrame,diningDepth,diningOffset} from './fitted-seats.js'
 
 const paper=0xe2d2ac,cream=0xd7c9ab,brass=0xb59054,dark=0x28302e,steel=0x787e77,red=0xa33623
 // Thin glaze, dials and curved lids only need a front face. Share the
@@ -269,6 +270,42 @@ function breakfast(s,x,z,ink){
   placeSetting(s,x,z,ink)
   mug(s,x+.292,z-.077,cream)
 }
+
+// Only dress seats that survived the final aisle and reach checks. The
+// same frame turns the cutlery and the searchable toast towards the diner.
+function mealFrames(f){
+  const frames=[],q=basis(f.p,f.u)
+  for(let i=0;i<(f.chairSlots||f.chairs);i++){
+    if(f.chairSlots&&!(f.chairMask&(1<<i)))continue
+    const {x,hand}=chairFrame(f,i)
+    frames.push({p:q(x,diningOffset(f)+hand*(diningDepth(f)/2-.204)),
+      u:hand>0?f.u:[-f.u[0],-f.u[1]],x,hand})
+  }
+  frames.sort((a,b)=>Math.abs(a.x)-Math.abs(b.x)||b.hand-a.hand)
+  if(!frames.length)frames.push({p:q(-.218,0),u:f.u,prep:true})
+  return frames
+}
+
+function homeMeal(m,f,y,style,empty){
+  const [first,second]=mealFrames(f),s=surface(m,first,y)
+  if(first.prep){
+    s.box(0,0,0,.47,.032,.313,0xa4794e,T.wood,-.045)
+    for(let i=0;i<4;i++)s.box(.115,.093-i*.041,.032,.022,.004,.012,cream,T.slab,i)
+  }else placeSetting(s,0,0,style.ink)
+  mug(s,first.prep?.323:.267,-.085,cream)
+  if(f.ledge&&!first.prep&&!style.sparse){
+    // A folded paper on the spare half of the breakfast table.
+    s.box(.598,-.116,0,.312,.014,.414,paper,T.cloth,.061)
+    s.flat(.603,-.118,.015,.296,.402,cream,T.paper,.061)
+    s.flat(.611,-.268,.017,.251,.024,style.ink,T.solid,.061)
+    s.flat(.612,-.234,.017,.25,.005,style.spot,T.solid,.061)
+  }
+  if(!empty){
+    s.box(-.035,0,.033,.155,.026,.15,0xbb773b,T.slab,-.13)
+    s.box(-.035,0,.059,.142,.012,.143,0xf7b539,T.slab,-.21)
+  }
+  if(second&&!style.sparse)placeSetting(surface(m,second,y),0,0,style.spot)
+}
 function market(s,scene,c,r,empty){
   // Old enamel weighing scales with a brass bezel and shallow steel pan.
   s.box(.317,.021,0,.348,.049,.249,dark,T.metal)
@@ -437,7 +474,8 @@ export function placeFind(tile,room,place){
   const [item,name,x,z]=finds[place],id=room.id+'/display'
   const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
   const {point}=surface(null,f,0,r)
-  tile.loot(id,point(x,z),room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
+  const p=place==='meal'&&homeKitchen(room)?surface(null,mealFrames(f)[0],0).point(-.035,0):point(x,z)
+  tile.loot(id,p,room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
   room.display={id,item}
 }
 // A flat above a shop has its own home layout. Staff kitchens and
@@ -475,7 +513,8 @@ export function dressFurniture(m,room,style,empty=false){
       else if(['hotel','salon','clothes','sewingRoom','departure'].includes(scene))linens(s,-.058,0,ink)
       else if(['radio','electronics','lateShow'].includes(scene))radio(s,-.207,0,ink)
       else if(['civic','office','bank','letters','traveller'].includes(scene))correspondence(s,0,0,ink)
-      else if(['coffee','restaurant','meal','pieDay'].includes(scene))breakfast(s,-.131,-.029,ink)
+      else if(scene==='meal'||scene==='pieDay')mug(s,-.131,-.029,ink)
+      else if(scene==='coffee'||scene==='restaurant')breakfast(s,-.131,-.029,ink)
       else if(['garden','florist','seedlings'].includes(scene)||r()<.24)flowers(s,.217,-.019,spot,r)
       else hardbacks(s,.133,-.021,ink,r)
     }else if(type==='counter'){
@@ -491,12 +530,14 @@ export function dressFurniture(m,room,style,empty=false){
       else hardbacks(s,-.57,-.067,ink,r)
       if(r()<.65)mug(s,.674,.093,spot)
     }else if(type==='bench'||type==='table'||type==='dining'){
-      if(f===focus)firstTable(s,style,r,empty)
+      if(f===focus&&scene==='meal'&&homeKitchen(room))homeMeal(m,f,room.y+height,style,empty)
+      else if(f===focus)firstTable(s,style,r,empty)
       else if(others++<6&&r()>(style.sparse?.65:.29)){
         if(scene==='hardware'||scene==='auto')workbench(s,scene,spot,r)
         else if(scene==='medical')dispensary(s,-.18,0,ink)
         else if(['books','school','civic','office','bank'].includes(scene))hardbacks(s,.216,-.058,ink,r)
-        else if(scene==='coffee'||scene==='meal'||scene==='restaurant')breakfast(s,r(-.41,.16),r(-.208,.24),spot)
+        else if(scene==='meal')mug(s,r(-.41,.16),r(-.208,.24),spot)
+        else if(scene==='coffee'||scene==='restaurant')breakfast(s,r(-.41,.16),r(-.208,.24),spot)
         else if(scene==='pub')lastOrders(s,spot,r)
         else if(r()<.58)mug(s,r(-.421,.231),r(-.218,.213),ink)
         else correspondence(s,r(-.393,.348),0,ink)

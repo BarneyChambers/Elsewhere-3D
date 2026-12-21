@@ -1,6 +1,6 @@
 import {T} from './mesh.js'
 import {add,at,basis,normal,scale,TAU} from './geo.js'
-import {chairFrame,writingDepth} from './fitted-seats.js'
+import {chairFrame,diningDepth,diningOffset,writingDepth} from './fitted-seats.js'
 
 // Street distance only. Preserve the installed dimensions, seat heights,
 // work surfaces and glazing while dropping small items behind the windows.
@@ -45,10 +45,15 @@ export function streetFitting(g,f,s){
       break
     case 'desk':case 'coffeeTable':case 'table':case 'dining':{
       const desk=type==='desk',top=desk?.765:h
-      const depth=desk?writingDepth(f):f.chairs?.821:d
-      const z=desk?(depth-d)/2:0
+      const depth=desk?writingDepth(f):diningDepth(f)
+      const z=desk?(depth-d)/2:diningOffset(f)
       for(const side of [-1,1])box(side*w*.42,z,0,.063,top-.077,depth*.86,s.trim,T.wood)
       box(0,z,top-.077,w,.077,depth,s.wood,T.wood)
+      if(f.ledge&&f.chairs){
+        const c=chairFrame(f)
+        box(c.x,c.z,c.h-.067,.437,.067,c.depth,s.ink,T.cloth)
+        box(c.x,c.z+.173,.012,.391,.892,.042,s.wood,T.wood)
+      }
       if(desk){
         if(f.stationKit?.machine==='typewriter')box(0,z,top,.385,.159,.336,0x627371,T.enamel)
         else box(.083,z-.074,top,.588,.47,.167,0x393938,T.metal)

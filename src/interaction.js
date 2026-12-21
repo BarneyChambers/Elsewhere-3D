@@ -1,5 +1,5 @@
 import {groundStep} from './ground-motion.js'
-import {passageObstructed,pocketPull} from './pocket-doors.js'
+import {inPassage,passageObstructed,pocketPull} from './pocket-doors.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
 import {add,sub,clamp,clip,dist,dist2,dot,facing,right,normal,unit,heading,turn,lerp} from './geo.js'
@@ -109,6 +109,9 @@ function findApproach(g,obj,door,side,wasOpen,contact,clip){
     const pos=add(add(contact.p,facing(yaw),-distance),right(yaw),shift)
     if(dist2(g.p,pos)>2.67**2)continue
     const point=space.move(g.p,sub(pos,g.p),g.y,.337)
+    // Reaching for a parked panel must not walk the actor into the path
+    // of the leaf and cancel their own close at the contact marker.
+    if(door&&obj.pocket&&inPassage(obj,point,g.y))continue
     const error=dist(point,pos)
     if(error>(door?.16:.94)||space.water(point)||!space.get(point))continue
     const y=space.ground(point,g.y)

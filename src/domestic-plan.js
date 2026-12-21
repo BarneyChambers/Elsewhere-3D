@@ -1,9 +1,10 @@
 import {add,basis,clamp,dist,hash,normal,random} from './geo.js'
 import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
-import {alongRun,bathroom,neighbour,privateRoom} from './room-runs.js'
+import {alongRun,bathroom,compactBathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
 import {chairFrame} from './fitted-seats.js'
+import {homeStory} from './places.js'
 import {sharedRooms} from './shared-homes.js'
 import {apartmentPlan} from './apartment-plan.js'
 
@@ -88,7 +89,14 @@ function kitchenRun(site,p,compact){
 }
 
 function openWash(site,p,compact){
-  const options={zone:'washing',params:{basin:true},exhaustive:p.pass>=2}
+  const upstairs=!!site.room.level
+  // Keep the washstand and its save key when the returns cannot fit. In
+  // an open upstairs space the rail serves a laundry basket instead.
+  if(!compact&&upstairs){
+    const wc=compactBathroom(site,p.wash)
+    if(wc)return wc
+  }
+  const options={zone:'washing',params:upstairs?{basin:true,laundry:true}:{basin:true},exhaustive:p.pass>=2}
   return !compact&&alongRun(site,'washbasin',[1.249,.61,1.78],p.wash,options)||
     alongRun(site,'washbasin',[.49,.33,1.78],p.wash,
       {...options,params:{basin:true,compact:true},step:.18,pad:.118,gap:.026,solid:true})||
@@ -317,6 +325,11 @@ function meals(site,cook,p){
     const table=place(option)
     if(table)return table
   }
+  if(room.level&&homeStory(room)==='meal'){
+    const ledge=alongRun(site,'table',[1.338,1.218,.805],cook.p,
+      {zone:'dining',clearance:.84,params:{group:'dining',chairs:1,ledge:true}})
+    if(ledge)return ledge
+  }
   return alongRun(site,'table',[Math.min(w,1.72),.809,.805],cook.p,{zone:'dining',params:{group:'dining'}})||
     alongRun(site,'table',[1.338,.72,.805],p.lounge,{zone:'dining',params:{group:'dining'}})
 }
@@ -354,10 +367,11 @@ function extras(site,p,seat,bed,desk){
     return f
   }
   if(!room.fittings.some(f=>f.type==='wardrobe')){
-    const wardrobe=addOne('wardrobe',[r(1.23,1.96),.623,2.13],bed.p,{height:2.13})
+    const pull=room.level?{clearance:.72,params:{drawers:true},fallback:[.946,.467,.688]}:null
+    const wardrobe=addOne('wardrobe',[r(1.23,1.96),.623,2.13],bed.p,{height:2.13,...pull})
     // Low clothes drawers carry the same persistent cache as a wardrobe.
     // A window over a short run rules out tall doors, not clothes storage.
-    if(!wardrobe)addOne('wardrobe',[1.23,.552,.688],bed.p,{height:.688})
+    if(!wardrobe)addOne('wardrobe',[1.23,.552,.688],bed.p,{height:.688,...pull})
   }
   if(!desk&&available>43)workspace(site,p)
   if(available>59||garden)
