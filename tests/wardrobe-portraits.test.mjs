@@ -11,6 +11,7 @@ import {Tailor} from '../src/wardrobe/tailor.js'
 import {leg} from '../src/wardrobe/patterns.js'
 import {bodice} from '../src/wardrobe/bodice.js'
 import {hand} from '../src/wardrobe/equipment.js'
+import {headgear} from '../src/wardrobe/headgear.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 
@@ -94,6 +95,37 @@ test('beard length moves a broad chin, and face coverings suppress the beard',()
     assert(chin(29)<chin(8)-14)
     assert.equal(beard(29,{respirator:true}).length,0)
     assert.equal(beard(29,{mask:'balaclava'}).length,0)
+  }
+})
+
+test('chin hairs share the beard grain and the rear edges follow the cheek below both ears',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const name of ['hiker','fisherman'])for(const hat of [null,'beanie'])for(const wide of [false,true]){
+    const jaw=wide?1.126:.938,width=wide?1.056:.955
+    const b=portrait(name,0,{hat},{jaw,width,beardLength:wide?29:8})
+    const eye=b.fit('Head',0,1640,0),size=.57+.43*b.scale
+    const firstEar=b.points.findIndex((_,i)=>b.finishData[4*i]===-4)
+    const samples=[0,0]
+    for(const [i,p] of b.points.entries()){
+      if(b.finishData[4*i]!==-3)continue
+      const {x,y,z}=p.clone().sub(eye).multiplyScalar(1/size)
+      if(y< -85&&z>0)assert(b.texels[2*i],name+' unshaded triangle at the chin')
+      if(y> -25||y< -55||z<12||z>14||Math.abs(x)<55)continue
+      // Cast inwards from both sides. Ignore the ear and hair itself.
+      const sign=Math.sign(x)
+      ray.direction.set(-sign,0,0)
+      ray.origin.copy(p).addScaledVector(ray.direction,-10*size)
+      let gap=Infinity
+      for(let j=0;j<b.triangles.length;j+=3){
+        const a=b.triangles[j],c=b.triangles[j+1],d=b.triangles[j+2]
+        if(a>=firstEar)break
+        if(ray.intersectTriangle(b.points[a],b.points[c],b.points[d],false,hit))
+          gap=Math.min(gap,sign*(p.x-hit.x)/size)
+      }
+      assert(gap>0&&gap<1.3,name+' cheek gap '+gap+' mm')
+      samples[+(sign>0)]++
+    }
+    assert(samples.every(n=>n>=3),name+' sample both sideburns')
   }
 })
 
@@ -409,6 +441,31 @@ test('close waves and bobs share a continuous strand surface from crown to movin
       assert(b.uv[2*i]>0)
       assert.equal(b.uv[2*i+1],b.uv[2*crown+1])
       assert(b.texels[2*i]>0)
+    }
+  }
+})
+
+test('the Beach tourist ribbon covers the crown all the way around at each detail',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const lod of [0,1,2]){
+    const b=new Tailor(tall,3,lod,42)
+    headgear.sunHat(b,{color:0xd5af71})
+    const low=Math.min(...b.points.map(p=>p.y))
+    for(const [i,p] of b.points.entries())if(p.y===low)assert(b.normals[i].y<-.8)
+    for(const y of [47,54,61])for(let k=0;k<64;k++){
+      const a=(k+.5)*Math.PI/32
+      ray.direction.set(Math.sin(a),0,Math.cos(a))
+      ray.origin.copy(b.fit('Head',0,1640+y,-4)).addScaledVector(ray.direction,-240)
+      let distance=Infinity,red=false
+      for(let i=0;i<b.triangles.length;i+=3){
+        const [u,v,w]=b.triangles.slice(i,i+3)
+        if(!ray.intersectTriangle(b.points[u],b.points[v],b.points[w],false,hit))continue
+        const d=hit.distanceToSquared(ray.origin)
+        if(d>=distance)continue
+        distance=d
+        red=b.color[3*u]>2*b.color[3*u+1]
+      }
+      assert(red,'straw through ribbon at detail '+lod+' height '+y+' angle '+a)
     }
   }
 })
