@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {panorama} from '../src/panorama.js'
-import {lineColour} from '../src/aerial.js'
-import {centerBox} from '../src/geo.js'
+import {World} from '../Elsewhere/src/world.js'
+import {Land} from '../src/tiles.js'
+import {canopy,lineColour} from '../src/aerial.js'
+import {centerBox,inShape} from '../src/geo.js'
 
 test('flight extends streets, roads and windows using the same zoom 16 geometry',()=>{
   const building={kind:'area',id:'a',tags:{building:'house','roof:material':'roof_tiles'},
@@ -63,3 +65,19 @@ test('the forest skyline retains visible crowns through a diagonal survey change
   assert.deepEqual(visible(0),visible(256))
 })
 
+test('a mapped conifer stand stays wooded at the Halcyon steppe boundary in both views',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  const origin=[-5800064,-1180160],east=[origin[0]+128,origin[1]]
+  assert.equal(w.terrainAt(...origin).biome,'steppe')
+  assert.equal(w.terrainAt(...east).biome,'taiga')
+  const fs=w.query(centerBox(origin,550),16)
+  const forest=fs.filter(f=>f.tags.natural==='wood'&&f.tags.leaf_type==='needleleaved')
+  const far=canopy(land,fs,origin,288)
+  const pines=new Map(far.filter(t=>t[2]===2).map(([p,h])=>[p.join(),h]))
+  for(const i of [-45313,-45312]){
+    const d=land.generate(i,-9220,0,'explore')
+    const trunks=d.solids.filter(s=>s.a===s.b&&s.h>3&&forest.some(f=>inShape(s.a,f)))
+    assert.ok(trunks.length>70)
+    for(const {a,h} of trunks)assert.ok(Math.abs(pines.get(a.join())*.62-h)<1e-6,'missing conifer at '+a)
+  }
+})
