@@ -16,6 +16,10 @@ const sides=[-1,1]
 const maleCuts=['crop','part','pompadour','caesar','fade','curls','crop','quiff','topknot','waves','brush','fade']
 const femaleCuts=['bob','lob','braid','chignon','ponytail','waves','pixie','curls','coils','fringe','topknot','plaits']
 export const haircuts=female=>female?femaleCuts:maleCuts
+
+// Legacy survivor codes put more of the six-bit range into a shaved
+// face. Keep those probabilities and saved looks when using named styles.
+export const beardStyle=value=>value<.17?2:value<.4?1:0
 function blend(a,b,t){
   const channel=k=>Math.round(mix(a>>k&255,b>>k&255,t))<<k
   return channel(16)|channel(8)|channel(0)
@@ -32,7 +36,7 @@ export function features({seed,stage,preset},female=false,traits,build,bodySeed=
   const base=skinTones[traits?traits[36]>>3:Math.abs(seed)%skinTones.length]
   const skin=loss?blend(base,pallor[Math.floor(at(36)*4)],.42+.43*loss):base
   const cuts=haircuts(female)
-  const style=Math.floor(at(21)*cuts.length)
+  const style=Math.floor(at(21)*cuts.length),facial=female?0:beardStyle(at(23))
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
   const physique=proportions(bodySeed,female,traits,build)
   return {
@@ -49,8 +53,8 @@ export function features({seed,stage,preset},female=false,traits,build,bodySeed=
     mouth:range(16,20,26.5),smile:range(17,-.5,2.7),
     lip:shape(18,2.9,4.9,4.1,6.3),cheek:shape(19,-2.2,2.2,.2,4.7),
     chin:shape(20,-1.5,3.4,-4.5,1.6),style,hairstyle:cuts[style],part:at(22)>.5?-1:1,
-    open:loss?range(40,11,17)+loss*14:0,stubble:!female&&at(23)<.4,ear:shape(24,.89,1.1,.82,1.02),
-    beard:!female&&at(23)<.17,cleft:shape(25,0,2.7,0,1.1),
+    open:loss?range(40,11,17)+loss*14:0,stubble:facial>0,ear:shape(24,.89,1.1,.82,1.02),
+    beard:facial===2,cleft:shape(25,0,2.7,0,1.1),
     beardLength:range(31,8,29),strand:range(32,.83,1.16),volume:range(33,.87,1.13),
     cheekbone:shape(34,-1.9,1.7,.3,3.2),ridge:shape(35,.7,3.8,-1.4,1.1)
   }
@@ -163,6 +167,13 @@ function complexion(b,f,i,x,y,z){
     px=316-119*Math.abs(1-Math.abs(z)/42)
     py=356+limit((7-u)/91)*284
     mask=.72*limit((52-z)/19)*limit((a-28)/32)*limit((u+96)/21)
+  }
+  // Soften the dark stubble printed on the male face when shaved.
+  // Retain the lips, nose and the shadow beneath the chin.
+  if(!female&&!f.loss&&!f.stubble&&u< -27&&z>0){
+    const jaw=limit((-u-53+.37*a)/11)*limit((u+103)/12)*limit(z/38)
+    const lips=limit((Math.abs(u+63)-5)/9)+limit((a-f.mouth)/8)
+    mask*=1-.7*jaw*limit(lips)
   }
   const j=4*i
   // Infection stage and blood setting are constant over each head.
