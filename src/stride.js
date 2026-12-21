@@ -67,6 +67,8 @@ export function sprintClip(sprint,run){
 // roll of the chest. Peaks are fractions of the native cycle, opposite the
 // reaching boot. Angles are measured from the vertical in radians.
 const strides={
+  Crouch_Fwd_Loop:{peak:.13,arm:.15,swing:.21,fore:1.53,reach:.09,gaze:.18,clearance:1.25,samples:18},
+  Crouch_Idle_Loop:{peak:.13,arm:.14,swing:.027,fore:1.57,reach:.042,gaze:.17,clearance:1.25,samples:14},
   walk:{peak:.73,arm:-.106,swing:.32,fore:.274,reach:.475,gaze:.167,clearance:1.04},
   run:{peak:.59,arm:-.23,swing:.57,fore:1.20,reach:.79,gaze:.224,clearance:1.5},
   Sprint_Loop:{peak:.39,arm:-.164,swing:.676,fore:1.44,reach:.98,gaze:.18,clearance:1.62}
@@ -93,7 +95,8 @@ function armBind(skeleton){
 function strideClip(clip,bind,arms){
   const gait=strides[clip.name],walking=clip.name==='walk'
   const sprint=clip.name==='Sprint_Loop'
-  const samples=32,times=new Float32Array(samples+1)
+  const crouched=clip.name.startsWith('Crouch_')
+  const samples=gait.samples||32,times=new Float32Array(samples+1)
   const source={},keys={},axes={LeftArm:[],RightArm:[]}
   for(const track of clip.tracks)if(track.name.endsWith('.quaternion')){
     const joint=track.name.split('.')[0]
@@ -124,10 +127,15 @@ function strideClip(clip,bind,arms){
       // arc, then bring the hand inward as it rises past the belt.
       const swing=sign*Math.cos(angle),follow=sign*Math.cos(angle-.21)
       const cross=Math.max(0,(follow+.4)/1.4)**2
-      const width=(walking?.228:.18)+(sprint?.085:.025)*Math.max(0,-swing)
-      const reach=.137+(sprint?.066:0)*Math.max(0,-follow)-(walking?.29:.6)*cross
-      const upper=rotate(-gait.arm-gait.swing*swing,0,sign*width).multiply(bind[arm])
-      const lower=rotate(-gait.fore-gait.reach*follow,0,sign*reach)
+      // Low hands counterbalance the bent trunk. Keep the elbows
+      // out and the wrists ahead of a rising knee on both half steps.
+      const width=crouched?.31+.07*swing:(walking?.228:.18)+(sprint?.085:.025)*Math.max(0,-swing)
+      const reach=crouched?.076:.137+(sprint?.066:0)*Math.max(0,-follow)-(walking?.29:.6)*cross
+      // The right knee stays tucked high in the resting crouch.
+      // Let the free arm settle below the one guarding that knee.
+      const relax=clip.name==='Crouch_Idle_Loop'&&sign===1
+      const upper=rotate(-gait.arm-gait.swing*swing+(relax?.10:0),0,sign*width).multiply(bind[arm])
+      const lower=rotate(-gait.fore-gait.reach*follow+(relax?.19:0),0,sign*reach)
       const palm=lower.clone().multiply(rotate(-.04+.068*sign*Math.sin(angle),-sign*.205,-sign*.19)).multiply(bind[hand])
       lower.multiply(bind[fore])
       axes[arm].push(new Vector3(0,0,sign).applyQuaternion(socket.clone().invert()))
@@ -152,11 +160,12 @@ function strideClip(clip,bind,arms){
 export function motionClips(animations,skeleton,name,preview=false){
   const clips=Object.fromEntries(animations.map(a=>[a.name,a]))
   const arms=[],bind=armBind(skeleton)
-  for(const key of preview?Object.keys(strides):travelLoops)clips[key]=closeLoop(clips[key].clone())
+  const poses=preview?['walk','Sprint_Loop']:Object.keys(strides)
+  for(const key of preview?[...poses,'run']:[...travelLoops,'Crouch_Idle_Loop'])clips[key]=closeLoop(clips[key].clone())
   clips.walk=walkClip(clips.walk,skeleton,preview)
   clips.Sprint_Loop=sprintClip(clips.Sprint_Loop,clips.run)
   if(preview)clips.Sprint_Loop=previewSprint(clips.Sprint_Loop,skeleton)
-  for(const key in strides)if(!preview||key!=='run')clips[key]=strideClip(clips[key],bind,arms)
+  for(const key of poses)clips[key]=strideClip(clips[key],bind,arms)
   clips.Idle_Talking_Loop=talkingClip(clips.Idle_Talking_Loop,skeleton)
   clips.Standing=standingClip(clips.Idle_Loop,skeleton,name,clips.Idle_Talking_Loop)
   const q=new Quaternion(),offset=new Quaternion()

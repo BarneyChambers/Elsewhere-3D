@@ -1,6 +1,6 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
 import {fitUnderwear} from './underwear.js'
-import {binding,cargo,panelPoint,sew} from './stitch.js'
+import {binding,cargo,panelPoint,sew,snap,toggle} from './stitch.js'
 import {onChest} from './panels.js'
 import {bodice} from './bodice.js'
 import {tint,limit} from './tailor.js'
@@ -65,6 +65,9 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
   const c=g.color,dark=tint(c,.68),light=tint(c,1.21)
   const tab=(col,x,y,w,h,d=9,rz=0)=>b.box(chest,col,x,y,z+6,w,h,d,0,0,rz)
   const grid=b.outer.grid
+  const fitted=b.sleeveTop===g.id
+  const field=fitted&&g.id==='fieldJacket'
+  const oilskin=fitted&&g.id==='raincoat'&&b.sleeveSides.length===2
   // Use the cut edge for ribbed and V-neck garments. A stiff raised
   // collar is reserved for a sealed or band collar.
   const bib=neck==='lapel'||neck==='wrap'||neck==='wing'
@@ -76,9 +79,17 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     // collar folds. A fixed plate leaves the body on narrow shoulders.
     for(const s of sides){
       const at=(u,y,rise,col)=>panelPoint(b,grid,0,.5+s*u,y,col,rise)
-      const tip=[at(.077,1341,4,dark),at(.094,1346,5,light)]
+      const tip=field?[at(.081,1342,7,dark),at(.092,1345,9,light)]:
+        [at(.077,1341,4,dark),at(.094,1346,5,light)]
       const fold=[at(.019,1401,9,tint(c,1.39)),at(.159,1404,12,light)]
       const rim=[at(.084,1466,3,c),at(.176,1466,4,light)]
+      if(field){
+        const edge=tint(c,.45)
+        const low=[at(.081,1337,2,edge),at(.097,1341,2,edge)]
+        const under=[at(.012,1399,2,edge),at(.166,1402,3,edge)]
+        b.join(low,tip,true)
+        for(let k=0;k<2;k++)b.join([low[k],under[k]],[tip[k],fold[k]],true)
+      }
       b.join(tip,fold,true)
       b.join(fold,rim,true)
     }
@@ -96,6 +107,30 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     b.loft(chest,dark,[[1260,104,52,0,-138],[1363,162,86,0,-132],[1472,139,94,0,-83],[1502,95,58,0,-63]])
     if(b.close)for(const s of sides){
       const u=.5+s*.084,y=1248+s*18
+      if(oilskin){
+        // Let each cord fall outside the wooden toggles. Pin both
+        // edges over the slope of the chest and finish in a metal tip.
+        let last
+        const band=(h,x,r,w=.005,dye=ivory)=>{
+          const row=[panelPoint(b,grid,0,.5+s*x-w,h,tint(dye,.70),r),
+            panelPoint(b,grid,0,.5+s*x+w,h,dye,r)]
+          if(last)b.join(last,row,true)
+          last=row
+        }
+        const tip=.132+.009*s
+        band(y,tip,7,.005,ink)
+        band(y+11,tip+.002,8,.007,steel)
+        band(y+14,tip+.003,9,.007,ink)
+        band(y+19,tip+.004,8)
+        band(1296,.139,8)
+        band(1348,.134,9)
+        band(1384,.123,9)
+        band(1408,.111,8)
+        band(1430,.098,6)
+        band(1450,.088,5)
+        band(1466,.085,3,.007,dark)
+        continue
+      }
       sew(b,grid,ivory,[[y,u-.007,u+.007,5,ink],[y+13,u-.006,u+.006,7],
         [1363,u-.012,u+.002,6],[1430,u-.006,u+.008,5],[1466,u-.007,u+.007,3,c]])
     }
@@ -108,6 +143,14 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     for(const s of sides){
       if(trim==='pocket'&&s<0)continue
       const u=.5+s*.177
+      if(field){
+        sew(b,grid,c,[[1227,u-.069,u+.069,2,dark],[1240,u-.094,u+.094,7],[1283,u-.094,u+.094,9],
+          [1304,u-.094,u+.094,5,tint(c,.49)],[1320,u-.094,u+.094,3,dark]])
+        sew(b,grid,light,[[1286,u-.018,u+.018,9,tint(c,.46)],[1294,u-.076,u+.076,13],
+          [1304,u-.098,u+.098,13],[1336,u-.098,u+.098,4,c]])
+        snap(b,grid,u,1304,14)
+        continue
+      }
       sew(b,grid,c,[[1234,u-.068,u+.068,3,dark],[1243,u-.098,u+.098,6],[1303,u-.101,u+.101,7],
         [1325,u-.101,u+.101,3]])
       if(trim!=='pocket')sew(b,grid,light,[[1299,u-.084,u+.084,8,dark],[1306,u-.105,u+.105,11],[1337,u-.105,u+.105,3]])
@@ -132,12 +175,18 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     sew(b,grid,steel,[[1340,u-.014,u+.014,12],[1371,u-.014,u+.014,12]])
   }
   if(['buttons','half','rank','tailored','brass','double','toggle','flap','pocket'].includes(trim)){
+    if(oilskin){
+      for(let i=0;i<4;i++)toggle(b,grid,1340-128*i)
+      return
+    }
     const n=trim==='half'?2:trim==='tailored'?3:6
+    if(field)sew(b,grid,tint(c,.86),[[hem,.466,.534,3,dark],[1298,.469,.531,5],[1416,.473,.527,5]])
     if(trim==='buttons')sew(b,grid,tint(c,.8),[[hem,.470,.526,3],[1298,.474,.525,3],[1466,.466,.533,2]])
     for(const x of trim==='double'||trim==='brass'?[-68,68]:[0])for(let i=0;i<n;i++){
       const y=(n===3?1145:1353)-i*67
       if(y<hem+7)continue
-      if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
+      if(field)snap(b,grid,.5,y,6)
+      else if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
       else b.ball(chest,trim==='brass'?gold:trim==='double'?ink:ivory,...onChest(b,x,y,6),7,7,3,6)
     }
   }

@@ -2,7 +2,7 @@ import {BufferAttribute} from 'three'
 import {underwearField} from './physique.js'
 import {shapeBody} from './morph.js'
 import {features,face} from './portrait.js'
-import {stageShoes,stageSkirts} from './stagewear.js'
+import {stageCuts,stageShoes,stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
@@ -49,6 +49,13 @@ function build(b,state,single,helmet){
     b.start(item)
     draw(b,item,...args)
   }
+  // Close the outside sleeve onto its own armhole. A torn or
+  // missing sleeve retains the complete layer underneath it.
+  if(!single&&b.close&&!costume&&state.stage<0&&main&&!bareShoulder&&!stageCuts[main.id]){
+    // Leave enough length below the shoulder for the 1297 mm course.
+    b.sleeveSides=sides.filter(s=>sleeveLength(main,s)>.27&&!cutaway(b,main,'arm',s))
+    b.sleeveTop=main.id
+  }
   if(!single){
     b.start(skin)
     const sealed=['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet']
@@ -73,7 +80,11 @@ function build(b,state,single,helmet){
       if(!b.bra&&person.female&&(!main||tear))foundation(b,body,!main)
     }else{
       const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
-      b.base=torso(b,skin,null,true,low?1265:1342)
+      // Stop just below the 1404 mm shirt opening. Deeper skin
+      // breaks through the placket on a wide torso in a crouch.
+      // Keep the lower courses for open armholes and damaged sleeves.
+      const shirt=b.sleeveSides?.length===2&&['rolledShirt','dressShirt'].includes(main.id)
+      b.base=torso(b,skin,null,true,shirt?1384:low?1265:1342)
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
   }

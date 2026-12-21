@@ -127,10 +127,13 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     const depth=limit(g.condition.torn||g.condition.punctured||.4)
     return (dx/(17+depth*27))**2+((y-1264)/(34+depth*31))**2<1+.42*Math.cos(x*3+y)
   }:null
-  // Split the centre front below the last fastening for a running stride.
-  const omit=cut?.vent?(a,d,k,back)=>!back&&a<ventTop&&Math.abs(k+.5-n/2)<1:
-    skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
-    (k<2&&b.armholes.includes(-1)||k>=n-2&&b.armholes.includes(1)):null
+  // A coat can have both a centre vent and fitted armholes.
+  const holes=skin?b.armholes:g.id===b.sleeveTop?b.sleeveSides:null
+  const omit=cut?.vent||holes?.length?(a,d,k,back)=>{
+    if(cut?.vent&&!back&&a<ventTop&&Math.abs(k+.5-n/2)<1)return true
+    return holes?.length&&a>=(skin?1322:1353)&&d<=1449&&
+      (k<2&&holes.includes(-1)||k>=n-2&&holes.includes(1))
+  }:null
   // Turn several columns over the shoulder. Closing the armhole at
   // a single vertex leaves two pointed flaps when the back rounds.
   const strap=tank&&!cut?.rim?b.count(2,1,1):0
