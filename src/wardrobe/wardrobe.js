@@ -76,6 +76,12 @@ function aged(item,stage,key){
   return {...clean,condition,healthy:base}
 }
 
+// Predict the dry fabric colour for a recovered cut with the very same
+// recipe used to equip it. This only runs on a pack art cache miss.
+export function garmentDye(state,id){
+  return makeItem(id,state.seed,template(state.preset)).color
+}
+
 function makeItem(id,seed,preset){
   const g=definition(id),key=keyFor(seed,id)
   const mix=!!seed&&(preset.id<=15||preset.id===114)

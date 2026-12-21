@@ -181,6 +181,23 @@ test('zooming out after a vertical drag and using Full body both frame wide and 
   }
 })
 
+test('the skinned preview curls the hands smoothly with the sprint blend',()=>{
+  const preview=survivorPreview()
+  preview.rig.clock={value:0}
+  preview.rig.curl=new Vector3()
+  const sprint={weight:0,isRunning(){return this.weight>0},getEffectiveWeight(){return this.weight}}
+  preview.actions=[null,null,sprint]
+  const bend=weight=>{
+    sprint.weight=weight
+    preview.force=true
+    preview.draw(100,false)
+    return preview.rig.curl.x
+  }
+  const walk=bend(0),blend=bend(.5),run=bend(1)
+  assert(walk<blend&&blend<run)
+  assert.equal(bend(0),walk)
+})
+
 test('the still survivor preview settles each selected pose once and dragging leaves time fixed',()=>{
   const deltas=[],speech=[],rig=survivorPreview()
   rig.rig.head.position.z=0
@@ -225,4 +242,61 @@ test('wheel, camera buttons and a pinch share the full-body limits without dropp
   c.onwheel({deltaY:200,preventDefault(){}})
   assert.equal(fitting.zoom,min)
   assert(min<1)
+})
+
+test('the preview floor follows the shadow plane across tall and compact setup panels',()=>{
+  const fitting=survivorPreview(310,556),el=fitting.gl.domElement.parentElement
+  const props={}
+  let writes=0
+  el.style={setProperty:(key,value)=>{props[key]=parseFloat(value)/100;writes++}}
+  for(const [w,h] of [[310,556],[430,285],[250,485],[730,750]]){
+    el.clientWidth=w;el.clientHeight=h
+    fitting.setView(false)
+    fitting.draw(100,false)
+    const top=props['--floor-top'],ry=props['--floor-height']/2,rx=props['--floor-width']/2
+    assert(ry>0&&rx>0&&top+ry<1)
+    for(const x of [-.34,.34])for(const z of [-.19,.23]){
+      const foot=new Vector3(x,0,z).project(fitting.cam)
+      assert(Math.hypot(.5*foot.x/rx,(.5-.5*foot.y-top)/ry)<1)
+    }
+    const last=writes
+    fitting.draw(150,true)
+    assert.equal(writes,last,'an idle animation does not restyle the floor')
+  }
+})
+
+test('setup scrolls on touch and wheel, while the studio still allows panning and zoom',()=>{
+  const fitting=survivorPreview(),canvas=fitting.gl.domElement
+  canvas.closest=()=>({scrollHeight:830,clientHeight:350})
+  const drag=()=>{
+    canvas.onpointerdown({pointerType:'touch',pointerId:1,clientX:21,clientY:220})
+    canvas.onpointermove({pointerType:'touch',pointerId:1,clientX:21,clientY:50})
+    canvas.onpointerup({pointerId:1})
+  }
+  let consumed=0
+  const wheel=()=>canvas.onwheel({deltaY:-150,preventDefault(){consumed++}})
+  drag();wheel()
+  assert.equal(fitting.pan,0)
+  assert.equal(fitting.zoom,1)
+  assert.equal(consumed,0)
+  fitting.draft={}
+  drag();wheel()
+  assert(fitting.pan<0&&fitting.zoom>1)
+  assert.equal(consumed,1)
+  fitting.setView(false)
+  assert.equal(fitting.zoom,1)
+  assert.equal(fitting.pan,0)
+})
+
+test('a large setup wheel gesture stops at the face while the editor can inspect details',()=>{
+  const fitting=survivorPreview(420,600)
+  const wheel=()=>fitting.gl.domElement.onwheel({deltaY:-1800,preventDefault(){}})
+  fitting.setView(true)
+  const portrait=fitting.zoom
+  fitting.setView(false)
+  wheel()
+  assert.equal(fitting.zoom,portrait)
+  fitting.draft={}
+  wheel()
+  assert(fitting.zoom>portrait)
 })

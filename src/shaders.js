@@ -750,13 +750,13 @@ uniform vec2 windVelocity;
 void main(){
  cutaway=0.;
  vec3 transformed=position;
+ vec3 objectNormal=normal;
 #ifdef TAILORED
- tailor(transformed,time);
+ tailor(transformed,objectNormal,time);
  #ifdef USE_INSTANCING
    coverage=instanceMatrix[3].w;
  #endif
 #endif
- vec3 objectNormal=normal;
  #ifdef USE_BATCHING
    float row=getIndirectIndex(gl_DrawID);
    mat4 chassis=getBatchingMatrix(row);

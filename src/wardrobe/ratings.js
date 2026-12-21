@@ -154,6 +154,15 @@ export const inventoryGear={
 // colour, infection stage and identity. Reuse existing equipment when possible.
 const wearableSlots={trousers:'legs',shorts:'legs',skirt:'legs',shirt:'body',midlayer:'body',
   jacket:'body',coat:'body',chestArmour:'body',footwear:'feet',gloves:'hands',neckwear:'neck'}
+// Cosmetic bags and one-piece outfits can fill the silhouette without
+// being eligible for recovery as individual pieces.
+export function coversEquipment(id,slot){
+  const cut=garments[id].slot
+  if(cut==='backpack'||cut==='shoulderBag')return slot==='back'
+  if(cut==='suit'||cut==='dress'||cut==='costume')return slot==='body'||slot==='legs'
+  if(cut==='undershirt')return slot==='body'
+  return wearableSlots[cut]===slot
+}
 const stocked=new Map(Object.entries(inventoryGear).map(([key,id])=>[id,key]))
 export const recoverable=new Map()
 for(const piece of Object.values(garments)){

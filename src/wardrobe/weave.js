@@ -30,6 +30,7 @@ attribute vec2 faceMotion;
 #endif
 #ifdef USE_SKINNING
  uniform vec4 speechPose;
+ uniform vec2 handCurl;
 #endif
 attribute vec3 dye;
 attribute vec2 fabricUV;
@@ -38,7 +39,7 @@ attribute vec4 finish;
 varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
-void tailor(inout vec3 p,float clock){
+void tailor(inout vec3 p,inout vec3 n,float clock){
   clothPoint=vec4(p,uv.y);
   threadUV=fabricUV;
   surfaceFinish=finish;
@@ -46,6 +47,19 @@ void tailor(inout vec3 p,float clock){
   if(finish.x< -3.5)surfaceFinish.z=-finish.z;
   #ifndef STATIC_PORTRAIT
   else if(finish.x< -2.5&&finish.z<0.)surfaceFinish.z+=2.;
+  #ifdef USE_SKINNING
+    // The same motion bytes encode a pivot offset below the wrist.
+    // Only the fingers bend, bypassing blink, speech and fabric sway.
+    if(uv.x<0.){
+      float angle=uv.x*(p.x>0.?handCurl.x:-handCurl.y);
+      float c=cos(angle),s=sin(angle);
+      mat2 turn=mat2(c,s,-s,c);
+      vec2 radius=faceMotion*.096;
+      p.xy+=turn*radius-radius;
+      n.xy=turn*n.xy;
+      return;
+    }
+  #endif
   float lid=faceMotion.x*.016;
   float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
   if(faceMotion.y<0.){
@@ -277,11 +291,14 @@ vec3 printCloth(vec3 col){
   vec2 offset=fract(vec2(37.411,13.593)*clothPoint.w);
   if(exposed){
     float loss=clamp((-surfaceFinish.x-1.)*4.,0.,1.);
-    vec2 dermal=threadUV.x>.0001&&threadUV.x<.5?threadUV*vec2(5.06,4.11):vec2(rest.x,-rest.y)*vec2(4.4,3.3);
+    // The anatomical panels and the swatches both follow the skin.
+    // Use the same surface coordinates for pores and underlying grain.
+    vec2 scale=threadUV.x<.5?vec2(5.06,4.11):vec2(15.7,-5.28);
+    vec2 dermal=threadUV.x>.0001?threadUV*scale:vec2(rest.x,-rest.y)*vec2(4.4,3.3);
     vec3 skin=swatch(0.,dermal+offset);
     float bruise=smoothstep(.07,.24,skin.r-skin.g)*(1.-smoothstep(.27,.45,skin.g));
     vec3 aged=skin/vec3(.63,.53,.49);
-    float pores=fleck(rest*670.+offset);
+    float pores=fleck(dermal*vec2(152.,-203.)+offset);
     col*=mix(vec3(1.),clamp(aged,.34,1.58),.19+.74*loss);
     clothHeight=(skin.g-.49)*.00084+(pores-.5)*.00015;
     #ifndef STATIC_PORTRAIT

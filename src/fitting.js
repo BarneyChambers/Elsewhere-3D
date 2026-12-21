@@ -5,13 +5,12 @@ import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression} from './expression.js'
-import {sprintClip} from './stride.js'
+import {motionClips} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {studioHTML} from './wardrobe/studio-view.js'
 
 // Both view buttons select stops on the same continuous zoom range.
 const faceZoom=6.5,minZoom=.72
-const options=['Idle_Loop','walk','Sprint_Loop','Idle_Talking_Loop']
 const $=id=>document.getElementById(id)
 export const fittingHTML=app=>studioHTML(app,outfits)
 function discard(rig){
@@ -47,6 +46,7 @@ export class Fitting{
       this.revealHeadgear=false
       this.dirty=true
     }
+    this.floorDirty=true
     this.cameraChanged?.()
     this.force=true
   }
@@ -91,7 +91,8 @@ export class Fitting{
   }
   get framing(){return this.zoom<=1?'body':this.zoom>=faceZoom?'face':''}
   zoomBy(factor){
-    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,faceZoom*3)
+    // Detailed inspection beyond the portrait belongs in the editor.
+    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,this.draft?faceZoom*3:faceZoom)
     // Re-centre a panned portrait as the frame widens.
     if(zoom<this.zoom)this.pan*=(zoom-minZoom)/(this.zoom-minZoom)
     this.zoom=zoom
@@ -121,10 +122,17 @@ export class Fitting{
       if(before)this.zoomBy(span()/before)
       else if(pointers.size===1){
         this.turn(dx*.014)
-        this.pan=THREE.MathUtils.clamp(this.pan+dy*.002/this.zoom,-1,1)
+        // A one-finger swipe on setup scrolls the form. The studio owns
+        // its whole viewport, so vertical drags can pan the portrait there.
+        if(dy&&(this.draft||e.pointerType!=='touch'&&this.zoom>1)){
+          this.pan=THREE.MathUtils.clamp(this.pan+dy*.002/this.zoom,-1,1)
+          this.updateCamera()
+        }
       }
     }
     c.onwheel=e=>{
+      const sheet=c.closest?.('.sheet')
+      if(!this.draft&&!e.ctrlKey&&sheet&&sheet.scrollHeight>sheet.clientHeight+1)return
       e.preventDefault()
       const unit=e.deltaMode===1?32:e.deltaMode===2?c.clientHeight:1
       this.zoomBy(Math.exp(-e.deltaY*unit*.002))
@@ -176,9 +184,9 @@ export class Fitting{
       this.dirty=true
       this.scene.add(root)
       this.mixer=new THREE.AnimationMixer(root)
-      const clip=key=>animations.find(a=>a.name===key)
-      const sprint=sprintClip(clip('Sprint_Loop'),clip('run'))
-      this.actions=options.map(key=>this.mixer.clipAction(key==='Sprint_Loop'?sprint:clip(key)))
+      const {clips,fit}=motionClips(animations,mesh.skeleton,name,true)
+      this.rig.fitMotion=fit
+      this.actions=[clips.Standing,clips.walk,clips.Sprint_Loop,clips.Idle_Talking_Loop].map(a=>this.mixer.clipAction(a))
       this.active=null;this.transition()
     }catch(err){
       if(ticket===this.ticket&&$('stageStatus'))$('stageStatus').textContent='Preview unavailable'
@@ -195,6 +203,7 @@ export class Fitting{
       return
     }
     const {state,traits,hasHeadgear}=studioIdentity(code,this.stage,hideGear)
+    rig.fitMotion(state,traits)
     rig.hasHeadgear=hasHeadgear
     rig.hideGear=hideGear
     this.headgearChanged?.(this.inspectHead&&hasHeadgear)
@@ -203,13 +212,17 @@ export class Fitting{
     if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       rig.clock={value:0}
+      rig.curl=new THREE.Vector2()
       material.onBeforeCompile=shader=>{
         shader.uniforms.dermis=skinAtlas()
         shader.uniforms.fabric=fabricAtlas()
         shader.uniforms.studioTime=rig.clock
         shader.uniforms.speechPose={value:this.face.state}
+        shader.uniforms.handCurl={value:rig.curl}
         shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
-          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tailor(transformed,studioTime);paint=dye;')
+          shader.vertexShader.replace('#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\n vec3 fitted=position;tailor(fitted,objectNormal,studioTime);paint=dye;')
+            .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed=fitted;')
         shader.fragmentShader=clothFragment+'varying vec3 paint;\n'+
           shader.fragmentShader.replace('#include <normal_fragment_begin>',
             '#include <normal_fragment_begin>\n normal*=faceDirection; normal=fabricNormal(normal,-vViewPosition);')
@@ -239,6 +252,17 @@ export class Fitting{
     this.force=this.poseChanged=true
     if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
   }
+  // Project the existing shadow plane only when the view changes. Using
+  // the near and far edges accounts for perspective on tall setup sheets.
+  placeFloor(el){
+    const edge=new THREE.Vector3(0,-.006,.63)
+    const near=edge.project(this.cam).y
+    const far=edge.set(0,-.006,-.63).project(this.cam).y
+    const width=edge.set(.63,-.006,0).project(this.cam).x
+    el.style.setProperty('--floor-top',50-25*(near+far)+'%')
+    el.style.setProperty('--floor-height',50*(far-near)+'%')
+    el.style.setProperty('--floor-width',100*width+'%')
+  }
   draw(t,motion){
     if(this.lost||!this.rig||!this.gl?.domElement.isConnected)return
     if(!this.force&&(!motion||t-this.last<1000/45))return
@@ -251,6 +275,7 @@ export class Fitting{
       this.gl.setSize(w,h,false);this.cam.aspect=w/h
       this.cam.updateProjectionMatrix()
       this.width=w;this.height=h
+      this.floorDirty=true
     }
     if(this.dirty)this.sculpt()
     this.rig.root.rotation.y=this.yaw
@@ -259,7 +284,12 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
-    if(this.rig.clock)this.rig.clock.value=this.mixer.time
+    if(this.rig.clock){
+      this.rig.clock.value=this.mixer.time
+      // Match the open walking hand and the softer fist at a sprint.
+      const sprint=this.actions[2]
+      this.rig.curl.setScalar(.33+.45*(sprint.isRunning()?sprint.getEffectiveWeight():0))
+    }
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
     const target=(this.target??=new THREE.Vector3()).set(0,.94,0)
@@ -268,12 +298,16 @@ export class Fitting{
       target.lerp(head,follow)
     }
     target.y+=this.pan
-    const distance=Math.max(.66*faceZoom,3.19/this.cam.aspect)/this.zoom
+    const distance=Math.max(.66*faceZoom,2.95/this.cam.aspect)/this.zoom
     this.cam.position.copy(target)
     this.cam.position.y+=THREE.MathUtils.lerp(.216,-.012,follow)
     this.cam.position.z+=distance
     this.cam.lookAt(target)
     this.gl.render(this.scene,this.cam)
+    if(this.floorDirty){
+      if(this.framing==='body'&&el.style)this.placeFloor(el)
+      this.floorDirty=false
+    }
     this.last=t;this.force=false
   }
   clear(){

@@ -28,7 +28,7 @@ export class PackStage{
     this.actor=actor
     if(!canvas.isConnected||g!==app.game||!canvas.clientWidth)return
     const pose=Object.assign(Object.create(g),{
-      p:[0,0],y:0,room:null,velocity:[0,0],yaw:Math.PI,camYaw:Math.PI,pitch:0,speed:0,
+      p:[0,0],y:0,room:null,velocity:[0,0],yaw:Math.PI,camYaw:Math.PI,pitch:.147,speed:0,
       crouch:false,air:false,sprint:false,stagger:0,health:100,driving:null,seat:null,board:null,flight:null,
       gesture:null,interaction:null,melee:{active:null,readyUntil:0},swimming:false,immersion:0,attack:0,focus:false,dead:false,
       effects:null,reload:null,dryAt:-1,cooldown:0,shotFX:null,prompt:null,evading:null,vault:null,damage:0,torch:false,

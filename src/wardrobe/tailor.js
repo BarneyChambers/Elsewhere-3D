@@ -292,11 +292,13 @@ export class Tailor extends Form{
       })
     })
     super.loft(bands)
+    return bands
   }
   finish(skin=false,deferBounds=false){
     const geo=super.finish(!skin)
     // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
     // error). The other component is a signed unit jaw influence.
+    // On fingers these two bytes store a hinge offset over ±96 mm.
     if(this.lids){
       const motion=new Int8Array(2*this.points.length)
       for(let i=0;i<motion.length;i+=2){
