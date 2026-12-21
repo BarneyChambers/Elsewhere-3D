@@ -556,3 +556,22 @@ test('chains, pearls and lanyards return behind the neck instead of ending in mi
     assert(cord.every((v,i)=>!i||new Vector3(...v).distanceTo(new Vector3(...cord[i-1]))<95))
   }
 })
+
+test('an intact work shirt covers the chest but an opened sleeve keeps the skin underneath',()=>{
+  const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),'Heavy'))
+  for(const id of ['rolledShirt','dressShirt']){
+    const base=equip({...state,items:[]},id)
+    for(const changes of [{},{sleeve:0},{zone:'rightSleeve',condition:{torn:.98}},{zone:'torso',condition:{torn:.98}}]){
+      const item=edit(base,'shirt',changes)
+      const geo=outfitMesh(woman.sk,3,item,{female:true,traits})
+      const {finish,fabricUV}=geo.attributes
+      let low=Infinity
+      for(let i=0;i<finish.count;i++){
+        // The fifth skin panel covers the front of the torso.
+        if(finish.getX(i)<-.5&&fabricUV.getX(i)>.9)low=Math.min(low,Math.round(fabricUV.getY(i)*1600))
+      }
+      assert(Object.keys(changes).length?low<=1265:low===1384,id+' '+JSON.stringify(changes)+' '+low)
+      geo.dispose()
+    }
+  }
+})

@@ -81,6 +81,22 @@ function soften(points,rows,start,col,t){
   }
 }
 
+// The clothed shoulder has a round seam above the armpit. Ease the
+// concealed clavicle inside that seam, fading back to skin toward
+// the neckline. Keep the uncut backing on a missing or torn sleeve.
+function easeShoulder(b,s){
+  const {grid,ys}=b.base
+  const start=ys.findIndex(y=>y>=1342),end=ys.indexOf(1449)
+  if(start<0)return
+  for(const rows of grid)for(let r=start;r<=end;r++){
+    const margin=12*fade(ys[r],1322,1384)
+    for(let k=0;k<4;k++){
+      const i=rows[r].at(s===1?-k-1:k)
+      b.points[i].addScaledVector(b.normals[i],-margin*(k===3?.48:1))
+    }
+  }
+}
+
 function deltoid(b,j,s,i,base,rim,y,u,back,cloth){
   const a=b.points[base],d=b.points[rim],p=b.points[i]
   const t=(y-1297)/166,h=1-t
@@ -128,7 +144,10 @@ export function armPanels(b,g,j,s,skin,hem,covered,ease,hole){
   }:null
   const c=g.id==='varsityJacket'?0xeee8d6:g.color
   const seam=setIn?armhole(b.outer,s,false):skin&&!covered&&b.armholes?.includes(s)?armhole(b.base,s):null
-  if(setIn)for(const side of seam)soften(b.points,side,0,null,.68)
+  if(setIn){
+    if(b.base)easeShoulder(b,s)
+    for(const side of seam)soften(b.points,side,0,null,.68)
+  }
   const base=seam?[[],[]]:null
   const n=seam?seam[0].length-1:b.count(8,5,3)
   const profile=rows.map(y=>section(shoulder,y))
