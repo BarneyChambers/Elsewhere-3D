@@ -103,6 +103,12 @@ test('malformed movement, impossible combinations and incomplete reactions fail 
     {reaction:{at:1,pause:.1,length:.22,side:1,push:.1},push:[0,-1]}
   ]
   const check=patch=>validateSurvivor({...file,enemies:[{...base,...patch}]})
+  const notice={bearing:1.5,side:1,duration:.4,age:-.16}
+  const listener=check({notice}).enemies[0]
+  assert.deepEqual(infectedState(listener).notice,notice)
+  assert.notEqual(infectedState(listener).notice,notice)
+  for(const patch of [{age:-8},{age:4},{age:null},{duration:0},{duration:9},{side:0},{bearing:null},{target:[]}])
+    assert.throws(()=>check({notice:{...notice,...patch}}),/infected/)
   for(const state of states)assert.doesNotThrow(()=>check(state))
   for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.throws(()=>check({...states[i],...states[j]}),/infected/)
   for(const invalid of [

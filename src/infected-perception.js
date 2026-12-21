@@ -1,4 +1,4 @@
-import {add,dir,dist2,hash,roll,TAU} from './geo.js'
+import {add,clamp,dir,dist2,hash,heading,roll,sub,TAU,turn} from './geo.js'
 
 // A shout, impact or footstep stays where it happened. Keep a short local
 // history so a second, faint noise cannot erase a shot for distant listeners.
@@ -71,6 +71,42 @@ export function remember(z,p,y,seconds,decoy=false){
   z.memory=p.slice();z.memoryY=y;z.decoy=decoy
   z.alert=Math.max(z.alert,seconds)
   z.search=z.searchUntil=undefined
+}
+
+// A quiet listener looks up before committing to a route. A second-hand
+// warning turns them towards the caller first, even if the reported point
+// is behind them. Never sample the unseen survivor's position here.
+export function notice(z,source,kind){
+  if(z.force||z.speed>.8||z.attack>0||z.stagger>0||z.missing||z.flight||z.support||z.vault||z.descent||
+     z.ingress||z.press||z.ragdoll||dist2(z.p,source)<(kind==='call'?.2:2.6)**2)return
+  const bearing=heading(sub(source,z.p)),arc=turn(z.yaw,bearing)
+  // The clue is already known. Negative age staggers the first visible
+  // response, especially for neighbours who only heard the call.
+  const key=hash(z.id),reflex=roll(key,73)
+  const delay=kind==='call'?.082+.155*reflex:kind==='sound'?.094*reflex:.046*reflex
+  const duration=Math.max(.08+Math.abs(arc)/5.8,(kind==='sight'?.235:.32)+.16*roll(key,72))
+  z.notice={bearing,side:arc>0?1:-1,duration,age:-delay}
+}
+
+// Give the head a short lead over the shoulders. The first step loads
+// gradually and waits for the feet to face the route around any obstacle.
+export function orient(z,target,speed,dt){
+  const n=z.notice
+  n.age+=dt
+  const launch=n.age-n.duration
+  const remaining=turn(z.yaw,launch<0?n.bearing:target)
+  const step=Math.min(dt,Math.max(0,n.age-.064))
+  const limit=5.8*step
+  const weight=launch<0?1-(launch/(launch-step))**2:1
+  z.yaw+=clamp(remaining*weight,-limit,limit)
+  if(launch<0)return 0
+  const error=Math.abs(remaining)-limit
+  if(launch>.72||launch>=.18&&error<=.39){
+    z.notice=undefined
+    return speed
+  }
+  const t=clamp(launch/.18)*clamp((1.03-error)/.64)
+  return speed*t*t*(3-2*t)
 }
 
 // Sample a few short, clear sweeps around the last clue. The player is

@@ -1,5 +1,5 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
-import {Soundscape,listen,remember,searchNearby} from './infected-perception.js'
+import {Soundscape,listen,remember,notice,orient,searchNearby} from './infected-perception.js'
 import {signalPursuit} from './pursuit-cues.js'
 import {steerPursuit,pursuitStep} from './infected-steering.js'
 import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
@@ -215,7 +215,10 @@ export class Flow{
     // Rate-limit a moving target only while its wall grid is current.
     if(target<0||(!force&&this.target>=0&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
-    const a=this.wall,d=this.cost,queue=this.queue
+    this.reachable=this.flood(target,this.cost)
+  }
+  flood(target,d){
+    const a=this.wall,queue=this.queue
     let goal=target
     if(this.water[target]){
       // Pursuers stop on shore while the survivor is swimming.
@@ -238,32 +241,33 @@ export class Flow{
       if(!a[k+N]&&d[k+N]===INF){d[k+N]=next;queue[tail++]=k+N}
       if(!a[k-N]&&d[k-N]===INF){d[k-N]=next;queue[tail++]=k-N}
     }
-    this.reachable=tail
+    return tail
   }
-  // Static clues may lead away from the player. Share the raster, water
-  // and scratch queue, but never take a gradient to a different destination.
+  // Static clues may lead away from the player. Keep one flow per world
+  // and pass just the selected costs to toward(). The other grid data
+  // is shared and raster() invalidates all clues together.
   // Allocate at most four cost sheets and refresh at most one per 100 ms.
   trail(g,p){
     const goal=this.index(p)
     if(goal<0)return
-    if(goal===this.target)return this
+    if(goal===this.target)return this.cost
     let field=this.trails.find(f=>f.target===goal)
     if(!field&&g.time>=this.nextTrail){
       this.nextTrail=g.time+.1
       if(this.trails.length<4){
-        field=Object.create(this)
-        field.cost=new Uint16Array(AREA)
+        field={target:goal,cost:new Uint16Array(AREA),used:g.time}
         this.trails.push(field)
       }else field=this.trails.reduce((a,b)=>a.used<b.used?a:b)
-      field.update(g,true,p)
+      field.target=goal
+      this.flood(goal,field.cost)
     }
     if(field)field.used=g.time
-    return field
+    return field?.cost
   }
-  toward(p,g,terrainY){
+  toward(p,g,terrainY,d=this.cost){
     let index=this.index(p)
     if(index<0)return null
-    const d=this.cost,a=this.wall
+    const a=this.wall
     const origin=index
     // A capsule may stand against a wall while rounding to the blocked
     // cell itself. Find a reachable neighbour on the SAME side of that wall.
@@ -321,7 +325,7 @@ export class Flow{
 function liveActor(z){
   return {gear:undefined,attire:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
     memory:undefined,memoryY:undefined,seenVelocity:undefined,rally:undefined,rallyY:undefined,search:undefined,searchUntil:undefined,
-    reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
+    reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,notice:undefined,...z}
 }
 export {infectedSnapshot}
 export function infectedState(saved){
@@ -977,10 +981,10 @@ export class Horde{
   }
   sense(z,d,g,ground=z.floorY??g.space.height(z.p)){
     let check=d<6||z.force&&d<32
+    const lit=g.torch||g.vehicles[g.driving]?.headlights
     if(!check){
-      const arc=dot(unit(sub(g.p,z.p)),facing(z.yaw))
-      const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
-      check=arc>-.23&&d<visibleRange
+      const visibleRange=(lit?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
+      check=d<visibleRange&&dot(unit(sub(g.p,z.p)),facing(z.yaw))>-.23
     }
     const toward=check?g.space.cast(z.p,ground+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0,acquired=!z.see||z.decoy
@@ -991,10 +995,15 @@ export class Horde{
     if(!z.see)z.seenVelocity=undefined
     if(cue?.decoy&&d>3.6){
       if(!z.decoy&&d<=24)signalPursuit(this,z,'investigate',ground)
+      if(fresh)notice(z,cue.p,'sound')
       remember(z,cue.p,cue.y,5.8,true)
     }else if(z.see){
       const answered=fresh&&!z.force&&this.warn(z)
       if(acquired&&d<=24)signalPursuit(this,z,answered?'packCall':'spotted',ground)
+      // Seeing the survivor confirms a sound or a second-hand report.
+      // Start the pivot into pursuit at once for a torch or headlights.
+      if(fresh&&!lit)notice(z,g.p,'sight')
+      else if(z.notice&&(acquired||lit))z.notice.age=Math.max(z.notice.age,z.notice.duration)
       z.seenVelocity=g.velocity.slice()
       z.alert=11
       remember(z,g.p,g.y,11)
@@ -1003,6 +1012,7 @@ export class Horde{
       }
     }else if(cue){
       if(fresh&&!z.force&&d<=24)signalPursuit(this,z,'investigate',ground)
+      if(fresh)notice(z,cue.p,'sound')
       remember(z,cue.p,cue.y,cue.motion?4.2:Math.min(13,5+cue.radius*.09))
     }else{
       z.decoy=false
@@ -1045,6 +1055,7 @@ export class Horde{
       for(const other of nearby){
         if(other===z||!!other.metro!==!!z.metro||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
         if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
+        notice(other,z.p,'call')
         remember(other,g.p,g.y,4.2)
         answered=true
       }
@@ -1294,6 +1305,7 @@ export class Horde{
       const dt=this.shared?distantStep(g,z,tickDt):tickDt
       if(!dt)continue
       const tumbling=this.shared&&swept.get(z)===g.time||this.contacts.update(this,z,dt)
+      if(z.notice&&(tumbling||z.ingress||z.vault||z.support||z.descent||z.hp<=0))z.notice=undefined
       if(z.ingress&&enterWindow(g,z,dt)){
         count++;alerted++
         const distance=dist(z.p,g.p)
@@ -1382,20 +1394,22 @@ export class Horde{
         continue
       }
       const tracking=chase&&z.see&&!z.decoy
+      if(z.notice&&(!chase||z.force||z.flight||z.attack>0||z.stagger>0||z.missing||tracking&&distance<2.6))z.notice=undefined
+      if(!chase&&z.wander<=0){
+        const r=random(hash(z.id,Math.floor(g.time)))
+        z.wander=r(4,9)
+        z.memory=add(z.home,dir(r()*TAU),r(2,z.radius||9))
+      }
       const aim=tracking&&(distance<3.6||!z.memory)?g.p:z.search||z.memory||z.rally||z.home
       const aimY=z.memoryY??z.rallyY??ground
       const live=aim[0]===g.p[0]&&aim[1]===g.p[1]&&Math.abs(aimY-g.y)<.36
       let u=unit(sub(aim,z.p)),speed=0
-      const entry=chase&&!z.metro&&approachWindow(g,z)
-      if(z.ingress)continue
+      const listening=z.notice&&z.notice.age<z.notice.duration
+      const entry=chase&&!listening&&!z.metro&&approachWindow(g,z)
+      if(z.ingress){z.notice=undefined;continue}
       if(!chase){
-        if(z.wander<=0){
-          const r=random(hash(z.id,Math.floor(g.time)))
-          z.wander=r(4,9)
-          z.memory=add(z.home,dir(r()*TAU),r(2,z.radius||9))
-        }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
-      }else{
+      }else if(!listening){
         const indoor=entry||(base?floorDestination(g,z,base,building,aim,aimY):null)
         // Use the open entrance directly when a higher floor is hiding
         // the survivor. The outdoor grid rounds door jambs to whole metres.
@@ -1410,8 +1424,8 @@ export class Horde{
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
         else if(!z.metro&&!z.support&&!(g.support&&distance<5)&&!z.search&&(!tracking||z.reroute||z.stuck>.32)){
           if(flowPending&&live){this.flow.update(g);flowPending=false}
-          const field=live?this.flow:this.flow.trail(g,aim)
-          const steer=field?.toward(z.p,g,z.floorY===undefined?ground:undefined)
+          const cost=live?this.flow.cost:this.flow.trail(g,aim)
+          const steer=cost&&this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined,cost)
           if(steer)u=steer
         }
         else if(tracking&&!close&&!elevated&&!base&&!z.flight&&Math.abs(dz)<1){
@@ -1472,12 +1486,23 @@ export class Horde{
           }
         }
       }
-      const brace=!z.metro&&!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)
+      const brace=!z.metro&&!entry&&!other&&!close&&!listening&&leanOnWall(g,z,chase,dt)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
       }else if(entry||other||close)z.press=null
-      z.yaw+=clamp(turn(z.yaw,brace?heading(brace.out)+Math.PI:heading(u)),-5.8*dt,5.8*dt)
+      if(z.notice&&(z.attack>0||z.flight||brace||entry||other))z.notice=undefined
+      // Hold an idle bearing. At home the direction vector is zero and
+      // atan2(0,-0) would turn every quiet street towards due south.
+      if(z.notice)speed=orient(z,heading(u),speed,dt)
+      else if(chase||speed||other){
+        // Most pursuit steps adjust the bearing by just a few degrees.
+        const target=brace?heading(brace.out)+Math.PI:heading(u)
+        const angle=target-z.yaw
+        const delta=Math.abs(angle)<Math.PI?angle:turn(z.yaw,target)
+        z.yaw+=clamp(delta,-5.8*dt,5.8*dt)
+        if(!chase&&!other)speed*=clamp((1.18-Math.abs(delta))/.76)
+      }
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
         u=z.push?[-z.push[0],-z.push[1]]:u
