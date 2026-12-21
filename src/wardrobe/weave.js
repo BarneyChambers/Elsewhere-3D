@@ -61,7 +61,11 @@ void tailor(inout vec3 p,inout vec3 n,float clock){
     }
   #endif
   float lid=faceMotion.x*.016;
-  float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
+  #ifdef USE_SKINNING
+    float blink=speechPose.x;
+  #else
+    float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
+  #endif
   if(faceMotion.y<0.){
     float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
     p.y+=faceMotion.y*.0036*tremor;
@@ -78,6 +82,9 @@ void tailor(inout vec3 p,inout vec3 n,float clock){
 }
 `
 export const clothFragment=`
+#ifdef SURVIVOR_FACE
+ uniform vec4 speechPose;
+#endif
 uniform sampler2D dermis;
 uniform sampler2D fabric;
 varying vec2 threadUV;
@@ -190,11 +197,35 @@ vec3 printCloth(vec3 col){
     vec2 st=surfaceFinish.zw;
     bool infected=surfaceFinish.x< -11.75;
     vec2 atlas=vec2(st.x,(clamp(st.y,.002,.998)+(infected?1.:0.))*.5);
-    vec3 texel=texture2D(dermis,atlas).rgb;
     bool female=st.x<.5;
     vec2 pixel=st*vec2(1774.,887.);
     float u=pixel.x-(female?450.:1342.);
     vec2 offset=vec2(u-(female?180.:181.)*sign(u),pixel.y-(female?254.:232.));
+    #ifdef SURVIVOR_FACE
+      // Deform the original atlas sample locally. Keep lashes, tear
+      // ducts and the corners of the mouth fixed to their landmarks.
+      vec2 gaze=speechPose.yz*vec2(5.6,-5.6);
+      gaze*=1.-smoothstep(24.,67.,length(offset*vec2(1.,1.7)));
+      offset-=gaze;
+      atlas-=gaze/1774.;
+      float gap=0.,teeth=0.;
+      if(speechPose.w>.01&&abs(u)<154.&&pixel.y>522.&&pixel.y<765.){
+        float x=u/(female?140.:147.);
+        float arch=max(0.,1.-x*x);
+        float seam=female?644.+11.*x*x-2.*x:631.5+8.*x*x;
+        float d=pixel.y-seam;
+        float opening=smoothstep(.02,1.,speechPose.w)*arch;
+        float upper=-11.*opening,lower=21.*opening;
+        float pull=clamp(d,upper,lower)*(1.-smoothstep(16.,89.,abs(d)));
+        atlas.y-=pull/1774.;
+        gap=smoothstep(-1.,2.,min(d-upper,lower-d))*smoothstep(0.,.15,opening);
+        // Shade the incisors below the upper lip and into the corners.
+        float edge=8.-2.*abs(fract(x*3.)-.5);
+        teeth=(1.-smoothstep(edge-2.,edge+2.,d-upper))*smoothstep(.26,.94,opening);
+        teeth*=.5+.5*smoothstep(0.,4.,d-upper);
+      }
+    #endif
+    vec3 texel=texture2D(dermis,atlas).rgb;
     float r=length(offset);
     if(infected){
       bool blood=surfaceFinish.x< -13.5;
@@ -247,6 +278,14 @@ vec3 printCloth(vec3 col){
     float bag=length((offset-vec2(0.,6.))*vec2(.58,1.));
     float crease=1.-smoothstep(1.,6.,abs(bag-49.+3.*sin(offset.x*.05)));
     face*=1.-age*.22*crease*smoothstep(18.,44.,offset.y);
+    #ifdef SURVIVOR_FACE
+      // The compressed eyelid still spans a few pixels in close-up.
+      // Close the last sliver of sclera without flattening the lash line.
+      float shut=smoothstep(.62,.98,speechPose.x)*(1.-smoothstep(.8,1.1,length(offset/vec2(85.,38.))));
+      face=mix(face,col*.48,shut);
+      glint*=1.-shut;
+      face=mix(face,mix(vec3(.16,.052,.046),vec3(.7,.58,.49),teeth),gap);
+    #endif
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
   #ifndef STATIC_PORTRAIT
