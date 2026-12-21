@@ -304,20 +304,24 @@ vec3 printCloth(vec3 col){
     float t=surfaceFinish.y;
     float u=atan(surfaceFinish.z,surfaceFinish.w)*(1000.*clothPoint.w);
     float wave=sin(u*.19+t*7.7);
-    float bundle=u*.14+.18*wave;
+    float line=u+.85*wave;
+    // Keep an intermediate grain between the broad locks and the
+    // fine ends. Filter each scale across the comb so the grain
+    // still reads on a tilted head at portrait distance.
+    float footprint=length(vec2(dFdx(line),dFdy(line)));
+    float bundle=line*.65+.27*wave;
     float tuft=mix(loom(vec2(floor(bundle),1.)),loom(vec2(floor(bundle)+1.,1.)),
       smoothstep(0.,1.,fract(bundle)))-.5;
-    float line=u+tuft*1.95+.86*wave;
-    float footprint=fwidth(line);
-    float strand=fleck(vec2(line*1.88,t*10.))-.5;
-    float fine=(fleck(vec2(line*4.23+strand*.71,t*23.))-.5)*(1.-smoothstep(.2,.78,footprint));
-    float fibre=strand*(1.-smoothstep(.36,1.36,footprint))+.59*fine;
-    tuft*=clamp(1.36-.12*footprint,0.,1.);
-    vec3 hair=col*(.98+.26*tuft+.56*fibre)+.067*(.36+tuft+fibre);
-    float root=smoothstep(-.115,.071,t+.081*tuft+.19*fibre);
+    line+=.29*tuft;
+    float strand=fleck(vec2(line*1.64,t*10.))-.5;
+    float fine=(fleck(vec2(line*3.61+strand*.71,t*23.))-.5)*(1.-smoothstep(.2,.67,footprint));
+    float fibre=strand*(1.-smoothstep(.43,1.48,footprint))+.6*fine;
+    tuft*=1.-smoothstep(.67,2.65,footprint);
+    vec3 hair=col*(.98+.32*tuft+.57*fibre)+.067*(.36+.83*tuft+fibre);
+    float root=smoothstep(-.125,.097,t+.082*tuft+.165*fibre);
     // The crown and beard sit on the fitted portrait itself. Reveal the
     // actual skin behind the finest ends, especially around both ears.
-    if(root<.12)discard;
+    if(root<.1)discard;
     vec3 skin=threadUV.xyy*vec3(2.,1.,.78);
     return mix(skin*(1.+.09*fine),hair,root);
   }

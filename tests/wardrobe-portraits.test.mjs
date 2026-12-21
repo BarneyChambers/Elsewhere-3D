@@ -98,6 +98,37 @@ test('beard length moves a broad chin, and face coverings suppress the beard',()
   }
 })
 
+test('chin hairs share the beard grain and the rear edges follow the cheek below both ears',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const name of ['hiker','fisherman'])for(const hat of [null,'beanie'])for(const wide of [false,true]){
+    const jaw=wide?1.126:.938,width=wide?1.056:.955
+    const b=portrait(name,0,{hat},{jaw,width,beardLength:wide?29:8})
+    const eye=b.fit('Head',0,1640,0),size=.57+.43*b.scale
+    const firstEar=b.points.findIndex((_,i)=>b.finishData[4*i]===-4)
+    const samples=[0,0]
+    for(const [i,p] of b.points.entries()){
+      if(b.finishData[4*i]!==-3)continue
+      const {x,y,z}=p.clone().sub(eye).multiplyScalar(1/size)
+      if(y< -85&&z>0)assert(b.texels[2*i],name+' unshaded triangle at the chin')
+      if(y> -25||y< -55||z<12||z>14||Math.abs(x)<55)continue
+      // Cast inwards from both sides. Ignore the ear and hair itself.
+      const sign=Math.sign(x)
+      ray.direction.set(-sign,0,0)
+      ray.origin.copy(p).addScaledVector(ray.direction,-10*size)
+      let gap=Infinity
+      for(let j=0;j<b.triangles.length;j+=3){
+        const a=b.triangles[j],c=b.triangles[j+1],d=b.triangles[j+2]
+        if(a>=firstEar)break
+        if(ray.intersectTriangle(b.points[a],b.points[c],b.points[d],false,hit))
+          gap=Math.min(gap,sign*(p.x-hit.x)/size)
+      }
+      assert(gap>0&&gap<1.3,name+' cheek gap '+gap+' mm')
+      samples[+(sign>0)]++
+    }
+    assert(samples.every(n=>n>=3),name+' sample both sideburns')
+  }
+})
+
 test('a profile shows fibres descending over the cheek and a rounded turn under the chin',()=>{
   for(const name of ['hiker','fisherman'])for(const jaw of [.938,1.126])for(const beardLength of [8,29]){
     const b=portrait(name,0,{},{jaw,beardLength})

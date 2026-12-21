@@ -495,9 +495,9 @@ function grain(b,i,angle,t,radius,skin){
 }
 // A few tapered wisps ease the transition to exposed skin.
 function wisps(b,f,edge,inside,count,falling,join){
-  // There is no exposed fringe on the common scalp and beard edge.
+  // No flyaways along the sideburn or over the ear behind it.
   for(let k=0;k<edge.length;k++){
-    if(join&&(k===15||k===edge.length-16))continue
+    if(join&&Math.abs(Math.min(k,edge.length-1-k)-16)<=1)continue
     if(falling&&k>=2*temple&&k<edge.length-2*temple)continue
     const next=(k+1)%edge.length
     const a=b.points[edge[k]],d=b.points[edge[next]]
@@ -536,13 +536,16 @@ function sideburn(b,f,dense,beard,s){
   const rim=dense[0]
   const root=b.points[beard.at(s>0?-2:1)]
   const temple=b.points[rim.at(s*14)],brow=b.points[rim.at(s*13)]
-  temple.z=root.z-.8
+  temple.z=root.z+1.9
   temple.y=root.y+17
-  temple.x+=s*3.3
+  temple.x+=s*.24
   brow.y=root.y+37
   brow.z=root.z+9.1
-  brow.x+=s*5.1
+  brow.x+=s*2.3
   const eye=b.fit('Head',0,1640,0),size=.57+.43*b.scale
+  // Open a soft arc over the back of the ear as the sideburn drops.
+  b.finishData[4*rim.at(s*17)+1]=-.215
+  b.finishData[4*dense[1].at(s*17)+1]=-.023
   // Bend the first two courses together to round the front of the temple.
   for(const k of [13,14]){
     const i=rim.at(s*k),p=b.points[i]
@@ -551,7 +554,7 @@ function sideburn(b,f,dense,beard,s){
   }
   for(let k=13;k<=15;k++){
     const i=dense[1].at(k*s),p=b.points[i]
-    p.x+=1.4*s
+    p.x-=s*.58
     p.y+=k===13?8:4
     p.z-=k===13?4:k===14?1.8:1
     const angle=bearing(p.x-eye.x,p.z-eye.z,size)
@@ -561,8 +564,8 @@ function sideburn(b,f,dense,beard,s){
     const from=beard.at(s>0?j-2:1-j),to=rim.at(s*(15+j))
     b.points[to].copy(b.points[from])
     const angle=Math.atan2(b.finishData[4*from+2]+2,b.finishData[4*from+3])
-    const coverage=j?.17:.009
-    const base=j?f.hair:blend(f.skin,f.hair,.58)
+    const coverage=b.finishData[4*from+1]
+    const base=blend(f.skin,f.hair,j?.9:.57)
     grain(b,from,angle,coverage,94,base)
     grain(b,to,angle,coverage,94,base)
     for(let k=0;k<3;k++)b.color[3*from+k]=b.color[3*to+k]
@@ -584,7 +587,7 @@ function hairline(b,f,mesh,gear,bearded){
   const gathered=b.close&&!tucked&&tiedCuts.includes(style)
   const burns=b.close&&bearded&&!sealed
   const join=burns&&!falling
-  const beard=bearded&&facialHair(b,f,mesh,!gear.hat&&!gear.helmet,join)
+  const beard=bearded&&facialHair(b,f,mesh,join)
   const forehead=b.close?[]:null
   let hem
   const courses=b.far?[0,.51,.83,1]:b.close&&!covered&&!falling&&!texture?
@@ -706,10 +709,11 @@ function hairline(b,f,mesh,gear,bearded){
       const next=forehead[(k+1)%path.length]
       if(next)b.normals[dense[0][2*k+1]].lerpVectors(normal,next.normal,.5).normalize()
     })
-    // Loft recalculates scalp normals, so match them after smoothing.
+    // Blend the smoothed scalp into the cheek on both sides of the seam.
     if(join)for(const s of sides)for(let j=0;j<2;j++){
       const to=beard.at(s>0?j-2:1-j),from=dense[0].at(s*(15+j))
-      b.normals[to].copy(b.normals[from])
+      b.normals[to].lerp(b.normals[from],.27).normalize()
+      b.normals[from].copy(b.normals[to])
     }
     if(falling)hem=dense[0].slice(2*temple,dense[0].length-2*temple+1)
     if(!covered)wisps(b,f,dense[0],dense[1],bearded?1:2,falling,join)
@@ -723,9 +727,9 @@ function hairline(b,f,mesh,gear,bearded){
 const earRim=[
   [7,9,59,246,44,230],[10.5,6.5,51,229,36,202],[12,2,42,219,28,188],
   [12,-3,31,221,20,193],[10,-7,23,229,12,202],
-  [3,-13,24,267,9,238],[-9,-14,31,321,11,301],[-21,-10,38,385,16,389],
-  [-32,-8,55,433,33,437],[-35.5,-6,68,456,44,457],[-37,-2,83,466,54,466],
-  [-36,2,89,458,61,461],[-34,5,93,442,68,451],
+  [3,-13,24,267,9,238],[-9,-14,31,321,11,301],[-21,-10.5,38,385,16,389],
+  [-31,-8,55,433,33,437],[-35,-5.7,68,456,44,457],[-36,-2.2,83,466,54,466],
+  [-35.3,1,89,458,61,461],[-32,4.1,93,442,68,451],
   [-23,9,73,375,63,367],[-11,12,68,297,57,288]
 ]
 function ear(b,f,s){
@@ -937,7 +941,7 @@ function locks(b,f,gear,tucked,covered,hem){
     bands.forEach((band,k)=>{
       if(b.close)band.forEach((i,j)=>{
         const angle=j*2*Math.PI/band.length+twist*k/(bands.length-1)
-        grain(b,i,angle,.23+(rows[k][0]-rows[0][0])*.008,width,f.skin)
+        grain(b,i,angle,(sideburn?-.052:.23)+(rows[k][0]-rows[0][0])*.008,width,f.skin)
       })
       hang(b,band,rows[k][0],0,trailing)
     })
@@ -1009,13 +1013,13 @@ function locks(b,f,gear,tucked,covered,hem){
     for(const side of sides){
       const x=side*f.width
       const l=f.female?(side===s?40:30)*f.strand:28
-      lock(c,[[-l,.16,.27,x*72,37],
-        [-l*.69,.83,1.42,x*75,36],
-        [-l*.32,1.6,2.55,x*76,33.1],[9,3.3,4.1,x*74,32],
+      lock(c,[[-l,.16,.27,x*67,34],
+        [-l*.69,.97,1.56,x*70,33.6],
+        [-l*.32,1.9,3.2,x*71,31],[9,3.4,4.8,x*70,30],
         [tucked?27:41,6,8,x*66,37]],5,true)
       if(b.close&&!tucked){
-        lock(tint(c,1.15),[[-l*.83,.08,.13,x*74,34],[-l*.51,.32,.64,x*76,32.5],
-          [-4,.64,1.33,x*77,30.3],[12,1.6,2.6,x*73,30]],4,true)
+        lock(tint(c,1.15),[[-l*.83,.08,.13,x*70,29],[-l*.51,.42,.8,x*71,29.5],
+          [-4,.74,1.46,x*72,28.1],[12,1.6,2.6,x*71,28]],4,true)
       }
     }
   }
@@ -1088,7 +1092,7 @@ function rollBeard(b,f,rows,j,root,length,w,tip,reach,join){
   const skin=tint(tone,.83+.06*bell(h-7,3))
   const angle=(lateral,depth)=>side*bearing(lateral,depth)
   const bias=(roll(b.seed,6141+j)-.5)*1.8
-  const edge=join&&h>=7?(h===7?.033:.15):-.135+bias*.029
+  const edge=join&&h>=7?(h===8?.16:-.018):-.135+bias*.029
   grain(b,root,angle(x,z),edge,94,skin)
   const fullness=7+.17*length,round=fullness*(1-u*u)
   const drop=(tip-y)*.43,tuck=h===8?.68:1
@@ -1106,17 +1110,17 @@ function rollBeard(b,f,rows,j,root,length,w,tip,reach,join){
       arc(a,bulge,mix(bulge,out,.17),out,t)
     const rise=bias*Math.sin(t*1.72)*1.65
     const lateral=comb(x,mix(x,w,.3)+bulk,w,w*.73)
-    const depth=comb(z,z+round,reach,reach*.54)
+    const depth=join&&h===7&&returning?reach+6*lift*lift:comb(z,z+round,reach,reach*.54)
     const height=returning?tip+(8+length*.84)*lift*lift:
       arc(y,y+drop,tip,tip,t)
     const shade=.9+.075*Math.sin(t*4.3)+bias*.033-.14*lift
     const i=b.add('Head',f.hair,side*lateral,1640+height+rise,depth,shade)
     rows[r].push(i)
-    const pitch=1.37*t*tuck*t-.21
+    const pitch=1.37*t*tuck*t-.21*(1-bell(t,.49)*u)
     b.normals[i].set(Math.sin(azimuth)*Math.cos(pitch),-Math.sin(pitch),
       Math.cos(azimuth)*Math.cos(pitch)).normalize()
     const sweep=.074*side*u*Math.sin(1.9*t)+bias*.009*t*t
-    const end=h===8?.17-.268*limit(t*1.85):edge+.93*t
+    const end=h===8?.16-.22*limit(t*1.8):edge+.93*t
     grain(b,i,angle(lateral,depth)+sweep,end,94,h===8?tint(f.skin,.64):skin)
   }
 }
@@ -1132,48 +1136,41 @@ function roundSideburn(b,f,rows){
       const p=b.points[i].lerpVectors(b.points[a],b.points[d],.5)
       const n=b.normals[i].lerpVectors(b.normals[a],b.normals[d],.5).normalize()
       p.addScaledVector(n,r?1.6:1)
-      p.y-=2*bell(r,5)
+      const curve=bell(r,4)
+      p.y-=1.5*bell(r,5)
+      p.z-=3.75*curve
+      p.x+=1.8*sign*curve
       b.lids[2*i+1]=mix(b.lids[2*a+1],b.lids[2*d+1],.5)
       const angle=bearing(p.x-eye.x,p.z-eye.z,size)
       const edge=mix(b.finishData[4*a+1],b.finishData[4*d+1],.5)
-      grain(b,i,angle+sign*.07*Math.sin(r*.29),edge-.066*bell(r,4),94,tint(f.skin,.71))
+      grain(b,i,angle+sign*.07*Math.sin(r*.29),edge-.066*curve,94,tint(f.skin,.71))
       row.splice(k+1,0,i)
     }
   }
 }
-function beardTufts(b,f,rows){
-  const edge=rows[beardTurn]
-  for(let k=0;k<edge.length-1;k++){
-    for(let q=0;q<3;q++){
-      const key=4827+k*83+q*7
-      const pick=i=>roll(b.seed,key+i)
-      const t=.19*pick(0)+.81*pick(10)
-      const r=pick(1)>.46?beardTurn-1:beardTurn
-      const a=rows[r][k],d=rows[r][k+1]
-      const left=b.points[a],right=b.points[d]
-      const width=(.16+pick(2)*.27)/left.distanceTo(right)
-      const normal=v().lerpVectors(b.normals[a],b.normals[d],t).normalize()
-      const tone=tint(f.hair,.82+pick(3)*.32)
-      const tip=b.add('Head',tone,0,1640,0)
-      const p=b.points[tip].lerpVectors(left,right,t).addScaledVector(normal,.84)
-      const side=Math.sign(p.x),outer=Math.abs(p.x)/65
-      p.y-=.32+pick(4)*(1.4+outer*1.36)
-      p.z-=outer*pick(5)*2.9
-      p.x+=side*(pick(6)*1.3-.42+outer)
-      for(const side of sides){
-        const i=b.add('Head',tone,0,1640,0)
-        b.points[i].lerpVectors(left,right,t+width*side).addScaledVector(normal,-.25)
-      }
-      const jaw=mix(b.lids[2*a+1],b.lids[2*d+1],t)
-      for(let i=tip;i<=tip+2;i++){
-        b.lids[2*i+1]=jaw
-        b.normals[i].copy(normal)
-      }
-      b.triangles.push(tip,tip+1,tip+2)
-    }
+
+// Interpolate the two skin meridians in front of the ear. Follow that
+// surface within a millimetre, then curl the return into the moving jaw.
+function fitSideburn(b,f,rows,skin,k,side,r){
+  const eye=b.fit('Head',0,1640,0),size=.57+.43*b.scale
+  const colour=blend(tint(f.skin,.68),f.hair,.44)
+  const point=(row,column)=>b.points[skin[row][column]]
+  for(const [m,row] of rows.entries()){
+    const i=row.at(-1),p=b.points[i]
+    while(point(r-1,k).y>p.y)r--
+    while(point(r,k).y<p.y)r++
+    const ratio=(p.y-point(r-1,k).y)/(point(r,k).y-point(r-1,k).y)
+    const at=(j,d)=>mix(point(r-1,j)[d],point(r,j)[d],ratio)
+    const turn=Math.max(0,m-3)**2
+    p.z=eye.z+size*(13+.35*turn)
+    const back=at(k,'z'),t=(p.z-back)/(at(k-side,'z')-back)
+    p.x=mix(at(k,'x'),at(k-side,'x'),t)+side*size*(.91-.3*turn)
+    const angle=bearing(p.x-eye.x,p.z-eye.z,size)
+    grain(b,i,angle,b.finishData[4*i+1],94,colour)
   }
 }
-function facialHair(b,f,{path,points,surface,rows:skin},bare,join){
+
+function facialHair(b,f,{path,points,surface,rows:skin},join){
   const count=path.indexOf(8)
   const rows=Array.from({length:b.close?beardSteps.length:3},()=>[])
   for(let j=-count;j<=count;j++){
@@ -1211,15 +1208,15 @@ function facialHair(b,f,{path,points,surface,rows:skin},bare,join){
       b.points[i].lerpVectors(b.points[low],b.points[high],t).addScaledVector(b.normals[i],.5)
       if(join&&h===7){
         b.points[i].z+=6.5
-        b.points[i].x-=side*.3
+        b.points[i].x-=side*.84
       }
     }
     rollBeard(b,f,rows,path[k],i,length,w,tip-6.5*bell(h-5.4,2.8),reach-10*(1-u),join)
+    if(join&&h===8)fitSideburn(b,f,rows,skin,k,side,r)
   }
   if(b.close&&join)roundSideburn(b,f,rows)
   for(let i=1;i<rows.length;i++)b.join(rows[i-1],rows[i],true)
   b.fan(rows.at(-1))
-  if(b.close&&bare)beardTufts(b,f,rows)
   if(b.close){
     // Follow the upper lip through the centre in one arc. The middle
     // course carries the bulk, leaving fine ends above and below it.
