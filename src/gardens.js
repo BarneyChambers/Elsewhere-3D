@@ -1,6 +1,6 @@
 import {grounds} from './grounds.js'
 import {T} from './mesh.js'
-import {add,at,sub,dot,dir,dist2,normal,hash,scale,rect,TAU} from './geo.js'
+import {add,at,sub,dot,dir,dist2,normal,hash,random,roll,scale,rect,TAU} from './geo.js'
 import {boundary,wallStyle,obstructed} from './boundaries.js'
 import {yardSale} from './yard-sale.js'
 import {plot} from './plots.js'
@@ -122,37 +122,126 @@ function backGarden(tile,g){
     prop(tile,g,'rucksack',add(p,u,1.7),u,['bag','Hiking pack'])
   }
 }
-// Estate gates, clipped bay trees in paired urns and maintained paths
-// share a street palette. A productive small yard favours a water butt,
-// laundry, a kitchen plot or a hand cart. All use the normal plot tests.
+
+// The coarse mesh ends at the soil. Revolve a hollow, rolled lip around
+// it in the detail batch, with both edges buried in the pot.
+const circle=Array.from({length:8},(_,i)=>dir(i*TAU/8))
+function pot(m,n,p,y,c,foot){
+  // Bury the foot far enough to bridge a change of grade at a sector edge.
+  m.pole(p,y-.25,.711,foot,c,T.enamel,8,.323,false)
+  const soil=m.n,start=n.n
+  for(let i=0;i<8;i++){
+    const d=circle[i]
+    m.vertex(at(add(p,d,.323),y+.461),[0,1,0],d[0]*.21,d[1]*.21,T.gravel,0x493828)
+    if(i>1)m.indices.push(soil,soil+i,soil+i-1)
+    const rim=(r,h,w,l,ink)=>n.vertex(at(add(p,d,r),y+h),
+      [d[0]*w,l,d[1]*w],.47+d[0]*.21,.35+d[1]*.074,T.enamel,scale(c,ink))
+    rim(.302,.386,1,-.3,.64)
+    rim(.356,.528,.81,.58,1.14)
+    rim(.296,.528,-.52,.85,1.11)
+    rim(.272,.451,-1,.11,.42)
+    for(let j=0;j<3;j++){
+      const a=start+4*i+j,b=start+4*((i+1)%8)+j
+      n.indices.push(a,a+1,b,b,a+1,b+1)
+    }
+  }
+}
+
+// Let the branch cutout make the silhouette at both distances. The
+// integer offset selects the low wind and snow response of clipped foliage.
+function spray(m,a,b,d,width,green,lift){
+  const v=normal(d)
+  const corner=(p,w)=>[p[0]+v[0]*w,p[1]+w*(lift-.52),p[2]+v[1]*w]
+  m.quad(corner(a,width*.51),corner(a,-width*.51),corner(b,-width),corner(b,width),
+    green,T.leaf,1,1,[d[0],lift,d[1]],8)
+}
+function evergreen(m,n,p,y,r,green,bay){
+  m.pole(p,y+.439,.995,.028,0x5b4131,T.bark,4,.009,false)
+  const phase=r()*TAU
+  for(let i=0;i<21;i++){
+    const d=dir(phase+i*2.4),t=i/20
+    const z=bay?.811+.436*t:.61+.641*t
+    const reach=bay?.256-.634*(t-.409)**2:.264-.214*t
+    const foot=at(p,y+z+r(-.034,.027))
+    const tip=at(add(p,d,reach*r(.86,1.03)),y+z+r(.246,.31))
+    spray(i%2?n:m,foot,tip,d,reach*.43+.085,scale(green,r(.95,1.38)),r(.19,.94))
+  }
+}
+function berry(n,p,y,c){
+  const top=n.n
+  n.vertex(at(p,y+.022),[0,1,0],0,1,T.solid,scale(c,1.2))
+  n.vertex(at(p,y-.022),[0,-1,0],0,0,T.solid,scale(c,.74))
+  for(let i=0;i<4;i++){
+    const d=circle[i*2],a=top+2+i,b=top+2+(i+1)%4
+    n.vertex(at(add(p,d,.021),y),[d[0],0,d[1]],0,.5,T.solid,c)
+    n.indices.push(top,b,a,top+1,a,b)
+  }
+}
+function holly(m,n,p,y,r,green){
+  const phase=r()*TAU
+  for(let i=0;i<3;i++){
+    const angle=phase+TAU*i/3,d=dir(angle),height=.976-.113*i
+    const shoot=t=>at(add(p,d,.15*t),y+.44+t*height)
+    m.beam(shoot(0),shoot(1),.019,0x644831,T.bark,3,.005)
+    for(let k=0;k<7;k++){
+      const t=.124+k*.11,axis=dir(angle+k*2.4)
+      const tip=at(add(add(p,d,.15*t),axis,.164),y+.44+t*height+r(.218,.294))
+      spray(k%2?n:m,shoot(t),tip,axis,.158,scale(green,r(.98,1.39)),r(.23,1.09))
+    }
+    // A small cluster of scarlet fruit at the fork of each shoot.
+    for(const side of [-1,1]){
+      const t=.923+side*.022
+      const a=add(add(p,d,.15*t),normal(d),side*.013)
+      berry(n,a,y+.44+t*height,side<0?0xc51d0c:0xf34215)
+    }
+  }
+}
+function flax(m,n,p,y,r,green,upright){
+  // Younger blades rise through the middle. Older blades bow out at
+  // the tips. Each pair of triangles folds along the central vein.
+  const phase=r()*TAU
+  for(let k=0;k<21;k++){
+    const d=dir(phase+k*2.4),v=normal(d),t=k/20
+    const wide=r(.019,.042),reach=r(.25,.334)*(1-.78*t)
+    const h=(upright?.61+.38*t:.34+.72*t)*r(.84,1.06)
+    const root=at(add(p,d,.084),y+.443),tip=at(add(p,d,reach),y+.46+h)
+    const bend=.56+.23*(1-t)**2
+    const fold=side=>at(add(add(p,d,reach*.48),v,side*wide),y+.455+h*(bend+.063*side))
+    const mesh=k%2?n:m
+    const ink=scale(green,r(.7,1.17)),i=mesh.n
+    const blade=(p,t,side,brightness)=>mesh.vertex(p,[d[0]+v[0]*side,.37,d[1]+v[1]*side],
+      .1+side*.08,t,T.cloth,scale(ink,brightness))
+    blade(root,0,0,.46)
+    blade(fold(1),.6,1,.82)
+    blade(tip,1,0,1.57)
+    blade(fold(-1),.5,-1,1.28)
+    mesh.indices.push(i,i+2,i+1,i,i+3,i+2)
+  }
+}
+
+// A household shares the same planting and pot finish at both posts.
+// Don't draw from the plot stream that places gates, loot and later props.
+function gatePlant(tile,g,p,y,palette){
+  const seed=hash(g.id+'/bay',tile.seed),form=seed%5,r=random(seed)
+  const green=scale([0x688146,0x659364,0x648632,0xa5a052,0x406e5e][form],r(.9,1.07))
+  const c=[0x647880,0x5f8081,0xc89869,0xb5b4a5,0xb7613c][(palette+(seed>>>8))%5]
+  const m=tile.base,n=tile.near
+  pot(m,n,p,y,c,.18+.119*roll(seed))
+  if(form===2)holly(m,n,p,y,r,green)
+  else if(form===1||form===3)flax(m,n,p,y,r,green,form===1)
+  else evergreen(m,n,p,y,r,green,form===0)
+  for(let i=0;i<3;i++){
+    const d=dir(i*TAU/3+r(-.2,.2))
+    spray(n,at(add(p,d,.053),y+.427),at(add(p,d,.211),y+r(.62,.72)),d,.121,0x768a4c,r(.36,.92))
+  }
+}
+
 function gardenFeature(tile,g,p,urn,palette){
   const {u}=g
   if(!roomFor(tile,g,p,u,.695,.695))return
   const y=tile.h(p),m=tile.base,n=tile.near
-  if(urn){
-    const c=[0xbda787,0xc9b792,0x98735d][palette]
-    m.pole(p,y-.132,.584,.217,c,T.ashlar,8,.338)
-    n.pole(p,y+.448,.074,.358,scale(c,1.09),T.slab,8)
-    m.pole(p,y+.44,.457,.041,0x5d4532,T.bark,5,.041,false)
-    // Plant a matched pair at each gate, varying the crown from the
-    // next house without touching the seed stream for the yard plan.
-    const form=hash(g.id+'/bay',tile.seed)%5
-    const green=[0x516b31,0x506b44,0x7a8039,0x475a35,0x405f46][form]
-    const spread=[.33,.31,.267,.26,.25][form],neck=[.27,.16,.23,.108,.196][form],tip=[.19,.072,.145,.197,.069][form]
-    const shoulder=[1.24,1.08,1.36,1.17,1.24][form]
-    m.pole(p,y+.793,shoulder-.793,neck,scale(green,.84),T.hedge,8,spread,'base')
-    m.pole(p,y+shoulder,1.58-shoulder,spread,green,T.hedge,8,tip,true)
-    const radius=z=>z<shoulder?neck+(spread-neck)*(z-.793)/(shoulder-.793):
-      spread+(tip-spread)*Math.min(1,(z-shoulder)/(1.58-shoulder))
-    for(let i=0;i<12;i++){
-      const d=dir(i*2.4+form),v=normal(d),f=(i+.5)/12
-      const top=1.01+f*.66
-      const a=add(p,d,radius(top-.28)*.91),b=add(p,d,radius(top)+.037)
-      n.quad(at(add(a,v,-.087),y+top-.31),at(add(a,v,.087),y+top-.31),
-        at(add(b,v,.141),y+top),at(add(b,v,-.141),y+top),
-        scale(green,.94+f*.37),T.leaf,1,1,[d[0],.25+f*.7,d[1]],8)
-    }
-  }else{
+  if(urn)gatePlant(tile,g,p,y,palette)
+  else{
     const c=[0x346461,0x7d4e37,0x375973][palette]
     m.pole(p,y-.092,1.038,.306,c,T.metal,9,.331)
     for(const h of [.071,.362,.685,.924])n.pole(p,y+h,.042,.342,scale(c,.678),T.metal,9)

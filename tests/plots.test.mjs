@@ -5,8 +5,9 @@ import {Land} from '../src/tiles.js'
 import {dressWindow} from '../src/frontage.js'
 import {shadeCode,shadeUV} from '../src/window-dressing.js'
 import {boundary} from '../src/boundaries.js'
+import {gardens} from '../src/gardens.js'
 import {Batch,BatchLayout,faceNormal,STRIDE,T} from '../src/mesh.js'
-import {contains,dist2,segDist2,lerp,width,tile,surface} from '../src/geo.js'
+import {contains,dist2,segDist2,lerp,width,tile,surface,sub,unit,dot} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
 
 // A mix of houses, terraces, open land and shops, centred over a sector seam.
@@ -158,9 +159,78 @@ test('window plants stay rooted in the near box independent of level and preserv
   }
 })
 
+test('gate pots keep their soil and plants at distance, matching the other post in the same yard',()=>{
+  // A short mapped walk with just enough frontage for two gate pots.
+  // Blocking one site must leave its partner clear.
+  function draw(seed,Mesh,blocked=false){
+    const id='garden',p=[0,0],u=[1,0],out=[0,1]
+    const home={kind:'area',tags:{building:'house'},p:[[-2,0],[2,0],[2,-7],[-2,-7]],box:[-2,-7,2,0]}
+    const path={kind:'line',tags:{highway:'footway'},p:[p,[0,3.87]],box:[0,0,0,3.87]}
+    const yard={base:new Mesh(),near:new Mesh(),seed,solids:[],shadows:[],blocks:[home],h:()=>0,
+      fs:[home,path],ids:new Map([[id,home],[id+'/access',path]]),
+      doors:[{p,u,out,id,tier:1,bay:0,fittedPortal:true}],scenery:[],vehicles:[],label(){},loot(){},
+      solid(a,b,y,h,owner,r){this.solids.push({a,b,y,h,r})}}
+    if(blocked)yard.solid([1.947,1.938],[1.947,1.938],0,1,null,.3)
+    gardens(yard)
+    return yard
+  }
+  const forms=new Set()
+  for(let seed=0;seed<32;seed++){
+    const yard=draw(seed,Batch),layout=draw(seed,BatchLayout)
+    assert.deepEqual(yard.solids,layout.solids)
+    const pots=yard.solids.filter(s=>s.r===.327)
+    assert.equal(pots.length,2)
+    assert.equal(draw(seed,BatchLayout,true).solids.filter(s=>s.r===.327).length,1)
+    for(const key of ['base','near']){
+      const {data,indices}=yard[key].bake()
+      assert.equal(indices.length,layout[key].indices.length)
+      assert.equal(yard[key].n,layout[key].n)
+      const pair=pots.map(({a:[x,z],y,h})=>{
+        assert.ok(Math.abs(Math.abs(x)-1.947)<.001&&Math.abs(z-1.938)<.001)
+        assert.equal(y,-.09)
+        assert.equal(h,1.713)
+        const rows=[]
+        for(let i=0;i<data.length;i+=STRIDE){
+          const dx=data[i]-x,lift=data[i+1],dz=data[i+2]-z,r=Math.hypot(dx,dz),mat=data[i+8]
+          // Ignore grass and loose post growth beside the gate.
+          if(r>.39||mat===T.weeds||mat===T.leaf&&data[i+6]<8)continue
+          assert.ok(r<=.358&&lift<y+h+.001)
+          rows.push({dx,dz,lift,mat,tone:data[i+9]})
+        }
+        if(key==='base'){
+          const plant=rows.filter(v=>[T.leaf,T.bark,T.cloth].includes(v.mat))
+          const soil=rows.find(v=>v.mat===T.gravel)
+          assert.ok(soil&&soil.lift>.42&&soil.lift<.48)
+          assert.ok(rows.some(v=>v.lift<-.21),'foot reaches a lower adjoining grade')
+          assert.ok(plant.some(v=>v.lift<soil.lift)&&plant.some(v=>v.lift>1.27))
+          const low=Math.min(...plant.filter(v=>v.mat!==T.bark).map(v=>v.lift))
+          forms.add(low<soil.lift?'tuft':low>.7?'high':'low')
+        }else{
+          assert.ok(rows.some(v=>v.mat===T.enamel&&v.lift>.5))
+          for(let i=0;i<indices.length;i+=3){
+            const tri=Array.from(indices.subarray(i,i+3),j=>j*STRIDE)
+            if(data[tri[0]+8]!==T.enamel)continue
+            const cx=tri.reduce((a,k)=>a+data[k],0)/3,cz=tri.reduce((a,k)=>a+data[k+2],0)/3
+            assert.ok(Math.hypot(cx-x,cz-z)>.23,'rim leaves the soil exposed')
+          }
+        }
+        return rows
+      })
+      assert.equal(pair[0].length,pair[1].length)
+      for(const [i,{dx,...v}] of pair[0].entries()){
+        const {dx:other,...w}=pair[1][i]
+        assert.ok(Math.abs(dx-other)<.00001)
+        assert.deepEqual(v,w)
+      }
+    }
+  }
+  assert.deepEqual(forms,new Set(['tuft','low','high']))
+})
+
 test('hedge foliage follows a sloping fence, leaves the path open and replays both breakable spans',()=>{
   function draw(Mesh){
     const plot={base:new Mesh(),near:new Mesh(),seed:0,solids:[],shadows:[],blocks:[],
+      owns:([x])=>x<11,
       h:([x,z])=>x*.071-z*.065,
       solid(a,b,y,h,owner,r){this.solids.push({a,b,y,h,r})}}
     const plan={id:'hedge',clear:([x],radius)=>Math.abs(x-4)>.28+radius}
@@ -179,7 +249,7 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
     assert.ok(count>0&&count<=40*3)
     assert.ok(leaves>0&&leaves<=96*3)
     for(const [{data,indices},start,n,mat] of [[base,first,count,T.hedge],[near,detail,leaves,T.leaf]]){
-      const positions=new Set()
+      const positions=new Set(),roots=[]
       assert.ok(start+n<=indices.length)
       for(const i of indices.subarray(start,start+n)){
         const at=i*STRIDE
@@ -187,10 +257,18 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
         const p=[data[at],data[at+2]]
         assert.ok(segDist2(p,a,b)<.32**2)
         assert.ok(data[at+1]-full.h(p)<1.24)
+        // Across the sector edge the actual ground can be lower than
+        // the parent garden's samples, including the Hollow hillside.
+        const ground=full.h(p)-(full.owns(p)?0:.815)
+        if(data[at+1]<ground-.05)roots.push(p)
         positions.add(i)
       }
       assert.ok(positions.size>=24)
+      assert.ok(roots.length,'lower foliage meets the slope')
       if(mat!==T.hedge)continue
+      const axis=unit(sub(b,a))
+      for(const end of [a,b])assert.ok(roots.some(p=>Math.abs(dot(sub(p,end),axis))<.01),
+        'adjacent roots meet at a breakable join')
       for(let i=start;i<start+n;i+=3){
         const offsets=Array.from(indices.subarray(i,i+3),id=>id*STRIDE)
         const normal=faceNormal(...offsets.map(k=>data.subarray(k,k+3)))
