@@ -96,7 +96,7 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind','selectGun'])
+const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','bind','selectGun'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
@@ -220,7 +220,7 @@ function inventory(g,{kind,k,source,one,count,index}){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
     if(source){
       const layout=g.actionBar.slice()
-      if(!takeNearby(g,source,k,one?1:10000))return false
+      if(!takeNearby(g,source,k,one?1:10000,false,false))return false
       g.actionBar=layout
     }
     return bindAction(g,index,k)
@@ -239,7 +239,8 @@ function inventory(g,{kind,k,source,one,count,index}){
     if(moved&&kind==='take')g.cleanDrop(f)
     return !!moved
   }
-  if(kind==='take'||kind==='wear')return !!takeNearby(g,source,k,one?1:10000,kind==='wear')
+  if(kind==='take'||kind==='pocket'||kind==='wear')
+    return !!takeNearby(g,source,k,one?1:10000,kind==='wear',kind==='take')
   if(kind==='deposit'){
     const f=vicinity(g).find(s=>s.f.id===source)?.f
     if(!f?.storage)return false

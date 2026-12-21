@@ -85,9 +85,9 @@ export class Gear{
       prop.quaternion.copy(grip.rotation)
       prop.scale.setScalar(grip.scale)
     }
-    const back=!g.wardrobe&&g.equip.back,small=back==='satchel'||back==='postbag'||back==='flightbag'||back==='routezero',large=back==='ruck'
+    const back=!actor.identity&&!g.wardrobe&&g.equip.back,small=back==='satchel'||back==='postbag'||back==='flightbag'||back==='routezero',large=back==='ruck'
     const wearing=large||small||back==='pack'
-    const scarf=!g.wardrobe&&g.equip.neck==='scarf'
+    const scarf=!actor.identity&&!g.wardrobe&&g.equip.neck==='scarf'
     this.root.visible=visible&&(wearing||g.torch||scarf)
     if(!this.root.visible)return
     const {pack,lamp,roll}=this.slots

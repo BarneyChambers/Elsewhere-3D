@@ -8,7 +8,16 @@ import {bags,garments,infectedGear,wornGear} from '../src/infected-gear.js'
 import {InfectedPacks} from '../src/infected-wear.js'
 import {appraise,priceContext} from '../src/appraisal.js'
 import {items} from '../src/items.js'
-import {world,advance,aimAt} from './fixture.mjs'
+import {packing} from '../src/packing.js'
+import {outfitLoot} from '../src/professions.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {moveAmount} from '../src/transfer-plan.js'
+import {takeNearby} from '../src/vicinity.js'
+import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
+import {actorOutfit} from '../src/wardrobe/population.js'
+import {inventoryGear,issued} from '../src/wardrobe/ratings.js'
+import {dress} from '../src/wardrobe/wardrobe.js'
+import {world,flat,advance,aimAt} from './fixture.mjs'
 
 const choices=[...bags,...Object.keys(garments)]
 
@@ -63,6 +72,96 @@ test('each visible wearable survives a world save, adds to pockets and can be wo
     advance(copy,1.5)
     assert(!copy.cache[f.id]?.[key])
   }
+})
+
+function encounter(ids){
+  const tile=flat()
+  tile.spawns=ids.map((id,i)=>({id,p:[2*(i%12),37+2*Math.floor(i/12)]}))
+  const g=world({testKit:false},tile)
+  g.readyAtSpawn()
+  return g
+}
+
+test('a minority of fallen infected add one garment they wore to their usual belongings',()=>{
+  const ids=Array.from({length:144},(_,i)=>'clothes/'+i)
+  // This costume includes ordinary shoes. Keep the folded set intact.
+  const g=encounter([...ids,'fancy/15007']),actors=g.enemies.slice()
+  assert.equal(actors.length,ids.length+1)
+  g.clock+=60*1440 // Late infection can leave an incomplete pair of shoes.
+  for(const z of actors)g.horde.hurt(z,400)
+  g.horde.prune(true)
+  g.horde.prune(true)
+  assert.equal(g.drops.filter(f=>f.outfit).length,actors.length)
+  const slots=new Set()
+  let count=0
+  for(const z of actors){
+    const expected=outfitLoot(z.id,g.seedInt,z.outfit),loot=g.cache['drop/'+z.id]
+    if(z.gear)expected[z.gear]=(expected[z.gear]||0)+1
+    const extra=Object.keys(loot).find(id=>loot[id]>(expected[id]||0))
+    if(z.id==='fancy/15007')expected.costume139=1
+    else if(extra){
+      const cut=inventoryGear[extra]
+      assert(actorOutfit(g,z,true).items.some(i=>i.id===cut&&i.side==='both'),z.id+' dropped '+extra)
+      assert(!items[extra].exclusive&&!items[extra].costume)
+      assert(!z.gear||items[z.gear].slot!==items[extra].slot)
+      expected[extra]=(expected[extra]||0)+1
+      slots.add(items[extra].slot)
+      count++
+    }
+    assert.deepEqual(loot,expected,z.id)
+  }
+  assert(count>ids.length*.1&&count<ids.length*.4)
+  assert(slots.has('legs')&&slots.has('feet')&&slots.has('body'))
+})
+
+test('taking jeans from the loot panel fills empty legs once, even with full pockets, and survives a save',async()=>{
+  const g=encounter(['clothes/12']),z=g.enemies[0],id='found_jeans'
+  g.p=[0,36]
+  g.wardrobe=dress(6) // Cosmetic shorts leave the inventory slot free.
+  g.horde.hurt(z,400)
+  advance(g,1.6)
+  const f=g.drops.find(d=>d.id==='drop/'+z.id)
+  const {used,limit}=packing(g)
+  assert(g.give('radio',limit-used))
+  assert.equal(moveAmount(g,f,id,1),1)
+  assert.equal(moveAmount(g,f,id,1),0)
+  assert.equal(g.equip.legs,id)
+  assert.equal(g.bag[id],1)
+  assert(!packing(g).order.includes(id))
+  assert(visibleWardrobe(g).items.some(i=>i.id==='jeans'))
+  assert(!visibleWardrobe(g).items.some(i=>i.id==='cargoShorts'))
+  const data=await saveWorld(new World(g.seed),{camera:{x:0,y:0,z:16},progress:g.snapshot()})
+  const h=world({saved:validateSurvivor((await readWorldSave(data)).progress)})
+  h.readyAtSpawn(true)
+  h.horde.prune(true)
+  assert.equal(takeNearby(h,f.id,id),0)
+  assert.equal(h.equip.legs,id)
+  assert.equal(h.bag[id],1)
+  assert(visibleWardrobe(h).items.some(i=>i.id==='jeans'))
+  assert(h.drop(id))
+  assert.equal(h.equip.legs,undefined)
+  assert.equal(h.bag[id],undefined)
+  assert.deepEqual(visibleWardrobe(h),dress(6))
+})
+
+test('Vicinity wears recovered clothes after the body leaves and packs a second cut without swapping',()=>{
+  const g=encounter(['clothes/12','clothes/13','clothes/15'])
+  for(const z of g.enemies)g.horde.hurt(z,400)
+  g.horde.prune(true)
+  g.p=[1,36]
+  assert.equal(takeNearby(g,'drop/clothes/12','found_jeans'),1)
+  assert.equal(g.equip.legs,'found_jeans')
+  assert.equal(takeNearby(g,'drop/clothes/12','found_jeans'),0)
+  assert.equal(takeNearby(g,'drop/clothes/13','found_skinnyJeans'),1)
+  assert.equal(g.equip.legs,'found_jeans')
+  assert(packing(g).order.includes('found_skinnyJeans'))
+  assert(g.use('found_jeans'))
+  assert.equal(g.equip.legs,undefined)
+  assert(g.use('found_skinnyJeans'))
+  assert(visibleWardrobe(g).items.some(i=>i.id==='skinnyJeans'))
+  g.p=[4,36]
+  assert.equal(takeNearby(g,'drop/clothes/15','trainers'),1)
+  assert.equal(g.equip.feet,'trainers')
 })
 
 test('leaving the area before a fall finishes keeps a single recoverable pack',()=>{
@@ -121,4 +220,11 @@ test('three shared pack meshes follow the blended torso and release all instance
   assert.deepEqual(actual,full,'partial coverage keeps the pack anchored at its original scale')
   packs.begin();packs.flush()
   assert(view.scene.children.every(m=>!m.visible&&!m.count))
+})
+
+test('recovered chest armour follows the padded vest rule and ordinary clothing stays unarmoured',()=>{
+  assert.equal(issued.vest.mitigation,.65*.6)
+  assert.equal(issued.found_plateCarrier.mitigation,.99*.6)
+  assert.equal(issued.found_tee.mitigation,undefined)
+  assert.equal(issued.found_jeans.mitigation,undefined)
 })

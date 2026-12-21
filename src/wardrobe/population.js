@@ -1,4 +1,5 @@
-import {clamp,pick,roll,scale} from '../geo.js'
+import {recoverable} from './ratings.js'
+import {clamp,hash,pick,roll,scale} from '../geo.js'
 import {conflicts,dress,equip,infect,remove} from './wardrobe.js'
 import {garments} from './catalogue.js'
 import {clothingKey,everyday} from './distributions.js'
@@ -192,4 +193,23 @@ export function actorOutfit(game,actor,infected=false){
   const state=assemble(code,key,infected?infectionStage(key,day-1):-1)
   dressed.set(actor,{seed:game.seedInt,day,code:actor.attire,state})
   return state
+}
+
+// One independent roll per ordinary set of belongings. Inspect the actual
+// outfit only on a hit. A missing glove or shoe is not a wearable pair.
+const layers=['shirt','midlayer','jacket','coat','chestArmour']
+export function recoveredGarment(game,actor){
+  const key=hash(actor.id+'/clothing',game.seedInt)
+  if(!actor.attire||roll(key)>=.25)return
+  const pieces=actorOutfit(game,actor,true).items
+  const options=new Map()
+  for(const {id,side} of pieces){
+    const piece=recoverable.get(id)
+    if(!piece||side!=='both')continue
+    if(piece.slot==='body'&&['vest','jacket','coat'].includes(actor.gear))continue
+    // The catalogue layers a shirt underneath a jacket and armour.
+    const prior=options.get(piece.slot)
+    if(!prior||layers.indexOf(garments[prior].slot)<layers.indexOf(garments[id].slot))options.set(piece.slot,id)
+  }
+  if(options.size)return recoverable.get(pick([...options.values()],key,1)).id
 }

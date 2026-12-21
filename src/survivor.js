@@ -90,6 +90,7 @@ export class Survivor{
     if(name==='hiker')fitSleeves(mesh)
     mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
     this.worn=new THREE.Vector4()
+    this.tailored=new THREE.Vector3()
     this.carry=new THREE.Vector2()
     this.gripWeight={value:0}
     this.bend=new THREE.Vector2()
@@ -98,7 +99,7 @@ export class Survivor{
     this.fist={value:0}
     this.swing=new ArmSwing(this,palmAxis)
     this.face=new Expression(name,patch)
-    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},carry:{value:this.carry},clothColor:{value:base.map},
+    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},tailored:{value:this.tailored},carry:{value:this.carry},clothColor:{value:base.map},
       clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:name==='fisherman'?-1:0},
       palmAxis:{value:palmAxis},fingerBend:{value:this.bend},fist:this.fist})
     mesh.material.defines.SURVIVOR=1

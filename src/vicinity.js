@@ -1,8 +1,9 @@
 import {campContact} from './camp-contact.js'
 import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
-import {items} from './items.js'
+import {autoWear,items} from './items.js'
 import {fits,roomFor} from './packing.js'
+import {validAmount} from './transfer-plan.js'
 
 export const reachRadius=2.75
 export function withinReach(g,f,room=g.space.room(g.p,g.y)){
@@ -39,14 +40,16 @@ export function vicinity(g){
   return [...sources.values()].sort((a,b)=>a.distance-b.distance||a.f.id.localeCompare(b.f.id))
 }
 
-export function takeNearby(g,sourceId,id,amount=1,equip=false){
+export function takeNearby(g,sourceId,id,amount=1,equip=false,autoEquip=true){
   // Re-query the real source. A menu refresh, empty drop or a different
   // floor must never duplicate loot or pick up a different row.
+  if(!validAmount(amount))return 0
   const source=vicinity(g).find(s=>s.f.id===sourceId)
   if(!source||!Object.hasOwn(items,id)||!source.bag[id])return 0
   const {f}=source
   g.reveal(f)
   if(equip)return g.wearFrom(f,id)
+  if(autoEquip&&source.bag[id]===1&&autoWear(g,id,f))return g.wearFrom(f,id,'auto')
   const n=g.transfer(f,id,amount)
   if(n)g.cleanDrop(f)
   return n

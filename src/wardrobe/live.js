@@ -47,10 +47,21 @@ export function fitSurvivor(actor,game,helmet=null){
     actor.clothes.geometry.dispose()
     actor.clothes=null
   }
-  mesh.visible=!state
+  const partial=state&&!actor.identity&&!game.wardrobe
+  mesh.visible=!state||!!partial
+  actor.tailored?.set(0,0,0)
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
-  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
+  let panels
+  if(partial){
+    // The three starter rigs have a welded skin. Match its seams to the
+    // fitted pattern instead of replacing the whole character on pickup.
+    const found=slot=>game.equip[slot]?.startsWith('found_')
+    const top=found('body'),hands=found('hands')
+    panels={top,hands,legs:top||found('legs')||found('feet')||game.equip.legs==='cargo',neck:found('neck')}
+    actor.tailored.set(panels.legs?[.922,.895,.894][model]:0,top?[1.475,1.411,1.406][model]:0,hands?1:0)
+  }
+  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits,panels})
   const material=survivorMaterial(actor)
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask

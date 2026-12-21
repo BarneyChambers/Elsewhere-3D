@@ -1,3 +1,4 @@
+import {identity} from './identity.js'
 import {clamp} from '../geo.js'
 import {garments,materials,paired,slots} from './catalogue.js'
 import {inventoryGear} from './ratings.js'
@@ -6,6 +7,24 @@ import {conflicts,damage,dress,equip,validate} from './wardrobe.js'
 
 const worn=['body','back','hands','feet','legs','neck']
 const visible=new WeakMap(),encoded=new WeakMap()
+// The original survivors use baked clothing until a separate cut needs
+// fitting. Never overwrite the saved wardrobe or the survivor DNA.
+const plain=new Map(),profiles=new WeakMap()
+const outer=['shirt','midlayer','jacket','coat','chestArmour']
+function stockLook(g){
+  if(!worn.some(slot=>inventoryId(g,slot)?.startsWith('found_')||inventoryId(g,slot)==='cargo'))return
+  if(g.dna){
+    let profile=profiles.get(g)
+    if(profile?.dna!==g.dna){
+      profile={dna:g.dna,state:identity(g.dna).state}
+      profiles.set(g,profile)
+    }
+    return profile.state
+  }
+  const color=g.outfit==='female-mechanic'?0xa2552c:g.outfit==='fisherman'?0x515235:0x424550
+  if(!plain.has(color))plain.set(color,equip(dress(1),'workPants',{color}))
+  return plain.get(color)
+}
 const scale=n=>Math.round(n/5)/20
 const inventoryId=(g,slot)=>g.equip?.[slot]
 
@@ -13,7 +32,7 @@ const inventoryId=(g,slot)=>g.equip?.[slot]
 // purchased, scavenged or crafted piece wins its slot while worn. A sealed
 // suit hides incompatible loose pieces without dropping or duplicating them.
 export function visibleWardrobe(g,fallback){
-  const base=g.wardrobe??fallback
+  const base=g.wardrobe??fallback??stockLook(g)
   if(!base)return
   let key=''
   for(const slot of worn){
@@ -31,7 +50,17 @@ export function visibleWardrobe(g,fallback){
     const key=inventoryId(g,slot)
     if(!Object.hasOwn(inventoryGear,key))continue
     const id=inventoryGear[key],c=g.garments?.[key]
-    if(conflicts(state,id).some(other=>garments[other].slot!==garments[id].slot))continue
+    // A fitted top replaces cosmetic layers covering the same area.
+    // Keep underlying shirts when the recovered item is an outer layer.
+    const level=outer.indexOf(garments[id].slot)
+    if(level>=0&&key.startsWith('found_')){
+      state={...state,items:state.items.filter(i=>outer.indexOf(garments[i.id].slot)<=level)}
+    }
+    const blocked=conflicts(state,id).filter(other=>garments[other].slot!==garments[id].slot)
+    if(blocked.length){
+      if(blocked.some(other=>!['trousers','shorts','skirt'].includes(garments[other].slot)))continue
+      state={...state,items:state.items.filter(i=>!blocked.includes(i.id))}
+    }
     const condition=c?{wet:scale(c.wet),dirty:scale(c.dirt),worn:scale(c.wear),torn:clamp((scale(c.wear)-.55)*1.7)}:{}
     state=equip(state,id,{condition})
   }

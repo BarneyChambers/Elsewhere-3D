@@ -49,7 +49,7 @@ import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
-import {items,weight} from './items.js'
+import {autoWear,items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
@@ -75,7 +75,7 @@ function displayBag(g,bag,code,context,source){
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
-    const note=[freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
       <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`

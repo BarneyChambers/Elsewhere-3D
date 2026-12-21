@@ -1228,6 +1228,7 @@ uniform sampler2D signs;
  uniform float jacket;
  uniform vec2 carry;
  uniform vec4 worn;
+ uniform vec3 tailored;
  varying vec4 clothing;
  varying vec3 weave;
  // Screen derivatives form a cotangent frame even at UV island boundaries.
@@ -2710,6 +2711,14 @@ void main(){
    shine=gearKind==2.?.13:.014;
  #endif
  #ifdef SURVIVOR
+   // Trim just the replaced panels in bind space. Preserve the imported
+   // head, hair and expression even while wearing a newly fitted shirt.
+   if(tailored.x>0.&&weave.y<tailored.x&&abs(weave.x)<.3)discard;
+   if(tailored.y>0.){
+     float collar=max(smoothstep(.058,.104,abs(weave.x)),smoothstep(.015,.082,-weave.z));
+     if(st.x<-7.||weave.y<tailored.y+.115*collar)discard;
+   }
+   if(tailored.z>0.&&st.x>=-7.&&clothing.x>.3)discard;
    float replaceBack=0.;
    if(st.x<-7.){
      float grain=tex(9,vec2(weave.x+.47*weave.z,weave.y-.31*weave.z)*5.4).r;
