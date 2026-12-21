@@ -67,6 +67,16 @@ export function chooseCue(z,track,time){
     track.cue=0
     return active&&!z.missing?reachPair+track.reach:0
   }
+  if(z.notice&&z.notice.age<z.notice.duration){
+    // A late first frame or a restored actor can already be mid-turn.
+    // World yaw increases to the right, the odd pose looks to rig left.
+    track.started=time-z.notice.age
+    track.length=z.notice.duration
+    track.turnAt=time+3.12
+    track.cue=0
+    if(z.notice.age<0)return 0
+    return alertTurn+(z.notice.side>0?1:0)
+  }
   if(z.speed>1.11||time>=track.started+track.length)track.cue=0
   if(z.speed<.72&&z.stuck>.29&&time>=track.stepAt){
     track.step^=1;track.cue=shuffle+track.step

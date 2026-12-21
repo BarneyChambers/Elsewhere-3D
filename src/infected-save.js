@@ -8,6 +8,7 @@ const vectors=words('p home memory seenVelocity rally search push')
 const numbers=words('pursuit speed stagger attack fall wind phase wander sight alert wait stuck floorY radius memoryY rallyY searchUntil slowUntil tryAt vertical deadTime')
 const flags=words('see force dormant reroute decoy onFriend air dropped')
 const details={
+  notice:words('bearing side duration age'),
   resident:words('id out'),
   press:words('phase drive reach'),
   reaction:words('at pause length side push'),
@@ -71,7 +72,9 @@ export function validInfectedState(z,point,id){
     z.metro!=null&&typeof z.metro!=='boolean'&&!id(z.metro))return false
   if(z.chasing!=null&&(!id(z.chasing)||!/^chase\/street\/[1-9]\d{0,14}$/.test(z.chasing)))return false
   if(z.missing!==undefined&&(!Number.isInteger(z.missing)||z.missing<0||z.missing>(z.hp>0?15:31)))return false
-  const {resident,press,reaction,flight,vault,descent,ingress}=z
+  const {notice,resident,press,reaction,flight,vault,descent,ingress}=z
+  if(notice&&(!finite(notice.bearing)||!sign(notice.side)||!finite(notice.duration)||notice.duration<=0||
+     notice.duration>1||!finite(notice.age)||notice.age<-.24||notice.age>notice.duration+.72))return false
   if(resident&&(!id(resident.id)||!point(resident.out)))return false
   if(press&&![press.phase,press.drive,press.reach].every(finite))return false
   if(reaction&&(![reaction.at,reaction.pause,reaction.length,reaction.side,reaction.push].every(finite)||
