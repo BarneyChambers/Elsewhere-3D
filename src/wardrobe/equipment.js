@@ -87,6 +87,23 @@ export function foot(b,g,s,skin=false,rise=0){
 
 export const gloves={dinoClaws:[54,87,51],leatherGloves:[42,58,35],workGloves:[49,84,48],medicalGloves:[38,95,28],
   boxingGloves:[85,92,82],gauntlets:[52,149,56],mittens:[56,52,44],tacticalGloves:[46,53,39],rubberGloves:[43,193,38]}
+// Join the palm to the real cuff. Both ends retain their own resolution.
+// Duplicate the seam for glove fabric but keep the sleeve skin weights.
+function joinCuff(b,palm,color){
+  const cuff=b.glove.rim.map(i=>{
+    const k=b.pin(b.points[i].clone(),b.rig.slice(4*i,4*i+4),0,1,0,b.offset)
+    b.normals[k].copy(b.normals[i])
+    b.paint(color,.75)
+    return k
+  })
+  const n=palm.length,m=cuff.length
+  for(let i=0,k=0;i<n||k<m;){
+    const a=palm[i%n],d=cuff[k%m]
+    if((i+1)*m<=(k+1)*n)b.triangles.push(palm[++i%n],a,d)
+    else b.triangles.push(a,d,cuff[++k%m])
+  }
+}
+
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
   if(skin&&b.close)return bareHand(b,g,s,j)
@@ -94,19 +111,22 @@ export function hand(b,g,s,skin=false){
   const loss=skin&&b.person?.loss
   const tendon=loss?tint(c,1.12):c
   const knuckle=loss?tint(c,.76-loss*.18):c
-  if(!skin)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
+  const fitted=b.glove?.rim
+  if(!skin&&!fitted)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
   if(b.far&&!big){
-    b.loft(j,c,[[706,13,19,s*389,35],[765,29,39,s*390,27],[858,28,32,s*363,20]],10)
+    const palm=b.loft(j,c,[[706,13,19,s*389,35],[765,29,39,s*390,27],[858,28,32,s*363,20]],10,1,fitted?1:3)
+    if(fitted)joinCuff(b,palm.at(-1),c)
     return
   }
   const slim=skin&&b.person?.female?.91:1
   const hard=big||id==='mittens'
   const thickness=hard?w:skin?22*slim:w*.79
   const breadth=hard?d:skin?41*slim:Math.max(42,d)
-  b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
+  const palm=b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
     [763,thickness*.86,breadth,s*388,27,knuckle],[784,thickness,breadth*1.01,s*381,27,tendon],
     [808,thickness*1.08,breadth*.92,s*373,23],[835,thickness*1.1,breadth*.83,s*367,20],
-    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],b.close?14:8,.86)
+    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],b.close?14:8,.86,fitted?1:3)
+  if(fitted)joinCuff(b,palm.at(-1),c)
   // The thenar pad joins the palm and first finger. The opposable thumb
   // bends in toward the index instead of hovering beside the wrist.
   if(!hard&&b.close){
