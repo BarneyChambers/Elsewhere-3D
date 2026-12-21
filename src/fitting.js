@@ -174,7 +174,7 @@ export class Fitting{
       if(ticket!==this.ticket||!$('stand')){discard(rig);return}
       $('stageStatus').textContent=''
       discard(this.rig)
-      this.rig={name,...rig,curl:new THREE.Vector2()}
+      this.rig={name,...rig}
       const {root,mesh,animations}=rig
       const head=mesh.skeleton.getBoneByName('Head')
       const inverse=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
@@ -212,6 +212,7 @@ export class Fitting{
     if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       rig.clock={value:0}
+      rig.curl=new THREE.Vector2()
       material.onBeforeCompile=shader=>{
         shader.uniforms.dermis=skinAtlas()
         shader.uniforms.fabric=fabricAtlas()
@@ -283,10 +284,12 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
-    // Match the open walking hand and the softer fist at a sprint.
-    const sprint=this.actions[2].getEffectiveWeight()
-    this.rig.curl.setScalar(.33+.45*(this.actions[2].isRunning()?sprint:0))
-    if(this.rig.clock)this.rig.clock.value=this.mixer.time
+    if(this.rig.clock){
+      this.rig.clock.value=this.mixer.time
+      // Match the open walking hand and the softer fist at a sprint.
+      const sprint=this.actions[2]
+      this.rig.curl.setScalar(.33+.45*(sprint.isRunning()?sprint.getEffectiveWeight():0))
+    }
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
     const target=(this.target??=new THREE.Vector3()).set(0,.94,0)
