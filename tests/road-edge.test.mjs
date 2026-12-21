@@ -264,3 +264,13 @@ test('a shadow beside an angled pavement needs a real water sample to turn wet',
     for(let i=0;i<8;i++)assert.notEqual(data[(i*8+3)*4]>>3,5)
   }
 })
+
+test('a wet sample in the next row cannot confirm an angled bank at the sector edge',()=>{
+  for(const reverse of [false,true]){
+    const data=new Uint8Array(4*4*4),row=[44,28,38,43]
+    if(reverse)row.reverse()
+    for(let i=0;i<16;i++)data.set([row[i%4],195,128,255],4*i)
+    resolveSurface(data,4,{},null,true)
+    for(let i=0;i<4;i++)assert.notEqual(data[(i*4+(reverse?1:2))*4]>>3,5)
+  }
+})

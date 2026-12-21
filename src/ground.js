@@ -384,7 +384,7 @@ function walkPair(data,k,v,step,row){
   // sample one step farther offshore. Never wrap across rows.
   if(c===groundInk(sea)&&far!==c){
     const next=k+(left?2:-2)*step
-    if(data[next]!==c||step===4&&Math.abs(next%row-k%row)!==8)return -1
+    if(data[next]!==c||step===4&&Math.floor(next/row)!==Math.floor(k/row))return -1
   }
   const t=(v-pavementInk)/(c-pavementInk)
   return t<-.14||t>1.14?-1:c
