@@ -8,7 +8,7 @@ import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory} from '../src/inventory.js'
 import {stamp} from '../src/inventory-art.js'
 
-function openPack(t,bag){
+function openPack(t,bag,setup){
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
   let root
@@ -21,14 +21,78 @@ function openPack(t,bag){
   globalThis.document={getElementById:id=>id==='panel'?panel:{}}
   const g=world({mode:'explore'}),app={game:g,panelId:'pack',selected:'water'}
   g.bag=bag
+  setup?.(g)
   inventory(app)
-  function click(inv,detail=1,timeStamp=100,clientX=100){
+  function click(inv,detail=1,timeStamp=100,clientX=100,shiftKey=false){
     assert.ok(root.html.includes('data-inv="'+inv+'"'),inv)
-    const target={dataset:{inv},closest:q=>q==='[data-inv]'||q==='.invActions'?target:null}
-    root.onclick({target,detail,timeStamp,clientX,clientY:50,preventDefault(){}})
+    const source=inv.startsWith('take:')?vicinity(g)[Number(inv.split(':')[1])]:null
+    const target={dataset:{inv},closest(q){
+      if(q==='[data-inv]'||q==='.invActions'&&!source)return target
+      if(q==='[data-source-id]'&&source)return {dataset:{sourceId:source.f.id}}
+      return null
+    }}
+    root.onclick({target,detail,timeStamp,clientX,clientY:50,shiftKey,preventDefault(){}})
   }
   return {app,g,click}
 }
+test('a second click on Drop cannot open Recipes when the last stack action disappears',t=>{
+  const {app,g,click}=openPack(t,{water:2})
+  app.show=id=>{app.panelId=id}
+  click('drop:water')
+  click('recipes:water',1,190,101)
+  assert.equal(app.panelId,'pack')
+  assert.equal(g.bag.water,1)
+  assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:1}])
+  click('recipes:water',1,650)
+  assert.equal(app.panelId,'craft')
+})
+test('one double-click changes Footwear once, even when the browser resets its click count',t=>{
+  const {g,click}=openPack(t,{boots:1})
+  assert.equal(g.equip.feet,'boots')
+  click('use:boots')
+  click('use:boots',2,150)
+  assert.equal(g.equip.feet,undefined)
+  click('use:boots',1,600)
+  click('use:boots',1,710)
+  assert.equal(g.equip.feet,'boots')
+  assert.equal(g.bag.boots,1)
+  click('use:boots',0,720)
+  assert.equal(g.equip.feet,undefined)
+})
+test('a second click on a taken row leaves the next item alone',t=>{
+  const {g,click}=openPack(t,{},g=>{
+    place(g,'a',[0,0],{water:1})
+    place(g,'b',[0,0],{beans:1})
+  })
+  click('take:0:water')
+  click('take:0:beans',2,160)
+  assert.deepEqual(g.bag,{water:1})
+  assert.deepEqual(vicinity(g).map(s=>s.bag),[{beans:1}])
+  click('take:0:beans',1,190,60)
+  assert.equal(g.bag.beans,1)
+})
+test('rapid Shift-clicks can still take one at a time from the same source',t=>{
+  const {g,click}=openPack(t,{},g=>place(g,'a',[0,0],{water:3}))
+  click('take:0:water',1,100,100,true)
+  assert.equal(g.bag.water,1)
+  click('take:0:water',2,150,100,true)
+  assert.equal(g.bag.water,2)
+  assert.deepEqual(vicinity(g).map(s=>s.bag),[{water:1}])
+})
+test('the same item at the same index in another container is a different pickup',t=>{
+  const {g,click}=openPack(t,{},g=>{
+    place(g,'a',[0,0],{water:1})
+    g.vehicles.car={id:'car',model:0,p:[0,-2.96],y:0,yaw:0,u:[0,-1],v:0,hp:100,fuel:100}
+    g.reindex()
+    g.cache['boot/car']={water:1}
+  })
+  click('take:0:water')
+  click('take:0:water',1,200)
+  assert.equal(g.bag.water,1)
+  assert.equal(g.cache['boot/car'].water,1)
+  click('take:0:water',1,700)
+  assert.equal(g.bag.water,2)
+})
 test('a double-click on Drop stack cannot drop the automatically selected item',t=>{
   const {app,g,click}=openPack(t,{water:2,beans:1})
   click('stack:water')
