@@ -3,7 +3,7 @@ import {fields,groups,profiles,cuts,pickIndex} from './dna.js'
 import {bodyTypes,physique,underwearField} from './physique.js'
 import {presets} from './catalogue.js'
 import {hasStarterOutfit} from './identity.js'
-import {haircuts,hairTones,irisTones,skinTones} from './portrait.js'
+import {beardStyle,haircuts,hairTones,irisTones,skinTones} from './portrait.js'
 
 const paths={
   Look:'M4 21v-2c0-3 3-5 8-5s8 2 8 5v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M20 3v5m-2.5-2.5h5',
@@ -145,6 +145,7 @@ const names={
   1:['Chestnut','Black','Walnut','Honey','Auburn','Mocha','Charcoal','Blond'],
   2:['Brown','Umber','Hazel','Olive','Slate','Espresso','Blue','Amber'],
   22:['Left','Right'],
+  23:['Clean shaven','Stubble','Beard'],
   37:cuts.map(n=>presets[n-1].name)
 }
 const tones={1:hairTones,2:irisTones,36:skinTones}
@@ -168,12 +169,13 @@ function palette(i,value,list,label){
 function picker(i,value,list,label,seed){
   // Keep the standard clothing choices on their released byte values.
   const starter=i===37&&hasStarterOutfit(seed)
-  const at=starter&&value===0?-1:pickIndex(value,list.length)
+  const at=i===23?beardStyle((value+.5)/64):starter&&value===0?-1:pickIndex(value,list.length)
+  const code=j=>i===23?[44,18,5][j]:middle(j,list.length)
   const first=starter?`<option value="0" ${at===-1?'selected':''}>Starter outfit</option>`:''
   return `<label for="trait${i}">${label}</label>
     <div class="traitChoice">${step(i,label,-1)}
       <select id="trait${i}" aria-label="${label}" data-trait="${i}">${first}${list.map((name,j)=>
-    `<option value="${middle(j,list.length)}" ${at===j?'selected':''}>${esc(name)}</option>`).join('')}</select>
+    `<option value="${code(j)}" ${at===j?'selected':''}>${esc(name)}</option>`).join('')}</select>
     ${step(i,label,1)}</div>`
 }
 function slider(i,value,label){
@@ -195,7 +197,7 @@ export function traitRows(draft,group){
   const female=draft.profile.outfit==='female-mechanic',{values,seed}=draft.read()
   const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
   return groups[group].map(i=>{
-    if(i===31&&(female||values[23]>=11)||i===23&&female)return ''
+    if(i===31&&(female||beardStyle((values[23]+.5)/64)!==2)||i===23&&female)return ''
     if(i===32&&!['bob','lob','waves','fringe','coils','ponytail','braid','plaits'].includes(style))return ''
     if(i===37&&values[underwearField])return ''
     const list=choices(i,styles),label=words[i]||fields[i],locked=draft.locks.has(i)

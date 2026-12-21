@@ -258,14 +258,7 @@ export function mountEditor(fitting,app,stand){
     range.value=value+min
     if(number!==el||commit)number.value=value+min
     progress(range)
-    if(commit){
-      draft.end()
-      if(i===23){
-        const hadFocus=document.activeElement===el
-        render()
-        if(hadFocus)one(el.type==='number'?'[data-number="23"]':'#trait23').focus({preventScroll:true})
-      }
-    }
+    if(commit)draft.end()
   }
   rows.oninput=e=>{
     if(e.target.tagName==='INPUT')adjust(e.target)

@@ -41,7 +41,7 @@ function throat(b,c,y,u,back){
   const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.21)*muscle(t-.46,.59)
   const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.8:5.8)
   const z=-7+inset*11+front*(back?-d:d+ridge*4.6+larynx)
-  const shade=1-.2*t-.29*front*muscle(y-1549,56)+ridge*.093
+  const shade=1-.20*t-.17*(1-base)-.19*front*muscle(y-1549,56)+ridge*.05
   const i=b.add(chest,c,x,y,z,shade)
   // Follow the arc of the neck. Projecting onto a plane collapses
   // pores into streaks where the profile turns away from that plane.

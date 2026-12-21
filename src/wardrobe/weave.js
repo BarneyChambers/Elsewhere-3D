@@ -285,19 +285,36 @@ vec3 printCloth(vec3 col){
       face=mix(face,col*.48,shut);
       glint*=1.-shut;
       face=mix(face,mix(vec3(.16,.052,.046),vec3(.7,.58,.49),teeth),gap);
+      // Continue skin detail through the fade at the temple in bind
+      // space. The projected eye texture stops before this point.
+      if(surfaceFinish.y<.99){
+        vec2 side=vec2(clothPoint.z-.53*abs(clothPoint.x),clothPoint.y+.33*clothPoint.z);
+        float grain=fleck(side*2220.)-.5;
+        col*=vec3(.94,.913,.899)+.144*grain;
+      }
     #endif
     return mix(col,face+.49*glint,surfaceFinish.y);
   }
   #ifndef STATIC_PORTRAIT
-  if(surfaceFinish.x< -2.5&&dot(surfaceFinish.zw,surfaceFinish.zw)>.8){
+  if(surfaceFinish.x< -2.5&&threadUV.x>0.){
+    // Measure along the lock's circumference in millimetres. A narrow
+    // curl needs fewer fibres than a whole crown, even at close range.
     float t=surfaceFinish.y;
-    float a=atan(surfaceFinish.z,surfaceFinish.w);
-    float u=a*75.+4.*sin(4.*a+t*3.)+t*t*8.;
-    float broad=fleck(vec2(u*.44,t*3.));
-    float strand=fleck(vec2(u*3.7,t*6.+broad));
-    float fine=fleck(vec2(u*8.,t*8.));
-    float aa=1.-smoothstep(.6,3.,fwidth(u));
-    return col*(.70+.59*broad+aa*(.66*(strand-.5)+.38*(fine-.5)))*(.75+.25*smoothstep(0.,.09,t));
+    float u=atan(surfaceFinish.z,surfaceFinish.w)*(1000.*clothPoint.w);
+    float wave=sin(u*.19+t*7.7);
+    float bundle=u*.14+.18*wave;
+    float tuft=mix(loom(vec2(floor(bundle),1.)),loom(vec2(floor(bundle)+1.,1.)),
+      smoothstep(0.,1.,fract(bundle)))-.5;
+    float line=u+tuft*1.95+.86*wave;
+    float footprint=fwidth(line);
+    float strand=fleck(vec2(line*1.88,t*10.))-.5;
+    float fine=(fleck(vec2(line*4.23+strand*.71,t*23.))-.5)*(1.-smoothstep(.2,.78,footprint));
+    float fibre=strand*(1.-smoothstep(.36,1.36,footprint))+.59*fine;
+    tuft*=clamp(1.36-.12*footprint,0.,1.);
+    vec3 hair=col*(.98+.26*tuft+.56*fibre)+.067*(.36+tuft+fibre);
+    float root=smoothstep(-.115,.071,t+.081*tuft+.19*fibre);
+    vec3 skin=threadUV.xyy*vec3(2.,1.,.78);
+    return mix(skin*(1.+.09*fine),hair,root);
   }
   #endif
   bool exposed=surfaceFinish.x<-.5&&surfaceFinish.x> -1.32;
@@ -347,7 +364,13 @@ vec3 printCloth(vec3 col){
       clothHeight+=detail*.00132;
     }
     #endif
-    col*=1.+.13*(pores-.5);
+    #ifdef SURVIVOR_FACE
+      // Keep exposed skin at the same relief scale as the portrait.
+      clothHeight*=.36;
+      col*=1.+.085*(pores-.5);
+    #else
+      col*=1.+.13*(pores-.5);
+    #endif
     col*=mix(vec3(1.),vec3(1.,.938,.957),loss);
     col*=1.-bruise*vec3(.22,.46,.29)*loss;
   }else if(surfaceFinish.x>-.5){

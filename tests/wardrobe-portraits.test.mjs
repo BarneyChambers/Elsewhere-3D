@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {Ray,Vector3} from 'three'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {features,face} from '../src/wardrobe/portrait.js'
@@ -111,6 +112,35 @@ test('side skin keeps cheek detail behind both ears without beard dye on the nap
       sides.add(Math.sign(x))
     }
     assert.equal(sides.size,2)
+  }
+})
+
+test('a wide jaw stays inside the portrait crop and clear of the inner ear',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const name of ['hiker','female-mechanic','fisherman'])for(const ear of [.82,1.1]){
+    const female=name==='female-mechanic'
+    const b=portrait(name,0,{},{width:female?1.015:1.056,jaw:female?.985:1.126,ear})
+    const {points,triangles,finishData:f}=b
+    const first=points.findIndex((_,i)=>f[4*i]===-4)
+    assert(first>0)
+    let checks=0,crop=0
+    for(let i=0;i<points.length;i++){
+      if(i<first&&f[4*i]<-3.5&&f[4*i+1]>.4&&887*f[4*i+3]>730){
+        const x=Math.abs(-1774*f[4*i+2]-(female?450:1342))
+        assert(x<(female?260:325),name+' samples the jaw background at '+x)
+        crop++
+      }
+      if(f[4*i]!==-4||Math.abs(f[4*i+1]-.41)>.001)continue
+      ray.origin.copy(points[i])
+      ray.direction.set(Math.sign(ray.origin.x),0,0)
+      for(let k=0;k<triangles.length;k+=3){
+        if(triangles[k]>=first)continue
+        const a=points[triangles[k]],d=points[triangles[k+1]],c=points[triangles[k+2]]
+        assert(!ray.intersectTriangle(a,d,c,false,hit),name+' cheek crosses ear at '+i)
+      }
+      checks++
+    }
+    assert(crop>10&&checks===22,[name,crop,checks].join(' '))
   }
 })
 
@@ -243,6 +273,77 @@ test('haircuts change the mesh independently of face shape, and tuck under prote
     }
     assert.equal(helmet.size,1)
     assert.equal(bare.size,styles.size)
+  }
+})
+
+test('swept and cropped hairlines touch the smoothed forehead',()=>{
+  for(const hairstyle of ['quiff','ponytail','pompadour','crop']){
+    const b=portrait(hairstyle==='ponytail'?'female-mechanic':'fisherman',0,{},{hairstyle})
+    const eye=b.fit('Head',0,1640,0)
+    const centre=b.points.map((_,i)=>i).filter(i=>{
+      const p=b.points[i]
+      return Math.abs(p.x-eye.x)<.01&&p.y>eye.y+21&&p.z>eye.z+52
+    })
+    const root=centre.find(i=>b.finishData[4*i]===-3&&b.finishData[4*i+1]<0)
+    assert.notEqual(root,undefined,hairstyle)
+    const p=b.points[root]
+    const skin=centre.filter(i=>b.finishData[4*i]<-3.5).sort((a,d)=>b.points[a].y-b.points[d].y)
+    const high=skin.findIndex(i=>b.points[i].y>p.y)
+    assert(high>0,hairstyle)
+    const low=skin[high-1],a=b.points[low],d=b.points[skin[high]]
+    const t=(p.y-a.y)/(d.y-a.y)
+    assert(Math.abs(p.z-a.z-(d.z-a.z)*t)<1.5,hairstyle)
+    assert(b.normals[root].dot(b.normals[low])>.93)
+  }
+})
+
+test('close waves and bobs share a continuous strand surface from crown to moving ends',()=>{
+  for(const hairstyle of ['waves','bob','lob','fringe','coils']){
+    const b=portrait('female-mechanic',0,{},{hairstyle})
+    const eye=b.fit('Head',0,1640,0)
+    const parent=b.points.map((_,i)=>i)
+    const root=i=>{
+      while(parent[i]!==i)i=parent[i]
+      return i
+    }
+    for(let j=0;j<b.triangles.length;j+=3){
+      const a=b.triangles[j],c=b.triangles[j+1],d=b.triangles[j+2]
+      parent[root(c)]=parent[root(d)]=root(a)
+    }
+    const hair=parent.map((_,i)=>i).filter(i=>b.finishData[4*i]===-3)
+    const triangles=b.triangles.filter(i=>b.finishData[4*i]===-3).length/3
+    const [points,faces]=hairstyle==='waves'?[2140,3394]:hairstyle==='coils'?[2420,3914]:[1804,2746]
+    assert(hair.length<=points&&triangles<=faces)
+    const crown=hair.reduce((a,i)=>b.points[a].y>b.points[i].y?a:i)
+    const ends=hair.filter(i=>root(i)===root(crown)&&b.points[i].z<eye.z-62&&b.points[i].y<eye.y-84)
+    for(const side of [-1,1])assert(ends.some(i=>side*(b.points[i].x-eye.x)>30))
+    for(const i of ends){
+      assert(b.uv[2*i]>0)
+      assert.equal(b.uv[2*i+1],b.uv[2*crown+1])
+      assert(b.texels[2*i]>0)
+    }
+  }
+})
+
+test('ponytail binding encloses both ends of the gathered section even under a hat',()=>{
+  for(const hat of [undefined,'beanie'])for(const lod of [0,1,2]){
+    const b=portrait('female-mechanic',lod,{hat},{hairstyle:'ponytail'})
+    const axis=hat?'y':'z'
+    const rims=new Map(),tail=[]
+    for(const [i,p] of b.points.entries()){
+      if(b.finishData[4*i]!==-3)continue
+      // The violet binding is the only part with more blue than red.
+      if(b.color[3*i+2]<=b.color[3*i]){tail.push(p);continue}
+      if(!rims.has(p[axis]))rims.set(p[axis],[])
+      rims.get(p[axis]).push(p)
+    }
+    assert.equal(rims.size,2)
+    for(const [station,rim] of rims){
+      const centre=rim.reduce((p,q)=>p.add(q),rim[0].clone().setScalar(0)).divideScalar(rim.length)
+      const radius=Math.min(...rim.map(p=>p.distanceTo(centre)))
+      const enclosed=tail.filter(p=>Math.abs(p[axis]-station)<.001&&p.distanceTo(centre)<=radius+.001)
+      assert(enclosed.length>=rim.length)
+    }
   }
 })
 
