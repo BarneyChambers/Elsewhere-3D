@@ -549,6 +549,9 @@ test('gather a ponytail above the hood without losing the tie or adding any geom
     assert.equal(a.triangles.length,b.triangles.length)
     const bottom=t=>Math.min(...tail.map(i=>t.points[i].y))
     assert(bottom(b)>bottom(a)+20)
+    // Reserve the last few millimetres for the hood as the shoulders
+    // rise during a sprint, including on the longest ponytail.
+    assert(bottom(b)>b.fit('Head',0,1549,0).y)
     const tip=tail.at(-1)*4
     assert.equal(tall.bones[b.rig[tip+1]].name,'Spine01')
     assert(b.rig[tip+2]>.9)

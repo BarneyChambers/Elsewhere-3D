@@ -862,7 +862,9 @@ function longHair(b,f,hem,end,wave,glasses,lock){
 function ponytail(b,f,covered,hood){
   // Gather the tail higher above a folded hood. Preserve the tie and
   // the change in length, including under the low opening of a hat.
-  const end=hood?-(covered?84+9*f.strand:80*f.strand):-Math.max(119,154*f.strand*(1-.27*f.loss))
+  // The hood rises against the neck in a sprint. Keep a small
+  // allowance at the tip even on a broad back at full hair length.
+  const end=hood?-(covered?78+9*f.strand:17+59*f.strand):-Math.max(119,154*f.strand*(1-.27*f.loss))
   // Height, depth, two radii, pitch from vertical, lateral offset.
   const path=covered&&hood?[
     [-16,-80,28,21,1.14],[-30,-109,28,24,.82],
