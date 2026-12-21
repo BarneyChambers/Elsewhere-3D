@@ -168,6 +168,14 @@ function complexion(b,f,i,x,y,z){
     py=356+limit((7-u)/91)*284
     mask=.72*limit((52-z)/19)*limit((a-28)/32)*limit((u+96)/21)
   }
+  // Cheeks narrow in the portrait atlas below the ears. Compress only
+  // the outer sample so broad jaws never pick up its flat background.
+  if(!f.loss&&py>450&&px>210){
+    const edge=female?324-14*limit((py-480)/140)-61*limit((py-620)/125):
+      354-34*limit((py-565)/118)
+    const excess=Math.max(0,px-edge+36)
+    px-=excess*excess/(36+excess)
+  }
   // Soften the dark stubble printed on the male face when shaved.
   // Retain the lips, nose and the shadow beneath the chin.
   if(!female&&!f.loss&&!f.stubble&&u< -27&&z>0){
@@ -592,8 +600,8 @@ function hairline(b,f,mesh,gear,bearded){
           const sweep=comb*limit(z+.39)-x*t*(gathered?.51-.38*z:.049)
           const angle=a-x*(.372+.04*z+.264*x*x)+sweep+.011*lift+.014*curl
           const burn=burns?bell(z+.38,.29):0
-          const edge=style==='fade'&&!covered?.15:z<0?.112:.126
-          const root=r>1?f.skin:blend(tint(f.skin,1.03-.13*bell(z+.28,.61)),hair,.48*burn)
+          const edge=style==='fade'&&!covered?.15:z<0?.092:.126
+          const root=r>1?f.skin:blend(tint(f.skin,1.03-.25*bell(z+.28,.74)),hair,.48*burn)
           grain(b,j,angle,(texture?3.6:1.48)*t+(falling&&z<.05?.24:.08*burn-edge),texture?66:94,root)
           ring.push(j)
         }
@@ -635,7 +643,8 @@ function ear(b,f,s){
       const lobe=limit((-y-19)/17)
       const bowl=ring===4
       const tragus=bowl&&j===10
-      const relief=bowl?(tragus?4.5:z<0?1.6:-1.5):0
+      // The lower bowl has to clear the cheek under the helix.
+      const relief=bowl?(tragus?5.2:2.2+1.7*limit((-y-5)/18)):0
       const colour=shade*(bowl&&z>0&&!tragus?.74:1)
       const i=b.add('Head',f.skin,s*((w+relief)*f.width+y*.075-z*.18-1.6*lobe),
         1626+(y+14)*radius*f.ear*1.06,4+z*radius*1.13,colour)

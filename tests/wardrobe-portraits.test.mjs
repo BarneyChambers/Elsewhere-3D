@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {Ray,Vector3} from 'three'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {features,face} from '../src/wardrobe/portrait.js'
@@ -111,6 +112,35 @@ test('side skin keeps cheek detail behind both ears without beard dye on the nap
       sides.add(Math.sign(x))
     }
     assert.equal(sides.size,2)
+  }
+})
+
+test('a wide jaw stays inside the portrait crop and clear of the inner ear',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const name of ['hiker','female-mechanic','fisherman'])for(const ear of [.82,1.1]){
+    const female=name==='female-mechanic'
+    const b=portrait(name,0,{},{width:female?1.015:1.056,jaw:female?.985:1.126,ear})
+    const {points,triangles,finishData:f}=b
+    const first=points.findIndex((_,i)=>f[4*i]===-4)
+    assert(first>0)
+    let checks=0,crop=0
+    for(let i=0;i<points.length;i++){
+      if(i<first&&f[4*i]<-3.5&&f[4*i+1]>.4&&887*f[4*i+3]>730){
+        const x=Math.abs(-1774*f[4*i+2]-(female?450:1342))
+        assert(x<(female?260:325),name+' samples the jaw background at '+x)
+        crop++
+      }
+      if(f[4*i]!==-4||Math.abs(f[4*i+1]-.41)>.001)continue
+      ray.origin.copy(points[i])
+      ray.direction.set(Math.sign(ray.origin.x),0,0)
+      for(let k=0;k<triangles.length;k+=3){
+        if(triangles[k]>=first)continue
+        const a=points[triangles[k]],d=points[triangles[k+1]],c=points[triangles[k+2]]
+        assert(!ray.intersectTriangle(a,d,c,false,hit),name+' cheek crosses ear at '+i)
+      }
+      checks++
+    }
+    assert(crop>10&&checks===22,[name,crop,checks].join(' '))
   }
 })
 
