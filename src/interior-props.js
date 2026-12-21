@@ -294,11 +294,9 @@ function homeMeal(m,f,y,style,empty){
   }else placeSetting(s,0,0,style.ink)
   mug(s,first.prep?.323:.267,-.085,cream)
   if(f.ledge&&!first.prep&&!style.sparse){
-    // A folded paper on the spare half of the breakfast table.
+    // Turn the printed notice on the spare half towards the reader.
     s.box(.598,-.116,0,.312,.014,.414,paper,T.cloth,.061)
-    s.flat(.603,-.118,.015,.296,.402,cream,T.paper,.061)
-    s.flat(.611,-.268,.017,.251,.024,style.ink,T.solid,.061)
-    s.flat(.612,-.234,.017,.25,.005,style.spot,T.solid,.061)
+    s.flat(.603,-.118,.015,.296,.402,cream,T.paper,Math.PI+.061)
   }
   if(!empty){
     s.box(-.035,0,.033,.155,.026,.15,0xbb773b,T.slab,-.13)
