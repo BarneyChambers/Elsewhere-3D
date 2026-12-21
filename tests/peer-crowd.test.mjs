@@ -81,8 +81,13 @@ test('batched peers retain aim, gesture and custom clothing on the real citizen 
   delete sample.wardrobe
   street.sync(view,g,0,peers)
   assert.equal(layer.visible,false)
-  assert.equal(street.bands[1].visible,true)
-  const band=street.bands[1],m=band.instanceMatrix.array
+  // Clearing a custom outfit restores the peer's healthy starter body.
+  // Check movement on the visible skin, including the seated transform.
+  const restored=street.fittings.cache.get('remote/'+sample.role)
+  assert(restored.mesh.visible&&restored.mesh!==layer)
+  assert.equal(restored.state.stage,-1)
+  assert.equal(street.bands[1].visible,false)
+  const band=street.bands[1],m=restored.mesh.instanceMatrix.array
   delete sample.reach
   delete sample.kit
   sample.vault={progress:.25}

@@ -380,7 +380,7 @@ export class BodyMotion{
     const load=air*(.033+.048*this.landing)
     const plant=this.plantForce*pulse(this.plantClock,0,.108,.394)
     const push=this.inertia*(1-.59*crouch)
-    const carry=actor.carry.x*.012
+    const carry=({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3}[g.equip?.back]||0)*.012
     this.shiftX=w*(sway+.012*ease*Math.sin(.566*t)+this.stopShift+this.pushShift)
     this.shiftZ=w*(.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant)
     hips.position.x+=this.shiftX

@@ -51,7 +51,7 @@ export function driverEye(cam,g,view,kick){
 // two sleeve segments towards the bottom corners of the rider's view.
 class RiderSleeves{
   constructor(actor){
-    const source=actor.mesh.skeleton
+    const source=actor.clothes.skeleton
     this.skin=source.clone()
     const copy=bone=>{
       const proxy=new T.Bone()
@@ -95,7 +95,8 @@ export class Cockpit{
   }
   sync(view,g){
     if(this.fascia?.mesh)this.fascia.mesh.visible=false
-    this.active=atWheel(g)
+    const mesh=view.player.clothes
+    this.active=atWheel(g)&&!!mesh
     if(this.arms)this.arms.visible=false
     // Boarding gives us time to fit the sleeves and trim before the
     // driver presses V. Reuse them on every subsequent camera change.
@@ -105,13 +106,13 @@ export class Cockpit{
     const plan=coachPlan(car)
     this.riding=plan.cycle
     if(!this.riding)this.fascia.fit(car.model||0,plan)
-    if(this.actor===view.player)return
+    if(!mesh||this.skin===mesh)return
     this.arms?.removeFromParent()
     this.arms?.geometry.dispose()
     this.sleeves?.skin.dispose()
     this.sleeves=null
     this.actor=view.player
-    const mesh=view.player.mesh
+    this.skin=mesh
     const arms=this.arms=new T.SkinnedMesh(sleeveGeometry(mesh),mesh.material)
     arms.bindMode=T.DetachedBindMode
     arms.bind(mesh.skeleton,mesh.bindMatrix)
@@ -127,7 +128,7 @@ export class Cockpit{
     if(this.riding){
       this.sleeves??=new RiderSleeves(this.actor)
       this.arms.skeleton=this.sleeves.fit(g.vehicles[g.driving])
-    }else this.arms.skeleton=this.actor.mesh.skeleton
+    }else this.arms.skeleton=this.skin.skeleton
     this.arms.visible=true
     view.player.root.visible=view.gear.root.visible=false
   }

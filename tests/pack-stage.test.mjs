@@ -47,7 +47,10 @@ for(const name of Object.keys(outfits))test(name+' inventory attaches the equipp
     gl.render=(_,camera)=>{
       const drawn=[...meshes].filter(([,obj])=>obj.visible&&camera.layers.test(obj.layers))
       assert.deepEqual(drawn.map(([key])=>key),id?[id]:[])
-      assert(gear.root.matrixWorld.equals(gear.root.matrix))
+      assert(!gear.root.visible,'the pack is already fitted to the survivor')
+      assert(actor.fitted.items.some(i=>i.id==='expeditionPack'))
+      assert(actor.clothes.visible&&camera.layers.test(actor.clothes.layers))
+      assert(!actor.mesh.visible)
       if(!id)return
       const right=actor.driver.arms[1]
       const palm=right.palm.clone().applyMatrix4(right.hand.matrixWorld)

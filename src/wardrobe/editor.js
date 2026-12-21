@@ -60,17 +60,15 @@ export function mountEditor(fitting,app,stand){
     options.scrollIntoView({block:'nearest',inline:'nearest'})
   }
   function render(){
-    const values=draft.values,original=!draft.profile.dna
-    const active=!tool&&!original
+    const values=draft.values
     box.classList.toggle('usingTool',!!tool)
     tools.hidden=!tool
     for(const section of tools.querySelectorAll('[data-tool]'))section.hidden=section.dataset.tool!==tool
     action('preview').setAttribute('aria-expanded',String(tool==='preview'))
     action('code').setAttribute('aria-expanded',String(tool==='code'))
-    tabs.hidden=page.hidden=one('.dnaFooter').hidden=!active
-    by('originalPage').hidden=!!tool||!original
+    tabs.hidden=page.hidden=one('.dnaFooter').hidden=!!tool
     history()
-    if(!active)return
+    if(tool)return
     for(const b of tabs.querySelectorAll('button')){
       b.setAttribute('aria-selected',String(b.dataset.edit===group))
       b.tabIndex=b.dataset.edit===group?0:-1
@@ -123,10 +121,8 @@ export function mountEditor(fitting,app,stand){
     tools.scrollTop=0
     report('')
     if(tool==='code'){
-      const {outfit,dna}=draft.profile
-      code.value=dna?outfit+'.'+dna:''
-      action('export').disabled=!dna
-      by('codeStatus').textContent=dna?'':'The original character has no survivor code.'
+      code.value=draft.profile.outfit+'.'+draft.code
+      by('codeStatus').textContent=''
     }
     if(tool){
       tools.dataset.position=top
@@ -167,7 +163,7 @@ export function mountEditor(fitting,app,stand){
   }
   by('editBody').onclick=()=>{
     scroll=sheet.scrollTop
-    fitting.draft=draft=new SurvivorDraft(app,seed())
+    fitting.draft=draft=new SurvivorDraft(app)
     draft.locks=new Set(locks)
     tool=''
     editing(true)
@@ -298,7 +294,7 @@ export function mountEditor(fitting,app,stand){
     if(tool)showTool('')
     draft[key]()
     refresh()
-    if(document.activeElement===document.body)action(draft.profile.dna?group:'custom').focus({preventScroll:true})
+    if(document.activeElement===document.body)action(group).focus({preventScroll:true})
   }
   const random=indices=>draft.random(seed(),by('dnaPreset').value,indices,Number(amount.value)/100)
   const cameras={
@@ -350,11 +346,11 @@ export function mountEditor(fitting,app,stand){
       refresh()
       return
     }
-    if(key==='original'||key==='custom'){
-      draft[key]()
+    if(key==='resetLook'){
+      draft.resetLook()
       refresh()
-      fitting.setView(key==='custom'&&closeView(group))
-      action(key==='original'?'custom':group).focus()
+      fitting.setView(closeView(group))
+      report('Back to the starting look.')
       return
     }
     if(key==='tone'){

@@ -52,7 +52,7 @@ import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from './input-keys.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
@@ -1380,9 +1380,13 @@ class App{
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
     })
+    const repeatedChoice=journalClickGuard()
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-do]')
-      if(b){e.preventDefault();this.cmd(b.dataset.do).catch(err=>this.error(err))}
+      if(!b)return
+      e.preventDefault()
+      if(repeatedChoice(b.dataset.do,e))return
+      this.cmd(b.dataset.do).catch(err=>this.error(err))
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option

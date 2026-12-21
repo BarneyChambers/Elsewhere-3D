@@ -1,11 +1,9 @@
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
-import {workcloth} from './workwear.js'
 import {stairFinishes} from './stair-finishes.js'
 import {shadeFinish} from './window-dressing.js'
 import {stairOcclusion} from './stair-shade.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
-import {deformFace,facialDetail,jacketMask} from './expression.js'
 import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
@@ -672,22 +670,13 @@ attribute vec2 surfaceData;
 #ifdef TAILORED
  ${clothVertex}
 #endif
+#ifdef EYE_SLEEVE
+ attribute vec2 sleeveDrop;
+#endif
 varying float cutaway;
 #ifdef COACH
  attribute vec3 axle;
  varying vec3 fittings;
-#endif
-#ifdef SURVIVOR
- ${deformFace}
- attribute vec4 wearRegion;
- attribute vec3 gripDelta,gripNormal;
- attribute vec3 fistDelta;
- attribute vec4 fistNormal;
- uniform float fist;
- ${fingers}
- varying vec4 clothing;
- varying vec3 weave;
- uniform vec4 worn;
 #endif
 varying vec3 vp, vn, vc;
 varying vec2 st;
@@ -783,24 +772,6 @@ void main(){
  #endif
  #ifdef INFECTED
    float pigment=0.;
- #endif
- #ifdef SURVIVOR
-   if(uv.x>-7.){
-   expressions(transformed);
-   bendFingers(transformed,objectNormal);
-   float closed=fist*fistNormal.w;
-   if(closed>.001){
-     transformed=mix(transformed,position+fistDelta,closed);
-     objectNormal=normalize(mix(objectNormal,fistNormal.xyz,closed));
-   }
-   transformed+=gripDelta*gripStrength;
-   objectNormal=normalize(objectNormal+gripNormal*gripStrength);
-   float coat=worn.z>1.5?wearRegion.w:wearRegion.z;
-   float thick=worn.z>.5?coat*.014:0.;
-   transformed+=normal*(thick+.0067*wearRegion.x*worn.x+.0084*wearRegion.y*step(.5,worn.y));
-   }
-   weave=position;
-   clothing=wearRegion;
  #endif
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
@@ -1086,13 +1057,8 @@ void main(){
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
    p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }
- #ifdef SURVIVOR
-   // Only the eye-view sleeves carry a negative curve. Keep the actual
-   // wrist and grip, letting the upper sleeve fall off the near frame.
-   if(fingerArc.z<0.){
-     vec3 drop=vec3(-.105*fingerArc.w,-.574,.037)*mat3(viewMatrix);
-     p.xyz-=drop*fingerArc.z;
-   }
+ #ifdef EYE_SLEEVE
+   p.xyz+=vec3(-.105*sleeveDrop.y,-.574,.037)*mat3(viewMatrix)*sleeveDrop.x;
  #endif
  vp=p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;
@@ -1218,29 +1184,6 @@ uniform sampler2D signs;
 #ifdef GEAR
  uniform sampler2D gearTex;
  uniform float gearKind;
-#endif
-#ifdef SURVIVOR
- ${facialDetail}
- ${jacketMask}
- ${workcloth}
- uniform sampler2D clothColor;
- uniform sampler2D clothNormals;
- uniform float jacket;
- uniform vec2 carry;
- uniform vec4 worn;
- uniform vec3 tailored;
- varying vec4 clothing;
- varying vec3 weave;
- // Screen derivatives form a cotangent frame even at UV island boundaries.
- vec3 wovenNormal(vec3 n,vec3 dp,vec2 uv){
-   vec3 a=dFdx(dp),b=dFdy(dp);
-   vec2 du=dFdx(uv),dv=dFdy(uv);
-   vec3 r=cross(b,n),s=cross(n,a);
-   vec3 t=r*du.x+s*dv.x,v=r*du.y+s*dv.y;
-   float inv=inversesqrt(max(1e-14,max(dot(t,t),dot(v,v))));
-   vec3 nm=texture(clothNormals,uv).xyz*2.-1.;
-   return normalize(mat3(t*inv,v*inv,n)*vec3(nm.xy*.82,max(.38,nm.z)));
- }
 #endif
 #ifdef TERRAIN
  varying vec3 riverBank;
@@ -1853,8 +1796,6 @@ void main(){
  const int m=46;
  #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN) || defined(TAILORED)
  const int m=37;
- #elif defined(SURVIVOR)
- const int m=36;
  #else
  int m=matID;
  // Rigid accessories use the same finishes as the street, but only
@@ -2710,105 +2651,6 @@ void main(){
    spec=gearKind==2.?.25:.07;
    shine=gearKind==2.?.13:.014;
  #endif
- #ifdef SURVIVOR
-   // Trim just the replaced panels in bind space. Preserve the imported
-   // head, hair and expression even while wearing a newly fitted shirt.
-   if(tailored.x>0.&&weave.y<tailored.x&&abs(weave.x)<.3)discard;
-   if(tailored.y>0.){
-     float collar=max(smoothstep(.058,.104,abs(weave.x)),smoothstep(.015,.082,-weave.z));
-     if(st.x<-7.||weave.y<tailored.y+.115*collar)discard;
-   }
-   if(tailored.z>0.&&st.x>=-7.&&clothing.x>.3)discard;
-   float replaceBack=0.;
-   if(st.x<-7.){
-     float grain=tex(9,vec2(weave.x+.47*weave.z,weave.y-.31*weave.z)*5.4).r;
-     vec3 cloth=clothing.rgb;
-     if(worn.z>1.5&&clothing.w>.5){
-       float value=dot(cloth,vec3(.25,.61,.14));
-       cloth=mix(cloth,value*(worn.z>2.5?vec3(1.19,.471,.28):vec3(.26,.61,.74)),.94);
-     }
-     float seam=1.-smoothstep(.001,.003,abs(weave.x+.008*cos(weave.y*26.)));
-     float faded=clothing.w*(noise2(weave.xy*63.+weave.z*31.)-.5);
-     albedo=cloth*(.862+.257*grain+.143*faded-.16*seam*clothing.w)*(1.-.118*worn.w);
-     spec=.039+.116*worn.w;
-     shine=.019+.033*worn.w;
-   }else{
-   n=wovenNormal(n,vp,st);
-   vec3 dye=expressionColor(texture(clothColor,st).rgb,weave,d);
-   float fabricZone=shellZone(weave);
-   float red=max(jacket,0.)*fabricZone*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
-   // An ochre shell like the title art, with the original fleece weave.
-   dye=mix(dye,vec3(dye.r*.923,dye.r*.391+dye.g*.714,dye.b*.49+dye.r*.068),red);
-   if(jacket<-.5){
-     float oilskin=smoothstep(.146,.31,min(dye.g,dye.r)-dye.b);
-     dye=mix(dye,vec3(.868*dye.r,.681*dye.g+.068*dye.r,.49*dye.b+.105*dye.g),oilskin);
-   }else if(jacket<.5){
-     float canvas=(1.-smoothstep(1.06,1.16,weave.y))*smoothstep(.09,.36,dye.r-dye.g);
-     dye=mix(dye,dye*vec3(.831,.869,.938),canvas);
-   }
-   vec2 coord=vec2(weave.x+.48*weave.z,weave.y);
-   float tone=dot(dye,vec3(.29,.61,.1));
-   float thread=tex(9,coord*4.7).r;
-   float fabric=.62+.58*tone+.27*thread;
-   if(jacket>.5){
-     float rear=(1.-smoothstep(-.016,.034,weave.z))*(1.-smoothstep(.173,.215,abs(weave.x)));
-     float region=rear*smoothstep(.994,1.032,weave.y)*(1.-smoothstep(1.544,1.59,weave.y));
-     if(carry.x<1.5){
-       float pock=sin(weave.x*25.+weave.y*4.)*.041+sin(weave.y*58.)*.024;
-       float seam=1.-smoothstep(.001,.004,abs(weave.y-1.315+weave.x*weave.x*.88));
-       float side=abs(weave.x);
-       float chest=1.-smoothstep(.006,.012,abs(weave.y-1.319+weave.x*weave.x*.81));
-       float edge=1.-smoothstep(.002,.006,abs(weave.y-1.307+weave.x*weave.x*.81));
-       float dart=1.-smoothstep(.001,.006,abs(side-.134+.018*cos(weave.y*12.)));
-       float seamShade=1.-smoothstep(.008,.114,abs(weave.y-1.368+weave.x*weave.x*.55));
-       float vent=(1.-smoothstep(.33,.4,abs(fract(weave.x*47.)-.5)))*edge;
-       vec3 shell=vec3(.831,.489,.136)*(.871+thread*.243+pock-seam*.19-.14*chest+.07*vent);
-       shell*=1.-.26*seamShade-.056*dart-.101*smoothstep(.134,.195,side);
-       shell=mix(shell,vec3(.25,.248,.193),smoothstep(.008,.036,1.091-weave.y)*.53);
-       float strap=(1.-smoothstep(.21,.45,tone))*step(1.069,weave.y)*(1.-smoothstep(1.423,1.466,weave.y))*(1.-smoothstep(.149,.192,abs(weave.x)))*smoothstep(.062,.098,abs(weave.x));
-       float harness=smoothstep(.045,.107,weave.z)*smoothstep(.07,.108,side)*(1.-smoothstep(.173,.205,side));
-       harness*=smoothstep(1.066,1.22,weave.y)*(1.-smoothstep(1.411,1.492,weave.y));
-       dye=mix(dye,shell,max(region,max(strap,harness*(1.-smoothstep(.19,.4,tone)))));
-       n=normalize(mix(n,normalize(vn),region*.93));
-       replaceBack=region;
-     }else if(carry.x>2.5)dye=mix(dye,vec3(.37,.394,.181)*(.42+tone*2.72),region*.88);
-   }
-   if(carry.y>.5){
-     float leg=smoothstep(.235,.38,weave.y)*(1.-smoothstep(.888,.978,weave.y))*(1.-smoothstep(.216,.269,abs(weave.x)))*(1.-clothing.x);
-     float line=1.-smoothstep(.002,.008,abs(.751-weave.y));
-     dye=mix(dye,vec3(.207,.329,.416)*(.38+1.58*tone+.26*thread-line*.2),leg);
-   }
-   if(worn.z>.5){
-     bool coat=worn.z>1.5;
-     vec3 base=worn.z>2.5?vec3(.752,.243,.109):coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
-     float seam=abs(fract(weave.y*(coat?9.:15.))-.5);
-     float stitch=smoothstep(.406,.469,seam);
-     float zip=1.-smoothstep(.004,.011,abs(weave.x));
-     float front=smoothstep(.045,.115,weave.z);
-     base*=fabric*(1.-stitch*.25);
-     base=mix(base,vec3(.49,.44,.33),zip*front);
-     dye=mix(dye,base,smoothstep(.21,.69,max(replaceBack,coat?clothing.w:clothing.z))*.92);
-   }
-   vec3 suede=vec3(.156,.123,.103)*fabric;
-   dye=mix(dye,suede,worn.x*smoothstep(.17,.56,clothing.x));
-   if(worn.y>.5){
-     vec3 boot=worn.y>1.5?vec3(.165,.209,.224):vec3(.29,.192,.123);
-     if(weave.y<.038)boot=worn.y>1.5?vec3(.53,.51,.436):vec3(.107,.094,.08);
-     dye=mix(dye,boot*(.47+tone*1.28+.39*thread),clothing.y*.84);
-   }
-   if(jacket>.5&&carry.x>1.5&&weave.z<-.149&&weave.y>1.004&&weave.y<1.62){
-     float edgeWear=1.-smoothstep(.002,.011,abs(abs(weave.x)-.124));
-     dye=mix(dye,vec3(.156,.199,.191)+dye*vec3(.58,.57,.52),.64);
-     dye*=.869+.21*thread+.109*edgeWear;
-   }
-   float splash=(1.-smoothstep(.029,.31,weave.y))*smoothstep(.35,.69,fbm(coord*14.7)+thread*.27);
-   dye=workCloth(dye,weave,jacket,carry.x>1.5);
-   dye=mix(dye,vec3(.24,.169,.104),splash*.44);
-   albedo=dye*1.037*(1.-worn.w*.112);
-   spec=.044+.166*worn.w;
-   shine=.013+.065*worn.w;
-   }
- #endif
 #endif
  #ifdef TERRAIN
   bool canSettle=m!=5;
@@ -2852,7 +2694,7 @@ void main(){
  // Broad shapes of warm key light over a blue fill, with a narrower
  // painted transition on a turning cheek or fold of fabric.
  float keyLight=mix(diffuse,smoothstep(.03,.59,diffuse)*(.61+.39*diffuse),.39);
- #if !defined(INFECTED) && !defined(SURVIVOR) && !defined(GEAR) && !defined(CITIZEN)
+ #if !defined(INFECTED) && !defined(GEAR) && !defined(CITIZEN)
    // Open sky fills exposed ground. Vertical recesses and covered
    // pavements receive less of that fill in clear direct sunlight.
    light*=1.-day*directSun*(.116+.168*(1.-hemi));
@@ -2886,11 +2728,6 @@ void main(){
      }
    #endif
  }
- #ifdef SURVIVOR
-   // Keep warm rims while preserving the albedo of skin in direct light.
-   incident*=mix(vec3(.748,.802,.876),vec3(.493,.627,.73),smoothstep(1.42,1.58,weave.y));
-   light+=vec3(.088,.088,.089)*(.703+.297*moonlight)*(1.-diffuse*directSun);
- #endif
  #ifdef INFECTED
    // Cool skylight can turn a shaded face blue. Let warm pavement and
    // walls bounce some of the daylight back under brows and collars.
@@ -2934,19 +2771,10 @@ void main(){
    #endif
  }
  if(emissive>0.)col=albedo*emissive;
- #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
+ #if defined(INFECTED) || defined(GEAR)
  // A cloth normal map can face away from the camera inside a fold.
  // Only real silhouette edges should have the warm backlight.
  float grazing=pow(1.-abs(clamp(dot(n,-ray),-1.,1.)),3.05);
- #ifdef SURVIVOR
-   float edge=abs(dot(normalize(cross(dFdx(vp),dFdy(vp))),ray));
-   grazing*=mix(.16,1.,1.-smoothstep(.06,.49,edge))*(1.-.89*replaceBack);
- #endif
- #ifdef SURVIVOR
- // The bright silhouette that reads well at a distance can wash out
- // knuckles and cuffs when the hands fill the foreground.
- grazing*=mix(.135,1.,smoothstep(.48,1.51,d));
- #endif
  #ifdef INFECTED
    // Keep the distant silhouette while allowing close hair, sleeves
    // and fingers to hold the colour of their own material.
@@ -2954,9 +2782,6 @@ void main(){
  #endif
  vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.51,day*sat(dot(n,sun)+.42));
  col+=grazing*edgeLight;
- #ifdef SURVIVOR
- col+=vec3(.162,.058,.018)*smoothstep(.44,.8,grazing)*day;
- #endif
  #endif
  // Fade the surface sky and reflections down the entry flight. Keep signs,
  // emergency pools, muzzle flashes and the player's torch independent.

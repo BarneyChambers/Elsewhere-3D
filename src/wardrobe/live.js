@@ -1,11 +1,10 @@
 import {skinAtlas,fabricAtlas} from './weave.js'
 import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
-import {identity} from './identity.js'
 import {outfitMesh} from './outfit-mesh.js'
 import {assemblyPool} from './assembly.js'
 import {decodeGeometry} from './mesh-packet.js'
 import {actorOutfit} from './population.js'
-import {visibleWardrobe} from './gameplay.js'
+import {survivorIdentity,visibleWardrobe} from './gameplay.js'
 import {wornGear,bags} from '../infected-gear.js'
 import {infectedFemale} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
@@ -30,12 +29,11 @@ export function survivorMaterial(actor){
 }
 
 export function fitSurvivor(actor,game,helmet=null){
-  const changed=actor.dna!==game.dna
-  if(changed){
-    actor.identity=game.dna?identity(game.dna):null
-    actor.dna=game.dna
-  }
-  const state=visibleWardrobe(game,actor.identity?.state)
+  const profile=survivorIdentity(game,actor.name,actor)
+  const changed=actor.identity!==profile
+  actor.dna=game.dna
+  actor.identity=profile
+  const state=visibleWardrobe(game,profile.state,actor)
   const blood=actor.view?.settings?.blood!==false
   if(!changed&&actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
   const mesh=actor.mesh
@@ -47,21 +45,11 @@ export function fitSurvivor(actor,game,helmet=null){
     actor.clothes.geometry.dispose()
     actor.clothes=null
   }
-  const partial=state&&!actor.identity&&!game.wardrobe
-  mesh.visible=!state||!!partial
-  actor.tailored?.set(0,0,0)
-  if(!state)return
+  // The imported skinned mesh is a bind reference only. No part of
+  // the source character is drawn under the wardrobe body.
+  mesh.visible=false
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
-  let panels
-  if(partial){
-    // The three starter rigs have a welded skin. Match its seams to the
-    // fitted pattern instead of replacing the whole character on pickup.
-    const found=slot=>game.equip[slot]?.startsWith('found_')
-    const top=found('body'),hands=found('hands')
-    panels={top,hands,legs:top||found('legs')||found('feet')||game.equip.legs==='cargo',neck:found('neck')}
-    actor.tailored.set(panels.legs?[.922,.895,.894][model]:0,top?[1.475,1.411,1.406][model]:0,hands?1:0)
-  }
-  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits,panels})
+  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:profile.traits})
   const material=survivorMaterial(actor)
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask

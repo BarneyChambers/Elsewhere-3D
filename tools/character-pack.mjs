@@ -4,7 +4,7 @@ import {pack} from './offline-pack.mjs'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Quaternion} from 'three'
-import {outfits,clothingMasks} from '../src/survivor.js'
+import {outfits} from '../src/survivor.js'
 import {closeLoop,travelLoops} from '../src/stride.js'
 import {reachMarkers} from '../src/interaction.js'
 import {steps} from '../src/ground-motion.js'
@@ -192,8 +192,8 @@ export async function packCharacters({retain=false}={}){
     const bytes=readFileSync(new URL(name+'.glb',folder))
     const doc=await io.readBinary(bytes),source=doc.getRoot()
     const bands=checkSkin(name,source,player)
-    // Validate the originals first, then omit images from the sampling
-    // copy. The browser still gets the unmodified survivor files.
+    // Player rigs supply joint bindings, contact measurements and
+    // motion. The visible body and clothing come from the wardrobe.
     for(const texture of source.listTextures())texture.dispose()
     const packed=await io.writeBinary(doc)
     const {scene:root,animations}=await loader.parseAsync(new Uint8Array(packed).buffer,'')
@@ -201,15 +201,7 @@ export async function packCharacters({retain=false}={}){
     const loops=checkMotion(name,animations,player)
     const item={name,sha256:digest(bytes),bands,clips:animations.length,loops}
     if(player){
-      const {array}=clothingMasks(name,mesh)
-      let present=0
-      for(let i=0;i<array.length;i++){
-        check(array[i]>=0&&array[i]<=1,name+' clothing mask')
-        if(array[i]>0)present|=1<<(i%4)
-      }
-      check(present===15,name+' empty mask')
-      item.mask=digest(array)
-      rigs[name]=pack(bytes)
+      rigs[name]=pack(packed)
     }else{
       // Drivers and pedestrians use the clean source clothing at three
       // detail levels. They play survivor clips, never the infected bank.

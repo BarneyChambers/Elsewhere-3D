@@ -732,43 +732,38 @@ for(const name of Object.keys(outfits)){
       assert(Math.abs(held[i].dot(b.quaternion))>.99999,'changed '+b.name)
     }
   })
-  test(name+' binds workwear in the existing skin and hides loaded details from an empty pack',async()=>{
+  test(name+' binds the entire wardrobe body to the same joints and only shows carried gear when worn',async()=>{
     const a=await rig(name),g=world({mode:'explore',outfit:name})
-    const geo=a.mesh.geometry,n=geo.attributes.position.count
-    const {uv,skinWeight,skinIndex,wearRegion}=geo.attributes
-    const base=geo.index.count
-    const bonded=new Set()
-    let added=0
-    for(const attr of Object.values(geo.attributes))assert.equal(attr.count,n)
-    for(let i=0;i<n;i++)if(uv.getX(i)<-7){
-      added++
-      let total=0
-      for(let j=0;j<4;j++)total+=skinWeight.getComponent(i,j)
-      assert(Math.abs(total-1)<1e-5)
-      bonded.add(a.mesh.skeleton.bones[skinIndex.getX(i)].name)
-      assert(wearRegion.getX(i)>0&&wearRegion.getY(i)>0&&wearRegion.getZ(i)>0)
-    }
-    assert(added>=180&&added<4000,name+' fitted vertices '+added)
-    assert(bonded.has('LeftForeArm')&&bonded.has('RightForeArm'))
     pose(a,g,{},0)
-    const empty=geo.drawRange.count
-    assert(Number.isFinite(empty)&&empty<=base)
+    assert(!a.mesh.visible&&a.clothes.visible)
+    assert(!a.fitted.items.some(i=>i.id==='daypack'))
+    const empty=a.clothes
     g.equip.back='pack'
     pose(a,g,{w:true},1)
-    assert.equal(geo.drawRange.count,base)
-    if(name==='hiker')assert(base-empty>0)
-    assert.equal(geo.groups.length,0)
+    assert(a.fitted.items.some(i=>i.id==='daypack'))
+    assert.equal(empty.parent,null)
+    const geo=a.clothes.geometry,n=geo.attributes.position.count
+    const {skinWeight,skinIndex}=geo.attributes
+    const bonded=new Set()
+    for(const attr of Object.values(geo.attributes))assert.equal(attr.count,n)
+    for(let i=0;i<n;i++){
+      let total=0
+      for(let j=0;j<4;j++)total+=skinWeight.getComponent(i,j)
+      assert(Math.abs(total-1)<.005)
+      bonded.add(a.clothes.skeleton.bones[skinIndex.getX(i)].name)
+    }
+    for(const joint of ['Head','LeftForeArm','RightForeArm','LeftFoot','RightFoot'])assert(bonded.has(joint),joint)
     assert(geo.index.array.every(i=>i<n))
     assert(geo.attributes.position.array.every(Number.isFinite))
     assert(geo.attributes.normal.array.every(Number.isFinite))
+    delete g.equip.back
+    pose(a,g,{},2)
+    assert(!a.fitted.items.some(i=>i.id==='daypack'))
+    assert.equal(a.clothes.geometry.index.count,empty.geometry.index.count)
   })
   test(name+' keeps the equipment fitted to the same joints across movement and rebases',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore'})
-    const skin=actor.mesh.geometry.getAttribute('wearRegion')
-    assert.equal(skin.count,actor.mesh.geometry.getAttribute('position').count)
-    assert(skin.array.every(n=>Number.isFinite(n)&&n>=0&&n<=1))
-    for(let part=0;part<4;part++)assert(skin.array.some((v,i)=>i%4===part&&v>.8))
     g.equip={body:'vest',hands:'gloves',feet:'boots',back:'pack',gun:'warden'}
     assert(actor.mesh.skeleton.bones.some(b=>b.name==='Spine01'))
     for(let i=0;i<149;i++){
@@ -781,7 +776,7 @@ for(const name of Object.keys(outfits)){
       const p=joint.getWorldPosition(new Vector3()).add(palm.palm.clone().applyQuaternion(joint.getWorldQuaternion(new Quaternion())))
       const distance=p.distanceTo(poseData.position)
       assert(distance<.002,'held prop lost contact with animated hand by '+distance)
-      assert.deepEqual(actor.worn.toArray().slice(0,3),[1,1,1])
+      for(const id of ['workGloves','workBoots','vest'])assert(actor.fitted.items.some(i=>i.id===id),id)
     }
   })
   test(name+' clears both edges of a low bench during a vault',async()=>{

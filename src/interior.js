@@ -14,7 +14,7 @@ import {drawFitting,bathFloor} from './interior-fixtures.js'
 import {showerFixture} from './shower.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
-import {dressFurniture,placeFind} from './interior-props.js'
+import {dressFurniture,homeKitchen,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,STRIDE,T} from './mesh.js'
 import {weatherFacade} from './facade-age.js'
@@ -311,7 +311,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     if(room.workplace&&shopFitting(frame,f,style,rng,visited))return
     if(room.workplace&&serviceFitting(frame,f,style,rng,room.workplace.kind))return
     if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92))return
-    if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92))return
+    if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92,homeKitchen(room)?room.salt:undefined))return
     if(sittingRoom(frame,f,style,rng,visited))return
     if(partitions(frame,f,style,rng))return
     if(type==='desk'){workstation(frame,f,style,rng);return}
