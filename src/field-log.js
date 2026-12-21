@@ -143,8 +143,10 @@ export function fieldLog(g,pending){
     '<p>All 48 marks are in use. Remove a mark to make space.</p>'
   const rows=notes.map((note,i)=>{
     const {p,kind,text}=note
-    const remove=pending===note?button('removeNote:'+i,'Keep note','check','primary')+button('deleteNote:'+i,'Delete note','x','danger'):
-      button('removeNote:'+i,'Remove','x')
+    // Reserve both columns so Keep stays under the pointer even when the controls wrap.
+    const remove='<span style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:242px">'+
+      (pending===note?button('removeNote:'+i,'Keep note','','primary')+button('deleteNote:'+i,'Delete note','','danger'):
+        button('removeNote:'+i,'Remove'))+'</span>'
     return '<article><small style="color:'+noteColours[kind]+'">'+kind+' · '+readableDistance(dist(p,g.p))+'</small><p>'+esc(text)+'</p><div class="tools">'+
       button('recallNote:'+i,'Map','map')+button('editNote:'+i,'Edit','book')+(note===edit?'':remove)+'</div></article>'
   }).reverse().join('')
