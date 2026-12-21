@@ -2,6 +2,7 @@ import {esc,icon} from '../icons.js'
 import {fields,groups,profiles,cuts,pickIndex} from './dna.js'
 import {bodyTypes,physique,underwearField} from './physique.js'
 import {presets} from './catalogue.js'
+import {hasStarterOutfit} from './identity.js'
 import {haircuts,hairTones,irisTones,skinTones} from './portrait.js'
 
 const paths={
@@ -130,13 +131,9 @@ export function studioHTML(app,rigs){
       <div id="buildRow" hidden></div>
       <div id="dnaRows"></div>
     </section>
-    <div id="originalPage" hidden>
-      <h3>Original character</h3><p>Use the original appearance, or return to editing your custom survivor.</p>
-      ${button('custom','Customise','tune','secondary')}
-    </div>
     <div class="dnaFooter">
       ${button('roll','Randomise all','dice','secondary')}${button('random','Randomise settings','tune','iconOnly secondary')}
-      ${button('original','Use original','reset','subtle')}
+      ${button('resetLook','Reset look','reset','subtle')}
     </div>
     ${tools()}
     <div id="dnaNote" role="status"></div>
@@ -167,11 +164,14 @@ function palette(i,value,list,label){
     </div>
   </div>`
 }
-function picker(i,value,list,label){
-  const at=pickIndex(value,list.length)
+function picker(i,value,list,label,seed){
+  // Keep the standard clothing choices on their released byte values.
+  const starter=i===37&&hasStarterOutfit(seed)
+  const at=starter&&value===0?-1:pickIndex(value,list.length)
+  const first=starter?`<option value="0" ${at===-1?'selected':''}>Starter outfit</option>`:''
   return `<label for="trait${i}">${label}</label>
     <div class="traitChoice">${step(i,label,-1)}
-      <select id="trait${i}" aria-label="${label}" data-trait="${i}">${list.map((name,j)=>
+      <select id="trait${i}" aria-label="${label}" data-trait="${i}">${first}${list.map((name,j)=>
     `<option value="${middle(j,list.length)}" ${at===j?'selected':''}>${esc(name)}</option>`).join('')}</select>
     ${step(i,label,1)}</div>`
 }
@@ -191,14 +191,14 @@ const subheads={
 }
 
 export function traitRows(draft,group){
-  const female=draft.profile.outfit==='female-mechanic',values=draft.values
+  const female=draft.profile.outfit==='female-mechanic',{values,seed}=draft.read()
   const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
   return groups[group].map(i=>{
     if(i===31&&(female||values[23]>=11)||i===23&&female)return ''
     if(i===32&&!['bob','lob','waves','fringe','coils','ponytail','braid','plaits'].includes(style))return ''
     if(i===37&&values[underwearField])return ''
     const list=choices(i,styles),label=words[i]||fields[i],locked=draft.locks.has(i)
-    const control=tones[i]?palette(i,values[i],list,label):list?picker(i,values[i],list,label):slider(i,values[i],label)
+    const control=tones[i]?palette(i,values[i],list,label):list?picker(i,values[i],list,label,seed):slider(i,values[i],label)
     const title=subheads[group]?.[i]
     return `${title?`<h4>${title}</h4>`:''}<div class="trait" data-row="${i}">
       <div class="dnaRow ${tones[i]?'toneRow':list?'choiceRow':'rangeRow'}">

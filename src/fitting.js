@@ -1,12 +1,10 @@
 import {mountEditor} from './wardrobe/editor.js'
 import {studioIdentity} from './wardrobe/studio-draft.js'
+import {starterDNA} from './wardrobe/identity.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
 import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
-import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
-import {fingers} from './shaders.js'
-import {fitWorkwear,workcloth} from './workwear.js'
-import {fingerArcs} from './grip.js'
+import {Expression} from './expression.js'
 import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {studioHTML} from './wardrobe/studio-view.js'
@@ -18,9 +16,8 @@ const $=id=>document.getElementById(id)
 export const fittingHTML=app=>studioHTML(app,outfits)
 function discard(rig){
   if(!rig)return
-  rig.custom?.geometry.dispose()
-  rig.custom?.material.dispose()
-  rig.patch?.dispose()
+  rig.skin?.geometry.dispose()
+  rig.skin?.material.dispose()
   rig.root.removeFromParent()
   for(const m of rig.meshes){
     m.geometry.dispose();m.skeleton.dispose()
@@ -73,10 +70,9 @@ export class Fitting{
     gl.domElement.setAttribute('aria-hidden','true')
     this.scene=new THREE.Scene()
     this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
-    this.sky=new THREE.HemisphereLight(0xe2eeff,0x855f46,1.81)
-    this.fill=new THREE.DirectionalLight(0xfff1e1,0)
-    this.fill.position.set(-1,1,4)
-    this.scene.add(this.sky,this.fill)
+    const fill=new THREE.DirectionalLight(0xfff1e1,.89)
+    fill.position.set(-1,1,4)
+    this.scene.add(new THREE.HemisphereLight(0xe2eeff,0x855f46,1.32),fill)
     for(const [color,power,x,y,z] of [[0xfff0df,2.45,4,5,2.9],[0xffd4ad,3.6,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
       const l=new THREE.DirectionalLight(color,power)
       l.position.set(x,y,z);this.scene.add(l)
@@ -171,37 +167,12 @@ export class Fitting{
       discard(this.rig)
       this.rig={name,...rig}
       const {root,mesh,animations}=rig
-      mesh.castShadow=mesh.receiveShadow=true
-      mesh.material.map.colorSpace=THREE.SRGBColorSpace
-      mesh.material.map.needsUpdate=true
-      mesh.material.metalness=0;mesh.material.roughness=.72
       const head=mesh.skeleton.getBoneByName('Head')
       const inverse=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
       // Follow the centre of the skull, including animation and yaw.
       this.rig.head=head
       this.rig.focus=new THREE.Vector3(0,.104,.066).applyMatrix3(new THREE.Matrix3().setFromMatrix4(inverse))
-      this.face=new Expression(name,rig.patch)
-      const bend=this.bend=new THREE.Vector2(.34,.36)
-      const palmAxis=fingerArcs(mesh,name)
-      fitWorkwear(mesh,name)(true)
-      mesh.material.customProgramCacheKey=()=>name
-      mesh.material.onBeforeCompile=shader=>{
-        Object.assign(shader.uniforms,{...this.face.uniforms,palmAxis:{value:palmAxis},fingerBend:{value:bend},gripStrength:{value:0}})
-        const marker='varying vec3 restSkin; varying vec4 tailor;\n'
-        shader.vertexShader='attribute vec4 wearRegion;\n'+marker+deformFace+fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
-          '#include <beginnormal_vertex>\nrestSkin=position;tailor=vec4(wearRegion.rgb,step(7.,-uv.x));vec3 handPosition=position;\nexpressions(handPosition);bendFingers(handPosition,objectNormal);')
-          .replace('#include <begin_vertex>','vec3 transformed=handPosition;')
-        shader.fragmentShader=marker+facialDetail+jacketMask+workcloth+shader.fragmentShader.replace('#include <map_fragment>',`
-           #include <map_fragment>
-           vec3 paint=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.45455));
-           diffuseColor.rgb=pow(max(vec3(0.),mix(workCloth(expressionColor(paint,restSkin,3.),restSkin,${name==='hiker'?'1.':name==='fisherman'?'-1.':'0.'},false),tailor.rgb,tailor.w)),vec3(2.2));`)
-        if(name==='hiker')shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-            #include <map_fragment>
-            vec3 r=diffuseColor.rgb;
-            float orange=shellZone(restSkin)*smoothstep(.076,.256,r.r-r.g)*smoothstep(.13,.33,r.r-r.b);
-            diffuseColor.rgb=mix(r,vec3(r.r*.81,r.r*.169+r.g*.67,r.b*.61+r.r*.01),orange);
-          `)
-      }
+      this.face=new Expression(name)
       this.dirty=true
       this.scene.add(root)
       this.mixer=new THREE.AnimationMixer(root)
@@ -217,14 +188,10 @@ export class Fitting{
   sculpt(){
     const rig=this.rig,{mesh,name}=rig
     this.dirty=false
-    const code=(this.draft?.profile||this.app).dna
-    this.sky.intensity=code?1.32:1.81
-    this.fill.intensity=code?.89:0
-    mesh.visible=!code
-    if(rig.custom)rig.custom.visible=!!code
+    const code=(this.draft?.profile||this.app).dna??starterDNA(name)
     const hideGear=this.inspectHead&&!this.revealHeadgear
-    if(!code||rig.code===code&&rig.stage===this.stage&&rig.hideGear===hideGear){
-      this.headgearChanged?.(!!code&&this.inspectHead&&rig.hasHeadgear)
+    if(rig.code===code&&rig.stage===this.stage&&rig.hideGear===hideGear){
+      this.headgearChanged?.(this.inspectHead&&rig.hasHeadgear)
       return
     }
     const {state,traits,hasHeadgear}=studioIdentity(code,this.stage,hideGear)
@@ -233,7 +200,7 @@ export class Fitting{
     this.headgearChanged?.(this.inspectHead&&hasHeadgear)
     const model=name==='female-mechanic'?1:name==='fisherman'?2:0
     const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,traits})
-    if(!rig.custom){
+    if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       rig.clock={value:0}
       material.onBeforeCompile=shader=>{
@@ -249,15 +216,15 @@ export class Fitting{
             .replace('#include <roughnessmap_fragment>',
               '#include <roughnessmap_fragment>\n if(surfaceFinish.x> -1.35)roughnessFactor=clamp(.94-surfaceFinish.y*1.1,.27,.91);').replace('#include <color_fragment>','diffuseColor.rgb=.81*pow(max(printCloth(paint),vec3(0.)),vec3(2.2));')
       }
-      const skin=rig.custom=new THREE.SkinnedMesh(geo,material)
+      const skin=rig.skin=new THREE.SkinnedMesh(geo,material)
       skin.bind(mesh.skeleton,mesh.bindMatrix)
       skin.position.copy(mesh.position);skin.quaternion.copy(mesh.quaternion);skin.scale.copy(mesh.scale)
       skin.frustumCulled=false
       skin.castShadow=skin.receiveShadow=true
       mesh.parent.add(skin)
     }else{
-      rig.custom.geometry.dispose()
-      rig.custom.geometry=geo
+      rig.skin.geometry.dispose()
+      rig.skin.geometry=geo
     }
     rig.code=code;rig.stage=this.stage
   }
@@ -292,8 +259,6 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
-    const bend=this.pose===2?.78:.34
-    this.bend.lerp(new THREE.Vector2(bend,bend+.019),motion?1-Math.exp(-dt*14):1)
     if(this.rig.clock)this.rig.clock.value=this.mixer.time
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)

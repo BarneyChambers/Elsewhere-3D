@@ -25,10 +25,9 @@ export function sleeveGeometry(mesh,eye=false){
     if(mask[a]&&mask[b]&&mask[c])indices.push(a,b,c)
   }
   if(eye){
-    // On the sleeve there are no finger joints. Reserve negative finger
-    // curvature on the eye copy for a smooth pull below the viewport from
-    // mid-forearm to elbow. Measure each side in its original bind pose.
-    const arc=src.attributes.fingerArc.clone()
+    // The eye pass alone pulls the upper sleeve out of frame. Measure
+    // each side in bind space without changing the fitted body or hands.
+    const drop=new T.BufferAttribute(new Float32Array(mask.length*2),2)
     const point=new T.Vector3()
     const rest=name=>{
       const i=mesh.skeleton.bones.findIndex(b=>b.name===name)
@@ -44,10 +43,10 @@ export function sleeveGeometry(mesh,eye=false){
         if(point.x*wrist.x<=0)continue
         const t=point.sub(wrist).dot(axis)/length
         const w=T.MathUtils.smoothstep(t,.29,1.17)
-        if(w>0)arc.setXYZW(i,0,0,-w,side==='Left'?1:-1)
+        if(w>0)drop.setXY(i,w,side==='Left'?1:-1)
       }
     }
-    geo.setAttribute('fingerArc',arc)
+    geo.setAttribute('sleeveDrop',drop)
   }
   geo.setIndex(indices)
   return geo
@@ -63,12 +62,17 @@ export class EyeView {
     this.active=false
   }
   attach(actor,source){
-    if(this.actor===actor)return
+    const mesh=actor.clothes
+    if(this.skin===mesh)return
     this.arms?.geometry.dispose()
     this.scene.clear()
-    this.actor=actor
-    const {mesh}=actor
-    const arms=this.arms=new T.SkinnedMesh(sleeveGeometry(mesh,true),mesh.material)
+    if(this.skin?.material!==mesh.material){
+      this.arms?.material.dispose()
+      this.material=actor.view.material(mesh.material.uniforms)
+      this.material.defines={...mesh.material.defines,EYE_SLEEVE:1}
+    }
+    this.skin=mesh
+    const arms=this.arms=new T.SkinnedMesh(sleeveGeometry(mesh,true),this.material)
     arms.bindMode=T.DetachedBindMode
     arms.bind(mesh.skeleton,mesh.bindMatrix)
     arms.frustumCulled=false;arms.matrixAutoUpdate=false
@@ -79,7 +83,7 @@ export class EyeView {
   sync(view,g,dt){
     const {player,cam:eye,settings}=view
     const pose=player.fieldPose,id=g.equip.gun
-    this.active=!!(!g.photo&&!g.talking&&visibleProp(g)&&pose.show&&!player.root.visible)
+    this.active=!!(player.clothes&&!g.photo&&!g.talking&&visibleProp(g)&&pose.show&&!player.root.visible)
     this.scoped=this.active&&view.lensPower>1
     if(!this.active){
       this.sway=this.dip=this.obstructed=0

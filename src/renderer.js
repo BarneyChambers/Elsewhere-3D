@@ -596,8 +596,7 @@ export class View {
     if(streets.value)this.citizens=new StreetActors(this,streets.value)
   }
   get simplifiedImages(){
-    return !!this.uniforms.book.value?.userData.missing?.length||[this.player,this.friend].some(actor=>
-      actor?.face.uniforms.facePatch.value?.userData.simplified||actor?.mesh.material.uniforms.clothColor.value?.userData.simplified)
+    return !!this.uniforms.book.value?.userData.missing?.length
   }
   async initActors(name,companion){
     if(this.player?.name!==name){

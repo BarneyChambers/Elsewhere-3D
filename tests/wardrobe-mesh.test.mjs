@@ -110,7 +110,7 @@ test('player outfits share the animated skeleton and reset cleanly',()=>{
   assert(disposed&&!original.parent)
   assert.notEqual(actor.clothes,original)
   fitSurvivor(actor,{})
-  assert(!actor.clothes&&actor.mesh.visible)
+  assert(actor.clothes?.visible&&!actor.mesh.visible)
   actor.outfitMaterial.dispose()
 })
 test('street fittings reuse active poses, throttle promotions and release stale actors',()=>{
@@ -207,32 +207,40 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
   t.diagnostic(count+' posed frames')
 })
 
-test('separate recovered garments keep the original survivor and use its animated skeleton',async()=>{
+test('the healthy wardrobe body is the only visible player skin before and after a swap',async()=>{
   for(const name of Object.keys(outfits)){
-    const {mesh,sk}=await rig(name)
-    const actor={mesh,name,tailored:new Vector3(),view:{material:()=>new ShaderMaterial()}}
+    const {mesh,sk,scene}=await rig(name)
+    const actor={mesh,name,view:{material:()=>new ShaderMaterial()}}
     const game={outfit:name,equip:{}}
-    for(const [cut,{id,slot,existing}] of recoverable){
-      if(existing||name!=='hiker'&&!['jeans','flannel','gymShorts','mittens','tie'].includes(cut))continue
-      game.equip={[slot]:id}
+    const fitted=()=>{
       fitSurvivor(actor,game)
-      assert(mesh.visible,name+' retained original head for '+id)
+      const visible=[]
+      scene.traverseVisible(o=>{if(o.isSkinnedMesh)visible.push(o)})
+      assert.equal(visible.length,1,name)
+      assert.equal(visible[0],actor.clothes)
       assert.equal(actor.clothes.skeleton,sk)
-      assert(actor.fitted.items.some(i=>i.id===cut),cut)
-      check(actor.clothes.geometry,name+' '+id)
-      if(slot==='legs'){
-        assert(actor.tailored.x>0)
-        assert.equal(actor.tailored.y,0)
-        assert.equal(actor.tailored.z,0)
-        actor.clothes.geometry.computeBoundingBox()
-        // Dungarees include a bib and shoulder straps.
-        assert(actor.clothes.geometry.boundingBox.max.y<(cut==='dungarees'?1.6:1.4),cut)
-      }
+      assert(!mesh.visible)
+      assert.equal(actor.fitted.stage,-1)
+      return actor.clothes
+    }
+    const original=fitted(),person=actor.identity
+    fitSurvivor(actor,{...game})
+    assert.equal(actor.clothes,original,'a new frame must reuse the same geometry')
+    for(const [cut,{id,slot}] of recoverable){
+      if(name!=='hiker'&&!['jeans','flannel','gymShorts','mittens','tie'].includes(cut))continue
+      game.equip={[slot]:id}
+      const skin=fitted()
+      assert.equal(actor.identity,person)
+      assert(actor.fitted.items.some(i=>i.id===cut),name+' '+cut)
+      check(skin.geometry,name+' '+id)
+      skin.geometry.computeBoundingBox()
+      assert(skin.geometry.boundingBox.max.y>1.5,cut+' includes the head')
+      assert(skin.geometry.boundingBox.min.y<.12,cut+' includes feet')
     }
     game.equip={}
-    fitSurvivor(actor,game)
-    assert(mesh.visible&&!actor.clothes)
-    assert.equal(actor.tailored.length(),0)
+    fitted()
+    assert.equal(actor.fitted,person.state)
+    actor.clothes.geometry.dispose()
     actor.outfitMaterial.dispose()
   }
 })

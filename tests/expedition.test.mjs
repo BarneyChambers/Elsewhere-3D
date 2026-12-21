@@ -157,7 +157,7 @@ test('Team negotiates custom clothing, sends changes once and refuses malformed 
   assert.deepEqual(sockets[0].channel.data.map(v=>JSON.parse(v)[0]),['position'])
   assert(wearOutfit(a,null))
   stepExpedition(a,.11);drain()
-  assert.equal(teammate(b).wardrobe,undefined)
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
   sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','[12,0,-1,9999]'])})
   assert(!teammate(b)&&sockets[1].closed)
 })
