@@ -17,6 +17,7 @@ import {outfits} from '../src/survivor.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {Ray} from 'three'
 import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {snap} from '../src/wardrobe/stitch.js'
 import {sprintClip} from '../src/stride.js'
 
 async function rig(name){
@@ -412,6 +413,43 @@ test('the Fisherman’s raincoat follows the thighs without pinching up at the c
   }
   mixer.uncacheRoot(scene)
   mesh.geometry.dispose()
+})
+
+test('the field jacket snaps stay round on a moving placket and the pocket flaps',()=>{
+  const state=equip({...dress(1),items:[]},'fieldJacket')
+  for(const fit of [.9,1.15]){
+    const b=new Tailor(baseline.sk,0,0,state.seed,true,features(state,false))
+    const item={...state.items[0],fit}
+    b.start(item)
+    torso(b,item,0)
+    for(const [u,y,rise] of [[.5,1018,6],[.5,1353,6],[.323,1304,14],[.677,1304,14]]){
+      const centre=b.points.length
+      snap(b,b.outer.grid,u,y,rise)
+      const first=b.points[centre],normal=b.normals[centre]
+      const weights=k=>b.rig.slice(k*4,k*4+4)
+      assert.equal(b.points.length-centre,17)
+      for(let i=centre+1;i<b.points.length;i++){
+        const d=b.points[i].clone().sub(first)
+        assert.deepEqual(weights(i),weights(centre))
+        const depth=d.dot(normal)
+        assert(Math.abs(depth-(i<=centre+8?-3:.6))<1e-6)
+        assert(Math.abs(d.addScaledVector(normal,-depth).length()-(i<=centre+8?8.4:6.2))<1e-6)
+      }
+    }
+  }
+})
+
+test('fitted outerwear stays within the three starter mesh budgets',async()=>{
+  const budget={hiker:[16315,9375],'female-mechanic':[17784,10150],fisherman:[16245,9043]}
+  for(const [name,[tris,vertices]] of Object.entries(budget)){
+    const {sk}=await rig(name)
+    const {state,traits}=identity(starterDNA(name))
+    const geo=outfitMesh(sk,name==='female-mechanic'?1:name==='hiker'?0:2,state,{skinned:true,traits})
+    check(geo,name)
+    assert(geo.attributes.position.count<=vertices)
+    assert(geo.index.count<=tris*3)
+    geo.dispose()
+  }
 })
 
 test('shirt collar folds sit against the fitted front panel across jacket fits',()=>{

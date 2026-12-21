@@ -1,4 +1,4 @@
-import {v,mix} from '../infected-form.js'
+import {v,mix,ring} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
 
 // Locate a stitch on the same two triangles used by Form.join. Widths
@@ -29,6 +29,45 @@ export function panelPoint(b,grid,side,u,y,color,rise){
   let r=1
   while(r<ys.length-1&&ys[r]<y)r++
   return stitch(b,grid,side,u,r,limit((y-ys[r-1])/(ys[r]-ys[r-1])),color,rise)
+}
+
+// Press a metal snap onto the same triangle as the placket. Sharing
+// the centre's skin weights keeps the rim round when the wearer bends.
+export function snap(b,grid,u,y,rise){
+  const centre=panelPoint(b,grid,0,u,y,0x926843,rise+3.4)
+  const p=b.points[centre],normal=b.normals[centre],joint=b.rig.slice(4*centre,4*centre+4)
+  const right=v(0,1,0).cross(normal).normalize(),up=v().crossVectors(normal,right)
+  const band=(radius,offset,slope,color)=>ring(8,(x,h)=>{
+    const radial=v().copy(right).multiplyScalar(x).addScaledVector(up,h)
+    const pos=p.clone().addScaledVector(radial,radius).addScaledVector(normal,offset)
+    const i=b.pin(pos,joint,0,1,b.flex,b.offset)
+    b.normals[i].copy(normal).addScaledVector(radial,slope).normalize()
+    b.paint(color,1+.15*h)
+    return i
+  })
+  const edge=band(8.4,-3,2,0x412f21),rim=band(6.2,.6,.54,0xd6a864)
+  b.join(edge,rim)
+  for(let i=0;i<rim.length;i++)b.triangles.push(rim[(i+1)%rim.length],rim[i],centre)
+}
+
+// Leather anchors and a tilted horn toggle. The cord shares the
+// placket's slope across both halves of the raincoat.
+export function toggle(b,grid,y){
+  const at=(u,h,rise,col)=>panelPoint(b,grid,0,.5+u,y+h,col,rise)
+  for(const s of [-1,1]){
+    const lo=at(.106*s,-15,2,0x533424),hi=at(.106*s,15,2,0x906043)
+    const peak=at(.06*s,0,6,0x493124)
+    b.triangles.push(lo,hi,peak)
+  }
+  const strap=u=>[at(u,-3,7,0x35251a),at(u,3,7,0xa68152)]
+  const mid=strap(0)
+  b.join(strap(-.086),mid,true)
+  b.join(mid,strap(.086),true)
+  const wood=(u,tilt,rise,col)=>[at(u*.72-.012,-19+tilt,rise,tint(col,.73)),
+    at(u-.002,tilt,rise+2,col),at(u*.88+.013,19+tilt,rise,col)]
+  const crest=wood(0,0,15,0xc08343)
+  b.join(wood(-.01,3,8,0x674124),crest,true)
+  b.join(crest,wood(.009,-3,8,0x442515),true)
 }
 
 // Each line is [height, first column, last column, offset in mm, dye].
