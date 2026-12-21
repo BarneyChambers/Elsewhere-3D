@@ -23,10 +23,14 @@ function pier(tile,p,u,style,y,gate){
   }
 }
 // The clipped interior carries the silhouette beyond the detail ring.
-// Six points per cross section round the shoulders and expose a little
-// earth beneath the branches. Both mesh ranges stay on the same fence.
-function hedge(tile,a,u,v,y,z,h,len,c,r){
+// Six points per cross section round the shoulders. Keep just enough
+// space between adjacent caps to avoid coincident faces when intact.
+function hedge(tile,a,b,u,v,y,z,h,len,c,r){
   const m=tile.base,n=tile.near
+  // A garden can reach beyond its sector's graded ground grid. Allow
+  // for a lower neighbouring surface without moving the fence or path.
+  const seam=tile.owns&&(!tile.owns(a)||!tile.owns(b))
+  const rootDepth=seam?.66:.26
   const trim=random(hash(a.join('/')+'/clip',tile.seed))
   const ground=t=>y+(z-y)*t/len
   const q=(t,w,lift)=>at(add(add(a,u,t),v,w),ground(t)+lift)
@@ -35,12 +39,12 @@ function hedge(tile,a,u,v,y,z,h,len,c,r){
   const caps=[]
   for(let i=0;i<4;i++){
     const end=!i||i===3
-    const t=[.061,len*.23,len*.79,len-.061][i]
+    const t=[.003,len*.23,len*.79,len-.003][i]
     const w=width*(end?.71:trim(.95,1.06)),level=h+rise+(end?-.21:trim(-.14,-.065))
     const start=m.n,row=end?[]:null
     for(let k=0;k<6;k++){
       const side=k<3?-1:1,tier=k<3?k:5-k
-      const lift=tier===0?-.064:tier===1?level*shoulder:level+side*rise*.52
+      const lift=tier===0?-rootDepth:tier===1?level*shoulder:level+side*rise*.52
       const spread=w*side*(tier===0?.79:tier===1?1:.62)
       const pos=q(t,spread,lift)
       const axis=tier===2?.45:1,cap=(!i?-.48:i===3?.48:0)
@@ -67,9 +71,11 @@ function hedge(tile,a,u,v,y,z,h,len,c,r){
     const stagger=r(-.24,.24),size=r(.55,.83),height=r(.44,.68),ink=scale(c,r(.84,1.42))
     const x=Math.min(len-.19,t),half=Math.min(size*.43,x,len-x)
     for(const side of [-1,1]){
-      const root=width*.85*side,tip=side*.291,a=x-half,b=x+half
-      const level=h*.09+stagger*side*.29,top=h+stagger*side*.48+(height-.6)*.45
-      n.quad(q(a,root,level),q(b,root,level),q(b,tip,top),q(a,tip,top),ink,
+      // The cutout is narrowest at the stem. Bury the stem and splay
+      // its two sides so the lower leaves meet the ground unevenly.
+      const root=width*1.14*side,tip=side*.291,a=x-half,b=x+half
+      const level=.095-rootDepth+stagger*side*.41,top=h+stagger*side*.48+(height-.6)*.45
+      n.quad(q(a,root,level),q(b,root*.86,level-.095),q(b,tip,top),q(a,tip,top),ink,
         T.leaf,1,1,[v[0]*side,.29,v[1]*side],8)
     }
     // Two sloping sprays drape out from the trimmed crown. Never
@@ -83,11 +89,11 @@ function hedge(tile,a,u,v,y,z,h,len,c,r){
     }
   }
   for(const sign of [-1,1]){
-    const from=sign<0?.063:len-.063,to=sign<0?-.012:len+.012
+    const from=sign<0?.022:len-.022,to=sign<0?-.012:len+.012
     const edge=from-sign*.092
-    n.quad(q(from,-.233,.008),q(from,.233,.008),q(edge,.267,h-.043),q(to,-.276,h-.145),
+    n.quad(q(from,-.233,-.124),q(from,.233,-.124),q(edge,.267,h-.043),q(to,-.276,h-.145),
       scale(c,1.21),T.leaf,1,1,[sign*u[0],.39,sign*u[1]],8)
-    n.quad(q(edge,-.276,.051),q(edge,.276,.051),q(to,.287,h*.84),q(from,-.274,h*.67),
+    n.quad(q(edge,-.276,-.089),q(edge,.276,-.089),q(to,.287,h*.84),q(from,-.274,h*.67),
       scale(c,1.07),T.leaf,1,1,[sign*u[0],.21,sign*u[1]],8)
     for(const side of [-1,1]){
       const along=from-sign*.27
@@ -124,7 +130,7 @@ function section(tile,a,b,y,z,style,u,v,r){
     top(.17,foot+.074,0xaf9f86,T.slab,len*.58)
     ribbon(0,foot+.054,h,0x323632,T.iron,Math.round(len/.153))
   }else if(kind==='hedge'){
-    hedge(tile,a,u,v,y,z,h,len,c0,r)
+    hedge(tile,a,b,u,v,y,z,h,len,c0,r)
   }else{
     const brick=kind==='brick',w=brick?.109:.14
     for(const side of [-1,1]){
