@@ -1,6 +1,6 @@
 import {BufferAttribute} from 'three'
 import {underwearField} from './physique.js'
-import {shapeBody} from './morph.js'
+import {applyTarget,shapeBody,target} from './morph.js'
 import {features,face} from './portrait.js'
 import {stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
@@ -163,6 +163,14 @@ export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single
   }else build(b,state,null,helmet,panels)
   const geo=b.finish(skinned,true)
   shapeBody(geo,b.anchor,b.person,state.seed)
+  // A welded jacket sits closer to the back than a fitted top. Tuck
+  // only the rear waistband into its hem in bind space. The matching
+  // normal correction keeps the original fabric lighting through bends.
+  if(panels?.legs&&!panels.top&&model<2){
+    const point=model===0?[0,.975,-.045]:[0,.924,-.146]
+    const field=target(geo.attributes.position,point,[.255,.16,.13],[0,0,model===0?.044:.032])
+    applyTarget(geo.attributes,field,1)
+  }
   // The morph Jacobian needs float normals. Quantise only the completed
   // result to signed normalised shorts (max component error 0.000016).
   // Align to a native four-short format. The fourth component is zero.

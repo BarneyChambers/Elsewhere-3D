@@ -236,3 +236,25 @@ test('separate recovered garments keep the original survivor and use its animate
     actor.outfitMaterial.dispose()
   }
 })
+
+test('jeans stay inside the stock jacket hem at the back without shifting the boots',async()=>{
+  for(const [model,name] of ['hiker','female-mechanic'].entries()){
+    const {sk}=await rig(name)
+    for(const id of ['jeans','skinnyJeans']){
+      const state=equip(dress(1),id),panels={legs:true}
+      const fitted=outfitMesh(sk,model,state,{panels})
+      const free=outfitMesh(sk,model,state,{panels:{...panels,top:true}})
+      const p=fitted.attributes.position
+      let rear=Infinity
+      for(let i=0;i<p.count;i++){
+        if(p.getY(i)>(model===0?.922:.895))rear=Math.min(rear,p.getZ(i))
+      }
+      assert(Number.isFinite(rear)&&rear>(model===0?-.032:-.139),name+' '+id)
+      fitted.computeBoundingBox()
+      free.computeBoundingBox()
+      assert.equal(fitted.boundingBox.min.y,free.boundingBox.min.y)
+      fitted.dispose()
+      free.dispose()
+    }
+  }
+})
