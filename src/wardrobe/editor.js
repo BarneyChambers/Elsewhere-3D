@@ -199,7 +199,13 @@ export function mountEditor(fitting,app,stand){
     }else cancel()
     return true
   }
+  const restore=by('restoreFrame')
+  restore.onclick=()=>{
+    fitting.setView(false)
+    stand.focus({preventScroll:true})
+  }
   fitting.cameraChanged=()=>{
+    restore.hidden=!!draft||fitting.zoom===1&&!fitting.pan
     for(const key of ['body','face'])by(key+'View').setAttribute('aria-pressed',String(fitting.framing===key))
   }
   fitting.headgearChanged=available=>{
@@ -393,6 +399,7 @@ export function mountEditor(fitting,app,stand){
       return
     }
     if(target===stand){
+      if(e.key==='Home'){e.preventDefault();fitting.setView(false);return}
       const key={ArrowLeft:'turnLeft',ArrowRight:'turnRight','+':'zoomIn','=':'zoomIn','-':'zoomOut'}[e.key]
       if(key){e.preventDefault();cameras[key]()}
       return

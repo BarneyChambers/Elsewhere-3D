@@ -82,8 +82,8 @@
 #stand canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
 #stand canvas:active{cursor:grabbing}
 .fitting:has(#bodyView[aria-pressed=true]) #stand:before{
-  content:"";position:absolute;bottom:6.2%;left:50%;width:62%;height:10.5%;
-  transform:translateX(-50%);border-radius:50%;border:1px solid #fff3d448;
+  content:"";position:absolute;top:var(--floor-top);left:50%;width:var(--floor-width,0);height:var(--floor-height,0);
+  transform:translate(-50%,-50%);border-radius:50%;border:1px solid #fff3d448;
   background:radial-gradient(ellipse,#03172050,transparent 66%);
   box-shadow:inset 0 -1px 1px #fff3d424,0 6px 28px #06212a16;pointer-events:none
 }
@@ -112,7 +112,15 @@
   border-color:var(--studio-accent);color:var(--studio-accent)
 }
 .creation .fitting .stagePreview:not(:disabled):hover{background:#0a212c}
-.creation:not(.isEditing) .fitting{border:1px solid var(--line)}
+.creation:not(.isEditing) .fitting{
+  align-self:start;border:1px solid var(--line);
+  grid-template-rows:auto clamp(278px,calc(78dvh / var(--menu-scale) - 154px),552px) auto
+}
+.creation:not(.isEditing) :is(#stand,#stand canvas){touch-action:pan-y}
+.creation .fitting #restoreFrame{
+  position:absolute;right:10px;top:10px;z-index:1;border:1px solid #bdd3d351;
+  background:#0a212ce6;color:var(--studio-text);border-radius:4px
+}
 .creation:not(.isEditing) .changeOutfit{width:100%;border-radius:0;border-width:0 0 1px}
 .creation:not(.isEditing) .fitting :is(.stagePreview,.cameraBar,.turns){display:none}
 .creation .createGrid #editBody{border-radius:0;box-shadow:none;gap:12px;padding:8px 14px;font-size:19px}
