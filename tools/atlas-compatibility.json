@@ -4,5 +4,5 @@
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "The traffic solver now checks nearby parked vehicles in their original order. The generator ID changes even though streets, station layouts, vehicle records and save formats stay the same. Open native backups in their matching build. Confirm a separate copy to continue an older local run and use matching builds for multiplayer."
+  "review": "Default terrain is unchanged. Legacy saves retain the existing generator ID. Navigation now optionally stores the route request and cursor. Regenerate directions before resuming. Alternate lake stages use a separate atlas-only schema and cannot enter a current-stage 3D session."
 }

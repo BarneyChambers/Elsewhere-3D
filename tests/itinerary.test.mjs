@@ -179,3 +179,26 @@ test('saving retains the destination without mistaking an approach for a complet
   applyRoute(g,{...plan,cursor:4})
   assert.deepEqual(g.snapshot().route,legs[4].p)
 })
+
+test('a transfer survives JSON reload and a changed stop never inherits the old cursor',async()=>{
+  const {restoreDirections}=await import('../src/itinerary.js')
+  const start={seed:'City',p:p[2],town:'City',centre:p[0],yaw:0}
+  const g=new Game(start,{mode:'explore'})
+  g.marker=p.at(-1)
+  applyRoute(g,{...plan,cursor:2})
+  const saved=JSON.parse(JSON.stringify(g.snapshot()))
+  assert.equal(saved.route,undefined)
+  assert.equal(saved.navigation.cursor,2)
+  const next=new Game(start,{saved})
+  next.resumeRoute.cursor=1
+  assert.equal(await restoreDirections(next,{ask:()=>structuredClone(plan)}),false)
+  assert.equal(currentJourney(next),null)
+  next.resumeRoute.cursor=2
+  const changed=structuredClone(plan)
+  changed.legs[1].line='changed'
+  assert.equal(await restoreDirections(next,{ask:()=>changed}),false)
+  assert.equal(currentJourney(next),null)
+  assert.equal(await restoreDirections(next,{ask:()=>structuredClone(plan)}),true)
+  assert.equal(currentJourney(next).cursor,2)
+  assert.deepEqual(next.route,legs[2].p)
+})

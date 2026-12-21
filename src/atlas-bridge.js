@@ -1,42 +1,72 @@
-// Inserted in the bundled 2D viewer only. When exported and opened as a
-// separate document, all controls and standalone operations remain native.
-if(window.parent!==window){
-  const sendView=()=>window.parent.postMessage({source:'elsewhere-atlas',generator:GENERATOR_ID,seed:state.seed,x:state.x,y:state.y,z:state.z,
-    journey:journey?.p||null,plan:journey?.legs||journey?.roadbook?journey:null,mode:travelMode},'*')
-  const marker=document.createElement('div'),target=document.createElement('div')
-  marker.style.cssText='position:absolute;left:0;top:0;pointer-events:none;width:17px;height:17px;background:#146f77;border:2px solid white;box-shadow:0 0 0 2px #153f4d,0 2px 8px #0005;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);z-index:1'
-  target.style.cssText='box-sizing:border-box;position:absolute;left:50%;top:50%;pointer-events:none;width:23px;height:23px;transform:translate(-50%,-50%);border:2px solid #d3541b;border-radius:50%;box-shadow:0 0 0 2px #fffc,inset 0 0 0 1px #fffc;z-index:1'
-  marker.hidden=true
-  vp.insertBefore(marker,map.nextSibling)
-  vp.insertBefore(target,map.nextSibling)
-  let previous='',previousTrip
-  const place=()=>{
-    const p=worldProgress?.p
-    marker.hidden=!(worldProgress?.seed===state.seed&&p)
-    if(!marker.hidden){
-      const [x,z]=screen(p)
-      marker.style.transform='translate('+x+'px,'+z+'px) translate(-50%,-50%) rotate('+(worldProgress.camYaw||0)+'rad)'
-    }
-  }
-  setInterval(()=>{
-    const key=[state.seed,state.x,state.y,state.z,travelMode,map.clientWidth,map.clientHeight].join('/')
-    if(previous!==key||previousTrip!==journey){previous=key;previousTrip=journey;sendView();place()}
-  },105)
-  addEventListener('message',e=>{
-    if(e.source!==window.parent||e.data?.source!=='elsewhere-game'||e.data.generator!==GENERATOR_ID)return
-    if(e.data.action==='view')sendView()
-    if(e.data.action==='progress'&&e.data.seed===state.seed){worldProgress=e.data.progress;place()}
-    if(e.data.action==='focus')jumpTo(e.data.x,e.data.y,17.4)
-  })
-  const closeKeys=(window.frameElement?.dataset.closeKeys||'KeyN').split(' ')
-  addEventListener('keydown',event=>{
-    if(document.getElementById('share-view')?.open||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return
-    if(event.target?.matches?.('input,textarea,select,[contenteditable]')||routeMode||active)return
-    const close=event.key==='Escape'||closeKeys.includes(event.code)||event.shiftKey&&closeKeys.includes('Shift+'+event.code)
-    if(!close||event.repeat)return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    window.parent.postMessage({source:'elsewhere-close'},'*')
-  },true)
-}
+import {bindings} from './key-bindings.js'
+import {usableRoute} from '../Elsewhere/src/routing.js'
+import {viewParams} from '../Elsewhere/app/view-link.js'
+import {unpack} from './files.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {metres} from './location.js'
+import {identifier,button} from './icons.js'
+import {$,square,update} from './hud.js'
 
+// Host side only. The atlas exposes its own frame lifecycle and view events.
+let viewerSource
+export class Atlas{
+  constructor(app){
+    this.app=app
+    addEventListener('message',e=>{
+      if(!this.frame||e.source!==this.frame.contentWindow)return
+      const q=e.data
+      if(q?.source==='elsewhere-close'){app.close();return}
+      if(q?.source!=='elsewhere-atlas'||!Number.isFinite(q.x)||!Number.isFinite(q.y)||typeof q.seed!=='string')return
+      if(q.generator!==GENERATOR_ID){
+        this.view=null
+        update('where3d','Atlas generator mismatch. Reopen a matching Elsewhere 3D build.')
+        update('atlasActions','')
+        return
+      }
+      if(q.lakeStage && q.lakeStage!=='current'){
+        this.view=null
+        update('where3d','This lake stage is available in the atlas only.')
+        update('atlasActions','')
+        return
+      }
+      if(q.revision!==this.view?.revision||q.seed!==this.view?.seed)this.sent=false
+      this.view=q
+      const g=app.game
+      const same=g&&g.seed===q.seed
+      const route=same&&usableRoute(q.plan||{p:q.journey})
+      update('where3d',identifier(q.seed)+'<small dir="ltr" translate="no">'+metres(q.x)+' m E  /  '+metres(q.y)+' m S</small>')
+      update('atlasActions',(same?square('locateAtlas','crosshair','Centre on survivor')+button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
+        button('travel',same?'Travel here':'Play here','compass','primary'))
+      if(same&&!this.sent){this.send('progress',{seed:g.seed,progress:g.snapshot()});this.sent=true}
+    })
+  }
+  send(action,data={}){this.frame?.contentWindow?.postMessage({source:'elsewhere-game',action,seed:this.view?.seed,revision:this.view?.revision,...data,generator:GENERATOR_ID},'*')}
+  async show(seed,p){
+    const el=$('atlas')
+    this.view=null;this.sent=false
+    el.hidden=false
+    el.innerHTML=`<div class="atlasbar">${button('close','Back','back')}<div id="where3d">Loading atlas…</div><div id="atlasActions" class="row"></div></div><iframe title="Elsewhere world atlas"></iframe>`
+    const frame=this.frame=el.querySelector('iframe')
+    try{viewerSource??=await unpack('atlas')}
+    catch{
+      if(this.frame!==frame)return
+      frame.remove();this.frame=null
+      update('where3d','<span role="alert">Atlas unavailable. Retry or choose Back.</span>')
+      update('atlasActions',button('retryAtlas','Retry atlas','map','primary'))
+      return
+    }
+    if(this.frame!==frame)return
+    // Keep seed text out of the HTML. srcdoc also works inside a local file
+    // and in embedded browsers that suppress navigation to blob documents.
+    frame.dataset.atlas='1'
+    if(this.app?.game)frame.dataset.survivor=this.app.game.seed
+    frame.dataset.viewport=viewParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
+    frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
+    frame.srcdoc=viewerSource
+  }
+  hide(){
+    this.frame?.remove()
+    this.frame=null;$('atlas').hidden=true
+  }
+}

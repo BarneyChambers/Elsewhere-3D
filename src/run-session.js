@@ -1,4 +1,4 @@
-import {mapChanged,runId,backupNotice,gameFormat,exportRun} from './saves.js'
+import {mapChanged,runId,backupNotice,gameFormat,exportRun,requireGameWorld} from './saves.js'
 import {checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
 import {validateSurvivor} from './survivor-save.js'
@@ -100,7 +100,9 @@ export function saveLocal(app,g){
 
 // A portable file is a copy, never an instruction to overwrite a local slot.
 // Keep the gameplay nonce intact because it controls deterministic world events.
-export function importOptions({seed,camera,progress}){
+export function importOptions(data){
+  requireGameWorld(data)
+  const {seed,camera,progress}=data
   const result={seed,point:[camera.x,camera.y]}
   if(progress==null)return result
   try{result.saved=validateSurvivor(progress,seed)}

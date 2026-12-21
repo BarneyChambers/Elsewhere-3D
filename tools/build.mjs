@@ -44,14 +44,7 @@ export async function compile({lightingCheck=false,textPreview}={}){
   const [worker,game,raster,tailor]=await Promise.all([
     bundle('src/worker.js',textPreview),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js',textPreview),
     bundle('src/textures-worker.js',textPreview),bundle('src/wardrobe/fit-worker.js',textPreview)])
-  const original=read('Elsewhere/Elsewhere.html')
-  const anchor='const defaultLayers = {'
-  if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
-  const link='new URLSearchParams(cameraHash.slice(1))'
-  if(!original.includes(link))throw Error('Check the Elsewhere location reader')
-  if(!original.includes('const url = shareViewLink('))throw Error('Check the Elsewhere view link integration')
-  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
-    .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
+  const atlas=read('Elsewhere/Elsewhere.html')
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
     camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}
   const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])

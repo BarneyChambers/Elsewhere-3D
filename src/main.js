@@ -85,12 +85,12 @@ import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
 import {canTravel,changeLevel} from './transit.js'
-import {atlasRoute,journeyChange} from './itinerary.js'
+import {atlasRoute,journeyChange,restoreDirections} from './itinerary.js'
 import {startTrainTrip} from './train-trip.js'
 import {moveTo,returnTicket,startingSectors} from './travel-load.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
-import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
+import {prepareSaves,showSaves,removeSurvivor,openSelection,saveAndQuit,exportSurvivor,importSurvivor} from './save-menu.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {openMetroPicker,chooseMetro,selectedMetro} from './underworld-visits.js'
@@ -105,8 +105,7 @@ import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
-import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
-import {checkpointName} from './save-status.js'
+import {panelRequest,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,validateLocalRun} from './run-session.js'
 const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -144,7 +143,7 @@ class App{
       this.runtimeNotice()
       return result
     })
-    this.prepareSaves()
+    prepareSaves(this)
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.audio.onNotice=warning=>{
@@ -202,47 +201,6 @@ class App{
       this.start(scene||{seed:name||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
     }
   }
-  async prepareSaves(){
-    const previous=this.saved
-    try{
-      for(const entry of await this.records.list()){
-        try{
-          const last=validateLocalRun(await this.records.get(entry),entry.seed)
-          if((!this.game||this.game.dead)&&!this.loading&&this.saved===previous){
-            this.saved=last;mainMenu(last,this.settings)
-          }
-          break
-        }catch{this.saveWarning=true}
-      }
-    }catch{this.saveWarning=true}
-  }
-  async showSaves(notice=''){
-    const current=panelRequest(this)
-    let entries
-    try{entries=await this.records.list()}
-    catch(error){
-      if(!current())return
-      this.show('importFailed','Saved games unavailable. Check storage access and try again. '+error.message)
-      return
-    }
-    if(!current())return
-    this.saveNotice=notice
-    this.show('saves',entries)
-  }
-  async removeSurvivor(){
-    const {entry}=this.data
-    this.opening=true
-    let message
-    try{
-      try{
-        await deleteRun(this.records,entry)
-        message='Deleted the selected survivor from this browser.'
-      }catch(error){message=error.message}
-      this.saved=null
-      await this.prepareSaves()
-      await this.showSaves(message)
-    }finally{this.opening=false}
-  }
   releaseRun(){
     this.gpuProbe?.reset()
     this.gpuProbe=null
@@ -252,27 +210,6 @@ class App{
     const release=this.releaseSlot
     this.releaseSlot=null
     if(release)Promise.resolve(this.lastWrite).then(release,release)
-  }
-  async openSelection(id){
-    const opening=this.opening={}
-    try{await this.continueRun(id)}
-    finally{if(this.opening===opening)this.opening=false}
-  }
-  async continueRun(id){
-    const current=panelRequest(this)
-    let result
-    try{result=await openRun(this.records,id)}
-    catch(error){
-      if(current())await this.showSaves('Could not open that survivor. '+error.message)
-      return
-    }
-    const {saved,release,degraded,changed,omittedTrail}=result
-    if(!current()){release?.();return}
-    if(!release){
-      this.show('runCopy',{saved,seed:saved.seed,locked:true,degraded,changed,omittedTrail})
-      return
-    }
-    await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
     const stopped=this.panelId==='error'
@@ -287,7 +224,7 @@ class App{
     this.game=this.failedRun=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
     if(stopped){
       this.clock.wake(this)
-      Promise.resolve(this.lastWrite).then(()=>this.prepareSaves(),()=>this.prepareSaves())
+      Promise.resolve(this.lastWrite).then(()=>prepareSaves(this),()=>prepareSaves(this))
     }
     this.trace=this.benchmark=this.result=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
@@ -505,7 +442,7 @@ class App{
       if(!g.benchmark&&!this.online){
         if(this.saved&&runId(this.saved)===runId(g))this.saved=null
         this.lastWrite=this.records.died(runId(g)).catch(()=>{this.saveWarning=true})
-        this.lastWrite.then(()=>this.prepareSaves())
+        this.lastWrite.then(()=>prepareSaves(this))
         this.releaseRun()
       }
       $('hud').hidden=true
@@ -552,6 +489,11 @@ class App{
     // A pinned new game needs the same precise floor as travel. It is
     // still a new arrival, so offer a choice before the first checkpoint.
     g.readyAtSpawn(resume,travel,initial)
+    if(resume&&g.resumeRoute&&!this.online){
+      await restoreDirections(g,this.world)
+      signal?.throwIfAborted()
+      if(this.game!==g)return
+    }
     if(g.firstBoat){
       const order=g.firstBoat
       delete g.firstBoat
@@ -735,37 +677,9 @@ class App{
     const status=$('saveStatus')
     if(status)status.textContent=text
   }
-  async saveAndQuit(){
-    if(this.game?.benchmark){this.home();return}
-    this.show('saving')
-    const current=panelRequest(this),saved=await this.save()
-    if(!current())return
-    if(saved){
-      const list=this.online?.durable&&this.online.host
-      const notice=!this.online&&this.saved?'Saved on this device · '+checkpointName(this.saved):''
-      this.home()
-      if(notice){
-        clearTimeout(this.menuNotice)
-        update('messages','<span>'+esc(notice)+'</span>')
-        this.menuNotice=setTimeout(()=>{if(!this.game&&!this.panelId)update('messages','')},5500)
-      }
-      if(list)this.lobby()
-    }else{
-      if(this.online)this.saveProblem=this.online.saveProblem||'The world server did not confirm the save.'
-      this.show('saveFailed')
-    }
-  }
   exportStatus(text){
     const status=$('exportStatus')
     if(status)status.textContent=text
-  }
-  async export(selected,current){
-    const name='Elsewhere-3D-backup.json'
-    this.exportStatus('Preparing your backup…')
-    try{
-      const data=await backupBody(this,selected,current)
-      if(current()&&data)this.exportStatus(downloadNotice(downloadJSON(document,data,name),name))
-    }catch(error){if(current())this.exportStatus(exportProblem(error))}
   }
   show(id,data){
     hideBoatStage(this);this.boatBook=null
@@ -931,7 +845,7 @@ class App{
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     if(this.panelId==='error'){
       if(cmd==='copyCode')await copyText($('failureCode'),$('codeStatus'),'Diagnostic code copied.')
-      else if(cmd==='recoverSaves'&&!this.data.room){this.home();await this.showSaves()}
+      else if(cmd==='recoverSaves'&&!this.data.room){this.home();await showSaves(this)}
       else if(cmd==='close'||cmd==='quit')this.home()
       return
     }
@@ -1025,19 +939,19 @@ class App{
     }else if(cmd==='visit'&&this.panelId==='postcards'){
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
-    }else if(cmd==='saves')await this.showSaves()
+    }else if(cmd==='saves')await showSaves(this)
     else if(cmd==='removeRun'&&this.panelId==='saves'&&this.data[+k]){
       this.show('confirmDelete',{entry:this.data[+k],entries:this.data,index:+k})
       $('panel').querySelector('.actions [data-do="close"]')?.focus()
     }
-    else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await this.removeSurvivor()
+    else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await removeSurvivor(this)
     else if(cmd==='archive'){
       const list=this.data,entry=list?.[+k]
       if(this.panelId!=='saves'||!entry)return
       const current=panelRequest(this)
       try{
         const state=await this.records.get(entry)
-        if(current())await this.export(validateLocalRun(state,entry.seed),current)
+        if(current())await exportSurvivor(this,validateLocalRun(state,entry.seed),current)
       }catch(error){
         if(current()&&this.data===list)this.exportStatus(exportProblem(error))
       }
@@ -1045,10 +959,10 @@ class App{
     else if(cmd==='retryStart'&&this.panelId==='startFailed'){
       const {id,options}=this.data.retry
       if(options)await this.start(options)
-      else await this.openSelection(id)
+      else await openSelection(this,id)
     }
     else if(cmd==='continue'||cmd==='loadRun'){
-      await this.openSelection(cmd==='continue'?runId(this.saved):this.data[+k].id)
+      await openSelection(this,cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
       const saved=copyRun(this.data.saved)
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
@@ -1108,9 +1022,9 @@ class App{
       if(g.needsRally)await this.rally(g)
       else this.resume()
     }
-    else if(cmd==='home')await this.saveAndQuit()
+    else if(cmd==='home')await saveAndQuit(this)
     else if(cmd==='quit')this.home()
-    else if(cmd==='export')await this.export(null,panelRequest(this))
+    else if(cmd==='export')await exportSurvivor(this,null,panelRequest(this))
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
@@ -1513,19 +1427,7 @@ class App{
         }
       }
     })
-    $('file').onchange=async e=>{
-      const file=e.target.files[0]
-      if(!file)return
-      e.target.value=''
-      const current=panelRequest(this)
-      try{
-        if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
-        const text=await file.text()
-        if(!current())return
-        const data=await readWorldSave(text)
-        if(current())this.show('runCopy',importOptions(data))
-      }catch(e){if(current())this.show('importFailed',e.message)}
-    }
+    $('file').onchange=e=>importSurvivor(this,e)
     addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>{
       this.screenRequest=null;this.fullscreenProblem=''
