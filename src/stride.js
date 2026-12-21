@@ -1,4 +1,5 @@
 import {AnimationClip,Euler,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
+import {walkClip} from './walk.js'
 import {physique} from './wardrobe/physique.js'
 
 export const travelLoops=['walk','run','Sprint_Loop','Crouch_Fwd_Loop','Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards']
@@ -33,16 +34,14 @@ export function closeLoop(clip){
   return clip
 }
 
-// The native run carries a relaxed shoulder and a compact arm swing. Match
-// its reach to the sprint's toe-off, retaining the authored sprint legs,
-// hip translations and full motion of the original feet. Sample once per rig.
+// Match the run's shoulder roll to the sprint's toe-off, retaining the
+// authored sprint legs, hip translations and full motion of the feet.
 export function sprintClip(sprint,run){
   const frequencies=32
   const tracks=sprint.tracks.map(track=>{
     const name=track.name
-    if(!name.endsWith('.quaternion')||!/Shoulder|Arm|Hand|Spine|Head|neck/.test(name))return track
-    const arm=/Shoulder|Arm|Hand/.test(name)
-    const wt=arm?.84:name.startsWith('Spine')?.34:.42
+    if(!name.endsWith('.quaternion')||!/Shoulder|Spine|Head|neck/.test(name))return track
+    const wt=name.includes('Shoulder')?.84:name.startsWith('Spine')?.34:.42
     const native=run.tracks.find(t=>t.name===name)
     if(!native)return track
     const normal=native.createInterpolant(),fast=track.createInterpolant()
@@ -61,6 +60,119 @@ export function sprintClip(sprint,run){
     return new QuaternionKeyframeTrack(name,times,values)
   })
   return new AnimationClip('Sprint_Loop',sprint.duration,tracks)
+}
+
+// Swing in the direction of travel, independently of the forward lean and
+// roll of the chest. Peaks are fractions of the native cycle, opposite the
+// reaching boot. Angles are measured from the vertical in radians.
+const strides={
+  walk:{peak:.73,arm:-.106,swing:.32,fore:.274,reach:.475,gaze:.167,clearance:1.04},
+  run:{peak:.59,arm:-.23,swing:.57,fore:1.20,reach:.79,gaze:.224,clearance:1.5},
+  Sprint_Loop:{peak:.39,arm:-.164,swing:.676,fore:1.44,reach:.98,gaze:.18,clearance:1.62}
+}
+
+// Align each rig's arm and forearm bind axes with gravity. The shoulder,
+// elbow and wrist bones all point along their own positive Y axis.
+function armBind(skeleton){
+  const bind={}
+  for(const [i,b] of skeleton.bones.entries()){
+    if(!/Arm|Hand|Head/.test(b.name))continue
+    const q=new Quaternion().setFromRotationMatrix(skeleton.boneInverses[i]).invert()
+    if(b.name.endsWith('Arm')){
+      const from=new Vector3(0,1,0).applyQuaternion(q)
+      q.premultiply(new Quaternion().setFromUnitVectors(from,new Vector3(0,-1,0)))
+    }
+    bind[b.name]=q
+  }
+  return bind
+}
+
+// Bake root-space targets back into local rotations once on load. Retain
+// the spine, hips, boots, duration and all contact markers from the source.
+function strideClip(clip,bind,arms){
+  const gait=strides[clip.name],walking=clip.name==='walk'
+  const sprint=clip.name==='Sprint_Loop'
+  const samples=32,times=new Float32Array(samples+1)
+  const source={},keys={},axes={LeftArm:[],RightArm:[]}
+  for(const track of clip.tracks)if(track.name.endsWith('.quaternion')){
+    const joint=track.name.split('.')[0]
+    if(/Hips|Spine|neck|Head|Shoulder/.test(joint))source[joint]=track.createInterpolant()
+  }
+  const rotate=(x,y=0,z=0)=>new Quaternion().setFromEuler(new Euler(x,y,z))
+  const ahead=rotate(gait.gaze).multiply(bind.Head)
+  for(let i=0;i<=samples;i++){
+    const phase=i/samples,t=phase*clip.duration
+    times[i]=t
+    const read=b=>new Quaternion().fromArray(source[b].evaluate(t))
+    const write=(b,parent,q)=>{
+      const out=keys[b]??=new Float32Array(times.length*4)
+      parent.clone().invert().multiply(q).normalize().toArray(out,i*4)
+    }
+    const chest=read('Hips').multiply(read('Spine02')).multiply(read('Spine01')).multiply(read('Spine'))
+    const neck=chest.clone().multiply(read('neck'))
+    write('Head',neck,neck.clone().multiply(read('Head')).slerp(ahead,.81))
+    const angle=(phase-gait.peak)*Math.PI*2
+    for(const sign of [1,-1]){
+      const side=sign===1?'Left':'Right'
+      const shoulder=side+'Shoulder',arm=side+'Arm',fore=side+'ForeArm',hand=side+'Hand'
+      const socket=chest.clone().multiply(read(shoulder))
+      // Ease the shrug without losing the native shoulder counter-rotation.
+      const lift=new Vector3(0,1,0).applyQuaternion(socket).y
+      socket.premultiply(rotate(0,0,-sign*(.76*lift+.04)))
+      // Let the forearm trail the upper arm through the bottom of the
+      // arc, then bring the hand inward as it rises past the belt.
+      const swing=sign*Math.cos(angle),follow=sign*Math.cos(angle-.21)
+      const cross=Math.max(0,(follow+.4)/1.4)**2
+      const width=(walking?.228:.18)+(sprint?.085:.025)*Math.max(0,-swing)
+      const reach=.137+(sprint?.066:0)*Math.max(0,-follow)-(walking?.29:.6)*cross
+      const upper=rotate(-gait.arm-gait.swing*swing,0,sign*width).multiply(bind[arm])
+      const lower=rotate(-gait.fore-gait.reach*follow,0,sign*reach)
+      const palm=lower.clone().multiply(rotate(-.04+.068*sign*Math.sin(angle),-sign*.205,-sign*.19)).multiply(bind[hand])
+      lower.multiply(bind[fore])
+      axes[arm].push(new Vector3(0,0,sign).applyQuaternion(socket.clone().invert()))
+      write(shoulder,chest,socket)
+      write(arm,socket,upper)
+      write(fore,upper,lower)
+      write(hand,lower,palm)
+    }
+  }
+  for(const joint in axes){
+    arms.push({gain:gait.clearance,axes:axes[joint],keys:keys[joint],base:keys[joint].slice()})
+  }
+  const tracks=clip.tracks.map(t=>{
+    const out=keys[t.name.split('.')[0]]
+    return out&&t.name.endsWith('.quaternion')?new QuaternionKeyframeTrack(t.name,times,out):t
+  })
+  return new AnimationClip(clip.name,clip.duration,tracks)
+}
+
+// Use the same closed loops in the studio and in play. Keep the imported
+// glTF tracks independent of the active survivor and any later refit.
+export function motionClips(animations,skeleton,name,preview=false){
+  const clips=Object.fromEntries(animations.map(a=>[a.name,a]))
+  const arms=[],bind=armBind(skeleton)
+  for(const key of preview?Object.keys(strides):travelLoops)clips[key]=closeLoop(clips[key].clone())
+  clips.walk=walkClip(clips.walk,skeleton,preview)
+  clips.Sprint_Loop=sprintClip(clips.Sprint_Loop,clips.run)
+  for(const key in strides)if(!preview||key!=='run')clips[key]=strideClip(clips[key],bind,arms)
+  clips.Standing=standingClip(clips.Idle_Loop,skeleton,name)
+  const q=new Quaternion(),offset=new Quaternion()
+  let last
+  const fit=(state,traits)=>{
+    const spread=clips.Standing.fit(state,traits)
+    if(spread===last)return
+    last=spread
+    // The shorter mechanic's arms sweep closer to the tool belt. Widen
+    // the original arc around the body's forward axis in shoulder space.
+    for(const {gain,axes,keys,base} of arms){
+      const angle=spread*(name==='female-mechanic'?1.92:gain)
+      for(let i=0;i<axes.length;i++){
+        offset.setFromAxisAngle(axes[i],angle)
+        q.fromArray(base,i*4).premultiply(offset).toArray(keys,i*4)
+      }
+    }
+  }
+  return {clips,fit}
 }
 
 // Bake a quiet standing loop once when the rig loads. Work in bind space
@@ -126,21 +238,35 @@ export function standingClip(idle,skeleton,name){
   const clip=closeLoop(new AnimationClip('Standing',pace*idle.duration,tracks))
   const arms=['Left','Right'].map((s,i)=>{
     const shoulder=s+'Shoulder'
-    const axis=new Vector3(0,0,i?-1:1).applyQuaternion(offset[shoulder].clone().multiply(bind[shoulder]).invert())
+    const local=offset[shoulder].clone().multiply(bind[shoulder]).invert()
+    const axis=new Vector3(0,0,i?-1:1).applyQuaternion(local)
+    const back=new Vector3(1,0,0).applyQuaternion(local)
     const track=tracks.find(t=>t.name===s+'Arm.quaternion')
-    return {axis,track,base:track.values.slice()}
+    return {axis,back,track,base:track.values.slice()}
   })
   // Edit only the standing keys on a refit. Restart from the original
   // shoulder angles on every edit without seeking or rebinding the mixer.
+  const female=name==='female-mechanic'
+  let last,tools
   clip.fit=({seed,items},traits)=>{
-    const {arm,hip,belt}=physique(seed,name==='female-mechanic',traits)
-    const bulk=items.some(i=>i.id==='raincoat')?.054:items.some(i=>i.id==='toolRig')?.042:0
+    const {arm,hip,belt}=physique(seed,female,traits)
+    const pouches=items.some(i=>i.id==='toolRig')
     const width=.2*(hip-1)+.15*(belt-1)+.097*(arm-1)
-    const spread=Math.max(-.062,width*(name==='female-mechanic'?.64:1))+bulk
-    for(const {axis,track,base} of arms){
-      first.setFromAxisAngle(axis,spread)
+    const bulk=items.some(i=>i.id==='raincoat')?.054:0
+    const room=Math.max(-.062,width*(female?.64:1))+bulk
+    // The pockets follow the outer hip. Rest the thumbs just behind them
+    // and allow the longer sleeves room to pass the tools during a stride.
+    const hipRoom=(female?.063:.154)+(hip>1?.48:.35)*(hip-1)
+    const spread=pouches?Math.max(room,.018,hipRoom):room
+    const stride=pouches&&!female?spread*1.5:spread
+    if(spread===last&&tools===pouches)return stride
+    last=spread;tools=pouches
+    for(const {axis,back,track,base} of arms){
+      first.setFromAxisAngle(axis,spread+(pouches?(female?.078:.064):0))
+      if(pouches)first.premultiply(q.setFromAxisAngle(back,.067))
       for(let i=0;i<base.length;i+=4)q.fromArray(base,i).premultiply(first).toArray(track.values,i)
     }
+    return stride
   }
   return clip
 }
