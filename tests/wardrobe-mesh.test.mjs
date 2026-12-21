@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {AnimationMixer,Vector3,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
+import {AnimationMixer,Vector3,Triangle,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
 import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
+import {torso,cuts} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
@@ -266,5 +267,59 @@ test('the healthy wardrobe body is the only visible player skin before and after
     assert.equal(actor.fitted,person.state)
     actor.clothes.geometry.dispose()
     actor.outfitMaterial.dispose()
+  }
+})
+
+test('short coats have a continuous fabric back, an open vent and hems driven by the thighs',()=>{
+  for(const id of ['raincoat','parka'])for(const lod of [0,1,2]){
+    const state=equip({...dress(1),items:[]},id)
+    const b=new Tailor(baseline.sk,0,lod,state.seed,true,features(state,false))
+    const item=state.items[0]
+    b.start(item)
+    torso(b,item,0)
+    const {grid,ys}=b.outer
+    assert.equal(ys[0],cuts[id][1])
+    const [front,back]=grid
+    const adjacent=(a,d)=>{
+      for(let i=0;i<b.triangles.length;i+=3){
+        const tri=b.triangles.slice(i,i+3)
+        if(tri.includes(a)&&tri.includes(d))return true
+      }
+      return false
+    }
+    const middle=Math.floor((front[0].length-1)/2)
+    assert(!adjacent(front[0][middle],front[0][middle+1]),'open front below the last fastening')
+    for(let k=1;k<back[0].length;k++)assert(adjacent(back[0][k-1],back[0][k]))
+    for(let r=1;ys[r]<=995;r++)assert(adjacent(back[r-1][middle],back[r][middle]),'back seam')
+    for(const [i,joint] of [[0,'RightUpLeg'],[front[0].length-1,'LeftUpLeg']]){
+      const a=front[0][i],d=back[0][i]
+      assert(b.points[a].distanceTo(b.points[d])<.01)
+      assert.deepEqual(b.rig.slice(a*4,a*4+4),b.rig.slice(d*4,d*4+4))
+      assert.equal(b.rig[4*a+1],b.joints[joint])
+      assert(b.rig[4*a+2]>.95)
+    }
+  }
+})
+
+test('shirt collar folds sit against the fitted front panel across jacket fits',()=>{
+  for(const fit of [.9,1,1.15]){
+    const state=equip({...dress(1),items:[]},'fieldJacket')
+    const b=new Tailor(baseline.sk,0,0,state.seed,true,features(state,false))
+    const item={...state.items[0],fit}
+    b.start(item)
+    torso(b,item,0)
+    const panel=new Set(b.outer.grid.flat(2))
+    const surface=[]
+    for(let i=0;i<b.triangles.length;i+=3){
+      const tri=b.triangles.slice(i,i+3)
+      if(tri.every(v=>panel.has(v)))surface.push(new Triangle(...tri.map(v=>b.points[v])))
+    }
+    const nearest=new Vector3()
+    const folds=b.points.filter((p,i)=>!panel.has(i)&&p.y>b.anchor.neck.y*.93&&p.z>0)
+    assert(folds.length>=8)
+    for(const p of folds){
+      const distance=Math.min(...surface.map(t=>t.closestPointToPoint(p,nearest).distanceTo(p)))
+      assert(distance<=13,`collar stands ${distance} mm away from the shirt`)
+    }
   }
 })

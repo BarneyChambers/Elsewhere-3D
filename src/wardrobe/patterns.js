@@ -1,6 +1,6 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
 import {fitUnderwear} from './underwear.js'
-import {binding,cargo,sew} from './stitch.js'
+import {binding,cargo,panelPoint,sew} from './stitch.js'
 import {onChest} from './panels.js'
 import {bodice} from './bodice.js'
 import {tint,limit} from './tailor.js'
@@ -64,7 +64,6 @@ export function leaves(b,j,x,y,z,width,height,count){
 function jacketDetails(b,g,z,hem,neck,trim,inner){
   const c=g.color,dark=tint(c,.68),light=tint(c,1.21)
   const tab=(col,x,y,w,h,d=9,rz=0)=>b.box(chest,col,x,y,z+6,w,h,d,0,0,rz)
-  const line=(col,r,...p)=>b.tube(chest,col,p,r)
   const grid=b.outer.grid
   // Use the cut edge for ribbed and V-neck garments. A stiff raised
   // collar is reserved for a sealed or band collar.
@@ -72,7 +71,18 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
   if(bib){
     b.patch(chest,inner,[[0,neck==='lapel'?1114:1331,z+9],[-82,1410,z],[0,1457,79],[82,1410,z]])
   }
-  if(['shirt','lapel','wing','wrap'].includes(neck)){
+  if(neck==='shirt'){
+    // Pick up the shirt's own surface and joint weights at the two
+    // collar folds. A fixed plate leaves the body on narrow shoulders.
+    for(const s of sides){
+      const at=(u,y,rise,col)=>panelPoint(b,grid,0,.5+s*u,y,col,rise)
+      const tip=[at(.077,1341,4,dark),at(.094,1346,5,light)]
+      const fold=[at(.019,1401,9,tint(c,1.39)),at(.159,1404,12,light)]
+      const rim=[at(.084,1466,3,c),at(.176,1466,4,light)]
+      b.join(tip,fold,true)
+      b.join(fold,rim,true)
+    }
+  }else if(bib){
     for(const s of sides){
       const w=neck==='lapel'?128:96
       b.patch(chest,neck==='lapel'?dark:light,[[0,1404,z+11],[s*58,1481,51],[s*w,1408,z-11],
@@ -84,7 +94,11 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     }
   }else if(neck==='hood'){
     b.loft(chest,dark,[[1260,104,52,0,-138],[1363,162,86,0,-132],[1472,139,94,0,-83],[1502,95,58,0,-63]])
-    if(!b.lod)for(const s of sides)line(ivory,4,[s*45,1444,99],[s*42,1370,z+7],[s*53,1248+s*18,z+12])
+    if(b.close)for(const s of sides){
+      const u=.5+s*.084,y=1248+s*18
+      sew(b,grid,ivory,[[y,u-.007,u+.007,5,ink],[y+13,u-.006,u+.006,7],
+        [1363,u-.012,u+.002,6],[1430,u-.006,u+.008,5],[1466,u-.007,u+.007,3,c]])
+    }
   }else if(neck==='seal'||neck==='band'){
     const seal=neck==='seal',high=neck==='band'||seal
     b.loft(chest,seal?ink:dark,[[1420,seal?153:103,seal?128:95],[high?1497:1459,seal?154:95,seal?132:85]],16)
@@ -123,7 +137,7 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     for(const x of trim==='double'||trim==='brass'?[-68,68]:[0])for(let i=0;i<n;i++){
       const y=(n===3?1145:1353)-i*67
       if(y<hem+7)continue
-      if(trim==='toggle')b.box(chest,0x896042,...onChest(b,x,y,6),65,12,8)
+      if(trim==='toggle')sew(b,grid,0x896042,[[y-7,.448,.552,4,dark],[y+1,.445,.555,10],[y+7,.448,.552,5]])
       else b.ball(chest,trim==='brass'?gold:trim==='double'?ink:ivory,...onChest(b,x,y,6),7,7,3,6)
     }
   }
@@ -167,16 +181,17 @@ export function torso(b,g,inner,skin=false,collar=false){
   if(!skin&&stageCuts[g.id])return stageTorso(b,g,inner)
   const [allowance,end,neck,trim]=skin?[0,collar||925]:cuts[g.id]
   const pad=allowance+(skin?0:((g.fit||1)-1)*72)
-  const hem=b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
+  const vent=g.id==='raincoat'||g.id==='parka'
+  const hem=vent?end:b.cropped&&!skin?Math.min(1155,end+553*(1-g.length)):
     b.tucked&&!skin?981:Math.min(skin?1410:993,end>=750?end:815)
   const hole=!skin&&cutaway(b,g,'torso')
-  const surface=bodice(b,g,hem,pad,neck,skin,hole)
+  const surface=bodice(b,g,hem,pad,neck,skin,hole,vent?{vent:true}:null)
   if(skin)return surface
   const {fabric}=surface
   b.outer=surface
   const z=133+pad
   if(g.condition.patched>.15)sew(b,surface.grid,0x987561,[[Math.max(hem,1120),.206,.417],[1222,.247,.447]])
-  if(end<750)skirt(b,g,end,true)
+  if(end<750&&!vent)skirt(b,g,end,true)
   if(['hide','uniform','satin','wrap','formal','rib','knit'].includes(fabric))return
   if(!trim&&['round','scoop','rib'].includes(neck))return
   if(!b.far&&fabric==='fleece')jacketDetails(b,g,z,hem,'hood',null,inner)
