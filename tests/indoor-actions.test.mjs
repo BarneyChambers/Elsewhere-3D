@@ -260,6 +260,35 @@ test('walk from B to C and back, use both studios, save and keep the doors, ligh
   assert.equal(g.bag.water,before+1)
 })
 
+test('sitting in eye-level view preserves the table sightline and leaves manual look free',()=>{
+  for(const {g,r,fixtures} of flats()){
+    const chair=fixtures.find(f=>f.place==='table')
+    if(!chair)continue
+    g.walkView=true
+    face(g,r,chair.stand,chair)
+    const {camYaw,pitch}=g
+    assert(sit(g,chair))
+    for(let i=0;i<115;i++)restStep(g,{},1/60)
+    assert.equal(g.seat.phase,'idle')
+    assert.equal(g.camYaw,camYaw)
+    assert.equal(g.pitch,pitch)
+    g.camYaw+=.31
+    restStep(g,{},1/60)
+    assert.equal(g.camYaw,camYaw+.31)
+    stand(g)
+    for(let i=0;i<80&&g.seat;i++)restStep(g,{},1/60)
+    assert(!g.seat)
+    g.walkView=false
+    face(g,r,chair.stand,chair)
+    assert(sit(g,chair)&&g.seat.view)
+    g.walkView=true
+    restStep(g,{},1/60)
+    assert(!g.seat.view)
+    return
+  }
+  assert.fail('No dining chair')
+})
+
 test('a nearby threat interrupts sitting at a dining chair without trapping the survivor',()=>{
   for(const {g,r,fixtures} of flats()){
     const chair=fixtures.find(f=>f.place==='table')
