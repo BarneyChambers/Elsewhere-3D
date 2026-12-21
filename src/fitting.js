@@ -47,6 +47,7 @@ export class Fitting{
       this.revealHeadgear=false
       this.dirty=true
     }
+    this.floorDirty=true
     this.cameraChanged?.()
     this.force=true
   }
@@ -91,7 +92,8 @@ export class Fitting{
   }
   get framing(){return this.zoom<=1?'body':this.zoom>=faceZoom?'face':''}
   zoomBy(factor){
-    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,faceZoom*3)
+    // Detailed inspection beyond the portrait belongs in the editor.
+    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,this.draft?faceZoom*3:faceZoom)
     // Re-centre a panned portrait as the frame widens.
     if(zoom<this.zoom)this.pan*=(zoom-minZoom)/(this.zoom-minZoom)
     this.zoom=zoom
@@ -121,10 +123,17 @@ export class Fitting{
       if(before)this.zoomBy(span()/before)
       else if(pointers.size===1){
         this.turn(dx*.014)
-        this.pan=THREE.MathUtils.clamp(this.pan+dy*.002/this.zoom,-1,1)
+        // A one-finger swipe on setup scrolls the form. The studio owns
+        // its whole viewport, so vertical drags can pan the portrait there.
+        if(dy&&(this.draft||e.pointerType!=='touch'&&this.zoom>1)){
+          this.pan=THREE.MathUtils.clamp(this.pan+dy*.002/this.zoom,-1,1)
+          this.updateCamera()
+        }
       }
     }
     c.onwheel=e=>{
+      const sheet=c.closest?.('.sheet')
+      if(!this.draft&&!e.ctrlKey&&sheet&&sheet.scrollHeight>sheet.clientHeight+1)return
       e.preventDefault()
       const unit=e.deltaMode===1?32:e.deltaMode===2?c.clientHeight:1
       this.zoomBy(Math.exp(-e.deltaY*unit*.002))
@@ -239,6 +248,17 @@ export class Fitting{
     this.force=this.poseChanged=true
     if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
   }
+  // Project the existing shadow plane only when the view changes. Using
+  // the near and far edges accounts for perspective on tall setup sheets.
+  placeFloor(el){
+    const edge=new THREE.Vector3(0,-.006,.63)
+    const near=edge.project(this.cam).y
+    const far=edge.set(0,-.006,-.63).project(this.cam).y
+    const width=edge.set(.63,-.006,0).project(this.cam).x
+    el.style.setProperty('--floor-top',50-25*(near+far)+'%')
+    el.style.setProperty('--floor-height',50*(far-near)+'%')
+    el.style.setProperty('--floor-width',100*width+'%')
+  }
   draw(t,motion){
     if(this.lost||!this.rig||!this.gl?.domElement.isConnected)return
     if(!this.force&&(!motion||t-this.last<1000/45))return
@@ -251,6 +271,7 @@ export class Fitting{
       this.gl.setSize(w,h,false);this.cam.aspect=w/h
       this.cam.updateProjectionMatrix()
       this.width=w;this.height=h
+      this.floorDirty=true
     }
     if(this.dirty)this.sculpt()
     this.rig.root.rotation.y=this.yaw
@@ -268,12 +289,16 @@ export class Fitting{
       target.lerp(head,follow)
     }
     target.y+=this.pan
-    const distance=Math.max(.66*faceZoom,3.19/this.cam.aspect)/this.zoom
+    const distance=Math.max(.66*faceZoom,2.95/this.cam.aspect)/this.zoom
     this.cam.position.copy(target)
     this.cam.position.y+=THREE.MathUtils.lerp(.216,-.012,follow)
     this.cam.position.z+=distance
     this.cam.lookAt(target)
     this.gl.render(this.scene,this.cam)
+    if(this.floorDirty){
+      if(this.framing==='body'&&el.style)this.placeFloor(el)
+      this.floorDirty=false
+    }
     this.last=t;this.force=false
   }
   clear(){

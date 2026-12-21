@@ -60,8 +60,9 @@ function stage(app,rigs){
       </div>
       ${button('preview','Preview','camera','stagePreview','aria-expanded="false" aria-controls="studioPreview"')}
     </div>
-    <div id="stand" tabindex="0" role="group" aria-label="3D survivor. Drag to rotate and pan, scroll or pinch to zoom. Use arrow keys to turn and plus or minus to zoom.">
+    <div id="stand" tabindex="0" role="group" aria-label="3D survivor. Drag sideways or use left and right arrows to turn. Use plus and minus to zoom or Home for full body.">
       <span id="stageStatus" role="status"></span>
+      <button id="restoreFrame" type="button" hidden>${symbol('reset')} Full body</button>
     </div>
     <div class="turns" aria-label="Rotate character" role="group">
       ${button('turnLeft','Rotate left','left','iconOnly')}${button('turnRight','Rotate right','right','iconOnly')}
