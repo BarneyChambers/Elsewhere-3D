@@ -69,8 +69,12 @@ function stock(g,source,drops=[]){
     for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
   }
   for(const d of drops)if(d.outfit||raidDrop(d))ids.add(d.id)
-  return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
-    g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
+  return Array.from(ids,id=>{
+    const row=[id,g.cache[id]??null,g.storedExpiry[id]??null,
+      g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null]
+    if(g.storedFabrics[id])row.push(g.storedFabrics[id])
+    return row
+  })
 }
 
 // Use fixed-width rows for moving street actors. Crashed cars leave this
@@ -333,10 +337,11 @@ function receiveTransport(g,t){
 
 function receiveStock(g,rows){
   let changed=false
-  for(const [id,bag,dates,regrowth,fridge,shelf] of rows){
-    if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag))changed=true
+  for(const [id,bag,dates,regrowth,fridge,shelf,fabrics] of rows){
+    if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag)||
+      g.storedFabrics[id]!==fabrics&&JSON.stringify(g.storedFabrics[id])!==JSON.stringify(fabrics))changed=true
     for(const [entries,data] of [[g.cache,bag],[g.storedExpiry,dates],[g.harvest.regrowth,regrowth],
-      [g.fridges,fridge],[g.finishedShelves,shelf]]){
+      [g.fridges,fridge],[g.finishedShelves,shelf],[g.storedFabrics,fabrics]]){
       if(data==null)delete entries[id]
       else entries[id]=data
     }
@@ -382,6 +387,7 @@ export function applyFrame(g,f,context={}){
   g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
   if(f.dead&&!g.dead)g.die()
   if(f.pack){
+    const fabrics=g.fabrics
     refresh=g.loan!==f.pack.loan||g.loanCount!==f.pack.loanCount||g.testKit!==f.pack.testKit||
       JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)||
       JSON.stringify(g.actionBar)!==JSON.stringify(f.pack.actionBar)
@@ -389,6 +395,10 @@ export function applyFrame(g,f,context={}){
     // missing optional key means the server has no active loan or last item.
     for(const key of optionalPack)if(!Object.hasOwn(f.pack,key))delete g[key]
     applyFields(g,f.pack,packFields)
+    if(fabrics!==g.fabrics){
+      if(JSON.stringify(fabrics)===JSON.stringify(g.fabrics))g.fabrics=fabrics
+      else refresh=true
+    }
   }
   if(f.gunOptics){
     const optics=cleanOptics(f.gunOptics)
@@ -435,7 +445,7 @@ export function applyFrame(g,f,context={}){
       delete g.injuredInfected[id]
     }
     for(const d of g.drops)if(!ids.has(d.id)&&dist2(g.p,d.p)<=115**2){
-      delete g.cache[d.id];delete g.storedExpiry[d.id];refresh=true
+      delete g.cache[d.id];delete g.storedExpiry[d.id];delete g.storedFabrics[d.id];refresh=true
     }
     g.drops=g.drops.filter(d=>!ids.has(d.id)&&dist2(g.p,d.p)>115**2).concat(f.drops)
   }

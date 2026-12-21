@@ -338,8 +338,9 @@ function dropBelongings(g,z){
   if(z.dropped)return
   z.dropped=true
   const costume=z.attire&&costumeFor(unpackAttire(z.attire).preset)
-  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume,
-    costume?undefined:recoveredGarment(g,z))
+  const piece=costume?undefined:recoveredGarment(g,z)
+  const drop=g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume,piece?.id)
+  if(drop&&piece)g.storedFabrics[drop.id]={[piece.id]:piece.fabric}
 }
 // Reuse a small spatial hash. i,j remain the full cell coordinates, so a
 // distant pursuer carried over from a fast drive cannot alias a neighbour.
@@ -926,7 +927,7 @@ export class Horde{
     const retired=id=>id.startsWith('wave/')&&!id.startsWith(recent)
     for(const id in g.killed)if(retired(id))delete g.killed[id]
     g.drops=g.drops.filter(d=>!d.id.startsWith('drop/wave/')||!retired(d.id.slice(5)))
-    for(const index of [g.cache,g.storedExpiry]){
+    for(const index of [g.cache,g.storedExpiry,g.storedFabrics]){
       for(const id in index)if(id.startsWith('drop/wave/')&&retired(id.slice(5)))delete index[id]
     }
   }

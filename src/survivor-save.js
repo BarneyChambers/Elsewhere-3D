@@ -7,6 +7,7 @@ import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
+import {validFabrics} from './wardrobe/recovery.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
@@ -125,6 +126,9 @@ function checkInventory(s){
   // bounding the work even when a tiny file claims billions of items.
   check(usedSlots(s.bag,s.equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
+  if(s.fabrics!==undefined)check(validFabrics(s.fabrics,s.bag),'clothing fabric')
+  if(s.storedFabrics!==undefined)for(const [key,rows] of entries(s.storedFabrics,'stored fabric'))
+    check(Object.hasOwn(s.cache,key)&&validFabrics(rows,s.cache[key]),'stored fabric')
   if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
     check(integer(n,0,reserveBottles),'sink reserves')
   if(s.hearths!==undefined)for(const [,until] of entries(s.hearths,'hearths'))

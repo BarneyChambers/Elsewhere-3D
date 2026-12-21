@@ -122,15 +122,16 @@ function display(c,grid=samples()){
   let tail=''
   if(clients.size<=2){
     message.peer=near[0]?.v||null
-    const peer=message.peer
+    const peer=message.peer,prior=peer&&known.get(peer.role)
     // Refresh sparse identities with the other baselines. A client can
-    // discard its first frame while waiting for a streamed sector.
-    if(peer&&(data.seq%16===1||known.get(peer.role)?.epoch!==peer.epoch)){
+    // discard its first frame while waiting for a streamed sector. Omit
+    // unchanged fitted clothes, but always send a reset to the base look.
+    if(peer&&(data.seq%16===1||prior?.epoch!==peer.epoch)){
       const dna=clients.get(peer.role)?.g.dna
       if(dna)message.peer={...peer,dna}
-    }
+    }else if(peer?.appearance&&prior.appearance===peer.appearance)message.peer={...peer,appearance:undefined}
     known.clear()
-    if(peer)known.set(peer.role,{epoch:peer.epoch})
+    if(peer)known.set(peer.role,{epoch:peer.epoch,appearance:peer.appearance})
   }else{
     const peers=[]
     for(const {v} of near){

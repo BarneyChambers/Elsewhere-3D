@@ -10,6 +10,7 @@ import {restoreState} from '../src/shared-state.js'
 import {applyFrame} from '../src/server-frame.js'
 import {choiceIntent} from '../src/interaction-choice.js'
 import {generateDNA} from '../src/wardrobe/dna.js'
+import {readAppearance} from '../src/wardrobe/gameplay.js'
 import {dist} from '../src/geo.js'
 import {crew,id,player,settings} from './crew-fixture.mjs'
 import {aimAt} from './fixture.mjs'
@@ -31,6 +32,9 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
     // The guest has a newer profile and a checkpoint from before the editor.
     const codes={host:generateDNA(720),guest:generateDNA(721)}
     personal.host.dna=codes.host
+    personal.host.bag.found_jeans=1
+    personal.host.equip.legs='found_jeans'
+    personal.host.fabrics={found_jeans:{color:0x246789,pattern:'plain'}}
     const profile=role=>({name:role,outfit:personal[role].outfit,...role==='guest'&&{dna:codes.guest}})
     assert.ok(store.create(world,settings,profile('host')))
     for(const role of ['host','guest']){
@@ -59,6 +63,14 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
               assert.equal(m.peer.dna,codes[role])
               socket.identities=(socket.identities||0)+1
             }else socket.sparse=true
+            if(role==='host'){
+              if(m.peer.appearance===undefined)socket.sparseLook=true
+              else{
+                const look=readAppearance(m.peer.appearance)
+                assert.equal(look.items.find(i=>i.id==='jeans').color,personal.host.fabrics.found_jeans.color)
+                socket.looks=(socket.looks||0)+1
+              }
+            }
           }
         }else if(m.type==='saved')socket.saved=m.seq
         else if(m.type==='saveError'||m.type==='error')throw Error(m.type)
@@ -114,6 +126,7 @@ test('a live helm survives a SQLite save, pilot loss, ladder takeover and guest-
       assert.ok(socket.identities>=2,'a missed avatar baseline recovers during the crossing')
       assert.ok(socket.sparse,'movement does not repeat the character code every frame')
     }
+    assert.ok(rider.looks>=2&&rider.sparseLook,'fitted clothes ride the baseline and skip ordinary movement')
     await save(rider)
     const moving=store.load(world,'guest',profile('guest'))
     assert.equal(moving.personal.dna,codes.guest)
