@@ -23,7 +23,8 @@ export function hasFittedHelmet(state){
 
 export function survivorMaterial(actor){
   if(actor.outfitMaterial)return actor.outfitMaterial
-  const material=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state}})
+  const material=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state},
+    handCurl:{value:actor.bend}})
   material.defines.TAILORED=1
   return actor.outfitMaterial=material
 }

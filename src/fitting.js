@@ -174,7 +174,7 @@ export class Fitting{
       if(ticket!==this.ticket||!$('stand')){discard(rig);return}
       $('stageStatus').textContent=''
       discard(this.rig)
-      this.rig={name,...rig}
+      this.rig={name,...rig,curl:new THREE.Vector2()}
       const {root,mesh,animations}=rig
       const head=mesh.skeleton.getBoneByName('Head')
       const inverse=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
@@ -217,8 +217,11 @@ export class Fitting{
         shader.uniforms.fabric=fabricAtlas()
         shader.uniforms.studioTime=rig.clock
         shader.uniforms.speechPose={value:this.face.state}
+        shader.uniforms.handCurl={value:rig.curl}
         shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
-          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tailor(transformed,studioTime);paint=dye;')
+          shader.vertexShader.replace('#include <beginnormal_vertex>',
+            '#include <beginnormal_vertex>\n vec3 fitted=position;tailor(fitted,objectNormal,studioTime);paint=dye;')
+            .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed=fitted;')
         shader.fragmentShader=clothFragment+'varying vec3 paint;\n'+
           shader.fragmentShader.replace('#include <normal_fragment_begin>',
             '#include <normal_fragment_begin>\n normal*=faceDirection; normal=fabricNormal(normal,-vViewPosition);')
@@ -280,6 +283,9 @@ export class Fitting{
     const dt=motion?Math.min(.08,(t-(this.last||t-16))*.001):this.poseChanged?.31:0
     this.poseChanged=false
     this.mixer.update(dt);this.face.animate(this.mixer.time,dt,{talking:this.pose===3})
+    // Match the open walking hand and the softer fist at a sprint.
+    const sprint=this.actions[2].getEffectiveWeight()
+    this.rig.curl.setScalar(.33+.45*(this.actions[2].isRunning()?sprint:0))
     if(this.rig.clock)this.rig.clock.value=this.mixer.time
     // Blend in camera distance so the head stays in shot through the transition.
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
