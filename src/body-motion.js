@@ -76,7 +76,7 @@ export class BodyMotion{
   reset(){
     this.release.reset()
     this.offsetYaw=this.inertia=this.cruise=this.scan=this.squat=0
-    this.impact=this.landing=this.shield=this.chill=this.idle=0
+    this.impact=this.landing=this.shield=this.chill=this.idle=this.settled=0
     this.shiftX=this.shiftZ=0
     this.stopLoad=this.stopShift=this.stopTurn=0
     this.attention=null;this.checkAt=0
@@ -367,7 +367,10 @@ export class BodyMotion{
     const w=1-(actor.treads?.amount||0)
     if(w<=0)return
     const {hips,chest,lowerBack,head,move,crouch,breath}=actor
-    const idle=this.brake?0:smooth((actor.rest-.126)/.67)*(1-move)
+    // The rest clock clears as soon as speed rises. Carry the last lean
+    // into the first step and let the same blend as the idle clip release it.
+    if(!this.takeoff)this.settled=smooth((actor.rest-.126)/.67)
+    const idle=this.brake?0:this.settled*(1-move)
     const t=actor.time+.73*this.offset
     // Settle over one supporting leg. A slow, asymmetric weight transfer
     // and a much smaller chest counterbend keep the face relatively level.
@@ -385,7 +388,7 @@ export class BodyMotion{
     this.shiftZ=w*(.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant)
     hips.position.x+=this.shiftX
     hips.position.z+=this.shiftZ
-    hips.position.y-=w*(.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad)
+    hips.position.y-=w*((.004+.018*crouch)*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad)
     const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant+.102*this.stopLoad
     lowerBack.rotateX(w*lean)
     lowerBack.rotateZ(w*(sway*.987-.76*this.stopShift-.69*this.pushShift))

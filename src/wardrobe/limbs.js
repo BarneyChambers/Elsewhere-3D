@@ -183,6 +183,7 @@ export function bareWidth(y){
 export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
   const n=b.count(8,5,3)
   const p=b.person.physique
+  const seam=b.cuff?.item===g
   const baseRows=[hem]
   if(skin&&b.bareAnkle&&b.close)baseRows.push(62,80,101,128)
   if(!skin&&b.close&&hem+17<top)baseRows.push(hem+7,hem+14)
@@ -277,7 +278,13 @@ export function legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole){
       else printPanel(b,i,back?'pocket':'denim',.06+.88*tx,.32+.623*t)
     }
     return i
-  },{orientation:s,skip,inseam:split,cap:split?1:3})
+  },{orientation:s,skip,inseam:split,cap:seam?0:split?1:3})
+  if(seam){
+    // Walk the sewn edge once, starting at the instep and turning
+    // towards +x like the horizontal rings of the boot shaft.
+    const loop=grid[0][0].concat(grid[1][0].slice(1,-1).reverse())
+    b.cuff.rim=loop.map((_,k)=>loop[(Math.floor(n/2)+s*k+2*n)%(2*n)])
+  }
   if(string&&top===997&&b.base.ys[0]===997)for(let back=0;back<2;back++){
     const waist=b.base.grid[back][0],rim=grid[back].at(-1)
     for(let k=0;k<=n;k++){
