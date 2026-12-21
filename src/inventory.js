@@ -286,7 +286,7 @@ export function inventory(app,previousClick){
     }
     if(app.panelId!=='pack')return
     if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
-    inventory(app,g.bag[selected]?null:itemClick)
+    inventory(app,itemClick)
     if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
   }
   let suppress=false,itemClick
@@ -295,14 +295,18 @@ export function inventory(app,previousClick){
     const action=e.target.closest('[data-inv]')
     if(!action)return
     e.preventDefault()
-    if(e.detail&&action.closest('.invActions')){
-      // The last item disappeared under the pointer. Replacing the button
-      // can reset the browser's click count even during a double-click.
-      if(previousClick&&(e.detail>1||e.timeStamp-previousClick.time<350&&
+    const key=action.dataset.inv,source=action.closest('[data-source-id]')?.dataset.sourceId
+    if(e.detail&&(source||action.closest('.invActions'))){
+      // A redraw can reset click counts, reuse a source index or turn Equip
+      // into Remove. Only repeat the original action on the original item.
+      const [cmd,id,item]=key.split(':')
+      const intent=source?[cmd,source,item||selected].join(':'):
+        cmd==='use'&&g.equip[items[id]?.slot]===id?'remove:'+id:key
+      if(previousClick&&previousClick.intent!==intent&&(e.detail>1||e.timeStamp-previousClick.time<350&&
         Math.hypot(e.clientX-previousClick.x,e.clientY-previousClick.y)<6))return
-      itemClick={time:e.timeStamp,x:e.clientX,y:e.clientY}
+      itemClick={intent,time:e.timeStamp,x:e.clientX,y:e.clientY}
     }
-    perform(action.dataset.inv,e.shiftKey)
+    perform(key,e.shiftKey)
   }
   root.oncontextmenu=e=>{
     e.preventDefault()
