@@ -11,7 +11,7 @@ import {esc,icon} from './icons.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {visibleWardrobe} from './wardrobe/gameplay.js'
 import {garments} from './wardrobe/catalogue.js'
-import {coversEquipment,inventoryGear} from './wardrobe/ratings.js'
+import {coversEquipment,hiddenBy} from './wardrobe/ratings.js'
 import {autoWear,items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
@@ -29,14 +29,6 @@ const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
-// A one-piece suit can hide real equipment without changing the
-// inventory. Name the outer layer while keeping the item actionable.
-function hiddenBy(outfit,id){
-  const cut=inventoryGear[id]
-  if(!cut||outfit.some(i=>i.id===cut))return ''
-  const outer=outfit.find(i=>['suit','dress','costume'].includes(garments[i.id].slot))
-  return 'Hidden by '+(outer?garments[outer.id].name:'outfit')
-}
 function gear(g,selection,outfit){
   return (g.equip.neck||Object.keys(g.bag).some(id=>items[id]?.slot==='neck')?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]

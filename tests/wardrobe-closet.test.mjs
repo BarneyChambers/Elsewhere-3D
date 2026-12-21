@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {closetPanel,changeOutfit} from '../src/wardrobe/closet.js'
+import {closetPanel,changeOutfit,closetInput} from '../src/wardrobe/closet.js'
 import {visibleWardrobe,readAppearance} from '../src/wardrobe/gameplay.js'
 import {dress,damage,serialize,deserialize} from '../src/wardrobe/wardrobe.js'
 import {slots,presets} from '../src/wardrobe/catalogue.js'
@@ -67,4 +67,24 @@ test('bad imports, illegal wearing combinations and offline replicas leave the w
   g.serverReplica=true
   assert(!changeOutfit(g,'reset'))
   assert.equal(g.wardrobe,original)
+})
+
+test('the journal uses carried names and explains gear hidden under a dress',t=>{
+  const old=globalThis.document,fields={closetEditor:{},closetSlot:{value:'footwear'}}
+  t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document})
+  globalThis.document={getElementById:id=>fields[id]}
+  const g=world({mode:'explore'})
+  g.equip={feet:'boots',legs:'found_jeans'}
+  g.bag={boots:1,found_jeans:1}
+  g.wardrobe=dress(1,17,-1)
+  const note=slot=>{
+    fields.closetSlot.value=slot
+    closetInput(g,'closetSlot')
+    return fields.closetEditor.innerHTML.split('</p>')[0]
+  }
+  assert.match(note('footwear'),/Walking boots · From backpack/)
+  assert.match(note('trousers'),/Jeans · From backpack/)
+  g.wardrobe=dress(91,0,-1)
+  assert.match(note('trousers'),/Equipped · Jeans · Hidden by/)
+  assert.equal(g.equip.legs,'found_jeans')
 })

@@ -163,6 +163,14 @@ export function coversEquipment(id,slot){
   if(cut==='undershirt')return slot==='body'
   return wearableSlots[cut]===slot
 }
+// A one-piece suit can hide real equipment without changing the
+// inventory. Name the outer layer while keeping the item actionable.
+export function hiddenBy(outfit,id){
+  const cut=inventoryGear[id]
+  if(!cut||outfit.some(i=>i.id===cut))return ''
+  const outer=outfit.find(i=>['suit','dress','costume'].includes(garments[i.id].slot))
+  return 'Hidden by '+(outer?garments[outer.id].name:'outfit')
+}
 const stocked=new Map(Object.entries(inventoryGear).map(([key,id])=>[id,key]))
 export const recoverable=new Map()
 for(const piece of Object.values(garments)){

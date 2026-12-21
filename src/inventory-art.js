@@ -129,6 +129,18 @@ const laces='M29 28L33 25M33 32L37 29M37 36L41 33'
 const tread='M8 46L22 46 34 49 57 47M12 29Q22 30 23 45M34 48Q37 37 44 36'
 const bootLaces='M28 16L34 15M28 22L34 21M29 28L35 27M32 34L38 32'
 const cuts={
+  // Older supplies keep their painted shop art. Inside a pack give
+  // each the same dyed fabric and details as its wearable counterpart.
+  scarf:['M11 12Q25 3 45 7L54 15 49 27 53 50 39 55 34 32 26 58 12 54 20 29 9 21Z',
+    'M12 12Q31 24 53 14M10 21Q28 33 49 23M20 29L34 32M14 48L27 52M38 49L51 44',
+    'M17 16Q33 9 46 13M18 44L25 46M38 44L48 40'],
+  fieldJacket:[shirt,collar+pockets+'M21 23H29V30H21ZM35 23H43V30H35Z',cuffs+'M23 26H27M37 26H41'],
+  parka:[coat,'M16 11Q32 35 48 11M32 22V58'+pockets,'M20 9Q32 23 44 9M17 31H47M16 51H48'],
+  vest:[vest,'M17 24H47M15 33H49M16 43H48M32 15V55','M20 18L23 12M44 18L41 12M19 39H27M37 39H45'],
+  workGloves:[glove,'M20 47H45M20 53H45M17 31L25 42 40 39 44 28','M23 34Q34 27 43 33M28 25L29 28M36 25V28'],
+  cargos:[trousers,waist+'M14 29H26L25 40H12M50 29H38L39 40H52',hems+'M16 33H24M40 33H48'],
+  trainers:[shoe,sole+'M32 23L25 37M40 31L32 45M8 33H21',laces+'M42 40H55'],
+  workBoots:[boot,tread+'M11 16L35 13M11 22L20 21V30',bootLaces+'M41 42H55'],
   tie:['M22 6H42L37 17 43 49 32 59 21 49 27 17Z','M27 17H37M25 30L37 23M23 43L39 34','M27 10H37M26 48L37 42'],
   bowTie:['M7 15L29 26H35L57 15V49L35 38H29L7 49Z','M27 25V39M37 25V39M14 27L27 32 14 37M50 27L37 32 50 37','M11 20L22 25M31 29V35M42 26L53 20'],
   cravat:['M15 7H49L40 21 49 52 28 58 16 48 25 21Z','M25 21H40L16 48M21 9L36 18M26 52L39 33','M33 13L42 10M24 45L36 30'],
@@ -257,7 +269,7 @@ for(const [key,{id,existing}] of recoverable){
 const dyed=new Map()
 export function packStamp(g,id,fallback){
   const cut=inventoryGear[id]
-  if(!cuts[cut]||recoverable.get(cut)?.existing)return stamp(id,fallback)
+  if(!cuts[cut])return stamp(id,fallback)
   const base=g.wardrobe??survivorIdentity(g).state
   const cached=dyed.get(id)
   if(cached?.seed===base.seed&&cached.preset===base.preset)return cached.art

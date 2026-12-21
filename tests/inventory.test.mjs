@@ -8,6 +8,7 @@ import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {inventory} from '../src/inventory.js'
 import {actionSlots} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
+import {inventoryGear} from '../src/wardrobe/ratings.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {scale} from '../src/geo.js'
@@ -437,4 +438,18 @@ test('recovered clothing has the same dye before and after pickup for each survi
     swatches.push(art)
   }
   assert.notEqual(swatches[0],swatches[1])
+})
+
+test('original supplies show their wearable dye in the pack and keep their painted shop art',()=>{
+  const g=world({mode:'explore'})
+  for(const rig of ['hiker','female-mechanic','fisherman']){
+    g.outfit=rig
+    for(const id of ['cargo','scarf','coat','jacket','gloves','boots','trainers','vest']){
+      g.equip={[items[id].slot]:id}
+      const art=packStamp(g,id),worn=visibleWardrobe(g).items.find(i=>i.id===inventoryGear[id])
+      const dark=scale(worn.color,.78).toString(16).padStart(6,'0')
+      assert(decodeURIComponent(art).includes('#'+dark),rig+' '+id)
+      assert.notEqual(art,stamp(id))
+    }
+  }
 })
