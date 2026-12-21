@@ -4,9 +4,11 @@ import {createHash} from 'node:crypto'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {features,face} from '../src/wardrobe/portrait.js'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {leg} from '../src/wardrobe/patterns.js'
+import {bodice} from '../src/wardrobe/bodice.js'
 import {hand} from '../src/wardrobe/equipment.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
@@ -50,6 +52,76 @@ test('portrait atlas stays in its assigned column at every mapped distance',()=>
       assert.equal(pixels>0,lod===0||stage>=0&&lod===1)
       inspect(geo)
     }
+  }
+})
+
+function portrait(name,lod=0,gear={},changes={}){
+  const {state,traits}=identity(starterDNA(name))
+  const person={...features(state,name==='female-mechanic',traits),...changes}
+  const b=new Tailor(tall,3,lod,state.seed,false,person)
+  face(b,person,gear)
+  return b
+}
+
+test('starter hair and skin fit the original vertex and triangle budgets at every detail',()=>{
+  const men=[[3207,5276],[675,1121],[130,212]]
+  const women=[[3083,5083],[640,1068],[158,260]]
+  for(const name of ['hiker','female-mechanic','fisherman'])for(const lod of [0,1,2]){
+    const [vertices,triangles]=(name==='female-mechanic'?women:men)[lod]
+    const b=portrait(name,lod)
+    assert(b.points.length<=vertices&&b.triangles.length<=triangles*3,name+' detail '+lod)
+    inspect(b.finish())
+  }
+})
+
+test('beard length moves a broad chin, and face coverings suppress the beard',()=>{
+  for(const name of ['hiker','fisherman']){
+    const beard=(length,gear)=>{
+      const b=portrait(name,0,gear,{beardLength:length})
+      const eye=b.fit('Head',0,1640,0)
+      return b.points.filter((p,i)=>b.finishData[4*i]===-3&&p.z>eye.z&&p.y<eye.y-70)
+        .map(p=>p.clone().sub(eye))
+    }
+    const chin=length=>{
+      const hair=beard(length)
+      const low=Math.min(...hair.map(p=>p.y))
+      // Both sides should reach the bottom six millimetres of the
+      // beard. A pointed wedge on the centreline fails at either end.
+      for(const side of [-1,1])assert(hair.some(p=>p.y<=low+6&&side*p.x>15))
+      return low
+    }
+    assert(chin(29)<chin(8)-14)
+    assert.equal(beard(29,{respirator:true}).length,0)
+    assert.equal(beard(29,{mask:'balaclava'}).length,0)
+  }
+})
+
+test('side skin keeps cheek detail behind both ears without beard dye on the nape',()=>{
+  for(const name of ['hiker','female-mechanic','fisherman']){
+    const b=portrait(name),shaved=portrait(name,0,{},{beard:false,stubble:false})
+    const eye=b.fit('Head',0,1640,0)
+    const sides=new Set()
+    for(const [i,p] of b.points.entries()){
+      const x=p.x-eye.x,z=p.z-eye.z
+      if(b.finishData[4*i]>-3.5||p.y>eye.y||z>=-20||z< -60||Math.abs(x)<55)continue
+      assert(b.finishData[4*i+1]>.3)
+      const y=887*b.finishData[4*i+3]
+      assert(y>350&&y<630)
+      for(let k=3*i;k<3*i+3;k++)assert.equal(b.color[k],shaved.color[k])
+      sides.add(Math.sign(x))
+    }
+    assert.equal(sides.size,2)
+  }
+})
+
+test('skin coordinates keep their spacing around the neck and never collapse on the flanks',()=>{
+  const person=features(dress(1,42))
+  const b=new Tailor(tall,3,0,42,false,person)
+  const {grid,ys}=bodice(b,{color:person.skin},997,0,null,true)
+  for(const side of grid)for(const [r,row] of side.entries()){
+    const steps=row.slice(1).map((i,k)=>b.texels[2*i]-b.texels[2*row[k]])
+    assert(Math.min(...steps)>0)
+    if(ys[r]>=1512)assert(Math.max(...steps)<1.25*Math.min(...steps))
   }
 })
 

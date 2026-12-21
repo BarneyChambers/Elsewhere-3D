@@ -277,11 +277,14 @@ vec3 printCloth(vec3 col){
   vec2 offset=fract(vec2(37.411,13.593)*clothPoint.w);
   if(exposed){
     float loss=clamp((-surfaceFinish.x-1.)*4.,0.,1.);
-    vec2 dermal=threadUV.x>.0001&&threadUV.x<.5?threadUV*vec2(5.06,4.11):vec2(rest.x,-rest.y)*vec2(4.4,3.3);
+    // The anatomical panels and the swatches both follow the skin.
+    // Use the same surface coordinates for pores and underlying grain.
+    vec2 scale=threadUV.x<.5?vec2(5.06,4.11):vec2(15.7,-5.28);
+    vec2 dermal=threadUV.x>.0001?threadUV*scale:vec2(rest.x,-rest.y)*vec2(4.4,3.3);
     vec3 skin=swatch(0.,dermal+offset);
     float bruise=smoothstep(.07,.24,skin.r-skin.g)*(1.-smoothstep(.27,.45,skin.g));
     vec3 aged=skin/vec3(.63,.53,.49);
-    float pores=fleck(rest*670.+offset);
+    float pores=fleck(dermal*vec2(152.,-203.)+offset);
     col*=mix(vec3(1.),clamp(aged,.34,1.58),.19+.74*loss);
     clothHeight=(skin.g-.49)*.00084+(pores-.5)*.00015;
     #ifndef STATIC_PORTRAIT

@@ -43,7 +43,9 @@ function throat(b,c,y,u,back){
   const z=-7+inset*11+front*(back?-d:d+ridge*4.6+larynx)
   const shade=1-.2*t-.29*front*muscle(y-1549,56)+ridge*.093
   const i=b.add(chest,c,x,y,z,shade)
-  b.skinPrint(i,x,y,back?-1:4,.5+x/328)
+  // Follow the arc of the neck. Projecting onto a plane collapses
+  // pores into streaks where the profile turns away from that plane.
+  b.skinPrint(i,(u-.5)*478,y,back?-1:4,.5+(u-.5)*.49)
   b.points[i].lerp(b.fit('Head',x,y,z-19+inset*15),t*t*(3-2*t))
   const joint=y<1512?b.skin(chest,x,y,z):b.bone('neck','Head',limit((y-1512)/65))
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
@@ -177,8 +179,13 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       .14*muscle(y-1425,28)*muscle(x,22)-.09*muscle(y-1409,16)*muscle(Math.abs(x)-46,76)):0
     const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
     const index=b.add(chest,g.color,x,y,z,shade)
-    if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)
-    else{
+    if(skin){
+      // Keep the sternum centred. Follow the arc round each flank so
+      // a broad chest never clamps the last columns to one texel.
+      const arc=(u-.5)*Math.min(1,radius/164)
+      const across=mix(x/328,arc,limit((Math.abs(center)-.36)/.64))
+      b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+across)
+    }else{
       const tx=.5+.5*(side*.87+.13*(2*u-1))
       const v=high?(1466-row)/(1466-hem):(1466-height)/(1466-hem)
       const margin=back?0:fabric==='knit'?.45:fabric==='vest'?.29:fabric==='poplin'?.31:0
