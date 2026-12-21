@@ -339,7 +339,7 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   const c=g.color,id=g.id,j=bone(s)+'UpLeg'
   const [end,ease,cuff,trim]=skin?[67,-10,39]:bottoms[id]||[132,bulky[id]||4,64+(bulky[id]||0),id==='flightSuit'?'cargo':'']
   const sock=garments[id]?.slot==='socks'
-  const hem=Math.max(lo,skin&&b.bareAnkle?42:hemAt(b,g,skin))
+  const hem=b.cuff?.item===g?b.cuff.hem:Math.max(lo,skin&&b.bareAnkle?42:hemAt(b,g,skin))
   const top=underHem||(sock?end:997)
   if(hem>=top)return
   const fit=(g.fit||1)-1
@@ -365,7 +365,11 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   if(stageBottoms[id]&&(!sock||top>=end))stageLegTrim(b,g,s,sock?end:hem,easeAt)
   if(trim==='cargo'||trim==='tool')cargo(b,panels,c,hem)
   if(trim==='pad')b.ball(j,tint(c,.8),s*130,697,65,74,166,73)
-  if(trim==='hiVis')for(const y of [260,336])binding(b,panels,reflective,y,37)
+  if(trim==='hiVis')for(const y of [260,336]){
+    // A tall boot can cover all or part of a reflective strip.
+    const start=Math.max(y,hem+4),height=y+37-start
+    if(height>8)binding(b,panels,reflective,start,height)
+  }
   if(trim==='leaves')leaves(b,j,s*100,852,116,171,612,b.close?61:14)
   if(trim==='stripe'||trim==='pleats'||trim==='zip'||trim==='rib'){
     const [front,back]=panels

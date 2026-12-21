@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {changeBuild,decodeDNA,encodeDNA,generateDNA,fields} from '../src/wardrobe/dna.js'
-import {identity} from '../src/wardrobe/identity.js'
+import {identity,starterDNA} from '../src/wardrobe/identity.js'
+import {hash} from '../src/geo.js'
 import {AnimationMixer,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {bodyTypes,buildFor,physique,crowdFrame} from '../src/wardrobe/physique.js'
 import {features} from '../src/wardrobe/portrait.js'
@@ -244,6 +245,60 @@ test('the bare palm shares its wrist boundary with the forearm on both sides',()
     const palm=new Set(b.triangles.slice(start))
     assert(boundary.every(i=>palm.has(i)))
     assert(boundary.every(i=>b.normals[i].lengthSq()>.99))
+  }
+})
+
+test('trouser cuffs meet each boot at one closed edge with matching skin weights',async()=>{
+  const {state,traits}=identity(starterDNA('hiker'))
+  // The stain offset identifies pieces even when they share a dye.
+  const offset=id=>Math.fround((hash(id,state.seed)>>>0)/4294967296)
+  for(const [{sk},build,right] of [[await rig('hiker'),undefined,'highTops'],
+    [woman,'Skinny','combatBoots'],[man,'Heavy','wellies'],[woman,'Athletic','skiBoots']]){
+    for(const lod of [0,1,2]){
+      const sample=cut=>{
+        const outfit=equip(equip(state,cut),right,{side:'right'})
+        const geo=outfitMesh(sk,sk===woman.sk?3:0,outfit,{traits,lod,build,female:sk===woman.sk,skinned:true})
+        const {position,skinIndex,skinWeight,uv}=geo.attributes
+        const edge=(side,shoe)=>{
+          const leg=[],boot=[],cloth=offset(cut),leather=offset(shoe)
+          for(let i=0;i<position.count;i++){
+            if(!sk.bones[skinIndex.getX(i)].name.startsWith(side))continue
+            if(uv.getY(i)===cloth)leg.push(i)
+            if(uv.getY(i)===leather)boot.push(i)
+          }
+          const message=[build,cut,shoe,lod].join('/')
+          const y=Math.min(...leg.map(i=>position.getY(i)))
+          assert.equal(Math.max(...boot.map(i=>position.getY(i))),y,message)
+          // Compare actual triangle edges, including both joint weights.
+          // A cap across the ankle would introduce extra diagonal edges.
+          const ring=ids=>{
+            const loop=new Map(),edges=new Set(),tri=geo.index.array
+            for(const i of ids)if(position.getY(i)===y)loop.set(i,
+              [position.getX(i),position.getZ(i),skinIndex.getX(i),skinIndex.getY(i),
+                skinWeight.getX(i),skinWeight.getY(i)].join('/'))
+            for(let i=0;i<tri.length;i++){
+              const a=loop.get(tri[i])
+              if(!a)continue
+              const b=loop.get(tri[i%3===2?i-2:i+1])
+              if(b)edges.add(a<b?a+' '+b:b+' '+a)
+            }
+            return edges
+          }
+          const rim=ring(boot)
+          assert.equal(rim.size,[16,10,6][lod],message)
+          assert.deepEqual(rim,ring(leg),message)
+          const x=leg.filter(i=>position.getY(i)===y).map(i=>position.getX(i))
+          return {y,width:Math.max(...x)-Math.min(...x)}
+        }
+        edge('Right',right)
+        const left=edge('Left','workBoots')
+        geo.dispose()
+        return left
+      }
+      const narrow=sample('skinnyJeans'),regular=sample('jeans'),loose=sample('dungarees')
+      assert(narrow.y>regular.y+.02,'skinny denim enters the full boot collar')
+      assert(narrow.width+.01<regular.width&&regular.width+.01<loose.width,'distinct cuff widths')
+    }
   }
 })
 
