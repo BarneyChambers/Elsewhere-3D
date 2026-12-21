@@ -1,3 +1,4 @@
+import {floorWings} from '../Elsewhere/src/installation.js'
 import {add,basis,clamp,dist,hash,normal,random} from './geo.js'
 import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
@@ -90,12 +91,8 @@ function kitchenRun(site,p,compact){
 
 function openWash(site,p,compact){
   const upstairs=!!site.room.level
-  // Keep the washstand and its save key when the returns cannot fit. In
-  // an open upstairs space the rail serves a laundry basket instead.
-  if(!compact&&upstairs){
-    const wc=compactBathroom(site,p.wash)
-    if(wc)return wc
-  }
+  // Start with the same washstand footprint as an existing save. The
+  // room can enclose it once the kitchen and its storage have been fitted.
   const options={zone:'washing',params:upstairs?{basin:true,laundry:true}:{basin:true},exhaustive:p.pass>=2}
   return !compact&&alongRun(site,'washbasin',[1.249,.61,1.78],p.wash,options)||
     alongRun(site,'washbasin',[.49,.33,1.78],p.wash,
@@ -272,7 +269,7 @@ function lounge(site,p){
   return chair
 }
 
-function meals(site,cook,p){
+function meals(site,cook,p,allowLedge){
   const {room,front,available,point}=site,b=room.brief,r=random(hash('dining',b.seed))
   const central=point(.5,.5),aim=add(cook.p,normal(cook.u),cook.island?4.77:2.61)
   const w=clamp(.85+.31*b.people+r(0,.34),1.51,2.61)
@@ -325,7 +322,7 @@ function meals(site,cook,p){
     const table=place(option)
     if(table)return table
   }
-  if(room.level&&homeStory(room)==='meal'){
+  if(allowLedge&&homeStory(room)==='meal'){
     const ledge=alongRun(site,'table',[1.338,1.218,.805],cook.p,
       {zone:'dining',clearance:.84,params:{group:'dining',chairs:1,ledge:true}})
     if(ledge)return ledge
@@ -438,13 +435,18 @@ export function domesticPlan(room,e,grid,overlook){
   otherBeds(site,p,bed)
   const stash=alongRun(site,'trunk',[1.04,.519,.61],entrance,{zone:'entrance',params:{painted:brief.craft==='carved'}})
   kitchenGroup(site,cook)
+  // A studio's own fridge may also contain supplies. Preserve the floor
+  // plan leading up to that solve, including the opening to a floor above.
+  const wings=floorWings(brief,available,room.level||0)
+  const single=room.level&&!wings.some(w=>w.role==='studioApartment')
+  if(single&&!overlook&&core.basin.laundry)compactBathroom(site,p.wash,core.basin)
   const priority=p.study
   const desk=priority&&available>37&&workspace(site,p)
   const bay=overlook?.(room)
   const seat=conversation(site,bay)||lounge(site,p)
   const archive=!desk&&['gaming','collecting','records'].includes(brief.activity)&&workspace(site,p)
-  meals(site,cook,p)
-  sharedRooms(site,p,bay)
+  meals(site,cook,p,single)
+  sharedRooms(site,p,bay,wings)
   extras(site,p,seat,bed,desk||archive)
   return stash
 }

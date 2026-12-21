@@ -220,7 +220,7 @@ export function bathroom(site,anchor){
 // In a flat with no room for the full suite, put a small WC against a
 // solid pier. Enter from the side, past the end of the service wall.
 // The cistern sits behind the pocket even with the panel fully open.
-export function compactBathroom(site,anchor){
+export function compactBathroom(site,anchor,stand){
   const t=.105,w=1.58,d=2.74,opening=framedOpening,screen=.304
   function make(foot,x,edge){
     const {u,p}=foot,q=basis(p,u),v=normal(u)
@@ -239,7 +239,36 @@ export function compactBathroom(site,anchor){
     const zone={role:'bathroom',p,u,w,d,door,gate:v,kind:'tile',opening,wall:edge.wall}
     return site.commit(foot,parts,zone,passage)
   }
-  return alongRun(site,'bathroom',[w,d,site.ceiling],anchor,{make,solid:true,pad:.13,gap:.026,step:.34})
+  // The fridge may hold player deposits. Keep the approved kitchen in
+  // place and exchange only the washstand and, if needed, a bed screen.
+  const {pieces,blocks,zones}=site
+  function lift(f){
+    const i=pieces.indexOf(f),j=blocks.indexOf(f)
+    pieces.splice(i,1)
+    blocks.splice(j,1)
+    return ()=>{
+      pieces.splice(i,0,f)
+      blocks.splice(j,0,f)
+    }
+  }
+  function fit(){
+    const start=pieces.length
+    if(!alongRun(site,'bathroom',[w,d,site.ceiling],anchor,{make,solid:true,pad:.13,gap:.026,step:.34}))return false
+    // Keep the washstand's original position in both ordering streams.
+    pieces.splice(slot,0,...pieces.splice(start))
+    const zone=zones.findIndex(z=>z.p===stand.p)
+    zones[zone]=zones.pop()
+    return true
+  }
+  const slot=pieces.indexOf(stand),restore=lift(stand)
+  if(fit())return
+  const screenWall=pieces.find(f=>f.type==='partition'&&f.partial)
+  if(screenWall){
+    const replace=lift(screenWall)
+    if(fit())return
+    replace()
+  }
+  restore()
 }
 
 // Test alternatives beside the primary fixture before giving up its axis.

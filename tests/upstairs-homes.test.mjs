@@ -99,12 +99,29 @@ test('only reachable chairs get a place setting and a bare worktop keeps its toa
   }
 })
 
+function smallHouse(seed){
+  const parcel=studyParcel(seed,{use:'house',width:8.7,depth:7.7,levels:3,
+    u:dir(seed*.672),origin:[51813.877,-317723.069]})
+  return construct(parcel).room
+}
+
+test('a washroom must leave existing fridge deposits accessible on both upper floors',()=>{
+  // These kitchens lost their fridge when an enclosure claimed its space first.
+  const floors=[[114,1],[185,1],[209,1],[209,2],[409,1],[410,1],[598,1],[728,2],[779,1],[1068,1]]
+  for(const [seed,level] of floors){
+    const room=upperRoom(smallHouse(seed),level)
+    const store=room.containers.find(c=>c.id===room.id+'/interior/6')
+    assert(store?.storage&&store.capacity===24&&store.fitting==='fridge',room.id)
+    const grid=walkingGrid(room,room.door)
+    const fridge=room.fittings.find(f=>f.type==='fridge'&&dist(f.p,store.p)<.001)
+    assert(grid.walk(room.fittings)&&grid.approach(fridge),room.id)
+  }
+})
+
 test('rotating small homes preserves stair and basin access, privacy and space for drawers',()=>{
   let closed=0,laundry=0,chests=0
   for(let seed=1;seed<=72;seed++){
-    const parcel=studyParcel(seed,{use:'house',width:8.7,depth:7.7,levels:3,
-      u:dir(seed*.672),origin:[51813.877,-317723.069]})
-    const base=construct(parcel).room
+    const base=smallHouse(seed)
     if(!base.stairs)continue
     const room=upperRoom(base,1)
     const wash=room.fittings.find(f=>f.basin)
@@ -174,6 +191,11 @@ test('walk from the street to breakfast, close the bathroom from inside, reload 
   assert.deepEqual(g.cache[toast.id],{})
   const wc=g.room.pockets[0],outside=add(wc.p,wc.out,.71),inside=add(wc.p,wc.out,-.71)
   walk(q(1.86,2.07))
+  const fridge=g.room.containers.find(f=>f.storage)
+  use(fridge)
+  assert(g.give('water'))
+  const prior=g.cache[fridge.id].water||0
+  assert.equal(g.transfer(fridge,'water',1,true),1)
   walk(outside)
   use(wc,wc.p,wc.y+wc.handle)
   assert(g.space.open.has(wc.id))
@@ -191,6 +213,10 @@ test('walk from the street to breakfast, close the bathroom from inside, reload 
   walk(inside)
   walk(outside)
   walk(q(1.86,2.07))
+  const restored=g.room.containers.find(f=>f.id===fridge.id)
+  use(restored)
+  assert.equal(g.cache[restored.id].water,prior+1)
+  assert.equal(g.transfer(restored,'water',1),1)
   walk(q(-.1,1.97))
   climb(1)
   assert.equal(g.room.level,2)
