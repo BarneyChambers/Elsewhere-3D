@@ -97,6 +97,47 @@ test('beard length moves a broad chin, and face coverings suppress the beard',()
   }
 })
 
+test('a profile shows fibres descending over the cheek and a rounded turn under the chin',()=>{
+  for(const name of ['hiker','fisherman'])for(const jaw of [.938,1.126])for(const beardLength of [8,29]){
+    const b=portrait(name,0,{},{jaw,beardLength})
+    const eye=b.fit('Head',0,1640,0),size=.57+.43*b.scale
+    // Decode strand distance from the angle and radius, as in printCloth.
+    // Exclude individual flyaways and the narrow moustache.
+    const hair=b.points.map((p,i)=>{
+      const r=1000*b.uv[2*i+1]
+      if(b.finishData[4*i]!==-3||!b.texels[2*i]||r<65||r>100)return
+      const u=r*Math.atan2(b.finishData[4*i+2]+2,b.finishData[4*i+3])
+      return {x:(p.x-eye.x)/size,y:(p.y-eye.y)/size,z:(p.z-eye.z)/size,u}
+    })
+    const chin=hair.filter(p=>p&&p.y< -90&&p.z>0)
+    const line=Math.min(...chin.map(p=>p.y))+1
+    let near=Infinity,far=-Infinity,cheek=0,across=0
+    for(let i=0;i<b.triangles.length;i+=3){
+      const tr=b.triangles.slice(i,i+3).map(k=>hair[k])
+      if(!tr.every(Boolean))continue
+      for(let k=0;k<3;k++){
+        const a=tr[k],d=tr[(k+1)%3]
+        if((a.y<line)===(d.y<line)||a.z<=0||d.z<=0)continue
+        const z=a.z+(d.z-a.z)*(line-a.y)/(d.y-a.y)
+        near=Math.min(near,z)
+        far=Math.max(far,z)
+      }
+      if(!tr.every(p=>Math.abs(p.x)>32&&p.y< -26&&p.z>1&&p.z<90))continue
+      // A strand follows a line of constant u. Count the projected
+      // area where it runs more horizontally than vertically.
+      const [a,c,d]=tr
+      const area=Math.abs((a.z-c.z)*(d.y-c.y)-(a.y-c.y)*(d.z-c.z))
+      if(area<1)continue
+      cheek+=area
+      const dy=(a.u-c.u)*(d.z-c.z)-(d.u-c.u)*(a.z-c.z)
+      const dz=(a.u-c.u)*(d.y-c.y)-(d.u-c.u)*(a.y-c.y)
+      if(Math.abs(dy)>Math.abs(dz))across+=area
+    }
+    assert(far-near>8,name+' chin depth one millimetre above the tip '+(far-near))
+    assert(cheek>1000&&across<cheek*.1,name+' crosswise beard grain '+across/cheek)
+  }
+})
+
 test('side skin keeps cheek detail behind both ears without beard dye on the nape',()=>{
   for(const name of ['hiker','female-mechanic','fisherman']){
     const b=portrait(name),shaved=portrait(name,0,{},{beard:false,stubble:false})
@@ -140,7 +181,7 @@ test('a wide jaw stays inside the portrait crop and clear of the inner ear',()=>
       }
       checks++
     }
-    assert(crop>10&&checks===22,[name,crop,checks].join(' '))
+    assert(crop>10&&checks===30,[name,crop,checks].join(' '))
   }
 })
 
@@ -152,6 +193,53 @@ test('skin coordinates keep their spacing around the neck and never collapse on 
     const steps=row.slice(1).map((i,k)=>b.texels[2*i]-b.texels[2*row[k]])
     assert(Math.min(...steps)>0)
     if(ys[r]>=1512)assert(Math.max(...steps)<1.25*Math.min(...steps))
+  }
+})
+
+test('throat and jaw share an open rim with identical pigment, normals and motion',()=>{
+  for(const female of [false,true])for(const stage of [-1,5])for(const stringBottom of [false,true]){
+    const person=features(dress(1,42,stage),female,Array(44).fill(stringBottom?63:0))
+    const b=new Tailor(tall,3,0,42,true,person)
+    const skin={color:person.skin,loss:person.loss,condition:{blood:.35}}
+    b.stringBottom=stringBottom
+    b.start(skin)
+    b.stain=0
+    face(b,person,{})
+    const head=new Map()
+    for(const [i,p] of b.points.entries()){
+      if(b.finishData[4*i]<-3.5)head.set(p.toArray().join(','),i)
+    }
+    b.start(skin)
+    const {grid}=bodice(b,skin,1342,0,null,true)
+    const edge=(i,j)=>Math.min(i,j)*b.points.length+Math.max(i,j)
+    const uses=new Map()
+    for(let i=0;i<b.triangles.length;i+=3)for(let k=0;k<3;k++){
+      const e=edge(b.triangles[i+k],b.triangles[i+(k+1)%3])
+      uses.set(e,(uses.get(e)||0)+1)
+    }
+    const shared=new Set()
+    for(const panel of grid){
+      const throat=panel.at(-1)
+      const skull=throat.map(i=>{
+        const j=head.get(b.points[i].toArray().join(','))
+        assert.notEqual(j,undefined)
+        assert(b.normals[i].equals(b.normals[j]))
+        for(const [data,n] of [[b.color,3],[b.rig,4],[b.uv,2],[b.lids,2]]){
+          assert.deepEqual(data.slice(n*i,n*i+n),data.slice(n*j,n*j+n))
+        }
+        assert.equal(b.finishData[4*j+1],0)
+        assert.equal(b.finishData[4*i+2],0)
+        assert.equal(b.finishData[4*i+3],-1)
+        shared.add(j)
+        return j
+      })
+      // A hidden cap or a crossing neck cylinder would introduce
+      // additional triangles incident on one side of the join.
+      for(const row of [throat,skull])for(let i=1;i<row.length;i++){
+        assert.equal(uses.get(edge(row[i-1],row[i])),1)
+      }
+    }
+    assert.equal(shared.size,stringBottom?32:28)
   }
 })
 
@@ -461,6 +549,9 @@ test('gather a ponytail above the hood without losing the tie or adding any geom
     assert.equal(a.triangles.length,b.triangles.length)
     const bottom=t=>Math.min(...tail.map(i=>t.points[i].y))
     assert(bottom(b)>bottom(a)+20)
+    // Reserve the last few millimetres for the hood as the shoulders
+    // rise during a sprint, including on the longest ponytail.
+    assert(bottom(b)>b.fit('Head',0,1549,0).y)
     const tip=tail.at(-1)*4
     assert.equal(tall.bones[b.rig[tip+1]].name,'Spine01')
     assert(b.rig[tip+2]>.9)

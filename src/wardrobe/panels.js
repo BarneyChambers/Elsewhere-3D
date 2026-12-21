@@ -20,7 +20,7 @@ export function panels(b,stations,segments,vertex,{skip,omit,relax,cap=0,orienta
       }))
       rows.push(row)
     }
-    relax?.(b,rows,stations)
+    relax?.(b,rows,stations,rear)
     const sign=rear?orientation:-orientation
     for(let r=0;r<rows.length;r++){
       const row=rows[r],above=rows[r+1]||row,below=rows[r-1]||row

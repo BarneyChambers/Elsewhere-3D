@@ -1303,7 +1303,15 @@ void main(){
  vec3 n=normalize(cross(dFdx(vp),dFdy(vp)));
  #else
  vec3 n=normalize(vn);
+ #ifdef TAILORED
+ // Skin has outward normals on both halves of the body. Flipping an
+ // interpolated normal at grazing angles makes bright islands slide
+ // across the throat as the camera moves. Keep cloth two-sided.
+ bool skin=surfaceFinish.x< -3.5||(surfaceFinish.x<-.5&&surfaceFinish.x> -1.35);
+ if(!skin&&dot(n,ray)>0.)n=-n;
+ #else
  if(dot(n,ray)>0.)n=-n;
+ #endif
  #endif
  vec3 albedo=vc;
  float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;
@@ -2613,7 +2621,10 @@ void main(){
    if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
    albedo=printCloth(vc);
    n=fabricNormal(n,vp);
-   float gloss=surfaceFinish.x< -2.5?.095:surfaceFinish.y;
+   // The upper neck shares the portrait finish, including its
+   // response to grazing sunlight and the sky wrap below.
+   float neck=surfaceFinish.x> -1.35?max(0.,-surfaceFinish.w):0.;
+   float gloss=surfaceFinish.x< -2.5?.095:mix(surfaceFinish.y,.095,neck);
    spec=.016+.315*gloss;
    shine=.009+.12*gloss;
  #endif
@@ -2814,12 +2825,13 @@ void main(){
    #endif
      // Soft sky wrap and broad cloth sheen, strongest on the exposed
      // silks and weathered leathers. Suppress outside light indoors.
-     float wrap=day*(1.-shelter)*(.43+.57*hemi);
+     float clothDay=day*(1.-neck);
+     float wrap=clothDay*(1.-shelter)*(.43+.57*hemi);
      light+=vec3(.146,.149,.151)*wrap;
-     light+=vec3(.061,.043,.029)*(1.-hemi)*day;
+     light+=vec3(.061,.043,.029)*(1.-hemi)*clothDay;
      float grazing=pow(1.-abs(clamp(dot(n,ray),-1.,1.)),3.);
      incident+=wrap*grazing*vec3(.31,.39,.46);
-     incident+=gloss*day*vec3(.18,.17,.16)*pow(sat(dot(n,normalize(vec3(-.65,.5,.17)-ray))),9.);
+     incident+=gloss*clothDay*vec3(.18,.17,.16)*pow(sat(dot(n,normalize(vec3(-.65,.5,.17)-ray))),9.);
    }
  #endif
  vec3 col=albedo*(light+incident)*ao;

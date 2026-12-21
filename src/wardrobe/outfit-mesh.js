@@ -81,11 +81,12 @@ function build(b,state,single,helmet){
       if(!b.bra&&person.female&&(!main||tear))foundation(b,body,!main)
     }else{
       const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
-      // The high oilskin collar and shirt cover the sternum. Deeper skin
-      // breaks through the placket on a wide torso in a crouch.
-      // Keep the lower courses for open armholes and damaged sleeves.
-      const high=b.sleeveSides?.length===2&&['rolledShirt','dressShirt','raincoat'].includes(main.id)
-      b.base=torso(b,skin,null,true,high?1384:low?1265:1342)
+      // The fitted oilskin has a continuous facing right up to the
+      // throat. Keep the lower courses for tears and open armholes.
+      const intact=b.sleeveSides?.length===2
+      const high=intact&&['rolledShirt','dressShirt'].includes(main.id)
+      const lined=intact&&main.id==='raincoat'
+      b.base=torso(b,skin,null,true,lined?1466:high?1384:low?1265:1342)
     }
     if(!bottom&&!b.stringBottom)lower(b,{...skin,color:0x262a35},true)
   }

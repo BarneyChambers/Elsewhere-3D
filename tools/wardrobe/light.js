@@ -88,7 +88,8 @@ vec3 illuminate(vec3 p,vec3 n,vec3 dye){
   bool face=surfaceFinish.x< -3.5;
   float wrap=skin||face?.23:.09;
   float soft=max(0.,(dot(n,key)+wrap)/(1.+wrap));
-  float spec=surfaceFinish.x< -2.5?.093:surfaceFinish.y;
+  float neck=skin?max(0.,-surfaceFinish.w):0.;
+  float spec=surfaceFinish.x< -2.5?.093:mix(surfaceFinish.y,.093,neck);
   float response=pow(max(dot(halfLight,n),0.),mix(18.,59.,spec))*visibility;
   float rim=clamp(dot(normalize(vec3(.79,.41,-.59)),n),0.,1.);
   float edge=pow(clamp(1.-n.z,0.,1.),3.);
