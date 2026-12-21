@@ -85,6 +85,22 @@ test('typed letters and native inputs stay usable after remapping menu shortcuts
   assert(!navigateMenu({},menuActionFor('menu',event('Enter')),event('Enter',false,button)))
 })
 
+test('a closed dropdown honours assigned focus keys before native type-ahead',t=>{
+  t.after(()=>bindings.load())
+  assert(bindings.assign('next',0,'KeyP').ok)
+  assert(bindings.assign('previous',1,'Shift+KeyP').ok)
+  const select={tagName:'SELECT',size:0,matches:s=>s.includes('select')}
+  const action=(code,shift=false,el=select)=>menuActionFor('menu',event(code,shift,el))
+  assert.equal(action('KeyP').id,'next')
+  assert.equal(action('KeyP',true).id,'previous')
+  for(const code of ['KeyH','ArrowUp','ArrowDown','Home','End','PageUp','PageDown','Space'])assert(!action(code))
+  for(const options of [{tagName:'INPUT'},{tagName:'TEXTAREA'},{matches:()=>true},{multiple:true},{size:3}])
+    assert(!action('KeyP',false,{...select,...options}))
+  assert(bindings.assign('next',0,'F7').ok)
+  assert.equal(action('F7').id,'next')
+  assert(!action('KeyP'))
+})
+
 test('permanent journal choices require a fresh Enter after focus moves to Confirm',()=>{
   function press(code,command,repeat){
     const e={...event(code,false,{dataset:{do:command}}),repeat}

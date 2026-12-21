@@ -63,7 +63,7 @@ export function mainMenu(saved,settings){
     next.title=saved.town+' · '+checkpointName(saved)
     next.setAttribute('aria-description',next.title)
   }
-  update('home-footer',`<div class="version"><span>${esc(phrase('home.team','Solo & co-op · {key} for Team',{key:keyName('journal')}))}</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version"><span>${esc(phrase('home.team','In a solo world · Journal ({key}) → Team',{key:keyName('journal')}))}</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
   // WebKit on macOS can skip buttons without an explicit tab index.
   for(const control of $('home').querySelectorAll('button'))control.tabIndex=0
 }
