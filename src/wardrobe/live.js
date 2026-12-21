@@ -26,6 +26,7 @@ export function survivorMaterial(actor){
   const material=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state},
     handCurl:{value:actor.bend}})
   material.defines.TAILORED=1
+  material.defines.SURVIVOR_FACE=1
   return actor.outfitMaterial=material
 }
 

@@ -211,6 +211,7 @@ export class Fitting{
     const geo=outfitMesh(mesh.skeleton,model,state,{skinned:true,traits})
     if(!rig.skin){
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
+      material.defines.SURVIVOR_FACE=1
       rig.clock={value:0}
       rig.curl=new THREE.Vector2()
       material.onBeforeCompile=shader=>{
