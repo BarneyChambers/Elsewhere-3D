@@ -10,6 +10,7 @@ import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
+import {changeBuild} from '../src/wardrobe/dna.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
@@ -235,50 +236,65 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
   t.diagnostic(count+' posed frames')
 })
 
-test('both tool pouches clear the raised thigh through a sprint on each survivor',async()=>{
-  for(const [model,name] of Object.keys(outfits).entries()){
+test('both tool pouches clear the raised thigh and cargo pockets through a sprint',async()=>{
+  const names=Object.keys(outfits),looks=names.map(name=>[name])
+  looks.push(['female-mechanic','Skinny'],['female-mechanic','Heavy'])
+  for(const [name,build] of looks){
+    const model=names.indexOf(name),starter=starterDNA(name)
     const {mesh,sk,scene,animations}=await rig(name)
-    const {state,traits}=identity(starterDNA(name))
+    const {state,traits}=identity(build?changeBuild(starter,build):starter)
     const worn=name==='female-mechanic'?state:equip(state,'toolRig')
     const geo=mesh.geometry=outfitMesh(sk,model,worn,{skinned:true,traits})
-    const {position,uv,skinIndex,skinWeight}=geo.attributes
+    const {position,uv,fabricUV,skinIndex,skinWeight}=geo.attributes
     const tailor=new Tailor(sk,model,0,state.seed)
     const offset=slot=>{
       tailor.start(worn.items.find(g=>garments[g.id].slot===slot))
       return Math.fround(tailor.offset)
     }
     const rigKey=offset('specialist'),pants=offset('trousers')
-    const points=new Map(),trousers=[],pouches=[[],[]]
+    const points=new Map(),trousers=[],pouches=[[],[]],cargo=[[],[]]
     // Sample the hanging leather below the belt, including the flaps.
     const low=tailor.anchor.Hips.y*.001*.95
     for(let i=0;i<position.count;i++){
       const key=uv.getY(i),pouch=key===rigKey&&position.getY(i)<low
       if(!pouch&&key!==pants)continue
-      const v=new Vector3()
+      const v=new Vector3(),left=position.getX(i)>0
       points.set(i,v)
       if(pouch){
-        const left=position.getX(i)>0
         assert.equal(sk.bones[skinIndex.getX(i)].name,'Hips')
         assert.equal(sk.bones[skinIndex.getY(i)].name,left?'LeftUpLeg':'RightUpLeg')
         assert(skinWeight.getX(i)>.5&&skinWeight.getY(i)>0)
         pouches[+left].push(v)
+      }else if(position.getY(i)<low&&!fabricUV.getX(i)&&!fabricUV.getY(i)){
+        // The sewn pocket below the belt has no trouser panel print.
+        cargo[+left].push(v)
       }
     }
     const index=geo.index.array
     for(let i=0;i<index.length;i+=3)if(uv.getY(index[i])===pants)
       trousers.push([points.get(index[i]),points.get(index[i+1]),points.get(index[i+2])])
-    assert(trousers.length&&pouches.every(p=>p.length))
+    assert(trousers.length&&pouches.every(p=>p.length)&&cargo.every(p=>p.length))
     const clip=id=>animations.find(c=>c.name===id)
     const mixer=new AnimationMixer(scene),ray=new Ray(),hit=new Vector3()
-    const action=mixer.clipAction(sprintClip(clip('Sprint_Loop'),clip('run'))).play()
-    for(let j=0;j<12;j++){
-      action.time=action.getClip().duration*j/12
+    const sprint=sprintClip(clip('Sprint_Loop'),clip('run'))
+    const action=mixer.clipAction(sprint).play()
+    // Include the authored peaks of both knee lifts.
+    const frames=sprint.tracks.find(t=>t.name==='LeftUpLeg.quaternion').times
+    for(const [j,time] of frames.entries()){
+      action.time=time
       mixer.update(0)
       scene.updateMatrixWorld(true)
       for(const [i,v] of points)mesh.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
-      // Look from the front quarter on each side. Only the pocket's
-      // inner wall should ever fall behind the trouser surface.
       for(const [side,pocket] of pouches.entries()){
+        // A single flap corner can cross the leather without noticeably
+        // obscuring it. Separate the two surfaces along the moving thigh.
+        const leg=side?'Left':'Right'
+        const up=sk.getBoneByName(leg+'UpLeg').getWorldPosition(new Vector3())
+        up.sub(sk.getBoneByName(leg+'Leg').getWorldPosition(new Vector3())).normalize()
+        const gap=Math.min(...pocket.map(v=>v.dot(up)))-Math.max(...cargo[side].map(v=>v.dot(up)))
+        assert(gap>.005,[name,build,leg,j,gap].join(' '))
+        // From the front quarter, only the inner wall of the pouch
+        // should ever fall behind the trouser surface.
         ray.direction.set(side?1:-1,0,1).normalize()
         let obscured=0
         for(const v of pocket){
