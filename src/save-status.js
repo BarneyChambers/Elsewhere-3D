@@ -23,3 +23,14 @@ export function saveReference(record){
 export function checkpointName(record){
   return [saveReference(record),localStamp(record.savedAt??record.at)].filter(Boolean).join(' · ')
 }
+
+export function worldTime({clock}){
+  if(!Number.isFinite(clock))return ''
+  const minutes=Math.floor(clock)
+  return 'Day '+(1+Math.floor(minutes/1440))+' · '+pair(Math.floor(minutes/60)%24)+':'+pair(minutes%60)
+}
+
+// Ignore directory components even if a file picker exposes a path.
+export function importName(file){
+  return file.name?.split(/[\\/]/).pop()||'Selected file'
+}

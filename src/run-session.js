@@ -1,4 +1,5 @@
 import {mapChanged,runId,backupNotice,gameFormat,exportRun} from './saves.js'
+import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
 import {validateSurvivor} from './survivor-save.js'
@@ -100,6 +101,16 @@ export function saveLocal(app,g){
 
 // A portable file is a copy, never an instruction to overwrite a local slot.
 // Keep the gameplay nonce intact because it controls deterministic world events.
+export async function readBackup(file,current){
+  if(file.size===0)throw Error('This file is empty. It contains no saved progress.')
+  if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
+  let text
+  try{text=await file.text()}
+  catch{throw Error('Could not read this file. Check that it is available and try again.')}
+  if(!current())return
+  return importOptions(await readWorldSave(text))
+}
+
 export function importOptions({seed,camera,progress}){
   const result={seed,point:[camera.x,camera.y]}
   if(progress==null)return result

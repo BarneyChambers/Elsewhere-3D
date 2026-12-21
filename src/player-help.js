@@ -53,7 +53,7 @@ export const helpTopics=[
     steps:[
       'In a solo run, press **Escape** to pause. Check the save message. **Saved on this device** confirms a local checkpoint.',
       'Choose **Export save**. From the main menu you can also open **Saved games** and use the **Export** button beside a survivor.',
-      'Check your downloads for **Elsewhere-3D-backup.json**. The browser may add a number. Keep a separate copy of the file and the matching game. Leave the backup unchanged.'
+      'Check your downloads for **Elsewhere-3D-backup-** followed by the UTC date, time and a short survivor code. Keep the JSON file with the matching game. Leave the backup unchanged.'
     ],note:'An export contains the seed, position, notes, inventory and progress. Treat it as private. **Copy view** shares a location and camera settings only. A screenshot, a link or a seed cannot restore your survivor.'},
   {id:'restore',title:'Restore a backup',
     intro:'Use the game build you kept with the backup. The file opens as a separate survivor, so existing saves stay in place.',
@@ -67,7 +67,7 @@ export const helpTopics=[
     steps:[
       'Keep the original files and browser data. Reopen the original browser and profile on the original device. Return to the exact local file path or site address, including its port.',
       'Look in **Saved games**. If you find the survivor, export it there. Open the game in the new location and follow **Restore a backup**.',
-      'If the old location is gone, look for **Elsewhere-3D-backup.json** in downloads or your own backups. Use **Load file** from the new location.'
+      'If the old location is gone, search your downloads or backups for **Elsewhere-3D-backup**. Older exports may be called **Elsewhere-3D-backup.json**. Use **Load file** from the new location.'
     ],note:'After the old browser data and every exported copy are gone, the game cannot reconstruct the survivor. Private windows can discard storage on close. A multiplayer host keeps its own records.'},
   {id:'graphics',title:'Reduce graphics load or recover a blank world',
     intro:'If movement stutters or the game is slow to draw, make these changes before starting a run.',

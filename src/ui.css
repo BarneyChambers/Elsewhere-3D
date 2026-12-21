@@ -209,8 +209,31 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .save-row small{margin-top:4px}
 .save-row .choice>div,.save-review,#saveStatus,#messages span{min-width:0;overflow-wrap:anywhere}
 #saveStatus{font-variant-numeric:tabular-nums}
+.save-clock,.save-file strong,#messages .save-confirmation strong{color:var(--warm)}
+.save-clock{font-variant-numeric:tabular-nums}
+.save-file,#exportStatus{overflow-wrap:anywhere}
+#exportStatus:not(:empty){margin-block:10px;user-select:text}
+#messages .save-confirmation{background:#071e2af5;line-height:1.4}
+#messages:has(.save-confirmation){max-width:min(470px,51vw);font-variant-numeric:tabular-nums}
+.saves .save-row [data-do^="archive:"]:hover{background:#195065;border-color:#ffd580;color:#ffdc94}
+.saves .save-row [data-do^="removeRun:"]:hover{background:#79231e}
+#saveStep{margin-right:auto;color:var(--warm);font:600 17px Barlow;padding:8px;text-decoration:underline;text-underline-offset:4px}
+#saveStep:hover{color:var(--paper)}
+.saves .rule{margin:16px 0}
+.saves .actions{margin-top:16px}
+.creation .worldPick .actions .button{padding-inline:13px}
+@media(max-width:620px){
+ #messages:has(.save-confirmation){top:3%;right:4%;max-width:92vw;font-size:15px;zoom:1}
+ .saves .save-row{flex-wrap:wrap;justify-content:end;gap:5px}
+ .saves .save-row .choice{flex:1 0 100%;padding:12px}
+ .saves .save-row .choice>svg{display:none}
+ .saves .actions{gap:5px}
+ .saves .actions .button{min-width:0;padding-inline:9px}
+ #saveStep{width:100%;text-align:left}
+}
 .save-review{overflow-wrap:anywhere}
-.save-review small{display:block;margin-top:5px}
+.save-review small{display:block;margin-top:5px;font:500 16px/1.3 Barlow;letter-spacing:normal;text-transform:none}
+.save-review strong{font-size:21px}
 .button.danger,.save-row [data-do^="removeRun:"]:hover{color:#ffb7a0;border-color:#c47561}
 .button.danger:hover{background:#692923;color:white}
 .sheet:has(.survey){padding-block:clamp(18px,3vh,36px)}
