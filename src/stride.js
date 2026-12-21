@@ -166,7 +166,8 @@ export function motionClips(animations,skeleton,name,preview=false){
   clips.Sprint_Loop=sprintClip(clips.Sprint_Loop,clips.run)
   if(preview)clips.Sprint_Loop=previewSprint(clips.Sprint_Loop,skeleton)
   for(const key of poses)clips[key]=strideClip(clips[key],bind,arms)
-  clips.Standing=standingClip(clips.Idle_Loop,skeleton,name)
+  clips.Idle_Talking_Loop=talkingClip(clips.Idle_Talking_Loop,skeleton)
+  clips.Standing=standingClip(clips.Idle_Loop,skeleton,name,clips.Idle_Talking_Loop)
   const q=new Quaternion(),offset=new Quaternion()
   let last
   const fit=(state,traits)=>{
@@ -186,10 +187,41 @@ export function motionClips(animations,skeleton,name,preview=false){
   return {clips,fit}
 }
 
+// Keep the gesture intact, but raise the forearms above the belt. Only
+// the two upper arm tracks need private keys. Always refit from the source.
+function talkingClip(source,skeleton){
+  const arms=[]
+  const tracks=source.tracks.map(track=>{
+    const match=/^(Left|Right)Arm\.quaternion$/.exec(track.name)
+    if(!match)return track
+    const index=skeleton.bones.indexOf(skeleton.getBoneByName(match[1]+'Shoulder'))
+    const local=skeleton.boneInverses[index],copy=track.clone()
+    arms.push({base:track.values,keys:copy.values,
+      wide:new Vector3(0,0,match[1]==='Left'?1:-1).transformDirection(local),
+      lift:new Vector3(1,0,0).transformDirection(local)})
+    return copy
+  })
+  const clip=new AnimationClip(source.name,source.duration,tracks)
+  const q=new Quaternion(),offset=new Quaternion()
+  let last=0
+  clip.fit=(pouches,fat)=>{
+    const angle=pouches?.1+.219*fat:0
+    if(angle===last)return
+    last=angle
+    for(const {base,keys,wide,lift} of arms){
+      if(!pouches){keys.set(base);continue}
+      offset.setFromAxisAngle(wide,.23+.046*fat)
+      offset.premultiply(q.setFromAxisAngle(lift,-angle))
+      for(let i=0;i<base.length;i+=4)q.fromArray(base,i).premultiply(offset).normalize().toArray(keys,i)
+    }
+  }
+  return clip
+}
+
 // Bake a quiet standing loop once when the rig loads. Work in bind space
 // so the two clavicles and the three different arm and shin lengths can
 // share a silhouette. The imported action stance remains available on stairs.
-export function standingClip(idle,skeleton,name){
+export function standingClip(idle,skeleton,name,talk){
   const bind={},point={}
   for(const [i,b] of skeleton.bones.entries()){
     const m=skeleton.boneInverses[i].clone().invert()
@@ -276,7 +308,7 @@ export function standingClip(idle,skeleton,name){
   }
   // Always restart from the original keys on a refit, preserving mixer time.
   clip.fit=({seed,items},traits)=>{
-    const {arm,hip,belt}=physique(seed,female,traits)
+    const {arm,hip,belt,fat}=physique(seed,female,traits)
     const pouches=items.some(i=>i.id==='toolRig')
     const width=.2*(hip-1)+.15*(belt-1)+.097*(arm-1)
     const bulk=items.some(i=>i.id==='raincoat')?.054:0
@@ -288,6 +320,7 @@ export function standingClip(idle,skeleton,name){
     const layered=pouches&&female&&items.some(i=>i.id==='parka'||i.id==='raincoat'||garments[i.id]?.slot==='gloves')
     const spread=pouches?Math.max(room,.018,hipRoom)+(layered?.04:0):room
     const stride=pouches&&!female?spread*1.5:spread
+    talk?.fit(pouches,fat)
     if(spread===last&&tools===pouches)return stride
     last=spread;tools=pouches
     // Allow for the weight transfer and chest turn when listening at rest.

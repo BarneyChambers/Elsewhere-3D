@@ -11,6 +11,7 @@ import {features} from '../src/wardrobe/portrait.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {armPanels} from '../src/wardrobe/limbs.js'
 import {torso,sleeve} from '../src/wardrobe/patterns.js'
+import {luggage} from '../src/wardrobe/luggage.js'
 import {accessories,hand} from '../src/wardrobe/equipment.js'
 import {dress,infect,edit,equip,remove,serialize} from '../src/wardrobe/wardrobe.js'
 import {actorOutfit,generateOutfit} from '../src/wardrobe/population.js'
@@ -572,6 +573,34 @@ test('an intact work shirt covers the chest but an opened sleeve keeps the skin 
       }
       assert(Object.keys(changes).length?low<=1265:low===1384,id+' '+JSON.stringify(changes)+' '+low)
       geo.dispose()
+    }
+  }
+})
+
+test('changing waist size moves the belt tools without stretching either one',()=>{
+  const reference=[]
+  for(const build of builds){
+    const {state,traits}=identity(changeBuild(starterDNA('female-mechanic'),build))
+    const b=new Tailor(woman.sk,3,0,state.seed,false,features(state,true,traits))
+    const belt=state.items.find(g=>g.id==='toolRig')
+    b.start(belt)
+    const groups=[[],[]],tube=b.tube.bind(b)
+    b.tube=(...args)=>{
+      const start=b.points.length
+      tube(...args)
+      if(!args[5])return // Skip the flexible leather tab.
+      for(let i=start;i<b.points.length;i++)groups[+(b.points[i].x>0)].push(i)
+    }
+    luggage.toolRig(b,belt)
+    for(const [side,ids] of groups.entries()){
+      assert(ids.length>12)
+      const first=ids[0],weights=i=>b.rig.slice(4*i,4*i+4)
+      const points=ids.map(i=>b.points[i])
+      for(const i of ids)assert.deepEqual(weights(i),weights(first))
+      const distances=points.flatMap((p,i)=>points.slice(i+1).map(q=>p.distanceTo(q)))
+      reference[side]??=distances
+      assert.equal(distances.length,reference[side].length)
+      assert(distances.every((d,i)=>Math.abs(d-reference[side][i])<.001),build)
     }
   }
 })
