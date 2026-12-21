@@ -34,7 +34,9 @@ export const runId=s=>JSON.stringify(s.slot?[s.seed,s.mode,s.nonce,s.slot]:[s.se
 // The same gameplay nonce can belong to several imported copies. Avoid
 // exposing user-provided seeds or settlement names in the download path.
 export function backupFilename(state,now=Date.now()){
-  const at=state.savedAt||now
+  const saved=state.savedAt
+  // Legacy records may carry a safe integer outside the browser's Date range.
+  const at=Number.isSafeInteger(saved)&&saved>0&&saved<=8.64e15?saved:now
   const date=new Date(at).toISOString().replace(/[:.]/g,'')
   const tag=hash(runId(state)).toString(16).padStart(8,'0')
   return 'Elsewhere-3D-backup-'+date+'-'+(state.slot?'copy':'run')+'-'+tag+'.json'

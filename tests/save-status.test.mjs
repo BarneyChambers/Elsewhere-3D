@@ -26,6 +26,7 @@ test('the suggested download identifies an instant and a survivor without exposi
   assert.notEqual(a,backupFilename({...original,seed:'Another world'}))
   assert(a<backupFilename({...original,savedAt:at+1}))
   assert.equal(a,backupFilename({...original,savedAt:undefined},at))
+  assert.equal(a,backupFilename({...original,savedAt:Number.MAX_SAFE_INTEGER},at))
   assert.equal(importName({name:'C:\\Users\\Someone\\trip-a.json'}),'trip-a.json')
   assert.equal(importName({name:'/private/path/旅程.json'}),'旅程.json')
 })
