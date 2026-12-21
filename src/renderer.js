@@ -1489,7 +1489,10 @@ export class View {
     const targetFov=power>1&&first>.45?opticFov(angle,power):normal
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,targetFov,power>1?24:9,dt)
     const lensParams=this.screen.portraitLens.value
-    lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
+    // My portrait orbits directly below the eyes. Project the remaining
+    // vertical offset along the lens after orbit and collision adjustments.
+    const inset=g.photo?.subject==='portrait'?(g.photo.eyeY-smoothY)*Math.sin(pitch):.135
+    lensParams.set(Math.max(.41,this.camDistance-inset),g.photo?g.photo.blur*.01:0)
     if(g.talking){
       // Frame the actual survivor on the street. Move the lens inside the
       // first obstruction so a wall cannot cut through a conversation.
