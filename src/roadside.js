@@ -118,8 +118,8 @@ export function guardRails(tile,f,u,v,q,s,e,len,k){
 
 // Straight blocks and curved returns share the same bevel. Adjacent arc
 // sections share the normal at each vertex, keeping their top faces joined.
-function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps){
-  const y=tile.h(a),z=tile.h(b),n=tile.near
+function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps,gradeA=a,gradeB=b){
+  const y=tile.h(gradeA),z=tile.h(gradeB),n=tile.near
   if(Math.abs(z-y)>.404)return
   const top=scale(0xbbad94,tint),lip=scale(0x867c72,tint),span=Math.sqrt(dist2(a,b))
   const left=(d,h)=>at(add(a,na,d),y+h),right=(d,h)=>at(add(b,nb,d),z+h)
@@ -210,6 +210,18 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       const r=random(hash(id,tile.seed))
       return {lo,hi,x,joinA,joinB,id,low:r()<.047,tint:r(.869,1.043)}
     }
+    // Heights outside our grid use the ungraded bank. When the two
+    // centres straddle a sector edge, sample both ends at the shared
+    // grid line, with the same station before the 12 mm joint is cut.
+    function grade(p,station,other){
+      if(!other)return p
+      const [l,t,r,b]=tile.box
+      if(p[0]>l+1&&p[0]<r-1&&p[1]>t+1&&p[1]<b-1)return p
+      const [x,y]=q(other.x,v)
+      if(x>=l&&x<r&&y>=t&&y<b)return p
+      const joint=q(station,v)
+      return [x<l?l:x>=r?r:joint[0],y<t?t:y>=b?b:joint[1]]
+    }
     let previous=clear(start-1),current=clear(start)
     for(let j=start;j<count&&j*pitch<e+1.74;j++){
       const left=previous,draw=current
@@ -222,7 +234,8 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       // stone is owned by a different sector. Ease down on each side
       // of a settled stone instead of leaving its neighbour suspended.
       const rise=(join,other)=>join?.106:!other?.016:low||other.low?.045:.106
-      if(!kerbBlock(tile,a,b,out,out,rise(joinA,left),rise(joinB,current),tint,true))continue
+      if(!kerbBlock(tile,a,b,out,out,rise(joinA,left),rise(joinB,current),tint,true,
+        grade(a,lo,joinA?null:left),grade(b,hi,joinB?null:current)))continue
       if(j%13===5&&!low&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)

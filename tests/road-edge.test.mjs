@@ -30,7 +30,10 @@ test('a settled kerbstone meets both ramps even across a streamed sector edge',(
         if(mat===T.slab&&a[1]===d[1]&&b[1]===c[1])blocks.push({a,b})
       }
     }
-    const sector={fs:[paved],box,h:()=>0,seed:47,owns:p=>p[0]>=box[0]&&p[0]<box[2],near}
+    // Match the graded road at x=64. Outside either grid the bank is
+    // 10 cm higher, as on Karlsbygatan where a stone spans the edge.
+    const h=([x])=>x<box[0]||x>box[2]?.1:0
+    const sector={fs:[paved],box,h,seed:47,owns:p=>p[0]>=box[0]&&p[0]<box[2],near}
     kerbs(sector,paved,[1,0],basis(paved.p[0],[1,0]),box[0]+120,box[2]+120,350,1)
   }
   build(home)
