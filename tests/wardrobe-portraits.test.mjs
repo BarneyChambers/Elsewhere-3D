@@ -11,6 +11,7 @@ import {Tailor} from '../src/wardrobe/tailor.js'
 import {leg} from '../src/wardrobe/patterns.js'
 import {bodice} from '../src/wardrobe/bodice.js'
 import {hand} from '../src/wardrobe/equipment.js'
+import {headgear} from '../src/wardrobe/headgear.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 
@@ -409,6 +410,31 @@ test('close waves and bobs share a continuous strand surface from crown to movin
       assert(b.uv[2*i]>0)
       assert.equal(b.uv[2*i+1],b.uv[2*crown+1])
       assert(b.texels[2*i]>0)
+    }
+  }
+})
+
+test('the Beach tourist ribbon covers the crown all the way around at each detail',()=>{
+  const ray=new Ray(),hit=new Vector3()
+  for(const lod of [0,1,2]){
+    const b=new Tailor(tall,3,lod,42)
+    headgear.sunHat(b,{color:0xd5af71})
+    const low=Math.min(...b.points.map(p=>p.y))
+    for(const [i,p] of b.points.entries())if(p.y===low)assert(b.normals[i].y<-.8)
+    for(const y of [47,54,61])for(let k=0;k<64;k++){
+      const a=(k+.5)*Math.PI/32
+      ray.direction.set(Math.sin(a),0,Math.cos(a))
+      ray.origin.copy(b.fit('Head',0,1640+y,-4)).addScaledVector(ray.direction,-240)
+      let distance=Infinity,red=false
+      for(let i=0;i<b.triangles.length;i+=3){
+        const [u,v,w]=b.triangles.slice(i,i+3)
+        if(!ray.intersectTriangle(b.points[u],b.points[v],b.points[w],false,hit))continue
+        const d=hit.distanceToSquared(ray.origin)
+        if(d>=distance)continue
+        distance=d
+        red=b.color[3*u]>2*b.color[3*u+1]
+      }
+      assert(red,'straw through ribbon at detail '+lod+' height '+y+' angle '+a)
     }
   }
 })

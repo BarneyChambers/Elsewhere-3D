@@ -142,7 +142,11 @@ const hats={
   },
   sunHat(h){
     crown(h)
-    brim(h,187,201,32,ruby)
+    // Roll the outer edge under so the wide underside faces down.
+    h.shell(h.c,[[23,173,187,0,0,h.dark],[28,187,201],[44,100,125]],20)
+    // Match the crown's section and taper, leaving 2–3 mm for the
+    // ribbon. The circular felt hat band cuts into the squarer corners.
+    h.shell(ruby,[[40,102,127,0,-4],[65,99,123,0,-5]],16,.88,0)
     h.dot(ruby,-103,54,50,24,24,17)
   },
   strawHat(h){
