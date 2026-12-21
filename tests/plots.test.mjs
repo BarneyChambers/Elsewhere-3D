@@ -5,7 +5,7 @@ import {Land} from '../src/tiles.js'
 import {dressWindow} from '../src/frontage.js'
 import {shadeCode,shadeUV} from '../src/window-dressing.js'
 import {boundary} from '../src/boundaries.js'
-import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
+import {Batch,BatchLayout,faceNormal,STRIDE,T} from '../src/mesh.js'
 import {contains,dist2,segDist2,lerp,width,tile,surface} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
 
@@ -190,6 +190,13 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
         positions.add(i)
       }
       assert.ok(positions.size>=24)
+      if(mat!==T.hedge)continue
+      for(let i=start;i<start+n;i+=3){
+        const offsets=Array.from(indices.subarray(i,i+3),id=>id*STRIDE)
+        const normal=faceNormal(...offsets.map(k=>data.subarray(k,k+3)))
+        const dot=k=>normal[0]*data[k+3]+normal[1]*data[k+4]+normal[2]*data[k+5]
+        assert.ok(offsets.reduce((sum,k)=>sum+dot(k),0)>0,'outward winding on each face')
+      }
     }
   }
 })

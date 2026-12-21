@@ -32,6 +32,7 @@ function hedge(tile,a,u,v,y,z,h,len,c,r){
   const q=(t,w,lift)=>at(add(add(a,u,t),v,w),ground(t)+lift)
   const width=trim(.194,.221),shoulder=trim(.59,.78)
   const leaf=trim(.81,1.03),rise=trim(-.052,.051)
+  const caps=[]
   for(let i=0;i<4;i++){
     const end=!i||i===3
     const t=[.061,len*.23,len*.79,len-.061][i]
@@ -48,13 +49,17 @@ function hedge(tile,a,u,v,y,z,h,len,c,r){
       if(end)row.push(pos)
       if(i&&k){
         const b=start+k
-        m.indices.push(b-7,b-1,b,b-7,b,b-6)
+        m.indices.push(b-7,b,b-1,b-7,b-6,b)
       }
     }
-    if(end){
-      if(!i)row.reverse()
-      for(let k=1;k<5;k++)m.tri(row[0],row[k],row[k+1],c,T.hedge)
-    }
+    if(end)caps.push(i?row:row.reverse())
+  }
+  // Keep the four profiles contiguous for the strips above. Each cap
+  // has a flat normal and shares its vertices across the end fan.
+  for(let i=0;i<2;i++){
+    const start=m.n,sign=i?1:-1,facing=[sign*u[0],0,sign*u[1]]
+    for(const p of caps[i])m.vertex(p,facing,0,0,T.hedge,c)
+    for(let k=1;k<5;k++)m.indices.push(start,start+k,start+k+1)
   }
   // Keep the five original rolls per spray, including spacing. Gate
   // placement and every later gap on the property use this same stream.
