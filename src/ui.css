@@ -424,6 +424,8 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .journey .note{margin-top:8px}
 .creation .rule{margin:16px 0}
 .creation .choice{padding:clamp(9px,1.65vh,19px) 15px}
+/* Keep the high contrast theme from adding a second check. */
+.creation .choice[aria-pressed]::before{display:none}
 .creation .actions{margin-top:18px}
 @media(max-height:740px){.creation .choice{padding-block:8px}.creation .rule{margin:12px 0}.creation .actions{margin-top:15px}}
 @media(max-width:830px){.createGrid{grid-template-columns:1fr}}
