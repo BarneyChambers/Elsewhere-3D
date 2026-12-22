@@ -1,3 +1,4 @@
+import {fabricAt} from '../stock/workwear.js'
 import {patterns} from './catalogue.js'
 import {survivorIdentity} from './gameplay.js'
 import {inventoryGear,recoverable} from './ratings.js'
@@ -40,7 +41,7 @@ function fabricDifference(g,id,held,stored){
 }
 export function stackNote(g,source,id,deposit=false){
   if(!g.bag[id]||deposit&&!g.cache[source.id]?.[id])return ''
-  const change=fabricDifference(g,id,g.fabrics?.[id],g.storedFabrics?.[source.id]?.[id])
+  const change=fabricDifference(g,id,g.fabrics?.[id],fabricAt(g,source,id))
   return change&&(deposit?'Uses the stored stack’s ':'Uses your stack’s ')+change
 }
 
@@ -51,7 +52,7 @@ export function takeAllNote(g,sources){
   const first=new Map()
   for(const {f,bag} of sources)for(const id in bag){
     if(g.bag[id]||!inventoryGear[id])continue
-    const fabric=g.storedFabrics?.[f.id]?.[id]
+    const fabric=fabricAt(g,f,id)
     if(first.has(id)&&fabricDifference(g,id,first.get(id),fabric))
       return 'Take all keeps the first colour and print in each stack.'
     first.set(id,fabric)

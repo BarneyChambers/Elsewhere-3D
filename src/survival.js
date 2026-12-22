@@ -8,6 +8,7 @@ import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
+import {uniformStock} from './stock/workwear.js'
 import {stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
@@ -365,7 +366,9 @@ export class Survival {
     return bag
   }
   stockContainer(f){
+    const fabrics=f.workwear&&!Object.hasOwn(this.cache,f.id)&&uniformStock(f,this.seedInt)
     const bag=this.cache[f.id]=this.peekLoot(f)
+    if(fabrics)this.storedFabrics[f.id]={...fabrics}
     const car=f.vehicle&&this.vehicles[f.vehicle]
     if(car){
       const originals=Object.keys(bag).filter(isPaper)

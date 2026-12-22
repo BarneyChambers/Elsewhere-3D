@@ -1,3 +1,4 @@
+import {validFabrics} from './wardrobe/recovery.js'
 import {validateSurvivor} from './survivor-save.js'
 import {skies} from './climate.js'
 import {items} from './items.js'
@@ -23,7 +24,10 @@ function check(ok){
   if(!ok)throw Error('Invalid multiplayer checkpoint. The previous save is intact.')
 }
 function validateShared(g,s){
-  check(keys(s,sharedFields)&&s.version===version&&sameWorld(g,s)&&minute(s.clock))
+  // Keep reading the original checkpoint shape. The optional swatches
+  // belong only to shared container stacks, never to the host's outfit.
+  const fabrics=record(s)&&Object.hasOwn(s,'storedFabrics')
+  check(keys(s,fabrics?[...sharedFields,'storedFabrics']:sharedFields)&&s.version===version&&sameWorld(g,s)&&minute(s.clock))
   const c=s.climateControl
   check(c===null||g.mode==='explore'&&keys(c,['sky','rate'])&&(c.sky===''||skies.includes(c.sky))&&
     Number.isFinite(c.rate)&&c.rate>=0&&c.rate<=60)
@@ -31,6 +35,7 @@ function validateShared(g,s){
   check(Array.isArray(s.open)&&s.open.every(id)&&new Set(s.open).size===s.open.length)
   check(all(s.killed,(_,at)=>minute(at)))
   check(all(s.cache,(k,bag)=>container(k)&&all(bag,(item,n)=>Object.hasOwn(items,item)&&Number.isSafeInteger(n)&&n>0&&n<=10000)))
+  if(fabrics)check(all(s.storedFabrics,(k,rows)=>Object.hasOwn(s.cache,k)&&validFabrics(rows,s.cache[k])))
   check(all(s.storedExpiry,(k,dates)=>Object.hasOwn(s.cache,k)&&all(dates,(item,until)=>Object.hasOwn(items,item)&&minute(until))))
   check(all(s.regrowth,(k,until)=>Object.hasOwn(s.cache,k)&&!Object.keys(s.cache[k]).length&&minute(until)))
   check(all(s.finishedShelves,(k,day)=>Object.hasOwn(s.cache,k)&&k.endsWith('/shelf')&&Number.isSafeInteger(day)&&
@@ -75,6 +80,10 @@ export function checkpoint(g,leader){
     cache:select(s.cache,scope),storedExpiry:select(s.storedExpiry,k=>scope(k)&&Object.hasOwn(s.cache,k)),
     regrowth:select(s.harvest.regrowth,scope),finishedShelves:select(s.finishedShelves,scope)
   }:undefined
+  if(shared&&s.storedFabrics){
+    const colours=select(s.storedFabrics,k=>scope(k)&&Object.hasOwn(shared.cache,k))
+    if(Object.keys(colours).length)shared.storedFabrics=colours
+  }
   validateCheckpoint(g,personal,shared)
   // Game.snapshot() deliberately reuses live inventory and actor references.
   // Keep pending writes independent of later play, including travel saves.
@@ -141,6 +150,9 @@ function merge(g,shared,dirty,live){
       }
     }
     g.cache[k]=bag
+    const colours=select(s.storedFabrics?.[k]??{},item=>Object.hasOwn(bag,item))
+    if(Object.keys(colours).length)(g.storedFabrics??={})[k]=colours
+    else if(g.storedFabrics)delete g.storedFabrics[k]
     if(s.storedExpiry[k])g.storedExpiry[k]=s.storedExpiry[k]
     else delete g.storedExpiry[k]
     if(s.regrowth[k]!==undefined)g.harvest.regrowth[k]=s.regrowth[k]

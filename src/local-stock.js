@@ -6,6 +6,7 @@ import {deliveryStock} from './delivery.js'
 import {guns,weapons} from './field-kit.js'
 import {contents,handful,storageBonus} from './stock/supplies.js'
 import {fixtureStock,homes,wild,shopChances,relief,motoring} from './stock/fixtures.js'
+import {uniformStock} from './stock/workwear.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
 
 // All natural civilian stock goes through one gate, including independent
@@ -35,6 +36,17 @@ export function addStock(f,base,seed,skill=0){
     const sealed={}
     equipmentStock(f,(k,n=1)=>sealed[k]=(sealed[k]||0)+n,seed)
     return sealed
+  }
+  const clothes=f.workwear&&uniformStock(f,seed)
+  // A labelled laundry drawer or clothing rail holds the clothes themselves.
+  // The front desk still carries the tenant's normal sales line alongside.
+  if(clothes&&['wardrobe','clothing','cabinet'].includes(f.fitting)){
+    const bag=Object.fromEntries(Object.keys(clothes).map(id=>[id,1]))
+    if(['rail','wardrobe'].includes(f.workwear)&&random(hash(f.id+'/luggage',seed))()<.3){
+      const extra=storageBonus(f.id,'clothes',seed)
+      if(extra)bag[extra]??=1
+    }
+    return bag
   }
   const pool=fixtureStock(f),id=f.stockId??f.id
   base??=pool?handful(id,seed,skill,pool,1,2):contents(id,f.kind,seed,skill)
@@ -87,6 +99,7 @@ export function addStock(f,base,seed,skill=0){
   deliveryStock(f,stock,seed)
   if(!pool||goods||fitting==='trunk')addRecording(f,seed,stock)
   for(const [id,n] of Object.entries(base))stock(id,n)
+  if(clothes)for(const id of Object.keys(clothes))if(!result[id])stock(id)
   equipmentStock(f,put,seed)
   return result
 }

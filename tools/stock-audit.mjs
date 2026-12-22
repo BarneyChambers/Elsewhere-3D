@@ -9,6 +9,7 @@ import {items} from '../src/items.js'
 import {guns} from '../src/field-kit.js'
 import {ordnance} from '../src/ordnance.js'
 import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
+import {acceptsClothes,uniformStock} from '../src/stock/workwear.js'
 import {stockFor,restricted} from '../src/local-stock.js'
 
 // The assertions deliberately check the finished bag against its physical
@@ -20,6 +21,8 @@ export function checkSource(f,bag){
   const tools=implementsByUse[implementUse(f)]??[]
   const issueDesk=f.fitting==='shelf'&&['sporting','police'].includes(f.issue)
   check(Object.keys(bag).length,'empty')
+  if(f.workwear)check(acceptsClothes(f),f.workwear)
+  if(bag.found_chefJacket||bag.found_toque)check(f.workwear==='kitchen','kitchen uniform')
   for(const [id,n] of Object.entries(bag)){
     check(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
     if(!restricted(id))continue
@@ -41,7 +44,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -52,6 +55,12 @@ export function survey(radius){
       if(site)reached.add(site)
       const bag=stockFor(f,key)
       checkSource(f,bag)
+      if(f.workwear){
+        const fabrics=uniformStock(f,key)
+        assert.ok(fabrics,f.id+' missing garments')
+        for(const id of Object.keys(fabrics))assert.ok(bag[id],f.id+' missing '+id)
+        report.workwear[f.workwear]=(report.workwear[f.workwear]||0)+1
+      }
       report.containers++
       const group=f.issue||f.stock||f.fitting||f.kind
       const source=report.sources[group]??={fixtures:0,units:0,guns:0,ammo:0,explosives:0,launchers:0}
@@ -95,6 +104,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   else{
     console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
     console.table(s.sources)
+    console.table(s.workwear)
     console.log(`${s.launchers.length} launchers · all in reserve armouries at 32 m or deeper`)
   }
 }

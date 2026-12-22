@@ -287,6 +287,10 @@ An explosion can also hurt the survivor. The game tracks released objects across
 
 Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
 
+### Finding work clothes
+
+For a clean chef’s set, look in a restaurant or bakery. Walk past the counter and press **Tab** near the kitchen drawers. Look for **Chef’s uniform**. In a small shop the counter itself can hold the set. Check fire stations for turnout gear, boxing gyms for gloves and boots, and postal depots for a courier’s cap. Shoe displays carry footwear. Clothes rails and home wardrobes hold smaller selections in matching fabrics.
+
 ### Taking clothes from a fallen infected
 
 Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef’s jacket**, **Work pants** and **Clogs**. You keep the checked print on the trousers. Click a piece to fill an empty position. If you’re already wearing something there, the new piece goes into your pockets. Choose **Equip** to swap when the old piece will fit in the pack.

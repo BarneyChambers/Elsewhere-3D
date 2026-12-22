@@ -1,3 +1,4 @@
+import {fabricAt} from './stock/workwear.js'
 import {weapons} from './field-kit.js'
 import {recordings} from './recordings.js'
 import {icon} from './icons.js'
@@ -291,7 +292,7 @@ const dyed=new Map()
 export function packStamp(g,id,fallback,source){
   const cut=inventoryGear[id]
   if(!cuts[cut])return stamp(id,fallback)
-  const fabric=source?g.storedFabrics?.[source.id]?.[id]:g.fabrics?.[id]
+  const fabric=source?fabricAt(g,source,id):g.fabrics?.[id]
   const base=fabric?null:g.wardrobe??survivorIdentity(g).state
   const cached=dyed.get(id)
   if(cached&&cached.color===fabric?.color&&cached.pattern===fabric?.pattern&&

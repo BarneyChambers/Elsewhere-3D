@@ -6,12 +6,15 @@ import {outfits} from '../src/survivor.js'
 import {works} from '../src/underworld-branch.js'
 import {storySigns,roomNames} from '../src/underworld-hall.js'
 
+import {presets} from '../src/wardrobe/catalogue.js'
+import {recoverable} from '../src/wardrobe/ratings.js'
+import {byBusiness,byVenue,ranges} from '../src/stock/workwear.js'
 import {restricted} from '../src/local-stock.js'
 import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/2'
+export const contentFormat='elsewhere3d.content/3'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -98,9 +101,41 @@ function checkRecipes({items,skills,trades,recipes}){
   }
 }
 
+function checkClothes(table,items){
+  const root='supply.workwear'
+  fields(table,root,['byBusiness','byVenue','ranges'])
+  fields(table.ranges,root+'.ranges',Object.keys(ranges))
+  for(const [key,entries] of Object.entries({byBusiness,byVenue})){
+    fields(table[key],root+'.'+key,Object.keys(entries))
+    for(const [place,line] of Object.entries(table[key])){
+      ref(table.ranges,line,root+'.'+key+'.'+place)
+      need(line===entries[place],root+'.'+key+'.'+place,'wrong clothing supplier')
+    }
+  }
+  for(const [line,row] of Object.entries(table.ranges)){
+    const path=root+'.ranges.'+line
+    fields(row,path,['name','presets','chance','limit','slots'])
+    text(row.name,path+'.name')
+    need(Number.isFinite(row.chance)&&row.chance>0&&row.chance<=1,path+'.chance','expected a probability')
+    need(Number.isSafeInteger(row.limit)&&row.limit>=0&&row.limit<=12,path+'.limit','invalid stock limit')
+    need(Array.isArray(row.slots)&&row.slots.join(' ')===ranges[line].slots.join(' '),path+'.slots','wrong clothing slots')
+    for(const id of list(row.presets,path+'.presets')){
+      const preset=presets[id-1]
+      need(Number.isSafeInteger(id)&&!!preset&&!preset.stagewear&&ranges[line].presets.includes(id),path+'.presets','invalid uniform')
+      const parts=preset.items.map(k=>recoverable.get(k)).filter(p=>p&&(!row.slots.length||row.slots.includes(p.slot)))
+      need(parts.length,path+'.presets','empty clothing stock')
+      for(const p of parts){
+        ref(items,p.id,path)
+        need(!items[p.id].exclusive&&items[p.id].slot===p.slot,path,'invalid wearable '+p.id)
+      }
+    }
+  }
+}
+
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','implementsByUse','issue','motoring','serviceKits','relief'])
+    'companies','stalls','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+  checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
     refs(items,pool,path,n)
