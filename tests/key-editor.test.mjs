@@ -144,6 +144,32 @@ test('HUD, action strip and accessible inventory refresh without changing items 
   assert.equal(actionSlots(g),baseline)
 })
 
+test('driving starts with the current accelerator, steering and brake bindings',t=>{
+  t.after(()=>bindings.load())
+  const car={v:0},g={driving:'car',vehicles:{car},speed:0}
+  const keys=()=>helpKeys(g).replace(/<[^>]+>/g,'')
+  assert.match(keys(),/^Accelerate WSteer A DBrake \/ reverse S/)
+  for(const [i,id] of ['gas','steerLeft','steerRight','reverse'].entries())assert(bindings.assign(id,0,'Numpad'+i).ok)
+  assert.match(keys(),/^Accelerate Num 0Steer Num 1 Num 2Brake \/ reverse Num 3/)
+  g.cockpit=true
+  assert.match(keys(),/^Accelerate Num 0Steer Num 1 Num 2Brake \/ reverse Num 3/)
+  g.padHints=true
+  assert.match(keys(),/^Accelerate RTSteer LSBrake \/ reverse LT/)
+})
+
+test('boot and exit hints return at the same speeds as the actions, including sideways motion',()=>{
+  const car={v:0},g={driving:'car',vehicles:{car},speed:0}
+  for(const [v,side,boot,exit] of [[0,0,true,true],[.35,0,true,true],[.35,.1,false,true],
+    [1.48,0,false,true],[1.49,0,false,false],[-15,0,false,false],[0,-15,false,false],[.1,0,true,true]]){
+    car.v=v;car.lateral=side;g.speed=Math.hypot(v,side)
+    assert.equal(helpKeys(g).includes('Boot'),boot)
+    assert.equal(helpKeys(g).includes('Get out'),exit)
+    assert.equal(helpKeys({...g,padHints:true}).includes('Get out'),exit)
+  }
+  car.airborne=true
+  assert(!helpKeys(g).includes('Get out'))
+})
+
 test('current action captions appear consistently on every surface, including shifted alternatives',t=>{
   t.after(()=>bindings.load())
   for(const [id,code] of [['aim','Numpad7'],['reload','Numpad3'],['climb','KeyL'],['sight','Numpad1'],

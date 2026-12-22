@@ -81,7 +81,7 @@ import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
 import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
-import {driveStep,roadSpeed} from './chassis.js'
+import {driveStep,roadSpeed,withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
 import {restoreBreaks,settleBreaks} from './breakage.js'
 import {RoadLife} from './road-life.js'
@@ -820,7 +820,7 @@ export class Game extends Survival{
   }
   bootSource(){
     const car=this.targetCar()
-    if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
+    if(!car||!this.canReachCar(car)||!withinBootSpeed(car))return
     if(isBike(car)){
       const plan=coachPlan(car)
       return {...manifest(car),capacity:plan.capacity,p:car.p,name:carName(car)+' · '+luggageName(plan)}
@@ -831,7 +831,7 @@ export class Game extends Survival{
   boot(){
     const car=this.targetCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
-    if(roadSpeed(car)>.35){this.message(isBike(car)?'Stop to access luggage':'Stop to access the boot');return}
+    if(!withinBootSpeed(car)){this.message(isBike(car)?'Stop to access luggage':'Stop to access the boot');return}
     const f=this.bootSource()
     this.sound(isBike(car)?'pack':'boot');this.openLoot(f)
     return f
@@ -932,9 +932,9 @@ export class Game extends Survival{
     const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
       if(v.id!==this.driving)return
-      if(bike&&roadSpeed(v)>.71){this.message('Brake to a stop before dismounting');return}
+      if(bike&&!withinExitSpeed(v)){this.message('Brake to a stop before dismounting');return}
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
-      if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
+      if(!withinExitSpeed(v)||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
       const stand=bike.pedal&&!recoveryExit&&bicycleParking(this,v)
       const spot=recoveryExit??(bike?dismount(this,v,false,stand):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))

@@ -1,4 +1,5 @@
 import {driveReadout} from '../road-tests.js'
+import {withinBootSpeed,withinExitSpeed} from '../chassis.js'
 import {coastDisplay} from '../coast-run.js'
 import {readableDistance} from '../geo.js'
 import {coachPlan} from '../coach/plan.js'
@@ -54,7 +55,8 @@ export function bikeKeys(g,v){
     (v.manual?key('Shift',pad?'LB RB':keyText('downshift')+' '+keyText('upshift')):''):''
   const aux=key(p.pedal?'Bell':'Horn',drive('horn','L3'))+key('Lights',drive('lights','↑'))+
     key(g.cockpit?'Chase view':'Rider view',drive('cockpit','Y'))+key('Look back',drive('rear','R3'))
-  const stop=g.speed<.72?key(luggageName(p),keyText('boot'))+key('Dismount',keyText('exit'))+
+  const luggage=withinBootSpeed(v)?key(luggageName(p),keyText('boot')):''
+  const stop=withinExitSpeed(v)&&!v.airborne?key('Dismount',keyText('exit'))+
     (p.sidecar?'':key('Park upright',keyText('stand'))):''
-  return input+gears+aux+stop
+  return input+gears+aux+luggage+stop
 }

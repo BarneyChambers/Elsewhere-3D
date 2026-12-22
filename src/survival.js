@@ -93,9 +93,14 @@ export class Survival {
   get capacity(){return kgLimit(this)}
   get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
-  message(text,duration=3.35){
+  clearMessage(group){
+    const i=this.messages.findIndex(m=>m.group===group)
+    if(i>=0)this.messages.splice(i,1)
+  }
+  message(text,duration=3.35,group){
+    if(group)this.clearMessage(group)
     if(this.messages.at(-1)?.text===text)this.messages.pop()
-    this.messages.push({text,until:this.time+duration})
+    this.messages.push({text,until:this.time+duration,group})
     if(this.messages.length>4)this.messages.shift()
   }
   log(text){
