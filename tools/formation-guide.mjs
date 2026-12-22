@@ -41,7 +41,8 @@ export function formationCards(engine){
       cross,span:Math.round(passage&&!cross?passage.at(-1).u-passage[0].u:2*half),camera,
       ...(s.structure&&{beds:s.structure.beds,spacing:s.structure.spacing}),
       ...(s.basin&&{basin:true,walk:formPoint(s,-.61*s.a,0),headingIn:angle}),
-      ...(s.slide&&{walk,headingIn:angle,volume:Math.round(s.slide.volume),runout:s.slide.runout}),
+      // Limit only the display distance. Keep the atlas route and camera exact.
+      ...(s.slide&&{walk,headingIn:angle,volume:Math.round(s.slide.volume),runout:+s.slide.runout.toFixed(9)}),
       ...(passage&&{walk:passage[0].p,headingIn:Math.atan2(passage[8].p[0]-passage[0].p[0],
         passage[0].p[1]-passage[8].p[1])}),
       picture:existsSync(file)?'data:image/webp;base64,'+readFileSync(file).toString('base64'):null})

@@ -23,6 +23,8 @@ for(const [index,card] of cards.entries())test(card.model+' transports a cut and
   const {s,main,report}=surveyPair(w,land,card,{replay:index%4===0})
   assert.ok(main.features.some(f=>f.formation?.part==='runout'&&!f.tags['change:profile']))
   assert.ok(s.slide.descent>0&&s.slide.volume>0)
+  assert.equal(card.runout,+s.slide.runout.toFixed(9))
+  assert.ok(Math.abs(card.runout-s.slide.runout)<1e-9)
   assert.ok(report.facts.some(([label])=>label==='Volume moved'))
   if(s.slide.settlement){
     assert.ok(report.facts.some(([label])=>label==='Loose layer'))

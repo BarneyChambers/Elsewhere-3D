@@ -29,6 +29,18 @@ const heroClips=[...travelLoops,'Idle_Loop','Swim_Fwd_Loop','Swim_Idle_Loop','Si
   'Fixing_Kneeling','Chest_Open','PickUp_Table','Interact']
 const check=(ok,why)=>{if(!ok)throw Error('Character pack · '+why)}
 
+// Trigonometry can leave different low bits near zero on ARM and x64.
+// Round only the finished transforms, after all poses have been sampled.
+// Canonical positive zero also keeps the byte planes and their digest stable.
+export function stabilizePoses(data){
+  for(let i=0;i<data.length;i++){
+    const v=data[i]
+    check(Number.isFinite(v),'non-finite pose')
+    const units=Math.round(v*1e9)
+    data[i]=units===0?0:units/1e9
+  }
+}
+
 export function shuffle(data,n){
   const stride=n*16,count=data.length/stride
   check(Number.isInteger(count)&&count>0,'frame length')
@@ -234,7 +246,7 @@ export async function packCharacters({retain=false}={}){
   }
   const atlas=new RagdollAtlas({image:{data:reference}},sources,rows,new WeakMap(),injuredRows*sources.length)
   bakeInjuries(atlas,rows*sources.length,FRAMES+1)
-  check(reference.every(Number.isFinite),'non-finite pose')
+  stabilizePoses(reference)
   const bytes=shuffle(reference,joints.length),decoded=new Float32Array(reference.length)
   unshuffle(bytes,joints.length,count,decoded)
   const sha256=digest(reference)

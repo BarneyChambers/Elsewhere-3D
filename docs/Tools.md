@@ -4,6 +4,12 @@
 
 Run the commands from the repository root. For a new checkout, follow the [installation instructions](../README.md#run-locally) first.
 
+## Comparing builds
+
+Build the same clean game revision, pinned atlas and lockfile on each machine. Use the Node and pnpm versions in the [parity workflow](../.github/workflows/atlas-parity.yml). Run `pnpm build --parts` and `pnpm verify:release`. The candidate jobs print the same component sizes and SHA-256 digests. The log contains no game assets.
+
+Compare the game and atlas manifests first. If the game build codes differ, check the scripts, styles, licences, embedded atlas and character report in the build log. If the codes match but the HTML files differ, compare the named payloads. The release payload includes the source revision, so a GitHub test merge and a local topic commit can differ there. The asset register records the latest change visible in each checkout. Shallow histories can show a different commit for an identical asset.
+
 ## Updating an existing checkout
 
 The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.

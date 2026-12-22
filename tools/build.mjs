@@ -5,7 +5,7 @@ import {motorPool} from './motor-pool.mjs'
 import {boatStudio} from './boat-studio.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
-import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
+import {recordArtifact,sha256} from '../Elsewhere/tools/artifact.mjs'
 import {playerGuide} from './player-help.mjs'
 import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
@@ -63,8 +63,7 @@ export async function compile({lightingCheck=false,textPreview}={}){
     source('src/ui.css')+source('src/marquee.css')+source('src/inventory.css')+source('src/garage.css')+source('src/tapes.css')+source('src/motor-book.css')+source('src/boats/book.css')+source('src/wildlife.css')+source('src/postcards.css')+source('src/vitals.css')+
     source('src/wardrobe/studio.css')+source('src/accessibility.css')
   const licenses=noticeMarkup(distributionNotices('game'))
-  const compare=process.argv.includes('--parts')||process.env.GITHUB_JOB==='candidate'
-  const {rigs,townspeople,crowd,report,reference}=await packCharacters({retain:compare})
+  const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).sort().filter(n=>n.endsWith('.bin'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/wildlife/'+n)))]))
   const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).sort().filter(n=>n.endsWith('.glb'))
@@ -83,49 +82,24 @@ export async function compile({lightingCheck=false,textPreview}={}){
   // Each independent block can stay one byte per character even if another
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
-  const build=createHash('sha256').update(game).update(worker).update(raster).update(tailor).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
+  // Keep the protocol inputs in their original order. The optional log identifies
+  // the first differing component without printing any code or asset contents.
+  const trace=process.argv.includes('--parts')||process.env.GITHUB_JOB==='candidate'
+  const token=createHash('sha256')
+  for(const [name,value] of Object.entries({game,worker,raster,tailor,css,licenceStyle,licenses,atlas})){
+    token.update(value)
+    if(trace)console.log('Build input',name,Buffer.byteLength(value),sha256(value))
+  }
+  if(trace)console.log('Character report',report.sha256,'crowd',report.crowd.sha256)
+  const build=token.update(report.sha256).digest('hex')
   const release=releaseInfo(build,textPreview?'language-preview':lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
   const data={build,release,art:menu,trips,formations:formationCards(),buildings:venueCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,tailor,worker:pack(worker),atlas:pack(atlas)}
   if(textPreview)data.language=textPreview.language
-  const blocks=Object.entries(data).map(([name,values])=>
-    '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
-  ).join('\n')
-  // Split a platform mismatch by build input without logging the assets themselves.
-  if(compare){
-    const digest=value=>createHash('sha256').update(value).digest('hex')
-    const parts={game,worker,raster,tailor,css,licenceStyle,licenses,atlas,characters:JSON.stringify(report)}
-    for(const [name,value] of Object.entries(parts)){
-      const buf=Buffer.from(value)
-      console.log('Build input',name,buf.length,digest(buf))
-      const sections=[]
-      for(let i=0;i<buf.length;i+=8192)sections.push(digest(buf.subarray(i,i+8192)).slice(0,8))
-      console.log('Build ranges',name,sections.join(' '))
-    }
-    for(const [i,c] of report.characters.entries())console.log('Character input',i,digest(JSON.stringify(c)))
-    console.log('Crowd input',JSON.stringify(report.crowd))
-    const sample=reference.slice()
-    for(const limit of [0,1e-20,1e-16,1e-14,1e-12,1e-10,1e-9,1e-8,1e-7,1e-6,1e-5,1e-4,1e-3,.01,.1,1,10]){
-      let changes=0
-      for(let i=0;i<reference.length;i++){
-        const v=reference[i]
-        sample[i]=Math.abs(v)<=limit?0:v
-        if(!Object.is(sample[i],v))changes++
-      }
-      console.log('Pose threshold',limit,changes,digest(sample))
-    }
-    for(const precision of [1e9,1e8,1e7,1e6,1e5]){
-      for(let i=0;i<reference.length;i++)sample[i]=Math.round(reference[i]*precision)/precision||0
-      console.log('Pose precision',precision,digest(sample))
-    }
-    for(const card of data.formations){
-      const {model,walk,headingIn,spacing,runout,centre,camera}=card
-      console.log('Formation input',model,JSON.stringify({walk,headingIn,spacing,runout,centre,camera}),digest(JSON.stringify(card)))
-    }
-    for(const line of blocks.split('\n')){
-      const name=line.split('>',1)[0].split('"')[3]
-      console.log('Payload',name,Buffer.byteLength(line),digest(line))
-    }
-  }
+  const blocks=Object.entries(data).map(([name,values])=>{
+    const block='<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
+    if(trace)console.log('Payload',name,Buffer.byteLength(block),sha256(block))
+    return block
+  }).join('\n')
   const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=source('src/shell.html')
     .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)
