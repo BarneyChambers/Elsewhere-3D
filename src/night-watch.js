@@ -28,13 +28,13 @@ export function watchSeconds(g,watch){
   return Math.max(1,Math.ceil((watch.end-g.clock)/MINUTES_PER_SECOND-1e-9))
 }
 
-// Swift bodies already have a distinct pace roll (3.87–4.75 m/s, versus
-// 2.18–3.53). Use that roll to keep runners recognisable across saves and
-// hosts. Never write the night sprint back into the permanent pursuit roll.
+// The fastest 16 of the 80 permanent pursuit rolls become runners. Using
+// the separate pursuit stream matters here. The body roll overlaps the
+// roll that admits occupants at some addresses, biasing whole streets.
 export function nightRunner(z){
-  return z.pace>=3.87
+  return z.pursuit>=RUN_SPEED*.84
 }
 
 export function pursuitLimit(z,night){
-  return night&&nightRunner(z)?RUN_SPEED*(1.08+.1*Math.min(1,(z.pace-3.87)/.88)):z.pursuit
+  return night&&nightRunner(z)?RUN_SPEED*1.08+(z.pursuit-RUN_SPEED*.84)*2/3:z.pursuit
 }

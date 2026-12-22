@@ -198,6 +198,14 @@ Try [meeting Ari on the Rye seed](http://127.0.0.1:4173/#seed=Rye&x=-3959355.630
 
 ![Ari outside a shop in the Rye world](screens/ari.jpg)
 
+## Lanterns and night runners
+
+In Survival, dusk and dawn follow the sun at your location. At night, infected react to sounds from 2.5 times as far away, keep searching for 2.5 times as long and recover between attacks 2.5 times as fast. The fastest fifth can outrun a healthy sprint. A closed door still breaks sight and a thick wall muffles your footsteps.
+
+New survivors carry a **watch lantern** on a belt hook. On foot, press **Shift+F** or open **Tab → Belt hook → Watch lantern → Place**. Move to line up the preview, then press **E** to set it down. Face it and press **E** to pack it again. With no lantern in your pack, **Shift+F** opens its recipe. Craft another with one battery, one wire and one scrap metal under **B → Camp**. Save a separate battery for the radio mast.
+
+The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows.
+
 ## Pursuit and injuries
 
 [Break a pursuit](../README.md#infected-in-the-sandbox) by cutting sight, then moving quietly. Use a lure to move a group out of a room. For a fight on several floors, try [Stonview](http://127.0.0.1:4173/?visit=metro-siege) in Survival.

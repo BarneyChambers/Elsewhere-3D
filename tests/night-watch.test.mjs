@@ -113,7 +113,9 @@ test('only the swift minority can catch a healthy sprint at night, with the orig
   const g=world()
   const sample=Array.from({length:2000},(_,i)=>infected('night-test/'+i,[0,16],g.seedInt))
   const swift=sample.filter(nightRunner)
-  assert(swift.length>350&&swift.length<550)
+  const rolls=Array.from({length:80},(_,i)=>({pursuit:RUN_SPEED*((i+20)/100)}))
+  assert.equal(rolls.filter(nightRunner).length,16)
+  assert(swift.length>340&&swift.length<460)
   for(const z of sample){
     assert.equal(pursuitLimit(z,false),z.pursuit)
     assert.equal(pursuitLimit(z,true)>RUN_SPEED,nightRunner(z))
