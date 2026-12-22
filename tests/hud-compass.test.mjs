@@ -229,3 +229,22 @@ test('moving path previews omit the fixed look-ahead distance and a pin stays on
     assert.match(layers.markers.html,/8 m/)
   }
 })
+
+test('a fading place name releases its space before the next countdown and can appear again',t=>{
+  const {g,layers}=hud(t)
+  const paint=()=>drawHud(g,{eyeView:{},project:()=>null},{minimap:false,hints:false},{})
+  g.time=g.introAt=3
+  paint()
+  assert.equal(layers.intro.style.opacity,'1')
+  assert.equal(layers.intro.hidden,false)
+  g.time+=3.6
+  paint()
+  assert.equal(layers.intro.style.opacity,'0')
+  assert.equal(layers.intro.hidden,false)
+  g.time+=.7
+  paint()
+  assert.equal(layers.intro.hidden,true)
+  g.introAt=g.time
+  paint()
+  assert.equal(layers.intro.hidden,false)
+})

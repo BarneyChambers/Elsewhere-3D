@@ -41,11 +41,35 @@ function watchHint(g,night,urgent,lit){
 }
 
 const change=(el,field,value)=>{if(el[field]!==value)el[field]=value}
-// Reserve the watch's part of the skyline for projected waypoints. The
-// relative sizes follow the HUD zoom and short-screen layout, without
-// forcing a browser layout pass for every camera movement.
+// A caption can wrap and the compass shifts right at high HUD zoom.
+// Reuse the visible rectangles between layout changes. Panning the
+// camera must never trigger a synchronous measurement on each frame.
+const layouts=new WeakMap()
+function trackLayout(el){
+  const doc=el.ownerDocument,Observer=doc?.defaultView?.ResizeObserver
+  const layout={}
+  layouts.set(el,layout)
+  if(Observer){
+    const captions=doc.getElementById('soundCaptions')
+    const observer=new Observer(()=>{
+      layout.watch=el.getBoundingClientRect()
+      layout.captions=captions.getBoundingClientRect()
+    })
+    for(const node of [el,captions,el.parentElement,doc.getElementById('hud')])observer.observe(node)
+  }
+  return layout
+}
+
 export function watchClearance(el,x,scale,width,height){
   if(el.hidden||!height||!width)return 0
+  const layout=layouts.get(el)||trackLayout(el)
+  if(layout.watch?.height){
+    const edge=44*scale,centre=x*width
+    const bottom=r=>r.height&&centre>=r.left-edge&&centre<=r.right+edge?r.bottom:0
+    const space=Math.max(bottom(layout.watch),bottom(layout.captions))
+    return space?(space+27*scale)/height:0
+  }
+  // First paint, or a browser without ResizeObserver.
   const w=width/scale,h=height/scale
   if(Math.abs(x-.5)*w>Math.min(225,w*.19+40))return 0
   const extra=el.dataset.lit==='true'||el.dataset.sky==='dusk'||el.dataset.sky==='last'||el.dataset.reveal==='true'
