@@ -2,7 +2,7 @@ import {releaseFocus} from './field-state.js'
 
 // HUD overlays pass mouse drags through to the world. On touchscreens,
 // cancel the compatibility mouse event before it can become a world tap.
-export function bindHudTaps(canvas,targets,activate){
+export function bindHudTaps(canvas,{hotbar,...panels},activate){
   let tap
   const hit=(e,el)=>{
     const r=el.getBoundingClientRect()
@@ -12,6 +12,11 @@ export function bindHudTaps(canvas,targets,activate){
   canvas.addEventListener('pointerdown',e=>{
     tap=null
     if(e.pointerType!=='touch')return
+    // The strip is replaced when an item is used or a vehicle takes
+    // over the controls. Keep the pressed node until release so a new
+    // item under the same finger cannot be used by mistake.
+    const targets={...panels}
+    hotbar?.querySelectorAll('.slot').forEach((el,i)=>{targets['slot'+(i+1)]=el})
     for(const [id,el] of Object.entries(targets)){
       if(!hit(e,el))continue
       e.preventDefault()

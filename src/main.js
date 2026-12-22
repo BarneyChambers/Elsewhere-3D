@@ -969,6 +969,19 @@ class App{
     console.error('Elsewhere 3D stopped',details.code)
     this.loading=false;$('loading').hidden=true;this.show('error',details)
   }
+  // Keyboard and touch share the same safety check, placement preview
+  // and network command. A touch selects a slot, not a physical key.
+  useBarSlot(action){
+    const g=this.game,index=actionKeys.indexOf(action.code)
+    if(index<0||!g.actionBar||g.dead||g.health<=0)return
+    const risk=riskyShortcut(g,index)
+    if(risk){this.show('pack',{inspectItem:risk});return}
+    const item=g.actionBar[index]
+    if(isCampItem(item)&&g.bag[item]&&this.startPlacement(item))return
+    if(this.online?.dedicated)this.online.command(keyAction(action.code))
+    wakeControls(g)
+    useAction(g,index)
+  }
   startPlacement(type){
     const g=this.game
     if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
@@ -1835,11 +1848,7 @@ class App{
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
         return
       }
-      const slot=actionKeys.indexOf(key)
-      const risk=slot<0?null:riskyShortcut(g,slot,e.shiftKey)
-      if(risk){this.show('pack',{inspectItem:risk});return}
-      const campItem=slot<0?null:g.actionBar?.[slot]
-      if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
+      if(action.id.startsWith('slot'))return this.useBarSlot(action)
       if(g.helm&&key==='KeyV'&&e.shiftKey){
         this.show('journal',{group:'Boats'})
         return
@@ -1924,10 +1933,6 @@ class App{
         const v=g.vehicles[g.driving]
         indicate(v,key==='KeyG'?2:key==='Comma'?-1:1,g.time)
       }else if(key==='KeyG'&&e.shiftKey)g.use('lure')
-      else{
-        const index=actionKeys.indexOf(key)
-        if(index>=0){wakeControls(g);useAction(g,index);return}
-      }
       if(key==='Backspace'&&g.driving&&g.vehicles[g.driving]?.tow){
         e.preventDefault()
         if(couple(g))this.save()
@@ -1986,10 +1991,12 @@ class App{
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
     },{passive:false})
-    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective')},id=>{
+    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective'),hotbar:$('hotbar')},id=>{
       const g=this.game
       if(!this.playing||this.loading||this.graphicsLost||!g||g.dead)return
-      if(!controlActions.get(id).contexts.includes(playContext(g)))return
+      const action=controlActions.get(id)
+      if(!action?.contexts.includes(playContext(g)))return
+      if(id.startsWith('slot'))return this.useBarSlot(action)
       this.show(id,id==='journal'?{group:g.objective().journal}:undefined)
     })
     canvas.onmousedown=e=>{
