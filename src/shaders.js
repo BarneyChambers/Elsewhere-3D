@@ -1226,7 +1226,7 @@ uniform sampler2D signs;
    vec4 ink=texelFetch(splat,clamp(p,ivec2(0),size-1),0);
    if(ink.a!=1.)return vec3(0.);
    int code=int(ink.r*255.+.5),m=code>>3,k=code&7;
-   if(m==27){
+   if(m==27||(m<=19&&k!=3&&k!=4&&abs(ink.b-129./255.)<.001)){
      float offset=k<3?float(k):k>=5?float(k-2):6.;
      return vec3(0.,0.,1.-offset/6.);
    }
@@ -1316,6 +1316,9 @@ vec3 seaRock(vec3 face,vec3 n,vec3 pigment,float d,out float tide){
  ${causticLight}
 #endif
 #ifdef TERRAIN
+ vec3 asphalt(vec2 uv,vec3 coarse,vec3 fine,vec3 tar){
+   return mix(vec3(.23,.241,.259),tar,.64)*(.30+1.39*coarse.r+fine.g*.85)*(.844+.265*noise2(uv*.58));
+ }
  ${waterFragment}
  ${wakeShader}
 #endif
@@ -1384,7 +1387,7 @@ void main(){
  float paved=m==3?1.:0.;
  int subcell=groundRed&7;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
-    (m<=4||m==19||m==27)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
+    (m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    vec3 blend=walkBlend(st,size);
    float close=1.-smoothstep(29.,42.,d);
    // The loose shoulder is swept by tyres and ploughs. Let the strip
@@ -1400,8 +1403,7 @@ void main(){
    vec3 coarse=tex(11,uv*.051);
    vec3 fine=tex(1,uv*.39);
    vec3 tar=tex(28,uv*.194+coarse.gb*.057);
-   albedo=mix(vec3(.23,.241,.259),tar,.64)*(.30+1.39*coarse.r+fine.g*.85);
-   albedo*=.844+.265*noise2(uv*.58);
+   albedo=asphalt(uv,coarse,fine,tar);
    if(m==15)albedo*=1.15;
    if(m==14)albedo=tex(4,uv*.64)*.76;
    if(m==20){
@@ -1620,6 +1622,15 @@ void main(){
      }else albedo*=.97+.21*row*ridge;
    }
    if(m==9)albedo*=.79;
+ }
+ // Continue the last centimetres of bitumen over loose aggregate.
+ // A hard change in the underlying colour reveals the pixel grid even
+ // after the snow itself has been filtered.
+ if(swept>.54&&band==255.&&m!=5&&
+    (m==27||(subcell!=3&&subcell!=4&&abs(inkCell.b-129./255.)<.001))){
+   vec3 coarse=tex(11,uv*.051);
+   vec3 tar=asphalt(uv,coarse,tex(1,uv*.39),tex(28,uv*.194+coarse.gb*.057));
+   albedo=mix(albedo,tar,smoothstep(.54,.89,swept+grit-.07));
  }
  bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;

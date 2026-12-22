@@ -847,16 +847,36 @@ export function paint(tile,res=1024) {
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
     dryRoadEdges(tile,res,baseMaterial,roads,sorted),roads.some(([f])=>roadEdge(f).walk))
   for(const stamp of clipped)edgeShade(mask,res,...stamp)
+  // The road edge is a continuous distance field, whether gravel or
+  // soil lies underneath. Retain the two neutral low-bit values 3 and 4.
+  const edgeCode=across=>{
+    const n=Math.min(6,Math.floor(across*16))
+    return n<3?n:n<6?n+2:4
+  }
   gravelPixels(tile,res,(k,across)=>{
     const m=mask[k]>>3,b=mask[k+2]
     if(m===sea||b!==128&&!(m===field&&mask[k+3]===255&&b>=112&&b<128))return
     mask[k+2]=128
-    // Encode distance from the actual carriageway in the three spare
-    // low bits of the verge ink. Leave 3 and 4 for unmarked gravel.
-    const fringe=Math.min(6,Math.floor(across*16))
-    mask[k]=groundInk(roadMaterials.gravel)+(fringe<3?fringe-4:fringe<6?fringe-2:0)
+    mask[k]=roadMaterials.gravel*8+edgeCode(across)
     mask[k+1]=Math.min(mask[k+1],177)
     tile.terrainMaterials|=1<<roadMaterials.gravel
+  },(k,across,f)=>{
+    const m=mask[k]>>3
+    if(m===sea||m===paving||m===asphalt||m>=20||mask[k+3]!==255||mask[k+2]!==128)return
+    // A diagonal blend and its neighbour can both resolve to an
+    // intermediate material. Trust the surveyed edge on the inside.
+    if(across<0){
+      const road=roadInk(f.tags,f.roadSurface)
+      mask[k]=groundInk(road)
+      tile.terrainMaterials|=1<<road
+      return
+    }
+    const part=edgeCode(across)
+    if(part===4)return
+    // Blue 129 is within the unpainted tolerance. Distinguish the
+    // ploughed soil from a pavement without changing the ground type.
+    mask[k+2]=129
+    mask[k]=m*8+part
   })
   if(tile.batter&&tile.terrainMaterials&(1<<field))trimCrops(mask,res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)

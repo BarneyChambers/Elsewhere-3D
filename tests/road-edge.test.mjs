@@ -346,3 +346,37 @@ test('gravel stops at the rounded junction even where the shoulder cuts inside t
   assert.ok(curved.size>0&&curved.size<plain.size)
   for(const k of curved)assert.ok(plain.has(k))
 })
+
+test('the ploughed edge follows both bare and gravel shoulders across diagonal sectors',()=>{
+  const a=[-92,-43],b=[214,47],v=normal(unit(sub(b,a)))
+  for(const box of [home,next])for(const res of [256,512,1024]){
+    const step=128/res
+    const sample=points=>{
+      const f=line('Hill',points,main.tags),strip=new Map()
+      const record=bank=>(k,d)=>strip.set(k,[bank,d])
+      gravelPixels({box,fs:[f]},res,record(true),record(false))
+      return strip
+    }
+    const strip=sample([a,b]),back=sample([b,a])
+    assert.equal(strip.size,back.size)
+    assert.ok([...strip.values()].some(([bank,d])=>bank&&d>.05))
+    assert.ok([...strip.values()].some(([bank,d])=>!bank&&d>.05))
+    assert.ok([...strip.values()].some(([,d])=>d< -step*.8))
+    let count=0
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const x=box[0]+(i+.5)*step-a[0],z=box[1]+(j+.5)*step-a[1]
+      const dist=Math.abs(x*v[0]+z*v[1])-width(main.tags)*.5
+      if(dist< -Math.min(.5,step*1.5)||dist>=.5)continue
+      const k=(i+res*j)*4
+      for(const result of [strip,back]){
+        assert.ok(result.has(k),'gap at '+[i,j,res])
+        const [bank,across]=result.get(k)
+        assert.ok(Math.abs(across-dist)<1e-6)
+        if(dist<0)assert.equal(bank,false)
+      }
+      assert.equal(strip.get(k)[0],back.get(k)[0])
+      count++
+    }
+    assert.equal(strip.size,count)
+  }
+})
