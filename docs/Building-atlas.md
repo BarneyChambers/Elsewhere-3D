@@ -1,6 +1,8 @@
 # Building atlas
 
-Add a query from the last column to the game URL. Each visit starts a fresh Explore game at a reviewed approach to a real building. Walk to the entrance and press **E** to open it. The bunker visit starts below ground on the lower security concourse, reached on foot from the U9 railway via the civil defence stairs. The coordinates are east and south in Elsewhere metres.
+Open **Postcards → Buildings** on the main menu. Pick a type, choose a photograph and use **Look inside** to see the room. **Visit building** starts a new Exploration save without moving your current survivor.
+
+For a direct visit, append the query in the last column to the game URL. Walk to the entrance and press **E** to open it. The bunker visit starts below ground on the lower security concourse, reached on foot from the U9 railway via the civil defence stairs. The coordinates are east and south in Elsewhere metres.
 
 | Design | Place | Seed | Approach | Game query |
 | --- | --- | --- | --- | --- |

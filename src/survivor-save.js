@@ -373,7 +373,7 @@ function validate(state,seed,cache){
   if(state.bleed!==undefined)check(within(state.bleed,0,4),'bleeding')
   for(const k of ['wet','rain','snow','packSnow'])if(state[k]!==undefined)check(within(state[k],0,1),k)
   for(const k of ['notes','serial','wave','kitRevision'])if(state[k]!==undefined)check(integer(state[k]),k)
-  for(const k of ['crouch','torch','testKit','issuedCamp','cockpit','telemetry','telemetryKnown'])
+  for(const k of ['crouch','walkView','torch','testKit','issuedCamp','cockpit','telemetry','telemetryKnown'])
     if(state[k]!==undefined)check(typeof state[k]==='boolean',k)
   for(const k of ['stamina','food','water','energy','warmth','mood','pain','infection','illness','charge'])
     if(state[k]!==undefined)check(within(state[k]),k)

@@ -115,6 +115,9 @@ export function enterBuildingVisit(g,key){
   if(visit.floor!==undefined&&floor?.kind!=='metro')throw Error('Bunker floor unavailable')
   const y=floor?.y??g.space.height(p)
   if(!g.space.get(p)||g.space.solid(p,y,.33))throw Error('Building approach obstructed · '+key)
+  // Two visits can start on the same street. Save the card name with the
+  // run, independently of where the player walks or saves afterwards.
+  g.postcard=key
   g.p=p;g.y=y;g.room=null;g.walkView=true
   g.yaw=g.camYaw=g.skyYaw=visit.yaw;g.pitch=visit.pitch
   if(floor)g.torch=true

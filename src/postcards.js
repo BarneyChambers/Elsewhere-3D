@@ -1,6 +1,8 @@
 import {keyName} from './key-bindings.js'
 import {standardRules} from './world-rules.js'
 import {button,esc,icon} from './icons.js'
+import {albumTabs} from './album-tabs.js'
+import {buildingAlbum} from './building-cards.js'
 import {landformAlbum} from './formation-cards.js'
 
 export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards','River bends','Sea inlets',
@@ -428,6 +430,20 @@ export const postcards=[
     hint:'Start in Survival. Take a spare bottle of water for whoever answers the call.'}
 ]
 
+export function savedTrip({postcard},buildings=globalThis.GAME_FILES?.buildings){
+  if(!postcard)return
+  return postcards.find(c=>c.id===postcard)??buildings?.find(c=>'building-'+c.id===postcard)
+}
+
+// Start at the latest building on return. Browsing history stays local to
+// the open album, and a new visit always starts in a separate save.
+export function openAlbum(latest,buildings){
+  const page={card:postcards[0].id,survival:false}
+  const building=latest?.postcard&&buildings?.find(c=>'building-'+c.id===latest.postcard)
+  if(building)page.building=building.id
+  return page
+}
+
 export function tripState(files,id,survival,nonce){
   const item=postcards.find(c=>c.id===id)
   if(!item||!files[id])return null
@@ -453,7 +469,8 @@ export function tripState(files,id,survival,nonce){
 
 // This history belongs to the open album. A new visit or a deep link
 // starts with an empty history, without writing to any survivor's save.
-export function browseAlbum(data,cmd,key,formations){
+export function browseAlbum(data,cmd,key,formations,buildings=[]){
+  if(cmd==='buildingView'){data.inside=!data.inside;return}
   if(cmd==='sectionCard'){data.profile=!data.profile;return}
   if(cmd==='tripMode'){data.survival=key==='survival';return}
   const seen=data.seen??=new Map()
@@ -468,10 +485,24 @@ export function browseAlbum(data,cmd,key,formations){
     seen.set('family:'+old.family,page)
     seen.set('landforms',page)
   }
+  const building=buildings.find(c=>c.id===data.building)
+  if(building){
+    seen.set('group:'+building.group,building.id)
+    seen.set('buildings',building.id)
+  }
+  if(cmd==='buildingCard'||cmd==='buildingGroup'){
+    const target=buildings.find(c=>c.id===key)??buildings[0]
+    if(!target)return
+    const saved=cmd==='buildingGroup'?seen.get('group:'+target.group):!key&&seen.get('buildings')
+    data.building=saved||target.id
+    delete data.model
+    return
+  }
   if(cmd==='surveyCard'||cmd==='surveyFamily'){
     const target=formations.find(c=>c.model===key)??formations[0]
     if(!target)return
     const saved=cmd==='surveyFamily'?seen.get('family:'+target.family):!key&&seen.get('landforms')
+    delete data.building
     data.model=saved?.model??target.model
     data.profile=saved?.profile??false
     return
@@ -481,6 +512,7 @@ export function browseAlbum(data,cmd,key,formations){
     postcards.find(t=>t.id===remembered)??postcards.find(t=>t.shelf===+key)
   if(!next)return
   delete data.model
+  delete data.building
   data.card=next.id
 }
 
@@ -495,13 +527,13 @@ export function revealFormation(host){
     strip.scrollTop=top-(strip.clientHeight-card.offsetHeight)/2
 }
 
-export function galleryHTML({card,survival,model,profile},files,formations){
-  if(model&&formations?.length)return landformAlbum(formations,model,profile)
+export function galleryHTML({card,survival,model,profile,building,inside},files,formations,buildings){
+  if(building&&buildings?.length)return buildingAlbum(buildings,building,inside,!!formations?.length)
+  if(model&&formations?.length)return landformAlbum(formations,model,profile,!!buildings?.length)
   const main=postcards.find(t=>t.id===card)||postcards[0]
   const {start,picture}=files[main.id]
   const index=postcards.indexOf(main)+1
   const isles=main.shelf>=13
-  const volume=(i,name)=>`<button data-do="volume:${i}" aria-pressed="${isles===(i===13)}">${name}</button>`
   const shelves=collections.map((name,i)=>({name,i})).filter(({i})=>isles===(i>=13))
   const choices=shelves.map(({name,i})=>
     `<option value="${i}"${main.shelf===i?' selected':''}>${esc(name)}</option>`).join('')
@@ -519,7 +551,7 @@ export function galleryHTML({card,survival,model,profile},files,formations){
       <div class="tripCopy"><h3>${esc(main.title)}</h3><p>${esc(main.body)}</p><small>${icon('star',16)} ${esc(main.hint)}</small></div>
     </div>
     <div class="tripAlbum">
-      <div class="tripSwitch tripVolumes" role="group" aria-label="Postcard collection">${volume(0,'Mainland')}${volume(13,'Outer Isles')}${formations?.length?'<button data-do="surveyCard" aria-pressed="false">Landforms</button>':''}</div>
+      ${albumTabs(isles?'volume:13':'volume:0',formations?.length,buildings?.length)}
       <div class="tripSwitch tripShelves" role="group" aria-label="Places">${tabs}</div>
       <label class="tripSelect">Places<select id="tripShelf">${choices}</select></label>
       <div class="tripThumbnails">${strip}</div>

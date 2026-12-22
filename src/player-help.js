@@ -11,6 +11,13 @@ export const helpTopics=[
       'Choose **Start game**. Wait while streets and scenery load. If asked to choose a starting point, pick **Start here** or **Try another street**.',
       'With the default US keys, use **W A S D** to move, the arrow keys to look and **E** to interact. **M** opens the local map. Use **Escape** to close it, then **Escape** again to pause.'
     ],note:'To carry on later, choose **Save and quit**. Wait for the main menu. Use **Continue** for the last survivor or **Saved games** to choose a run. A new game with the same seed creates a separate survivor.'},
+  {id:'buildings',title:'Visit a building',
+    intro:'Choose **Postcards → Buildings** on the main menu. Each location is a real address in a generated world.',
+    steps:[
+      'Pick a **Building type**. Try **Places of worship** for a chapel or a mosque, **Sport and recreation** for a gymnasium or **Town services** for the shopping mall.',
+      'Choose a photograph. Use **Look inside** and **View approach** to compare the room with the street.',
+      'Select **Visit building** to start a separate Exploration save. Walk to the entrance and press **E** with the default controls.'
+    ],note:'The underground bunker visit starts below the railway. Follow the civil defence signs to reach the station.'},
   {id:'places',title:'Read coordinates and share a view',
     intro:'A world seed is a name. Preserve its case, spaces and accents. A link records the exact numbers behind the rounded labels.',
     steps:[
