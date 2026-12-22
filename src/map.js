@@ -254,6 +254,10 @@ export class FieldMap{
     this.controls=new MapControls(this)
     this.routeTicket=0
   }
+  get title(){
+    const vehicle=this.source?.ad||this.source?.motor
+    return vehicle?carName(vehicle):this.source?.shop?.name||this.g.street||this.g.town
+  }
   floorSelection(){
     if(this.mode!=='walk'&&this.mode!=='wheelchair')return
     const startLevel=publicLevel(this.g),endLevel=this.floorTarget
@@ -292,7 +296,8 @@ export class FieldMap{
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
+    const fuel=v&&!isPedal(v)?esc(fuelPercent(v))+'% fuel · ':''
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+fuel+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       ${mapControls()}
       <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
