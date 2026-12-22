@@ -38,6 +38,7 @@ function power(l,day,time,steady){
     case 'stair':return .82-.215*day
     case 'display':return .573-.167*day
     case 'strip':return .315
+    case 'lantern':return 1.24-.86*day
     case 'fire':return (.91-.653*day)*(steady?.96:.96+.105*Math.sin(time*16))
     case 'beacon':return .65
     case 'neon':return .542-day*.49
@@ -63,6 +64,7 @@ export class LampPool{
       // One landing fitting serves the height of the opening. Keep it
       // visible from the foot even in a kitchen full of small pendants.
       if(l.metro&&l.signal)rank*=.28
+      else if(l.kind==='lantern')rank*=.21
       else if(l.kind==='stair')rank*=.178
       else if(l.kind==='fascia'){
         // A twilight sign should not displace a working streetlight
@@ -127,7 +129,8 @@ export class LampPool{
         // Negative w reserves a volume inside this storey. Positive w
         // is still the reflected colour strength of an outdoor sign.
         u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
-        if(l.kind==='accent')tint.set((c>>16)/155,((c>>8)&255)/155,(c&255)/155,l.floor-l.y-8)
+        if(l.kind==='lantern')tint.set(1.47,.865,.382,l.floor-l.y-24)
+        else if(l.kind==='accent')tint.set((c>>16)/155,((c>>8)&255)/155,(c&255)/155,l.floor-l.y-8)
         else if(l.kind==='stair'){
           const height=l.floor-l.y-16
           if(l.cold)tint.set(.836,1.015,1.122,height)

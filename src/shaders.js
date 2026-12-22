@@ -3106,9 +3106,10 @@ void main(){
            // The same six slots serve floor lamps, media lights and
            // stairwells. Allow a high lamp to light both sides of its
            // opening. Fade out softly above the fixture and at the floor.
-           bool stair=paintLight[j].w< -16.;
-           bool accent=paintLight[j].w< -8.;
-           float above=-v.y-paintLight[j].w-(stair?16.:accent?8.:0.);
+           bool lantern=paintLight[j].w< -24.;
+           bool stair=!lantern&&paintLight[j].w< -16.;
+           bool accent=!lantern&&paintLight[j].w< -8.;
+           float above=-v.y-paintLight[j].w-(lantern?24.:stair?16.:accent?8.:0.);
            float volume=min(min(gap.x,gap.y),min(above,stair?v.y+1.32:2.89-above));
            fall*=smoothstep(-.045,stair?.416:.082,volume);
            if(stair){

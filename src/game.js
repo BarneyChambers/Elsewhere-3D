@@ -180,6 +180,7 @@ export class Game extends Survival{
         this.equip.feet='boots'
       }
       if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
+      if(mode==='survival')this.bag.lantern=1
       if(this.testKit)grantKit(this)
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
@@ -693,7 +694,7 @@ export class Game extends Survival{
         if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s)+campHint(this,s),2.7)
         continue
       }
-      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
+      const label={wall:'Recover barricade',lantern:'Pack watch lantern',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label+campHint(this,s),2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)

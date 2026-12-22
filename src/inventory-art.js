@@ -62,6 +62,10 @@ function workshopArt(light,dark,shape,detail,accent='',pattern){
   const data=encodeURIComponent(svg).replaceAll('(','%28').replaceAll(')','%29')
   return '<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>'
 }
+workshopStamp('lantern','#fff6bc','#db782c',
+  'M18 20V13Q18 3 32 3T46 13V20H42V13Q42 7 32 7T22 13V20ZM13 22L22 15H42L51 22V26H47V47L51 50V58Q32 63 13 58V50L17 47V26H13Z',
+  'M14 22H50M17 26H47M17 47H47M13 51Q32 55 51 51M23 26L22 47M41 26L42 47M26 56H38',
+  'M28 29V43M34 32V40M11 37H4M53 37H60M6 26L11 29M53 29L58 26M10 44L6 47M54 44L58 47')
 workshopStamp('clay','#feb07d','#884329','M5 40L10 25 27 14 49 17 58 32 52 46 22 52Z','M10 25L26 33 49 17M22 52L26 33 43 39 58 32M38 24l7 4','M14 24L28 17 42 19M12 31l9 5')
 workshopStamp('gravel','#e4ddcc','#68696d','M8 42L15 28 23 29 28 17 44 14 50 26 43 33 53 33 60 46 47 53 29 49 18 54Z','M23 29L32 39 26 49M32 39L43 33M17 31l1 11 11 4M29 18l9 9 12-1M47 52l-2-10 9-4','M28 24l4-4 9-2M12 41l4-7M40 38l9-2')
 workshopStamp('sand','#ffda82','#b78244','M4 43Q18 26 22 23Q31 12 39 21L60 44Q40 56 4 43Z','M27 23L18 36M25 44l4-6M41 30l6 10M38 42h1M15 40h1M33 28h1','M13 37l12-13 6-3M23 34l4-5')

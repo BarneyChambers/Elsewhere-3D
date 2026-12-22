@@ -1,3 +1,4 @@
+import {activeRadius,lightRadius,drawCoverage} from './camp-light.js'
 import {harbourMark,drawHarbourMark} from './harbour-chart.js'
 import {raidBeacon} from './raid-alert.js'
 import {keyName} from './key-bindings.js'
@@ -430,6 +431,28 @@ function expeditionMark(c,pixel,flag,colour='#93f3c4'){
   c.restore()
 }
 
+// An expired fire, a picked-up lamp or a rotated preview can change
+// coverage without moving the player. Compare in chart pixels.
+function campLights(chart,g,px,x,z){
+  const dots=chart.lights??=[]
+  let size=0
+  function mark(b,radius){
+    if(!radius)return
+    const dx=centre+Math.round(b.p[0]*px)-x,dy=centre+Math.round(b.p[1]*px)-z
+    const r=Math.abs(radius)*px
+    if(dx< -r||dy< -r||dx>side+r||dy>side+r)return
+    if(dots[size]!==dx||dots[size+1]!==dy||dots[size+2]!==radius)chart.ready=false
+    dots[size++]=dx;dots[size++]=dy;dots[size++]=radius
+  }
+  if(g.mode==='survival'){
+    for(const b of g.structures)mark(b,activeRadius(b,g.clock,g.y))
+    const plan=g.placement?.plan
+    if(plan&&!plan.reason)mark(plan,-lightRadius(plan.type))
+  }
+  if(dots.length!==size){chart.ready=false;dots.length=size}
+  return dots
+}
+
 export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=metroLocation(g)){
   if(!enabled||g.glasses||g.photo||g.dead||g.driving&&g.telemetry&&!isBike(g.vehicles?.[g.driving])){
     if(!canvas.hidden){
@@ -451,6 +474,7 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   const {c}=chart,wide=!!(g.driving||g.passenger||g.trainTrip||g.pilot||g.helm||g.flight)
   const px=metro?metroPx:side/(wide?2*SIZE:SIZE)
   const x=Math.round(g.p[0]*px),z=Math.round(g.p[1]*px)
+  const lights=campLights(chart,g,px,x,z)
   const changed=metro?gatherPlan(chart,canvas,g,metro,x,z):gather(chart,canvas,g,px,x,z)
   if(chart.metro!==!!metro){chart.metro=!!metro;chart.ready=false}
   const pin=!metro&&!!g.marker,goal=!metro&&(g.marker||objective)
@@ -480,6 +504,8 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
     const card=chart.plan,margin=(planSide-side)/2
     c.drawImage(card.el,card.x-x-margin,card.z-z-margin,planSide,planSide)
   }else for(const card of chart.active)c.drawImage(card.el,card.x,card.y,px*SIZE,px*SIZE)
+  for(let i=0;i<lights.length;i+=3)
+    drawCoverage(c,lights[i],lights[i+1],Math.abs(lights[i+2])*px,lights[i+2]<0)
   if(goal){
     const dx=goal[0]*px-x,dz=goal[1]*px-z
     const k=Math.max(1,Math.max(Math.abs(dx),Math.abs(dz))/(centre-17))

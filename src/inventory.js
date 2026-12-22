@@ -108,7 +108,8 @@ function slots(g,selection,groups,valueOf){
       `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(equipped(g)===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
       ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true,g.loan,g.loanCount)):''}</span>${binding(g,id)?'<kbd>'+esc(binding(g,id))+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
   }
-  return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
+  const hook=g.bag.lantern?section('Belt hook',['lantern']):''
+  return grids+hook+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
 }
 function detail(g,id,valueOf,outfit){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>

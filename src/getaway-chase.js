@@ -1,6 +1,7 @@
 import {add,dist2,dot,hash,heading,normal,random,sub,unit} from './geo.js'
 import {MAX_INFECTED,infected} from './horde.js'
 import {remember} from './infected-perception.js'
+import {coveringLight} from './camp-light.js'
 import {spawnExposed} from './population.js'
 import {spawnAttire} from './wardrobe/encounters.js'
 import {announce} from './raider-ai.js'
@@ -69,7 +70,7 @@ function seedPursuit(g,v,id,preview){
     if(!d||dist2(g.p,p)>176**2)continue
     const y=g.space.height(p,v.y)
     if(Math.abs(y-v.y)>7.5||g.space.room(p,y)||g.space.water(p,y)||g.space.solid(p,y,.36,1.84)||watched(g,p,y))continue
-    if(g.enemies.some(z=>!z.metro&&dist2(p,z.p)<.84**2))continue
+    if(coveringLight(g,p,y)||g.enemies.some(z=>!z.metro&&dist2(p,z.p)<.84**2))continue
     const key=id+'/'+lane+'/'+i
     if(Object.hasOwn(g.killed,key)||g.enemies.some(z=>z.id===key))continue
     if(preview){

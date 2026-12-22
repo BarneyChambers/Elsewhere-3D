@@ -23,6 +23,7 @@ import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {planCamp,matchesCamp} from './camp-plan.js'
 import {placeCargo} from './mantle.js'
+import {lightRadius} from './camp-light.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change,contents} from './items.js'
@@ -487,7 +488,9 @@ export class Survival {
       if(id==='stash'){obj.storage=true;this.cache[obj.id]={}}
     }
     this.structures.push(obj);this.stats.built++;this.train('craft',3)
-    this.log('Placed '+obj.name);this.message('Placed '+obj.name)
+    const radius=this.mode==='survival'&&lightRadius(id)
+    const text='Placed '+obj.name+(radius?' · No new infected within '+radius+' m':'')
+    this.log(text);this.message(text)
     this.gesture={name:id==='plot'?'Farm_PlantSeed':'Fixing_Kneeling',length:1.07}
     this.sound('build');this.reindex()
     return true
@@ -510,7 +513,7 @@ export class Survival {
   }
   useBuild(s,pack=false){
     if(!this.structures.includes(s)||!campContact(this,s))return false
-    if(pack||['board','wall','snare'].includes(s.type)){
+    if(pack||['board','wall','snare','lantern'].includes(s.type)){
       if(!this.removeBuild(s))return false
       this.message('Packed '+s.name)
       return true

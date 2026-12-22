@@ -242,3 +242,28 @@ test('the helm minimap carries both solid breakwaters and the light at their sur
   assert.equal(lines.filter(([w,c])=>w===3&&c==='#cec5b0').length,2)
   assert.deepEqual(arcs,[sub(light.p[0],d.origin)])
 })
+
+test('light coverage repaints on preview, placement, packing and burnout with the same position and camera',()=>{
+  const g=world(),map=chart(g)
+  map.paint()
+  const count=()=>map.lines.filter(row=>row[1]==='#95fadaab').length
+  const paint=()=>{map.paint();return count()}
+  assert.equal(count(),0)
+  g.placement={plan:{p:[0,1],type:'lantern'}}
+  map.paint()
+  assert(map.lines.some(row=>row[1]==='#ffd686'))
+  delete g.placement
+  g.structures=[{type:'lantern',p:[0,1],y:0}]
+  assert.equal(paint(),1)
+  assert.equal(paint(),1)
+  g.structures=[]
+  const updates=map.angles.length
+  assert.equal(paint(),1)
+  assert(map.angles.length>updates)
+  g.structures=[{type:'fire',p:[0,1],y:0,until:g.clock+10}]
+  assert.equal(paint(),2)
+  g.clock+=10
+  const last=map.angles.length
+  assert.equal(paint(),2)
+  assert(map.angles.length>last)
+})

@@ -53,6 +53,7 @@ group('Movement and view',foot,[
 group('Field actions',ground,[
   ['use','Interact or board','KeyE',foot],['before','Previous nearby target','BracketLeft',foot],
   ['after','Next nearby target','BracketRight',foot],['torch','Torch','KeyF',foot+' flight'],
+  ['lantern','Place or craft a watch lantern','Shift+KeyF',foot],
   ['call','Call out','KeyQ',foot],['boot','Vehicle storage','KeyO',ground+' loot'],
   ['glasses','Raise field glasses','Shift+KeyB',foot],
   ['pack','Backpack','KeyI',ground+' glass loot '+pack],['quickPack','Backpack shortcut','Tab',ground+' glass'],

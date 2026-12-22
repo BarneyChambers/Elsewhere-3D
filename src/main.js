@@ -852,7 +852,7 @@ class App{
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null
-    this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
+    this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch='';this.recipeHistory=[]
     $('hud').hidden=true
     if(id==='photo'){
@@ -1888,6 +1888,11 @@ class App{
       }
       if(!g.driving&&!g.pilot&&!g.helm&&!g.flight&&(key==='BracketLeft'||key==='BracketRight')){
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
+        return
+      }
+      if(action.id==='lantern'){
+        if(!g.benchmark&&!g.bag.lantern)this.show('craft',{group:'Camp',inspectItem:'lantern'})
+        else this.startPlacement('lantern')
         return
       }
       if(action.id.startsWith('slot'))return this.useBarSlot(action)

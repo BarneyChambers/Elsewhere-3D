@@ -14,6 +14,7 @@ import {processShots,sendShot} from './shot-network.js'
 import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed,rememberInjury,withInjury} from './population.js'
+import {coveringLight} from './camp-light.js'
 import {metroVolume} from './underworld-space.js'
 import {UndergroundFlow,stationRouteBudget} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
@@ -720,6 +721,9 @@ export class Horde{
       }
       // Check the final offset too. Retry a watched spot after the player
       // looks away instead of deleting an entire gathering or popping it in.
+      // A lamp is reversible. Leave the site eligible if its owner packs
+      // up or the fire goes out. Check the final offset on its own floor.
+      if(g.structures.length&&coveringLight(g,q,f.metro?f.y:f.room?g.space.ground(q):g.space.height(q)))return
       const visible=f.metro?metroExposed(g,q,f.y):spawnExposed(g,q)
       if(visible){
         d.deferred??=new Map()
@@ -865,6 +869,7 @@ export class Horde{
       const i=flow.index(p)
       if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
       if(spawnExposed(g,p)||g.enemies.some(z=>dist2(z.p,p)<.91))continue
+      if(g.structures.length&&coveringLight(g,p,g.space.height(p)))continue
       const prior=g.round.travellers?.[g.enemies.length]
       const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
       const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))
