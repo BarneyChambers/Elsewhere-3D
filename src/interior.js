@@ -1,5 +1,6 @@
 import {shopStock,mallKiosk,mallFloor} from './venues/mall-shops.js'
 import {machinePiece} from './venues/machines.js'
+import {gymTrusses} from './venues/gymnasium.js'
 import {sportFloor} from './venues/sport-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
@@ -447,16 +448,18 @@ function makeUpper(base,level,bay,overlook){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
   const shops=base.venue==='mall'&&level===1
-  const business=shops?'mall':upstairsUse(base,level),institution=base.campus||base.abbey
+  const stands=base.venue==='gymnasium'&&level===1&&base.gallery
+  const business=stands?base.business:shops?'mall':upstairsUse(base,level),institution=base.campus||base.abbey
   const shop=!!business&&base.store&&!institution
   const {p,u,out}=shaftEntry(s,level)
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
-  if(base.hall==='community'&&!shops)room.hall=null
-  if(base.venue==='mall'){
+  if(base.hall==='community'&&!shops&&!stands)room.hall=null
+  if(base.venue==='mall'||base.venue==='gymnasium'){
     room.gallery=null
-    if(shops&&base.gallery)deckSpace(room,base.gallery)
+    room.court=null
+    if((shops||stands)&&base.gallery)deckSpace(room,base.gallery)
   }
   if(bay)deckSpace(room,bay)
   const tile={seed:s.seed,fixtures:room.fixtures,
@@ -552,7 +555,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const excess=(room.stairs?.ceiling||2.92)-2.92
   if(room.subdivision)commonHall(m,room,style,!!power?.coarse)
   else if(style.radial)radialCeiling(m,room,style)
-  else if(room.gallery&&!room.gallery.deck)galleryLights(m,room)
+  else if(room.venue==='gymnasium'&&room.gallery){
+    if(!room.gallery.deck)gymTrusses(m,room)
+  }else if(room.gallery&&!room.gallery.deck)galleryLights(m,room)
   else if(!room.office&&!room.workplace&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
   if(room.luminaires)interiorLights(m,room,style,power)
   if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)

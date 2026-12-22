@@ -1,5 +1,6 @@
-import {at,basis,TAU} from '../geo.js'
 import {T} from '../mesh.js'
+import {gymFloor,gymRoom} from './gymnasium.js'
+import {hoop,balls} from './basketball.js'
 import {fixtureFrame} from './community-rooms.js'
 
 export const sportSizes={
@@ -22,16 +23,8 @@ export function sportRoom(room,place,along,shapeOK,q,u,breadth,depth){
   const id=room.venue,type=sports[id]
   if(!type)return false
   const back=[-u[0],-u[1]],[w,d]=sportSizes[type],z=depth-d*.5-.396
-  if(id==='gymnasium'){
-    const centered=place(type,q(0,z),back)
-    if(!centered)along(type)
-    if(centered&&shapeOK(q(0,z-2.995),u,6.764,6.217))
-      room.court={p:q(0,z-2.995),u}
-    for(const side of [-1,1])for(const h of [3.5,8.214,13.177]){
-      place('ballRack',q(side*5.079,h),back)
-    }
-    for(const extra of ['bench','bench','cabinet','bench'])along(extra)
-  }else if(id==='climbing'||id==='dance'){
+  if(id==='gymnasium')gymRoom(room,place,along,shapeOK,q,u,depth)
+  else if(id==='climbing'||id==='dance'){
     for(let a=0;a<Math.min(breadth,13);a+=w+.381){
       for(const sign of a?[-1,1]:[1])place(type,q(a*sign,z),back)
     }
@@ -67,52 +60,8 @@ export function sportRoom(room,place,along,shapeOK,q,u,breadth,depth){
 // An unobstructed floor remains ordinary walkable space. Only the
 // actual backboard, racks and equipment enter the collision grid.
 export function sportFloor(m,room){
-  const field=room.court||room.parquet
-  if(!field)return
-  const {p,u}=field,q=basis(p,u),y=room.y+.016
-  if(room.parquet){
-    m.flat(p,u,y,5.64,4.83,wood,T.parquet)
-    return
-  }
-  m.flat(p,u,y,6.756,6.208,0xc49764,T.boards)
-  m.flat(q(0,1.431),u,y+.004,2.692,2.982,blue,T.enamel)
-  for(const s of [-1,1]){
-    m.flat(q(0,s*2.961),u,y+.008,6.451,.071,cream,T.mark)
-    m.flat(q(s*3.213,0),u,y+.008,.071,5.946,cream,T.mark)
-    m.flat(q(s*1.348,1.441),u,y+.008,.073,2.989,cream,T.mark)
-  }
-  const edge=(i,r)=>at(q(r*Math.cos(i*TAU/28),r*Math.sin(i*TAU/28)),y+.013)
-  for(let i=0;i<28;i++)
-    m.quad(edge(i,1.277),edge(i,1.352),edge(i+1,1.352),edge(i+1,1.277),cream,T.mark)
-}
-
-function hoop({box,m,pt,bar}){
-  box(0,-.11,.01,1.462,.947,.167,navy,T.enamel)
-  box(0,-.433,.169,.189,.184,2.18,iron,T.metal)
-  bar(0,-.423,1.751,0,.022,2.173,.089,iron)
-  box(0,.039,1.83,1.769,.123,.737,cream,T.enamel)
-  for(const s of [-1,1]){
-    box(s*.29,.108,2.057,.041,.014,.364,cherry,T.enamel)
-    box(0,.109,2.221+s*.168,.601,.026,.038,cherry,T.enamel)
-  }
-  const p=(i,r,h)=>pt(r*Math.cos(i*TAU/16),.379+r*Math.sin(i*TAU/16),h)
-  for(let i=0;i<16;i++){
-    m.beam(p(i,.243,2.059),p(i+1,.243,2.059),.024,clay,T.enamel,5)
-    if(i%2===0)m.beam(p(i,.241,2.049),p(i+1,.131,1.731),.012,cream,T.cloth,4)
-  }
-}
-
-function balls({box,post}){
-  for(const s of [-1,1])for(const t of [-1,1])box(s*.838,t*.294,.01,.061,.062,1.148,iron,T.metal)
-  for(const h of [.131,.723]){
-    box(0,0,h,1.769,.768,.062,steel,T.metal)
-    for(let j=-2;j<=2;j++){
-      const x=j*.321,c=j%2?clay:cream
-      post(x,.021,h+.056,.048,.106,c,T.enamel,.141)
-      post(x,.021,h+.161,.141,.088,c,T.enamel)
-      post(x,.021,h+.248,.141,.107,c,T.enamel,.046)
-    }
-  }
+  if(room.court)return gymFloor(m,room)
+  if(room.parquet)m.flat(room.parquet.p,room.parquet.u,room.y+.016,5.64,4.83,wood,T.parquet)
 }
 
 function climbing({box,bar}){
@@ -262,7 +211,7 @@ function weights({box,bar}){
 export function sportPiece(m,f,y){
   const frame=fixtureFrame(m,f,y)
   switch(f.type){
-  case 'hoopStand':return hoop(frame)
+  case 'hoopStand':return hoop(frame,f.h)
   case 'ballRack':return balls(frame)
   case 'climbingWall':return climbing(frame)
   case 'boxingRing':return boxing(frame)

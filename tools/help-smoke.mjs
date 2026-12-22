@@ -120,13 +120,15 @@ async function pause(page){
 }
 async function download(page,name,action){
   const [job]=await Promise.all([page.waitForEvent('download'),action()])
-  assert.match(job.suggestedFilename(),/^Elsewhere-3D-backup-\d{4}-\d\d-\d\dT\d{9}Z-(run|copy)-[a-f0-9]{8}\.json$/)
+  assert.match(job.suggestedFilename(),/^Elsewhere-3D-backup-\d{4}-\d\d-\d\dT\d{9}Z-(?:run-\d+|copy-[a-f0-9]{8})-[a-f0-9]{8}\.json$/)
   const path=join(out,name+'.json')
   await job.saveAs(path)
   const {progress}=await readWorldSave(await readFile(path,'utf8'))
   assert.equal(progress.seed,'Halcyon')
   assert.equal(progress.mode,'explore')
   assert(progress.bag&&progress.outfit&&Number.isFinite(progress.nonce))
+  const reference=progress.slot?'copy-'+progress.slot.slice(0,8):'run-'+progress.nonce
+  assert.ok(job.suggestedFilename().includes('-'+reference+'-'))
   return {path,progress}
 }
 

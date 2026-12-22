@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {flat,world} from './fixture.mjs'
 import {items} from '../src/items.js'
-import {moveAmount,transferPlan,takeContainer} from '../src/transfer-plan.js'
+import {moveAmount,transferPlan,takeContainer,pickupOrder} from '../src/transfer-plan.js'
 import {readAmount} from '../src/quantity.js'
 import {action,packAction,menuAction} from '../src/server-actions.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -103,4 +103,47 @@ test('relay pickup receipts become one summary, even in a bulk transfer with oth
     assert.ok(!g.messages.some(m=>/^\+ 1 (Relay fuse|Battery)/.test(m.text)))
     assert.match(g.messages.at(-1).text,bulk?/Took 7 items/:/2 Station log/)
   }
+})
+
+test('Take all saves the last pockets for marked relay parts in an ordinary boot',()=>{
+  for(const server of [false,true]){
+    const {g,f}=crate()
+    g.bag={water:1,beans:1,cloth:1,rag:1,soap:1,lure:1,bandage:1,matches:1,herbs:1}
+    g.cache.box={coins:2,toolbox:1,reel4:1,lure:2,cell:1,fuse:1}
+    g.mission={phase:0,tower:[80,0],cache:'another-source',cachePos:[20,0]}
+    if(server){
+      const request=menuAction('all',undefined,f)
+      assert.equal(action(g,request),false)
+      g.onPanel('loot',f)
+      assert.equal(action(g,request),true)
+    }else assert.equal(takeContainer(g,f),6)
+    assert.deepEqual(g.cache.box,{toolbox:1,reel4:1})
+    assert.equal(g.bag.coins,2)
+    assert.equal(g.bag.lure,3)
+    assert.equal(g.bag.fuse,1)
+    assert.equal(g.bag.cell,1)
+    assert.equal(g.mission.phase,1)
+    assert.equal(g.messages.filter(m=>m.group==='relay').length,1)
+    assert.equal(takeContainer(g,f),0)
+    assert.deepEqual(g.cache.box,{toolbox:1,reel4:1})
+  }
+})
+
+test('bulk selection reserves only one missing component, respecting installed spares and other modes',()=>{
+  const {g,f}=crate(),other={id:'other'}
+  g.cache.box={beans:1,cell:8}
+  g.cache.other={cell:3,fuse:1}
+  g.mission={phase:0,tower:[80,0]}
+  const order=()=>pickupOrder(g,[f,other]).map(([source,id,n])=>[source.id,id,n])
+  assert.deepEqual(order(),[['box','cell',1],['other','fuse',1],['box','beans',1],['box','cell',7],['other','cell',3]])
+  g.mission.spares={cell:true}
+  assert.deepEqual(order()[0],['other','fuse',1])
+  const normal=[['box','beans',1],['box','cell',8],['other','cell',3],['other','fuse',1]]
+  g.bag.fuse=1
+  assert.deepEqual(order(),normal)
+  delete g.bag.fuse
+  g.mode='explore'
+  assert.deepEqual(order(),normal)
+  g.mode='survival';g.mission.phase=2
+  assert.deepEqual(order(),normal)
 })
