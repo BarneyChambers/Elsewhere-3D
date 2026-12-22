@@ -4,7 +4,10 @@ import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
 import {dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
-import {venueSite,venues} from '../src/venues/sites.js'
+import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {community} from '../src/venues/community.js'
+import {civicSizes,civicPiece} from '../src/venues/community-rooms.js'
+import {education} from '../src/venues/education.js'
 import {worship} from '../src/venues/worship.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
@@ -83,4 +86,101 @@ test('a real small chapel and a large mosque share the atlas door and can be ent
   assert.equal(small.room.hall,'nave')
   assert.ok(large.room.mats.length>=4)
   assert.ok(large.room.fittings.some(f=>f.type==='prayerNiche'))
+})
+
+test('campus and clinic structures fit both modest and large sites',()=>{
+  const shapes=new Set()
+  for(const model of education){
+    shapes.add(geometry(model,40,18,0))
+    if(model.campus)geometry(model,26,15,0)
+    else geometry(model,6.4,6.4,1.63)
+  }
+  assert.equal(shapes.size,education.length)
+})
+
+test('a matched business point, never an incompatible tenant, selects the clinic',()=>{
+  const site={id:'lot',p:rect(centre,axis,10,15),tags:{building:'retail'}}
+  const roles=tenantIndex([
+    {id:'lot/business',kind:'point',tags:{amenity:'dentist'}},
+    {id:'lot/public',kind:'point',tags:{shop:'florist'}}
+  ])
+  const role=roles.get(site.id)
+  assert.equal(role,'dentist')
+  assert.equal(venueSite(site,roofPlan(site),role)?.model.id,'dental')
+  assert.equal(venueSite(site,roofPlan(site),role,0),undefined)
+  assert.equal(venueSite(site,roofPlan(site),role,null,{chinese:'avenue'}),undefined)
+  assert.equal(venueSite(site,roofPlan(site),null),undefined)
+})
+
+test('school practical tables accompany pupil desks and the pharmacy retains medical stock',()=>{
+  const {room}=inspectVisit('observatory')
+  const {room:chemist}=inspectVisit('chemist')
+  assert.ok(room.fittings.some(f=>f.practical))
+  assert.ok(room.fittings.some(f=>f.type==='pupilDesk'))
+  assert.equal(chemist.business,'pharmacy')
+  assert.equal(chemist.workplace.kind,'medical')
+})
+
+test('community buildings fit their lease and preserve the same profiles in the distant city',()=>{
+  const forms=new Set()
+  for(const model of community){
+    const {w,d}=model.lease
+    geometry(model,w,d,1.97)
+    forms.add(geometry(model,25,15,0))
+  }
+  assert.equal(forms.size,community.length)
+})
+
+test('leased premises leave every named, occupied, purpose-built or multi-parcel site alone',()=>{
+  const {parcel}=buildingVisits.get('building-cinema')
+  const f={p:rect(centre,axis,25,16),id:parcel,tags:{building:'commercial'}}
+  const select=(tags={},changes={})=>venueSite({...f,tags:{...f.tags,...tags},...changes},roofPlan(f),null,null,null,true)
+  assert.ok(select()?.model.lease)
+  assert.equal(venueSite(f,roofPlan(f),null,0,null,true),undefined)
+  assert.equal(venueSite(f,roofPlan(f),null,null,null,false),undefined)
+  for(const tags of [{name:'Florist'},{shop:'florist'},{office:'yes'},{historic:'hotel'},{amenity:'police'},{building:'apartments'},{'elsewhere:fabric':'terrace'}])
+    assert.equal(select(tags),undefined)
+  for(const parcel of [{split:true},{propertyId:'unit'},{wing:{}},{campus:{}},{port:{}},{isle:{}},{airportId:'gate'}])
+    assert.equal(select({},parcel),undefined)
+})
+
+function furnitureSet(sizes,draw){
+  for(const [type,[w,d,h]] of Object.entries(sizes)){
+    const b=new Batch([0,0]),layout=new BatchLayout([0,0]),f={type,p:[0,0],u:[1,0],w,d,h}
+    draw(b,f,0);draw(layout,f,0)
+    assert.ok(b.n>12&&b.n<8000,type+' geometry budget')
+    assert.equal(layout.n,b.n)
+    assert.equal(layout.indices.length,b.indices.length)
+    const {data}=b.bake()
+    assert.ok(data.every(Number.isFinite),type)
+    for(let i=0;i<data.length;i+=STRIDE){
+      assert.ok(Math.abs(data[i])<=w*.5+.067,type+' width')
+      assert.ok(Math.abs(data[i+2])<=d*.5+.067,type+' depth')
+      assert.ok(data[i+1]>=-.068&&data[i+1]<=h+.067,type+' height')
+    }
+  }
+}
+
+test('purpose-built civic fittings use their actual collision envelopes',()=>{
+  furnitureSet(civicSizes,civicPiece)
+})
+
+test('the picture palace has a working entrance, screen and usable seating',()=>{
+  const {room,sector}=inspectVisit('cinema')
+  assert.equal(room.business,'cinema')
+  assert.equal(room.hall,'community')
+  assert.ok(room.fittings.some(f=>f.type==='cinemaScreen'))
+  assert.ok(room.fittings.some(f=>f.type==='theatreSeat'))
+  assert.ok(sector.fixtures.some(f=>f.type==='seat'&&f.room===room.id))
+})
+
+test('hospital equipment belongs to the correct department and every patient bay is counted',()=>{
+  for(const id of ['emergency','children']){
+    const {room}=inspectVisit(id)
+    assert.ok(room.fittings.some(f=>f.careCart===id))
+    assert.ok(room.fittings.some(f=>f.department===id&&f.type==='bed'))
+    assert.equal(room.workplace.suites,room.fittings.filter(f=>f.type==='bed').length)
+  }
+  const {room}=inspectVisit('optician')
+  assert.ok(room.fittings.some(f=>f.dispensary==='optician'&&f.opticalCase))
 })

@@ -24,7 +24,7 @@ import earcut from 'earcut'
 import {T} from './mesh.js'
 import {waterHeight,waterProfiles} from './basins.js'
 import {skyline} from './roofline.js'
-import {venueSite} from './venues/sites.js'
+import {overviewVenue,tenantIndex} from './venues/sites.js'
 import {venueSkyline} from './venues/structure.js'
 import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
@@ -338,6 +338,7 @@ export function panorama(land,origin,res=0,moved){
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
+  const tenants=tenantIndex(fs)
   let buildings=regions.length?islandSkyline(regions,origin,vertex,indices,land.w.s):0
   for(const f of fs){
     if(f.isle)continue
@@ -351,7 +352,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const plan=cityRoof(f,p,regional,levels),venue=venueSite(f,plan)
+    const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=venue?.model.wall??regional?.c??side(f)
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
