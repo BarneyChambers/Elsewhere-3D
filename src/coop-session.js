@@ -42,6 +42,17 @@ export class CoopSession{
     return key?(this.inviteOrigin||this.origin)+'/#join='+key:''
   }
   get invite(){return this.inviteFor(0)}
+  // Keep the network profile and the survivor's saved name unchanged.
+  partnerRole(peer){
+    if(!peer||peer.name!==this.profile?.name)return ''
+    const role=peer.role||this.game?.peer?.role
+    if(role)return role==='host'?'Host':'Guest'+(role.slice(5)?' '+role.slice(5):'')
+    return this.host?'Guest':'Host'
+  }
+  partnerName(peer){
+    const role=this.partnerRole(peer)
+    return peer.name+(role?' ('+role+')':'')
+  }
   get status(){
     if(this.state==='closed')return this.problem||'Room closed'
     if(this.state==='connecting')return 'Connecting…'
@@ -51,7 +62,7 @@ export class CoopSession{
     if(this.dedicated&&this.online>2)return this.online+' online · '+this.remotes.size+' nearby'
     if(!this.other)return this.dedicated?'Dedicated server · 1 of '+(this.maxPlayers||2):this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
     const peer=this.game?.peer
-    return this.other.name+(peer?.dead?' · fallen':peer?.passenger?' · passenger':this.game?.passenger?' · driving':
+    return this.partnerName(this.other)+(peer?.dead?' · fallen':peer?.passenger?' · passenger':this.game?.passenger?' · driving':
       peer?.paused?' · in menu':this.game&&!peer?' · waiting':' · connected')
   }
   connect(){
@@ -420,12 +431,14 @@ export class CoopSession{
       }
       this.replica.fleet?.align(g,peers)
       g.peer=driver||peers[0]||null
+      g.peerRole=this.partnerRole(g.peer)
       g.ridePeer=g.helm?null:rideCandidate(g,peers)
       return
     }
     if(!this.other)return
     const sample=this.motion.sample(now)
     g.peer=sample?{...this.other,...sample}:null
+    g.peerRole=this.partnerRole(g.peer)
     if(now>=this.nextPose){
       this.nextPose=Math.max(now+tick*.75,this.nextPose+tick)
       if(this.ws.bufferedAmount<maxQueue){
