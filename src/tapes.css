@@ -49,9 +49,6 @@
 .deckGuide kbd{margin:0 2px;padding:2px 5px}
 @keyframes spool{to{transform:rotate(360deg)}}
 @media(max-height:785px) and (min-width:831px){
- .sheet.jukebox{padding-block:23px;width:min(939px,94vw)}
- .jukebox header{margin-bottom:9px}
- .jukebox .tabs{margin-bottom:13px}
  .hiFi{margin-top:14px}
  .tapeShelf h3{font-size:25px}
  .sheet .vinylCredit p{font-size:14px}

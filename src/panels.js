@@ -19,7 +19,7 @@ import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
 import {closetPanel} from './wardrobe/closet.js'
 import {tradePanel} from './trade-school.js'
-import {trailPanel} from './trail-library.js'
+import {trailPanel,bindTrailEditor} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
@@ -70,7 +70,7 @@ const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
 const range=(key,a,b,step,val,note,status='')=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}>${status}</span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values,signal)=>'<div class="tabs">'+values.map(n=>
-  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===signal?' aria-description="Companion request"':''}>${n}`+
+  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===group?' aria-current="page"':''}${n===signal?' aria-description="Companion request"':''}>${n}`+
   (n===signal?'<span class="crewSignal" aria-hidden="true">●</span>':'')+'</button>').join('')+'</div>'
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,f){
@@ -145,19 +145,22 @@ function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
   const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
     ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
-  if(group==='Trades')return tabs+tradePanel(g)
-  if(group==='Add-ons')return tabs+trailPanel(g)
-  if(group==='Shelter')return tabs+shelterPanel(g)
-  if(group==='Herd')return tabs+herdPanel(g)
-  if(group==='Team')return tabs+expeditionPanel(g)
-  if(group==='Field')return tabs+fieldLog(g,app.selected)
-  if(group==='Finds')return tabs+findsPanel(g,app.data)
-  if(group==='Shops')return tabs+directoryPanel(app,g)
-  if(group==='Cars')return tabs+motorPanel(app,g)
-  if(group==='Boats')return tabs+boatBook(app,g)
-  if(group==='Tapes')return tabs+deckPanel(app,g)
-  if(group==='Wildlife')return tabs+wildlifePanel(app,g)
-  if(group==='Album')return tabs+album(g,app.selected,!!app.online)
+  return tabs+'<div class="journalPage">'+journalPage(app,g,group,obj)+'</div>'
+}
+function journalPage(app,g,group,obj){
+  if(group==='Trades')return tradePanel(g)
+  if(group==='Add-ons')return trailPanel(g)
+  if(group==='Shelter')return shelterPanel(g)
+  if(group==='Herd')return herdPanel(g)
+  if(group==='Team')return expeditionPanel(g)
+  if(group==='Field')return fieldLog(g,app.selected)
+  if(group==='Finds')return findsPanel(g,app.data)
+  if(group==='Shops')return directoryPanel(app,g)
+  if(group==='Cars')return motorPanel(app,g)
+  if(group==='Boats')return boatBook(app,g)
+  if(group==='Tapes')return deckPanel(app,g)
+  if(group==='Wildlife')return wildlifePanel(app,g)
+  if(group==='Album')return album(g,app.selected,!!app.online)
   let html
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
@@ -175,7 +178,7 @@ function journal(app,g){
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
-  return tabs+html+hr+
+  return html+hr+
     `<h3>${esc(obj.title)}</h3><p>${esc(note)}</p>`+
     actions(remote?.p?button('findRelay','Locate signal','map'):button('map','Map','map'),
       remote?.retune?button('retune','Tune local relay','radio','primary'):button('pack','Backpack','pack'))
@@ -680,22 +683,18 @@ export function panel(app){
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
-      size=['Field','Finds','Album','Shops','Skills','Condition'].includes(app.group||'Condition')?'wide':'medium'
+      size='wide journalSheet'
       if(app.group==='Wildlife'){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
-        size='wide wildSheet'
       }
       if(app.group==='Boats'){
         title='Boat Yard';tag='Survivor journal   /   Coastal and inland craft'
-        size='wide motorSheet boatSheet'
       }
       if(app.group==='Cars'){
         title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' chassis driven · '+app.riddenCount+' of 90 bikes ridden'
-        size='wide motorSheet'
       }
       if(app.group==='Tapes'){
         title='Road tapes';tag='Survivor journal   /   '+shelf(g).count+' of 9 collected'
-        size='wide jukebox'
       }
       break
     }
@@ -836,6 +835,7 @@ export function panel(app){
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
   if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
+  if(id==='journal'&&app.group==='Add-ons')bindTrailEditor(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)

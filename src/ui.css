@@ -142,9 +142,40 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .tabs button{color:#b2b6b0;display:flex;align-items:center;gap:7px;white-space:nowrap;text-transform:uppercase;letter-spacing:.067em;font-size:16px;padding:11px 14px;border-bottom:2px solid transparent}
 .tabs .crewSignal{color:var(--warm);font-size:.8em}
 .tabs button.active,.tabs button:hover{color:var(--warm);border-bottom-color:var(--warm)}
-.sheet:has(.tabs [data-do="group:Field"])>.tabs,.sheet:has(.recipes)>.tabs{flex-wrap:wrap;gap:2px 5px;margin-bottom:15px}
-.sheet:has(.tabs [data-do="group:Field"])>.tabs button,.sheet:has(.recipes)>.tabs button{font-size:14px;padding:8px 9px}
+.sheet:has(.recipes)>.tabs{flex-wrap:wrap;gap:2px 5px;margin-bottom:15px}
+.sheet:has(.recipes)>.tabs button{font-size:14px;padding:8px 9px}
+/* Every section shares one frame. Only the page scrolls under the tabs. */
+#panel>.journalSheet{
+ --journal-zoom:max(var(--menu-scale),var(--journal-scale,1));zoom:var(--journal-zoom);
+ width:min(1160px,calc(92vw / var(--journal-zoom)));height:min(932px,calc(92dvh / var(--journal-zoom)));
+ display:grid;grid-template:auto auto minmax(0,1fr) / minmax(0,1fr);container:sheet / inline-size;
+ padding:clamp(12px,2vh,22px) clamp(16px,2.1vw,34px)
+}
+.journalSheet>header .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .journalSheet>header{margin-bottom:10px}
+#panel .journalSheet>header h2{font-size:clamp(24px,3.95vh,38px);margin-top:5px}
+#panel .journalSheet>.tabs{
+ flex-wrap:wrap;justify-content:center;gap:3px;margin-bottom:11px;
+ max-height:calc(23dvh / var(--journal-zoom));scrollbar-width:thin
+}
+#panel .journalSheet>.tabs button{
+ flex:auto;justify-content:center;max-width:max(100px,12%);white-space:nowrap;
+ padding:8px 6px;font-size:clamp(15px,1.45vw,18px)
+}
+.journalSheet>.tabs button:not(.active):hover{color:var(--paper);border-bottom-color:transparent;background:#ffffff12}
+.journalPage{overflow:auto;scrollbar-gutter:stable;scrollbar-width:thin;padding:4px;scroll-padding:4px}
+@container sheet (max-width:620px){
+ .journalSheet>header .eyebrow{display:none}
+ #panel .journalSheet>header h2{font-size:clamp(18px,6cqi,26px);margin-top:0}
+}
+@media(min-width:1920px) and (min-height:1080px){.journalSheet{--journal-scale:1.2}}
+@media(min-width:2410px) and (min-height:1250px){.journalSheet{--journal-scale:1.38}}
+@media(min-width:2560px) and (min-height:1440px){.journalSheet{--journal-scale:1.55}}
+@media(min-width:3200px) and (min-height:1920px){.journalSheet{--journal-scale:2}}
 .packEditor textarea{box-sizing:border-box;display:block;width:100%;min-height:150px;resize:vertical;background:#0f1716;color:#e5eadf;border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0;font:13px/1.5 Mono,monospace}
+.packEditor .tools .button{min-height:36px;padding:7px 12px;gap:6px}
+.packEditor textarea[aria-invalid=true]{border-color:var(--warm)}
+.packEditor textarea[aria-invalid=true]+#trailStatus{color:var(--warm)}
 .packEditor p,.fieldLog article b,.packEditor h3{overflow-wrap:anywhere}
 .choice{display:flex;align-items:center;gap:17px;padding:17px 16px;background:#0002;border:1px solid var(--line)}
 .choice strong{font-size:21px;letter-spacing:.04em;text-transform:uppercase;font-weight:600}
@@ -478,6 +509,8 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .fieldLog p{margin:8px 0;overflow-wrap:anywhere}
 .savedMarks{max-height:32vh;overflow:auto;margin-bottom:12px}
 .savedMarks article{padding:10px 0;border-top:1px solid var(--line)}
+.markRemoval{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(242px,100%)}
+.markRemoval .button{padding-inline:min(2vw,18px)}
 .airwaves{border:1px solid #ac956c85;background:#142e36;align-self:start;padding:18px}
 .airwaves .split{margin:12px 0 6px;flex-wrap:wrap;gap:9px}
 .outlook{display:flex;flex-wrap:wrap;gap:12px;border-block:1px solid var(--line);padding:12px 0;margin:16px 0}

@@ -17,7 +17,7 @@ import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
-import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
+import {previewPack,readPackFile,packAction,downloadPack,showPackResult} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput,openStudioBuild} from './motor-panel.js'
@@ -1242,16 +1242,17 @@ class App{
         if(k==='mark'){this.show('map',{fieldMark:true});return}
       }
       panel(this)
+      if(k==='preview'||k==='sample')showPackResult($('panel'))
     }
     else if(cmd==='closet'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'){
       if(closetAction(g,k))this.save()
     }
     else if(this.panelId==='journal'&&(cmd==='trade'&&this.group==='Trades'||cmd==='garment'&&(this.group||'Condition')==='Condition')){
-      const y=$('panel').querySelector('.sheet').scrollTop
+      const y=$('panel').querySelector('.journalPage').scrollTop
       if((cmd==='trade'?tradeAction:garmentAction)(g,k))this.save()
       if(g.dead)return
       panel(this)
-      $('panel').querySelector('.sheet').scrollTop=y
+      $('panel').querySelector('.journalPage').scrollTop=y
     }
     else if(cmd==='expedition'&&this.panelId==='journal'&&this.group==='Team'){
       await expeditionAction(g,k,()=>{if(this.game===g&&this.panelId==='journal'&&this.group==='Team')panel(this)})
@@ -1289,11 +1290,11 @@ class App{
     else if(cmd==='shops')this.show('journal',{group:'Shops'})
     else if(cmd==='searchShops'&&this.panelId==='journal'&&this.group==='Shops')await extendDirectory(this,panel)
     else if(cmd==='shopNext'){
-      const sheet=$('panel').querySelector('.sheet')
+      const sheet=$('panel').querySelector('.journalPage')
       if(shopPage(this,k,true)){
         const scroll=sheet.scrollTop
         panel(this)
-        $('panel').querySelector('.sheet').scrollTop=scroll
+        $('panel').querySelector('.journalPage').scrollTop=scroll
         $('panel').querySelector('[data-do="shopNext:'+k+'"]')?.focus({preventScroll:true})
       }
     }else if(cmd==='shopMap'){
@@ -1308,7 +1309,7 @@ class App{
       panel(this)
     }
     else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
-      const scroll=$('panel').querySelector('.sheet').scrollTop
+      const scroll=$('panel').querySelector('.journalPage').scrollTop
       if(cmd==='select')this.selected=k
       else{
         if(personalAction(g,k)){
@@ -1320,7 +1321,7 @@ class App{
         this.selected=null
       }
       panel(this)
-      $('panel').querySelector('.sheet').scrollTop=scroll
+      $('panel').querySelector('.journalPage').scrollTop=scroll
       const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
       if(chosen){
         chosen.focus({preventScroll:true})
@@ -1331,9 +1332,15 @@ class App{
         return
       }
     }
-    else if(cmd==='group'){
-      if(k!==(this.group||'Condition'))this.treated=this.circuitResult=null
-      this.group=k;this.selected=null;panel(this)
+    else if(cmd==='group'||cmd==='training'&&this.panelId==='journal'){
+      const next=cmd==='training'?'Skills':k
+      if(next!==(this.group||'Condition'))this.treated=this.circuitResult=null
+      this.group=next;this.selected=null;panel(this)
+      if(this.panelId==='journal')$('panel').querySelector('.journalPage').scrollTop=0
+      if(cmd==='training'){
+        $('training').focus({preventScroll:true})
+        $('training').scrollIntoView({block:'start',behavior:'instant'})
+      }
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(this.panelId==='craft'&&cmd==='recipe'){
@@ -1575,8 +1582,11 @@ class App{
       }
       if(e.target.id==='trailFile'&&this.panelId==='journal'&&this.group==='Add-ons'){
         const g=this.game,file=e.target.files[0]
-        if(file)readPackFile(g,file).then(()=>{
-          if(this.game===g&&this.panelId==='journal'&&this.group==='Add-ons')panel(this)
+        if(file)readPackFile(g,file).then(changed=>{
+          if(changed&&this.game===g&&this.panelId==='journal'&&this.group==='Add-ons'){
+            panel(this)
+            showPackResult($('panel'))
+          }
         })
         return
       }
