@@ -1,10 +1,12 @@
 import {dist2,tileAt} from './geo.js'
 import {roomFor} from './packing.js'
 import {celestial} from './climate.js'
+import {cultivars,packetCrops,packetFor} from './food/garden.js'
 
 // Vegetable packets hold mixed seed. Choose one crop at sowing using the
 // existing local weather and solar year. An unloaded bed keeps that choice.
 const vegetables={
+  ...cultivars,
   carrot:{name:'carrots',extra:1},potato:{name:'potatoes',extra:4},
   onion:{name:'onions',extra:2},tomato:{name:'tomatoes',extra:3}
 }
@@ -23,13 +25,21 @@ export function nearbyBed(g){
   }
   return best
 }
-export function sowingPlan(g){
+export function sowingPlan(g,packet='seed'){
+  if(packet!=='seed'&&!Object.hasOwn(packetCrops,packet))return {note:'Select a seed packet.'}
   const plot=nearbyBed(g)
   if(!plot)return {note:'Stand beside a bed of growing greens to sow a seasonal crop.'}
   if(g.clock>=harvestTime(plot))return {note:'Harvest the greens first.'}
   const degrees=g.degrees
   if(degrees<=0)return {note:'Too cold to sow. Wait for a thaw.'}
   if(degrees>36)return {note:'Too hot to sow. Come back in the cool of the evening.'}
+  if(packet!=='seed'){
+    const crop=packetCrops[packet],{name,low,high,extra}=cultivars[crop]
+    const range=`${low}–${high} °C`
+    if(degrees<low||degrees>high)return {note:`${degrees<low?'Too cold':'Too hot'} for ${name}. Sow at ${range}.`}
+    const hours=(plot.growHours??18)+extra
+    return {plot,crop,hours,note:`Sow ${name} · ${hours} h · harvest ${plot.greens??3} and save one packet. Restarts the bed.`}
+  }
   const {sunrise,sunset}=celestial(g.seedInt,g.clock,plot.p[1])
   const light=(sunset-sunrise)/60
   const crop=degrees<10||light<10.5?'potato':degrees>=20&&light>=12?'tomato':light>=13?'onion':'carrot'
@@ -37,10 +47,10 @@ export function sowingPlan(g){
   const note='Sow '+vegetables[crop].name+' instead of greens for one harvest. Restarts the bed · '+hours+' h.'
   return {plot,crop,hours,note}
 }
-export function sow(g){
-  const {plot,crop,hours,note}=sowingPlan(g)
+export function sow(g,packet='seed'){
+  const {plot,crop,hours,note}=sowingPlan(g,packet)
   if(!plot){g.message(note);return false}
-  if(!g.give('seed',-1))return false
+  if(!g.bag[packet]||!g.give(packet,-1))return false
   plot.crop=crop;plot.created=g.clock;plot.ripe=false;plot.watered=false
   g.sound('drop');g.gesture={name:'Farm_PlantSeed',length:1.07}
   g.message('Sowed '+vegetables[crop].name+' · harvest in '+hours+' h')
@@ -71,12 +81,13 @@ export function plotPrompt(g,plot){
 }
 export function tendPlot(g,plot){
   if(g.clock>=harvestTime(plot)){
-    const crop=plot.pear?{pear:3}:{[plot.crop??'greens']:plot.greens??3,seed:2}
+    const packet=Object.hasOwn(cultivars,plot.crop)?packetFor(plot.crop):null
+    const crop=plot.pear?{pear:3}:{[plot.crop??'greens']:plot.greens??3,[packet??'seed']:packet?1:2}
     // Keep the whole crop on the plant if the seeds would not fit.
     if(!g.exchange(crop)){g.message('Make room for the harvest');return}
     plot.created=g.clock;plot.ripe=false;plot.watered=false;g.train('forage',4)
     const name=vegetables[plot.crop]?.name??'greens'
-    g.message(plot.pear?'Harvested winter pears':'Harvested '+(plot.greens??3)+' '+name+' and 2 seeds')
+    g.message(plot.pear?'Harvested winter pears':'Harvested '+(plot.greens??3)+' '+name+(packet?' and a seed packet':' and 2 seeds'))
     delete plot.crop
     g.sound('take')
     return

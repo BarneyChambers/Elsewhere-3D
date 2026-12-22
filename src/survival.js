@@ -239,8 +239,8 @@ export class Survival {
       this.gesture={name:'OverhandThrow',length:.76}
     }else if(id==='fuel'||id==='service'){
       return this.serviceVehicle(id)
-    }else if(id==='seed'){
-      return sow(this)
+    }else if(id==='seed'||it.sows){
+      return sow(this,id)
     }else if(id==='line'){
       return fish(this)
     }else if(id==='empty'){

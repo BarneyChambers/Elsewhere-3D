@@ -6,7 +6,7 @@ export const trades=lists({
   coffee:'coffee coffee sugar milk pastry latte brew chocolate blackTea honey cocoa',
   pub:'juice soda crackers juice cheese fish sandwich sausage lemonade nuts',
   restaurant:'rice onion soup skillet tomato carrot mushroom greens curry lentils splitPeas pasta oil spices stockCube paste',
-  grocery:'apple pear tomato potato onion lemon milk eggs cheese carrot sugar flour water beans rice bread cereal fish pasta tuna sweetcorn peaches nutSpread chickpeas lentils cornmeal barley raisins nuts honey',
+  grocery:'apple pear tomato potato onion lemon milk eggs cheese carrot sugar flour water beans rice bread cereal fish pasta tuna sweetcorn peaches nutSpread chickpeas lentils cornmeal barley raisins nuts honey cabbage spinach cucumber radish broccoli',
   bakery:'bread pastry flour sugar eggs bread pie tart marmalade yeast flour raisins cornmeal cocoa',
   butcher:'steak sausage sausage fish eggs freshfish steak chicken bacon',
   medical:'firstbox soap tablets tonic bandage wrap salve kit serum serum',
@@ -21,9 +21,9 @@ export const trades=lists({
   school:'book diary apple diary crackers postcard letter',
   laboratory:'book diary soap wire cell gloves water parts',
   pavilion:'cloth soap gloves water trainers jacket',
-  florist:'bouquet seed herbs compost thread bouquet greens',
+  florist:'bouquet seed herbs compost thread bouquet greens strawberrySeeds pepperSeeds cucumberSeeds',
   gift:'postcard bouquet perfume watch scarf chocolate camera',
-  farm:'carrot eggs milk potato seed apple compost worms thread onion',
+  farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds',
   transit:'ticket ticket postcard compass book water radio cell',
   hotel:'soap cloth perfume postcard soda chocolate bandage',
   bank:'coins watch coins letter diary tape cell'
@@ -33,7 +33,7 @@ export const homes=lists({
   traveller:'compass ticket camera postcard water chocolate binoculars',
   letters:'postcard book diary thread letter watch',
   radio:'cassette parts wire fuse radio cell book',
-  garden:'seed herbs compost onion greens carrot bouquet',
+  garden:'seed herbs compost onion greens carrot bouquet radishSeeds spinachSeeds',
   medic:'bandage firstbox tablets wrap bandage soap tonic serum',
   birdwatch:'book apple berries water boots tea binoculars compass',
   sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel',
@@ -44,7 +44,7 @@ export const homes=lists({
   pieDay:'flour apple eggs pear flour milk sugar tart butter yeast raisins',
   departure:'ticket postcard coins soap pack letter satchel',
   painter:'postcard rag postcard apple diary letter',
-  seedlings:'seed seed water compost tomato potato onion mushroom'
+  seedlings:'seed seed water compost tomato potato onion mushroom parsnipSeeds aubergineSeeds leekSeeds'
 })
 
 export const fittings=lists({
@@ -67,8 +67,8 @@ export const fittings=lists({
 export const wild=lists({
   woodland:'mushroom herbs mushroom apple worms bouquet',
   berry:'berries berries apple pear',
-  crops:'carrot potato onion tomato carrot potato',
-  garden:'seed herbs bouquet compost tomato carrot',
+  crops:'carrot potato onion tomato carrot potato cabbage parsnip leek courgette beetroot radish pumpkin',
+  garden:'seed herbs bouquet compost tomato carrot cauliflowerSeeds broccoliSeeds courgetteSeeds',
   car:'wrench coins fuel cassette tape apple',
   library:'diary book token tape letter postcard cell',bag:'diary letter apple sandwich postcard scarf watch',
   scrap:'wire coins cassette wrench'

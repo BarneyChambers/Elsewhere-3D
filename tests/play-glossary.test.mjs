@@ -203,3 +203,13 @@ test('common action names rank the matching shortcut first and follow assigned k
   assert.equal(searchGlossary(rows,'inventory','Setting')[0].id,'interface')
   assert.equal(searchGlossary(rows,'run','Item')[0].name,'Runners')
 })
+
+test('a partial prefix keeps the short item name and a full word finds the crop and its seeds',()=>{
+  const rows=playGlossary({})
+  const first=query=>searchGlossary(rows,query,'Item')[0].name
+  assert.equal(first('run'),'Runners')
+  assert.equal(first('runner bean'),'Runner bean seeds')
+  assert.equal(first('runner beans'),'Runner beans')
+  assert.equal(first('runner bean s'),'Runner bean seeds')
+  assert.equal(first('runners'),'Runners')
+})

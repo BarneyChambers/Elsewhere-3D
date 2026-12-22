@@ -9,7 +9,7 @@ import {guideItems,matchingGoods,outfitPieces} from './stock/guide.js'
 import {supplyLeads} from './stock/sources.js'
 
 const size=30
-const labels=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather',
+const labels=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
   'Unpack','Salvage','Make','Look in','Specialists','Recover','Shops and services','Street stalls','Household yards',
   'Recordings','Stockrooms','Infected pockets']
 function locations(row){
@@ -58,7 +58,9 @@ function detail(g,row,leads,state){
   const local=spot?`<section class="supplyLead">
     <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong></div>
     <button class="invButton gold" data-pin>${icon('map',17)} Mark on map</button></section>`:''
+  const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
+    ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
     ${makes?`<button class="invButton" data-do="supplyRecipe:${makes.key??id}">${icon('craft',17)} How to make</button>`:''}
     ${uses?`<button class="invButton" data-do="supplyUses:${id}">Used in ${uses} ${uses===1?'recipe':'recipes'}</button>`:''}
     ${held?`<button class="invButton" data-do="supplyInspect:${id}">View in pack</button>`:''}

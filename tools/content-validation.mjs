@@ -507,6 +507,14 @@ export function validateContent(data){
     number(it.weight,path+'.weight')
     ref(glyphs,it.icon,path+'.icon')
     if(it.group==='Provisions')checkProvision(it,path)
+    if(own(it,'packet')){
+      ref(data.items,it.packet,path+'.packet')
+      need(it.group==='Provisions'&&data.items[it.packet].sows===id,path+'.packet','expected the matching seed packet')
+    }
+    if(own(it,'sows')){
+      ref(data.items,it.sows,path+'.sows')
+      need(it.group==='Supplies'&&data.items[it.sows].packet===id,path+'.sows','expected the matching crop')
+    }
     if(own(it,'returns'))ref(data.items,it.returns,path+'.returns')
   }
   checkRecipes(data)
