@@ -123,27 +123,28 @@ function mastFoot(tile,p,y){
     const floor=tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish
     const low=floor+3.55
     if(low-y<2.6||low-y>6)continue
-    // A pair of steel stays seats the short mast on the facade above
-    // the shop sign. On a single storey the plate sits below the eaves.
-    const a=add(e.p,e.u,dot(delta,e.u)),h=floor+Math.min(3.64,buildingHeight(f.tags)-.18)
-    const iron=0x50575a,m=tile.base
+    // A triangular bracket fits between shop signs and the window
+    // boxes above. On a single storey the plate sits below the eaves.
+    const a=add(e.p,e.u,dot(delta,e.u)),h=floor+Math.min(3.39,buildingHeight(f.tags)-.18)
+    const iron=0x50575a,m=tile.base,seat=at(p,low+.01)
     m.box(a,h-.138,.23,.276,.154,iron,T.metal,e.u,true)
-    m.beam(at(a,h-.084),at(p,low+.068),.062,iron,T.metal,6)
-    m.beam(at(a,h+.084),at(p,low+.759),.048,iron,T.metal,6)
+    m.beam(at(a,h-.094),seat,.056,iron,T.metal,6)
+    m.beam(at(a,h+.094),seat,.044,iron,T.metal,6)
     return low
   }
   return y
 }
 function telegraph(tile,p,v,next){
   const m=tile.base,n=tile.near,y=tile.h(p),foot=mastFoot(tile,p,y)
-  m.pole(p,foot,8.13-(foot-y),.136,0x66513d,T.wood,7,.088)
+  const cut=foot-y,radius=.136-(.136-.088)*cut/8.13
+  m.pole(p,foot,8.13-cut,radius,0x66513d,T.wood,7,.088)
   for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
   for(const k of [-.72,-.4,.4,.72]){
     const a=add(p,v,k)
     n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
     if(next)cable(m,at(a,y+7.98),at(add(next,v,k),tile.h(next)+7.98),.6+Math.abs(k)*.8)
   }
-  tile.solid(p,p,foot,8-(foot-y),null,postRadius)
+  tile.solid(p,p,foot,8-cut,null,postRadius)
 }
 export function bench(tile,p,u,id){
   if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksWalk(f,p,1)))return

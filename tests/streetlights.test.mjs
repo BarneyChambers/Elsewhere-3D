@@ -97,13 +97,14 @@ test('a Northwick street sign clears all five carriageways at the real game star
 
 test('doorway poles retain their surveyed cable head and leave a straight walk inside',()=>{
   // A tailor, a greengrocer across a sector boundary, a bookseller, a
-  // second tailor and a house with its own off-sector building owner.
+  // second tailor, a house owned by a neighbour and a window box.
   for(const [seed,id,p] of [
     ['barney','p1/-1/2/bwsiwp~bba/lot2-2',[-12070.54046,26988.73928]],
     ['Salt-1XQQGTC','p0/0/0/ward/2u~bbabaabbb/lot2-1',[328.65045,-346.50397]],
     ['Survey-92ebb5fd','p0/0/0/ward/4s~aaabb/lot5-1',[147.60753,-588.26844]],
     ['Survey-92ebb5fd','p0/0/0/ward/4s~aaabb/lot7-0',[102.54946,-480.99550]],
-    ['barney','p1/1/1/b1j5ej90~ababbba/lot4-0',[17012.10781,20927.73330]]
+    ['barney','p1/1/1/b1j5ej90~ababbba/lot4-0',[17012.10781,20927.73330]],
+    ['barney','p1/1/1/bmy2mtp~aabbbb/lot1-3',[16140.77408,21113.68304]]
   ]){
     const world=new World(seed),land=new Land(world),space=new Space()
     const load=q=>{
@@ -119,13 +120,17 @@ test('doorway poles retain their surveyed cable head and leave a straight walk i
     assert(Math.abs(post.y+post.h-ground-8)<1e-5)
     // Check the visible shaft as well as its collider. A shortened
     // collider alone would still put a timber post in the player's face.
-    let lo=Infinity,hi=-Infinity
+    let lo=Infinity,hi=-Infinity,bracket=-Infinity
     const data=d.base.data
     for(let k=0;k<data.length;k+=STRIDE){
+      if(data[k+8]===T.metal&&data[k+9]===0x50575a&&
+         dist2([data[k]+d.origin[0],data[k+2]+d.origin[1]],post.a)<.14**2)
+        bracket=Math.max(bracket,data[k+1])
       if(data[k+8]!==T.wood||data[k+9]!==0x66513d)continue
       if(dist2([data[k]+d.origin[0],data[k+2]+d.origin[1]],post.a)>.14**2)continue
       lo=Math.min(lo,data[k+1]);hi=Math.max(hi,data[k+1])
     }
+    assert(bracket>post.y&&bracket<door.y+3.64)
     assert(Math.abs(lo-post.y)<.001&&Math.abs(hi-ground-8.13)<.001)
     const a=add(door.p,door.out,1.18),b=add(door.p,door.out,-.84)
     load(a);load(b)
