@@ -16,7 +16,7 @@ export function fitCampus(s){
   const school=room.business==='school',children=room.venue==='children'
   const stations=room.fittings.filter(f=>school?f.practical:f.careCart)
   const banks=new Set(),mats=[]
-  const width=school?5.62:4.17,role=school?'teaching':children?'waiting':'treatment'
+  const panel=[school?5.62:4.17,.794,2.493],role=school?'teaching':children?'waiting':'treatment'
   for(const [i,f] of stations.entries()){
     const q=basis(f.p,front)
     // School stations are indexed in columns of three. Hospitals can
@@ -24,7 +24,7 @@ export function fitCampus(s){
     const bank=school?Math.floor((f.practical-1)/3):0
     if(school?banks.has(bank):banks.size>=2)continue
     const anchor=s.place('campusBay',q(0,-2.421),front,role,
-      {campusKit:'wall',variant:i},[width,.794,2.493])
+      {campusKit:'wall',variant:i},panel)
     if(!anchor)continue
     banks.add(school?bank:i)
     const mat={p:q(0,-.204),u:front,...campusMat(room.venue)}
@@ -44,7 +44,17 @@ export function fitCampus(s){
       }
     }
   }
-  if(!school)return
+  if(!school){
+    // In a busy ward the last curtain can project into the centre of
+    // every candidate panel. Slide one along the back of the trolley
+    // without extending a mat across the neighbouring patient space.
+    if(!banks.size)for(const [i,f] of stations.entries()){
+      const q=basis(f.p,front)
+      for(const x of [-1.12,1.12])
+        if(s.place('campusBay',q(x,-2.421),front,role,{campusKit:'wall',variant:i},panel))return
+    }
+    return
+  }
   // Leave enough space for the sitter to stand again, facing the work.
   const towards=front.map(v=>-v)
   for(const f of stations){

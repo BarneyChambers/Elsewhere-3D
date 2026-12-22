@@ -108,8 +108,10 @@ for(const id of ['observatory','ateliers','conservatoire','botanical','emergency
   })
 }
 
-test('narrow, rotated and high occupancy wards retain their openings and budgets',()=>{
-  for(const [seed,width,depth] of [[950,20.5,18.9],[952,24.61,18.7],[963,68.4,28.451],[984,68.4,28.451]]){
+test('narrow, rotated and high occupancy campuses retain their openings and budgets',()=>{
+  const sites=[[950,20.5,18.9],[952,24.61,18.7],[963,68.4,28.451],[984,68.4,28.451],
+    [976,55.3,25.36],[971,81,54.6],[985,81,54.6],[1041,81,54.6]]
+  for(const [seed,width,depth] of sites){
     const a=(seed-950)*1.435
     for(const business of ['school','hospital']){
       const p=studyParcel(seed,{width,depth,use:'commercial',levels:2+(seed-950)%3,u:[Math.cos(a),Math.sin(a)]})
@@ -117,6 +119,11 @@ test('narrow, rotated and high occupancy wards retain their openings and budgets
       const {room,door}=construct(p)
       assert(room.venue)
       assert.equal(room.business,business)
+      if(seed===976&&business==='hospital'){
+        const panels=room.fittings.filter(f=>f.campusKit==='wall')
+        assert.equal(panels.length,1)
+        assert(!panels[0].mat,'offset bookcase should not run a mat through the next bed')
+      }
       access(room,door)
       budget(room)
     }

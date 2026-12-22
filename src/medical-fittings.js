@@ -19,7 +19,13 @@ function monitor(g,x,z,h){
     let prev=0
     for(const [j,step] of [0,0,.011,-.01,.047,-.018,.008,0,.012,0].entries()){
       const X=x-.137+j*.019,b=h+.093+lane*.081
-      rod(X,z+.077,b+prev,X+.019,z+.077,b+step,.0026,lane?0x95deb4:0x5bbaca,T.display,3)
+      const c=lane?0x95deb4:0x5bbaca
+      if(g.m.crowdedWard){
+        // A screen trace is flat. Retain both full waveforms without
+        // tubing every pulse on twenty beds and six portable monitors.
+        const line=(u,h)=>g.pt(X+u,z+.077,b+h)
+        g.m.quad(line(0,prev-.003),line(.019,step-.003),line(.019,step+.003),line(0,prev+.003),c,T.display)
+      }else rod(X,z+.077,b+prev,X+.019,z+.077,b+step,.0026,c,T.display,3)
       prev=step
     }
     face(x+.097,z+.078,h+.083+lane*.081,.051,.008,lane?0x95deb4:blue,T.display)
@@ -82,7 +88,7 @@ function patientBed(g,f,s){
   rod(x-.089,z,1.661,x-.069,z,1.1,.005,0xc9d7d9)
   if(child){
     for(const sign of [-1,1]){
-      for(let j=-4;j<=4;j++)pole(.203*j,sign*.398,h-.074,.553,.018,j%2?0x71a29a:0xd88453,T.enamel,6)
+      for(let j=-4;j<=4;j++)pole(.203*j,sign*.398,h-.074,.553,.018,j%2?0x71a29a:0xd88453,T.enamel,6,.018,!g.m.crowdedWard)
       rod(-.892,sign*.397,h+.477,.884,sign*.397,h+.477,.037,white,T.enamel)
     }
     pole(-.69,-.358,h,.986,.019,pine,T.metal,6)
