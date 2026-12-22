@@ -4,6 +4,7 @@ import {recordings} from './recordings.js'
 import {icon} from './icons.js'
 import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
+import {gearArt} from './wardrobe/kit-art.js'
 import {headArt} from './wardrobe/head-art.js'
 import {garments} from './wardrobe/catalogue.js'
 import {camo,recoverable,inventoryGear} from './wardrobe/ratings.js'
@@ -147,7 +148,7 @@ const laces='M29 28L33 25M33 32L37 29M37 36L41 33'
 const tread='M8 46L22 46 34 49 57 47M12 29Q22 30 23 45M34 48Q37 37 44 36'
 const bootLaces='M28 16L34 15M28 22L34 21M29 28L35 27M32 34L38 32'
 const cuts={
-  ...headArt,
+  ...headArt,...gearArt,
   // Older supplies keep their painted shop art. Inside a pack give
   // each the same dyed fabric and details as its wearable counterpart.
   scarf:['M11 12Q25 3 45 7L54 15 49 27 53 50 39 55 34 32 26 58 12 54 20 29 9 21Z',

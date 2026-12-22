@@ -1,5 +1,5 @@
 import {hash,random} from '../geo.js'
-import {dress} from '../wardrobe/wardrobe.js'
+import {dress,garmentFabric} from '../wardrobe/wardrobe.js'
 import {clothingManifest,recoverable} from '../wardrobe/ratings.js'
 
 // One supply of freshly laundered work clothes per eligible workplace.
@@ -41,6 +41,16 @@ export const ranges={
   wardrobe:department('Wardrobe',[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,61,113,114],1,2),
   hall:department('Outdoor clothing',[2,7,9,13,14,22,27,61,69,82,111,114],.8,1,['body','hands','head','neck'])
 }
+// These individually stocked cuts suit the location but are not part
+// of a complete preset. Keep the secondary draw on its own seed stream.
+ranges.patrol.spares=['kepi','custodian']
+ranges.workshop.spares=['weldingHelmet','toolBelt']
+ranges.power.spares=['toolBelt']
+ranges.event.spares=['santaHat','cravat','tailcoat','tutu']
+ranges.rail.spares=['fedora','cravat','fleece','varsityJacket','tailcoat']
+ranges.cold.spares=['ushanka','thermal','fleece']
+ranges.forestry.spares=['boonie','thermal']
+ranges.diving.spares=['rebreather']
 export const byBusiness={
   restaurant:'kitchen',canteen:'kitchen',bakery:'kitchen',pastry:'kitchen',butcher:'kitchen',deli:'kitchen',
   cafe:'coffee',coffee:'coffee',pub:'service',bar:'service',biergarten:'service',fast_food:'takeaway',ice_cream:'takeaway',
@@ -117,6 +127,13 @@ export function uniformStock(f,seed){
     while(keys.length>count){
       const [id]=keys.splice(r.int(0,keys.length-1),1)
       delete fabrics[id]
+    }
+  }
+  if(line.spares){
+    const roll=random(hash(f.id+'/spares',seed))
+    if(roll()<.32){
+      const cut=roll.pick(line.spares),item=recoverable.get(cut)
+      fabrics[item.id]??=garmentFabric(state,cut)
     }
   }
   if(!Object.keys(fabrics).length)return

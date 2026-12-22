@@ -12,7 +12,9 @@ Choose a slot under **Change one piece**. For paired items, choose a side or bot
 
 Search an infected with a saved attire code for the complete recoverable layers they were wearing. One actor yields its original occupational contents, separately carried gear and each eligible cut once. A torn pair missing a side stays incomplete. Dyes and prints follow the inventory stack. Blood, body proportions and infection stay with the actor. Existing opened containers retain their contents.
 
-See [ratings](../src/wardrobe/ratings.js) for stable inventory IDs and [loadout](../src/wardrobe/loadout.js) for the physical slots. [Population](../src/wardrobe/population.js) applies independently issued gear to both the rendered outfit and its clothing manifest. [Headwear drawings](../src/wardrobe/head-art.js) use the same fabric colours in the pack. Extra equipment travels to peers as a fitted appearance while the original six pose fields keep their wire order.
+See [ratings](../src/wardrobe/ratings.js) for stable inventory IDs and [loadout](../src/wardrobe/loadout.js) for the physical slots. [Population](../src/wardrobe/population.js) applies independently issued gear to both the rendered outfit and its clothing manifest. [Headwear](../src/wardrobe/head-art.js) and [accessory drawings](../src/wardrobe/kit-art.js) use the same fabric colours in the pack. Extra equipment travels to peers as a fitted appearance while the original six pose fields keep their wire order.
+
+The supply tables and encounter rolls together make 305 different cuts available. The two underwear pieces stay with the character. The 62 pieces exclusive to fancy dress travel as part of their sets. An ordinary satchel, postal bag or sling never grants the extra capacity of a named reward. A worker can leave a spare in a suitable department. Look for a welding helmet in a garage or a rebreather at an aquarium.
 
 ## Finding and wearing fancy dress
 

@@ -154,15 +154,18 @@ export const inventoryGear={
 // colour, infection stage and identity. Reuse existing equipment when possible.
 const wearableSlots={trousers:'legs',shorts:'legs',skirt:'legs',shirt:'body',midlayer:'body',
   jacket:'body',coat:'body',chestArmour:'body',footwear:'feet',gloves:'hands',neckwear:'neck',
-  headwear:'head',helmet:'head',eyewear:'eyes',faceCovering:'face',respirator:'face'}
-// Cosmetic bags and one-piece outfits can fill the silhouette without
-// being eligible for recovery as individual pieces.
+  headwear:'head',helmet:'head',eyewear:'eyes',faceCovering:'face',respirator:'face',
+  jewellery:'jewellery',undershirt:'base',shoulderArmour:'shoulders',elbowProtection:'elbows',
+  forearmProtection:'forearms',belt:'waist',utilityBelt:'waist',holster:'holster',pouches:'pouches',
+  radio:'radio',watch:'wrist',dress:'suit',suit:'suit',costume:'suit',kneeProtection:'knees',
+  shinProtection:'shins',socks:'socks',backpack:'back',shoulderBag:'sling',climbing:'harness',specialist:'tool'}
+// The default look and inventory share silhouettes, but only real items
+// add storage and protection. Old single-strap packs keep their back slot.
 export function coversEquipment(id,slot){
   const cut=garments[id].slot
-  if(cut==='backpack'||cut==='shoulderBag')return slot==='back'
-  if(cut==='suit'||cut==='dress'||cut==='costume')return slot==='body'||slot==='legs'
-  if(cut==='undershirt')return slot==='body'
-  return wearableSlots[cut]===slot
+  if(cut==='suit'||cut==='dress'||cut==='costume')return slot==='suit'||slot==='body'||slot==='legs'
+  if(cut==='undershirt'&&slot==='body')return true
+  return (recoverable.get(id)?.slot??wearableSlots[cut])===slot
 }
 // A one-piece suit can hide real equipment without changing the
 // inventory. Name the outer layer while keeping the item actionable.
@@ -172,12 +175,15 @@ export function hiddenBy(outfit,id){
   const outer=outfit.find(i=>['suit','dress','costume'].includes(garments[i.id].slot))
   return 'Hidden by '+(outer?garments[outer.id].name:'outfit')
 }
-const stocked=new Map(Object.entries(inventoryGear).map(([key,id])=>[id,key]))
+// Several rare or trade rewards share a mesh with an ordinary bag.
+// Never convert its appearance into a duplicate of the premium reward.
+const stocked=new Map(Object.entries(inventoryGear)
+  .filter(([key])=>!['flightbag','skylark','routezero'].includes(key)).map(([key,id])=>[id,key]))
 export const recoverable=new Map()
 for(const piece of Object.values(garments)){
-  const slot=wearableSlots[piece.slot]
-  if(!slot||piece.stagewear)continue
   const existing=stocked.get(piece.id)
+  const slot=existing&&piece.slot==='shoulderBag'?'back':wearableSlots[piece.slot]
+  if(!slot||piece.stagewear)continue
   const id=existing??'found_'+piece.id
   inventoryGear[id]=piece.id
   recoverable.set(piece.id,{id,slot,name:piece.name,existing:!!existing})
@@ -187,14 +193,14 @@ export function clothingManifest(state,gear){
   const fabrics={}
   for(const {id,side,color,pattern} of state.items){
     const piece=recoverable.get(id)
-    if(!piece||side!=='both'||piece.id===gear)continue
+    if(!piece||side!=='both'&&side!==garments[id].side||piece.id===gear)continue
     fabrics[piece.id]={color,pattern}
   }
   return fabrics
 }
 
 export const issued=Object.fromEntries(Object.entries(inventoryGear).map(([key,id])=>[key,
-  properties({...garments[id],side:'both',quality:1,condition:{}})]))
+  properties({...garments[id],side:garments[id].side??'both',quality:1,condition:{}})]))
 
 // Existing survival tuning. A torso bite strikes the padded section 60%
 // of the time. Outdoor bonuses use the game's temperature and pace units.
@@ -203,6 +209,20 @@ for(const [cut,{id}] of recoverable){
   if(slot==='chestArmour'&&construction[cut])gear.mitigation=construction[cut].bite*.6
   if(slot==='headwear'||slot==='helmet')gear.insulation=Math.min(4,Math.round(gear.warmth*75))
   if(slot==='helmet')gear.mitigation=Math.round(gear.impact*100)/100
+  if(['shoulderArmour','elbowProtection','forearmProtection','kneeProtection','shinProtection'].includes(slot))
+    gear.mitigation=Math.max(.01,Math.round(gear.impact*100)/100)
+  if(slot==='suit'){
+    gear.insulation=Math.round(gear.warmth*14)
+    gear.mitigation=Math.round(gear.biteResistance*59)/100
+    // The load-bearing frame supports its own accessories. The full
+    // suit, pack and helmet still leave less room than a hiking pack.
+    if(cut==='eodSuit')gear.carry=12
+    if(cut==='powerSuit')gear.carry=15
+    if(cut==='spaceSuit')gear.carry=9
+  }
+  if(slot==='undershirt'||slot==='socks')gear.insulation=Math.max(1,Math.round(gear.warmth*24))
+  if(slot==='backpack')gear.carry=cut==='eodPack'?8:Math.round(gear.storage/2)
+  if(['roundShield','heaterShield','riotShield'].includes(cut))gear.mitigation=.1
 }
 issued.vest.insulation=4
 issued.coat.insulation=15

@@ -130,7 +130,18 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .turntable small{position:absolute;bottom:0;right:5%;pointer-events:none}
 .wornGrid{margin-top:12px}
 .wornGrid .invSub{border:none;padding-top:0}
-.wearGrid,.shoulders{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.wearGrid,.shoulders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.wearGrid{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
+.wearGrid .wearSlot{overflow-wrap:anywhere}
+.wornGrid[data-overflow] .invSub:after{content:'More gear ↑';font:var(--mono);font-size:12px;color:var(--warm)}
+.wornGrid[data-more] .invSub:after{content:'More gear ↓'}
+@media(min-width:1001px){
+ .wornGrid{max-height:54%;display:flex;flex-direction:column}
+ .wornGrid .invSub{flex-shrink:0}
+}
+@media(max-width:1000px){
+ .wornGrid .wearGrid{max-height:clamp(152px,32vh,300px)}
+}
 .wearSlot,.shoulderSlot{background:#081a24ad;border:1px solid #87abb333;padding:7px;gap:8px;min-height:clamp(47px,6.5vh,71px);font-size:clamp(14px,1.1vw,18px);line-height:1.04;font-weight:600}
 .wearSlot:not(.filled),.shoulderSlot.empty{color:#849da0}
 .wearSlot small{color:#a2b5b6;margin-bottom:3px}

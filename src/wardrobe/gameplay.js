@@ -65,7 +65,7 @@ export function visibleWardrobe(g,fallback,owner=g){
     const blocked=conflicts(state,id).filter(other=>garments[other].slot!==garments[id].slot)
     if(blocked.length){
       // Never strip a full suit, or an item worn in another real slot.
-      if(blocked.some(other=>['costume','suit','dress'].includes(garments[other].slot)||
+      if(blocked.some(other=>slot!=='suit'&&['costume','suit','dress'].includes(garments[other].slot)||
         worn.some(s=>s!==slot&&inventoryGear[inventoryId(g,s)]===other)))continue
       state={...state,items:state.items.filter(i=>!blocked.includes(i.id))}
     }

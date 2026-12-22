@@ -188,7 +188,9 @@ for(const {id,name,slot,existing} of recoverable.values()){
   if(gear.mitigation)notes.push('Reduces incoming damage by '+Math.round(gear.mitigation*100)+'%.')
   if(gear.insulation)notes.push('Adds '+gear.insulation+'° of insulation.')
   if(slots)notes.push('Adds '+slots+' pockets while worn.')
-  item(id,name,'Equipment',weight,'pack',{slot,slots,recovered:true,
+  if(gear.carry)notes.push('Carries an extra '+gear.carry+' kg.')
+  if(slot==='suit')notes.push('Remove incompatible layers before fitting.')
+  item(id,name,'Equipment',weight,'pack',{slot,slots,...gear.carry&&{carry:gear.carry},recovered:true,
     note:notes.join(' ')||'Wear this piece or keep it in your pack. The fabric retains its colour and print.'})
 }
 for(const {id,preset,name} of costumes){
