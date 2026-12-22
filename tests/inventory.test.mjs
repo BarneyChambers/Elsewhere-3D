@@ -542,3 +542,20 @@ test('original supplies show their wearable dye in the pack and keep their paint
     }
   }
 })
+
+test('Vicinity takes the two missing relay parts across different sources before extra batteries',()=>{
+  const g=world()
+  g.mission={phase:0,tower:[80,0]}
+  assert(g.give('rag'))
+  assert.equal(packing(g).used,10)
+  const near=place(g,'near',[.2,0],{soap:2,cell:7})
+  const far=place(g,'far',[1.9,0],{matches:1,fuse:1})
+  assert.equal(collectNearby(g),7)
+  assert.equal(g.bag.cell,5)
+  assert.equal(g.bag.fuse,1)
+  assert.equal(g.mission.phase,1)
+  assert.deepEqual(g.cache[near.id],{soap:2,cell:2})
+  assert.equal(g.cache[far.id],undefined)
+  assert.equal(packing(g).used,12)
+  assert.equal(collectNearby(g),0)
+})
