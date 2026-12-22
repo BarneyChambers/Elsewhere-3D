@@ -1,3 +1,4 @@
+import {venueDoor} from '../src/venues/doors.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
@@ -12,6 +13,7 @@ import {roofHeight,roofClear} from '../src/roof-height.js'
 import {occupiedFinish} from '../src/room-palette.js'
 import {localCounter} from '../src/trade.js'
 import {roomBatch} from '../src/interior.js'
+import {services} from '../src/venues/services.js'
 import {mall} from '../src/venues/mall.js'
 import {mallSizes,mallFeature,mallKiosk} from '../src/venues/mall-shops.js'
 import {farms} from '../src/venues/farms.js'
@@ -363,4 +365,34 @@ test('shop counters, two-storey atrium, guarded deck and working tap at the shop
   assert.ok(tap)
   const a=add(tap.p,normal(room.u),.91)
   assert.equal(space.cast(a,room.y+1.2,tap.p,tap.y+.26,.025),1)
+})
+
+test('public services keep their occupant, original counter and a working floor around the equipment',()=>{
+  const shapes=new Set()
+  for(const model of services){
+    geometry(model,8.5,12.4,1.63)
+    shapes.add(geometry(model,25,17,0))
+    const {room,sector,door}=inspectVisit(model.id)
+    assert.equal(door.venueLeaf,model.id)
+    assert.equal(room.business,model.role)
+    assert.ok(room.fittings.some(f=>f.machine===model.id),model.id)
+    const shelf=sector.containers.find(f=>f.id===room.id+'/shelf')
+    assert.equal(shelf?.name,room.name)
+    assert.equal(shelf.counter,model.role==='bank'||model.role==='post_office')
+  }
+  assert.equal(shapes.size,services.length)
+})
+
+test('opening service doors and both handles fit the whole doorway',()=>{
+  for(const {id} of services){
+    const w=1.83,{data}=venueDoor(id,w)
+    assert.ok(data.every(Number.isFinite))
+    let grips=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      const x=data[i],y=data[i+1],z=data[i+2]
+      assert.ok(x>-.001&&x<w+.001&&y>-.001&&y<doorHeight+.001&&Math.abs(z)<.16,id)
+      if(Math.abs(x-(w-.199))<.144&&Math.abs(y-1.141)<.04&&Math.abs(z)>.102)grips|=z>0?1:2
+    }
+    assert.equal(grips,3)
+  }
 })

@@ -66,3 +66,7 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Smokehouse | Smokehouse · 465 কৃষ্ণবাড়ি সরণি | barney | 15895.5, 17655.6 | `?capture=off&visit=building-smokehouse` |
 | Underground bunker | B-07, U9 Civil Defence | Halcyon | -1120.9, 371.8 | `?capture=off&visit=building-bunker` |
 | Shopping mall | Shopping mall | Halcyon | -1033.5, 86.6 | `?capture=off&visit=building-mall` |
+| Police station | Police station | Halcyon | 343.8, -1950.1 | `?capture=off&visit=building-police` |
+| Fire station | Fire station | Salt-1XQQGTC | 1044.7, 204.3 | `?capture=off&visit=building-firehouse` |
+| Post office | فیصل چک ڈاک خانہ | Survey-ae7c4dfd | 181.3, -803.4 | `?capture=off&visit=building-post-office` |
+| Bank | চাঁদগড় ব্যাংক | barney | 867.5, 578.8 | `?capture=off&visit=building-bank` |

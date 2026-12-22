@@ -62,7 +62,11 @@ const routes=[
   ['nursery','Halcyon',-22294.20352,-3133.23015,-0.4466,-0.1507,'p0/0/0/river/0/1/bank1/farm33/house'],
   ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house'],
   ['bunker','Halcyon',-1120.85541,371.82773,-1.2528519,-0.041,'p0/0/0/underworld/8/bore0/branch/shelter',73.47342],
-  ['mall','Halcyon',-1033.47627,86.59943,1.0516,-0.2785,'p0/0/0/ward/2k~baaaaaaaa/lot4-0']
+  ['mall','Halcyon',-1033.47627,86.59943,1.0516,-0.2785,'p0/0/0/ward/2k~baaaaaaaa/lot4-0'],
+  ['police','Halcyon',343.84029,-1950.11666,1.2383,-0.1865,'p0/0/0/ward/2z~bbabaaa/lot4-0'],
+  ['firehouse','Salt-1XQQGTC',1044.65834,204.29935,-1.4128,-0.315,'p0/0/0/ward/2u~aabbaba/lot3-1'],
+  ['post-office','Survey-ae7c4dfd',181.30048,-803.42446,-2.4649,-0.334,'p0/0/0/ward/3m~baaaa/lot6-10'],
+  ['bank','barney',867.45343,578.84952,0.493,-0.334,'p0/0/0/ward/3w~bbbaaabab/lot5-3']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>
