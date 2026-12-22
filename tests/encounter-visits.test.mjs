@@ -17,7 +17,11 @@ import {runId} from '../src/saves.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {standardRules,changeRule} from '../src/world-rules.js'
 import {starterSelection} from '../src/wardrobe/identity.js'
-import {advance,flat} from './fixture.mjs'
+import {advance,flat,aimAt} from './fixture.mjs'
+import {nightWatch,watchSeconds} from '../src/night-watch.js'
+import {planCamp} from '../src/camp-plan.js'
+import {doorHandle} from '../src/interaction.js'
+import {coveringLight} from '../src/camp-light.js'
 
 const bookmark='#seed=Halcyon&x=0&y=0&z=19'
 function setup(){
@@ -26,7 +30,7 @@ function setup(){
 }
 
 test('direct encounters and the optional survivor picker use closed destinations and separate save identities',()=>{
-  for(const key of ['raiders','getaway']){
+  for(const key of ['raiders','getaway','nightfall']){
     const direct=visitRun(key),params=new URLSearchParams('capture=off&visit='+key)
     assert.equal(direct.visit,key)
     assert.equal(direct.seed,'Halcyon')
@@ -96,7 +100,7 @@ test('the Explore bookmark can switch to either start and back, retaining the ed
   Object.assign(app,{panelId:'new',link,seed:link.seed,point:link.point,mode:'explore'})
   const look=starterSelection(app)
   panel(app)
-  for(const command of ['encounter:raiders','encounter:getaway','metroStart','startSkiff','mode:explore'])
+  for(const command of ['encounter:nightfall','encounter:raiders','encounter:getaway','metroStart','startSkiff','mode:explore'])
     assert.ok(host.innerHTML.includes('data-do="'+command+'"'),command)
   assert.match(host.innerHTML,/Survival starts · Halcyon/)
   for(const block of [{panelId:'pause'},{loading:true},{mode:'horde'},{game:{}},{online:{}},{fitting:{draft:{}}}]){
@@ -169,6 +173,82 @@ function arrive(g,run){
   assert.equal(snapshot.firstVisit,undefined)
   assert.throws(()=>positionVisit(g,run.visit),/new offline/)
 }
+
+test('Nightfall offers a new survivor, keeps the current preset and needs infected enabled',t=>{
+  const host=setupPanel(t),app={...setup(),panelId:'new'}
+  app.rules.population=0
+  assert(chooseEncounter(app,'nightfall'))
+  panel(app)
+  assert.match(host.innerHTML,/Nightfall · 16 Crowood Place/)
+  assert.match(host.innerHTML,/data-do="adjustPopulation"/)
+  assert.doesNotMatch(host.innerHTML,/data-do="begin"/)
+  app.rules.population=.5
+  panel(app)
+  assert.match(host.innerHTML,/75 seconds before the sunset bell/)
+  assert.match(host.innerHTML,/Door boards/)
+  assert.match(host.innerHTML,/data-do="begin"/)
+  assert.equal(unpinEncounter(app),'nightfall')
+  assert.equal(app.seed,'Old seed')
+  assert.equal(app.rules.population,.5)
+})
+
+test('get inside 16 Crowood Place, light the room, board the entrance and survive the sunset bell',()=>{
+  const run=visitRun('nightfall'),w=new World(run.seed),land=new Land(w)
+  const g=start(w,run,71,1)
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)g.integrate(land.generate(x,y,0,'survival'))
+  arrive(g,run)
+  assert.equal(watchSeconds(g,nightWatch(g)),75)
+  assert.equal(g.enemies.length,20)
+  const door=g.space.get(g.p).doors.find(f=>f.name==='16 Crowood Place')
+  assert.equal(g.objective().p,door.p)
+  assert.equal(g.bag.board,1)
+  assert.equal(g.bag.lantern,1)
+  assert(dot(unit(sub(door.p,g.p)),facing(g.camYaw))>.999)
+  const step=(s,keys)=>advance(g,s,keys,30)
+  step(1.9,{w:true});step(.2)
+  aimAt(g,door.p,door.y+1)
+  assert.equal(g.prompt.item,door)
+  g.interact()
+  step(.99)
+  assert(g.space.open.has(door.id))
+  step(.76,{w:true});step(.25)
+  assert.match(g.objective().title,/Close/)
+  const turn=g.camYaw,handle=doorHandle(door,1)
+  aimAt(g,handle.p,handle.y)
+  assert.equal(g.prompt.item,door)
+  g.interact()
+  step(1.55)
+  assert(!g.interaction)
+  assert(!g.space.open.has(door.id))
+  assert.equal(g.objective().title,'Seal the entrance')
+  aimAt(g,door.p,door.y+1)
+  assert(g.use('board'))
+  assert(g.space.blocked.has(door.id))
+  assert.equal(g.objective().title,'Light the room')
+  g.camYaw=turn
+  assert.equal(planCamp(g,'lantern').reason,'')
+  assert(g.use('lantern'))
+  assert(coveringLight(g))
+  assert.equal(g.objective().title,'Survive until dawn')
+  const checkpoint=validateSurvivor(structuredClone(g.snapshot()))
+  assert.equal(checkpoint.nightfall,true)
+  assert(!checkpoint.bag.board&&!checkpoint.bag.lantern)
+  assert.throws(()=>validateSurvivor({...checkpoint,nightfall:'true'}),/nightfall/)
+  g.clock=nightWatch(g).end-.25
+  step(.7)
+  assert.equal(g.enemies.length,200)
+  assert(g.enemies.some(z=>z.alert>0&&dist(z.memory??z.p,run.point)<2))
+  assert(g.enemies.every(z=>!coveringLight(g,z.p,g.space.height(z.p))))
+  step(20)
+  assert(!g.dead&&g.health===100)
+  assert(g.space.blocked.has(door.id))
+  const next=nightWatch(g).end
+  g.clock=next-.2
+  step(1)
+  assert(!nightWatch(g).night)
+  assert.doesNotMatch(g.objective().title,/Survive until dawn/)
+  assert.equal(g.mission.phase,0)
+})
 
 test('the real Hartwick Way sidewalk gives a clear walk to the warning and a choice to retreat',()=>{
   const run=visitRun('raiders'),w=new World(run.seed),g=start(w,run,71,0)

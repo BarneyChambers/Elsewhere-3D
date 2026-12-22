@@ -61,9 +61,11 @@ A clouded eye or a dragging foot can give away a fresh infection. Where you find
 - **Break sight.** Turn a corner, crouch and change direction. Infected search around their last sighting or the last sound they heard. Walls muffle footsteps. Gunfire and engines carry further.
 - **Draw them away.** Press **Q** to call out or **Shift+G** to throw a lure. A crash can bring a group to the wreck while you slip away.
 - **Watch the flanks.** Runners weave past slower bodies in open ground. A doorway can funnel the pack, but infected can smash a window and climb through a clear ground-floor opening. An injured pursuer can limp, crawl or get back up.
-- **Clear a route.** In Survival, each kill is permanent. Once the body disappears, a [48-metre area around the fight](docs/Underworld.md) stays clear of new spawns on that floor until everyone moves more than 160 metres away, even if you reload. Living infected can still walk in.
+- **Clear a route.** In Survival, a defeated infected stays dead. New visitors arrive each evening. Underground, once the body disappears, a [48-metre area around the fight](docs/Underworld.md) stays clear of new spawns on that floor until everyone moves more than 160 metres away, even if you reload. Living infected can still walk in.
 
-**Before sunset**, find shelter and press **Shift+F** on foot to place your [watch lantern](docs/Play.md#lanterns-and-night-runners). Its green circle on the map shows where new infected cannot appear. Close the doors and cover broken windows. The streets can fill with ten times as many infected after dark, and the fastest can outrun you.
+**Watch the countdown under the compass.** When the one-minute bell sounds, find shelter and press **Shift+F** on foot to place your [watch lantern](docs/Play.md#lanterns-and-night-runners). Its green circle on the map shows where new infected cannot appear. Close the doors and cover broken windows. The streets can fill with ten times as many infected after dark, and the fastest can outrun you.
+
+For a short first night, choose **New game → Nightfall**. You have **75 seconds** to reach [16 Crowood Place](docs/Play.md#nightfall-at-16-crowood-place) before the bell draws a crowd to the street.
 
 ## Survival after the grid goes down
 

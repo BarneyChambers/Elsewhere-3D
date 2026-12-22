@@ -200,7 +200,9 @@ Try [meeting Ari on the Rye seed](http://127.0.0.1:4173/#seed=Rye&x=-3959355.630
 
 ## Lanterns and night runners
 
-In Survival, dusk and dawn follow the sun at your location. **Sunset brings ten times the usual street population.** A busy neighbourhood can go from 20 to 200 infected. In smaller settlements each local spawn site draws up to nine extra visitors. Wilderness without spawn sites stays quiet. The infected need a clear, unlit approach beyond your view. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
+In Survival, dusk and dawn follow the sun at your location. **Nightfall in** under the compass counts down in minutes and seconds of play. The watch turns orange and sounds a bell at one minute, then tolls again with ten seconds left. The last five seconds tick down. At sunset, the watch switches to **Dawn in**. The clock pauses with a solo game. Travel, sleep and changing latitude can change the time left.
+
+**Sunset brings ten times the usual street population.** A busy neighbourhood can go from 20 to 200 infected. In smaller settlements each local spawn site draws up to nine extra visitors. Wilderness without spawn sites stays quiet. The infected need a clear, unlit approach beyond your view. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
 
 At dawn the visitors leave once they lose interest and move out of sight. Anyone already chasing you can keep chasing. The next sunset brings a fresh group. Underground packs, relay reinforcements and challenge waves have their own counts.
 
@@ -211,6 +213,17 @@ New survivors carry a **watch lantern** on a belt hook. On foot, press **Shift+F
 The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows.
 
 When infected are near, get indoors to sleep through the night. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
+
+### Nightfall at 16 Crowood Place
+
+Choose **New game → Nightfall → Start game**, or [open Nightfall on your local server](http://127.0.0.1:4173/?visit=nightfall&survivor=choose). Leave infected presence above zero. You start a separate survivor in Northwick, facing the blue front door of 16 Crowood Place. The bell will ring in **75 seconds**.
+
+1. Walk up to the door and press **E**. Step through and turn to face the open door itself. When you see **Close**, press **E** again.
+2. Face the closed door. Open **Tab → Door boards → Place** and press **E**. This start includes one set of boards.
+3. Turn back towards the hallway. Press **Shift+F** and aim at clear floor away from the entrance. Press **E** to place the lantern.
+4. Press **C** to crouch. Watch the street through the windows. The first sunset bell draws the infected to the street where you started. They can find you by sight and sound.
+
+At sunrise the radio objective returns. You can also leave the neighbourhood or set a waypoint to follow your own route.
 
 ## Pursuit and injuries
 

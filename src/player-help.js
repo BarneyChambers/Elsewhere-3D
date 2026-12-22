@@ -25,6 +25,15 @@ export const helpTopics=[
       'Copy a location in **Journal → Team** or use **Map → Copy view**. Paste it into **New game → World seed or Elsewhere link**. Keep the whole code, including any minus signs. Your friend needs a matching game version.',
       'Read the world clock in 24-hour time. At **00:00** a new day begins. A checkpoint uses the date and time on your device, in year-month-day order with seconds.'
     ],note:'A view shares its seed, camera, time and weather. Saved games keep your survivor and supplies. Only share a seed you are willing to reveal.'},
+  {id:'nightfall',title:'Survive the night',
+    intro:'In **Survival**, the timer below the compass counts down in minutes and seconds of play. Listen for bells at one minute and ten seconds. At sunset the timer switches to **Dawn in**.',
+    steps:[
+      'To try a short start, choose **New game → Nightfall**. You have 75 seconds to get inside **16 Crowood Place** before the bell draws infected to the street. This creates a separate survivor.',
+      'Press **E** to open the door. Once inside, turn to face the open door itself and press **E** to shut it. Aim at the closed door and choose **Tab → Door boards → Place**, then press **E**.',
+      'Turn towards a clear patch of floor. Press **Shift + F** to preview the watch lantern and **E** to place it. The green circle covers **24 metres** on this floor. A lit campfire covers **8 metres** outdoors.',
+      'No lantern left? Press **Shift + F** on foot to see the recipe. You need one battery, one wire and one scrap metal.',
+      'Keep quiet and step away from the windows. Streets can fill with ten times as many infected at night. They hear farther and the fastest can outrun you. At dawn, break sight to shake off any pursuers.'
+    ],note:'Lights stop new spawns. Infected already nearby can still walk in. Use the map to check the lit area and board any broken ground-floor windows.'},
   {id:'encounters',title:'Raid a house or steal a getaway car',
     intro:'In **Survival**, armed groups have taken over some homes. The occasional driver comes through with a horde close behind. To try either encounter now, choose **New game → Raider house** or **Getaway**. Pick your survivor and choose **Start game**.',
     steps:[
