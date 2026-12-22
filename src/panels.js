@@ -59,7 +59,7 @@ import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
-import {encounters,needsPursuit} from './encounter-visits.js'
+import {encounters,needsPursuit,shelterSeconds} from './encounter-visits.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
 import {checkpointName,worldTime} from './save-status.js'
@@ -501,7 +501,10 @@ export function panel(app){
       const blocked=needsPursuit(visit?.visit,app.rules)
       title='New game';tag=encounter?'Survival encounter':visit?'Metro visit':app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
       if(app.motorRequest&&app.mode==='explore')tag='Motor Pool / '+esc(app.motorRequest)+' ready in the Motor Book'
-      const danger=blocked?'Getaway needs a pursuing horde. Set Infected presence above 0% to start.':
+      const nightfall=encounter?.visit==='nightfall'
+      const danger=blocked&&nightfall?'Nightfall needs infected. Set Infected presence above 0% to start.':
+        blocked?'Getaway needs a pursuing horde. Set Infected presence above 0% to start.':
+        nightfall?`You have ${shelterSeconds} seconds before the sunset bell draws infected to the street. Get inside, shut the door and set down your lantern with ${cap('lantern')} then ${cap('use')}. Door boards are in your backpack.`:
         encounter?.visit==='raiders'?`Guards warn you to leave. Press ${cap('call')} to draw a scout outside. Crouch with your torch off to slip past.`:
         encounter?.visit==='getaway'?`A horde is chasing the car. When it slows, press ${cap('use')} beside the driver’s door to take it.`:
         app.rules?.population===0?'Infected presence is set to 0%.':
@@ -509,11 +512,12 @@ export function panel(app){
       const starts=!app.game&&!app.online&&(app.mode==='survival'||app.mode==='explore')?
         `<div class="survivalStarts" role="group" aria-labelledby="startPlaces">
           <strong class="tiny" id="startPlaces">Survival starts · Halcyon</strong>
+          ${button('encounter:nightfall','Nightfall','camp')}
           ${button('encounter:raiders','Raider house','crew')}
           ${button('encounter:getaway','Getaway','car')}
           ${button('metroStart','Start in the U12 tunnel','torch')}
         </div>`:''
-      const glyph=encounter?encounter.visit==='getaway'?'car':'crew':visit&&modes[visit.mode][2]
+      const glyph=nightfall?'camp':encounter?encounter.visit==='getaway'?'car':'crew':visit&&modes[visit.mode][2]
       const destination=visit?`<div class="choice selected" id="spawnNote" tabindex="-1" aria-describedby="visitHint">
           ${icon(glyph,25)}<div><strong>${esc(visit.destination)}</strong>
           <small>${esc(modes[visit.mode][0])} · ${identifier(visit.seed)}</small></div></div>

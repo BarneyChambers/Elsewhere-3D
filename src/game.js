@@ -66,6 +66,7 @@ import {restoreBoats,boatSnapshot} from './boats/records.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {carrySwimmer,immersion} from './swim.js'
+import {shelterGoal,shelterBell} from './encounter-visits.js'
 import {horizon,seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {climbHeight,headroom,planStep,startVault,vaultStep} from './traversal.js'
@@ -93,7 +94,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 const carReach2=3.74**2
 export {gameFormat}
 export class Game extends Survival{
@@ -559,7 +560,7 @@ export class Game extends Survival{
         return {title:'Explore the world',hint:keyName('journal')+'  ·  Crew  ·  Signal from '+this.partner.name,journal:'Crew'}
       return goal||{title:'Explore the world',hint:'Open the atlas to travel'}
     }
-    const m=this.mission,goal=relayGoal(this)
+    const m=this.mission,goal=shelterGoal(this)||relayGoal(this)
     if(goal)return goal
     if(m.phase===relayStages.answer)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
@@ -1204,7 +1205,9 @@ export class Game extends Survival{
     this.time+=dt;this.tick++
     if(!this.serverReplica){
       if(!this.trafficReplica)this.traffic.update(this,dt)
+      const before=this.clock
       tickWeather(this,dt)
+      if(this.nightfall)shelterBell(this,before)
     }else this.traffic.advanceReplica(dt)
     if(this.dead)return
     if(this.rideBoard)tickPassengerBoard(this,input,dt)

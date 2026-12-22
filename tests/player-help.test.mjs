@@ -71,6 +71,14 @@ test('the player checklist uses real settings, menu choices and the backup downl
   assert(menu.includes('helpPanel()'))
 })
 
+test('Nightfall instructions appear in the field guide and the offline launch sheet',()=>{
+  const body=topicBody(topics.get('nightfall'))
+  assert(sheet.includes(body)&&inside.includes(body))
+  for(const phrase of ['Nightfall','75 seconds','16 Crowood Place','Door boards','Shift + F','24 metres',
+    'one battery','one wire','one scrap metal','ten times','can still walk in'])
+    assert(body.includes(phrase),phrase)
+})
+
 test('Survival help explains both starts and how to act before the warning or the theft window closes',()=>{
   const topic=topics.get('encounters')
   assert.ok(topic)

@@ -214,6 +214,17 @@ The gold preview circle on the minimap turns green when the lantern is in place.
 
 When infected are near, get indoors to sleep through the night. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
 
+### Nightfall at 16 Crowood Place
+
+Choose **New game → Nightfall → Start game**, or [open Nightfall on your local server](http://127.0.0.1:4173/?visit=nightfall&survivor=choose). Leave infected presence above zero. You start a separate survivor in Northwick, facing the blue front door of 16 Crowood Place. The bell will ring in **75 seconds**.
+
+1. Walk up to the door and press **E**. Step through and turn to face the open door itself. When you see **Close**, press **E** again.
+2. Face the closed door. Open **Tab → Door boards → Place** and press **E**. This start includes one set of boards.
+3. Turn back towards the hallway. Press **Shift+F** and aim at clear floor away from the entrance. Press **E** to place the lantern.
+4. Press **C** to crouch. Watch the street through the windows. The first sunset bell draws the infected to the street where you started. They can find you by sight and sound.
+
+At sunrise the radio objective returns. You can also leave the neighbourhood or set a waypoint to follow your own route.
+
 ## Pursuit and injuries
 
 [Break a pursuit](../README.md#infected-in-the-sandbox) by cutting sight, then moving quietly. Use a lure to move a group out of a room. For a fight on several floors, try [Stonview](http://127.0.0.1:4173/?visit=metro-siege) in Survival.
