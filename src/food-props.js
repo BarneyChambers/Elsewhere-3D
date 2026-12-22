@@ -1,10 +1,12 @@
 import {Batch,T} from './mesh.js'
+import {cups,drawServing} from './food/serving.js'
 
 // Centres are the point gripped by the palm. The rim height is shared
 // with the hand-to-mouth animation so tall bottles and mugs both line up.
 const drinks=['water','waterjar','dirty','tea','soda','soup','juice','milk','lemonade','brew','latte']
 const mugs={tea:0x508378,soup:0x8e4a2a,brew:0x52667a,latte:0xac3723}
-export const sip=id=>drinks.includes(id)
+for(const [id,[colour]] of Object.entries(cups))mugs[id]=colour
+export const sip=id=>drinks.includes(id)||Object.hasOwn(cups,id)
 export const gripOffset=id=>mugs[id]? .071:id==='soda'?.069:sip(id)?.129:.058
 const fruits={orange:0xef7811,apple:0xb53725,pear:0x9bab3a,lemon:0xe0c83d,tomato:0xd34f25,onion:0xc99c42,potato:0xb2834d,greens:0x698544}
 const jars={jam:0x953029,marmalade:0xe28229,beans:0xaa5427,fish:0x427275,stew:0x38594f,curry:0x9c761c,
@@ -19,6 +21,7 @@ export function rationBatch(id){
   const m=new Batch(),o=[0,0]
   const tube=(h,l,r,c,t=T.metal,r2=r)=>m.pole(o,h,l,r,c,t,12,r2)
   const box=(x,z,y,w,h,d,c,t=T.slab)=>m.box([x,z],y,w,h,d,c,t,[1,0],true)
+  if(drawServing(m,id))return m.bake()
   if(fruits[id]){
     const c=fruits[id],pear=id==='pear',w=id==='lemon'?.04:.051
     tube(-.046,.021,.026,c,T.slab,w)
@@ -39,7 +42,7 @@ export function rationBatch(id){
     tube(-.055,.119,.038,mugs[id],T.slab,.052)
     tube(-.033,.017,.042,cream,T.slab,.044)
     tube(.064,.007,.054,cream)
-    tube(.071,.002,.047,id==='soup'?0xa63f25:id==='latte'?0xcc985b:0x55371c,T.slab)
+    tube(.071,.002,.047,cups[id]?.[1]??(id==='soup'?0xa63f25:id==='latte'?0xcc985b:0x55371c),T.slab)
     box(.077,0,-.023,.014,.067,.015,cream)
     for(const y of [-.029,.035])box(.059,0,y,.041,.013,.014,cream)
   }else if(id==='water'||id==='dirty'||tins[id]){

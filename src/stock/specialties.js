@@ -77,8 +77,8 @@ export const specialties={
     [3,{gloves:1,rag:2}],[1,{soap:1,tape:2}]],'repair'),
   roadside:line('Service station',{fuel:6,water:4,service:2,parts:4,rag:4,roadbook:1},.23,[
     [4,{fuel:1,rag:2}],[1,{jack:1,spare:1}]],'auto'),
-  mill:line('Mill stores',{flour:9,wood:4,cloth:3,thread:2,gloves:1},.23,[
-    [5,{flour:2,cloth:1}],[1,{gloves:1,wood:2}]],'farm'),
+  mill:line('Mill stores',{flour:9,barley:5,cornmeal:5,wood:4,cloth:3,thread:2,gloves:1},.23,[
+    [5,{flour:2,cloth:1}],[3,{cornmeal:1,barley:1}],[1,{gloves:1,wood:2}]],'farm'),
   timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1},.26,[
     [6,{wood:3}],[1,{gloves:1,wrench:1}]],'farm'),
   electrical:line('Electrical stores',{wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3},.23,[
@@ -95,29 +95,29 @@ export const specialties={
     [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[1,{lemon:2,juice:1}]]),
   orchard:line('Orchard press',{apple:8,pear:6,juice:4,empty:3,marmalade:1},.18,[
     [4,{apple:2,juice:1}],[1,{marmalade:1,pear:2}]]),
-  dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,cloth:2,empty:2},.19,[
-    [4,{milk:2,cheese:1}],[1,{cheese:2,cloth:1}]]),
-  apiary:line('Apiary',{herbs:5,gloves:3,empty:6,crock:2,cloth:3,bouquet:2},.18,[
-    [4,{gloves:1,herbs:2}],[1,{crock:2,cloth:1}]]),
+  dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,butter:6,cream:4,cloth:2,empty:2},.19,[
+    [4,{milk:2,cheese:1}],[2,{cream:1,butter:1}],[1,{cheese:2,cloth:1}]]),
+  apiary:line('Apiary',{honey:14,herbs:4,gloves:3,empty:6,crock:2,cloth:3,bouquet:2},.18,[
+    [6,{honey:2,crock:1}],[4,{gloves:1,herbs:2}],[1,{crock:2,cloth:1}]]),
   greenhouse:line('Nursery',{seed:8,compost:6,herbs:5,bouquet:2,gloves:2,greens:3},.25,[
     [5,{seed:2,compost:1}],[1,{gloves:1,herbs:2}]],'garden'),
   stables:line('Stable supplies',{carrot:6,braid:4,gloves:2,water:4,wood:2,cloth:3},.18,[
     [5,{carrot:2,water:1}],[1,{gloves:1,braid:2}]],'farm'),
-  seafood:line('Fish counter',{fish:4,freshfish:7,lemon:3,driedfish:2,cloth:2},.22,[
+  seafood:line('Fish counter',{fish:4,freshfish:7,tuna:4,lemon:3,driedfish:2,cloth:2},.22,[
     [5,{freshfish:1,lemon:1}],[1,{driedfish:2,cloth:1}]],'butcher'),
-  smokehouse:line('Smokehouse',{sausage:6,driedfish:5,wood:4,matches:2,cloth:2},.22,[
+  smokehouse:line('Smokehouse',{sausage:6,bacon:6,driedfish:5,wood:4,matches:2,cloth:2},.22,[
     [4,{sausage:1,driedfish:1}],[1,{wood:2,matches:1}]],'butcher'),
-  cold:line('Cold storage',{steak:4,freshfish:4,cheese:5,milk:4,sausage:6},.21,[
+  cold:line('Cold storage',{steak:4,freshfish:4,cheese:5,milk:4,sausage:6,chicken:6,bacon:4,cream:3},.21,[
     [4,{steak:1,sausage:1}],[1,{milk:2,cheese:1}]],'packing'),
-  cannery:line('Canning line',{beans:7,fish:6,empty:4,tomato:4,gloves:1},.26,[
-    [5,{beans:2,fish:1}],[1,{gloves:1,empty:2}]],'packing'),
-  deli:line('Delicatessen',{cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2},.2,[
+  cannery:line('Canning line',{beans:7,fish:6,chickpeas:4,sweetcorn:5,peaches:4,tuna:4,empty:4,tomato:4,gloves:1},.26,[
+    [5,{beans:2,fish:1}],[3,{sweetcorn:1,tuna:1}],[1,{gloves:1,empty:2}]],'packing'),
+  deli:line('Delicatessen',{cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2,oil:2,vinegar:2,nuts:2},.2,[
     [6,{bread:1,cheese:1}],[1,{sandwich:1,juice:1}]],'kitchen'),
   takeaway:line('Takeaway counter',{bread:4,potato:5,sausage:4,soda:5,sandwich:3,tomato:2},.2,[
     [5,{sandwich:1,soda:1}],[1,{skillet:1,lemonade:1}]],'kitchen'),
-  sweets:line('Confectioner',{sugar:6,chocolate:6,shortbread:2,pastry:4,tart:3},.19,[
+  sweets:line('Confectioner',{sugar:6,chocolate:6,shortbread:2,pastry:4,tart:3,cocoa:4,honey:2,nuts:3},.19,[
     [4,{sugar:2,chocolate:1}],[1,{shortbread:1,pastry:1}]],'kitchen'),
-  gelato:line('Ice cream counter',{milk:6,sugar:6,lemon:3,berries:4,chocolate:4},.19,[
+  gelato:line('Ice cream counter',{milk:6,sugar:6,lemon:3,berries:4,chocolate:4,cream:5,cocoa:3},.19,[
     [5,{milk:1,sugar:1}],[1,{lemonade:1,berries:2}]])
 }
 

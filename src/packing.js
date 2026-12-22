@@ -10,6 +10,7 @@ export const clothing=packSlots
 export const shoulder=['warden','grouse']
 const stacks={
   slides:12,orange:6,valve:5,coins:99,ticket:12,diary:6,postcard:24,letter:24,apple:6,pear:6,tomato:6,mushroom:8,coffee:6,lemon:6,sugar:8,
+  yeast:12,stockCube:12,spices:10,blackTea:10,cocoa:8,salt:8,paste:6,nuts:8,raisins:8,oatBar:8,trailMix:8,
   ammo:600,grenade:5,sword:1,bandage:6,wrap:8,lure:6,matches:6,water:3,dirty:3,empty:4,seed:16,berries:8,herbs:8,
   cloth:8,thread:9,scrap:6,wire:8,wood:5,soap:3,cell:5,fuse:5,parts:5,tablets:8,worms:10,rag:4
 }
