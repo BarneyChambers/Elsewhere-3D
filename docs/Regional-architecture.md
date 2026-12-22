@@ -1,0 +1,48 @@
+# Recognise a region from the street
+
+**Queued for Alpha · Core · P1 · 22 December 2026**
+
+Hide the interface, street names and signs. From the pavement outside an ordinary shop, a player should be able to tell whether they are in a Chinese, Russian or Arabic-language region. The same should hold from across the river at night. Today the Chinese-language districts can feel interchangeable with other towns, and a player can miss glass skyscrapers entirely.
+
+This is a full rebuild of the procedural building families in these regions. It includes the placement and shape of whole blocks, everyday buildings, the skyline and the details visible at walking speed. Search **Regional architecture** in the [production review](Tools.md) for the seven linked [work items](Production-backlog.json).
+
+## Why the skyline needs generator work
+
+The ordinary urban office branch in [the atlas](../Elsewhere/src/blocks.js) draws three to eight floors. The game [reads the mapped height](../src/regions.js) and [chooses a regional wall finish](../src/regional-trim.js). In a Chinese avenue district only one office variant gets the glass curtain wall at this step. A later [individual building design](../src/buildings.js) can replace the finish again.
+
+| Sample from seed `Salt-1XQQGTC` | Site | Buildings | Tallest in floors | Regional glass choices |
+| --- | --- | ---: | ---: | ---: |
+| Chinese · avenue | `p0/70/-93` | 809 | 8 | 20 |
+| Chinese · wharf | `p1/-955/376` | 1,838 | 4 | 0 |
+| Chinese · lane | `p1/-954/375` | 582 | 6 | 0 |
+| Russian · panel | `p0/74/-25` | 880 | 8 | 22 |
+| Arabic · large city | `p0/-228/62` | 729 | 8 | 157 |
+| Arabic · courtyard town | `p1/-706/268` | 603 | 6 | 0 |
+
+To repeat this baseline, use 3D `72caafba` with atlas `13db9dfd`. Query zoom 19 in a square extending 400 metres each way from each `site` centre. Keep building features with at least three points whose ID starts with the site ID and a slash. Count each ID once. Take levels from `massing`, then count `T.curtain` choices after `localStyle(architecture(world, feature), style, null, {})` on an empty style. These six samples describe regional defaults. They cannot measure the final picture, visibility from a street, or the highest building elsewhere in the world.
+
+## What changes
+
+**WLD-12 · Plan the neighbourhood first.** Elsewhere should choose districts, lot sizes, building use, setbacks and heights together. Elsewhere 3D should read that same plan for the footprint, silhouette, entrance and details. Mix eras along believable boundaries. A tram corridor can support an office cluster, a merchant street can keep its narrow frontages, and the next block can open into an apartment court. Keep the choice stable across visits and tile boundaries.
+
+Treat language as a starting point for a local design. Select references by landscape, era, settlement size and use. Involve reviewers familiar with the places depicted. The following examples guide modelling and leave room for several distinct local traditions in each region.
+
+| Work item | From across the district | At the front door and around the back |
+| --- | --- | --- |
+| ART-13 · Chinese-language regions | Staggered groups of residential towers around shared gardens, stepped glass offices over busy retail podiums, dense courtyard lanes and lower waterfront blocks | Deep shop bays, gated courts, balcony enclosures, service balconies, shaded arcades, tiled eaves, canal steps and village workshops |
+| ART-14 · Russian-language regions | Perimeter blocks enclosing older courts, apartment estates with long slabs and point towers, contemporary infill, industrial sheds and timber towns | Recessed communal entrances, glazed balconies, passage arches, raised bases, service lanes, garden fences and pitched roofs |
+| ART-15 · Arabic-language regions | Distinct coastal port blocks, compact inland courts, stepped stone hillside towns and contemporary commercial centres | Deep window reveals, privacy screens, shaded arcades, terraces, rooftop services, narrow market passages and working courtyards |
+
+Inventory every generated model used in those zones. Review ordinary houses, flats, stores, schools, clinics, workplaces, factories, civic and religious buildings, villages and outbuildings. Include rear elevations, rooflines and the spaces between buildings. Track any remaining shared model and explain why it belongs there. A recolour, a sign swap or an isolated monument cannot close a family.
+
+**ART-16 · Give glass towers a place on the route.** Put clusters in major Chinese business districts and appropriate modern centres elsewhere. Preserve low-rise neighbourhoods. Each planned high-rise core should have at least three glass towers of 20 or more storeys, including one of at least 30. Vary height, footprint, setbacks and crown. Give the glass visible panel divisions, sky reflections, depth at corners, readable lobbies and varied lit floors after dark. Keep the silhouettes and glazing legible as distant meshes give way to walkable buildings.
+
+For every sampled high-rise core, draw ten ordinary approach routes before looking at the result. Walk or drive them at the default view distance without flying or teleporting. On at least eight routes a player should see and recognise a glass skyscraper before entering the core, both by day and by night. Save the failed approaches too.
+
+**WLD-13 · Keep it playable.** Compare atlas parcels, heights and door positions with the walkable view and distant mesh. Travel from a street to a shop, then into housing and up accessible floors. Check loot, locks, shutters, roof access, interiors, collision, pursuit, light and shadow. Load older saves and revisit after streaming out. Measure frame time and memory in the dense centre and compare with the existing release budgets.
+
+## QA-11 · Can people tell where they are?
+
+1. Reserve unseen seeds and randomly draw ordinary routes before capturing any images. For each region collect 20 street views and 20 skyline views, evenly divided between day and night. Include suburbs and small settlements alongside centres. Match weather and camera settings between regions.
+2. Mask text, the map, the interface and unique landmarks. Give the 120 shuffled images to five independent reviewers. Ask them to choose the region or mark it unknown, then name the visual cues they used.
+3. Require at least **90 correct identifications out of 100 for each region at each distance**. Unknown answers count as misses. Publish separate night and day results, a breakdown of which regions were confused and the seeds and routes behind the misses. Rework weak families and repeat on fresh seeds.

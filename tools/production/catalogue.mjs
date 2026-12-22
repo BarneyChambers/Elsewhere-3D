@@ -15,6 +15,7 @@ export function catalogue(items){
   const index=new Map(items.map(i=>[i.id,i])),reverse=new Map(items.map(i=>[i.id,[]]))
   if(index.size!==items.length)throw Error('Duplicate audit ID')
   const categories=new Map(),references=new Map()
+  const tracks=new Set(items.filter(i=>i.track).map(i=>searchText(i.track)))
   const stack=new Set(),resolved=new Set()
   function check(i){
     if(stack.has(i.id))throw Error('Circular dependency at '+i.id)
@@ -41,8 +42,11 @@ export function catalogue(items){
     // often contain the same number and still participate in text searches.
     const ticket=words.join('-').toUpperCase()
     const exact=index.has(ticket)
+    // A named track groups related tasks even when another audit mentions the same words.
+    const track=words.join(' ')
     return items.filter(i=>{
       if(exact&&i.id!==ticket)return false
+      if(tracks.has(track)&&searchText(i.track||'')!==track)return false
       if(filters.area&&category(i)!==filters.area)return false
       for(const key of ['status','priority','phase','scope','owner'])if(filters[key]&&i[key]!==filters[key])return false
       if(filters.review&&checked.has(i.id)!==(filters.review==='Reviewed'))return false

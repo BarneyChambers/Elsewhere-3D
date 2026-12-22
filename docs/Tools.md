@@ -76,7 +76,7 @@ For reproducible exports, run `node tools/architecture-study.mjs house.png --see
 
 ## Production review
 
-The [release assessment](Production-readiness.md) and [worklist](Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
+The [release assessment](Production-readiness.md) and [worklist](Production-backlog.json) cover 237 items across 29 disciplines. Search **Regional architecture** for the [seven tasks in the district overhaul](Regional-architecture.md). The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
 In **Feature log**, search for **Geography Halcyon** to see all 100 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
 

@@ -4,6 +4,8 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 **Postcards → Water & stone** starts at the dam, mill, West Gate, fish market, Pilgrim Way or Hauty. The last two pictures and their companion views in the field guide are illustrations rendered from the game meshes and textures. The game supplies live light, weather and vegetation when you arrive.
 
+The [regional architecture roadmap](Regional-architecture.md) describes the planned rebuild of Chinese, Russian and Arabic-language districts. It includes measured city samples and tests for skyline visibility.
+
 ## Geomorphology
 
 Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.

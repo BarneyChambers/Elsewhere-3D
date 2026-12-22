@@ -1196,6 +1196,47 @@
     "revision": "aa07870"
   },
   {
+    "id": "WLD-12",
+    "category": "World & traversal",
+    "title": "Plan distinct neighbourhoods for Chinese, Russian and Arabic-language regions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/regions.js#cityPlan selects a city family. Elsewhere/src/blocks.js sets lot usage and floor counts. src/buildings.js applies individual building designs after localStyle.",
+    "gap": "Players report Chinese-language streets could be anywhere. Region, settlement size, district, era and climate need to shape the lots, block spacing, heights, silhouettes and street edges together.",
+    "acceptance": "Give the atlas and 3D game one deterministic plan per neighbourhood. Cover business centres, older quarters, housing, workplaces and villages in each region. Publish paired blocks from different seeds and show continuity across tile and district edges.",
+    "dependencies": [
+      "WLD-01",
+      "GEO-01"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
+    "id": "WLD-13",
+    "category": "World & traversal",
+    "title": "Keep the new district models consistent with the atlas and playable on foot",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World engineering",
+    "evidence": "src/regions.js#massing and Elsewhere/src/grade.js#buildingHeight share the envelope. src/buildings.js combines regional and individual designs.",
+    "gap": "New high-rises, street widths and courtyards can break routes, saved addresses, line of sight, interior access or distant views.",
+    "acceptance": "Compare atlas and game geometry, entrances and floor counts. Walk the block, loot a shop, climb the accessible floors, barricade and reload. Test a pre-change save, pursuit through doorways, collision, shadows, night lighting and level-of-detail transitions within performance budgets.",
+    "dependencies": [
+      "WLD-05",
+      "ART-13",
+      "ART-14",
+      "ART-15",
+      "ART-16"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
     "id": "ENV-01",
     "category": "Weather & ecology",
     "title": "Match grass and snow to the ground",
@@ -2560,6 +2601,78 @@
     "revision": "014a598"
   },
   {
+    "id": "ART-13",
+    "category": "Art direction & assets",
+    "title": "Rebuild the Chinese-language building models from lanes to metropolitan skylines",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/regions.js#architecture selects avenue, wharf or lane. src/regional-trim.js#localStyle chooses the curtain wall on one avenue office variant.",
+    "gap": "The existing streets fail the player’s China recognition test. Block depth, massing, roof profiles and ground floors need to distinguish both everyday housing and contemporary centres.",
+    "acceptance": "Model high-rise compounds, shops under residential slabs, courtyard lanes, water-town streets, public halls, workshops and village homes. Show at least two distinct districts and a rural approach with text hidden. Check side streets, backs and rooflines as well as entrances.",
+    "dependencies": [
+      "WLD-12"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
+    "id": "ART-14",
+    "category": "Art direction & assets",
+    "title": "Rebuild Russian-language neighbourhoods and rural building models",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/regions.js#cityPlan starts Russian-language towns with the panel family. Terrain and climate can choose other families.",
+    "gap": "The same base families serve other regions. Repeated windows and colour choices alone cannot define a city block or a village.",
+    "acceptance": "Model enclosed masonry blocks, varied apartment estates with glazed balconies, contemporary infill, civic buildings, industrial yards and timber settlements. Compare street sections, entrances, roofs, service roads and shared courts across seasons with signs hidden.",
+    "dependencies": [
+      "WLD-12"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
+    "id": "ART-15",
+    "category": "Art direction & assets",
+    "title": "Rebuild Arabic-language building models across distinct local traditions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/regions.js#medinaAt selects older quarters. src/medina.js and src/regional-trim.js apply local details.",
+    "gap": "A single glass or courtyard treatment underserves the range of Arabic-speaking settings. Streets should read differently across climate, age, density and use.",
+    "acceptance": "Develop separate coastal, inland, upland and modern commercial districts. Include shaded shop lanes, screened homes, flats, schools, workshops, civic buildings and rural markets. Review references and compare skylines and ordinary streets without readable text.",
+    "dependencies": [
+      "WLD-12"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
+    "id": "ART-16",
+    "category": "Art direction & assets",
+    "title": "Make glass skyscrapers easy to see from ordinary city streets",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World engineering",
+    "evidence": "The usual urban office branch in Elsewhere/src/blocks.js draws three to eight floors. In the sampled Chinese capital, 20 of 809 buildings selected a glass finish at the regional style step and none exceeded eight floors.",
+    "gap": "Players can traverse an entire city without spotting a glass skyscraper. A material choice cannot supply height or a clear line of sight.",
+    "acceptance": "Place clusters of glass offices on plausible business parcels in major Chinese cities and appropriate modern centres elsewhere. In each planned high-rise core verify three or more towers of 20+ storeys including one of 30+. See a tower from at least eight of ten randomly sampled approach routes at normal draw distance by day and night.",
+    "dependencies": [
+      "WLD-12"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
+  },
+  {
     "id": "ANM-01",
     "category": "Animation & physics",
     "title": "Set a motion and contact review standard",
@@ -3584,6 +3697,24 @@
       "QA-03"
     ],
     "scope": "Core"
+  },
+  {
+    "id": "QA-11",
+    "category": "Validation & testing",
+    "title": "Identify the region from a nameless street or skyline",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "tests/regions.test.mjs checks generated regional choices. The player reported missing glass skyscrapers and indistinct Chinese-language streets.",
+    "gap": "A passing material or language assertion cannot show that a player recognises where they are.",
+    "acceptance": "Have five independent reviewers identify shuffled day and night views from unseen seeds with signs, interface, labels and landmarks masked. Require 90% correct separately for every region at street and skyline distance. Include low-rise suburbs and publish the misses, routes and seeds.",
+    "dependencies": [
+      "WLD-13"
+    ],
+    "scope": "Core",
+    "track": "Regional architecture",
+    "revision": "72caafba"
   },
   {
     "id": "PUB-01",
