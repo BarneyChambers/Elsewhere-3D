@@ -2,6 +2,7 @@ import {venueDoor} from './venues/doors.js'
 import {farmLeaf} from './venues/farm-front.js'
 import {linkedPrograms} from './graphics-recovery.js'
 import {survivorMaterial} from './wardrobe/live.js'
+import {buildLantern,lanternSource} from './watch-lantern.js'
 import {CampPreview} from './camp-preview.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
@@ -405,6 +406,7 @@ function objectGeometry(obj){
     for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
   }
   if(obj.type==='plot')buildPlot(m,obj)
+  if(obj.type==='lantern')buildLantern(m)
   if(obj.type==='cinders'){
     // Low, irregular layers of soot and flaked timber follow the top of
     // each affected fitting. The live plume uses the shared fire material.
@@ -1336,6 +1338,7 @@ export class View {
       }
       this.pos(o.p,o.y,a.position)
       a.rotation.y=-Math.atan2(o.u[1],o.u[0])
+      if(o.type==='lantern'&&dist2(o.p,p)<58**2)lights.push(lanternSource(g,o))
       if(o.type==='fire')a.children[0].visible=o.until>g.clock&&dist2(o.p,p)<62**2
       if(o.type==='cinders'){
         a.children[0].visible=o.lit

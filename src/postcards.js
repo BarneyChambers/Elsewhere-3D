@@ -456,6 +456,7 @@ export function tripState(files,id,survival,nonce){
     text:'Arrived in '+saved.town+' · '+item.title+'. '+item.hint}]
   if(survival){
     delete saved.climateControl
+    saved.bag.lantern??=1
     if(id==='broadcast'){
       // The nonce fixes the relay, population and weather. A fresh slot
       // keeps repeated runs independent, even in the same browser.

@@ -3,7 +3,7 @@ import {inWell,reserved} from './stairs.js'
 import {campContact} from './camp-contact.js'
 import {doorTarget,interactionView,objectTarget} from './targeting.js'
 
-const sizes={wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],
+const sizes={lantern:[.4,.4,.64],wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],
   stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16],board:[1.86,.34,1.9]}
 export const isCampItem=id=>Object.hasOwn(sizes,id)
 const validTurn=n=>Number.isInteger(n)&&n>=0&&n<24

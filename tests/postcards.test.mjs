@@ -36,6 +36,8 @@ test('postcards have a matching photograph, caption and independent starting equ
     assert.equal(a.format,gameFormat)
     assert.equal(a.mode,'explore')
     assert.equal(c.mode,'survival')
+    assert.equal(c.bag.lantern,1)
+    assert.equal(a.bag.lantern,undefined)
     for(const save of [a,c]){
       validateSurvivor(save,save.seed)
       const active=new Game(save,{mode:save.mode,nonce:save.nonce,saved:save})

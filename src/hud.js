@@ -1,3 +1,4 @@
+import {lightRadius} from './camp-light.js'
 import {drawRaidAlert} from './raid-alert.js'
 import {choiceCaption,offeredChoice} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
@@ -402,8 +403,10 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     const site=g.placement?.plan
     if(site){
       const state=site.reason?'<strong>'+esc(site.reason)+'</strong>':cap('place')+' Place'
+      const radius=g.mode==='survival'&&lightRadius(site.type)
+      const cover=radius&&!site.reason?' · No spawns within '+radius+' m':''
       const turn=site.type==='board'?'':' · '+cap('turn')+' Rotate '+site.turn*15+'°'
-      update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+' · '+state+turn+' · '+cap('back')+' Cancel</div>')
+      update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+cover+' · '+state+turn+' · '+cap('back')+' Cancel</div>')
     }
     else{
       const reaching=g.interaction&&!(g.interaction.done&&offer?.repeat)

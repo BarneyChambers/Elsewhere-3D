@@ -1,3 +1,4 @@
+import {lampRadius,fireRadius} from './camp-light.js'
 import {prepareVariants} from './recipe-variants.js'
 import {extraDraw} from './skills.js'
 import {yardFinds} from './yard-finds.js'
@@ -92,7 +93,8 @@ for(const [id,name,slot,note,carry=0] of [
 }
 for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed door or patch a broken window.'],
-  ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep up to 4 hours without using food or water. Cold can wake you early.'],
+  ['lantern','Watch lantern',.65,'No new infected within '+lampRadius+' m on this level. Stays lit without fuel. Infected can still walk in.'],
+  ['fire','Campfire',1.25,'Cook, boil water and keep warm. While lit, prevents infected spawning within '+fireRadius+' m.'],['bedroll','Bedroll',.94,'Sleep up to 4 hours without using food or water. Cold can wake you early.'],
   ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
 ])item(id,name,'Camp',w,'camp',{note,place:true})
@@ -127,6 +129,7 @@ make('pack',{cloth:4,thread:2,tape:1});make('vest',{cloth:3,scrap:2,tape:1})
 make('coat',{rag:1,cloth:2,thread:1});make('gloves',{cloth:2,tape:1})
 make('trainers',{cloth:2,thread:1,tape:1});make('boots',{trainers:1,scrap:1,tape:1})
 make('bedroll',{cloth:3,thread:1});make('fire',{wood:2,matches:1})
+make('lantern',{cell:1,wire:1,scrap:1})
 make('wall',{wood:3,scrap:1});make('board',{wood:2,tape:1});make('stash',{wood:2,scrap:1})
 make('collector',{scrap:3,tape:1,empty:1});make('plot',{wood:1,seed:1})
 make('compost',{spoiled:1},2,false,'forage');make('snare',{wood:1,thread:1,wire:1})

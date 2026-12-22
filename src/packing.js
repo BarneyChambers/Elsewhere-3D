@@ -2,8 +2,8 @@ import {carryBonus} from './skills.js'
 import {items,change,weight} from './items.js'
 import {rack} from './field-kit.js'
 
-// Inventory owns quantities only once. Worn pieces and both shoulder
-// positions reserve one copy, and every other stack occupies a grid cell.
+// Worn pieces, the lantern hook and both shoulder positions each reserve
+// one copy in the bag. Every additional stack occupies a grid cell.
 export const pockets=12
 export const clothing=['body','legs','back','hands','feet','neck']
 export const shoulder=['warden','grouse']
@@ -31,7 +31,7 @@ export function packMass(bag,testKit,loan,loanCount=1){
 }
 export function storedCount(id,bag,equip,testKit=false,loan,loanCount=1){
   const slot=items[id]?.slot
-  const worn=shoulder.includes(id)||clothing.includes(slot)&&equip[slot]===id
+  const worn=id==='lantern'||shoulder.includes(id)||clothing.includes(slot)&&equip[slot]===id
   return Math.max(0,(bag[id]||0)-(worn?1:0)-onRack(id,bag,testKit,loan,loanCount))
 }
 export function usedSlots(bag,equip,testKit=false,loan,loanCount=1){

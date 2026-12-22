@@ -33,7 +33,9 @@ function scene(walls=[],distance=10){
 
 test('stationary sightings depend on actual range, daylight, torch, crouch, rain and masonry',()=>{
   for(const [distance,options,seen] of [
-    [20,{},true],[20,{clock:0},false],[20,{clock:0,torch:true},true],[20,{crouch:true},false],
+    [20,{},true],[20,{clock:0},true],[20,{crouch:true},false],[20,{clock:0,crouch:true},false],
+    [37,{},false],[37,{clock:0},true],[37,{clock:0,rain:1},false],
+    [40,{clock:0},false],[40,{clock:0,torch:true},true],
     [28,{},true],[28,{rain:1},false],[28,{rain:1,torch:true},true]
   ]){
     const {g,run,calls}=scene([],distance)

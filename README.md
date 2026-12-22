@@ -63,6 +63,8 @@ A clouded eye or a dragging foot can give away a fresh infection. Where you find
 - **Watch the flanks.** Runners weave past slower bodies in open ground. A doorway can funnel the pack, but infected can smash a window and climb through a clear ground-floor opening. An injured pursuer can limp, crawl or get back up.
 - **Clear a route.** In Survival, each kill is permanent. Once the body disappears, a [48-metre area around the fight](docs/Underworld.md) stays clear of new spawns on that floor until everyone moves more than 160 metres away, even if you reload. Living infected can still walk in.
 
+**Before sunset**, find shelter and press **Shift+F** on foot to place your [watch lantern](docs/Play.md#lanterns-and-night-runners). Its green circle on the map shows where new infected cannot appear. Close the doors and cover broken windows. The fastest infected can outrun you after dark.
+
 ## Survival after the grid goes down
 
 Look for **KEEP OUT** on residential doors. Guards patrol, send scouts to investigate noise and warn you when they spot you. If they give chase, break sight and leave quietly before they search your last position. A double horn means a driver is bringing trouble down the street. Choose **New game → Raider house** or **Getaway** to [try either encounter in Survival](docs/Play.md#raiders-and-getaway-drivers).

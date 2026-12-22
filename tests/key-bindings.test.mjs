@@ -27,6 +27,8 @@ test('the same key may steer, walk or bank, with exact shifted shortcuts ahead o
     assert.equal(k.resolve(context,event('KeyA',true)).id,id)
   assert.equal(k.resolve('foot',event('KeyB',true)).id,'glasses')
   assert.equal(k.resolve('car',event('KeyF',true)).id,'beam')
+  assert.equal(k.resolve('foot',event('KeyF',true)).id,'lantern')
+  assert.equal(k.resolve('foot',event('KeyF')).id,'torch')
   assert.equal(k.resolve('armed',event('KeyR')).id,'reload')
   assert.equal(k.resolve('armed',event('KeyR',true)).id,'heal')
   assert.equal(k.resolve('aim',event('ShiftRight',true)).id,'steady')
