@@ -67,8 +67,11 @@ export function illustration(tone,shape,detail='',accent='',fields=[],options={}
     return 'url(#'+ids.get(colour)+')'
   }
   const base=paint(tone),weave=print(options.pattern)
-  const colours=fields.map(([colour,part,seams,lit,width=1.6])=>
-    path(part,`fill="${paint(colour)}" stroke="${outline}" stroke-width="${width}"`)+etch(seams)+shine(lit)).join('')
+  const colours=fields.map(([colour,part,seams,lit,width=1.6,scale])=>{
+    const field=path(part,`fill="${paint(colour)}" stroke="${outline}" stroke-width="${width}"`)+etch(seams)+shine(lit)
+    // Repeat an item's silhouette as the small emblem on its packet.
+    return Number.isFinite(scale)?`<g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${field}</g>`:field
+  }).join('')
   const turn=options.turn?` transform="rotate(${options.turn} 32 32)"`:''
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68">'+
     `<defs>${fills.join('')}<path id="a" d="${shape}"/>${weave}</defs>`+

@@ -4,9 +4,9 @@ import {homeStory} from './places.js'
 
 export const stalls={
   pantry:{stories:['meal','bottling','pieDay'],name:'Honesty box',size:[2.14,1.04,1.112],capacity:12,
-    stock:['pear marmalade','apple tart','jam crackers','lemon sugar','pie','carrot cheese']},
+    stock:['pear marmalade','apple tart','jam crackers','lemon sugar','pie','carrot cheese','strawberry apple','courgette tomato','runner chilli']},
   cuttings:{stories:['garden','seedlings','birdwatch'],name:'Potting bench',size:[1.51,.72,1.38],capacity:14,
-    stock:['seed seed compost','herbs seed','bouquet tomato','seed carrot','compost mushroom','seed tomato onion']},
+    stock:['seed seed compost','herbs seed','bouquet tomato','seed carrot','compost mushroom','seed tomato onion','pumpkinSeeds compost','strawberrySeeds spinachSeeds','chilliSeeds pepperSeeds','runnerSeeds compost']},
   books:{stories:['letters','clocks','cards'],name:'Book exchange',size:[.93,.515,1.72],capacity:6,
     stock:['letter book','diary','postcard coins','book','ticket letter','book watch']},
   luggage:{stories:['traveller','departure'],name:'Steamer trunks',size:[1.42,.781,.89],capacity:29,

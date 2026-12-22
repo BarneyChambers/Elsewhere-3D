@@ -1,4 +1,5 @@
 import {Batch,T} from './mesh.js'
+import {cropModel} from './food/crop-props.js'
 import {cups,drawServing} from './food/serving.js'
 
 // Centres are the point gripped by the palm. The rim height is shared
@@ -21,7 +22,7 @@ export function rationBatch(id){
   const m=new Batch(),o=[0,0]
   const tube=(h,l,r,c,t=T.metal,r2=r)=>m.pole(o,h,l,r,c,t,12,r2)
   const box=(x,z,y,w,h,d,c,t=T.slab)=>m.box([x,z],y,w,h,d,c,t,[1,0],true)
-  if(drawServing(m,id))return m.bake()
+  if(cropModel(m,id)||drawServing(m,id))return m.bake()
   if(fruits[id]){
     const c=fruits[id],pear=id==='pear',w=id==='lemon'?.04:.051
     tube(-.046,.021,.026,c,T.slab,w)

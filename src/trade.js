@@ -1,4 +1,5 @@
 import {hash,random,dist2} from './geo.js'
+import {packetNames} from './food/garden.js'
 import {withinReach} from './vicinity.js'
 import {transcribe} from './finds.js'
 import {companies} from './companies.js'
@@ -10,14 +11,14 @@ import {storedCount,roomFor} from './packing.js'
 const staple='water bread bandage soap coffee flour tea gloves matches chocolate seed thread cell'
 const catalogue={
   coffee:'coffee milk latte sugar juice lemonade pastry cocoa blackTea honey',pub:'cheese crackers soda sausage sandwich juice bread',
-  restaurant:'pie soup omelette curry tomato onion rice pasta salt spices oil stockCube paste lentils splitPeas',grocery:'potato apple tomato sugar eggs milk carrot flour pasta tuna nutSpread chickpeas sweetcorn peaches vinegar nuts barley',
+  restaurant:'pie soup omelette curry tomato onion rice pasta salt spices oil stockCube paste lentils splitPeas pepper chilli aubergine courgette',grocery:'potato apple tomato sugar eggs milk carrot flour pasta tuna nutSpread chickpeas sweetcorn peaches vinegar nuts barley cucumber broccoli cauliflower spinach',
   bakery:'flour bread pastry tart pie sugar eggs butter yeast cream raisins cornmeal',butcher:'sausage steak fish skewers eggs roast chicken bacon',
   medical:'tablets tonic soap bandage firstbox salve wrap kit',clothes:'cargo scarf gloves jacket satchel coat boots sewing',
   salon:'perfume soap salve sewing cloth scarf',electronics:'radio cell camera cassette parts wire fuse',
   auto:'service fuel wrench scrap wire parts gloves jack spare chains wax airhorn handbook',hardware:'wrench tape gloves scrap matches wood wire',
   office:'watch book cassette tape compass camera',books:'book camera cassette binoculars compass',
-  florist:'bouquet compost seed herbs greens apple',gift:'watch camera perfume scarf bouquet chocolate',
-  farm:'potato eggs milk sugar compost seed worms carrot',transit:'binoculars compass satchel watch book water',
+  florist:'bouquet compost seed herbs greens apple '+packetNames.join(' '),gift:'watch camera perfume scarf bouquet chocolate',
+  farm:'potato eggs milk sugar compost seed worms carrot cabbage leek pumpkin radish strawberry runner beetroot parsnip',transit:'binoculars compass satchel watch book water',
   hotel:'soap perfume water coffee chocolate bandage',bank:'watch binoculars compass book satchel'
 }
 const requests=['scrap','coffee','soap','herbs','book','radio','seed','berries','cloth','wire','ticket','bouquet','fish','thread','apple','cassette','freshfish','soup','lemonade']

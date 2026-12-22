@@ -7,6 +7,12 @@ const honey=0xf0a536,bread=0xd59b52,brown=0x87512c,fat=0xf9ca9c,meat=0xab4330
 const scarlet=0xc63931,navy=0x3b6273,teal=0x3f897d
 // Each surface has a base colour, a glaze and two identifiable toppings.
 const bowls={
+  slaw:[paper,teal,0x9e356a,0xd1637e],gazpacho:[0xb53f2c,white,0x71a253,0xd83e26],
+  gardenSalad:[0x4c8937,navy,0x97ba58,honey],berryCream:[white,berry,scarlet,0xf68382],
+  borscht:[0x891734,teal,0xac496d,white],soupLeek:[0xf1d59d,leaf,0x95b361,white],
+  brocSoup:[0x75a344,paper,0x426335,white],dipSpinach:[0x547836,teal,0x89ae44,0xf1dfb7],
+  beanChilli:[0x9e3624,navy,0xc78b61,0x6a943e],ratatouille:[0xcc5a26,teal,0x644364,0x87ab53],
+  soupPumpkin:[0xec8520,white,0xffc263,leaf],
   peachOats:[paper,white,0xff9d35,0x974f29],tunaRice:[white,teal,0xce8071,honey],
   hummus:[0xe6be7c,navy,honey,leaf],chowder:[0xffdf93,scarlet,0xffb818,paper],
   peaSoup:[0x7c9637,white,0xb3cb5d,brown],lentilSoup:[0xcf5f2d,teal,0xf19a50,leaf],
@@ -23,6 +29,7 @@ const packets={
   salt:[0x648ca9,white],yeast:[scarlet,bread],raisins:[berry,0x4a2236],nuts:[leaf,bread],trailMix:[berry,bread]
 }
 const preserve={
+  beetPickle:[0x8e1933,leaf,0xd53a67],jamBerry:[0xd92647,white,0xe34a4b],
   honey:[honey,brown,0xffca41],pickles:[0xb96675,navy,0xd58d95],
   chutney:[0x9e4e23,teal,honey],nutSpread:[0xb8793f,scarlet,0xe6bf73]
 }
@@ -56,8 +63,65 @@ export function drawServing(m,id){
     tube(52,65,3,glaze)
     tube(55,59,1,sauce)
     gems(55,first,second,10)
+    if(id==='slaw'||id==='ratatouille'||id==='gardenSalad'){
+      for(let i=-2;i<=2;i++)box(i*15,60,0,8,5,72-Math.abs(i*13),i%2?first:second)
+    }
     if(id==='peaSoup'||id==='pudding'||id==='peachOats')
       m.beam([.033,.056,-.024],[.069,.137,-.032],.005,steel,T.metal,6,.007,true)
+  }else if(id==='radishToast'){
+    box(0,-57,0,83,115,27,bread)
+    box(0,-50,0,73,101,31,paper)
+    for(let i=0;i<3;i++)for(const s of [-1,1]){
+      const x=s*.018,y=-.036+i*.035
+      m.beam([x,y,.015],[x,y,.021],.017,0xc62a4f,T.solid,9,.017,true)
+      m.beam([x,y,.021],[x,y,.022],.014,white,T.solid,9,.014,true)
+    }
+  }else if(['gratin','roastRoots','rolls','charredEggplant','hotBeans','stuffedPeppers'].includes(id)){
+    tube(-22,34,28,teal,72)
+    tube(6,72,8,white)
+    if(id==='gratin'){
+      for(const x of [-28,0,28])for(const z of [-18,18])disc(x,14,z,21,27,paper,13,7)
+      box(0,35,0,83,6,58,honey)
+      gems(41,paper,0xf6b236,7)
+    }else if(id==='rolls'){
+      for(const x of [-28,0,28]){
+        m.beam([x/1000,.031,-.037],[x/1000,.031,.037],.016,berry,T.slab,8,.017,true)
+        box(x,15,0,32,32,9,0xa46588)
+        box(x,23,37,18,16,3,paper)
+      }
+    }else if(id==='stuffedPeppers'){
+      for(const x of [-25,25]){
+        disc(x,14,0,23,34,scarlet,27)
+        disc(x,48,0,22,6,paper,19)
+        for(const z of [-10,10])disc(x,54,z,5,3,brown)
+      }
+    }else if(id==='charredEggplant'){
+      for(let i=-1;i<=1;i++){
+        const x=i*28,h=14+(i+1)*7
+        disc(x,h,0,30,6,0x4d294e)
+        disc(x,h+6,0,26,2,paper)
+        for(const dx of [-10,6])box(x+dx,h+8,0,4,2,35,brown)
+      }
+    }else{
+      const bean=id==='hotBeans'
+      for(let i=-3;i<=3;i++){
+        const c=bean?(i%2?leaf:0x9ab43e):i%2?paper:0xef7126
+        m.beam([i*.014,.022,-.032],[i*.014,.024,.04],.008,c,T.slab,6,.006,true)
+      }
+      if(bean)for(const x of [-33,4,25])disc(x,30,x/2,6,3,scarlet)
+    }
+  }else if(id==='pumpkinPie'||id==='courgetteCake'){
+    tube(-41,35,58,bread,61)
+    tube(17,61,14,id==='pumpkinPie'?0xcb651f:leaf)
+    tube(31,61,16,bread,55)
+    tube(47,51,5,id==='pumpkinPie'?0xe17826:0xba8c39)
+    gems(52,id==='pumpkinPie'?paper:leaf,id==='pumpkinPie'?brown:0x698c43,6)
+  }else if(id==='chilliOil'){
+    tube(-78,31,108,0xcb5725)
+    tube(-24,32,39,scarlet)
+    tube(30,31,22,0xbb421d,18)
+    tube(52,18,27,0xb44327)
+    tube(79,20,11,brown,20,T.wood)
   }else if(packets[id]){
     const [trim,contents]=packets[id]
     box(0,-52,0,77,110,39,paper,T.cloth)

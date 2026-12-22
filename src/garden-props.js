@@ -1,4 +1,5 @@
 import {T} from './mesh.js'
+import {plantedCrop} from './food/crop-props.js'
 
 // One set of physical dimensions for the offline model fit, placement,
 // contact shadows and collision. Axes run across, up, away from the viewer.
@@ -33,6 +34,7 @@ export function buildPlot(m,plot){
     m.box([s*.93,0],0,.066,.23,1.18,0x956749,T.wood)
     for(let j=-1;j<=1;j++){
       const p=[j*.58,s*.28],height=(ripe?(tall?.71:.45):.23)+s*j*.04
+      if(plantedCrop(m,crop,p,ripe,s,j))continue
       const axis=[.8,s*.6]
       m.panel(p,axis,.14,.46,height,colour,T.leaf)
       m.panel(p,[-axis[1],axis[0]],.14,.39,height*.84,colour,crop==='onion'||crop==='carrot'?T.weeds:T.leaf)
