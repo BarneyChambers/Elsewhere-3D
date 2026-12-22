@@ -297,8 +297,9 @@ class App{
     document.title='Elsewhere 3D'
   }
   async lobby(room=null){
+    if(this.online?.state==='closed')this.online=null
     const data={room,seed:randomSeed(),name:room?'Guest':'Host',
-      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
+      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:room?null:'explore',checking:location.protocol!=='file:'}
     this.show('multiplayer',data)
     if(!data.checking)return
     try{
@@ -306,15 +307,16 @@ class App{
       const response=await fetch('/worlds',{cache:'no-store',signal:AbortSignal.timeout(10000),
         headers:key?{Authorization:'Bearer '+key}:{}})
       if(response.ok){
-        const {worlds}=await response.json()
+        const {worlds,mode}=await response.json()
         data.worlds=worlds
-        data.pick=!room&&worlds.length>0
-        if(room&&worlds[0]?.name){
+        data.pick=!room&&worlds?.length>0
+        if(room)data.mode=worlds?.[0]?.game?.mode??mode
+        if(room&&worlds?.[0]?.name){
           data.returning=true
           data.name=worlds[0].name;data.outfit=worlds[0].outfit
         }
-      }else if(response.status===403){
-        data.error=room?'This invite is unavailable. Ask for a new link.':'Open your private host shortcut or use an invite to join a world.'
+      }else if(response.status===403||room&&response.status===404){
+        data.error=room?'This invite is unavailable or expired. Ask the host for a new invite.':'Open your private host shortcut or use an invite to join a world.'
       }else if(response.status!==404)throw Error()
     }catch{data.error='Could not reach your worlds. Check your connection and try again.'}
     data.checking=false
@@ -341,7 +343,13 @@ class App{
       d.outfit=rigs.value
       const code=$('crewDNA').value.trim()
       const profile=code&&parseSurvivor(code,d.outfit,[...rigs.options].map(o=>o.value))
-      if(code&&!profile){$('crewProblem').textContent='Invalid survivor code.';return}
+      if(code&&!profile){
+        const field=$('crewDNA')
+        field.setAttribute('aria-invalid','true')
+        $('crewCodeError').textContent='Invalid survivor code. Copy a code from Survivor studio or clear this field to use the selected outfit.'
+        field.focus();field.select()
+        return
+      }
       d.dna=profile?.dna
       if(profile)d.outfit=profile.outfit
     }
@@ -357,6 +365,10 @@ class App{
     $('crewProblem').textContent='Connecting…'
     const session=this.online=new CoopSession({hello,origin:location.origin,change:()=>{
       if(this.online!==session)return
+      if(this.panelId==='multiplayer'&&d.room&&session.state==='closed'){
+        d.error=session.problem
+        this.online=null
+      }
       if(this.panelId==='multiplayer'&&(!session.host||selected)&&session.state==='online'){
         this.setOut()
       }else if(this.panelId==='multiplayer'||this.panelId==='pause')panel(this)
@@ -1559,6 +1571,10 @@ class App{
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
+      if(el.id==='crewDNA'&&el.hasAttribute('aria-invalid')){
+        el.removeAttribute('aria-invalid')
+        $('crewCodeError').textContent=''
+      }
       if(el.id==='recipeSearch'&&this.panelId==='craft'&&!e.isComposing){
         const pos=el.selectionStart
         this.recipeSearch=el.value;this.selected=null;panel(this)

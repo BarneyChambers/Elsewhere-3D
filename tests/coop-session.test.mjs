@@ -4,7 +4,7 @@ import {once} from 'node:events'
 import {setTimeout as pause} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {CoopSession,PeerMotion,pose,inviteRoom} from '../src/coop-session.js'
-import {roomInfo} from '../src/coop-menu.js'
+import {lobby,roomInfo} from '../src/coop-menu.js'
 import {createGameServer} from '../tools/serve.mjs'
 import {tunnelOrigin} from '../tools/online.mjs'
 import {world} from './fixture.mjs'
@@ -173,4 +173,37 @@ test('two real clients exchange world state and resume the same room across a lo
   host.finish()
   await until(()=>guest.state==='closed')
   assert.ok(!b.peer&&!b.coopWorld)
+})
+
+test('offline lobby explains private guest links and includes local host setup with a way back',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'location')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location})
+  globalThis.location=new URL('file:///Elsewhere%203D.html')
+  const view=lobby({})
+  assert.match(view,/Ask the host.*Copy invite.*#join=/)
+  assert.match(view,/<summary>Set up a two-player room/)
+  assert.match(view,/pnpm build\npnpm host/)
+  assert.match(view,/docs\/Multiplayer\.md/)
+  assert.match(view,/data-do="close".*Back/)
+})
+
+test('first-time and returning guests can check the mode before joining, with no fallback for an expired link',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'location')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location})
+  globalThis.location=new URL('http://localhost/')
+  const invite={room:'a'.repeat(32),name:'Bea',outfit:'hiker'}
+  for(const [mode,description] of [['explore',/Exploration.*without infected/],['survival',/Survival.*face nearby infected/]]){
+    for(const returning of [false,true]){
+      const data={...invite,mode,returning,worlds:returning?[{game:{seed:'Kestrel',mode}}]:undefined}
+      const view=lobby({data})
+      assert.match(view,description)
+      assert.match(view,/Join world/)
+      assert.doesNotMatch(view,/name="crewMode"/)
+      if(!returning)assert.match(view,/id="crewDNA" aria-describedby="crewCodeError"/)
+    }
+  }
+  for(const state of [{},{checking:true},{mode:'explore',error:'Room expired.'}]){
+    const view=lobby({data:{...invite,...state}})
+    assert.doesNotMatch(view,/Survival|Exploration|Join world/)
+  }
 })

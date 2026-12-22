@@ -5,7 +5,12 @@ import {outfits} from './survivor.js'
 const label=(title,field)=>'<label><span>'+title+'</span>'+field+'</label>'
 const action=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const note=text=>'<p class="note">'+esc(text)+'</p>'
-const modeName=game=>game.mode==='survival'?'Survival':'Exploration'
+const modeInfo={
+  explore:['Exploration','Roam together without infected or lethal needs.'],
+  survival:['Survival','Scavenge together and face nearby infected.']
+}
+const modeName=game=>modeInfo[game.mode][0]
+const invitation=mode=>'<p><strong>'+modeInfo[mode][0]+'</strong> · '+modeInfo[mode][1]+'</p>'
 const problem=session=>'<p id="crewProblem" role="alert">'+esc(session?.problem)+'</p>'
 function worldList(worlds){
   return '<div class="crewWorlds">'+worlds.map(({game,updated,online,name},index)=>{
@@ -36,36 +41,48 @@ export function roomInfo(session){
 
 export function lobby(app){
   const session=app.online
-  if(location.protocol==='file:')return note('To play together, open the game from the multiplayer server. The offline file supports solo play.')+
-    action(button('close','Back','back'))
+  if(location.protocol==='file:')return `<p>The offline file is for solo play. Co-op runs in your browser through a server.</p>
+    <p><strong>Join a friend</strong> · Ask the host for their private guest link from <b>Copy invite</b>. Open the full address, including <code>#join=…</code>, in your browser.</p>
+    <p><strong>Host a world</strong> · Use the multiplayer server to create a room, then send your friend the guest link. Keep your host link private.</p>
+    <details class="dataGuide crewSetup"><summary>Set up a two-player room</summary>
+      <p>Install Git, Node.js 24 and pnpm. Add <code>cloudflared</code> except on Windows x64.</p>
+      <pre>git clone --recurse-submodules https://github.com/BarneyChambers/Elsewhere-3D.git
+cd Elsewhere-3D
+pnpm install --frozen-lockfile
+pnpm build
+pnpm host</pre>
+      <p>This starts a temporary public page through Cloudflare. Open the private host link in the terminal. Choose <b>Create room</b>, <b>Copy invite</b> and <b>Enter world</b>. Keep the terminal open.</p>
+      <p>For a persistent world, see <code>docs/Multiplayer.md</code> in the project.</p>
+    </details>`+action(button('close','Back','back'))
   if(session?.room&&session.state!=='closed'){
-    const mode=session.settings.mode==='survival'?'Survival':'Exploration'
+    const mode=modeName(session.settings)
     return roomInfo(session)+`<div class="crewDetails"><strong>${mode}</strong><span>${identifier(session.settings.seed)}</span></div>`+
       note('You can set out now. Press '+keyName('back')+' in the world to copy an invite again.')+
       action(button('close',session.durable?'Back':'Close room','back'),session.state==='online'?button('setOut','Enter world','play','primary'):'')
   }
   const d=app.data,join=!!d.room
-  if(d.checking)return note('Checking saved worlds…')+action(button('close','Back','back'))
-  if(d.error)return note(d.error)+action(button('close','Back','back'),button('reloadWorlds','Try again','arrow'))
+  if(d.checking)return note(join?'Checking your invite…':'Checking saved worlds…')+action(button('close','Back','back'))
+  if(d.error||join&&!['explore','survival'].includes(d.mode))return note(d.error||'Could not confirm the game mode. Ask the host for a new invite.')+action(button('close','Back','back'),button('reloadWorlds','Try again','arrow'))
   if(d.pick)return note('Choose a world to continue where you left off.')+worldList(d.worlds)+problem(session)+
     action(button('close','Back','back'),button('newWorld','New world','globe','primary'))
   if(d.returning){
     const {game}=d.worlds[0]
     return `<div class="crewDetails"><strong>${modeName(game)}</strong><span>${identifier(game.seed)}</span></div>`+
-      '<p class="note">Welcome back, '+identifier(d.name)+'. You can play even when the owner is offline.</p>'+problem(session)+
+      note(modeInfo[game.mode][1])+'<p class="note">Welcome back, '+identifier(d.name)+'. You can play even when the owner is offline.</p>'+problem(session)+
       action(button('close','Back','back'),button('openRoom','Join world','play','primary'))
   }
   const tabs=join?'':`<div class="crewModes">
-    <label><input type="radio" name="crewMode" value="explore" ${d.mode==='explore'?'checked':''}><span>${icon('compass',23)}Exploration</span><small>Roam together without infected or lethal needs.</small></label>
-    <label><input type="radio" name="crewMode" value="survival" ${d.mode==='survival'?'checked':''}><span>${icon('camp',23)}Survival</span><small>Scavenge together and face nearby infected.</small></label>
+    <label><input type="radio" name="crewMode" value="explore" ${d.mode==='explore'?'checked':''}><span>${icon('compass',23)}Exploration</span><small>${modeInfo.explore[1]}</small></label>
+    <label><input type="radio" name="crewMode" value="survival" ${d.mode==='survival'?'checked':''}><span>${icon('camp',23)}Survival</span><small>${modeInfo.survival[1]}</small></label>
     </div>`
   return `<div class="crewForm">
-    ${join?'<p>You’ve been invited to a private world. Pick a name and outfit to begin.</p>':''}
+    ${join?invitation(d.mode):''}
     <div class="crewPair">
       ${label('Your name','<input id="crewName" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" autocomplete="off" maxlength="24" value="'+esc(d.name)+'">')}
       ${label('Outfit','<select id="crewOutfit">'+Object.entries(outfits).map(([id,text])=>'<option value="'+id+'" '+(id===d.outfit?'selected':'')+'>'+text+'</option>').join('')+'</select>')}
     </div>
-    ${label('Survivor code (optional)','<input id="crewDNA" translate="no" dir="ltr" spellcheck="false" autocapitalize="off" maxlength="72" placeholder="Paste from Survivor studio" value="'+esc(d.dna||'')+'">')}
+    <div>${label('Survivor code (optional)','<input type="text" id="crewDNA" aria-describedby="crewCodeError" translate="no" dir="ltr" spellcheck="false" autocapitalize="off" maxlength="72" placeholder="Paste from Survivor studio" value="'+esc(d.dna||'')+'">')}
+      <p id="crewCodeError" role="alert"></p></div>
     ${tabs}
     ${join?'':label('World seed','<input id="crewSeed" translate="no" dir="auto" spellcheck="false" autocapitalize="off" type="text" maxlength="64" value="'+esc(d.seed)+'" autocomplete="off">')}
     ${note(d.worlds?'The server saves your position and pack separately. You can come back at any time.':
