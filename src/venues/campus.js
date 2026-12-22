@@ -1,3 +1,4 @@
+import {portico} from './porticos.js'
 import {at,clamp,scale} from '../geo.js'
 import {T} from '../mesh.js'
 import {ring} from './pavilions.js'
@@ -74,6 +75,7 @@ export function instituteWall(tile,site,wall,name,door){
     n.box(q(x,deep*.45),y+2.843,.145,.108,deep*.78,0xffe3aa,T.light,u)
     m.box(q(mid+sign*(dw*.5+.113),.103),y,.188,ceiling,.266,trim,T.enamel,u)
   }
+  portico(tile,wall,id,mid,w,deep,3.389,trim)
   if(id==='conservatoire')for(let i=0;i<21;i++){
     const x=mid+w*((i+.5)/21-.5)
     n.box(q(x,deep-.188),y+2.757,w/21-.023,.136,.359,[0,1,3,4,5].includes(i%7)?graphite:chalk,T.enamel,u,true)
@@ -129,12 +131,19 @@ export function schoolBench(m,id,q,u,y,index){
   const box=(x,z,h,w,d,r,c,t)=>m.box(q(x,z),y+h,w,r,d,c,t,u,true)
   const pt=(x,z,h)=>at(q(x,z),y+h)
   const beam=(x,z,h,X,Z,H,r,c,t)=>m.beam(pt(x,z,h),pt(X,Z,H),r,c,t,6)
-  for(const sign of [-1,1]){
-    box(sign*1.027,0,.062,.088,.948,.74,iron,T.metal)
-    box(sign*1.027,0,0,.131,1.06,.086,iron,T.metal)
-  }
-  box(0,0,.751,2.294,1.172,.094,wood,T.wood)
   if(id==='botanical'){
+    for(const sign of [-1,1]){
+      box(sign*1.027,0,0,.11,.941,1.871,iron,T.metal)
+      box(sign*1.027,0,0,.131,1.06,.086,iron,T.metal)
+    }
+    box(0,0,1.768,2.294,.271,.106,iron,T.metal)
+    box(0,0,1.731,1.922,.169,.047,0xfff4c4,T.light)
+    box(0,0,.751,2.294,1.172,.094,wood,T.wood)
+    box(0,0,.156,2.292,1.067,.089,wood,T.wood)
+    for(const sign of [-1,1]){
+      box(sign*.476,0,.246,.798,.926,.387,0xaa7544,T.boards)
+      box(sign*.476,.464,.306,.321,.022,.193,chalk,T.paper)
+    }
     box(0,0,.846,2.02,.864,.221,0xaa6340,T.clay)
     box(0,0,1.067,1.925,.772,.021,0x5d4433,T.slab)
     for(let j=-3;j<=3;j++)for(const s of [-1,1]){
@@ -144,6 +153,15 @@ export function schoolBench(m,id,q,u,y,index){
       for(const a of [-1,1])m.beam(pt(x,z,h-.11),pt(x+a*.106,z+s*.093,h+.041),.058,a===1?0x799a43:0x3f7942,T.leaf,4,.017)
     }
   }else if(id==='conservatoire'){
+    box(0,-.319,.013,2.127,.429,1.378,0x4b322a,T.wood)
+    box(0,-.284,1.393,2.221,.562,.079,0x271d1c,T.siding)
+    box(0,0,.731,2.164,.613,.12,0x412c26,T.wood)
+    for(const sign of [-1,1]){
+      box(sign*1.023,.073,.001,.121,.228,.76,0x452e25,T.wood)
+      box(sign*1.029,.069,.661,.169,.273,.069,gold,T.brass)
+      box(sign*1.031,.088,.061,.163,.309,.086,0x2e201a,T.wood)
+      box(sign*.116,.081,.093,.063,.297,.041,gold,T.brass)
+    }
     box(0,-.134,.844,2.16,.735,.109,0x241e23,T.siding)
     box(0,-.287,.952,2.15,.252,.082,iron,T.enamel)
     for(let i=0;i<29;i++){
@@ -158,9 +176,11 @@ export function schoolBench(m,id,q,u,y,index){
     }
   }else if(id==='ateliers'){
     for(const sign of [-1,1]){
-      box(sign*.425,-.189,.846,.049,.052,1.031,wood,T.wood)
-      beam(sign*.425,-.19,1.812,sign*.425,.354,.846,.032,wood,T.wood)
+      box(sign*.425,-.189,.004,.066,.071,1.873,wood,T.wood)
+      beam(sign*.425,-.19,1.812,sign*.425,.447,.016,.039,wood,T.wood)
     }
+    box(0,-.106,.733,1.434,.429,.083,wood,T.wood)
+    for(let i=-3;i<=3;i++)m.pole(q(i*.18,.013),y+.811,.139,.069,colours[(i+3)%5],T.enamel,7)
     box(0,-.259,1.073,1.202,.075,.741,chalk,T.paper)
     box(0,-.261,1.033,1.315,.166,.062,wood,T.wood)
     for(const s of [-1,1])for(let j=0;j<6;j++){
@@ -168,8 +188,10 @@ export function schoolBench(m,id,q,u,y,index){
       box((j-2.5)*.178,-.259+s*.042,1.119,.17,.013,h,colours[(j+index)%5],T.enamel)
     }
   }else{
-    for(const sign of [-1,1])beam(0,0,1.32,.244*sign,-.326,.846,.041,iron,T.metal)
-    beam(0,0,1.32,0,.341,.846,.041,iron,T.metal)
+    for(const sign of [-1,1])beam(0,0,1.32,.586*sign,-.491,.021,.047,iron,T.metal)
+    beam(0,0,1.32,0,.531,.026,.051,iron,T.metal)
+    beam(-.328,-.28,.597,.328,-.28,.597,.031,gold,T.brass)
+    m.pole(q(0,0),y+1.099,.189,.107,iron,T.metal,9,.141)
     const tube=t=>pt(t,t*.272,1.32+t*.406)
     m.beam(tube(-.572),tube(.715),.101,chalk,T.enamel,10,.185,true)
     m.beam(tube(-.699),tube(-.572),.066,graphite,T.metal,10,.069,true)

@@ -412,7 +412,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 ### Regional architecture
 
 - **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [street visits](src/venues/visits.js)
-- **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [pavilion geometry](src/venues/pavilions.js)
+- **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Tests** [landmark placements](tests/venues.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)

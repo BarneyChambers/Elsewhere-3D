@@ -173,3 +173,14 @@ test('the picture palace has a working entrance, screen and usable seating',()=>
   assert.ok(room.fittings.some(f=>f.type==='theatreSeat'))
   assert.ok(sector.fixtures.some(f=>f.type==='seat'&&f.room===room.id))
 })
+
+test('hospital equipment belongs to the correct department and every patient bay is counted',()=>{
+  for(const id of ['emergency','children']){
+    const {room}=inspectVisit(id)
+    assert.ok(room.fittings.some(f=>f.careCart===id))
+    assert.ok(room.fittings.some(f=>f.department===id&&f.type==='bed'))
+    assert.equal(room.workplace.suites,room.fittings.filter(f=>f.type==='bed').length)
+  }
+  const {room}=inspectVisit('optician')
+  assert.ok(room.fittings.some(f=>f.dispensary==='optician'&&f.opticalCase))
+})

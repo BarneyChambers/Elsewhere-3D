@@ -1,3 +1,4 @@
+import {portico} from './porticos.js'
 import {at,clamp,scale} from '../geo.js'
 import {T} from '../mesh.js'
 import {community} from './community.js'
@@ -62,7 +63,9 @@ export function leaseWall(tile,site,wall,name,door){
     const j=mid+sign*(dw*.5+.156)
     band(j,.103,.012,.234,2.57,.293,formal?chalk:trim,formal?T.ashlar:T.enamel)
   }
-  if(formal){
+  if(id==='courthouse'||id==='planetarium'){
+    portico(tile,wall,id,x,width,depth,2.427+height,trim)
+  }else if(formal){
     for(const sign of [-1,1]){
       const p=at(q(x+sign*(width*.5+.106),depth),y+3.109)
       const a=at(q(x,depth),y+3.806)
@@ -72,7 +75,6 @@ export function leaseWall(tile,site,wall,name,door){
       m.quad(p,b,c,a,trim,T.seam)
       n.beam(p,a,.091,chalk,T.ashlar,4)
     }
-    if(id==='courthouse')ring(n,q,x,depth+.063,y+3.39,.223,.223,.038,gilt,T.brass)
   }else if(marquee){
     for(const h of [2.465,3.296])for(let i=0;i<=17;i++){
       n.pole(q(x+width*(i/17-.5),depth+.133),y+h,.071,.051,bulbs,T.light,6)
@@ -90,7 +92,7 @@ export function leaseWall(tile,site,wall,name,door){
       const h=.176+.141*Math.sin(i*1.419)
       band(a,depth*.5,3.106,width/8-.044,h,depth,i%2?bright:trim,T.azulejo)
     }
-  }else if(id==='studio'||id==='planetarium'){
+  }else if(id==='studio'){
     for(let j=1;j<=3;j++)ring(n,q,x,depth-.316,y+3.318,j*.171,j*.119,.025,gilt,T.brass)
     band(x,depth-.313,2.694,.07,.658,.073,gilt)
   }else{
