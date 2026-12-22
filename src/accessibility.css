@@ -546,6 +546,106 @@ label.setting+.note{margin-top:9px}
  #hud #telemetry{font-size:10px}
 }
 
+/* On a short screen a third caption reaches the normal reload prompt.
+   Dock the prompt to the ammunition and keep space for the compass.
+   When a weapon is out, keep FPS live without the per-frame breakdown. */
+@container hud (max-height:520px) or (max-width:490px){
+ #hud:has(#loadNotice:not(:empty)){
+  #loadNotice{
+   position:relative;inset:auto;transform:none;grid-area:ammo;
+   align-self:start;justify-self:end;max-width:100%
+  }
+  #ammoHud{margin-top:29px}
+  .loadCue{font-size:16px;letter-spacing:.03em;gap:6px;padding:3px 7px;border-width:2px}
+  .loadCue kbd{min-width:0;font-size:14px;padding:2px 4px}
+ }
+ #hud:has(#ammoHud .ammoDial){
+  #telemetry>span{display:none}
+  #playMessages{line-height:1.08;gap:3px}
+  #playMessages span{padding:3px 5px}
+  #telemetry:not(:empty){padding:1px 3px;justify-self:end}
+  #telemetry strong{font-size:12px}
+ }
+}
+@container hud (min-width:791px) and (max-height:520px){
+ #hud:has(#ammoHud .ammoDial) #playMessages{font-size:15px}
+}
+@container hud (max-height:350px) and (orientation:landscape){
+ #hud:has(#ammoHud .ammoDial){
+  .readouts{
+   grid-template-areas:"status prompts chart" "needs cue chart" "needs ammo chart" "strip strip strip";
+   grid-template-columns:auto minmax(0,1fr) auto
+  }
+  .readouts #loadNotice{grid-area:cue;justify-self:center;align-self:end}
+  .loadCue{font-size:14px;padding:1px 5px}
+  .loadCue kbd{font-size:13px;padding:1px 3px}
+  #context #minimap{width:clamp(56px,28cqh,92px)}
+  #bottom #ammoHud{margin:0;justify-self:center}
+  #bottom .ammoDial{min-width:0;padding:1px 6px}
+  #bottom .ammunition{gap:4px;margin:1px 0}
+  #bottom .ammunition strong{font-size:21px}
+  #bottom .ammunition span,#bottom .ammunition div{font-size:11px}
+  #bottom .ammunition div{display:flex;align-items:center;gap:4px;border:0;margin:0;padding:0}
+  #bottom .ammunition div b{font-size:16px}
+  #bottom .equippedTitle{font-size:14px}
+  #bottom .capacity{height:3px}
+  #bottom #health{min-width:52px}
+  #bottom #health strong{font-size:18px}
+  #bottom .need svg{width:20px}
+  #bottom .need{font-size:11px}
+  #context #condition:not(:empty){max-width:33cqw;line-height:1.05;font-size:11px;padding:2px 3px}
+  #time .tiny{margin-top:2px;font-size:10px;line-height:1;letter-spacing:0}
+  .hudReports{display:contents}
+  #telemetry{position:absolute;left:2%;top:calc(3% + 61px)}
+  #playMessages{
+   position:absolute;top:calc(3% + 52px);right:2%;max-width:28%;overflow-wrap:anywhere;
+   font-size:clamp(10px,2.5cqw,12px);line-height:1.05;gap:2px
+  }
+  #playMessages span{padding:2px 3px}
+ }
+}
+@container hud (max-width:370px) and (orientation:portrait){
+ #hud:has(#ammoHud .ammoDial){
+  .readouts{
+   grid-template-areas:"prompts prompts" "status status" "needs chart" "cue ammo" "strip strip";
+   gap:3px;grid-template-columns:minmax(0,1fr) auto
+  }
+  .readouts #loadNotice{grid-area:cue;justify-self:start;align-self:center}
+  .loadCue{font-size:14px;padding:2px 5px;flex-wrap:wrap;gap:3px}
+  #context #minimap{width:min(33cqw,16cqh)}
+  #context #condition:not(:empty){max-width:46cqw;font-size:12px;line-height:1.08;padding:2px 3px}
+  #bottom #ammoHud{margin:0}
+  #bottom #needs:not(:empty){gap:2px;padding:2px}
+  #bottom .need svg{width:17px}
+  #bottom .need{font-size:10px}
+  #bottom #health{min-width:0}
+  #bottom .ammoDial{min-width:0;padding:3px 4px}
+  #bottom .ammunition{gap:2px;margin:2px 0}
+  #bottom .ammunition strong{font-size:19px}
+  #bottom .ammunition span,#bottom .ammunition div{font-size:10px;letter-spacing:.01em}
+  #bottom .ammunition div{margin-left:1px;gap:2px}
+  #bottom .ammunition div b{font-size:14px}
+  #bottom .equippedTitle{font-size:12px}
+  #telemetry:not(:empty){justify-self:start}
+  #soundCaptions,#playMessages{font-size:clamp(10px,4cqw,13px)}
+  #soundCaptions{gap:1px}
+  #soundCaptions li{padding:2px;gap:0 3px}
+  #playMessages{line-height:1.08}
+  #playMessages span{padding:2px 3px}
+ }
+}
+
+@container hud (max-width:240px) and (orientation:portrait){
+ #hud:has(#ammoHud .ammoDial){
+  #objective,#time:not(:empty){padding:2px 4px}
+  #objective b,#time{font-size:14px}
+  #time .tiny{margin-top:2px;font-size:10px}
+  #compass{height:31px}
+  #context #condition:not(:empty){font-size:10px}
+  #playMessages span{padding:1px 2px}
+ }
+}
+
 /* Shape and text cues remain even on a monochrome display. */
 .need:is(.warning,.critical)::after{
  content:'!';position:absolute;right:0;top:-3px;color:#111;background:#fff0bf;border:1px solid #171812;
