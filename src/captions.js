@@ -67,6 +67,24 @@ function direction(g,row,mode,reader=false){
   return row.level?value+' · '+row.level:value
 }
 
+// Compass sectors and camera-relative sectors have different boundaries.
+// Keep each sampled bearing so turning can separate two sources again.
+// Only distinct visible labels occupy the three available lines.
+function captionLines(g,rows,mode){
+  const groups=[]
+  for(const r of rows){
+    const side=direction(g,r,mode)
+    const group=groups.find(a=>a.text===r.text&&a.side===side)
+    if(group){
+      group.count+=r.count
+      group.fresh||=r.fresh
+      group.sources.push(r)
+    }else if(groups.length<3)groups.push({...r,side,sources:[r]})
+  }
+  return groups
+}
+const counted=r=>r.text+(r.count>1?' ×'+r.count:'')
+
 // Audio directors schedule repeated loops on an AudioContext clock. Observe
 // the same conditions on simulation time, even with no sound device. The
 // observations never start playback or change a sound or its random stream.
@@ -87,7 +105,7 @@ export class Captions{
   wants(rule){
     return !!rule&&(this.settings.captionMode===2||this.settings.captionMode===1&&rule[1]>=3)
   }
-  hear(g,rule,p,y){
+  hear(g,rule,p,y,ongoing=false){
     if(this.game!==g||this.mode!==this.settings.captionMode)this.reset(g)
     const time=g.time,[text,priority,family=text]=rule
     // Store only the place a sound was heard. A quiet source doesn't give
@@ -105,20 +123,33 @@ export class Captions{
       if(r.until<=time||r.patrol&&family==='raiders')list.splice(j,1)
       else if(row.patrol&&r.group.startsWith('raiders/'))return
     }
-    const i=list.findIndex(r=>r.group===group)
+    const mode=this.settings.captionDirection
+    const shown=direction(g,row,mode)
+    const i=list.findIndex(r=>r.group===group&&direction(g,r,mode)===shown)
     if(i>=0){
       const old=list[i]
       if(old.priority>priority)return
       if(old.text===text){
-        if(priority===4&&time-old.at>.2)row.count=old.count+1
-        else{row.fresh=old.fresh;row.at=old.at;row.count=old.count}
+        const separate=point&&old.p&&(old.p[0]!==point[0]||old.p[1]!==point[1])
+        if(!ongoing&&(separate||time-old.at>.2)){
+          row.count=old.count+1
+          // Renew the visible count without repeatedly announcing a
+          // stationary, non-urgent sound in the reader's live region.
+          if(priority<4&&!separate)row.fresh=old.fresh
+        }else{row.fresh=old.fresh;row.at=old.at;row.count=old.count}
       }
       list.splice(i,1)
     }
     list.unshift(row)
     list.sort((a,b)=>b.priority-a.priority||b.at-a.at)
-    if(list.length>3)list.pop()
+    if(list.length>3){
+      const shown=captionLines(g,list,mode)
+      this.rows=list.filter(r=>shown.some(line=>line.sources.includes(r)))
+    }
     this.dirty=true
+  }
+  observe(g,rule,p,y){
+    this.hear(g,rule,p,y,true)
   }
   advance(g,playing){
     if(!this.mode&&!this.settings.captionMode)return
@@ -132,27 +163,27 @@ export class Captions{
       this.dirty=true
     }
     if(!g.flight){
-      if(g.health<34)this.hear(g,['Heartbeat',2])
-      if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43)this.hear(g,['Heavy breathing',2])
-      if(g.lure?.until>g.time)this.hear(g,alert.lure,g.lure.p)
+      if(g.health<34)this.observe(g,['Heartbeat',2])
+      if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43)this.observe(g,['Heavy breathing',2])
+      if(g.lure?.until>g.time)this.observe(g,alert.lure,g.lure.p)
       const q=g.enemies?.length&&closestThreats(g)
       if(q?.moving){
         const z=q.moving
         if(spatial(g,z.p,z.floorY).gain*cues.pursuit[1]*.827>=minimumCueGain)
-          this.hear(g,['Running infected',2,'infected'],z.p,z.floorY)
-      }else if(q?.count>1)this.hear(g,['Infected voices',2,'infected'],q.closest.p,q.closest.floorY)
-      else if(q?.within>=5)this.hear(g,['Distant horde',2,'infected'],q.closest.p,q.closest.floorY)
+          this.observe(g,['Running infected',2,'infected'],z.p,z.floorY)
+      }else if(q?.count>1)this.observe(g,['Infected voices',2,'infected'],q.closest.p,q.closest.floorY)
+      else if(q?.within>=5)this.observe(g,['Distant horde',2,'infected'],q.closest.p,q.closest.floorY)
     }
     const car=g.vehicles?.[g.driving],mix=car&&!isBike(car)&&drivingMix(car)
-    if(mix?.skid)this.hear(g,['Skidding',2])
-    if(this.motor&&!mix?.running)this.hear(g,['Engine stops',3])
-    if(mix?.running&&!this.motor&&this.mode===2&&mix.speed<1)this.hear(g,['Engine starts',1])
+    if(mix?.skid)this.observe(g,['Skidding',2])
+    if(this.motor&&!mix?.running)this.observe(g,['Engine stops',3])
+    if(mix?.running&&!this.motor&&this.mode===2&&mix.speed<1)this.observe(g,['Engine starts',1])
     this.motor=mix?.running
     const bolt=g.localWeather?.storm>.28&&lightning(g,g.localWeather.storm)
     if(bolt&&bolt.age>=bolt.delay&&bolt.age<bolt.delay+.59&&bolt.id!==this.bolt&&
        (g.flight||!g.space?.metro?.(g.p,g.y))){
       this.bolt=bolt.id
-      this.hear(g,['Thunder',3],bolt.bearing)
+      this.observe(g,['Thunder',3],bolt.bearing)
     }
   }
   // A change in bearing is useful visually, but the live region only
@@ -168,16 +199,16 @@ export class Captions{
     this.dirty=false
     const g=this.game
     const mode=this.settings.captionDirection
-    const lines=this.rows.map(r=>({text:r.text+(r.count>1?' ×'+r.count:''),urgent:r.priority>=4,
-      direction:direction(g,r,mode)}))
+    const visible=captionLines(g,this.rows,mode)
+    const lines=visible.map(r=>({text:counted(r),urgent:r.priority>=4,direction:r.side}))
     let notice
     if(!lines.length)notice=''
     else if(g.time>=this.sayAt){
-      const pending=this.rows.filter(r=>r.fresh)
+      const pending=visible.filter(r=>r.fresh)
       if(pending.length){
         notice=pending.map(r=>{
           const side=direction(g,r,mode,true)
-          return r.text+(r.count>1?' ×'+r.count:'')+(side?', '+side:'')
+          return counted(r)+(side?', '+side:'')
         }).join('. ')
         this.sayAt=g.time+.72
         for(const r of this.rows)r.fresh=false

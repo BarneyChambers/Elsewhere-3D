@@ -248,6 +248,16 @@ vec3 outcrop(vec3 p,inout vec3 n,vec3 rock,float loose,float range){
  }
  return surface;
 }
+// The wind scours the active slopes. Snow settles into the flatter,
+// thinner apron, breaking up its edge with the same stationary drift
+// field on both sides of the flight handoff.
+float windScour(vec2 p,vec3 face,float amount){
+ // A full deposit stays exposed right across the crest, even where
+ // opposing slope normals cancel.
+ float exposure=max(smoothstep(.028,.173,length(face.xz)),smoothstep(.73,1.,amount));
+ float supply=amount+.26*(noise2(p*.0625)-.5)+.14*(noise2(p*.25)-.5);
+ return smoothstep(.39,.96,supply)*(.085+.83*exposure);
+}
 // Near and distant sand share wind, grain colours, slip-face contrast and
 // wave phase. Integer frequencies wrap exactly on the floating origin.
 vec3 driftSurface(vec3 p,inout vec3 n,vec2 wind,float amount,float material,float d){
@@ -334,10 +344,11 @@ void main(){
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
   }else if(k==251.){
-    float rock=step(.5,tone.b);
-    float coat=mix(1.,max(.001,(tone.b*255.-128.)/127.),rock);
-    lakeSurvey=vec4(vec3(tone.r*16.-8.,tone.g,max(rock,tone.b))*coat,coat);
-    groundColor=vec3(.521,.451,.342);
+    float material=round(tone.g*255.);
+    float rock=material<128.?material/127.:material<255.?.2:0.;
+    float salt=max(.0,(material-128.)/127.);
+    lakeSurvey=vec4(vec3(tone.r*16.-8.,salt,rock)*tone.b,tone.b);
+    groundColor=mix(vec3(.413,.442,.285),vec3(.521,.451,.342),tone.b);
     coverage=vec2(0.);
     k=0.;
   }else if(k>=187.&&k<=250.){
@@ -454,6 +465,7 @@ void main(){
  float brightness=sat(dot(n,sun));
  vec3 base=groundColor;
  float water=coverage.x;
+ float sandCover=0.;
  if(canopy){
    // Blend neighbouring elevation bakes rather than turning a flat
    // side-on silhouette edge-on in a flyover. Read coverage separately.
@@ -590,9 +602,13 @@ void main(){
      base=mix(base,min(mineral,vec3(.81)),coat);
      brightness=sat(dot(n,sun));
    }else if(driftSurvey.w>0.){
-     float draw=smoothstep(.02,.90,treeUV.w)*smoothstep(.0,.56,driftSurvey.z);
      vec3 face=vec3(treeUV.x,sqrt(max(.001,1.-dot(treeUV.xy,treeUV.xy))),treeUV.y);
-     n=normalize(mix(n,face,draw));
+     sandCover=smoothstep(.02,.90,treeUV.w)*smoothstep(.0,.56,driftSurvey.z);
+     if(powder>.023){
+       float frost=settled(powder,snowDrift(p),0.);
+       sandCover*=mix(1.,windScour(p,face,driftSurvey.z),frost);
+     }
+     n=normalize(mix(n,face,sandCover));
      vec3 materialPoint=vec3(p.x,worldPos.y,p.y);
      float solid=max(depositMix.x,max(depositMix.y,depositMix.z));
      float type=depositMix.z>.0?3.:depositMix.y>.0?2.:1.;
@@ -603,7 +619,7 @@ void main(){
        sediment=mix(sediment,exposed,smoothstep(.08,.90,solid));
      }
      brightness=sat(dot(n,sun));
-     base=mix(base,sediment,draw);
+     base=mix(base,sediment,sandCover);
    }
  }
  float sunlit=brightness*cloudShadow(worldPos)*directSun;
@@ -611,7 +627,7 @@ void main(){
  if(driftSurvey.w>0.){
    vec3 lit=base*(mix(vec3(.205,.281,.39),vec3(.602,.69,.777),day)+tintSun*sunlit*.977);
    vec3 over=max(vec3(0.),lit-.74);
-   col=mix(col,min(lit,vec3(.74))+over/(1.+3.85*over),smoothstep(.04,.79,treeUV.w)*smoothstep(.0,.56,driftSurvey.z));
+   col=mix(col,min(lit,vec3(.74))+over/(1.+3.85*over),sandCover);
  }
  if(water>.32&&!built&&!canopy){
    float seam=smoothstep(.61,.93,water)*(1.-smoothstep(.03,.24,lakeSurvey.w))*grazingWater(ray);
@@ -1356,10 +1372,11 @@ void main(){
  vec3 reflections=vec3(0.);
  float reflectivity=0.;
 #ifdef TERRAIN
+ float scour=0.;
  float waterFootprint=length(fwidth(vp.xz));
  float mirrorRipple=0.;
  float bubbles=0.;
- vec3 mask=texture(splat,st).rgb;
+ vec4 mask=texture(splat,st);
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
  vec4 surveyInk=texelFetch(splat,cell,0);
@@ -1718,6 +1735,7 @@ void main(){
      deposit=mix(deposit,exposed,smoothstep(.08,.90,solid));
    }
    albedo=mix(albedo,deposit,smoothstep(.0,.56,amount));
+   if(powder>.023)scour=windScour(uv,n,amount);
    spec=.056;
  }else if(rockTint){
    int pigment=int(inkCell.b*255.+.5);
@@ -1824,7 +1842,9 @@ void main(){
    spec=mix(roadSpec,spec,paved);
    reflectivity=mix(roadReflection,reflectivity,paved);
  }
- float marking=(mask.b-128./255.)*2.;
+ // A nearby geological mask stores exposure in blue. Sampling it as
+ // road paint would draw a dotted line around the last dry texel.
+ float marking=((band==255.&&mask.a<.999?inkCell.b:mask.b)-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
  if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
@@ -2865,6 +2885,7 @@ void main(){
    float drift=snowDrift(worldXZ);
    float coverage=settled(icy,drift,gritCleared)*smoothstep(.35,.91,n.y);
    #ifdef TERRAIN
+    coverage*=1.-scour;
     if(swept>0.&&swept<1.){
       float edge=smoothstep(.41,.93,swept+1.72*(grit-.07)+.42*(drift-.5));
       coverage=mix(settled(icy,drift,0.),settled(icy,drift,.42),edge)*smoothstep(.35,.91,n.y);

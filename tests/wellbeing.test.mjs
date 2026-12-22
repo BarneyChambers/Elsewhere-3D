@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {world,advance,flat} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {mobility} from '../src/pace.js'
-import {freshCondition,personalAction,balanced,staminaRecovery,areas} from '../src/wellbeing.js'
+import {freshCondition,personalAction,balanced,staminaRecovery,areas,injury} from '../src/wellbeing.js'
 import {conditionPanel,practicePanel} from '../src/wellbeing-panel.js'
 
 const survivor=()=>world({testKit:false})
@@ -251,4 +251,19 @@ test('the circuit receipt shows the actual Fitness gain, resulting level and cur
   assert.equal(next,'Fitness level 1 · +15 XP · 68% strain')
   assert.equal(g.skills.fitness,23)
   assert.ok(practicePanel(g,null,next).includes(next))
+})
+
+test('consecutive blows share one treatment prompt, newest area first',()=>{
+  const g=survivor()
+  g.message('Unrelated warning')
+  for(const roll of [.45,.1,.88,.45])injury(g,roll)
+  assert.deepEqual(g.messages.map(m=>m.text),[
+    'Unrelated warning','Injured · Legs, Hands, Chest · Treat in Journal → Condition'
+  ])
+  g.wellbeing.hands=0
+  g.time+=1
+  injury(g,.8)
+  assert.equal(g.messages.length,2)
+  assert.equal(g.messages[1].text,'Injured · Chest, Legs · Treat in Journal → Condition')
+  assert.ok(g.messages[1].until>4)
 })

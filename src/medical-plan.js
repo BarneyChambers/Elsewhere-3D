@@ -43,6 +43,7 @@ function openBay(s,anchor,n){
 function dispensary(s,aim){
   const {room,point,variant,available,trade}=s
   const size=[1.43,.461,1.938],options={dispensary:trade.specialty}
+  if(room.venue==='optician')options.opticalCase=true
   const first=s.fit('shelf',aim,'dispensary',options,size)||
     s.fit('shelf',aim,'dispensary',options,[1.166,.446,1.432])
   if(available<69)return first
@@ -114,7 +115,6 @@ export function medicalPlan(s){
       suites++
     }
   }
-  trade.suites=suites
   if(available>58){
     s.wall('files',point(side,.29),'records')
     s.wall('plant',seat,null,{daylight:4})
@@ -122,6 +122,24 @@ export function medicalPlan(s){
   const n=Math.max(0,Math.min(12,Math.floor(available/(retail?91:46))))
   if(n)s.rows({w:2.052,d:.796,gap:.316,pitch:1.478,start:.122,end:retail?.414:.55,limit:n,across:variant===2},
     (p,u,i,j)=>s.place('couch',p,variant===0||j%2?u:reverse(u),'waiting',seats,waiting))
+  // The large hospital blocks have a second set of screened bays.
+  // A bed and its curtain each have to pass the aisle and travel checks.
+  if(available>370&&business==='hospital'&&room.venue&&!level){
+    for(const x of [.363,.637,.214,.786])for(const z of [.38,.58,.78]){
+      const patient=s.place('bed',point(x,z),front,'treatment',
+        {clinical:trade.specialty,department:room.venue,monitor:true,number:suites+1},couch)
+      if(!patient)continue
+      suites++
+      const q=basis(patient.p,front)
+      s.place('screen',q(x>.5?1.421:-1.421,.422),normal(front),null,{curtain:true,department:room.venue},[1.99,.12,1.923])
+    }
+    const paediatric=room.venue==='children'
+    for(const x of [.306,.694])for(const z of [.236,.469,.667]){
+      s.place('table',point(x,z),front,paediatric?'waiting':'treatment',
+        {careCart:room.venue},paediatric?[1.536,.931,1.337]:[1.126,.82,1.463])
+    }
+  }
+  trade.suites=suites
   if(available>104){
     s.wall('cabinet',point(1-side,.84),'supplies',{clinical:true})
     s.wall('desk',point(side,.56),'records')

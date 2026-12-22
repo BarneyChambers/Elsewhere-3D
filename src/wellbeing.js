@@ -76,7 +76,9 @@ export function injury(g,roll){
   const w=g.wellbeing,key=roll<.33?'hands':roll<.66?'legs':'chest'
   w[key]=Math.min(100,w[key]+32)
   w.stress=Math.min(100,w.stress+16*pressure(w))
-  g.message(areas[key][0]+' hurt · Treat in Journal → Condition')
+  // Lead with the latest hit and retain only untreated areas.
+  const affected=[key,...Object.keys(areas).filter(k=>k!==key&&w[k]>0)]
+  g.message('Injured · '+affected.map(k=>areas[k][0]).join(', ')+' · Treat in Journal → Condition',3.35,'injury')
 }
 export function dress(g,item,target){
   const w=g.wellbeing

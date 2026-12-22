@@ -320,11 +320,12 @@ function gatherPlan(chart,canvas,g,metro,x,z){
   return changed
 }
 
-function key(c,wide,x,y,metro){
-  const n=x<65&&y<83?side-42:0,bar=x<166&&y>side-64?side-146:0
+function key(c,wide,x,y,metro,large){
+  const w=large?161:146,h=large?48:42
+  const n=x<65&&y<83?side-42:0,bar=x<w+20&&y>side-h-22?side-w:0
   c.fillStyle=ink
   c.fillRect(n,0,42,66)
-  c.fillRect(bar,side-42,146,42)
+  c.fillRect(bar,side-h,w,h)
   c.fillStyle=ochre
   c.beginPath();c.moveTo(n+20,6);c.lineTo(n+9,31);c.lineTo(n+20,25);c.lineTo(n+31,31);c.fill()
   c.fillStyle=paper
@@ -333,7 +334,7 @@ function key(c,wide,x,y,metro){
   const length=metro?10*metroPx:25*side/SIZE
   c.fillRect(bar+10,side-16,length,3)
   c.fillRect(bar+10,side-23,3,8);c.fillRect(bar+7+length,side-23,3,8)
-  c.font='600 24px Barlow,sans-serif'
+  c.font=large?'600 32px Barlow,sans-serif':'600 26px Barlow,sans-serif'
   c.fillText(metro?'10 m':wide?'50 m':'25 m',bar+81,side-13)
 }
 
@@ -425,6 +426,8 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   }
   if(canvas.hidden)canvas.hidden=false
   const chart=sheets.get(canvas)||start(canvas)
+  const large=canvas.ownerDocument.documentElement?.dataset?.hud>100
+  if(chart.large!==large){chart.large=large;chart.ready=false}
   const shortcut=g.placement||g.trainTrip?'':keyName('map')
   if(chart.mapKey!==shortcut){
     chart.mapKey=shortcut
@@ -467,9 +470,9 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
     const k=Math.max(1,Math.max(Math.abs(dx),Math.abs(dz))/(centre-17))
     const mx=centre+dx/k,my=centre+dz/k
     if(pin)course(c,route,index,x-centre,z-centre,px,next,mx,my)
-    key(c,wide,mx,my)
+    key(c,wide,mx,my,metro,large)
     beacon(c,mx,my,pin?cyan:'#ff9a5b',k>1?Math.atan2(dx,-dz):null)
-  }else key(c,wide,undefined,undefined,metro)
+  }else key(c,wide,undefined,undefined,metro,large)
   if(danger&&dangerPhase!=='safe'){
     c.save();c.translate(danger%side,Math.floor(danger/side))
     c.beginPath();c.moveTo(0,-12);c.lineTo(12,0);c.lineTo(0,12);c.lineTo(-12,0);c.closePath()

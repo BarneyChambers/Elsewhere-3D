@@ -1,10 +1,9 @@
 // Geometry and lithology belong to Elsewhere. Here, translate the surveyed
 // cover into the material atlas and local map without a second site survey.
 import {formationModels,formationSample} from '../Elsewhere/src/landforms.js'
-import {formLocal} from '../Elsewhere/src/landform-math.js'
+import {formLocal,landformShape,ramp01} from '../Elsewhere/src/landform-math.js'
 import {vaultInterval} from '../Elsewhere/src/rock-volume.js'
-import {landformShape} from '../Elsewhere/src/landform-math.js'
-import {noise,clamp,HALF,SIZE} from './geo.js'
+import {noise,clamp,mix,TAU,HALF,SIZE} from './geo.js'
 import {passageLight,vaultInks} from './vaults.js'
 
 // The order also selects a palette in the shaders. Use the free low
@@ -92,6 +91,23 @@ function rimDeposit(site,x,z){
   const wear=.058*noise(site.seed+90,u/29,v/38)+.031*noise(site.seed+41,u/12,v/10)
   return clamp((.664-r+wear)/.208)
 }
+// On the surveyed shelf the height gradient is eight seasonal amplitudes
+// times the polygon normal in metre space. Interpolate neighbouring
+// normals so individual wedges of the shore do not leave radial seams.
+function shoreSediment(s,q,x,z){
+  const b=s.basin,normals=b.shape.normals,n=normals.length
+  const [u,v]=formLocal(s,x,z)
+  const angle=Math.atan2(v/s.b,u/s.a)*n/TAU+n-.5
+  const i=Math.floor(angle),a=normals[i%n],c=normals[(i+1)%n],f=angle-i
+  const slope=8*b.amplitude*Math.hypot(mix(a[0],c[0],f)/s.a,mix(a[1],c[1],f)/s.b)
+  const typical=8*b.amplitude/(.391*Math.sqrt(s.a*s.b))
+  const debris=.47*noise(s.seed+142,u/51,v/49)+.21*noise(s.seed+143,u/17,v/14)
+  const supply=.65+1.96*(1-slope/typical)-.63*slope+debris
+  const rise=clamp((q.floor-b.level)/Math.max(.01,b.stages.high-b.level))
+  // Only a thin wash reaches the high stand. At the dry margin fade to
+  // the adjacent substrate before the unit switches to the basin rim.
+  return ramp01(supply-.86*rise)*(1-ramp01((rise-.49)/.51))
+}
 export function formationCover(sites,p){
   if(sites?.length)for(const s of sites){
     const q=formationSample(s,...p,s.level)
@@ -142,16 +158,25 @@ function fraction(s,q,count){
 export function formationTone(s,q,background,x=s.p[0],z=s.p[1]){
   if(s.basin){
     if(q.cover==='native'||q.unit==='basin-rim')return [background,0]
-    // Byte 251 carries a lake bed in the panorama. Keep signed depth in
-    // red to shade both sides of the bank, including an island. Green
-    // and blue describe the competing salt, sand and volcanic surfaces.
+    // Red carries signed depth on both sides of the bank, including
+    // the island. Green distinguishes the rock/sand mix from salt and
+    // blue controls exposure over the surrounding land.
     const depth=q.water?q.waterLevel-q.floor:Math.min(-.04,(s.basin.level??s.basin.bottom-3)-q.floor)
     const red=Math.round(clamp((depth+8)/16)*255)
-    const salt=q.material==='salt'?255:q.unit==='wash-margin'?
-      Math.round(228-191*clamp((q.floor-s.basin.bottom)/.26)):0
-    const stone=q.unit==='ejecta-rim'?128+Math.round(127*rimDeposit(s,x,z)):
-      q.unit==='island'?255:q.unit==='wash-margin'?51:0
-    return [(red<<16)|(salt<<8)|stone,251]
+    let cover=1,material=0
+    if(q.unit==='littoral-shelf'){
+      const sediment=shoreSediment(s,q,x,z)
+      // The tuff continues up the crater. Elsewhere the wet substrate
+      // grades back into vegetation within a metre above the lake.
+      if(s.model!=='maar'&&!q.water)cover=Math.max(sediment,1-ramp01(-depth/.92))
+      if(cover>0)material=Math.round(127*(1-sediment/cover))
+    }else if(q.unit==='ejecta-rim'){
+      material=127
+      cover=rimDeposit(s,x,z)
+    }else if(q.unit==='island')material=127
+    else if(q.material==='salt')material=255
+    else if(q.unit==='wash-margin')material=128+Math.round(114-95*clamp((q.floor-s.basin.bottom)/.26))
+    return [(red<<16)|(material<<8)|Math.round(255*cover),251]
   }
   if(s.family==='aeolian'&&!q.water&&q.coverage>.045){
     const type=q.cover==='sand'?181:q.cover==='scrub'?182:q.cover==='scree'?183:184
@@ -210,7 +235,11 @@ export function paintFormations(mask,res,tile,mats){
       // so a side wall cannot acquire daylight below the roof.
       const through=vault&&vaultInterval(s,x,z)
       const stone=(s.structure||s.slide||s.host&&!vault)&&!q.water
-      const pigment=stone?exposure(s,q):null
+      // Expose loose sand through the same filtered geological mask
+      // as other fractional deposits. Leave the local rock or vegetation
+      // underneath it, including where a bank crosses a sector edge.
+      const shelf=q.unit==='littoral-shelf'&&!q.water
+      const pigment=shelf?[strataInks.indexOf('sand'),Math.round(255*shoreSediment(s,q,x,z))]:stone?exposure(s,q):null
       const horizon=s.structure?211+fraction(s,q,44):0
       const light=through?passageLight(s,x,z):1
       const code=wind?driftInk(s,q):vault?35+Math.round(212*light):q.material==='salt'?243:128
@@ -225,8 +254,9 @@ export function paintFormations(mask,res,tile,mats){
         for(let a=lo,k=4*(y*res+a);a<hi;a++,k+=4){
           const old=mask[k]>>3
           if(old===mats.paving||old===mats.asphalt||old===mats.rail||old===mats.runway||old===mats.water)continue
-          if(stone){
-            mask[k]=old*8+pigment[0]
+          if(pigment){
+            const base=shelf&&s.model==='maar'?mats.rock:old
+            mask[k]=base*8+pigment[0]
             mask[k+2]=pigment[1]
             mask[k+3]=horizon
             continue
@@ -238,6 +268,7 @@ export function paintFormations(mask,res,tile,mats){
         }
       }
       tile.terrainMaterials|=1<<ink
+      if(shelf&&s.model==='maar')tile.terrainMaterials|=1<<mats.rock
     }
   }
 }

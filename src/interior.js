@@ -1,3 +1,4 @@
+import {schoolBench,teachingKit} from './venues/campus.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
 import {fitPockets} from './pocket-doors.js'
@@ -166,6 +167,9 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     if(piece.outerwear){
       const label={hallStand:'Hall stand',coatTree:'Coat pockets',umbrellaStand:'Rain gear'}
       tile.loot(key,p,floor+Math.min(h-.09,1.302),'clothes',label[type],id,{place:placeType,fitting:'clothing'})
+    }else if(type==='theatreSeat'){
+      tile.fixtures.push({id:key,p,y:floor+.518,floor,type:'seat',name:'Sit in chair',
+        front:normal(piece.u),depth:piece.d,span:.734,room:id})
     }else if(type==='pew'){
       const name=piece.lecture?'Take a lecture seat':'Sit on pew'
       tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name,front:normal(piece.u),depth:piece.d,span:1.01,room:id})
@@ -301,6 +305,14 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
+  if(f.practical){
+    schoolBench(m,room.venue,pt,u,y,f.practical)
+    return
+  }
+  if(!coarse&&type==='pupilDesk'&&room.venue){
+    const i=room.fittings.indexOf(f)
+    if(i%3!==1)teachingKit(m,room.venue,pt,u,y,i)
+  }
   if(room.zones){
     const frame=fittingFrame(m,f,y)
     if(coarse&&streetFitting(frame,f,style))return
@@ -427,6 +439,7 @@ function makeUpper(base,level,bay,overlook){
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
+  if(base.hall==='community')room.hall=null
   if(bay)deckSpace(room,bay)
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){

@@ -57,13 +57,33 @@ function builder(site,top,tile,reserve,far){
       else m.tri(last[0],last[i],last[i-1],colour,skin)
     }
   }
+  // Sweep a clockwise convex profile across the depth. The section
+  // can be asymmetric, so opposing pitches can meet at a valley.
+  function section(x,z,depth,profile,c,t=T.slab){
+    const ring=sign=>profile.map(([dx,h])=>{
+      const p=pt(x+dx,z+sign*depth*.5,h)
+      return far?far.put(p,c,t):p
+    })
+    const a=ring(-1),b=ring(1)
+    for(let i=0;i<profile.length;i++){
+      const j=(i+1)%profile.length
+      if(far)far.indices.push(a[i],b[i],b[j],a[i],b[j],a[j])
+      else m.quad(a[i],b[i],b[j],a[j],c,t,depth/2.4,1)
+      if(i<2)continue
+      if(far)far.indices.push(a[0],a[i-1],a[i],b[0],b[i],b[i-1])
+      else{
+        m.tri(a[0],a[i-1],a[i],c,t)
+        m.tri(b[0],b[i],b[i-1],c,t)
+      }
+    }
+  }
   const tiers=(x,z,bands)=>shell(x,z,bands,0)
   const drum=(x,z,bands,count=12)=>shell(x,z,bands,count)
   const block=(x,z,h,width,depth,height,c,t=T.slab)=>{
     if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
     else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
   }
-  return {w,d,rise,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block}
+  return {w,d,rise,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section}
 }
 
 export function buildVenue(tile,site,top,reserve){
