@@ -25,7 +25,8 @@ export function boatPoint(b,[x,y,z],out=[]){
 
 export function stopBoat(b){
   b.v=b.throttle=b.drift=b.spin=b.steer=0
-  b.waiting=false
+  b.waiting=b.harbour=b.grounded=false
+  b.contact=null
 }
 
 // Longitudinal drag blends a low speed viscous term with the square of
@@ -97,7 +98,11 @@ function step(b,gas,turn,brake,slow,dt,clear,consume,space){
       if(q.reason==='unloaded')return q
       const impact=Math.hypot(east,south,spin*p.length*.5)
       stopBoat(b)
-      return {...q,impact}
+      // Project the actual approach over ground before the hull stops.
+      // A broadside collision has no reliable fore/aft escape direction.
+      const along=east*s-south*c,across=east*c+south*s
+      const approach=Math.abs(along)>Math.abs(across)?Math.sign(along):0
+      return {...q,impact,approach}
     }
     b.waterY=q.level;b.depth=q.depth;b.kind=q.kind
     b.p=pos;b.u=facing(yaw);b.yaw=yaw
@@ -122,10 +127,20 @@ export function advanceHull(b,input,dt,clear,consume,space){
   const stream=sector?.waterCurrent||sector?.riverFlow?1.25:0
   const travel=stream+Math.hypot(b.v,b.drift)+(Math.abs(b.spin)+.36)*b.plan.length*.55+b.plan.accel*dt
   const count=Math.max(1,Math.ceil(dt*60-1e-8),Math.ceil(travel*dt/.29))
+  const slow=!!(input.slow||input.pad?.slow)
+  let hit
   for(let i=0;i<count;i++){
-    const hit=step(b,gas,steer,brake,input.slow||input.pad?.slow,dt/count,clear,consume,space)
-    if(hit)return hit
+    hit=step(b,gas,steer,brake,slow,dt/count,clear,consume,space)
+    if(hit)break
   }
+  b.harbour=slow
+  b.waiting=hit?.reason==='unloaded'
+  // Tiny checked steps towards a wall can alternate with rejected ones.
+  // Keep the advice stable until we pull away or travel a full substep.
+  if(hit)b.contact=b.waiting?null:{approach:hit.approach,reason:hit.reason,at:b.distance}
+  else if(b.contact&&(b.v*b.contact.approach<0||b.distance-b.contact.at>.3))b.contact=null
+  b.grounded=!!b.contact
+  return hit
 }
 
 // Analytic, critically damped response for a shifted equilibrium. Keeps

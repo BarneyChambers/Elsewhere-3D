@@ -8,6 +8,7 @@ import {applyRoute,currentJourney,publicLevel} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {roadInstructions,roadCue} from '../Elsewhere/src/roadbook.js'
 import {tankCount} from './garage.js'
+import {harbourMark,drawHarbourMark} from './harbour-chart.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {locateBoats,boatMarker} from './boats/locations.js'
 import {movedPlanes} from './aircraft.js'
@@ -490,6 +491,8 @@ export class FieldMap{
     if(this.sheet?.fs===fs)return this.sheet
     const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     sheet.waterscapes=[]
+    sheet.harbour=[]
+    sheet.marinas=[]
     sheet.formations=[]
     sheet.isles=[]
     for(const f of fs){
@@ -503,6 +506,10 @@ export class FieldMap{
         sheet.waterscapes.push(f)
         continue
       }
+      if(harbourMark(f)){sheet.harbour.push(f);continue}
+      // A marina is a named boundary spanning open water and land.
+      // Preserve the underlying shoreline, even where it crosses a pier.
+      if(f.kind==='area'&&t.leisure==='marina'){sheet.marinas.push(f);continue}
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
       if(f.yard&&!t.highway){
@@ -521,7 +528,7 @@ export class FieldMap{
         if(f.underworld)sheet.roads.push({p:f.p,box:bounds(f.p),width:3.6,color:f.underworld.colour,bore:true})
         else if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=t.railway==='platform_edge'?'#e6bc57':f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
+          const color=t.man_made==='pier'?'#efc382':t.railway==='platform_edge'?'#e6bc57':f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
             f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
             f.polder?.kind==='bridge'?'#ddb580':t.railway==='subway'?t.colour||'#3f8293':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
           sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'||!!(f.isle&&t.tunnel),broken:f.ghost?.kind==='tram'})
@@ -661,6 +668,17 @@ export class FieldMap{
       if(road.bore||road.broken)c.setLineDash([5,4])
       c.beginPath();shape(road.p,false,c);c.stroke()
       if(road.bore||road.broken)c.setLineDash([])
+    }
+    // Sector fragments have artificial edges until the worker sends
+    // the complete extent. Only outline the surveyed marina boundary.
+    if(this.extent&&sheet.marinas.length){
+      c.setLineDash([5,6]);c.strokeStyle='#8fcce17a';c.lineWidth=1.1
+      for(const f of sheet.marinas)c.stroke(shape(f.p,true))
+      c.setLineDash([])
+    }
+    for(const f of sheet.harbour){
+      drawHarbourMark(c,f,point,k)
+      if(f.kind==='point')label(f.p[0],f.tags.name,'#ffda77',3)
     }
     for(const f of sheet.isles){
       const a=f.isle,t=f.tags,p=f.p[0]

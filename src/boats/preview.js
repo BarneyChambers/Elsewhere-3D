@@ -23,6 +23,17 @@ export function framePreview(camera,bounds,angle,aspect){
   camera.lookAt(centre);camera.updateMatrixWorld()
 }
 
+// Only scroll the catalogue, never the journal around it. Preserve the
+// player's exact place when the selected row already fits in the list.
+export function restoreBoatList(list,top=0){
+  list.scrollTop=top
+  const row=list.querySelector('[aria-pressed=true]')
+  if(!row)return
+  const y=row.offsetTop,h=row.offsetHeight
+  if(y<list.scrollTop||y+h>list.scrollTop+list.clientHeight)
+    list.scrollTop=Math.max(0,y-(list.clientHeight-h)/2)
+}
+
 export function hideBoatStage(app){
   app.yardPreview?.close()
   app.yardPreview=null
@@ -33,7 +44,9 @@ export function hideBoatStage(app){
 export function showBoatStage(app){
   const canvas=document.getElementById('boatPreview'),view=app.view
   if(!canvas||!view?.gl)return
-  const book=app.boatBook
+  const book=app.boatBook,sheet=canvas.closest('.boatBook'),saved=app.yardScroll
+  const same=saved?.search===book.search&&saved.tier===book.tier
+  restoreBoatList(sheet.querySelector('.boatModels'),same?saved.top:0)
   const {gl,uniforms}=view,scene=new Scene()
   const camera=new PerspectiveCamera(26,1,.04,160)
   const target=new WebGLRenderTarget(2,2)
@@ -88,6 +101,9 @@ export function showBoatStage(app){
     schedule()
   }
   app.yardPreview={scene,target,close(){
+    // Search replaces the list without replacing the preview.
+    app.yardScroll={top:sheet.querySelector('.boatModels').scrollTop,
+      search:sheet.querySelector('#boatSearch').value,tier:sheet.querySelector('#boatTier').value}
     resize.disconnect()
     cancelAnimationFrame(frame)
     disposeBoat(root)
