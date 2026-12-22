@@ -274,7 +274,11 @@ test('named facial hair styles preserve every saved value and only a beard offer
       const f=features(state,false,traits)
       const html=traitRows(d,'Hair')
       const name=value<11?'Beard':value<26?'Stubble':'Clean shaven'
-      assert(html.includes('selected>'+name+'</option>'))
+      const options=html.match(/<div class="facialStyles"[^>]*>(.*?)<\/div>/s)[1]
+      const radios=[...options.matchAll(/value="(\d+)"\s+role="radio" tabindex="(-?\d+)" aria-checked="(true|false)">([^<]+)/g)]
+      assert.deepEqual(radios.map(r=>r[4]),['Clean shaven','Stubble','Beard'])
+      assert.deepEqual(radios.filter(r=>r[3]==='true').map(r=>r.slice(1)),[[String(value),'0','true',name]])
+      assert.equal(radios.filter(r=>r[2]==='-1').length,2)
       assert.equal(html.includes('Beard length'),f.beard)
       assert.equal(f.beard,name==='Beard')
       assert.equal(f.stubble,name!=='Clean shaven')

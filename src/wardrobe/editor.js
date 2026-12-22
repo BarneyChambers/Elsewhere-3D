@@ -23,7 +23,7 @@ export function mountEditor(fitting,app,stand){
   const page=by('dnaPage'),rows=by('dnaRows'),build=by('buildRow'),layers=one('.dnaLayers')
   const rig=by('outfit'),stage=by('dnaStage'),light=by('studioLight'),amount=by('dnaAmount')
   const tools=one('.studioTools'),code=by('dnaCode'),note=by('dnaNote')
-  let draft,group='Look',tool='',returnTo,timer,expanded,scroll=0
+  let draft,group='Look',tool='',returnTo,restoreView,timer,expanded,scroll=0
   let locks=new Set()
   const report=(text,announceOnly=false)=>{
     clearTimeout(timer)
@@ -122,6 +122,8 @@ export function mountEditor(fitting,app,stand){
     else one('.toolBack').focus()
   }
   function showTool(name){
+    if(tool==='preview')restoreView()
+    if(name==='preview')restoreView=fitting.rememberView()
     if(!tool)returnTo=document.activeElement
     const top=page.scrollTop
     tool=name
@@ -366,7 +368,7 @@ export function mountEditor(fitting,app,stand){
       report('Back to the starting look.')
       return
     }
-    if(key==='tone'){
+    if(key==='tone'||key==='style'){
       const i=Number(b.dataset.trait)
       draft.trait(i,Number(b.value))
       refresh()
