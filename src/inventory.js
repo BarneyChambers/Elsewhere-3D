@@ -1,6 +1,6 @@
 import {chooseAmount} from './quantity.js'
 import {moveAmount,transferPlan} from './transfer-plan.js'
-import {preparePanel} from './panel-focus.js'
+import {preparePanel,watchOverflow} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
 import {sip} from './food-props.js'
@@ -122,13 +122,13 @@ function detail(g,id,valueOf,outfit){
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
-  return `<div class="invInspect">
+  return `<div class="invInspect"><div class="invFacts" role="group" aria-label="Item details">
     <div class="invIdentity">${packStamp(g,id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
-    <div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
+    </div><div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable(g.loan===id?'Return':'Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
@@ -223,6 +223,7 @@ export function inventory(app,previousClick){
     showPackStage(app)
   }
   restore()
+  watchOverflow(root.querySelector('.invFacts'))
   const notify=message=>{document.getElementById('packNote').textContent=message}
   root.addEventListener('focusin',e=>{
     const slot=e.target.closest('[data-inv^="bind:"]')

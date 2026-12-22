@@ -49,7 +49,7 @@ import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberGuide,rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
+import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from './input-keys.js'
@@ -781,7 +781,8 @@ class App{
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
-    if(id==='runtime')this.runtimeParent=this.panelId
+    if(this.panelId==='settings'&&(id==='runtime'||id==='defaults'))
+      data={restoreSettings:rememberSettings($('panel'),id)}
     if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.game?.placement)delete this.game.placement
@@ -798,7 +799,7 @@ class App{
     this.audio.panel(id)
     if(this.game){
       this.game.glasses=0
-      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
+      if(!['photo','pause','settings','defaults','guide','recovery'].includes(id))this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
@@ -865,7 +866,12 @@ class App{
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
-    if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
+    if((this.panelId==='runtime'||this.panelId==='defaults')&&this.data?.restoreSettings){
+      const restore=this.data.restoreSettings
+      this.show('settings')
+      restore()
+      return
+    }
     if(['results','death','error','startFailed'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
@@ -1302,17 +1308,21 @@ class App{
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
     }else if(cmd==='keyboard'&&this.panelId==='settings'){
+      const restore=rememberSettings($('panel'),cmd)
       editKeys($('panel'),this.settings,keyboard=>{
         this.settings.keyboard=keyboard
         return write(optionKey,this.settings)
       },()=>{
         panel(this)
-        $('panel').querySelector('[data-do="keyboard"]')?.focus()
+        restore()
       })
-    }else if(cmd==='defaults'){
+    }else if(cmd==='applyDefaults'&&this.panelId==='defaults'){
       bindings.load()
       Object.assign(this.settings,defaults,{keyboard:bindings.save()})
-      this.options();panel(this)
+      const saved=this.options()
+      this.show('settings')
+      $('settingsStatus').textContent=saved?'Device settings reset to defaults.':
+        'Settings reset for this visit. This browser could not save your changes.'
     }else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
     else if(cmd==='reportFile'&&this.panelId==='runtime'){
       const body=$('reportBody'),status=$('reportStatus')
@@ -1415,11 +1425,13 @@ class App{
   }
   options(key){
     if(!key||Object.hasOwn(displayDefaults,key))this.applyDisplay()
-    write(optionKey,this.settings);this.audio.volume()
+    const saved=write(optionKey,this.settings)
+    this.audio.volume()
     if(Object.hasOwn(displayDefaults,key)||Object.hasOwn(effortDefaults,key))return
     if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
     if(this.view)this.frameTimes.option(this.view,key)
+    return saved
   }
   get graphicsLost(){return this.graphics.lost}
   async restoreGraphics(){
@@ -1511,6 +1523,12 @@ class App{
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(k==='adaptive')$('panel').querySelector('[data-option="adaptiveEffects"]').disabled=!el.checked
+      if(k==='music'){
+        const score=$('panel').querySelector('[data-option="score"]')
+        $('scoreState').hidden=el.checked
+        if(el.checked)score.removeAttribute('aria-describedby')
+        else score.setAttribute('aria-describedby','scoreState')
+      }
       if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)

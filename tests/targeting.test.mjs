@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {flat,world,advance} from './fixture.mjs'
 import {add,heading,sub} from '../src/geo.js'
 import {objectTarget} from '../src/targeting.js'
-import {sideTarget,cycleChoice,cancelChoice,choiceIntent,choiceCaption} from '../src/interaction-choice.js'
+import {sideTarget,cycleChoice,cancelChoice,choiceIntent,choiceCaption,offeredChoice} from '../src/interaction-choice.js'
 import {action,keyAction} from '../src/server-actions.js'
 import {doorHandle} from '../src/interaction.js'
 
@@ -154,6 +154,74 @@ function crowded(){
   look(g,[0,-2],1.12)
   return g
 }
+
+test('a lone side offer names the reachable door or bag without a one-entry selector',()=>{
+  for(const door of [true,false]){
+    const t=flat(),p=[.6,-1.65]
+    const target=door?entrance(t,'Market',p):{id:'bag',p,y:.64,kind:'bag',name:'Holdall'}
+    if(!door)t.containers.push(target)
+    const g=world({mode:'explore'},t)
+    g.readyAtSpawn()
+    g.p=[0,0];g.y=0
+    look(g,[-.4,-2])
+    assert.equal(g.prompt,null,'the centre ray missed')
+    assert.equal(offeredChoice(g)?.item,target)
+    assert.match(offeredChoice(g).label,door?/Open.*Market/:/Search.*Holdall/)
+    assert.match(choiceCaption(g),/^right · [\d.]+ m$/)
+    assert.equal(cycleChoice(g),false)
+    assert.equal(cycleChoice(g,-1),false)
+    assert.equal(cancelChoice(g),false)
+    const command=keyAction('KeyE',false,choiceIntent(g))
+    assert(action(g,command))
+    assert.equal(g.interaction.obj,target)
+  }
+})
+
+function openedCrate(){
+  const t=flat(),crate={id:'box',name:'Salvage bin',kind:'crate',p:[0,-2.14],y:.28}
+  t.containers.push(crate)
+  const g=world({mode:'explore'},t),opened=[]
+  g.readyAtSpawn()
+  g.p=[0,0];g.y=0
+  g.cache.box={fuse:1,cell:1}
+  g.onPanel=(panel,obj)=>opened.push([panel,obj.id])
+  look(g,crate.p,crate.y)
+  g.interact(false,choiceIntent(g))
+  for(let i=0;i<180&&!opened.length;i++)advance(g,1/60)
+  assert.deepEqual(opened,[['loot','box']])
+  assert.ok(g.interaction?.done)
+  assert.ok(g.p[1]<-1,'the survivor approached the lid')
+  assert.equal(g.transfer(crate,'fuse',1),1)
+  return {g,opened,crate}
+}
+test('use after a partial search reopens the same low bin during release and after the clip',()=>{
+  const {g,opened}=openedCrate()
+  const searched=g.stats.searched
+  for(const immediate of [true,false]){
+    if(!immediate)advance(g,1)
+    g.updateContext()
+    assert.equal(offeredChoice(g)?.item.id,'box')
+    assert.equal(offeredChoice(g)?.repeat,true)
+    assert.ok(action(g,keyAction('KeyE',false,choiceIntent(g))))
+    advance(g,1)
+    assert.equal(opened.length,immediate?2:3)
+    assert.deepEqual(g.cache.box,{cell:1})
+    assert.equal(g.stats.searched,searched)
+  }
+})
+test('an empty, blocked or distant search cannot reopen through the previously shown offer',()=>{
+  for(const change of ['empty','blocked','distance','turn']){
+    const {g,opened}=openedCrate()
+    const command=keyAction('KeyE',false,choiceIntent(g))
+    if(change==='empty')g.cache.box={}
+    if(change==='blocked')g.space.cast=()=>0
+    if(change==='distance')g.p=[6,6]
+    if(change==='turn')g.camYaw+=Math.PI
+    assert.equal(action(g,command),false,change)
+    assert.equal(g.lastSearch,null)
+    assert.equal(opened.length,1)
+  }
+})
 test('in a crowded doorway cycle either way, cancel for free and use the named object even if order changes',()=>{
   const g=crowded()
   assert.equal(g.prompt.item.id,'Front')

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {controlId,cyclePanel,preparePanel,restorePanel,rememberPanel,rememberGuide} from '../src/panel-focus.js'
+import {controlId,cyclePanel,preparePanel,restorePanel,rememberGuide,rememberPanel,rememberSettings,watchOverflow} from '../src/panel-focus.js'
 
 function mock(t){
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -85,4 +85,96 @@ test('returning from Credits restores the live guide, its reading position and t
   assert.equal(host.dataset.panelKind,'guide')
   assert.equal(pane.scrollTop,792)
   assert.equal(document.activeElement,credits)
+})
+
+test('a vanished quantity button returns to its remaining item before the next row',t=>{
+  const {host,add}=mock(t)
+  for(const verb of ['take','stow']){
+    host.items=[]
+    const main=add({do:verb+':empty'}),qty=add({do:verb+'Amount:empty'})
+    qty.closest=q=>q.includes('.amountRow')?{querySelector:()=>main}:null
+    add({do:verb+':wire'})
+    qty.focus()
+    const saved=rememberPanel(host)
+    host.items=[]
+    add({do:verb+':cell'})
+    add({do:verb+':wire'})
+    const remaining=add({do:verb+':empty'})
+    restorePanel(host,saved)
+    assert.equal(document.activeElement,remaining)
+  }
+})
+
+test('an emptied stack reveals the replacement selection without jumping to another section',t=>{
+  const {host,add,pane}=mock(t)
+  add({inv:'pick:water',cell:'0'})
+  const action=add({inv:'stack:water'})
+  action.closest=q=>q==='.invActions'?{}:null
+  action.focus()
+  pane.scrollTop=21
+  const saved=rememberPanel(host)
+  host.items=[]
+  const beans=add({inv:'pick:beans',cell:'1'})
+  beans.classList={contains:name=>name==='selected'}
+  host.scrollHeight=1100;host.clientHeight=500
+  host.getBoundingClientRect=()=>({top:0,bottom:500})
+  beans.getBoundingClientRect=()=>({top:-100,bottom:-40})
+  let revealed=false
+  beans.scrollIntoView=()=>{revealed=true}
+  add({inv:'pick:sword'})
+  restorePanel(host,saved)
+  assert.equal(document.activeElement,beans)
+  assert(revealed)
+  assert.equal(pane.scrollTop,21)
+})
+
+test('scroll hints follow overflow after scrolling, resizing and replacing the sheet',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'ResizeObserver')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'ResizeObserver',old);else delete globalThis.ResizeObserver})
+  const visible=new Set()
+  let resize,scroll,stopped=false
+  const list={clientHeight:100,scrollHeight:180,scrollTop:0,isConnected:true,querySelector:()=>null,
+    parentElement:{toggleAttribute(key,on){if(on)visible.add(key);else visible.delete(key)}},
+    addEventListener(name,fn){assert.equal(name,'scroll');scroll=fn}}
+  globalThis.ResizeObserver=class{
+    constructor(fn){resize=fn}
+    observe(el){assert.equal(el,list)}
+    disconnect(){stopped=true}
+  }
+  watchOverflow(list)
+  assert.ok(visible.has('data-more'))
+  assert.equal(list.tabIndex,0)
+  list.scrollTop=79.8;scroll()
+  assert.ok(visible.has('data-overflow')&&!visible.has('data-more'))
+  list.scrollTop=0;scroll()
+  assert.ok(visible.has('data-more'))
+  list.clientHeight=180;resize()
+  assert.equal(visible.size,0)
+  assert.equal(list.tabIndex,-1)
+  list.isConnected=false;resize()
+  assert(stopped)
+})
+
+test('settings returns to diagnostics or reset with both disclosure states and scroll intact',t=>{
+  const {host,pane,add}=mock(t),query=host.querySelectorAll
+  let groups
+  host.querySelectorAll=s=>s==='details.audioMix'?groups:query(s)
+  host.querySelector=s=>host.items.find(item=>s==='[data-do="'+item.dataset.do+'"]')
+  for(const [command,open] of [['runtime',[true,true]],['defaults',[false,true]],['keyboard',[true,false]]]){
+    host.items=[]
+    add({do:'close'}).focus()
+    add({do:command})
+    pane.scrollTop=865
+    groups=open.map(value=>({open:value}))
+    const restore=rememberSettings(host,command)
+    host.items=[]
+    add({do:'close'}).focus()
+    const returned=add({do:command})
+    pane.scrollTop=0
+    groups=[{open:false},{open:false}]
+    restore()
+    assert.deepEqual(groups.map(group=>group.open),open)
+    assert.equal(document.activeElement,returned)
+    assert.equal(pane.scrollTop,865)
+  }
 })

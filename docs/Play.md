@@ -46,7 +46,9 @@ Up to three cues appear below the compass. **!** marks an urgent cue. Repeated a
 
 ## Motion and flash settings
 
-Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately. **Reset** returns both to the automatic settings.
+Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately.
+
+**Settings → Reset** asks before restoring all device preferences, including graphics, text size, captions, audio and keyboard shortcuts. Choose **Cancel** or press **Escape** to keep your settings. **Reset settings** restores the defaults and leaves saved games intact.
 
 Reduced motion stops menu animations, camera bob, speed zoom and impact shake. The flight camera keeps a level horizon and reports the bank angle in words. Reduced flashes remove lightning flashes, muzzle flashes, explosive glare and the sudden red damage overlay. Indicators and emergency lights stay steady while active. The weather, smoke, damage text, health and low-resource warnings remain visible. Aiming still follows the survivor’s breathing. The world can still move or change in brightness, especially while turning, travelling or changing time of day.
 
@@ -227,6 +229,10 @@ Tap **Y** or the right mouse button for first person. Hold for shoulder aim or t
 Hold **Shift** while aiming through any sight or over your shoulder to stop sway for up to eight seconds. Each second costs half a point of energy. Watch the eight segments above your ammo and the energy percentage alongside them. Release **Shift** early and the breath meter starts refilling right away. If you use the full eight seconds, release **Shift** and wait 3.5 seconds before holding again.
 
 ## Pockets and looting
+
+Press **E** to use the action shown. When several targets are in reach, use **[** and **]** to choose one or **Esc** to cancel your choice. If you leave supplies behind after searching, press **E** again from the same spot to reopen the container.
+
+**Search** shows the number of stacks, your carried weight and your free slots. Scroll when you see **More below**. Select an item to take one or use **Qty** to choose how many. With no free slots you can still add to a stack that has room. A blocked item tells you what to free up.
 
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
 

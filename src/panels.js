@@ -5,7 +5,8 @@ import {phrase} from './message-format.js'
 import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
 import {cap,keyName,keyText} from './control-labels.js'
-import {preparePanel} from './panel-focus.js'
+import {preparePanel,watchOverflow} from './panel-focus.js'
+import {roomFor,slotLimit,usedSlots} from './packing.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
 import {sceneTools,bindSceneTools} from './scene-tools.js'
@@ -66,7 +67,7 @@ export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
-const range=(key,a,b,step,val)=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"></span>`
+const range=(key,a,b,step,val,note)=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}></span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
@@ -77,11 +78,14 @@ function displayBag(g,bag,code,context,f){
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
-    const note=[code==='take'&&autoWear(g,k,source)?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const wear=source&&autoWear(g,k,source)
+    const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
+    const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
-    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${packStamp(g,k,undefined,source)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
-      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
+    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${packStamp(g,k,undefined,source)}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
+      ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
+      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
 export function settingsContent(s,warning=''){
@@ -91,7 +95,7 @@ export function settingsContent(s,warning=''){
     `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${esc(label)}</option>`).join('')}</select>`
   const scale=key=>`<select data-option="${key}">${displayScales.map(n=>
     `<option value="${n}" ${n===(s[key]||100)?'selected':''}>${n}%</option>`).join('')}</select>`
-  return '<h3 class="settingTitle">Readability</h3>'+
+  return '<p id="settingsStatus" role="status"></p><h3 class="settingTitle">Readability</h3>'+
     row('textScale',scale('textScale'))+row('hudScale',scale('hudScale'))+
     row('highContrast',check('highContrast',s.highContrast))+
     '<p class="note">HUD size changes the in-game readouts, prompts and action bar.</p>'+
@@ -131,7 +135,8 @@ export function settingsContent(s,warning=''){
     row('effects',range('effects',0,1,.01,s.effects))+
     row('ambience',range('ambience',0,1,.01,s.ambience))+
     row('interface',range('interface',0,1,.01,s.interface))+
-    row('score',range('score',0,1,.01,s.score))+'</details>'
+    row('score',range('score',0,1,.01,s.score,s.music===false?'scoreState':''))+
+    '<p id="scoreState" class="note" role="status"'+(s.music===false?'':' hidden')+'>Ambient score is off. Turn it on under Sound to hear this level.</p></details>'
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
@@ -550,6 +555,12 @@ export function panel(app){
         actions(close,!g?button('saves','Saved games','save'):'',button('reportFile','Save report','load','primary'))+sceneTools(app)
       break
     }
+    case 'defaults':
+      tag='On this device';title='Reset settings?';size='settingsReset'
+      body='<p>Menu and HUD size return to 100%. High contrast and captions turn off. Motion follows your system. Sound turns on at 52% volume.</p>'+hr+
+        '<p>Graphics, keyboard shortcuts, keyboard labels, controls and sound mix also return to their defaults. Saved games stay unchanged.</p>'+
+        actions(button('applyDefaults','Reset settings','settings','danger'))
+      break
     case 'settings':
       title='Settings';body=settingsContent(settings,app.audio?.warning)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
@@ -592,7 +603,10 @@ export function panel(app){
       body=conversation(g);size='talk';break
     case 'loot':{
       const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
-      title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
+      const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
+      const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
+      const stacks=Object.keys(a).filter(k=>items[k]).length
+      title=f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
@@ -616,8 +630,10 @@ export function panel(app){
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
-        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
-        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
+        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
+          <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
+          <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>
+        ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
@@ -773,7 +789,7 @@ export function panel(app){
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${mapLabel??(id==='runCopy'?identifier(tag):esc(tag))}</div><h2 id="panelTitle">${esc(title)}</h2></div>
-    ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
+    ${id==='defaults'?button('close','Cancel','back'):['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
   if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
@@ -785,6 +801,7 @@ export function panel(app){
   if(id==='new')app.fitting.mount(app)
   if(id==='saves')bindSaves(panel)
   restore()
+  if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
     if(active)list.scrollTop=Math.max(0,active.offsetTop-list.clientHeight/2+active.offsetHeight/2)

@@ -6,6 +6,23 @@ const controls=host=>Array.from(host.querySelectorAll(selector)).filter(el=>
   el.tabIndex>=0&&!el.closest('[inert],[hidden]')&&el.getClientRects().length)
 const fields=['do','inv','option','key','slot','cell','map','back','id']
 
+// Native scrollbars can disappear between gestures. Keep the visible cue
+// in sync with the actual panel, including zoom and restored scroll offsets.
+export function watchOverflow(list){
+  if(!list?.parentElement)return
+  const scrollOnly=!list.querySelector('button:enabled')
+  const update=()=>{
+    const room=list.scrollHeight-list.clientHeight
+    if(scrollOnly)list.tabIndex=room>1?0:-1
+    list.parentElement.toggleAttribute('data-overflow',room>1)
+    list.parentElement.toggleAttribute('data-more',room-list.scrollTop>1)
+  }
+  list.addEventListener('scroll',update)
+  const observer=new ResizeObserver(()=>list.isConnected?update():observer.disconnect())
+  observer.observe(list)
+  update()
+}
+
 export function controlId(el){
   const data=el.dataset
   const zone=el.closest?.('[data-source-id]')?.dataset.sourceId
@@ -37,7 +54,12 @@ export function rememberPanel(host){
   if(!host?.contains?.(el))return null
   const items=controls(host)
   const caret=typeof el.selectionStart==='number'?[el.selectionStart,el.selectionEnd]:null
-  return {key:controlId(el),index:Math.max(0,items.indexOf(el)),caret,
+  // Qty disappears at one unit. Prefer the same stack's main button even
+  // when another source or a new sort order has moved the row.
+  const row=el.closest?.('.amountRow,.vicRow,.depositRow')
+  const main=row?.querySelector('.searchItem,.vicTake,.deposit')
+  return {key:controlId(el),index:Math.max(0,items.indexOf(main||el)),caret,
+    stack:main&&main!==el?controlId(main):null,inspect:!!el.closest?.('.invActions'),
     scroll:[...host.querySelectorAll(panes)].map(p=>[p.scrollLeft,p.scrollTop])}
 }
 export function restorePanel(host,state,first=true){
@@ -45,7 +67,11 @@ export function restorePanel(host,state,first=true){
   if(!state&&!first)return
   const items=controls(host)
   const exact=state&&items.find(el=>controlId(el)===state.key)
-  const next=exact||items[Math.min(state?.index||0,items.length-1)]
+  // Losing a whole stack also removes its inspection controls. A raw
+  // index could now point at a shoulder slot or even an action-bar key.
+  const next=exact||state?.stack&&items.find(el=>controlId(el)===state.stack)||
+    state?.inspect&&items.find(el=>el.dataset.inv?.startsWith('pick:')&&el.classList?.contains('selected'))||
+    items[Math.min(state?.index||0,items.length-1)]
   if(!next)return
   next.focus({preventScroll:true})
   if(exact&&state.caret&&typeof next.selectionStart==='number')next.setSelectionRange(...state.caret)
@@ -57,13 +83,17 @@ export function restorePanel(host,state,first=true){
   }
   // A deleted row or narrower viewport can put the nearest control offscreen.
   const r=next.getBoundingClientRect()
-  for(let p=next.parentElement;p&&p!==host;p=p.parentElement){
-    const box=p.getBoundingClientRect()
-    if(p.scrollHeight>p.clientHeight&&(r.top<box.top-1||r.bottom>box.bottom+1)||
-       p.scrollWidth>p.clientWidth&&(r.left<box.left-1||r.right>box.right+1)){
-      next.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
-      break
+  // At large text sizes the panel host itself can scroll past the grid.
+  for(let p=next.parentElement;p;p=p.parentElement){
+    const vertical=p.scrollHeight>p.clientHeight,horizontal=p.scrollWidth>p.clientWidth
+    if(vertical||horizontal){
+      const box=p.getBoundingClientRect()
+      if(vertical&&(r.top<box.top-1||r.bottom>box.bottom+1)||horizontal&&(r.left<box.left-1||r.right>box.right+1)){
+        next.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+        break
+      }
     }
+    if(p===host)break
   }
 }
 export function preparePanel(host,id,returnTo){
@@ -71,6 +101,18 @@ export function preparePanel(host,id,returnTo){
   const saved=returnTo||(same?rememberPanel(host):null)
   if(host.dataset)host.dataset.panelKind=id
   return ()=>restorePanel(host,saved,!same)
+}
+
+// Restore the open groups before measuring the saved scroll position.
+// Some browsers leave the last field focused when a button is tapped.
+export function rememberSettings(host,command){
+  host.querySelector('[data-do="'+command+'"]')?.focus({preventScroll:true})
+  const state=rememberPanel(host)
+  const groups=Array.from(host.querySelectorAll('details.audioMix'),group=>group.open)
+  return ()=>{
+    host.querySelectorAll('details.audioMix').forEach((group,i)=>{group.open=groups[i]})
+    restorePanel(host,state)
+  }
 }
 
 // An alternate shortcut has no native Tab action, so move focus explicitly.

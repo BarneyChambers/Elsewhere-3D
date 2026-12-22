@@ -71,7 +71,7 @@ export function collectNearby(g,sourceId){
     g.cleanDrop(f)
   }
   if(!count&&!remaining)g.message('No supplies in reach')
-  else g.message('Took '+count+(remaining?' · '+remaining+' left behind · storage full':' items'))
+  else g.message('Took '+count+(count===1?' item':' items')+(remaining?' · '+remaining+' left behind · storage full':''))
   return count
 }
 
