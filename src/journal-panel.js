@@ -32,7 +32,7 @@ export function findsPanel(g,data){
   // Leave older leads visible when the player reads one particular paper.
   if(focus)indices.sort((a,b)=>Number(g.finds[b].item===focus)-Number(g.finds[a].item===focus))
   const home=g.homePin?`<div class="split homeMark"><div><b>Home</b> · ${esc(g.homePin.where)}</div>${pin(g,'home')}</div>`:''
-  const copy=indices.length?'Addresses are copied when you pick up a paper. Search the marked shelf for the parcel.':'Look for letters, diaries, slides, postcards and tickets in houses, shops and stations. Take one to copy its address here.'
+  const copy=indices.length?'Addresses are copied when you pick up a paper. Search the marked shelf for the parcel.':'Take a letter, photograph or printed slip to copy it here. Try a mailbox, a cinema box office or a railway ticket hall.'
   return home+'<p class="note">'+copy+'</p><div class="logbook">'+indices.map(i=>sheet(g,g.finds[i],i)).join('')+'</div>'
 }
 export function album(g,selected,online=false){

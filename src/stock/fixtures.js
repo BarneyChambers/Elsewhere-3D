@@ -24,7 +24,7 @@ export const trades=lists({
   florist:'bouquet seed herbs compost thread bouquet greens strawberrySeeds pepperSeeds cucumberSeeds',
   gift:'postcard bouquet perfume watch scarf chocolate camera',
   farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds wheat rawBarley rye oats sugarBeet flax rapeseed',
-  transit:'ticket ticket postcard compass book water radio cell travelDrops',
+  transit:'baggageTag travelDrops postcard compass book water radio cell',
   hotel:'soap cloth perfume postcard soda chocolate bandage breather',
   bank:'coins watch coins letter diary tape cell'
 })
@@ -57,12 +57,13 @@ export const fittings=lists({
   chilledMeat:'steak sausage sausage steak freshfish chicken bacon chicken',
   drinks:'soda juice soda lemonade juice cheese water',
   dispensary:'serum tonic serum salve feverStrip coldPack',paper:'diary book token tape letter postcard cell',
-  mail:'letter letter postcard postcard ticket',books:'book book book diary token',
-  till:'coins coins coins ticket letter',drawers:'sewing rag scarf cloth thread gloves soap matches cell tape',
-  counter:'ticket letter tape cell coins coins',rescue:'kit water bandage gloves radio cell boots foilSheet fieldPad rescueRoll ribBrace',
+  mail:'letter letter postcard postcard parcelSlip',books:'book book book diary token',
+  boxOffice:'boxStub boxStub boxStub tillRoll coins',quay:'ferryStub ferryStub tideTable',
+  till:'coins coins coins tillRoll tillRoll',drawers:'sewing rag scarf cloth thread gloves soap matches cell tape',
+  counter:'diary letter tape cell coins coins',rescue:'kit water bandage gloves radio cell boots foilSheet fieldPad rescueRoll ribBrace',
   uniform:'vest gloves radio cell bandage boots',outdoors:'matches gloves boots compass binoculars heatPouch boostGel',
   cargo:'scrap wire tape cloth parts gloves',
-  garage:'fuel service parts tape rag gloves wrench scrap',luggage:'water crackers ticket soap sewing scarf cloth travelDrops'
+  garage:'fuel service parts tape rag gloves wrench scrap',luggage:'water crackers baggageTag soap sewing scarf cloth travelDrops'
 })
 export const wild=lists({
   woodland:'mushroom herbs mushroom apple worms bouquet',
@@ -112,6 +113,11 @@ export function fixtureStock(f){
   if(part==='wardrobe'||part==='clothing')return place==='clothes'?shop:pools.clothes
   if(part==='trunk')return fittings.luggage
   if(part==='locker')return f.kind==='medical'?pools.medical:fittings.luggage
+  if(part==='counter'){
+    if(f.venue==='cinema'||f.business==='cinema')return fittings.boxOffice
+    if(['greengrocer','electronics','car_repair'].includes(place))return fittings.till
+  }
+  if(part==='desk'&&(f.venue==='ferry'||f.business==='ferry_terminal'))return fittings.quay
   if(Object.hasOwn(written,part))return fittings[written[part]]
   if(part==='shelf'&&Object.hasOwn(specialty,f.issue))return fittings[specialty[f.issue]]
   if(main)return line

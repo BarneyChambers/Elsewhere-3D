@@ -10,6 +10,7 @@ const shown={
   prescriptions:'travelDrops gauze',veterinary:'gauze',watches:'watch',art:'postcard slides',
   photography:'slides',cinema:'soda chocolate',theatre:'thread sewing',strings:'cassette',jazz:'cassette soda',
   sanctuary:'book letter',library:'book diary',sorting:'letter parcel',terminal:'ticket postcard',
+  coachHall:'postcard',flightHall:'postcard',crossing:'water postcard',
   freight:'parcel tape',ramp:'tape letter',radar:'cell compass',astronomy:'lens slides',
   marine:'compass line',aquarium:'water',alpine:'heatPouch fieldTonic',sports:'boostGel coldPack muscleRub',
   dance:'ankleWrap coldPack',boxing:'fingerTape coldPack',pool:'soap muscleRub',games:'dice soda',

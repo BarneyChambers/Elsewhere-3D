@@ -3,6 +3,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transport.js'
 import {personalCargo} from '../src/delivery.js'
+import {paperStories} from '../src/papers.js'
 import {displays} from '../src/stock/displays.js'
 import {harvests} from '../src/stock/gathering.js'
 import {items,preparations,skills} from '../src/items.js'
@@ -29,7 +30,7 @@ export function contentCatalogue(){
     format:contentFormat,items,skills,trades,recipes:preparations,
     supply:{
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
-      shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,
+      shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}
@@ -47,6 +48,7 @@ export function checkContent(data=contentCatalogue()){
     count(data.items)+' items',Object.values(data.items).filter(it=>it.souvenir).length+' keepsakes',
     data.recipes.length+' recipes',count(data.supply.pools)+' pools',
     count(data.supply.shops)+' shops',count(data.supply.departments.specialties)+' specialties',
+    count(data.supply.paperStories)+' readable finds',Object.values(data.supply.paperStories).flat().length+' journal entries',
     count(data.supply.transport.vehicleStock)+' vehicle assortments',
     count(data.supply.departments.displays)+' table displays',count(data.supply.harvests)+' harvests',count(data.supply.homes)+' households',
     data.occupations.groups.reduce((n,g)=>n+g.outfits.length,0)+' occupations',

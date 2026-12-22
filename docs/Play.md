@@ -283,6 +283,8 @@ Press **Tab → Find items** to search by name, use, outfit or workplace. Try **
 
 You can also search for a vehicle by its name or body, such as **Polar Run**, **Ambulance** or **Baker’s bicycle**. One model can have several bodies. Select **Nearby sources** for parked vehicles with the right body or company livery. Mark one on the map, stand beside it and use **Vehicle storage** (**O** by default). A marker shows where to try. You still have to open the boot or basket to see what’s inside.
 
+Look for printed clues at work. A cinema stub, a ferry ticket and a baggage tag have different stories. Taking one adds a copy to **Journal → Finds**. If someone left a parcel, mark the address on your map and search that shelf. You can trade the original and keep the directions.
+
 Look in **Find items → Keepsakes** for 100 personal objects, one for each of the buildings in the postcard collection. A playhouse has a painted mask on its main shelf. A weightlifting gym has a miniature kettlebell. In an underground bunker look for the expedition reserve. All can be sold at a trade counter. An old save keeps the contents of places you’ve already searched.
 
 Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
