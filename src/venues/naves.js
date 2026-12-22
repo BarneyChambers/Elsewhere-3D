@@ -3,24 +3,26 @@ import {deckSpace} from '../gallery.js'
 import {overlap} from '../interior-space.js'
 import {reserved} from '../stair-frame.js'
 import {T} from '../mesh.js'
+import {prayerBays,prayerHall} from './prayer-halls.js'
 
 const oak=0x673b23,walnut=0x402523,brass=0xce9649
 const stone=0xb4a182,limestone=0xe2cda1,ivory=0xffebc0,ink=0x203551
 
-// The door faces the broad wall of each mapped church. Leave a continuous
-// choir walk upstairs, with both stair approaches outside the guarded bay.
+// At places of worship the door faces the broad wall. Keep a continuous
+// walk upstairs, with both stair approaches outside the guarded bay.
 export function naveOpening({venue,stairs,u,p,door}){
   if(!stairs||stairs.levels!==2||stairs.ceiling<2.92)return
   const wood=venue==='stave',parish=venue==='parish'
-  if(!wood&&!parish&&venue!=='basilica')return
+  const bay=prayerBays.get(venue)
+  if(!bay&&!wood&&!parish&&venue!=='basilica')return
   const v=normal(u)
   const depth=Math.max(...p.map(a=>dot(sub(a,door),v)))
   const width=2*Math.min(-Math.min(...p.map(a=>dot(sub(a,door),u))),Math.max(...p.map(a=>dot(sub(a,door),u))))
   // The parish opens across the nave, the basilica along the aisle.
-  const w=parish?16.1:10.18,z=parish?5.76:wood?3.07:2.94
-  const end=depth-(wood?2.3:2.96),d=end-z,centre=add(door,v,z+d*.5)
-  if(d<3.45||width<depth*1.94||w>width-5||reserved(stairs,centre,u,w,d,1.26))return
-  return {p:centre,u,w,d,ring:rect(centre,u,w,d),choir:true,deck:false}
+  const [w,z,rear]=bay||[parish?16.1:10.18,parish?5.76:wood?3.07:2.94,wood?2.3:2.96]
+  const d=depth-z-rear,centre=add(door,v,z+d*.5)
+  if(d<(bay?5.32:3.45)||width<depth*1.94||w>width-5||reserved(stairs,centre,u,w,d,1.26))return
+  return {p:centre,u,w,d,ring:rect(centre,u,w,d),choir:!bay,worship:true,deck:false}
 }
 
 export const naveSizes={timberPost:[.54,.54,2.92],stonePier:[.55,.55,2.92],font:[1.22,1.22,1.12],
@@ -69,6 +71,7 @@ export function furnishNave(room,place,shapeOK,shelf){
   const {venue,gallery:g}=room
   if(venue==='bell-gable')return chapelShelf(room,shelf,place)
   if(room.level)return choir(room,g,place)
+  if(!g.choir)return prayerHall(room,place,shapeOK)
   const q=basis(g.p,g.u),wood=venue==='stave',parish=venue==='parish'
   // Centre the pillars under the trusses and arch feet, leaving a clear
   // route down the side aisles to the end pews.

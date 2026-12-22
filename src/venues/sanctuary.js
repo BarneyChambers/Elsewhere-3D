@@ -1,5 +1,6 @@
 import {add,at,basis,normal,TAU} from '../geo.js'
 import {T} from '../mesh.js'
+import {prayerSizes,prayerPiece} from './prayer-fittings.js'
 
 const brass=0xc99943,walnut=0x643c2c,red=0x993d28,cream=0xe9d7ad,jade=0x245951
 
@@ -19,6 +20,7 @@ const finishes=new Map([
 ].map(([id,tex,color,wall,paint,trim,runner])=>[id,{tex,color,wall,paint,trim,runner}]))
 
 export const sanctuarySizes={
+  ...prayerSizes,
   organ:[2.38,.83,2.52],prayerNiche:[2.24,.681,2.43],gong:[1.957,.691,2.13],lampStand:[1.61,1.12,1.91]
 }
 
@@ -45,6 +47,7 @@ export function sanctuary(room,place,shapeOK,q,u,breadth,depth){
   const item=mosque?'prayerNiche':room.venue==='pagoda'?'gong':'lampStand'
   if(!room.level){
     for(const x of [0,-2.91,2.91])if(place(item,q(x,depth-1.11),u))break
+    if(room.gallery?.worship)return true
     const mats=room.mats=[]
     const rows=mosque?1.66:2.24
     for(let z=3.1;z<depth-2.21;z+=rows)for(let x=1.77;x<Math.min(13.5,breadth-1.11);x+=1.22){
@@ -58,7 +61,7 @@ export function sanctuary(room,place,shapeOK,q,u,breadth,depth){
 }
 
 export function sanctuaryFloor(m,room){
-  if(room.level||!room.mats)return
+  if(room.level||!room.mats||room.gallery?.worship)return
   const {u,y,venue}=room,mosque=venue==='friday'||venue==='square-minaret'
   const c=mosque?jade:red
   for(const p of room.mats){
@@ -87,6 +90,7 @@ export function sanctuaryLamp(m,room,p,y,ceiling){
 }
 
 export function sanctuaryPiece(m,f,y){
+  if(f.prayer||Object.hasOwn(prayerSizes,f.type))return prayerPiece(m,f,y)
   const {type,p,u}=f,q=basis(p,u)
   const box=(x,z,h,w,d,t,c,skin=T.wood)=>m.box(q(x,z),y+h,w,t,d,c,skin,u,true)
   const point=(x,z,h)=>at(q(x,z),y+h)

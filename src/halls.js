@@ -84,7 +84,7 @@ export function hallPlan(room,e,f){
   }
   const shelf=along('shelf',true)
   arrangeHall(room,e,place,shapeOK,along,style)
-  if(room.gallery?.choir||room.venue==='bell-gable'&&room.level)furnishNave(room,place,shapeOK,shelf)
+  if(room.gallery?.worship||room.venue==='bell-gable'&&room.level)furnishNave(room,place,shapeOK,shelf)
   return shelf
 }
 
@@ -221,7 +221,7 @@ function arrangeHall(room,e,place,shapeOK,along,r){
 }
 
 const dark=0x4c3324,walnut=0x785034,metal=0x425b57,gold=0xc19757,cream=0xd2ba91
-export function hallPiece(m,f,y){
+export function hallPiece(m,f,y,worship=false){
   const {p,u,w,d,type}=f,pt=basis(p,u)
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
@@ -229,7 +229,7 @@ export function hallPiece(m,f,y){
   if(Object.hasOwn(sportSizes,type))return sportPiece(m,f,y)
   if(Object.hasOwn(civicSizes,type))return civicPiece(m,f,y)
   if(Object.hasOwn(naveSizes,type))return navePiece(m,f,y)
-  if(Object.hasOwn(sanctuarySizes,type))return sanctuaryPiece(m,f,y)
+  if(f.prayer||Object.hasOwn(sanctuarySizes,type))return sanctuaryPiece(m,f,y)
   if(type==='pump'){
     const drum=(a,b,z,r,c,t=T.metal)=>m.beam(at(pt(a,0),y+z),at(pt(b,0),y+z),r,c,t,14,r,true)
     box(0,0,0,4.73,.28,2.25,0x626968,T.slab)
@@ -287,6 +287,13 @@ export function hallPiece(m,f,y){
       return
     }
     box(0,0,.384,w,.119,.518,walnut)
+    // The pew's seat, back and two ends read clearly through the windows.
+    // Save the mouldings, armrest caps and hymn book for the close view.
+    if(worship&&m.coarse){
+      box(0,-.274,.456,w,.512,.091,dark)
+      for(const s of [-1,1])box(s*(w*.5-.071),0,0,.143,.811,d,dark)
+      return
+    }
     box(0,-.274,.456,w,.434,.069,dark)
     box(0,-.265,.886,w+.01,.083,.103,walnut)
     box(0,-.306,.571,w,.064,.095,walnut)
