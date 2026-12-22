@@ -560,14 +560,22 @@ export function panel(app){
           <p>Copy view shows the link first. Photos save the visible scene as a JPEG. Settings → Browser &amp; diagnostics previews a file you can choose to share. This game does not send telemetry.</p>
           <p>Multiplayer sends your player name, outfit, actions and progress to the chosen host. Other players can see you. The host keeps world and player records. Contact that operator about storage, access, removal or complaints. Local deletion leaves host records in place.</p>
         </details>
+        <nav class="guideJumps" aria-label="Control shortcuts">
+          <button type="button" id="movementJump">Movement and view</button>
+          <button type="button" id="controlsJump">All controls</button>
+        </nav>
+        <h3 class="guideHeading">First objective</h3>
         <p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
+        <h3 class="guideHeading">Action bar</h3>
         <p style="margin-bottom:12px">Open your backpack with ${cap('quickPack')} to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot to clear it or use its clear key listed under Controls. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
+        <h3 class="guideHeading">Equipment</h3>
         <p style="margin-bottom:12px">Open your backpack with ${cap('pack')} and choose Armoury to search the weapon catalogue, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to ${cap('slot13')}. An explosion can hurt you and nearby infected. In a car, ${cap('hazards')} controls the hazard lights.</p>
         <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. ${cap('sight')} toggles the sight and ${cap('shoulderAim')} toggles shoulder aim. Settings → Hold and toggle controls changes how the right mouse button and ${cap('aim')} work.</p>
         <p style="margin-bottom:12px">${settings.toggleBreath?'Press '+cap('steady')+' to steady your aim. Press it again to relax.':'Hold '+cap('steady')+' while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Wait for recovery when it runs out.</p>
         <p style="margin-bottom:12px">The pouch total includes every ready slot. ${cap('reload')} refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
         ${controlGuide(settings)}${hr}
+        <h3 class="guideHeading">Travel and rest</h3>
         <p class="note">Search wrecks with ${cap('use')}. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press ${cap('boot')} to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press ${cap('sleep')} for up to two hours of sleep.</p>
         ${actions(button('credits','Credits','book'),close)}`
       break
@@ -578,7 +586,7 @@ export function panel(app){
         ${hr}<p>Animal calls by Oona Räisänen, mikewest, AntumDeluge and JarredGibb. <a href="https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm" target="_blank" rel="noopener">Domestic pig grunting</a> by NatalieMaynor, trimmed, filtered and levelled under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>. Music uses Versilian Studios samples.</p>
         <details class="dataGuide" id="noticeList"><summary>Credits and licences · full texts</summary></details>
         <label>Build details for support<input type="text" style="display:block;width:100%" readonly value="${esc(globalThis.GAME_FILES?.release?.label||'Development build')}"></label>
-        ${actions(button('guide','Back to field guide','back'))}`;break
+        ${actions(button('close','Back to field guide','back'))}`;break
     case 'contact':
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
       body=conversation(g);size='talk';break

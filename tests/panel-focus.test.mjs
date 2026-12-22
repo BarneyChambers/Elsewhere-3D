@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {controlId,cyclePanel,preparePanel,restorePanel,rememberPanel} from '../src/panel-focus.js'
+import {controlId,cyclePanel,preparePanel,restorePanel,rememberPanel,rememberGuide} from '../src/panel-focus.js'
 
 function mock(t){
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -67,4 +67,22 @@ test('new sheets start at a visible control and deleted rows retain the nearest 
   const update=preparePanel(host,'craft')
   update()
   assert.equal(document.activeElement,close)
+})
+
+test('returning from Credits restores the live guide, its reading position and the invoking button',t=>{
+  const {host,pane,add}=mock(t)
+  const credits=add({do:'credits'})
+  pane.querySelector=selector=>selector==='[data-do="credits"]'?credits:null
+  pane.scrollTop=792
+  host.firstElementChild=pane
+  host.replaceChildren=sheet=>{host.firstElementChild=sheet}
+  const back=rememberGuide(host)
+  host.dataset.panelKind='credits'
+  host.replaceChildren({scrollTop:20})
+  pane.scrollTop=0
+  back()
+  assert.equal(host.firstElementChild,pane)
+  assert.equal(host.dataset.panelKind,'guide')
+  assert.equal(pane.scrollTop,792)
+  assert.equal(document.activeElement,credits)
 })

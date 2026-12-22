@@ -1,4 +1,5 @@
 import {phrase} from './message-format.js'
+import {helpTopics,topicBody} from './player-help.js'
 import {items} from './items.js'
 import {MAX_INFECTED} from './horde.js'
 import {bindings} from './key-bindings.js'
@@ -88,16 +89,29 @@ export function playGlossary(settings={},keys=bindings){
   return rows
 }
 
+// Keep interactive help out of the wiki's action/setting catalogue. Render
+// the shared instructions only when their result page is visible.
+const topics=helpTopics.map(topic=>({kind:'Help',name:topic.title,id:topic.id,topic}))
+const aliases={
+  Help:{
+    backup:['save','save game','save and quit','export save','backup'],
+    restore:['load','load file','load game','import save','restore save','save','save game'],
+    missing:['missing save','lost save','save']
+  },
+  Action:{pack:['inventory'],quickPack:['inventory'],sprint:['run','running']}
+}
+
 const fold=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
 export function searchGlossary(rows,query,kind=''){
-  const q=fold(query),parts=q.split(/\s+/)
+  const q=fold(query).replace(/\s+/g,' '),parts=q.split(' ')
   const results=[]
-  for(const entry of rows){
+  for(const entry of [...rows,...topics]){
     if(kind&&entry.kind!==kind)continue
     const name=fold(entry.name)
     const text=fold([name,entry.kind,entry.section,entry.note,entry.shortcut].join(' '))
-    if(!parts.every(part=>text.includes(part)))continue
-    const priority=name===q?0:name.startsWith(q)?1:name.includes(q)?2:3
+    const alias=aliases[entry.kind]?.[entry.id]?.includes(q)
+    if(!alias&&!parts.every(part=>text.includes(part)))continue
+    const priority=name===q||alias?0:name.startsWith(q)?1:name.includes(q)?2:3
     results.push({entry,priority,name})
   }
   return results.sort((a,b)=>a.priority-b.priority||a.name.localeCompare(b.name,'en')).map(r=>r.entry)
@@ -106,12 +120,14 @@ export function searchGlossary(rows,query,kind=''){
 export function glossaryPanel(){
   return '<details class="dataGuide fieldGlossary" id="fieldGlossary"><summary>Actions, items, settings and game modes</summary>'+
     '<div class="termQuery"><label>Find a term<input id="termSearch" type="search" placeholder="Try field glasses or sprint"></label>'+
-    '<label>Show<select id="termKind"><option value="">All</option><option>Action</option><option>Item</option><option>Setting</option><option>Mode</option></select></label></div>'+
+    '<label>Show<select id="termKind"><option value="">All</option><option>Action</option><option>Item</option><option>Setting</option><option>Mode</option><option>Help</option></select></label></div>'+
     '<p id="termCount" class="note" role="status" aria-atomic="true"></p><ul id="termList"></ul>'+
     '<button type="button" class="button" id="moreTerms">Show more</button></details>'
 }
 
 export function termHTML(row){
+  if(row.kind==='Help')return '<li tabindex="-1"><details class="termHelp"><summary>'+esc(row.name)+'</summary>'+
+    topicBody(row.topic)+'</details></li>'
   return '<li tabindex="-1"><div><strong>'+esc(row.name)+'</strong> <span>'+esc(row.kind)+' · '+esc(row.section)+'</span></div>'+
     (row.shortcut?'<kbd>'+esc(row.shortcut)+'</kbd>':'')+(row.note?'<p>'+esc(row.note)+'</p>':'')+'</li>'
 }

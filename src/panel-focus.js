@@ -1,5 +1,5 @@
 // Keep a logical control across replacement of the sheet. No DOM nodes
-// survive the render, and no menu history belongs in a survivor save.
+// need to survive a render, and menu history stays out of survivor saves.
 const selector='button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex]'
 const panes='.sheet,.list,.invScroll,.locker,.recipeDetails,.motorList,.tabs'
 const controls=host=>Array.from(host.querySelectorAll(selector)).filter(el=>
@@ -18,6 +18,18 @@ export function controlId(el){
   }
   if(label.length===3&&!el.id)label.push(el.getAttribute('aria-label')||el.name||el.textContent.trim().slice(0,70))
   return JSON.stringify(label)
+}
+
+// Credits is a temporary detour from a long, interactive guide. Keep the
+// sheet only for this visit, including paged results and disclosure state.
+export function rememberGuide(host){
+  const sheet=host.firstElementChild,top=sheet.scrollTop
+  return ()=>{
+    host.dataset.panelKind='guide'
+    host.replaceChildren(sheet)
+    sheet.scrollTop=top
+    sheet.querySelector('[data-do="credits"]').focus({preventScroll:true})
+  }
 }
 
 export function rememberPanel(host){

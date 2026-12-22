@@ -147,3 +147,36 @@ test('authored button and prompt references resolve to a real command',()=>{
     }
   }
 })
+
+test('save and load queries expose the guide instructions in one disclosure without hiding item matches',()=>{
+  const rows=playGlossary()
+  for(const query of ['save','save game','SAVE   GAME']){
+    const found=searchGlossary(rows,query)
+    assert.equal(found[0].id,'backup')
+    assert.match(termHTML(found[0]),/<summary>Back up a survivor<\/summary>.*Export save/)
+    assert(found.some(row=>row.id==='restore'))
+  }
+  const [load]=searchGlossary(rows,'load file')
+  assert.equal(load.id,'restore')
+  assert.match(termHTML(load),/<summary>Restore a backup<\/summary>.*Load file.*Open as a copy/)
+  assert.equal(searchGlossary(rows,'load file','Help')[0].id,'restore')
+  assert(searchGlossary(rows,'save','Help').some(row=>row.id==='missing'))
+  const items=searchGlossary(rows,'save','Item')
+  assert(items.some(row=>row.name==='Bunched carrots'))
+  assert(items.every(row=>row.kind==='Item'))
+  assert.equal(searchGlossary(rows,'camera').length,7)
+})
+
+test('common action names rank the matching shortcut first and follow assigned keys',()=>{
+  const keys=new KeyBindings()
+  assert(keys.assign('pack',0,'Numpad4').ok)
+  const rows=playGlossary({},keys)
+  for(const query of ['inventory','Backpack']){
+    const [pack]=searchGlossary(rows,query)
+    assert.equal(pack.id,'pack')
+    assert.equal(pack.shortcut,'Num 4')
+  }
+  for(const query of ['run','sprint'])assert.equal(searchGlossary(rows,query)[0].id,'sprint')
+  assert.equal(searchGlossary(rows,'inventory','Setting')[0].id,'interface')
+  assert.equal(searchGlossary(rows,'run','Item')[0].name,'Runners')
+})
