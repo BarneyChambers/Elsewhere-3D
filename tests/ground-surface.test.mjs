@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {resolveSurface} from '../src/ground.js'
-import {vegetation} from '../src/flora.js'
+import {vegetation,fruitStems} from '../src/flora.js'
 import {Batch} from '../src/mesh.js'
 import {bounds,centerBox,HALF,lerp} from '../src/geo.js'
 
@@ -40,6 +40,7 @@ function floodplain(steps){
   const forest=parcel({natural:'wood'},ring([-768,-640],[488,-640],[488,640],[-768,640]))
   const garden=parcel({leisure:'park'},ring([26,-56],[62,-56],[62,12],[26,12]))
   const road={kind:'line',tags:{highway:'residential'},p:[pt(-144,-90),pt(59,55),pt(65,111)]}
+  const fruit=[]
   const tile={
     seed:87114,origin,box:centerBox(origin,HALF),env:{biome:'grass'},
     fs:[river,forest,garden,road],blocks:[river],base:new Batch(origin),near:new Batch(origin),
@@ -47,7 +48,14 @@ function floodplain(steps){
     stations:[{p:[pt(-56,-56)]}],yardSpace:[[pt(-46,30),8,10,[.6,.8]]],
     h:()=>17,solids:[],shadows:[],containers:[],
     solid(a,b,y,h,door,r){this.solids.push({a,b,y,h,door,r})},
-    loot(...args){this.containers.push(args)}
+    loot(...args){
+      const [id,p,y,kind,name,,detail]=args
+      if(kind!=='berry')return this.containers.push(args)
+      // Preserve the original five-field placement fingerprint. Check
+      // species, sprays and their new geometry independently below.
+      this.containers.push([id,p,y,kind,name])
+      fruit.push({id,p,y,...detail})
+    }
   }
   const crowns=[]
   vegetation(tile,(...args)=>crowns.push(args))
@@ -62,7 +70,17 @@ function floodplain(steps){
   // offsets and vertex counts should move when the branch meshes change.
   const solids=tile.solids.map(s=>s.tree?{...s,tree:{h:s.tree.h,lx:s.tree.lx,lz:s.tree.lz}}:s)
   const placement=createHash('sha256').update(JSON.stringify([crowns,solids,tile.shadows,tile.containers]))
-  return {crowns,hash:hash.digest('hex'),placement:placement.digest('hex')}
+  const stems=new Batch(origin)
+  fruitStems({containers:fruit,near:stems})
+  assert.ok(fruit.length>0)
+  for(const f of fruit){
+    assert.ok(f.gathering&&f.sprays.length&&f.sprays.every(p=>p.length===3&&p.every(Number.isFinite)))
+  }
+  const tips=fruit.flatMap(f=>f.sprays).length
+  assert.equal(stems.n,30*tips)
+  assert.equal(stems.indices.length,72*tips)
+  const branches=createHash('sha256').update(stems.bake().data).digest('hex')
+  return {crowns,fruit,branches,hash:hash.digest('hex'),placement:placement.digest('hex')}
 }
 
 test('long river and forest edges preserve both detailed plants and distant crowns',()=>{

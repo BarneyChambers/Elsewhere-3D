@@ -57,6 +57,12 @@ Use the shelf's stable ID and the world seed. A primary draw picks a single unit
 2. Run `pnpm stock:rates --harvest --line wheat` to see chances and the amount a completely harvested patch regrows. `--item grapes --json` filters by item and prints the recipe-independent unit rates. A partial harvest keeps its saved remainder. Regrowth restores the crop without repeating bonus bundles.
 3. Check both actions with `pnpm test tests/field-stock.test.mjs tests/fieldwork.test.mjs tests/harvest.test.mjs`. The [district survey](../tools/stock-audit.mjs) groups observed harvests by profile.
 
+## Match a wild harvest or freight load to what you see
+
+- Pick the species once when creating the plant. [Berries](../src/food/wild.js) use local cover, temperature and moisture. [Trees](../src/flora.js) use the species selected for the model. The [visible clusters](../src/food/picking.js) disappear when all the fruit is taken and return after the empty site recovers.
+- A woodland search always gives wood and gets no Forage skill bonus. A fruiting tree can also yield its own nuts or fruit. Once fully harvested and renewed it gives a fallen branch and one unit of that crop. A fallen log regrows only wood. Run `pnpm stock:rates --harvest --line pine --skill 10` to compare the initial roll with regrowth.
+- [Freight markings](../src/stock/specialties.js) apply only to pallets. Set the stock key at the physical source, check its assignment in `freightLines`, then run `pnpm stock:rates --line reels`. An abandoned pallet is salvage and stays empty once stripped.
+
 ## Pair crops with their packets
 
 A named seed packet belongs to one crop. [The garden catalogue](../src/food/garden.js) derives its ID and the two-way link from the vegetable. Each packet gets a sowing temperature range. Extra hours modify the plot's local survey, so check both extremes of the 14 to 22 hour base. A ripe plant returns one packet alongside its produce in a single inventory change. Mixed seeds retain their seasonal selection and seed return.
@@ -111,6 +117,6 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/5` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/6` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

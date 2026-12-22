@@ -177,7 +177,7 @@ export function forestFloor(tile,gaps){
     if(log||stump){
       deadwood(tile,p,u,r,stump)
       if(log&&forage<2&&roll(h,287)<.22){
-        tile.loot('windfall/'+x+'/'+z,p,y+.23,'woodland','Forage fallen wood')
+        tile.loot('windfall/'+x+'/'+z,p,y+.23,'woodland','Forage fallen wood',null,{gathering:'windfall'})
         forage++
       }
     }else if(type<.72){

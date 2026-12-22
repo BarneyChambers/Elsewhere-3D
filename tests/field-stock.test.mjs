@@ -30,7 +30,7 @@ test('the same field or orchard keeps its assigned crop and every mapped lowland
       const f=parcel(land)
       const a=fieldHarvest(f,i,'north',true)
       assert.equal(a,fieldHarvest(f,i,'south',true))
-      if(land==='orchard')assert.ok(['apple','pear'].includes(a))
+      if(land==='orchard')assert.ok(['apple','pear','plum','peach'].includes(a))
       else assert.ok(['barley','oats','rye','wheat'].includes(a))
     }
   }

@@ -1,3 +1,4 @@
+import {hasRegrown} from './fieldwork.js'
 import {lightRadius} from './camp-light.js'
 import {drawWatch,watchClearance} from './watch-hud.js'
 import {drawRaidAlert} from './raid-alert.js'
@@ -520,7 +521,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
       badge(v.x,v.y,d,'waypoint',bike?.kind||'car')
   }
   if(nearby)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
-    if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
+    if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length&&!hasRegrown(g,f))continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d){
       positions.push(v.x,v.y)

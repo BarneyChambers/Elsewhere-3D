@@ -10,13 +10,13 @@ import {storySigns,roomNames} from '../src/underworld-hall.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {byBusiness,byVenue,ranges} from '../src/stock/workwear.js'
-import {specialties,venueLines,businessLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
+import {specialties,venueLines,businessLines,freightLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
 import {restricted} from '../src/local-stock.js'
 import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/5'
+export const contentFormat='elsewhere3d.content/6'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -158,10 +158,10 @@ function checkClothes(table,items){
 
 function checkDepartments(d,civilian){
   const home='supply.departments'
-  fields(d,home,['specialties','venueLines','businessLines','salesFittings','fittingsByLine'])
+  fields(d,home,['specialties','venueLines','businessLines','freightLines','salesFittings','fittingsByLine'])
   fields(d.specialties,home+'.specialties',Object.keys(specialties))
   const lines=new Set()
-  for(const [key,allowed] of Object.entries({venueLines,businessLines})){
+  for(const [key,allowed] of Object.entries({venueLines,businessLines,freightLines})){
     const path=home+'.'+key
     fields(d[key],path,Object.keys(allowed))
     for(const [id,target] of Object.entries(d[key])){
@@ -254,7 +254,9 @@ function checkSupply({items,supply:s}){
     bag(items,row.regrowth,path+'.regrowth')
     for(const [key,n] of Object.entries(row.regrowth)){
       const field=path+'.regrowth.'+key
-      need(own(row.stock,key)&&n<=row.draws[1],field,'must regrow the original crop within its yield')
+      const fruit=row.kind==='woodland'&&own(reference.regrowth,key)&&
+        row.extra.choices.some(c=>own(c.items,key))&&n<=reference.regrowth[key]
+      need(fruit||own(row.stock,key)&&n<=row.draws[1],field,'must regrow the original crop within its yield')
     }
   }
   for(const table of ['pools','draws','shops','homes','wild','relief','fittings','motoring']){

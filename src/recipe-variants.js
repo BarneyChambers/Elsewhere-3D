@@ -1,9 +1,16 @@
+import {berryTones,nutKinds} from './food/wild.js'
+
+const fruitChoices=(ids,count,extras={})=>Object.fromEntries(ids.map(id=>[id,{[id]:count,...extras}]))
+const berries=Object.keys(berryTones).filter(id=>id!=='berries')
+
 // A substitute is chosen explicitly. Its keyed ingredient distinguishes
 // the command, while the preparation retains the original product ID.
 export const alternatives={
   thread:{flax:{flax:2}},
-  orchard:{apple:{apple:2},pear:{pear:2}},
-  trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1}},
+  orchard:fruitChoices(['apple','pear','peach','plum','fig'],2),
+  jam:fruitChoices(berries,3),
+  nuts:fruitChoices(nutKinds.filter(id=>id!=='chestnuts'),1),
+  trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1},...fruitChoices(berries,2,{cereal:1})},
   driedfish:{lemon:{freshfish:1,lemon:1}},
   relish:{carrot:{carrot:2,onion:1,sugar:1}},
   trailMix:{orchard:{nuts:1,orchard:1}},

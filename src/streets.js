@@ -422,7 +422,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       }else if(k==='pallet'){
         tile.prop(k,p,dir(angle+r(-.14,.14)),y,0xc8b9a2)
         if(r()<.61)tile.prop(k,p,dir(angle+r(-.32,.32)),y+.147,0xc1b097)
-        tile.loot(ref,p,y+.24,'woodland','Abandoned pallet')
+        tile.loot(ref,p,y+.24,'crate','Abandoned pallet',null,{fitting:'pallet',stock:'pallet'})
       }else if(k==='cone'){
         tile.prop(k,p,ax,y,0xc6c2b9)
         tile.prop(k,add(p,ax,.63),ax,y+.197,0xd2cabd,Math.PI*.5)

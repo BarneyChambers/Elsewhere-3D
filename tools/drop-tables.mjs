@@ -2,7 +2,7 @@
 // assortment before staff clothing or a workshop implement is added.
 import {parseArgs} from 'node:util'
 import {harvests} from '../src/stock/gathering.js'
-import {specialties,venueLines,businessLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
+import {specialties,venueLines,businessLines,freightLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
 import {tableRates} from '../src/stock/drop-table.js'
 import {items} from '../src/items.js'
 
@@ -28,7 +28,7 @@ for(const [id,table] of Object.entries(catalogue)){
   }
   const counters=Object.entries(fittingsByLine).flatMap(([key,map])=>
     assigned(map,id).map(part=>({key,part,businesses:assigned(businessLines,key),venues:assigned(venueLines,key)})))
-  tables.push({...contents,businesses:assigned(businessLines,id),venues:assigned(venueLines,id),counters,
+  tables.push({...contents,businesses:assigned(businessLines,id),venues:assigned(venueLines,id),pallets:assigned(freightLines,id),counters,
     overrides:fittingsByLine[id]??{}})
 }
 if(json)console.log(JSON.stringify({skill:level,fittings:harvest?undefined:salesFittings,tables},null,2))
@@ -39,10 +39,11 @@ else{
     console.log('Specialty shelves · Forage '+level+' · base goods and bundles only')
     console.log('The separate rolls for tools and uniforms are excluded.')
   }
-  for(const {id,name,businesses=[],venues=[],counters=[],overrides={},regrowth,draws,extra,items} of tables){
+  for(const {id,name,businesses=[],venues=[],pallets=[],counters=[],overrides={},regrowth,draws,extra,items} of tables){
     console.log(`\n${name} (${id}) · ${draws.join('–')} draws · ${pct(extra.chance)} bundle`)
     if(regrowth)console.log('  Regrows     '+Object.entries(regrowth).map(([k,n])=>k+' × '+n).join(', '))
     if(businesses.length)console.log('  Businesses  '+businesses.join(', '))
+    if(pallets.length)console.log('  Pallets     '+pallets.join(', '))
     if(venues.length)console.log('  Venues      '+venues.join(', '))
     for(const {key,part} of counters)console.log('  Also at     '+key+' / '+part)
     for(const [part,other] of Object.entries(overrides))if(other!==id)console.log('  Instead     '+part+' stocks '+other)

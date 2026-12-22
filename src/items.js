@@ -7,6 +7,7 @@ import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerPantry} from './food/pantry.js'
 import {registerGarden} from './food/garden.js'
+import {registerWild} from './food/wild.js'
 import {registerFields} from './food/milling.js'
 import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
@@ -107,7 +108,7 @@ function make(id,cost,n=1,fire=false,skill='craft',bench=false){
 make('cell',{parts:2,wire:1,scrap:1},1,false,'craft',true)
 make('ruck',{cloth:4,thread:3,tape:2,scrap:1},1,false,'craft',true)
 make('jacket',{cloth:3,thread:2,rag:1},1,false,'craft',true)
-provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy slices of apple, pear or both. No fridge needed.',{mood:6})
+provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy slices of dried fruit. No fridge needed.',{mood:6})
 provision('trailcakes','Trail oatcakes',.14,20,-4,'Oats and fruit pressed into a pocket ration.',{energy:6})
 provision('driedfish','River flakes',.15,28,-8,'Fish dried with herbs or lemon. Keeps in a warm pack.',{})
 provision('relish','Garden relish',.24,28,3,'A sharp onion preserve with tomato or carrot for the road.',{mood:7})
@@ -150,6 +151,7 @@ const workshops=registerTrades(item,provision,recipes)
 registerPantry(provision,make)
 registerGarden(item,provision,make)
 registerFields(item,provision,make)
+registerWild(provision,make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

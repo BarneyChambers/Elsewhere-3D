@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {syncShower,clearShower} from './shower-water.js'
 import {StairShade} from './stair-shade.js'
+import {drawBerries} from './food/picking.js'
 import {buildPlot} from './garden-props.js'
 import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
@@ -406,6 +407,7 @@ function objectGeometry(obj){
     for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
   }
   if(obj.type==='plot')buildPlot(m,obj)
+  if(obj.type==='fruit')drawBerries(m,obj)
   if(obj.type==='lantern')buildLantern(m)
   if(obj.type==='cinders'){
     // Low, irregular layers of soot and flaked timber follow the top of

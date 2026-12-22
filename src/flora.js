@@ -1,3 +1,4 @@
+import {treeHarvest,bushHarvest} from './stock/gathering.js'
 import {planting,leaves,regionalTree} from './planting.js'
 import {bankRegrowth,plantCover,stationAprons} from './ground-cover.js'
 import {earthworkSampler} from '../Elsewhere/src/road-verge.js'
@@ -141,7 +142,8 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
     // Mature trunks over 63 cm across stay rigid. Otherwise remember
     // only the two vertex ranges, before adding the ground vegetation.
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
-    if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
+    if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null,
+      {gathering:treeHarvest(id,tile.seed,bare?'bare':mode)})
     if(!bed)weeds(tile,p,r,.36,.9,3)
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
@@ -308,7 +310,7 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
     else tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }
 }
-export function bush(tile,p,r,h,solid=false,canopy){
+export function bush(tile,p,r,h,solid=false,canopy,sprays){
   const y=tile.h(p),m=tile.base
   h=Math.min(h,clearance(tile,p,h*1.72)*.581)
   if(h<.18)return
@@ -321,6 +323,7 @@ export function bush(tile,p,r,h,solid=false,canopy){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
     const ink=scale(c,r(.75,1.2))
     if(!hidden)leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,ink,i*.7)
+    if(sprays&&i<3)sprays.push([end[0]-p[0],end[1]-y,end[2]-p[1]])
   }
   if(hidden)return
   tile.shadows.push([p,h,h,0])
@@ -506,8 +509,12 @@ export function vegetation(tile,treesOnly=null,clumps){
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
       }else if(!hard&&choice<(woods?.31:park?.144:.084)){
-        bush(tile,p,r,r(.45,1.54))
-        if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
+        const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays)
+        if(r()<.12&&visible){
+          const id='bush/'+x+'/'+z,y=tile.h(p)
+          tile.loot(id,p,y+.45,'berry','Gather wild fruit',null,
+            {gathering:bushHarvest(id,seed,env,kind),sprays})
+        }
       }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2,clumps)
       // Keep a sample of unoccupied woodland sites without advancing
       // any of the streams for trees, fruit or the aerial survey.
@@ -516,4 +523,23 @@ export function vegetation(tile,treesOnly=null,clumps){
     }
   }
   return gaps
+}
+
+// Finish the stationary branches after trunks and ground cover. The
+// harvest and its regrowth never shift another tree's geometry ranges.
+export function fruitStems(tile){
+  for(const {p,y:height,sprays} of tile.containers){
+    if(!sprays)continue
+    const y=height-.45
+    // The leaves can be almost transparent against snow. Connect the
+    // fruit to a visible stem which stays behind when it is picked.
+    for(const [dx,dy,dz] of sprays){
+      const tip=[p[0]+dx,y+dy,p[1]+dz]
+      tile.near.beam(at(p,y),tip,.017,0x60452d,T.bark,4,.008)
+      for(const side of [-1,1]){
+        const end=[tip[0]+side*.112,tip[1]+.033,tip[2]+side*.055]
+        tile.near.beam(tip,end,.039,side===1?0x557b38:0x799346,T.slab,4,.008)
+      }
+    }
+  }
 }

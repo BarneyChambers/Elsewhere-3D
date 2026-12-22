@@ -26,13 +26,13 @@ function selectors(table){
   return entry
 }
 
-const boost=skill=>extraDraw(Math.min(10,Math.max(0,skill)))
+const boost=(kind,skill)=>kind==='woodland'?0:extraDraw(Math.min(10,Math.max(0,skill)))
 export function drawTable(table,id,seed,skill,put){
   const {primary,bundle}=selectors(table)
   // A new parcel cannot move a basic draw. An experienced survivor keeps
   // every original find and can make one extra ordinary draw.
   const r=random(hash(id+'/assortment',seed))
-  const n=r.int(...table.draws)+(skill>0&&random(hash(id+'/forage',seed))()<boost(skill)?1:0)
+  const n=r.int(...table.draws)+(skill>0&&random(hash(id+'/forage',seed))()<boost(table.kind,skill)?1:0)
   for(let i=0;i<n;i++)put(primary(r),1)
   if(bundle){
     const delivery=random(hash(id+'/bundle',seed))
@@ -44,7 +44,7 @@ export function drawTable(table,id,seed,skill,put){
 // Exact marginal odds for this table. A bundle can contain an item also
 // present on the shelf and can contain several units. Count it once for
 // "at least one" and include its full quantity in the expectation.
-export function tableRates({stock,extra,draws:[lo,hi]},skill=0){
+export function tableRates({kind,stock,extra,draws:[lo,hi]},skill=0){
   const total=Object.values(stock).reduce((a,b)=>a+b,0)
   const bonus=extra?.choices??[],weight=bonus.reduce((sum,b)=>sum+b.weight,0)
   const ids=new Set([...Object.keys(stock),...bonus.flatMap(b=>Object.keys(b.items))])
@@ -58,8 +58,8 @@ export function tableRates({stock,extra,draws:[lo,hi]},skill=0){
       parcel+=chance
       parcelCount+=chance*b.items[id]
     }
-    rates[id]={perDraw:p,chance:1-absent*(1-p*boost(skill))*(1-parcel),
-      units:p*((hi+lo)/2+boost(skill))+parcelCount}
+    rates[id]={perDraw:p,chance:1-absent*(1-p*boost(kind,skill))*(1-parcel),
+      units:p*((hi+lo)/2+boost(kind,skill))+parcelCount}
   }
   return rates
 }

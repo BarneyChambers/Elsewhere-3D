@@ -102,10 +102,6 @@ export function addStock(f,base,seed,skill=0){
     if(seller)stock(r.pick(seller.products))
     else if(house)stock(r.pick(keepsakes))
   }
-  if(f.stock==='drums')stock(r()<.36?'fuel':'scrap')
-  if(f.stock==='reels')stock('wire',r.int(2,4))
-  if(f.stock==='lumber')stock('wood',r.int(2,4))
-  if(f.stock==='skids')stock(r.pick(['parts','tape','cloth','scrap','gloves']))
   if(f.metro&&f.stock==='metro'){
     const extra=random(hash(f.id+'/relief',seed)).pick(relief[f.kind]??relief.bag)
     stock(extra,extra==='cell'?2:1)

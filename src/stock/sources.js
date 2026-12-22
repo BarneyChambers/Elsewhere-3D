@@ -40,8 +40,11 @@ const fittingNames={
   drawers:'Cabinets',counter:'Counters',rescue:'Fire stations',uniform:'Police lockers',
   outdoors:'Sporting goods shops',cargo:'Cargo pallets',garage:'Garage benches',luggage:'Travel trunks'
 }
+// Untagged gathering pools survive for older fixtures. Only named
+// harvests are generated now, and those describe their own sources.
+const oldWild=new Set(['woodland','berry','crops'])
 const poolNames={
-  woodland:'Woodland',crops:'Vegetable beds',berry:'Berry bushes',home:'Homes',wash:'Washstands',
+  home:'Homes',wash:'Washstands',
   medical:'First aid lockers',parts:'Parts cases',tools:'Tool chests',food:'Food stores',garden:'Gardens',
   clothes:'Wardrobes',library:'Bookcases',scrap:'Scrap piles',car:'Vehicles',bag:'Travel bags',crate:'Supply crates'
 }
@@ -90,8 +93,8 @@ export function sourceIndex(){
   }
   for(const [key,ids] of Object.entries(fittings))add(ids,'Look in',fittingNames[key])
   for(const [key,ids] of Object.entries(trades))add(ids,'Shops and services',tradeNames[key])
-  for(const [key,ids] of Object.entries(pools))if(key!=='crops')add(ids,'Look in',poolNames[key])
-  for(const [key,ids] of Object.entries(wild))if(key!=='crops')add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(pools))if(!oldWild.has(key))add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(wild))if(!oldWild.has(key))add(ids,'Look in',poolNames[key])
   for(const [key,ids] of Object.entries(yardItems))add(ids,'Household yards',yardFinds[key].name)
   for(const [key,ids] of Object.entries(stallItems))add(ids,'Street stalls',stalls[key].name)
   for(const ids of Object.values(homes))add(ids,'Look in','Household shelves')

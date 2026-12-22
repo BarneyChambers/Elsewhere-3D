@@ -1,4 +1,5 @@
 import {mealBonus} from './skills.js'
+import {nutKinds,wildFruit} from './food/wild.js'
 import {cultivars} from './food/garden.js'
 import {skills,recipes} from './items.js'
 import {clamp,dist2} from './geo.js'
@@ -20,8 +21,8 @@ export const areas={
 }
 export const nextDressing=g=>['bandage','wrap','kit'].find(k=>g.bag[k])
 export const foods={
-  protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream'],
-  produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes '+Object.keys(cultivars).join(' ')],
+  protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream '+nutKinds.join(' ')],
+  produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes '+[...Object.keys(cultivars),...wildFruit.map(([id])=>id)].join(' ')],
   starch:['Starches','cereal crackers bread rice potato flour pasta barley cornmeal rye rawBarley wheat oats']
 }
 const groups=Object.fromEntries(Object.entries(foods).flatMap(([key,[,ids]])=>ids.split(' ').map(id=>[id,[key]])))

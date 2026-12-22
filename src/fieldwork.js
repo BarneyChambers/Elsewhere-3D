@@ -121,6 +121,20 @@ export function hasRegrown(g,f){
 }
 export function newGrowth(f){return {...(gatheringFor(f)?.regrowth??renewal[f.kind])}}
 
+// Fruit belongs to a living shrub, separate from the static leaves. Picking
+// just the berries removes the clusters even when herbs are left behind.
+// Never roll loot or write to a survivor's cache from a render pass.
+export function fruiting(g,out){
+  for(const f of g.space.nearby(g.p,'containers',17,g.room)){
+    if(!f.sprays||f.kind!=='berry')continue
+    const table=gatheringFor(f)
+    if(!table)continue
+    const [crop]=Object.keys(table.stock)
+    if(g.cache[f.id]&&!g.cache[f.id][crop]&&!hasRegrown(g,f))continue
+    out.push({id:'fruit/'+f.id,type:'fruit',crop,p:f.p,y:f.y-.45,u:[1,0],sprays:f.sprays})
+  }
+}
+
 // Each successful catch adds one interval to the time the square will be
 // fully stocked. Advancing a clock, even across a save, needs no fish ticks.
 export function fishingStock(g,field){
