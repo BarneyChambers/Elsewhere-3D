@@ -25,7 +25,11 @@ function pier(tile,p,u,style,y,gate){
 // The clipped interior carries the silhouette beyond the detail ring.
 // Six points per cross section round the shoulders. Keep just enough
 // space between adjacent caps to avoid coincident faces when intact.
-function hedge(tile,a,b,u,v,y,z,h,len,c,r,post){
+function hedge(tile,a,b,u,v,y,z,h,len,color,r,post,cut){
+  // Whole streets can share the same surveyed hedge colour. Keep some
+  // of it in the bronze, laurel and yew foliage without changing the
+  // original colour used for fence debris.
+  const c=scale(color,.31)+scale(cut===0?0x8b7039:cut===1?0x426d54:0x24483c,.69)
   const m=tile.base,n=tile.near
   // A garden can reach beyond its sector's graded ground grid. Allow
   // for a lower neighbouring surface without moving the fence or path.
@@ -34,18 +38,29 @@ function hedge(tile,a,b,u,v,y,z,h,len,c,r,post){
   const trim=random(hash(a.join('/')+'/clip',tile.seed))
   const ground=t=>y+(z-y)*t/len
   const q=(t,w,lift)=>at(add(add(a,u,t),v,w),ground(t)+lift)
-  const width=trim(.194,.221),shoulder=trim(.59,.78)
-  const leaf=trim(.81,1.03),rise=trim(-.052,.051)
+  const width=trim(.192,.218),shoulder=trim(.51,.67)+(cut===0?.08:cut===1?-.07:0)
+  const leaf=trim(.85,1.04),rise=trim(-.03,.03)
+  const phase=trim(0,6.28)
+  const extent=cut===0?.264:cut===1?.297:.261
+  // A low sweeping bank, a row of rounded bushes, or a taller, loose
+  // screen. Dip at the ends instead of sawing the foliage off square.
+  function crown(t){
+    const edge=Math.max(0,1-Math.min(t,len-t)/Math.min(.48,len*.44))
+    const wave=Math.sin(phase+t*(cut===1?4.9:2.42))
+    const tip=cut===0?-.163+.033*wave:cut===1?-.046+.133*wave:.052+.077*wave
+    return h+tip+rise-.14*edge*edge
+  }
+  const shoulderWidth=cut===1?.38:cut===0?.71:.43
   const caps=[]
   for(let i=0;i<4;i++){
     const end=!i||i===3
     const t=[.003,len*.23,len*.79,len-.003][i]
-    const w=width*(end?.71:trim(.95,1.06)),level=h+rise+(end?-.21:trim(-.14,-.065))
+    const w=width*(end?.68:trim(.95,1.06)),level=crown(t)-.067
     const start=m.n,row=end?[]:null
     for(let k=0;k<6;k++){
       const side=k<3?-1:1,tier=k<3?k:5-k
       const lift=tier===0?-rootDepth:tier===1?level*shoulder:level+side*rise*.52
-      const spread=w*side*(tier===0?.79:tier===1?1:.62)
+      const spread=w*side*(tier===0?.79:tier===1?1:shoulderWidth)
       // Tuck the shoulders behind the cut, leaving the roots joined.
       const tuck=end?(i?-1:1)*tier*.047:0
       const pos=q(t+tuck,spread,lift)
@@ -82,22 +97,26 @@ function hedge(tile,a,b,u,v,y,z,h,len,c,r,post){
     // Start each spray within the core. Draw the outer tips back into
     // the end fans instead of exposing a floating strip in profile.
     const a=x-half,b=x+half
-    const left=Math.min(trim(.245,.29),.168+a*.54),right=Math.min(trim(.248,.293),.168+(len-b)*.54)
+    const left=Math.min(extent*trim(.86,1.06),.156+a*.61),right=Math.min(extent*trim(.83,1.05),.156+(len-b)*.61)
+    const topA=crown(a),topB=crown(b)
+    const top=crown(x)+stagger*.19
     for(const side of [-1,1]){
       const root=width*.77*side
-      const level=.095-rootDepth+stagger*side*.41,top=h+stagger*side*.48+(height-.6)*.45
-      const lean=stagger*1.52
-      n.quad(q(a,root,level),q(b,root*.86,level-.095),q(b,side*right,top),q(a,side*left,top+rise),ink,
+      const level=.095-rootDepth+stagger*side*.41
+      const lean=stagger*1.52,tuft=stagger*side*.24+(height-.6)*.3
+      n.quad(q(a,root,level),q(b,root*.86,level-.095),
+        q(b,side*right,topB+tuft-.096),q(a,side*left,topA+tuft-.088),ink,
         T.leaf,1,1,[v[0]*side+u[0]*lean,.29,v[1]*side+u[1]*lean],8)
     }
     // Two sloping sprays drape out from the trimmed crown. Never
     // extend past the gate or expose a continuous horizontal snow cap.
-    const top=h+stagger*.38+rise*.37
     for(const sign of [-1,1]){
-      const shoulder=top+height*.28-.27+sign*stagger*.21
-      n.quad(q(x-half,-sign*(.105+stagger*.22),top),q(x+half,-sign*(.102-stagger*.27),top+.04),
-        q(x+half,sign*right,shoulder),q(x-half,sign*left,shoulder-.04),
-        scale(ink,1.09),T.leaf,1,1,[v[0]*sign*.42,.83,v[1]*sign*.42],8)
+      const droop=.3-height*.22-sign*stagger*.26
+      // Overlap across the spine, and bury the low ends inside the
+      // outer sprays so a halo of daylight can't open under the snow.
+      n.quad(q(a,-sign*.072,(top+topA)*.5),q(b,-sign*.061,(top+topB)*.5+sign*stagger*.11),
+        q(b,sign*right*.92,topB-droop),q(a,sign*left*.95,topA-droop-.04),
+        scale(ink,1.09),T.leaf,1,1,[v[0]*sign*.63,.72+stagger*sign,v[1]*sign*.63],8)
     }
   }
   for(const sign of [-1,1]){
@@ -106,23 +125,24 @@ function hedge(tile,a,b,u,v,y,z,h,len,c,r,post){
     const end=(t,w,lift)=>q(tip+t*sign*(post&&sign<0&&t>0?.4:1),w,lift)
     for(const side of [-1,1]){
       const facing=[u[0]*sign+v[0]*side*.57,.32,u[1]*sign+v[1]*side*.57]
-      const high=h+trim(-.102,.005)
+      const high=crown(tip-sign*.085)+trim(-.06,.028)
+      const ridge=crown(tip-sign*.26)
       n.quad(end(.023,-side*.114,-rootDepth),end(-.053,side*.156,-rootDepth),
         end(-.043,side*.248,high-.038),end(.131,-side*.125,high-.184),
         scale(c,trim(1.08,1.31)),T.leaf,1,1,facing,8)
       // Tip a second spray over the end so snow follows the crown.
-      n.quad(end(-.251,-side*.075,h+.017),end(-.271,side*.221,high+.035),
-        end(.083,side*.218,high-.091),end(.116,-side*.085,high-.161),
+      n.quad(end(-.289,-side*.075,ridge-.01),end(-.267,side*.182,ridge-.138),
+        end(.063,side*.18,high-.183),end(.112,-side*.086,high-.12),
         scale(c,1.28),T.leaf,1,1,[u[0]*sign*.55+v[0]*side*.38,.88,u[1]*sign*.55+v[1]*side*.38],8)
       // A loose run can leave a bare seam where two sections meet.
       // Wrap a side spray round each corner on sparsely planted lengths.
       if(sprays<9)n.quad(end(.046,side*.169,-.088),end(-.36,side*.156,-.063),
-        end(-.438,side*.262,high+.007),end(.072,side*.203,high-.08),
+        end(-.438,side*.262,ridge-.112),end(.072,side*.194,high-.149),
         scale(c,trim(.94,1.19)),T.leaf,1,1,[v[0]*side+.29*u[0]*sign,.36,v[1]*side+.29*u[1]*sign],8)
     }
   }
 }
-function section(tile,a,b,y,z,style,u,v,r,post){
+function section(tile,a,b,y,z,style,u,v,r,post,cut){
   const {kind,h,color:c}=style
   const m=tile.base,n=tile.near,len=dist(a,b)
   const ribbon=(offset,low,top,color,tex,w=1,ht=1)=>m.quad(at(add(a,v,offset),y+low),at(add(b,v,offset),z+low),
@@ -149,7 +169,7 @@ function section(tile,a,b,y,z,style,u,v,r,post){
     top(.17,foot+.074,0xaf9f86,T.slab,len*.58)
     ribbon(0,foot+.054,h,0x323632,T.iron,Math.round(len/.153))
   }else if(kind==='hedge'){
-    hedge(tile,a,b,u,v,y,z,h,len,c0,r,post)
+    hedge(tile,a,b,u,v,y,z,h,len,c0,r,post,cut)
   }else{
     const brick=kind==='brick',w=brick?.109:.14
     for(const side of [-1,1]){
@@ -172,6 +192,9 @@ export function boundary(tile,plan,start,end,style,gate=false){
   if(total<.83)return
   const r=random(hash(plan.id+'/edge/'+start.join('/'),tile.seed))
   const count=Math.ceil(total/(style.kind==='iron'?3.32:2.47)),u=unit(sub(end,start)),v=normal(u)
+  // One pruning habit for the whole property, independent of the
+  // rolls used for gaps, letterboxes and breakable fence sections.
+  const cut=style.kind==='hedge'?hash(plan.id+'/prune',tile.seed)%3:0
   let connected=false
   for(let i=0;i<count;i++){
     const a=lerp(start,end,i/count),b=lerp(start,end,(i+1)/count)
@@ -187,7 +210,7 @@ export function boundary(tile,plan,start,end,style,gate=false){
     if(post)pier(tile,a,u,style,y,true)
     const first=tile.base.indices.length,detail=tile.near.indices.length
     if(!connected&&!post)pier(tile,a,u,style,y,false)
-    section(tile,a,b,y,z,style,u,v,r,post)
+    section(tile,a,b,y,z,style,u,v,r,post,cut)
     pier(tile,b,u,style,z,false)
     if(['rail','picket','hedge'].includes(style.kind)){
       // Index runs in the two existing batches, with no extra draw per panel.

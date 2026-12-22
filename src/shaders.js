@@ -1959,6 +1959,12 @@ void main(){
        // The outward branch normal applies to both faces of a spray.
        // Flipping it with the camera swaps the lit side halfway through a turn.
        n=normalize(vec3(vn.x,abs(vn.y)+.119,vn.z));
+       if(st.x>7.5){
+         // Fresh snow sits in clusters on the upper leaves. Sample in
+         // world space across overlapping sprays and cut ends.
+         float tuft=noise2(worldXZ*13.+vp.y*2.7);
+         hedgeSnow=smoothstep(.33,.79,tuft*.64+a.r*.36+a.a*.16);
+       }
        albedo*=mix(vec3(.71,.794,.846),vec3(1.075,1.039,.955),smoothstep(.04,.91,st.y));
      }
    }
@@ -1987,7 +1993,9 @@ void main(){
    vec2 coords=vec2(worldXZ.x+worldXZ.y*.57,vp.y-worldXZ.x*.13+worldXZ.y*.23);
    vec4 hedge=texture(book,vec3(coords*vec2(1.67,1.87),14.));
    float leaf=noise2(coords*11.)*.31+noise2(coords*24.)*.24+.45*hedge.r*hedge.a;
-   if(n.y<.65&&leaf<.163)discard;
+   // The dark interior remains behind the open leafy sprays.
+   // Cutting through the core lets bright slits show along a lane.
+   leaf=max(.074,leaf);
    hedgeSnow=smoothstep(.16,.73,leaf*.78+hedge.a*.27);
    albedo*=.52+leaf*1.13;
    ao*=.71+max(n.y,0.)*.33;
@@ -2803,7 +2811,7 @@ void main(){
       float cap=m==16?.69+.28*st.y:.61+.34*st.y;
       // Trimmed sprays use an integral U offset. Let snow lodge on
       // upward growth while the sides retain their evergreen colour.
-      if(m==14&&st.x>7.5)cap*=.07+.72*smoothstep(.34,.97,n.y);
+      if(m==14&&st.x>7.5)cap*=.045+.88*hedgeSnow*smoothstep(.39,.93,n.y);
       coverage=settled(icy,drift,0.)*cap;
     }
    #endif
