@@ -557,6 +557,30 @@ test('a split guest cannot report unknown, distant, wrong-layer or malformed con
   assert.deepEqual(Object.keys(a.killed),[])
 })
 
+test('a street guest can defeat a real night visitor while the leader is underground',()=>{
+  const {a,b,step,host}=interchange()
+  for(const g of [a,b]){
+    g.clock=1190
+    g.space.get(g.p).spawns.push({id:'cafe/door',p:[29,0]})
+  }
+  a.y=-16
+  step()
+  b.horde.seedArea()
+  const visitor=b.enemies.find(z=>z.id==='night/0/1/cafe/door')
+  assert(visitor)
+  b.horde.hurt(visitor,500)
+  step()
+  assert(Object.hasOwn(a.killed,visitor.id))
+  const unknown=['night/1/2/cafe/door','night/0/0/cafe/door','night/0/10/cafe/door',
+    'night/0/1/other','night/0/1/station/guard']
+  host.receive({kind:'intent',seq:12,commands:unknown.map(id=>['condition',id,0,0,false])})
+  assert.deepEqual(Object.keys(a.killed),[visitor.id])
+  a.y=0
+  a.horde.seedArea()
+  assert(a.enemies.some(z=>z.id==='night/0/2/cafe/door'))
+  assert(!a.enemies.some(z=>z.id===visitor.id))
+})
+
 test('a street guest reports a wound while the leader is on the tracks',()=>{
   const {a,b,step}=interchange()
   const z=infected('street',[26,0],a.seedInt)

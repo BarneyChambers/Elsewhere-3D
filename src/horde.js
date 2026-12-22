@@ -27,7 +27,8 @@ import {gearFabric,recoveredGarment} from './wardrobe/population.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
-import {nightWatch,NIGHT_AGGRESSION,pursuitLimit} from './night-watch.js'
+import {nightWatch,NIGHT_AGGRESSION,NIGHT_POPULATION,pursuitLimit} from './night-watch.js'
+import {dayCapacity,nightArrivals,nightPrefix,nightVisitor,retiring,streetWatched,surfaceSites} from './night-population.js'
 import {recoilDistance} from './combat.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
 import {Climbers,clearClimb} from './pursuit-climb.js'
@@ -340,6 +341,24 @@ export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
     wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive})
 }
+function areaInfected(g,d,f,q,group){
+  const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
+  z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
+  z.outfit=dutyRole(z.outfit,z.attire)
+  if(group)z.group=group.id
+  if(f.metro){
+    z.metro=f.metro
+    z.floorY=f.y
+    z.dormant=f.dormant
+  }
+  if(f.room){
+    z.resident={id:f.room,out:f.out}
+    z.floorY=g.space.ground(q)
+    z.yaw=f.yaw
+  }
+  z.radius=f.wreck?2.6:group?5.2:3.6
+  return withInjury(g,z)
+}
 function dropBelongings(g,z){
   if(z.dropped)return
   z.dropped=true
@@ -639,7 +658,7 @@ export class Horde{
   }
   seedArea(sector){
     const g=this.g
-    if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
+    if(g.mode!=='survival'||g.rules?.population===0||g.coopWorld?.following)return
     const sectors=sector?[sector]:g.space.sectors.values()
     const floor=g.space.metro?.(g.p,g.y),underground=!!floor
     // Backing away from a fight still approaches the next group. Only
@@ -648,16 +667,39 @@ export class Horde{
       (g.speed>=.36&&dot(g.velocity,g.velocity)>.09?unit(g.velocity):facing(g.camYaw))
     // A crowded intersection can already fill every slot before descent.
     // Keep the inactive layer for the return trip, outside this layer's budget.
+    const limit=dayCapacity(g),prefix=underground?'':nightPrefix(nightWatch(g))
+    let daylight=limit,visitors=prefix?limit*(NIGHT_POPULATION-1):0
     let remaining=MAX_INFECTED
     // Living metro occupants can leave interest before their home sectors
     // unload. A sector's permanent marks must not keep them from returning.
     const residents=underground?new Set():null
-    let party
+    let party,streets
+    const count=z=>{
+      remaining--
+      if(underground)return
+      if(nightVisitor(z))visitors--
+      else if(!z.force&&!z.id.startsWith('chase/'))daylight--
+    }
     for(const z of g.enemies){
-      if(!!z.metro===underground)remaining--
+      if(!!z.metro===underground)count(z)
       // A legacy co-op transfer may not have recovered its layer yet.
       residents?.add(z.id)
     }
+    // Neighbouring seats seed in sequence before the moving grid is
+    // rebuilt. Share their newly admitted bodies as well as their IDs,
+    // or a second camera can double the budget at dusk and on joining.
+    if(!underground&&g.metroParty?.size>1&&(daylight>0||visitors>0)){
+      streets=new Set(g.enemies.map(z=>z.id))
+      for(const peer of g.metroParty.values()){
+        if(peer===g||peer.dead)continue
+        for(const z of peer.enemies){
+          if(z.metro||streets.has(z.id))continue
+          streets.add(z.id)
+          if(dist2(z.p,g.p)<=populateAt**2&&g.space.get(z.p))count(z)
+        }
+      }
+    }
+    remaining=Math.max(0,remaining)
     const approach=railApproach(floor,forward),reserve=approach?railReserve:0
     const platform=approach&&floor.rail?.station!=null?floor.rail:null
     // Even a single seat in a dedicated room may have a shot in flight
@@ -667,10 +709,10 @@ export class Horde{
     let sleepers
     const addOne=(d,f,group,entry)=>{
       const spawned=d.spawned
-      if(spawned.has(f.id)||!remaining&&!entry?.staged)return
+      if(spawned.has(f.id)||streets?.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
       if(f.room&&g.raids?.holds(f.room))return
-      if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
+      if(f.metro&&g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
         spawned.add(f.id)
         return
       }
@@ -719,12 +761,11 @@ export class Horde{
         }
         if(!q)return
       }
-      // Check the final offset too. Retry a watched spot after the player
-      // looks away instead of deleting an entire gathering or popping it in.
       // A lamp is reversible. Leave the site eligible if its owner packs
       // up or the fire goes out. Check the final offset on its own floor.
       if(g.structures.length&&coveringLight(g,q,f.metro?f.y:f.room?g.space.ground(q):g.space.height(q)))return
-      const visible=f.metro?metroExposed(g,q,f.y):spawnExposed(g,q)
+      // Retry a watched spot once the survivor has looked away.
+      const visible=f.metro?metroExposed(g,q,f.y):streetWatched(g,q)
       if(visible){
         d.deferred??=new Map()
         d.deferred.set(f.id,g.time+1.15)
@@ -747,64 +788,57 @@ export class Horde{
       if(f.metro)residents.add(f.id)
       else spawned.add(f.id)
       d.deferred?.delete(f.id)
-      const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
-      z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
-      z.outfit=dutyRole(z.outfit,z.attire)
-      if(group)z.group=group.id
-      if(f.metro){
-        z.metro=f.metro
-        z.floorY=f.y
-        z.dormant=f.dormant
-      }
-      if(f.room){
-        z.resident={id:f.room,out:f.out}
-        z.floorY=g.space.ground(q)
-        z.yaw=f.yaw
-      }
-      z.radius=f.wreck?2.6:group?5.2:3.6
-      const resident=withInjury(g,z)
+      const resident=areaInfected(g,d,f,q,group)
       if(slot!=null)g.enemies[slot]=resident
       else{
         g.enemies.push(resident)
         remaining--
       }
       if(f.metro)party?.set(f.id,resident)
+      return true
+    }
+    if(!underground){
+      const sites=surfaceSites(g,sectors,limit,this.groups)
+      for(const {d,f,group} of sites){
+        if(daylight<=0||!remaining)break
+        if(addOne(d,f,group))daylight--
+      }
+      if(visitors>0&&remaining)for(const {d,id,p,q} of nightArrivals(g,sites,prefix,limit,streets)){
+        const z=areaInfected(g,d,{id,p},q)
+        z.radius=18
+        g.enemies.push(z)
+        remaining--;visitors--
+        if(!remaining||!visitors)break
+      }
+      return
     }
     // A single platform can span several sectors. Give the nearest guards
     // on this level priority over a whole interchange stacked beneath it.
     const queue=[]
     for(const d of sectors){
       d.spawned??=new Set()
-      if(underground){
-        for(const f of d.spawns){
-          if(!f.metro||d.spawned.has(f.id)||residents.has(f.id))continue
-          const range=dist2(f.p,g.p)
-          // The next stretch must fill before it enters the watched
-          // cone. Give the same line priority at a fresh start too.
-          const far=range>localMetroRange**2
-          if(range>populateAt**2)continue
-          const ahead=approach&&dot(sub(f.p,g.p),forward)>0
-          if(!ahead&&far)continue
-          const deck=approach?g.space.metro(f.p,f.y):undefined
-          const staged=!!(ahead&&approach(deck))
-          if(far&&!staged)continue
-          // Crossing lines are separated by rock. Leave those slots
-          // eligible for when a player actually reaches that line.
-          if(floor.tunnel&&deck?.tunnel&&deck.id!==floor.id&&deck.rail?.line!==floor.rail?.line)continue
-          const dy=Math.abs(f.y-g.y)
-          // Let the island itself use half the reserve while its next
-          // sector is in transit. Another deck cannot use those places.
-          const local=platform&&deck?.rail?.station===platform.station&&deck.rail.line===platform.line
-          const hold=staged?0:local?Math.ceil(reserve/2):reserve
-          if(!staged&&remaining<=hold)continue
-          queue.push({d,f,deck,staged,hold,rank:range+dy*dy*4+(dy>4?32**2:0)})
-        }
-      }else{
-        for(const f of d.spawns)addOne(d,f)
-        if(d.cluster){
-          for(const f of d.cluster.spots)addOne(d,f,d.cluster)
-          if(g.enemies.some(z=>z.group===d.cluster.id))this.groups.set(d.cluster.id,d.cluster)
-        }
+      for(const f of d.spawns){
+        if(!f.metro||d.spawned.has(f.id)||residents.has(f.id))continue
+        const range=dist2(f.p,g.p)
+        // The next stretch must fill before it enters the watched
+        // cone. Give the same line priority at a fresh start too.
+        const far=range>localMetroRange**2
+        if(range>populateAt**2)continue
+        const ahead=approach&&dot(sub(f.p,g.p),forward)>0
+        if(!ahead&&far)continue
+        const deck=approach?g.space.metro(f.p,f.y):undefined
+        const staged=!!(ahead&&approach(deck))
+        if(far&&!staged)continue
+        // Crossing lines are separated by rock. Leave those slots
+        // eligible for when a player actually reaches that line.
+        if(floor.tunnel&&deck?.tunnel&&deck.id!==floor.id&&deck.rail?.line!==floor.rail?.line)continue
+        const dy=Math.abs(f.y-g.y)
+        // Let the island itself use half the reserve while its next
+        // sector is in transit. Another deck cannot use those places.
+        const local=platform&&deck?.rail?.station===platform.station&&deck.rail.line===platform.line
+        const hold=staged?0:local?Math.ceil(reserve/2):reserve
+        if(!staged&&remaining<=hold)continue
+        queue.push({d,f,deck,staged,hold,rank:range+dy*dy*4+(dy>4?32**2:0)})
       }
     }
     if(queue.length>remaining-reserve)
@@ -910,10 +944,15 @@ export class Horde{
     const g=this.g
     if(!leaving&&g.mode==='horde'&&g.enemies.length)this.flow.update(g)
     const removed=new Set()
+    const prefix=nightPrefix(nightWatch(g))
     g.enemies=g.enemies.filter(z=>{
       const far=dist2(z.p,g.p)>(g.mode==='horde'?lastVisible+6:populateAt+10)**2
       if(z.hp>0){
-        if(g.mode!=='horde')return !far
+        if(g.mode!=='horde'){
+          if(far)return false
+          if(retiring(z,prefix)&&dist2(z.p,g.p)>20**2&&!streetWatched(g,z.p,z.floorY))return false
+          return true
+        }
         if(far&&!leaving)this.returnPursuer(z)
         return true
       }
@@ -1260,9 +1299,10 @@ export class Horde{
     if(g.coopWorld?.following)return
     const underground=!!g.space.metro?.(g.p,g.y)
     const watch=nightWatch(g),night=!!watch?.night,aggression=night?NIGHT_AGGRESSION:1
-    if(night!==this.night||watch?.evening!==this.evening){
-      this.night=night
-      this.evening=watch?.evening
+    const prefix=nightPrefix(watch)
+    if(prefix!==this.night){
+      this.night=prefix
+      for(const z of g.enemies)if(retiring(z,prefix))z.wander=0
       this.cooldown=0
     }
     if(underground!==this.underground){
@@ -1411,10 +1451,11 @@ export class Horde{
       const pursuit=pursuitLimit(z,night)
       const tracking=chase&&z.see&&!z.decoy
       if(z.notice&&(!chase||z.force||z.flight||z.attack>0||z.stagger>0||z.missing||tracking&&distance<2.6))z.notice=undefined
+      const leaving=!chase&&retiring(z,prefix)
       if(!chase&&z.wander<=0){
         const r=random(hash(z.id,Math.floor(g.time)))
         z.wander=r(4,9)
-        z.memory=add(z.home,dir(r()*TAU),r(2,z.radius||9))
+        z.memory=leaving?add(z.p,unit(sub(z.p,g.p)),26):add(z.home,dir(r()*TAU),r(2,z.radius||9))
       }
       const aim=tracking&&(distance<3.6||!z.memory)?g.p:z.search||z.memory||z.rally||z.home
       const aimY=z.memoryY??z.rallyY??ground
@@ -1424,7 +1465,8 @@ export class Horde{
       const entry=chase&&!listening&&!z.metro&&approachWindow(g,z)
       if(z.ingress){z.notice=undefined;continue}
       if(!chase){
-        if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47*aggression
+        if(leaving&&dist2(z.p,aim)>1)speed=1.08
+        else if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47*aggression
       }else if(!listening){
         const indoor=entry||(base?floorDestination(g,z,base,building,aim,aimY):null)
         // Use the open entrance directly when a higher floor is hiding
@@ -1523,7 +1565,7 @@ export class Horde{
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
         u=z.push?[-z.push[0],-z.push[1]]:u
       }
-      if(distance>78&&!chase){z.speed=0;continue}
+      if(distance>78&&!chase&&!leaving){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18
       const factor=z.missing?mobility(z):1
       if(speed>0)speed*=factor

@@ -2,6 +2,7 @@ import {dist2,turn,clamp} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
+import {visitorSite} from './night-population.js'
 import {autoWear,items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
 import {observeCondition,populateAt,restoreMetro,withInjury} from './population.js'
@@ -99,6 +100,7 @@ function validActor(row){
 // only for a resident or known spawn near that survivor's observed position.
 // All identity, placement, occupation and belongings still come from the game.
 function findSpawn(g,id){
+  if(id.startsWith('night/'))return visitorSite(g,id)
   for(const d of g.space.sectors.values()){
     const slot=d.spawns.find(f=>f.id===id)||d.cluster?.spots.find(f=>f.id===id)
     if(slot)return slot

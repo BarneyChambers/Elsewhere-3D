@@ -40,7 +40,10 @@ test('outbreaks are seeded from busy places, respect spawn safety and stay clear
   assert.deepEqual(t.cluster,gathering(t))
   const g=world({},t)
   g.readyAtSpawn()
-  assert(g.enemies.length>45)
+  assert.equal(g.enemies.length,20)
+  g.clock=1260
+  g.horde.seedArea()
+  assert.equal(g.enemies.length,200)
   assert(g.enemies.every(z=>dist(g.p,z.p)>26))
   assert.equal(g.horde.reports()[0]?.name,'South Platform')
   const [dead]=g.enemies

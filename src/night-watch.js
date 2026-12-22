@@ -1,4 +1,5 @@
 import {horizon,MINUTES_PER_SECOND} from './climate.js'
+import {dist2} from './geo.js'
 import {RUN_SPEED} from './pace.js'
 
 export const NIGHT_POPULATION=10
@@ -37,4 +38,20 @@ export function nightRunner(z){
 
 export function pursuitLimit(z,night){
   return night&&nightRunner(z)?RUN_SPEED*1.08+(z.pursuit-RUN_SPEED*.84)*2/3:z.pursuit
+}
+
+// Sleeping advances time without simulating movement. In an active
+// district that shortcut is only safe behind a closed exterior. A remote
+// campsite with no nearby infected can still be a quiet place to rest.
+export function nightRestWarning(g,watch){
+  if(!watch?.night||g.benchmark||g.space.metro?.(g.p,g.y))return ''
+  if(!g.enemies.some(z=>z.hp>0&&!z.metro&&dist2(z.p,g.p)<=48**2))return ''
+  if(!g.room)return 'Infected nearby · Get indoors to rest'
+  const home=g.room.stairs?.id||g.room.id
+  if(g.space.open.has(home)&&!g.space.blocked.has(home))return 'Close the front door before sleeping'
+  for(const id in g.brokenPanes){
+    if(g.brokenPanes[id]&&id.startsWith(home+'@')&&id.split('/').at(-2)==='0'&&!g.space.patches.has(id))
+      return 'Board up the broken ground-floor window before sleeping'
+  }
+  return ''
 }

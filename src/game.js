@@ -66,7 +66,7 @@ import {restoreBoats,boatSnapshot} from './boats/records.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {carrySwimmer,immersion} from './swim.js'
-import {seedClimate,tickWeather} from './climate.js'
+import {horizon,seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {climbHeight,headroom,planStep,startVault,vaultStep} from './traversal.js'
 import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from './mantle.js'
@@ -183,6 +183,10 @@ export class Game extends Survival{
       if(mode==='survival')this.bag.lantern=1
       if(this.testKit)grantKit(this)
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
+      // At high latitudes a winter sunrise can be later than the ordinary
+      // start. New survivors still get a full first day to find shelter.
+      if(mode==='survival'&&this.rules.population)
+        this.clock=Math.max(this.clock,Math.ceil(horizon(this.seedInt,0,this.p[1],false)))
       seedClimate(this)
     }
     this.traffic=new RoadLife(this,saved)

@@ -114,5 +114,10 @@ test('late occupants wait until both the camera and the moving car are clear',()
   g.enemies=[]
   t.spawned.clear()
   g.horde.seedArea(t)
-  assert.equal(g.enemies.length,0,'a clock-zero kill is still recorded')
+  assert(!g.enemies.some(z=>z.id==='home/resident'),'a clock-zero kill is still recorded')
+  assert(g.enemies.every(z=>z.id.startsWith('night/')&&!z.resident&&!g.space.room(z.p)))
+  g.clock=720
+  g.horde.prune()
+  g.horde.seedArea(t)
+  assert.equal(g.enemies.length,0)
 })
