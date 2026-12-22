@@ -57,6 +57,8 @@ export class GamePointer{
     this.page=canvas.ownerDocument
     this.requested=false
     this.requestedAt=-Infinity
+    this.releasing=false
+    this.look=null
   }
   get foreground(){
     return !this.page.hidden&&this.page.hasFocus()
@@ -64,14 +66,37 @@ export class GamePointer{
   get locked(){
     return this.page.pointerLockElement===this.canvas
   }
+  // A menu needs the cursor, but closing it with Escape is not a fresh
+  // activation. Only restore a lock we held and released for this menu.
+  // Keyboard navigation, background tabs and drag-only play never opt in.
+  resume(enabled=true){
+    const restore=enabled&&this.look==='menu'&&this.foreground&&this.page.activeElement===this.canvas
+    this.look=restore?'returning':null
+    if(enabled&&!this.releasing)this.request()
+  }
+  get returning(){
+    return this.look==='returning'||this.look==='local'
+  }
+  canLook(target){
+    if(this.locked&&!this.releasing)return true
+    // A browser may require a new gesture. In the meantime, honour
+    // movement only over the focused world, never over a menu or toolbar.
+    return this.returning&&target===this.canvas&&this.page.activeElement===this.canvas&&this.foreground
+  }
+  retryLook(){
+    if(this.look!=='returning'||this.requested||this.releasing||!this.canLook(this.canvas))return
+    if(this.page.defaultView?.navigator.userActivation?.isActive===false)return
+    this.look='local' // one retry per return, even if permission is denied
+    this.request()
+  }
   request(){
-    if(!this.foreground||this.locked||!this.canvas.requestPointerLock)return
+    if(!this.foreground||this.page.pointerLockElement||!this.canvas.requestPointerLock)return
     const browser=this.page.defaultView?.navigator
     // A browser under test can report both focus and an active gesture.
     // Its synthetic clicks must never capture the desktop pointer.
     if(browser?.webdriver)return
     const activation=browser?.userActivation
-    if(activation&&!activation.isActive)return
+    if(activation&&!activation.isActive&&this.look!=='returning')return
     const pending=this.pending={}
     this.requested=true
     this.requestedAt=performance.now()
@@ -88,13 +113,29 @@ export class GamePointer{
     this.pending=null
     this.requested=false
   }
-  release(){
+  release(menu=false){
+    this.look=menu&&this.foreground&&(this.look||this.locked&&this.requested)?'menu':null
     this.cancel()
-    if(this.locked)this.page.exitPointerLock()
+    if(this.locked&&!this.releasing){
+      this.releasing=true
+      this.page.exitPointerLock()
+    }
   }
   accept(){
-    if(!this.locked){this.cancel();return false}
-    if(this.requested&&this.foreground)return true
+    if(!this.locked){
+      // The unlock notification can arrive after a quick Tab / Escape.
+      // Drain it before requesting the next lock so it cannot cancel it.
+      const released=this.releasing
+      this.releasing=false
+      this.cancel()
+      if(!released)this.look=null
+      else if(this.returning&&this.canLook(this.canvas))this.request()
+      return false
+    }
+    if(this.requested&&this.foreground){
+      this.look=null
+      return true
+    }
     this.release()
     return false
   }

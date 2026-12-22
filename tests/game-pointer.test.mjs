@@ -193,3 +193,106 @@ test('only a touch down and up on the same current hotbar slot uses an item',t=>
   assert.equal(tap(59),false)
   assert.deepEqual(used,['slot2','slot3'])
 })
+
+function captured(){
+  const f=fixture(),{canvas,page,pointer}=f
+  page.activeElement=canvas
+  pointer.request()
+  page.pointerLockElement=canvas
+  assert(pointer.accept())
+  return f
+}
+
+test('after Tab and a long inventory visit, Escape restores the previous look without an attack click',()=>{
+  const {state,page,activation,canvas,pointer}=captured()
+  pointer.release(true)
+  page.activeElement={}
+  assert(!pointer.accept())
+  assert.equal(state.releases,1)
+  assert(!pointer.canLook(canvas))
+  activation.isActive=false
+  pointer.release(true) // visit Crafting and return to the backpack
+  page.activeElement=canvas
+  pointer.resume()
+  assert.equal(state.requests,2)
+  assert(pointer.canLook(canvas))
+  assert(!pointer.canLook({}))
+  page.pointerLockElement=canvas
+  assert(pointer.accept())
+  assert(pointer.canLook(canvas))
+  pointer.retryLook()
+  assert.equal(state.requests,2)
+  page.pointerLockElement=null // a real browser unlock still stops look
+  assert(!pointer.accept())
+  pointer.retryLook()
+  assert(!pointer.canLook(canvas))
+  assert.equal(state.requests,2)
+})
+
+test('a quick close waits for the requested unlock instead of cancelling the new lock or pausing',()=>{
+  const {state,activation,canvas,page,pointer}=captured()
+  page.exitPointerLock=()=>{state.releases++}
+  pointer.release(true)
+  assert(pointer.releasing)
+  activation.isActive=false
+  pointer.resume()
+  assert.equal(state.requests,1)
+  page.pointerLockElement=null
+  assert(!pointer.accept())
+  assert.equal(state.requests,2)
+  assert(!pointer.releasing)
+  assert(pointer.canLook(canvas))
+  page.pointerLockElement=canvas
+  assert(pointer.accept())
+})
+
+test('when a browser needs a fresh key, the canvas still turns and a movement key retries only once',async()=>{
+  const {state,activation,canvas,page,pointer}=captured()
+  pointer.release(true)
+  pointer.accept()
+  activation.isActive=false
+  canvas.requestPointerLock=()=>{state.requests++;return Promise.reject(new Error('fresh key required'))}
+  pointer.resume()
+  pointer.retryLook()
+  await Promise.resolve()
+  assert.equal(state.requests,2)
+  assert(!pointer.requested)
+  assert(pointer.canLook(canvas))
+  page.activeElement={}
+  assert(!pointer.canLook(canvas))
+  page.activeElement=canvas
+  pointer.retryLook()
+  assert.equal(state.requests,2)
+  activation.isActive=true
+  pointer.retryLook()
+  await Promise.resolve()
+  pointer.retryLook()
+  assert.equal(state.requests,3)
+  assert(pointer.canLook(canvas))
+  pointer.release()
+  assert(!pointer.canLook(canvas))
+})
+
+test('no borrowed look after blur, a different run, drag mode or a menu opened without capture',()=>{
+  for(const reason of ['blur','hidden','home','drag','unlocked','pending','focus']){
+    const {state,activation,canvas,page,pointer}=['unlocked','pending'].includes(reason)?fixture():captured()
+    if(reason==='pending')pointer.request()
+    page.activeElement=canvas
+    pointer.release(true)
+    pointer.accept()
+    activation.isActive=false
+    if(reason==='blur')state.focus=false
+    if(reason==='hidden')page.hidden=true
+    if(['blur','hidden','home'].includes(reason))pointer.release()
+    state.focus=true;page.hidden=false
+    if(reason==='focus')page.activeElement={}
+    const requests=state.requests
+    pointer.resume(reason!=='drag')
+    assert.equal(state.requests,requests,reason)
+    page.activeElement=canvas
+    activation.isActive=true
+    pointer.retryLook()
+    assert(!pointer.canLook(canvas),reason)
+    assert.equal(state.requests,requests,reason)
+  }
+})

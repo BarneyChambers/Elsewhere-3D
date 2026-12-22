@@ -825,7 +825,8 @@ class App{
       this.game.glasses=0
       if(!['photo','pause','settings','defaults','guide','recovery','leaveWorld'].includes(id))this.game.reload=null
     }
-    this.playing=false;this.release()
+    this.playing=false
+    this.pointer.release(['pack','loot','craft','journal','inspect','map','atlas'].includes(id))
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
       this.cancelledSetup=null
@@ -956,8 +957,8 @@ class App{
     if(this.game.firstWalk&&!this.walkShown){
       this.walkShown=true;write(walkKey,true)
     }
-    if(lock)this.lock()
     canvas.focus({preventScroll:true})
+    this.pointer.resume(lock&&!this.dragOnly&&this.settings.captureMouse)
   }
   clearControls(){discardControls(this)}
   release(){
@@ -1706,12 +1707,13 @@ class App{
       addEventListener(type,e=>this.wheel.deviceChanged(e.gamepad?.index))
     document.addEventListener('pointerlockerror',()=>{
       this.pointer.cancel()
-      if(this.playing&&this.settings.hints&&!this.pointer.locked)
+      if(this.playing&&this.settings.hints&&!this.pointer.locked&&!this.pointer.returning)
         this.game.message('Mouse capture unavailable. Drag on the scene to look around.',5)
     })
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
+      const released=this.pointer.releasing
       const accepted=this.pointer.accept()
       this.dragging=false
       if(!accepted)reconcileMouse(this)
@@ -1719,7 +1721,7 @@ class App{
         this.input.primary=this.input.tap=true
         this.input.maybeTap=false
       }
-      if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
+      if(!released&&!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
@@ -1830,6 +1832,8 @@ class App{
       }
       this.benchmark?.flag('Player input')
       if(e.repeat||!this.keys.press(raw.code,key))return
+      if(this.pointer.returning&&['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))
+        this.pointer.retryLook()
       if(g.placement){
         if(key==='Escape'||key==='Tab'){
           e.preventDefault();delete g.placement;this.keys.clear()
@@ -2101,9 +2105,11 @@ class App{
       if(!e.relatedTarget&&!this.pointer.locked)reconcileMouse(this)
     })
     addEventListener('mousemove',e=>{
-      if(this.graphicsLost||!this.playing||(!this.dragging&&!this.pointer.locked))return
+      if(this.graphicsLost||!this.playing)return
+      const look=this.pointer.canLook(e.target)
+      if(!this.dragging&&!look)return
       reconcileMouse(this,e.buttons)
-      if(!this.dragging&&!this.pointer.locked)return
+      if(!this.dragging&&!look)return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.settings.fps||this.benchmark||this.online?.dedicated)this.input.mouseAt=e.timeStamp
