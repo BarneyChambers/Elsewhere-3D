@@ -3,6 +3,7 @@ import {machinePiece} from './venues/machines.js'
 import {gymTrusses} from './venues/gymnasium.js'
 import {sportFloor} from './venues/sport-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
+import {chapelRoof,choirVault} from './venues/choirs.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
 import {fitPockets} from './pocket-doors.js'
@@ -298,6 +299,7 @@ function lining(m,room,r,style,brokenPanes){
       }
     }
   }
+  if(!room.level&&(room.venue==='bell-gable'&&!room.runner||room.gallery?.choir))return
   return hangPictures(m,room,style)
 }
 function fitting(m,f,y,r,style,room,visited,coarse){
@@ -462,6 +464,7 @@ function makeUpper(base,level,bay,overlook){
     if((shops||stands)&&base.gallery)deckSpace(room,base.gallery)
   }
   if(bay)deckSpace(room,bay)
+  if(base.gallery?.choir&&level!==1)room.gallery=null
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){
       const ps=rect(p,u,w,d)
@@ -554,6 +557,8 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
   if(room.subdivision)commonHall(m,room,style,!!power?.coarse)
+  else if(room.gallery?.choir)choirVault(m,room)
+  else if(room.venue==='bell-gable'&&!room.level&&!room.runner)chapelRoof(m,room)
   else if(style.radial)radialCeiling(m,room,style)
   else if(room.venue==='gymnasium'&&room.gallery){
     if(!room.gallery.deck)gymTrusses(m,room)
@@ -579,7 +584,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     }
     m.beam(at(pt(-1.56,0),y+2.89),at(pt(1.56,0),y+2.89),.041,0x515453,T.metal)
   }
-  if(room.runner){
+  if(room.runner&&!room.gallery?.choir){
     const {p,u,length}=room.runner
     m.flat(p,u,y+.012,1.653,length,0xae8b4e,T.cloth)
     m.flat(p,u,y+.014,1.57,length-.074,room.finish.runner??0x772b24,T.plaid,2,length*.7)

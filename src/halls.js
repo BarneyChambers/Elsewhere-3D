@@ -1,6 +1,7 @@
 import {mallSizes,mallRoom,mallFeature} from './venues/mall-shops.js'
 import {sportSizes,sportPiece,sportRoom} from './venues/sport-rooms.js'
 import {civicSizes,civicPiece,communityRoom} from './venues/community-rooms.js'
+import {naveSizes,navePiece,furnishNave} from './venues/naves.js'
 import {sanctuarySizes,sanctuary,sanctuaryPiece} from './venues/sanctuary.js'
 import {T} from './mesh.js'
 import {add,area,at,dir,normal,sub,dot,clamp,scale,basis,hash,random,TAU} from './geo.js'
@@ -9,7 +10,7 @@ import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
 import {furniture} from './furnishings.js'
 
-export const hallSizes={...sanctuarySizes,...civicSizes,...sportSizes,...mallSizes,pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
+export const hallSizes={...naveSizes,...sanctuarySizes,...civicSizes,...sportSizes,...mallSizes,pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
   alternator:[4.27,4.27,2.19],pump:[4.75,2.26,2.24],fishstall:[3.4,1.53,1.27]}
 
 // Width, depth and height in metres. Imported models use width, height, depth.
@@ -35,7 +36,7 @@ export function hallPlan(room,e,f){
   if(f.wing)for(let i=.4;i<f.wing.depth;i+=.55)clear.push(add(door,e.out,-i))
   clear.push(room.center)
   if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
-  const place=(type,p,u)=>{
+  const place=(type,p,u,moving)=>{
     const [w,d,h]=sizes[type]
     if(!shapeOK(p,u,w+.13,d+.14))return false
     const v=normal(u),local=q=>[Math.abs(dot(u,sub(q,p))),Math.abs(dot(v,sub(q,p)))]
@@ -45,9 +46,15 @@ export function hallPlan(room,e,f){
       if(x<w*.5+threshold&&z<d*.5+threshold+.09)return false
     }
     for(const other of pieces){
+      if(other===moving)continue
       const [x,z]=local(other.p),r=other.w*.5,s=other.d*.5
       const a=Math.abs(dot(other.u,u)),b=Math.abs(dot(other.u,v))
       if(x<r*a+s*b+w*.5+.24&&z<r*b+s*a+d*.5+.24)return false
+    }
+    if(moving){
+      moving.p=p;moving.u=u
+      if(moving.model)moving.theta=-Math.atan2(u[1],u[0])
+      return moving
     }
     const piece={type,p,u,w,d,h}
     if(furniture[type]){
@@ -77,6 +84,7 @@ export function hallPlan(room,e,f){
   }
   const shelf=along('shelf',true)
   arrangeHall(room,e,place,shapeOK,along,style)
+  if(room.gallery?.choir||room.venue==='bell-gable'&&room.level)furnishNave(room,place,shapeOK,shelf)
   return shelf
 }
 
@@ -158,9 +166,15 @@ function arrangeHall(room,e,place,shapeOK,along,r){
   }else if(nave||lecture){
     // The service end faces the entrance. No sitting spot blocks an
     // adjacent seat, the stair or the central strip back to the door.
-    if(depth>6.72)place('lectern',q(0,depth-1.34),u)
+    const altar=nave&&room.venue==='basilica'&&place('highAltar',q(0,depth-1.34),u)
+    if(depth>6.72)place('lectern',q(altar?-1.964:0,depth-1.34),u)
     if(nave&&room.venue&&depth>8){
-      for(const x of [3.5,-3.5,6,-6])if(place('organ',q(x,depth-.836),u))break
+      const piece=room.venue==='parish'?'votiveStand':'organ'
+      const side=room.venue==='stave'?-1:1
+      for(const x of [3.5,-3.5,6,-6]){
+        const f=place(piece,q(side*x,depth-.836),u)
+        if(f){f.design=room.venue;break}
+      }
     }
     const cols=clamp(Math.floor((breadth-.8)/4.68),1,3)
     for(let i=0;i<cols;i++)for(const s of [-1,1]){
@@ -214,6 +228,7 @@ export function hallPiece(m,f,y){
   if(type==='mallPool'||type==='palmTub')return mallFeature(m,f,y)
   if(Object.hasOwn(sportSizes,type))return sportPiece(m,f,y)
   if(Object.hasOwn(civicSizes,type))return civicPiece(m,f,y)
+  if(Object.hasOwn(naveSizes,type))return navePiece(m,f,y)
   if(Object.hasOwn(sanctuarySizes,type))return sanctuaryPiece(m,f,y)
   if(type==='pump'){
     const drum=(a,b,z,r,c,t=T.metal)=>m.beam(at(pt(a,0),y+z),at(pt(b,0),y+z),r,c,t,14,r,true)
