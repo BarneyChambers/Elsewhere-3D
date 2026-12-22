@@ -114,7 +114,7 @@ export function cropSpace(tile,p,height=6,minimum=.56){
   }
   return true
 }
-export function tree(tile,p,id,size,mode='broad',decor=false){
+export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
@@ -142,7 +142,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
     // only the two vertex ranges, before adding the ground vegetation.
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
     if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
-    weeds(tile,p,r,.36,.9,3)
+    if(!bed)weeds(tile,p,r,.36,.9,3)
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
@@ -325,6 +325,7 @@ export function bush(tile,p,r,h,solid=false,canopy){
   if(hidden)return
   tile.shadows.push([p,h,h,0])
   if(solid)tile.solid(p,p,y,h,null,h*.56)
+  return true
 }
 export {rock} from './talus.js'
 // Salt keeps the exposed banks open. Reeds follow brackish hollows,

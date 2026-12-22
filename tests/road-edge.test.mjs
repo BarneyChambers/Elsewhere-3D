@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Batch} from '../src/mesh.js'
+import {Batch,T} from '../src/mesh.js'
 import {add,basis,centerBox,line,linedRoute,normal,sub,unit,width} from '../src/geo.js'
 import {kerbs} from '../src/roadside.js'
 import {roadContact} from '../src/road-grip.js'
@@ -19,6 +19,36 @@ function edgeBlocks(f){
   kerbs(tile,f,[1,0],basis(f.p[0],[1,0]),60,174,350,1)
   return tile.near.n
 }
+
+test('a settled kerbstone meets both ramps even across a streamed sector edge',()=>{
+  const blocks=[]
+  function build(box){
+    const near={
+      drape(){},
+      quad(a,b,c,d,ink,mat){
+        // Only the flat width of the crown has both edges at the same height.
+        if(mat===T.slab&&a[1]===d[1]&&b[1]===c[1])blocks.push({a,b})
+      }
+    }
+    // Match the graded road at x=64. Outside either grid the bank is
+    // 10 cm higher, as on Karlsbygatan where a stone spans the edge.
+    const h=([x])=>x<box[0]||x>box[2]?.1:0
+    const sector={fs:[paved],box,h,seed:47,owns:p=>p[0]>=box[0]&&p[0]<box[2],near}
+    kerbs(sector,paved,[1,0],basis(paved.p[0],[1,0]),box[0]+120,box[2]+120,350,1)
+  }
+  build(home)
+  build(next)
+  assert(blocks.some(({a,b})=>a[1]===.045&&b[1]===.045))
+  for(const sign of [-1,1]){
+    const row=blocks.filter(({a})=>Math.sign(a[2])===sign).sort((l,r)=>l.a[0]-r.a[0])
+    assert(row[0].a[0]<63&&row.at(-1).b[0]>65)
+    for(let i=1;i<row.length;i++){
+      const prev=row[i-1].b,start=row[i].a
+      assert(Math.abs(start[0]-prev[0]-.012)<1e-6)
+      assert.equal(start[1],prev[1])
+    }
+  }
+})
 
 test('the minor shoulder, marked pavement and kerb reserve have one outer limit',()=>{
   const ordinary=roadEdge(main),walk=roadEdge(paved)

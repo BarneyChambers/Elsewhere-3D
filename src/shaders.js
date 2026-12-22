@@ -1357,7 +1357,20 @@ void main(){
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
  float grit=noise2(uv*3.2)*.14;
  ao=(.735+broad+grit*.63)*occl;
- if(m==4||m==15||m==14||(m>=20&&m<=23)){
+ float swept=snowCleared(m)?1.:0.;
+ float paved=m==3?1.:0.;
+ int subcell=groundRed&7;
+ if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
+    (m<=4||m==19)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
+   vec3 blend=walkBlend(st,size);
+   float close=1.-smoothstep(29.,42.,d);
+   swept=mix(swept,smoothstep(.09,.91,blend.z),close);
+   // Keep the edge crisp. Reconstruct the fraction before deciding
+   // which side needs the asphalt underneath the local paving bond.
+   float stone=m==3?1.-blend.y:blend.x;
+   paved=mix(paved,smoothstep(.34,.66,stone),close);
+ }
+ if(m==4||m==15||m==14||(m>=20&&m<=23)||(m==3&&paved<1.)){
    vec3 coarse=tex(11,uv*.051);
    vec3 fine=tex(1,uv*.39);
    vec3 tar=tex(28,uv*.194+coarse.gb*.057);
@@ -1413,13 +1426,7 @@ void main(){
      float slick=smoothstep(.39,.549,wear+.16*grain)*wet;
      albedo*=1.-.32*slick;
      spec+=.18*slick;reflectivity+=.25*slick;
-   }else if(m==3){
-     float enamel=(mask.b-128./255.)*2.;
-     vec3 tint=enamel>0.?vec3(1.12,.684,.478):vec3(.443,.647,.626);
-     albedo=tex(3,uv*.34)*mix(vec3(.94,.989,1.05),tint,abs(enamel));
-     spec+=wet*.21*abs(enamel);
-     ${localPavers}
-   }else albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
+   }else if(m==11)albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
  }else if(m>=24&&m<=26){
    // Running-bond brick, uneven granite setts and staggered pale blocks.
    vec2 courses=uv*(m==24?vec2(3.8,7.6):m==25?vec2(4.3,5.7):vec2(2.,3.));
@@ -1752,20 +1759,21 @@ void main(){
    albedo=mix(albedo,soil,beach);
    spec+=.079*wetSilt;
  }
- float swept=snowCleared(m)?1.:0.;
- int subcell=groundRed&7;
- if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
-    (m<=4||m==19)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
-   vec3 blend=walkBlend(st,size);
-   float close=1.-smoothstep(29.,42.,d);
-   swept=mix(swept,blend.z,close);
-   // Feather the last few centimetres between hard surfaces. The
-   // surveyed street still controls its road paint and vehicle grip.
-   if(m==3&&blend.y>0.)albedo=mix(albedo,vec3(.17,.188,.21)*(.79+grit*2.8),blend.y*close);
-   if(m!=3&&blend.x>0.){
-     vec3 tile=tex(3,uv*.34)*vec3(.94,.989,1.05);
-     albedo=mix(albedo,tile,blend.x*close);
-   }
+ // Use one local stone pattern on both sides of a fractional
+ // texel. Mixing a generic tile here revealed a second, smaller grid
+ // at every slanted joint in cities with their own bond.
+ if(paved>0.){
+   vec3 ground=albedo;
+   float roadSpec=spec,roadReflection=reflectivity;
+   float enamel=(mask.b-128./255.)*2.;
+   vec3 tint=enamel>0.?vec3(1.12,.684,.478):vec3(.443,.647,.626);
+   albedo=tex(3,uv*.34)*mix(vec3(.94,.989,1.05),tint,abs(enamel));
+   spec=wet*(.12+.21*abs(enamel));
+   reflectivity=wet*.07;
+   ${localPavers}
+   albedo=mix(ground,albedo,paved);
+   spec=mix(roadSpec,spec,paved);
+   reflectivity=mix(roadReflection,reflectivity,paved);
  }
  float marking=(mask.b-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
