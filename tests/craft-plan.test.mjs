@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat,aimAt} from './fixture.mjs'
 import {atBench,maxBatch,craftPlan} from '../src/craft-plan.js'
-import {recipeList,recipeFor,renderCraft} from '../src/recipe-panel.js'
+import {recipeList,recipeFor,renderCraft,followRecipe,previousRecipe,revealRecipe} from '../src/recipe-panel.js'
 import {items,preparations} from '../src/items.js'
 
 test('search covers outputs and ingredients, filters by tab and escapes text',()=>{
@@ -114,4 +114,56 @@ test('crafting rejects an overweight exchange before taking any materials',()=>{
   assert(craftPlan(g,r,2).reason)
   assert(!g.craft('satchel',2))
   assert.deepEqual(g.bag,before)
+})
+
+test('a campfire link can return to the automatic first match for Spring water',()=>{
+  const game=world({mode:'explore'}),app={game,group:'Ingredient',data:{ingredient:'water'}}
+  const before=renderCraft(app,game)
+  assert.match(before,/Lit campfire.*data-do="recipe:fire".*<span>Recipe<\/span>/)
+  assert(followRecipe(app,'fire',0))
+  assert.equal(app.group,'All')
+  assert.match(renderCraft(app,game),/data-do="recipeBack".*Back to Camp stew/)
+  assert.equal(previousRecipe(app),0)
+  assert.equal(app.selected,'stew')
+  assert.equal(renderCraft(app,game),before)
+  assert.equal(previousRecipe(app),undefined)
+})
+
+test('ingredient links preserve matching searches and stack the previous filter, selection and scroll position',()=>{
+  const game=world({mode:'explore'}),app={game,group:'All',recipeSearch:'Twine',selected:'satchel'}
+  const before=renderCraft(app,game)
+  assert(followRecipe(app,'thread',26))
+  assert.equal(app.recipeSearch,'Twine')
+  assert.match(renderCraft(app,game),/Back to Canvas satchel/)
+  assert.equal(previousRecipe(app),26)
+  assert.equal(renderCraft(app,game),before)
+
+  assert(game.craft('thread',1))
+  app.selected='ruck'
+  const pack=renderCraft(app,game)
+  assert(followRecipe(app,'thread',190))
+  const twine=renderCraft(app,game)
+  assert.match(twine,/data-do="recipe:cloth"/)
+  assert(followRecipe(app,'cloth',12))
+  assert.equal(app.recipeSearch,'')
+  assert.equal(previousRecipe(app),12)
+  assert.equal(renderCraft(app,game),twine)
+  assert.equal(previousRecipe(app),190)
+  assert.equal(renderCraft(app,game),pack)
+})
+
+test('after making Twine the selected detail and revealed list row agree even when supplies reorder results',()=>{
+  const game=world({mode:'explore'}),app={game,group:'All',selected:'thread'}
+  const position=()=>recipeList(game,'All').findIndex(s=>s.r.id==='thread')
+  const before=position()
+  assert(game.craft('thread',1))
+  assert(position()>before)
+  const html=renderCraft(app,game)
+  assert.match(html,/class="item chosen [^"]*" data-do="select:thread"/)
+  assert.match(html,/<h3>Twine × 2<\/h3>/)
+  const actions=[]
+  const row={parentElement:{scrollTop:0},focus:opts=>actions.push(opts.preventScroll),
+    scrollIntoView:opts=>actions.push([opts.block,row.parentElement.scrollTop])}
+  revealRecipe({querySelector:key=>key==='.recipes .item.chosen'?row:null},65)
+  assert.deepEqual(actions,[true,['nearest',65]])
 })

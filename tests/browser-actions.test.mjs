@@ -198,6 +198,44 @@ test('an Exploration signal names Crew while the journal keeps immediate access 
   assert.equal(game.objective().journal,undefined)
 })
 
+test('journal sections share the same frame and tab order, with a separate shortcut to Training',t=>{
+  const host={querySelectorAll:()=>[],querySelector:key=>key==='.savedMarks'?{}:null}
+  documentFor(t,{getElementById:()=>host})
+  const game=world({mode:'explore'})
+  let order
+  for(const group of ['Condition','Field','Team','Album','Skills','Wildlife','Log','Statistics']){
+    panel({panelId:'journal',group,game})
+    const html=host.innerHTML
+    assert.match(html,/class="sheet wide journalSheet"/)
+    const tabs=html.split('<div class="journalPage">')[0]
+    assert.notEqual(tabs,html)
+    const names=Array.from(tabs.matchAll(/data-do="group:([^"]+)"/g),m=>m[1])
+    order??=names
+    assert.deepEqual(names,order)
+    assert.equal(tabs.match(/aria-current="page"/g)?.length,1)
+    assert.ok(tabs.includes('class="active" data-do="group:'+group+'" aria-current="page"'))
+    if(group==='Condition')assert.match(html,/data-do="training"/)
+    if(group==='Skills')assert.match(html,/id="training" tabindex="-1">Training<.*Circuit · .*<h3>Background/s)
+  }
+})
+
+test('wildlife remembers the chosen plate across Album and Log for this survivor only',t=>{
+  const host={querySelectorAll:()=>[]}
+  documentFor(t,{getElementById:()=>host})
+  const game=world({mode:'explore'})
+  for(const [selected,group,plate] of [['bat','Album',/Plate 10 .*After dark/],['red-fox','Log',/Plate 03 .*Woodland & gardens/]]){
+    panel({panelId:'journal',group:'Wildlife',game,selected})
+    const before=host.innerHTML
+    assert.match(before,plate)
+    assert.ok(before.includes('data-do="select:'+selected+'" aria-pressed="true"'))
+    panel({panelId:'journal',group,game})
+    panel({panelId:'journal',group:'Wildlife',game})
+    assert.equal(host.innerHTML,before)
+  }
+  panel({panelId:'journal',group:'Wildlife',game:world({mode:'explore'})})
+  assert.match(host.innerHTML,/Plate 01 .*Roadside/)
+})
+
 test('marked shop survey leads with the tenant and readable building, preserving raw data and entrance index',t=>{
   const host={querySelectorAll:()=>[]}
   documentFor(t,{getElementById:()=>host})
