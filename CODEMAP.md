@@ -426,7 +426,9 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 ### Regional architecture
 
 - **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [nave fittings](src/venues/naves.js) · [choir vaults](src/venues/choirs.js) · [street visits](src/venues/visits.js)
-- **Source** [schools and medicine](src/venues/education.js) · [campus canopies and practical stations](src/venues/campus.js) · [school and hospital plans](src/venues/campus-layout.js) · [teaching equipment](src/venues/academic-rooms.js) · [emergency and play bays](src/venues/care-bays.js) · [campus interior checks](tests/campus-interiors.test.mjs) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
+- **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
+- **Source** [school and hospital plans](src/venues/campus-layout.js) · [teaching equipment](src/venues/academic-rooms.js) · [emergency and play bays](src/venues/care-bays.js)
+- **Tests** [campus interiors, seating and circulation](tests/campus-interiors.test.mjs)
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Source** [sport and recreation](src/venues/sport.js) · [sports equipment](src/venues/sport-rooms.js) · [gymnasium court and spectator deck](src/venues/gymnasium.js) · [basketball fixtures](src/venues/basketball.js) · [gymnasium checks](tests/gymnasium.test.mjs)
 - **Source** [works and depots](src/venues/industry.js) · [factory entrances](src/venues/factory-front.js) · [industrial machinery](src/venues/machines.js)
