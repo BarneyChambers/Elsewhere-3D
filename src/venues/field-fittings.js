@@ -9,7 +9,32 @@ export const fieldSizes={
   'solar-power':[2.356,.917,1.837],'weather-station':[2.319,1.102,1.922],sawmill:[3.142,1.388,1.778]
 }
 
-export function fieldEquipment({box,post,bar,loop,m,pt},id){
+// Stacks of cut boards, or latched cases for spare instruments. The
+// frame follows the existing bay dimensions, including its upper rail.
+function stores(box,id){
+  const [w,d,h]=fieldSizes[id],timber=id==='sawmill'
+  for(const x of [-1,1])for(const z of [-1,1])
+    box(x*(w*.5-.049),z*(d*.5-.055),0,.096,.107,h,green,T.metal)
+  for(let i=0;i<=3;i++){
+    const y=.064+(h-.149)*i/3
+    box(0,0,y,w-.031,d-.027,.084,iron,T.metal)
+    if(i===3)break
+    if(timber){
+      for(let j=0;j<4;j++)for(const side of [-1,1])
+        box((j%2?.017:-.019),side*d*.213,y+.084+j*.094,w-.256,d*.405,.091,
+          (i+j+side)%3?0xb47d49:0xcc9b61,T.boards)
+    }else for(const side of [-1,1]){
+      const x=side*w*.219,z=d*.343
+      box(x,0,y+.084,w*.403,z*2,.284,blue,T.enamel)
+      box(x,0,y+.368,w*.409,z*2+.018,.084,steel,T.metal)
+      box(x,z,y+.195,.269,.091,.089,iron,T.metal)
+      for(const a of [-1,1])box(x+a*.313,z,y+.311,.071,.061,.108,amber,T.brass)
+    }
+  }
+}
+
+export function fieldEquipment({box,post,bar,loop,m,pt},id,stored){
+  if(stored)return stores(box,id)
   if(id==='seed-bank'){
     box(0,-.308,.068,2.073,.414,1.931,green,T.louver)
     box(0,.123,1.919,2.104,.807,.112,white,T.enamel)

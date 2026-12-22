@@ -201,7 +201,7 @@ export function machinePiece(m,f,y){
   if(Object.hasOwn(marketSizes,f.machine))return marketEquipment(g,f.machine)
   if(Object.hasOwn(waystationSizes,f.machine))return stationEquipment(g,f.machine)
   if(Object.hasOwn(transportSizes,f.machine))return serviceEquipment(g,f.machine)
-  if(Object.hasOwn(fieldSizes,f.machine))return fieldEquipment(g,f.machine)
+  if(Object.hasOwn(fieldSizes,f.machine))return fieldEquipment(g,f.machine,f.stored)
   if(Object.hasOwn(serviceSizes,f.machine))return serviceDesk(g,f.machine)
   if(Object.hasOwn(farmToolSizes,f.machine))return farmPiece(g,f.machine)
   switch(f.machine){

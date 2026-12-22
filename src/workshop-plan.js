@@ -38,11 +38,14 @@ export function workshopPlan(s){
   const entry=s.receive(electric?'displayCase':'counter',lab?'samples':farm?'receiving':'service')
   // Give a specialist station its single machine before filling the
   // remaining bays. The original receiving counter always takes priority.
-  const machine=room.venue
+  const machine=room.venue||room.storageFor
   if(!room.level&&Object.hasOwn(fieldSizes,machine)){
+    // A converted store uses the old machine's exact bay. Retain its
+    // footprint and fitting order so saved inventory and paths still fit.
     const target=point(.526,.591),size=fieldSizes[machine]
-    s.near('table',target,s.front,'workshop',{machine},size)||
-      s.fit('table',target,'workshop',{machine},size)
+    const options=room.storageFor?{machine,stored:true}:{machine}
+    s.near('table',target,s.front,'workshop',options,size)||
+      s.fit('table',target,'workshop',options,size)
   }
   if(!farm)workshop(s,point(side,.829))
   else s.fit('bench',point(side,.781),'packing')

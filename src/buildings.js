@@ -311,7 +311,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       }
     }
     if(home&&!plan.main&&!local&&!room.venue)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
-    else if(!room.venue&&!local&&!plan.main&&w>6&&r()<.74){
+    else if(!room.venue&&!room.storageFor&&!local&&!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       reserve(p,u,.98,.82)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
@@ -432,7 +432,8 @@ export function building(tile,f){
   if(f.polder)canalFront(tile,f,plan,y,top,style)
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
-  if(venue)room.venue=venue.model.id
+  if(venue?.model.storageFor)room.storageFor=venue.model.storageFor
+  else if(venue)room.venue=venue.model.id
   if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
   if(regional)room.architecture=regional.family
@@ -482,7 +483,8 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
-    if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
+    if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)
+      door.venueLeaf=room.storageFor||venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
