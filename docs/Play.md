@@ -200,7 +200,9 @@ Try [meeting Ari on the Rye seed](http://127.0.0.1:4173/#seed=Rye&x=-3959355.630
 
 ## Lanterns and night runners
 
-In Survival, dusk and dawn follow the sun at your location. **Sunset brings ten times the usual street population.** A busy neighbourhood can go from 20 to 200 infected. In smaller settlements each local spawn site draws up to nine extra visitors. Wilderness without spawn sites stays quiet. The infected need a clear, unlit approach beyond your view. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
+In Survival, dusk and dawn follow the sun at your location. **Nightfall in** under the compass counts down in minutes and seconds of play. The watch turns orange and sounds a bell at one minute, then tolls again with ten seconds left. The last five seconds tick down. At sunset, the watch switches to **Dawn in**. The clock pauses with a solo game. Travel, sleep and changing latitude can change the time left.
+
+**Sunset brings ten times the usual street population.** A busy neighbourhood can go from 20 to 200 infected. In smaller settlements each local spawn site draws up to nine extra visitors. Wilderness without spawn sites stays quiet. The infected need a clear, unlit approach beyond your view. Streets you cleared during the day can fill again after dusk. A visitor you kill stays dead for that night, even across midnight and reloads.
 
 At dawn the visitors leave once they lose interest and move out of sight. Anyone already chasing you can keep chasing. The next sunset brings a fresh group. Underground packs, relay reinforcements and challenge waves have their own counts.
 

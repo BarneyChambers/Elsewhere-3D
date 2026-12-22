@@ -1,4 +1,5 @@
 import {lightRadius} from './camp-light.js'
+import {drawWatch,watchClearance} from './watch-hud.js'
 import {drawRaidAlert} from './raid-alert.js'
 import {choiceCaption,offeredChoice} from './interaction-choice.js'
 import {feverLimit,sickLimit} from './condition-guide.js'
@@ -299,6 +300,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   $('hud').classList.toggle('scoped',scope)
   drawRaidAlert(g,$)
   const visible=!scope&&!$('hud').hidden
+  drawWatch(g,$,visible)
   const chart=settings.minimap!==false&&visible
   const quiet=quietControls(g,settings)
   const bottom=$('bottom')
@@ -431,12 +433,13 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   const positions=[]
   let objectiveIndex
   const offscreen=v=>!v||v.x<.04||v.x>.96||v.y<.16||v.y>.77
+  const watch=$('nightWatch'),scale=(settings.hudScale||100)/100
   function badge(x,y,d,cls,type,label=''){
+    if(type==='signal'||cls==='waypoint')y=Math.max(y,watchClearance(watch,x,scale,globalThis.innerWidth,globalThis.innerHeight))
     if(type==='signal'||type==='path'||type==='pin'&&cls==='waypoint')objectiveIndex=positions.length
     else if(cls==='waypoint'&&objectiveIndex!=null){
       // Vehicle markers follow the objective. Reserve a label-sized box
       // in HUD pixels without forcing a layout read on every camera turn.
-      const scale=(settings.hudScale||100)/100
       const dx=positions[objectiveIndex]-x,goalY=positions[objectiveIndex+1]
       const gap=27*scale/innerHeight
       if(Math.abs(dx)*innerWidth<78*scale&&Math.abs(goalY-y)<gap)

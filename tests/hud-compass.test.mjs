@@ -58,7 +58,7 @@ test('each canvas repaints after context restoration and after fonts settle',()=
 function hud(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document})
-  const node=()=>({classList:{toggle(){}},style:{setProperty(){}},setAttribute(){},lastElementChild:{}})
+  const node=()=>({classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},lastElementChild:{}})
   const meter={...node(),firstElementChild:node()}
   const health={...node(),children:[null,node(),meter],lastElementChild:meter}
   const layers={compass:ribbon().canvas,needs:{...node(),firstElementChild:health,children:[health,node(),node(),node(),node()]}}

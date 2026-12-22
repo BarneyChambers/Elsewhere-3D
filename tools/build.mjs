@@ -61,7 +61,7 @@ export async function compile({lightingCheck=false,textPreview}={}){
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
     source('src/ui.css')+source('src/marquee.css')+source('src/inventory.css')+source('src/garage.css')+source('src/tapes.css')+source('src/motor-book.css')+source('src/boats/book.css')+source('src/wildlife.css')+source('src/postcards.css')+source('src/vitals.css')+
-    source('src/wardrobe/studio.css')+source('src/accessibility.css')
+    source('src/wardrobe/studio.css')+source('src/accessibility.css')+source('src/night-watch.css')
   const licenses=noticeMarkup(distributionNotices('game'))
   const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).sort().filter(n=>n.endsWith('.bin'))

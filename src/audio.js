@@ -277,6 +277,15 @@ export class Sound{
       const sound=handling(follow)
       if(sound)layer(sound,event==='drop'?.209:.153,.031,this.randomBetween(.86,1.055))
     }
+    // Stretch the bicycle bell into a distant toll. The answering fifth
+    // rises at sunrise and falls into a low drum on the last light.
+    if(event==='nightfall'){
+      layer('drum',.254,.008,.707)
+      layer('cycleBell',.189,.663,.217)
+      layer('cycleBell',.106,1.415,.192)
+    }
+    if(event==='daybreak')layer('cycleBell',.142,.347,.996)
+    if(event==='duskBell')layer('cycleBell',.095,.383,.397)
     if(event==='clock'){
       for(const offset of [.024,.162,.382,.508])layer('bottle',.18,offset,1.56+offset*.42)
     }

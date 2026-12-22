@@ -1,0 +1,90 @@
+/* The sun sinks behind a woodcut skyline. A short strip below the
+   compass leaves the reticle, objectives and weather on their own axes. */
+#nightWatch{
+ --accent:#ffc56d;--glow:#ff8e2a;--disc:#ffe18e;--ink:#08151c;
+ position:absolute;left:50%;transform:translateX(-50%);top:44px;z-index:2;
+ width:clamp(205px,15.2vw,286px);max-width:33%;text-align:center;
+ font:400 clamp(15px,1.1vw,21px)/1 var(--credit);letter-spacing:.085em;color:#fff7e5;
+ text-shadow:0 1px 3px #070e14;filter:drop-shadow(0 3px 4px #020b1466)
+}
+#nightWatch[data-sky=night]{--accent:#ff9f83;--glow:#b6454c;--disc:#fff3dc}
+#nightWatch[data-sky=dusk]{--accent:#ffac68;--glow:#fc5d24;--disc:#ffce74}
+#nightWatch[data-sky=last]{--accent:#ff8563;--glow:#fe301d;--disc:#ffaf64}
+#nightWatch:is([data-sky=last],[data-reveal=true]){width:clamp(255px,19vw,356px);font-size:clamp(17px,1.33vw,25px)}
+.watchFace{
+ position:relative;display:grid;align-items:center;min-height:4.1em;overflow:hidden;
+ background:linear-gradient(105deg,#0b2630d9 0%,#091823ed 58%,#07131adc);
+ clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 7px)
+}
+.watchFace::before{
+ content:"";position:absolute;inset:0 6px auto;z-index:1;height:1px;
+ background:linear-gradient(90deg,transparent,var(--accent),transparent)
+}
+.watchSky{position:absolute;inset:0 auto 0 0;width:52%;height:100%;color:var(--glow)}
+#nightWatch:not([data-sky=night]) .watchMoon,#nightWatch[data-sky=night] #watchSun{display:none}
+.watchReading{display:grid;justify-items:center;position:relative;padding:.31em 7% .45em 49%;gap:.08em}
+#watchLabel{white-space:nowrap;color:var(--accent);letter-spacing:.107em}
+#watchTime{font:400 2.38em/.97 var(--credit);font-variant-numeric:tabular-nums;letter-spacing:.045em}
+.watchRail{position:absolute;bottom:0;left:4%;right:4%;height:5px;
+ background:repeating-linear-gradient(90deg,#fff7 0 1px,transparent 1px 5%)}
+#watchHand{display:block;height:2px;margin-top:3px;background:var(--accent);transform-origin:left}
+#watchHint{
+ display:inline-block;margin-top:4px;padding:4px 10px;max-width:100%;background:#07151fea;
+ color:#ffe5bd;font:600 1em/1.1 Barlow,sans-serif;letter-spacing:.035em;overflow-wrap:anywhere
+}
+#nightWatch[data-lit=true] #watchHint{color:#a6f5cb}
+#watchHint:empty,#watchTitle:empty{display:none}
+#watchTitle{position:relative;padding:.22em .2em .29em 20%;font:400 2.65em/1 var(--credit);letter-spacing:.082em;
+ text-shadow:1px 2px #1c0c0a,0 0 15px var(--glow);color:#fff2d4}
+#nightWatch[data-reveal=true] .watchSky{left:-12%;opacity:.72}
+#nightWatch[data-reveal=true] :is(.watchReading,.watchRail){display:none}
+#nightWatch[data-reveal=true] #watchHint{color:var(--accent);font-size:1.06em}
+#watchSignal{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:root[data-motion=full] #watchSun{transition:transform .95s linear}
+:root[data-motion=reduced] #watchSun{transform:none!important}
+:root[data-motion=full] #nightWatch[data-reveal=true] #watchTitle{animation:watchRise .78s cubic-bezier(.12,.68,.23,1) both}
+:root[data-motion=full] #nightWatch[data-reveal=true] #watchHint{animation:watchRise .55s ease-out .2s both}
+@keyframes watchRise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+:root[data-contrast=high] #nightWatch :is(.watchFace,#watchHint){background:#020d14;box-shadow:inset 0 0 0 1px var(--accent)}
+:root[data-contrast=high] #watchTitle{background:#020d14;color:white}
+
+/* A raider can interrupt at any hour. Give the warning card the centre
+   while it is active and keep captions clear of the countdown. */
+#hud:has(#raidAlert:not([hidden])) #nightWatch{display:none}
+#hud:has(#nightWatch:not([hidden])):has(#raidAlert[hidden]):not(:has(> #reticle:is(.eye,.shoulder))) #soundCaptions{
+ top:var(--captionsTop,calc(4% + 56px + clamp(113px,8.5vw,159px)))
+}
+@container hud (max-height:580px){
+ #soundCaptions{--captionsTop:calc(3% + 133px)}
+}
+@container hud (max-height:440px){
+ #soundCaptions{--captionsTop:calc(3% + 76px)}
+}
+@container hud (max-width:490px) and (orientation:portrait){
+ #soundCaptions{--captionsTop:auto}
+}
+@container hud (max-width:860px) or (max-height:580px){
+ #hud #nightWatch{top:39px;width:202px;font-size:14px;max-width:34%}
+ #hud #watchTitle{font-size:2em;padding-left:18%}
+ #hud #watchHint{font-size:13px;padding:3px 6px}
+ #hud #watchLabel{letter-spacing:.065em}
+}
+@container hud (min-width:491px) and (max-width:620px){
+ #hud #watchTitle{font-size:1.8em}
+ #hud .watchSky{width:46%}
+ #hud .watchReading{padding-left:42%;padding-right:4%}
+}
+@container hud (max-width:490px){
+ #hud #nightWatch{position:static;grid-column:1/-1;grid-row:3;justify-self:center;max-width:100%;transform:none}
+ #hud .watchFace{min-height:0}
+ #hud .watchReading{padding-block:.17em .35em}
+ #hud #watchTime{font-size:1.9em}
+}
+@container hud (max-height:440px){
+ #hud #watchHint,#hud .watchSky{display:none}
+ #hud .watchFace{min-height:0}
+ #hud .watchReading{display:flex;align-items:center;justify-content:center;gap:7px;padding:.4em .25em .5em}
+ #hud #watchTime{font-size:1.5em}
+ #hud #watchTitle{font-size:1.6em;padding:.36em}
+ #hud #nightWatch{font-size:13px;top:35px}
+}

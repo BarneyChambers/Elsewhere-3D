@@ -71,6 +71,8 @@ const effects={
   swarm:['groan',.388,2,.394,.912,.104]
 }
 const interfaceCues={
+  duskBell:['cycleBell',.241,6,1.8,.403,.008],duskTick:['switch',.134,4,.57,.766,.024],
+  nightfall:['cycleBell',.308,7,3,.289,.005],daybreak:['cycleBell',.202,6,3,.664,.008],
   clock:['switch',.187,5,.56,1.114,.021],mixtape:['switch',.214,5,.77,.88,.017],
   ui:['ui',.172,6,.062,1,.064],back:['back',.158,6,.062,1,.054],
   page:['paper',.205,6,.128,1,.078],shutter:['shutter',.218,6,.122,1,.043],

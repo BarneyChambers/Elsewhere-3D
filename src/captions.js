@@ -10,6 +10,8 @@ import {closestThreats,drivingMix,spatial} from './audio-space.js'
 // Group related sounds so that repeated impacts on one opening cannot
 // fill all three lines or drown out an attack from the other side.
 const alert={
+  duskBell:['Sunset warning bell',3,'watch'],duskTick:['Countdown ticks',2,'watch'],
+  nightfall:['Nightfall bell',3,'watch'],daybreak:['Daybreak chime',3,'watch'],
   warning:['Infected lunge',4,'infected'],hurt:['Hurt',4],parry:['Parried',4],
   groan:['Infected growl',3,'infected'],bash:['Pounding',3,'wall'],
   investigate:['Infected investigating',3,'infected'],spotted:['Infected spot a survivor',3,'infected'],
