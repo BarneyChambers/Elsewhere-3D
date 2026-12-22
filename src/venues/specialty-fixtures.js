@@ -19,7 +19,8 @@ function newBooks({box,post,bar}){
     for(let j=0;j<7;j++){
       const x=(j-3)*.289,h=.246+((j+i)%3)*.056
       box(x,z,y,.234,.238,h,ink[(i*4+j)%5],T.cloth)
-      box(x,z+.108,y+h*.593,.171,.042,.061,cream,T.paper)
+      box(x,z+.108,y+h*.593,.171,.042,.061,cream,T.solid)
+      box(x,z+.131,y+h*.593+.019,.067+.023*(j%3),.007,.016,iron,T.solid)
       box(x-.084,z+.121,y+.013,.014,.02,h-.033,brass,T.brass)
     }
   }

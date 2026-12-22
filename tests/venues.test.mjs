@@ -571,3 +571,40 @@ test('the hotel has a sheltered entrance and usable beds on every floor of its n
     assert.ok(roomBatch(floor).data.every(Number.isFinite))
   }
 })
+
+test('industrial stock drops small parts at street distance and packages never carry evacuation notices',()=>{
+  for(const {id} of industry){
+    const [w,d,h]=machineSizes[id]
+    const f={type:'table',machine:id,p:[0,0],u:[1,0],w,d,h}
+    let near
+    for(const coarse of [false,true]){
+      const batch=new Batch([0,0]),layout=new BatchLayout([0,0])
+      for(const m of [batch,layout]){
+        m.coarse=coarse
+        machinePiece(m,f,0)
+      }
+      assert.equal(layout.n,batch.n,id)
+      const {data,indices}=batch.bake()
+      assert.equal(layout.indices.length,indices.length,id)
+      assert.ok(indices.length>0&&indices.every(i=>i<batch.n),id)
+      if(coarse)assert.ok(indices.length<near,id)
+      else near=indices.length
+      for(let i=0;i<data.length;i+=STRIDE){
+        assert.notEqual(data[i+8],T.paper,id)
+        assert.ok(Math.abs(data[i])<=w/2&&Math.abs(data[i+2])<=d/2,id+' footprint')
+        assert.ok(data[i+1]>=0&&data[i+1]<=h,id+' height')
+      }
+    }
+  }
+})
+
+test('the two produce factories keep a stocked trading floor within the workplace drawing budgets',()=>{
+  for(const id of ['cold-store','cannery']){
+    const {room}=inspectVisit(id)
+    assert.ok(room.fittings.some(f=>f.machine===id))
+    assert.ok(room.fittings.some(f=>f.type==='market'&&f.produce))
+    const full=roomBatch(room),street=roomBatch(room,false,undefined,0,undefined,{coarse:true})
+    assert.ok(full.indices.length<3*65000,id+' inside')
+    assert.ok(street.indices.length<3*10500,id+' street')
+  }
+})

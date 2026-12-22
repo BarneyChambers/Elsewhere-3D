@@ -86,7 +86,7 @@ export function mallKiosk(m,f,y,visited,coarse){
     }else if(vendor===3){
       for(let b=0;b<5;b++){
         const h1=.274+.047*((i+b*2)%5)
-        box(x+(b-2)*.121,-.35,h,.112,.288,h1,colours[(i+b+j)%6],T.paper)
+        box(x+(b-2)*.121,-.35,h,.112,.288,h1,colours[(i+b+j)%6],T.cloth)
       }
     }else if(vendor===4){
       box(x,-.349,h,.52,.257,.335,0x7b8490,T.metal)

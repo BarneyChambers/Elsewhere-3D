@@ -86,7 +86,8 @@ function stalls({box,post}){
         post(a,b,h+.198,.092,.052,c,T.cloth,.051,7)
         post(a,b,h+.245,.018,.035,leaf,T.leaf,.008,5)
       }
-      box(x,z+.23,h-.007,.164,.016,.111,white,T.paper)
+      box(x,z+.23,h-.007,.164,.016,.111,white,T.solid)
+      box(x,z+.241,h+.042,.101,.011,.024,c,T.solid)
     }
   }
 }
@@ -104,14 +105,14 @@ function checkout({box,post,bar}){
   for(let i=0;i<4;i++)box(.864,-.215,1.364+i*.063,.381-.044*i,.014,.033,blue,T.enamel)
   post(-1.117,-.426,.925,.035,.78,iron)
   box(-1.117,-.426,1.641,.23,.227,.317,0x589452,T.light)
-  box(-.401,.128,.947,.409,.326,.446,white,T.paper)
-  box(-.401,.128,1.084,.417,.339,.167,red,T.paper)
+  box(-.401,.128,.947,.409,.326,.446,white,T.solid)
+  box(-.401,.128,1.084,.417,.339,.167,red,T.solid)
   for(const x of [-.782,-.033]){
     post(x,.173,.95,.077,.283,leaf,T.enamel)
     post(x,.173,1.219,.077,.077,leaf,T.enamel,.039)
     post(x,.173,1.292,.039,.131,leaf,T.enamel)
     post(x,.173,1.411,.044,.046,brass,T.metal)
-    post(x,.173,1.016,.079,.146,white,T.paper)
+    post(x,.173,1.016,.079,.146,white,T.solid)
   }
   bar(.54,.439,.952,.537,.144,1.048,.031,red,T.enamel)
 }
@@ -127,7 +128,7 @@ function freezer({box,post,bar}){
     const c=[0x8eb45e,0xe6d1a7,0xd98889,0x7d442f,0xcc8baf,0xefbf54,0xebe9c1,0x956e59][i]
     box(x,z,.885,.35,.393,.041,c,T.cloth)
     for(let j=0;j<4;j++)post(x+(j%2?.086:-.086),z+(j>=2?.084:-.084),.916,.087,.083,c,T.cloth,.047)
-    box(x,z+.152,.946,.116,.037,.087,white,T.paper)
+    box(x,z+.152,.946,.116,.037,.087,white,T.solid)
   }
   for(const s of [-1,1]){
     bar(s*.944,-.526,.831,s*.944,-.526,1.563,.037,iron)

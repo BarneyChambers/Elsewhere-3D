@@ -52,11 +52,12 @@ export function serviceDesk({box,bar,post,loop},id){
       const x=i*.424,z=.073,h=j*.408+.143
       if((i+j+2)%5===0)continue
       if((i+j)%3===0){
-        box(x,z,h,.325,.549,.309,0xb78652,T.paper)
-        box(x,z+.28,h+.062,.127,.026,.097,cream,T.paper)
+        box(x,z,h,.325,.549,.309,0xb78652,T.cloth)
+        box(x,z+.28,h+.062,.127,.026,.097,cream,T.solid)
+        box(x,z,h,.039,.561,.318,0xe0b77f,T.solid)
       }else{
         for(let k=0;k<2+(j+i+2)%3;k++)
-          box(x,.088,h+.042*k,.309,.441,.033,k===1?0xac896b:cream,T.paper)
+          box(x,.088,h+.042*k,.309,.441,.033,k===1?0xac896b:cream,T.solid)
       }
     }
   }else if(id==='bank'){

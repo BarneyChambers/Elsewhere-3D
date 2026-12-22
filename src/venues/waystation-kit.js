@@ -8,10 +8,10 @@ const silver=0x858c85,glass=0x6b9a9e
 export function waystationDesk({box,disc,pole,rod},id){
   if(id==='keeper'){
     // Harbour chart, compass rose and pivoting brass telescope.
-    box(-.262,.002,.001,.517,.012,.417,0x96b3b5,T.paper)
+    box(-.262,.002,.001,.517,.012,.417,0x96b3b5,T.solid)
     for(let i=0;i<6;i++){
       const x=-.476+i*.078
-      box(x,-.083,.016,.068,.004,.131+Math.sin(i*.812)*.099,0xcacb95,T.paper)
+      box(x,-.083,.016,.068,.004,.131+Math.sin(i*.812)*.099,0xcacb95,T.solid)
     }
     disc(-.123,.097,.021,.066,blue)
     disc(-.123,.097,.024,.061,white)
@@ -50,7 +50,7 @@ export function stationEquipment({box,bar,post,m,pt},id){
       box(x,-.031,.144,.774,.658,1.717,green,T.enamel)
       box(x,.289,.764,.681,.077,.397,silver,T.metal)
       box(x,.331,.829,.512,.014,.119,iron,T.dark)
-      box(x,.354,.859,.142,.062,.064,white,T.paper)
+      box(x,.354,.859,.142,.062,.064,white,T.solid)
       box(x,.299,1.293,.589,.044,.363,0x9dc5ac,T.screen)
       box(x,0,1.827,.853,.714,.081,brass,T.metal)
       for(let j=0;j<5;j++)box(x-.186+j*.096,.336,1.037,.065,.014,.061,j===4?red:white,T.enamel)

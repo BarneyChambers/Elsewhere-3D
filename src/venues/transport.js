@@ -156,7 +156,7 @@ export function serviceEquipment({box,bar,post},id){
         bar(x,z,.777,x+.368,z,1.935,.017,iron)
         bar(x+.368,z,.777,x,z,1.935,.017,iron)
       }
-      box(1.165,.831*s,1.327,.347,.055,.353,white,T.paper)
+      box(1.165,.831*s,1.327,.347,.055,.353,white,T.solid)
       for(let j=0;j<8;j++)box(1.056+j*.031,.864*s,1.443,j%2?.019:.008,.018,.136,iron,T.enamel)
       box(-.551,.831*s,1.486,.286,.053,.456,blue,T.enamel)
     }
@@ -166,7 +166,8 @@ export function serviceEquipment({box,bar,post},id){
     box(0,-.211,.927,1.441,.283,.646,steel,T.enamel)
     for(const x of [-.536,0,.536]){
       post(x,.114,.936,.148,.067,iron)
-      post(x,.114,1.016,.109,.214,white,T.paper,.13)
+      post(x,.114,1.016,.109,.214,white,T.solid,.13)
+      post(x,.114,1.101,.12,.058,x===0?red:blue,T.enamel,.128)
       box(x,.057,1.311,.109,.174,.109,iron,T.metal)
       box(x,-.038,1.44,.231,.084,.109,x===0?red:blue,T.screen)
     }
