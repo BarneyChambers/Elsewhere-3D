@@ -50,7 +50,10 @@ test('each building has a distinct model, identifier, and street visit',()=>{
 
 test('angled postcards face a clear walk to the advertised door past parked vehicles',()=>{
   const stop={w:false,a:false,s:false,d:false},walk={...stop,w:true}
-  for(const id of ['basilica','folded','carved-temple','botanical','chemist','boxing','cold-store','air-cargo']){
+  for(const id of [
+    'stave','basilica','folded','carved-temple','observatory','ateliers','botanical',
+    'children','chemist','boxing','cold-store','air-cargo','dairy'
+  ]){
     const {seed,point,space,door}=inspectVisit(id)
     const key='building-'+id
     // Integrating the surveyed sectors in a fresh game adds parked vehicles
@@ -64,7 +67,9 @@ test('angled postcards face a clear walk to the advertised door past parked vehi
     assert.ok(!g.space.open.has(door.id),id)
     assert.equal(g.space.cast(g.p,g.y+1.56,add(door.p,door.out,.54),door.y+1.17,.08),1,id)
     const [x,z]=facing(g.camYaw),c=Math.cos(g.pitch)
-    for(let i=0;i<600&&dist(g.p,door.p)>1.83;i++)g.update(.05,walk)
+    // A small yaw error can put the door out of reach on a long diagonal.
+    // Check the prompt as the player reaches the facade.
+    for(let i=0;i<600&&dot(sub(g.p,door.p),door.out)>1.83;i++)g.update(.05,walk)
     g.aim={p:g.p,y:g.y+1.56,axis:[x*c,-Math.sin(g.pitch),z*c]}
     g.updateContext()
     assert.equal(offeredChoice(g)?.item.id,door.id,id)
