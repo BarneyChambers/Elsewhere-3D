@@ -5,6 +5,7 @@ import {guns,gunIds,starterIds} from './field-kit.js'
 import {blades} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
+import {registerPantry} from './food/pantry.js'
 import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
 import {registerTapes} from './recordings.js'
@@ -41,7 +42,7 @@ provision('crackers','Oat biscuits',.16,16,-3,'A dry ration.')
 provision('chocolate','Chocolate',.1,15,0,'A quick boost.',{energy:14,mood:12})
 provision('berries','Wild berries',.12,9,6,'Fresh fruit. Spoils after two days.',{perish:2880,mood:3})
 provision('greens','Garden greens',.25,15,7,'Freshly harvested.',{perish:2880})
-provision('bread','Bread',.28,25,-2,'A little stale.',{perish:2160})
+provision('bread','Bread',.28,25,-2,'A plain loaf. Eat now or split it for sandwiches.',{perish:2160})
 provision('rice','Rice pouch',.3,17,0,'Makes a filling stew.')
 provision('tea','Herbal tea',.38,2,28,'Warms you up and eases fatigue.',{warmth:26,mood:15,energy:9})
 provision('stew','Camp stew',.63,67,17,'A hot meal for a long walk.',{warmth:20,mood:18,perish:1800})
@@ -144,6 +145,7 @@ registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
 const workshops=registerTrades(item,provision,recipes)
+registerPantry(provision,make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

@@ -154,6 +154,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Move a chosen quantity | [pack](src/inventory.js) · [loot](src/panels.js) → [quantity](src/quantity.js) → [capacity](src/transfer-plan.js) → [dedicated checks](src/server-actions.js) | [quantities](tests/quantity.test.mjs) |
 | Reopen a partial search and finish a stack | [offer](src/interaction-choice.js) → [approach](src/interaction.js) → [reach](src/vicinity.js) → [slot limits](src/packing.js) → [search](src/panels.js) · [pocket layout](src/inventory.css) → [focus and overflow](src/panel-focus.js) | [one or many targets](tests/targeting.test.mjs) · [pickup capacity](tests/inventory.test.mjs) · [keyboard and scrolling](tests/panel-focus.test.mjs) |
 | Wear a set from one source | [vicinity](src/vicinity.js) → [set and capacity](src/wardrobe/dressing.js) → [equipment](src/wardrobe/loadout.js) · [inventory](src/inventory.js) · [private reservations](src/coop-world.js) · [dedicated action](src/server-actions.js) | [outfit changes](tests/wear-set.test.mjs) · [reservations](tests/coop-world.test.mjs) · [pack](tests/inventory.test.mjs) |
+| Stock a pantry and cook a meal | [groceries and recipes](src/food/pantry.js) → [variants](src/recipe-variants.js) · [fixtures](src/stock/fixtures.js) · [inventory drawings](src/item-art/pantry.js) → [held servings](src/food/serving.js) · [nutrition](src/wellbeing.js) | [pantry](tests/pantry.test.mjs) · [batch cooking](tests/craft-plan.test.mjs) |
 | Draw and review inventory items | [items](src/items.js) → [drawing lookup](src/inventory-art.js) · [ink and cloth](src/item-art/ink.js) · [provisions](src/item-art/provisions.js) · [essentials](src/item-art/essentials.js) · [finds](src/item-art/finds.js) · [model tiles](tools/armory-art.mjs) → [gallery](tools/item-art.mjs) | [all item drawings](tests/item-art.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
 | Set a destination without a pointer | [touch targets](src/game-pointer.js) → [map and routing](src/map.js) → [controls and reader updates](src/map-controls.js) · [shop directory](src/directory-panel.js) → [field survey](src/panels.js) · [layout](src/accessibility.css) | [pan, pin, labels and directions](tests/field-map.test.mjs) · [touch and mouse](tests/game-pointer.test.mjs) · [shop entrances](tests/shops.test.mjs) · [signals and survey](tests/browser-actions.test.mjs) |
@@ -690,6 +691,8 @@ Track the local relay, crew, conversations and partner movement, including trave
 
 Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
 
+- **Source** [groceries and dishes](src/food/pantry.js) · [pantry art](src/item-art/pantry.js) · [serving models](src/food/serving.js)
+- **Tests** [pantry](tests/pantry.test.mjs)
 - **Source** [ink and cloth](src/item-art/ink.js) · [provisions](src/item-art/provisions.js) · [essentials](src/item-art/essentials.js) · [finds](src/item-art/finds.js)
 - **Tools** [item drawing audit and gallery](tools/item-art.mjs)
 - **Tests** [inventory art](tests/item-art.test.mjs)

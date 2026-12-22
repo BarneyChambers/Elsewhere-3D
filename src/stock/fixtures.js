@@ -3,12 +3,12 @@ import {lists,pools} from './supplies.js'
 
 // Deliberate repeats give stock a weight without changing item IDs.
 export const trades=lists({
-  coffee:'coffee coffee sugar milk pastry latte brew chocolate',
-  pub:'juice soda crackers juice cheese fish sandwich sausage lemonade',
-  restaurant:'rice onion soup skillet tomato carrot mushroom greens curry',
-  grocery:'apple pear tomato potato onion lemon milk eggs cheese carrot sugar flour water beans rice bread cereal fish',
-  bakery:'bread pastry flour sugar eggs bread pie tart marmalade',
-  butcher:'steak sausage sausage fish eggs freshfish steak',
+  coffee:'coffee coffee sugar milk pastry latte brew chocolate blackTea honey cocoa',
+  pub:'juice soda crackers juice cheese fish sandwich sausage lemonade nuts',
+  restaurant:'rice onion soup skillet tomato carrot mushroom greens curry lentils splitPeas pasta oil spices stockCube paste',
+  grocery:'apple pear tomato potato onion lemon milk eggs cheese carrot sugar flour water beans rice bread cereal fish pasta tuna sweetcorn peaches nutSpread chickpeas lentils cornmeal barley raisins nuts honey',
+  bakery:'bread pastry flour sugar eggs bread pie tart marmalade yeast flour raisins cornmeal cocoa',
+  butcher:'steak sausage sausage fish eggs freshfish steak chicken bacon',
   medical:'firstbox soap tablets tonic bandage wrap salve kit serum serum',
   clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel',
   salon:'perfume soap cloth perfume sewing soap tonic salve',
@@ -29,7 +29,7 @@ export const trades=lists({
   bank:'coins watch coins letter diary tape cell'
 })
 export const homes=lists({
-  meal:'flour rice bread sugar beans soup apple cereal coffee matches water',
+  meal:'flour rice bread sugar beans soup apple cereal coffee matches water pasta chickpeas blackTea lentils',
   traveller:'compass ticket camera postcard water chocolate binoculars',
   letters:'postcard book diary thread letter watch',
   radio:'cassette parts wire fuse radio cell book',
@@ -40,20 +40,21 @@ export const homes=lists({
   clocks:'watch parts wire wire coins cell parts',
   cards:'coins juice crackers chocolate letter coins',
   lateShow:'cassette parts cassette radio cell soda tape',
-  bottling:'marmalade apple pear carrot sugar lemon sugar',
-  pieDay:'flour apple eggs pear flour milk sugar tart',
+  bottling:'marmalade apple pear carrot sugar lemon sugar vinegar salt peaches honey',
+  pieDay:'flour apple eggs pear flour milk sugar tart butter yeast raisins',
   departure:'ticket postcard coins soap pack letter satchel',
   painter:'postcard rag postcard apple diary letter',
   seedlings:'seed seed water compost tomato potato onion mushroom'
 })
 
 export const fittings=lists({
-  kitchen:'matches matches cloth rag soap sugar flour rice thread',larder:'beans beans cereal rice matches bread crackers fish water',
-  kitchenPrep:'cloth milk flour sugar apple carrot eggs water rice',
-  cold:'milk milk eggs cheese tomato steak juice sausage onion carrot mushroom pear greens apple',
-  pantry:'milk eggs cheese apple sausage pear greens juice water water',
-  dairy:'milk eggs eggs milk cheese milk juice',
-  chilledMeat:'steak sausage sausage steak freshfish',
+  kitchen:'matches matches cloth rag soap sugar flour rice salt spices oil vinegar stockCube paste blackTea yeast',
+  larder:'beans beans cereal rice matches bread crackers fish water pasta splitPeas barley lentils cornmeal nutSpread tuna chickpeas sweetcorn peaches',
+  kitchenPrep:'cloth milk flour sugar apple carrot eggs water rice oil paste stockCube salt spices nuts raisins honey',
+  cold:'milk milk eggs cheese tomato steak juice sausage onion carrot mushroom pear greens apple butter cream bacon chicken',
+  pantry:'milk eggs cheese apple sausage pear greens juice water water butter cream bacon',
+  dairy:'milk eggs eggs milk cheese milk juice cream butter',
+  chilledMeat:'steak sausage sausage steak freshfish chicken bacon chicken',
   drinks:'soda juice soda lemonade juice cheese water',
   dispensary:'serum tonic serum salve',paper:'diary book token tape letter postcard cell',
   mail:'letter letter postcard postcard ticket',books:'book book book diary token',

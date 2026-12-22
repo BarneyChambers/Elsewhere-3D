@@ -9,9 +9,9 @@ import {storedCount,roomFor} from './packing.js'
 // lines of stock. The machine can't restock by unloading a tile or a save.
 const staple='water bread bandage soap coffee flour tea gloves matches chocolate seed thread cell'
 const catalogue={
-  coffee:'coffee milk latte sugar juice lemonade pastry',pub:'cheese crackers soda sausage sandwich juice bread',
-  restaurant:'pie soup omelette curry tomato onion rice',grocery:'potato apple tomato sugar eggs milk carrot flour',
-  bakery:'flour bread pastry tart pie sugar eggs',butcher:'sausage steak fish skewers eggs roast',
+  coffee:'coffee milk latte sugar juice lemonade pastry cocoa blackTea honey',pub:'cheese crackers soda sausage sandwich juice bread',
+  restaurant:'pie soup omelette curry tomato onion rice pasta salt spices oil stockCube paste lentils splitPeas',grocery:'potato apple tomato sugar eggs milk carrot flour pasta tuna nutSpread chickpeas sweetcorn peaches vinegar nuts barley',
+  bakery:'flour bread pastry tart pie sugar eggs butter yeast cream raisins cornmeal',butcher:'sausage steak fish skewers eggs roast chicken bacon',
   medical:'tablets tonic soap bandage firstbox salve wrap kit',clothes:'cargo scarf gloves jacket satchel coat boots sewing',
   salon:'perfume soap salve sewing cloth scarf',electronics:'radio cell camera cassette parts wire fuse',
   auto:'service fuel wrench scrap wire parts gloves jack spare chains wax airhorn handbook',hardware:'wrench tape gloves scrap matches wood wire',
@@ -23,6 +23,8 @@ const catalogue={
 const requests=['scrap','coffee','soap','herbs','book','radio','seed','berries','cloth','wire','ticket','bouquet','fish','thread','apple','cassette','freshfish','soup','lemonade']
 const price={camera:22,watch:14,compass:11,binoculars:17,wrench:8,cell:6,soap:3,radio:8,kit:12,service:15,
   fuel:11,coat:14,boots:9,gloves:6,vest:13,trainers:7,pack:18,ruck:25,cargo:11,jacket:12,satchel:7,book:6,
+  yeast:2,salt:2,stockCube:2,honey:5,chicken:6,bacon:5,tuna:4,cream:4,nuts:4,nutSpread:5,oil:4,
+  satay:8,panChicken:8,chickenSoup:7,baconEggs:7,dal:7,pastaBake:8,barleyStew:7,pilaf:7,chowder:7,
   steak:6,sausage:5,omelette:6,curry:9,soup:6,pie:7,tart:7,bandage:3,water:2,berries:2,wire:2,scrap:2,rag:1,cloth:2,seed:2,wood:2}
 const ordinary=staple.split(' ')
 export const tradable=k=>Object.hasOwn(items,k)&&!items[k].throwable&&!items[k].place&&k!=='coins'&&!['gun','blade'].includes(items[k].slot)&&

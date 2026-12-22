@@ -43,6 +43,12 @@ Use the shelf's stable ID and the world seed. A primary draw picks a single unit
 - Run `pnpm stock:rates --item cloth --skill 10 --json` for a machine-readable list of assignments, overrides, bundles and exact rates. These figures cover working stock only. Uniforms, tools and signed issue points have separate rolls. They do not give the odds of a whole building containing an item.
 - Check [the exact probability calculation](../src/stock/drop-table.js) with `pnpm test tests/drop-tables.test.mjs`. Run `pnpm stock:check --districts --json` to count actual locations and check every delivered item against its source, including specialist cases.
 
+## Add a grocery or a meal
+
+1. Enter a grocery or dish in [the pantry](../src/food/pantry.js). All nutrition values are per serving. Enter a negative hydration value for a drying ration. Shelf life uses world minutes. Flag preparation-only ingredients with `ingredient: true` and give them zero effects. A dish needs a cost, a yield and a heat requirement. Cold preparations set the last field to `false`.
+2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/wellbeing.js) to the ingredient. The dish inherits the groups of its base recipe.
+3. Draw a [pantry tile](../src/item-art/pantry.js) and a [held portion](../src/food/serving.js). For a drink, put the glaze and liquid colours in `cups` so the player takes a sip. Test the resulting dish with `pnpm test tests/pantry.test.mjs tests/craft-plan.test.mjs`. The pantry tests check serving geometry, stock, heating, expiry, saving and nutrition.
+
 ## One recipe variation
 
 Try making oatcakes with jam and cereal. The normal version spends berries and cereal. In [recipe-variants.js](../src/recipe-variants.js) extend the existing `trailcakes` row.

@@ -63,6 +63,20 @@ function bag(items,stock,path){
   }
 }
 
+function checkProvision(it,path){
+  for(const key of ['food','water']){
+    const value=it[key]
+    need(Number.isFinite(value)&&value<=100&&value>=(key==='water'?-100:0),path+'.'+key,'invalid nutrition')
+  }
+  for(const key of ['risk','warmth','energy','mood'])if(own(it,key))
+    need(Number.isFinite(it[key])&&it[key]>=0&&it[key]<=100,path+'.'+key,'expected survival points from 0 to 100')
+  if(own(it,'perish'))units(it.perish,path+'.perish')
+  if(own(it,'ingredient'))need(typeof it.ingredient==='boolean',path+'.ingredient','expected a boolean')
+  const effects=['food','water','risk','warmth','energy','mood']
+  if(it.ingredient)need(effects.every(k=>!it[k]),path+'.ingredient','preparation only, cannot apply effects')
+  else need(effects.some(k=>k!=='risk'&&it[k]>0),path,'no consumable benefit')
+}
+
 function checkRecipes({items,skills,trades,recipes}){
   for(const [id,label] of record(skills,'skills'))text(label,'skills.'+id)
   for(const [id,terms] of record(trades,'trades')){
@@ -492,6 +506,7 @@ export function validateContent(data){
     text(it.group,path+'.group')
     number(it.weight,path+'.weight')
     ref(glyphs,it.icon,path+'.icon')
+    if(it.group==='Provisions')checkProvision(it,path)
     if(own(it,'returns'))ref(data.items,it.returns,path+'.returns')
   }
   checkRecipes(data)
