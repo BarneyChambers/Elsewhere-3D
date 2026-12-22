@@ -29,7 +29,7 @@ import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {PlayClock,input,discardControls} from './play-clock.js'
-import {GamePointer,reconcileMouse} from './game-pointer.js'
+import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
@@ -52,6 +52,7 @@ import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
+import {controlActions} from './control-actions.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
@@ -1397,11 +1398,12 @@ class App{
     }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
       const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
-      const request={p}
+      const shop=this.panelId==='map'&&this.map.source?.shop
+      const request={p,shop:shop&&dist(shop.p,p)<.01?shop:undefined}
       this.show('inspect',request)
       try{
         const result=await this.world.ask('details',{p})
-        if(this.panelId==='inspect'&&this.data===request){this.data=result;panel(this)}
+        if(this.panelId==='inspect'&&this.data===request){this.data={...result,shop:request.shop};panel(this)}
       }catch(e){
         if(this.panelId==='inspect'&&this.data===request){request.error=e.message;panel(this)}
       }
@@ -1917,6 +1919,7 @@ class App{
       if(key==='Space')this.input.jump=true
       const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]
       if(id)this.show(id)
+      if(id==='map')$('fieldmap')?.focus()
     })
     addEventListener('keyup',e=>{
       const code=this.keys.release(e.code)
@@ -1948,6 +1951,12 @@ class App{
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
     },{passive:false})
+    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective')},id=>{
+      const g=this.game
+      if(!this.playing||this.loading||this.graphicsLost||!g||g.dead)return
+      if(!controlActions.get(id).contexts.includes(playContext(g)))return
+      this.show(id,id==='journal'?{group:g.objective().journal}:undefined)
+    })
     canvas.onmousedown=e=>{
       if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')

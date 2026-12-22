@@ -139,6 +139,7 @@ input[type=checkbox]{width:18px;height:18px}
 input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44px;flex:1;user-select:text}
 .tabs{display:flex;gap:6px;margin:0 0 22px;border-bottom:1px solid var(--line);overflow:auto}
 .tabs button{color:#b2b6b0;display:flex;align-items:center;gap:7px;white-space:nowrap;text-transform:uppercase;letter-spacing:.067em;font-size:16px;padding:11px 14px;border-bottom:2px solid transparent}
+.tabs .crewSignal{color:var(--warm);font-size:.8em}
 .tabs button.active,.tabs button:hover{color:var(--warm);border-bottom-color:var(--warm)}
 .sheet:has(.tabs [data-do="group:Field"])>.tabs,.sheet:has(.recipes)>.tabs{flex-wrap:wrap;gap:2px 5px;margin-bottom:15px}
 .sheet:has(.tabs [data-do="group:Field"])>.tabs button,.sheet:has(.recipes)>.tabs button{font-size:14px;padding:8px 9px}
@@ -256,7 +257,10 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .survey .setting{align-items:start;font-size:16px;padding:4px 0;min-height:auto}
 .survey .setting>span:first-child{color:#a1b0a4}
 .survey .setting>b{font-weight:500;text-align:right}
+.survey .technical{margin-top:8px;border:1px solid #d1dbc324}
+.survey .technical summary{color:var(--warm);font-size:16px}
 .survey .attrs{margin-top:8px}
+.survey .attrs .setting>span:first-child{min-width:36%}
 .survey .attrs .setting{border:none;padding:3px 0}
 .survey .note,.survey b{overflow-wrap:anywhere}
 .survey .list{max-height:51vh}

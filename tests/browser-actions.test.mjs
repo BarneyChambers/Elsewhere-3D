@@ -183,3 +183,31 @@ test('backup notices remain distinct from checkpoint receipts and cancellation c
     }
   }
 })
+
+test('an Exploration signal names Crew while the journal keeps immediate access to Condition',t=>{
+  const host={querySelectorAll:()=>[]}
+  documentFor(t,{getElementById:()=>host})
+  const game=world({mode:'explore'})
+  game.partner={name:'Jo'}
+  assert.match(game.objective().hint,/J.*Crew.*Signal from Jo/)
+  assert.equal(game.objective().journal,'Crew')
+  panel({panelId:'journal',game})
+  assert.match(host.innerHTML,/active" data-do="group:Condition"/)
+  assert.match(host.innerHTML,/group:Crew" aria-description="Companion request">Crew<span class="crewSignal"/)
+  game.partner=null
+  assert.equal(game.objective().journal,undefined)
+})
+
+test('marked shop survey leads with the tenant and readable building, preserving raw data and entrance index',t=>{
+  const host={querySelectorAll:()=>[]}
+  documentFor(t,{getElementById:()=>host})
+  const data={shop:{name:'Jo & Co',id:'branch',address:'42 South St'},terrain:{name:'Field',elevation:0},p:[0,0],seed:'Unit',
+    features:[{name:'Nearer',id:'other',d:0,tags:{}},{name:'42 South St',id:'branch',d:.2,
+      tags:{building:'commercial','building:levels':'4','elsewhere:fabric':'<long>'},
+      arrival:{p:[1,0],distance:1,label:'Street entrance'}}]}
+  panel({panelId:'inspect',game:world(),data})
+  const html=host.innerHTML
+  assert.match(html,/id="panelTitle">Jo &amp; Co/)
+  assert.match(html,/<details open><summary>42 South St.*Floors.*4.*markEntrance:1.*<details class="technical"><summary>Technical details.*elsewhere:fabric.*&lt;long&gt;.*Nearer/)
+  assert.equal(data.features[0].id,'other')
+})

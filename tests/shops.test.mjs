@@ -163,6 +163,7 @@ test('visits survive leaving town. Seeing map listings or a stale worker reply n
   const cards=directoryPanel(app,g)
   assert.ok(cards.includes('&lt;13&gt; West Street'))
   assert.equal(shopPage(app,0).id,'a')
+  assert.equal(shopPage(app,0).name,'Sunray Motors')
   assert.equal(shopPage(app,0,true).id,'b')
   assert.equal(shopPage(app,0,true).id,'a')
   stampShop(g,{...room,level:1})

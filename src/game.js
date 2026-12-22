@@ -548,7 +548,9 @@ export class Game extends Survival{
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)
-      return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?keyName('journal')+'  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
+      if(this.partner&&!this.partner.joined)
+        return {title:'Explore the world',hint:keyName('journal')+'  ·  Crew  ·  Signal from '+this.partner.name,journal:'Crew'}
+      return goal||{title:'Explore the world',hint:'Open the atlas to travel'}
     }
     const m=this.mission,goal=relayGoal(this)
     if(goal)return goal
