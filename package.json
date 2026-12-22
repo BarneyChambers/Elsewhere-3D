@@ -25,6 +25,8 @@
     "text:preview": "node tools/text-catalogue.mjs --preview",
     "codemap": "node tools/codemap.mjs",
     "codemap:check": "node tools/codemap.mjs --check",
+    "batch": "node tools/prepare-batch.mjs",
+    "batch:check": "node tools/prepare-batch.mjs --check",
     "atlas:check": "node tools/check-atlas.mjs",
     "atlas:survey": "node tools/atlas-survey.mjs",
     "start": "node tools/serve.mjs",
