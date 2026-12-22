@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {LoadControl,startAgain,loadProblem,prepareView,stageHud} from '../src/load-control.js'
+import {LoadControl,launchDraft,startAgain,loadProblem,prepareView,stageHud} from '../src/load-control.js'
 import {loading} from '../src/hud.js'
 import {panel} from '../src/panels.js'
 import {runId} from '../src/saves.js'
@@ -130,4 +130,36 @@ test('preparing the HUD leaves the loading screen in control through cancellatio
   hud.hidden=false
   assert.equal(stageHud(hud),undefined)
   assert.equal(classes.size,0)
+})
+
+test('a cancelled setup keeps its rolled seed, survivor and options, independent of the active save',t=>{
+  const host={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>host}
+  t.after(()=>{delete globalThis.document})
+  const app={seed:'',mode:'horde',outfit:'female-mechanic',siege:true,testKit:false,rememberLook:true,
+    storedLook:{outfit:'hiker'},saved:{seed:'Another'},nonce:777,game:{}}
+  const draft=launchDraft(app,'CoffeeBeans')
+  assert.equal(draft.outfit,'female-mechanic')
+  assert.deepEqual(draft.storedLook,app.storedLook)
+  for(const key of ['saved','nonce','game'])assert(!Object.hasOwn(draft,key))
+  panel({panelId:'new',...draft,fitting:{mount(){}}})
+  assert.match(host.innerHTML,/data-do="mode:horde" aria-pressed="true"/)
+  assert.match(host.innerHTML,/value="CoffeeBeans"/)
+  assert.match(host.innerHTML,/id="siege" type="checkbox" checked/)
+  assert.match(host.innerHTML,/id="rememberLook" type="checkbox" checked/)
+  assert.doesNotMatch(host.innerHTML,/id="testKit" type="checkbox" checked/)
+  assert.match(host.innerHTML,/data-do="roll"/)
+})
+
+test('restoring a draft retains shared view identity, rules and the chosen appearance',()=>{
+  const point=[11.19,-14.15],link={point,seed:'Here',view:{yaw:82}}
+  const app={point,link,mode:'explore',rules:{population:.5},rulesOpen:true,dna:'current',outfit:'hiker'}
+  const draft=launchDraft(app,link.seed)
+  app.link=app.point=null
+  app.dna=undefined
+  assert.equal(draft.link.point,draft.point)
+  assert.equal(draft.link.view.yaw,82)
+  assert.equal(draft.rules.population,.5)
+  assert.equal(draft.rulesOpen,true)
+  assert.equal(draft.dna,'current')
 })

@@ -28,6 +28,14 @@ export class LoadControl{
   }
 }
 
+// A cancelled setup is a one-use draft for the title screen. Keep the
+// exact pin shared with the link for visits and camera views. A blank
+// seed already rolled a world by the time the player saw it loading.
+export function launchDraft(app,seed){
+  const {mode,point,link,rules,rulesOpen,siege,testKit,outfit,dna,rememberLook,storedLook}=app
+  return {seed,mode,point,link,rules,rulesOpen,siege,testKit,outfit,dna,rememberLook,storedLook}
+}
+
 // Let the browser rasterise the HUD under the loading artwork. Keep
 // hidden set until control is actually handed over, and make cleanup
 // immediate on cancellation even if the in-flight draw finishes later.

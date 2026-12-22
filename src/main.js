@@ -1,6 +1,6 @@
 import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
-import {LoadControl,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
+import {LoadControl,launchDraft,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
@@ -52,7 +52,7 @@ import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from './input-keys.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
@@ -402,7 +402,7 @@ class App{
       return this.view.init(outfit,companion,traffic)
     })
   }
-  async start(options){
+  async start(options,draft){
     const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}=options
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
@@ -424,6 +424,7 @@ class App{
       }
     }
     this.releaseRun()
+    this.cancelledSetup=null
     this.loadBegan=performance.now()
     this.endSurvey()
     this.fitting.clear()
@@ -435,8 +436,11 @@ class App{
     const signal=this.online||benchmark?null:this.progress.begin('Cancel loading',this.pointer.foreground,error=>{
       this.opening=false
       this.home()
-      if(error)this.show('startFailed',{retry,problem:loadProblem(error)})
-      else if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved?'continue':'new')+'"]')?.focus()
+      if(error)this.show('startFailed',{retry,draft,problem:loadProblem(error)})
+      else{
+        this.cancelledSetup=draft
+        if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved&&!draft?'continue':'new')+'"]')?.focus()
+      }
     })
     try{
       if(signal)retry=startAgain(options)
@@ -802,10 +806,14 @@ class App{
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
-      const look=readStarterLook()
-      this.storedLook=look
-      this.rememberLook=!!look
-      if(look)Object.assign(this,look)
+      this.cancelledSetup=null
+      if(data?.draft)Object.assign(this,data.draft)
+      else{
+        const look=readStarterLook()
+        this.storedLook=look
+        this.rememberLook=!!look
+        if(look)Object.assign(this,look)
+      }
     }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
@@ -825,7 +833,7 @@ class App{
     }
     if(id==='atlas'){
       $('panel').hidden=true
-      this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
+      this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0],data?.z).catch(e=>this.error(e));return
     }
     clearTimeout(this.menuNotice)
     update('messages','')
@@ -1016,8 +1024,11 @@ class App{
       const [x,y]=g.peer.p
       await this.travel({seed:g.seed,x:x+1.8,y,regroup:true})
     }else if(cmd==='new'){
-      this.rules=standardRules;this.rulesOpen=false
-      this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
+      if(this.cancelledSetup)this.show('new',{draft:this.cancelledSetup})
+      else{
+        this.rules=standardRules;this.rulesOpen=false
+        this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
+      }
     }else if(cmd==='begin'||cmd==='retry'){
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
@@ -1025,7 +1036,7 @@ class App{
       }else{
         const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
           mode:this.mode,siege:this.siege,point:this.point}
-        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce})
+        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
@@ -1067,7 +1078,7 @@ class App{
     }
     else if(cmd==='retryStart'&&this.panelId==='startFailed'){
       const {id,options}=this.data.retry
-      if(options)await this.start(options)
+      if(options)await this.start(options,this.data.draft)
       else await this.openSelection(id)
     }
     else if(cmd==='continue'||cmd==='loadRun'){
@@ -1340,7 +1351,10 @@ class App{
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
-    else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
+    else if(cmd==='reviewTravel'&&this.panelId==='travelFailed'){
+      const {q,platform}=this.data.request
+      if(q&&!q.airfield&&!platform&&!g.trainTrip)this.show('atlas',{p:[q.x,q.y],z:q.z})
+    }else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
       await moveTo(this,{...this.data.request,proceed:k==='proceed'&&this.data.storage})
     }else if(cmd==='platform'&&this.panelId==='travelFailed'&&g.trainTrip)await moveTo(this,returnTicket(g))
     else if(cmd==='lift'&&this.panelId==='departures'){
@@ -1498,12 +1512,16 @@ class App{
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
     })
-    const repeatedChoice=journalClickGuard()
+    const repeatedChoice=journalClickGuard(),afterCancel=cancelClickGuard()
+    document.addEventListener('mousedown',e=>{
+      // Leave keyboard focus where cancellation put it.
+      if(e.button===0&&afterCancel(null,e))e.preventDefault()
+    })
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-do]')
       if(!b)return
       e.preventDefault()
-      if(repeatedChoice(b.dataset.do,e))return
+      if(afterCancel(b.dataset.do,e)||repeatedChoice(b.dataset.do,e))return
       this.cmd(b.dataset.do).catch(err=>this.error(err))
     })
     document.addEventListener('input',e=>{
@@ -1591,6 +1609,7 @@ class App{
     })
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
+      if(launchRepeat(raw,this.panelId)){raw.preventDefault();return}
       if(!raw.repeat)this.audio.unlock()
       if(this.loading&&this.progress.task&&raw.code==='Escape'&&!raw.repeat){
         raw.preventDefault()
