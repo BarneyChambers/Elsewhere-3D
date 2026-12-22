@@ -71,10 +71,11 @@ test('the embedded atlas requires a matching generator before enabling travel or
 })
 
 function field(t,controls=false){
-  const frames=new Map(),labels=[],strokes=[],changes=[]
+  const frames=new Map(),labels=[],ink=[],strokes=[],changes=[]
   let id=0,draws=0
   const ctx=new Proxy({
     measureText(s){labels.push(s);return {width:45}},
+    fillText(text,x,y){ink.push({text,x,y})},
     stroke(){strokes.push(this.strokeStyle)}
   },{get:(o,key)=>o[key]??(()=>{})})
   const canvas=new Proxy({
@@ -105,7 +106,7 @@ function field(t,controls=false){
   map.rect=[-5000,-5000,5000,5000];map.extent=[]
   const step=()=>{const fns=[...frames.values()];frames.clear();for(const fn of fns)fn()}
   map.bind()
-  return {app,map,game,canvas,frames,step,draws:()=>draws,changes,strokes,labels,nodes}
+  return {app,map,game,canvas,frames,step,draws:()=>draws,changes,strokes,labels,ink,nodes}
 }
 
 test('keyboard map has native alternatives, a distinct focus target and a single quiet status',t=>{
@@ -454,4 +455,61 @@ test('leaving a world drops its field map even with a pan and a worker reply in 
   assert.equal(map.extent,null)
   assert.equal(app.map,next)
   assert.equal(typeof canvas.onwheel,'function')
+})
+
+test('Route uses a deliberate choice and respects a later pin, removed choice or objective',async t=>{
+  const {map,game,nodes,app}=field(t,true),calls=[]
+  app.world={ask:async(op,{a,b})=>{calls.push(b);return {p:[a,b],metres:60,seconds:40}}}
+  game.partner={name:'Jo',p:[0,25],health:80}
+  game.fieldNotes=[{kind:'place',text:'Home',p:[60,0]}]
+  const choices=nodes.mapPlace
+  map.draw()
+  assert.match(choices.innerHTML,/^<option value="">Choose a place/)
+  await map.navigate()
+  assert.equal(calls.length,0)
+  const home=map.controls.places.find(v=>v.name==='Home')
+  choices.value=home.key
+  choices.onchange()
+  map.draw()
+  assert(!game.marker)
+  await map.navigate()
+  assert.deepEqual(map.center,[60,0])
+  assert.match(nodes.routestatus.innerHTML,/Walk.*Home/)
+  choices.value=map.controls.places.find(v=>v.name==='Jo').key
+  await map.navigate()
+  choices.value=home.key
+  map.pin([0,5])
+  await map.navigate()
+  map.clearPin()
+  choices.value=home.key
+  game.fieldNotes=[]
+  map.draw()
+  await map.navigate()
+  game.objective=()=>({p:[9,-4]})
+  await map.navigate()
+  assert.deepEqual(calls,[[60,0],[0,25],[0,5],[9,-4]])
+})
+
+test('dense walking maps protect route, compass and scale and retain selectable vehicles',t=>{
+  const {map,game,ink,nodes}=field(t,true)
+  const k=map.k,car=(nick,x,y)=>({nick,p:[(x-map.w/2)/k,(y-map.h/2)/k],parked:true})
+  game.vehicles={a:car('Scale car',45,map.h-20),b:car('North car',26,26),
+    c:car('On route',600,300),d:car('Far car',670,180)}
+  const paint=()=>{ink.length=0;map.draw();return ink.map(q=>q.text)}
+  const base=paint()
+  assert(base.includes('On route')&&base.includes('Far car'))
+  const clearScale=()=>ink.every(q=>q.text==='50 m'||q.x>18+50*k+30||q.y+5<map.h-42)
+  const clearCompass=()=>ink.every(q=>q.text==='N ↑'||q.x>70||q.y-15>=33)
+  assert(clearScale()&&clearCompass())
+  map.pin([110,0],'Library')
+  map.setRoute({p:[game.p,game.marker],metres:110,seconds:60})
+  const walking=paint()
+  assert(!walking.includes('Far car'))
+  assert(walking.some(name=>/Library/.test(name)))
+  assert.match(nodes.mapPlace.innerHTML,/Far car/)
+  map.mode='drive'
+  assert(paint().includes('Far car'))
+  const roadLabel=ink.find(q=>q.text==='On route')
+  assert(!roadLabel||Math.abs(roadLabel.y-5-map.h/2)>=15)
+  assert(clearScale()&&clearCompass())
 })

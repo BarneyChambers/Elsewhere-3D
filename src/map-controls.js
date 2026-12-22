@@ -88,6 +88,8 @@ export class MapControls{
       e.stopPropagation()
       if(!e.repeat||Object.hasOwn(moves,action)||action==='in'||action==='out')this.act(action)
     }
+    const choices=$('mapPlace')
+    if(choices)choices.onchange=()=>this.updatePin()
     const controls=$('mapControls')
     if(controls)controls.onclick=e=>{
       const action=e.target.closest('[data-map]')?.dataset.map
@@ -97,7 +99,11 @@ export class MapControls{
   dispose(){
     clearTimeout(this.speech)
     const controls=$('mapControls')
-    if(this.map.app.map===this.map&&controls)controls.onclick=null
+    if(this.map.app.map===this.map){
+      if(controls)controls.onclick=null
+      const choices=$('mapPlace')
+      if(choices)choices.onchange=null
+    }
     this.places=[]
     this.schedule=null
   }
@@ -123,11 +129,21 @@ export class MapControls{
     const m=this.map,previous=choices.value
     this.places=mapPlaces(m.g,m.center,objective,labels,m.pinName)
     const options=this.places.map(v=>`<option value="${v.key}">${esc(v.name)} · ${v.location}</option>`)
-    update('mapPlace',options.join('')||'<option value="">Move to see nearby places</option>')
-    if(previous&&this.places.some(v=>v.key===previous))choices.value=previous
-    const pin=$('mapPinPlace')
-    if(pin)pin.disabled=!this.places.length
+    // Never treat the first nearby vehicle as a deliberate selection.
+    const prompt=options.length?'Choose a place…':'Move to see nearby places'
+    update('mapPlace','<option value="">'+prompt+'</option>'+options.join(''))
+    const active=m.g.marker&&this.places.find(v=>dist(v.p,m.g.marker)<.01)
+    choices.value=previous&&this.places.some(v=>v.key===previous)?previous:active?.key||''
+    this.updatePin()
     update('mapPosition',esc(this.position(true)))
+  }
+  selectedPlace(){
+    const key=$('mapPlace')?.value
+    return this.places.find(v=>v.key===key)
+  }
+  updatePin(){
+    const pin=$('mapPinPlace')
+    if(pin)pin.disabled=!this.selectedPlace()
   }
   zoom(next){
     const m=this.map,value=clamp(next,.46,4)
@@ -155,7 +171,7 @@ export class MapControls{
       m.draw()
       this.announce('Centred on survivor. '+this.position())
     }else if(action==='place'){
-      const place=this.places.find(v=>v.key===$('mapPlace')?.value)
+      const place=this.selectedPlace()
       if(!place){this.announce('No place selected. Move the map or use Pin centre.');return}
       m.center=place.p.slice()
       m.pin(place.p,place.name)

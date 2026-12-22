@@ -90,3 +90,17 @@ test('dedicated host checks count and live source for both the pack and the open
   assert.ok(!action(g,menuAction('stow','berries',f,2)))
   assert.equal(g.cache.box.berries,10)
 })
+
+test('relay pickup receipts become one summary, even in a bulk transfer with other loot',()=>{
+  for(const bulk of [false,true]){
+    const {g,f}=crate()
+    g.cache.box={fuse:1,cell:1,water:1,beans:1,berries:1,token:2}
+    if(bulk)assert.equal(takeContainer(g,f),7)
+    else for(const id of ['fuse','cell','token'])assert.ok(moveAmount(g,f,id,id==='token'?2:1))
+    assert.equal(g.mission.phase,1)
+    assert.equal(g.messages.filter(m=>m.group==='relay').length,1)
+    assert.equal(g.messages.filter(m=>m.text.startsWith('Relay supplies secured')).length,1)
+    assert.ok(!g.messages.some(m=>/^\+ 1 (Relay fuse|Battery)/.test(m.text)))
+    assert.match(g.messages.at(-1).text,bulk?/Took 7 items/:/2 Station log/)
+  }
+})

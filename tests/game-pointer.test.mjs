@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {GamePointer,reconcileMouse} from '../src/game-pointer.js'
+import {GamePointer,reconcileMouse,bindHudTaps} from '../src/game-pointer.js'
 
 // Pure state model. These tests never touch a real browser, cursor or window.
 function fixture(){
@@ -130,4 +130,34 @@ test('chord releases respect the physical mouse mask and keyboard aim ownership'
   assert.equal(other.game.focus,false)
   assert.equal(other.dragging,true)
   assert.equal(other.input.primary,true)
+})
+
+test('HUD touch taps swallow world input while mouse drags and scene taps pass through',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'getComputedStyle')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'getComputedStyle',old);else delete globalThis.getComputedStyle})
+  globalThis.getComputedStyle=el=>el
+  const el=left=>({visibility:'visible',getBoundingClientRect:()=>({left,right:left+90,top:20,bottom:110})})
+  const opened=[],listeners={},targets={map:el(40),journal:el(150)}
+  bindHudTaps({addEventListener:(k,fn)=>{listeners[k]=fn}},targets,id=>opened.push(id))
+  const down=(x,extra={})=>{
+    let prevented=false
+    const e={clientX:x,clientY:80,pointerType:'touch',pointerId:1,isPrimary:true,...extra,preventDefault(){prevented=true}}
+    listeners.pointerdown(e)
+    return {e,prevented}
+  }
+  for(const x of [40,190]){
+    const {e,prevented}=down(x)
+    assert(prevented)
+    assert.equal(opened.length,x===40?0:1)
+    listeners.pointerup(e)
+  }
+  for(const type of ['mouse','pen'])assert(!down(90,{pointerType:type}).prevented)
+  for(const x of [39,130,140,240])assert(!down(x).prevented)
+  const {e}=down(180)
+  listeners.pointercancel(e);listeners.pointerup(e)
+  down(180);listeners.pointermove({...e,clientX:195});listeners.pointerup(e)
+  down(180);targets.journal.visibility='hidden';listeners.pointerup(e)
+  assert(!down(180).prevented)
+  assert(down(70,{isPrimary:false}).prevented);listeners.pointerup(e)
+  assert.deepEqual(opened,['map','journal'])
 })

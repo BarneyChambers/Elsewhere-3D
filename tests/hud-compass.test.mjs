@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compass,drawHud} from '../src/hud.js'
 import {world} from './fixture.mjs'
+import {bindings} from '../src/key-bindings.js'
 
 function ribbon(){
   const draws=[],listeners={}
@@ -54,7 +55,7 @@ test('each canvas repaints after context restoration and after fonts settle',()=
   assert.equal(other.draws.length,1)
 })
 
-test('markers cast only on screen, keep their nodes during motion and restore after scoping',t=>{
+function hud(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document})
   const node=()=>({classList:{toggle(){}},style:{setProperty(){}},setAttribute(){},lastElementChild:{}})
@@ -64,10 +65,16 @@ test('markers cast only on screen, keep their nodes during motion and restore af
   const directions=[]
   layers.directions={set innerHTML(html){directions.push(html)}}
   layers.markers={set innerHTML(html){
+    this.html=html
     this.children=Array.from(html.matchAll(/class="(?:target |spark)/g),node)
   }}
   const g=world({mode:'explore',testKit:false}),calls=[]
   globalThis.document={getElementById:id=>layers[id]??=node()}
+  return {g,layers,directions,calls}
+}
+
+test('markers cast only on screen, keep their nodes during motion and restore after scoping',t=>{
+  const {g,layers,directions,calls}=hud(t)
   const car={id:'sedan',p:[0,-6],y:0},bag={id:'bag',p:[1,0],y:0}
   g.vehicles={sedan:car}
   g.space.cast=(p,y,q)=>{calls.push(q);return 1}
@@ -110,4 +117,65 @@ test('markers cast only on screen, keep their nodes during motion and restore af
   g.glasses=2;g.directions={next:[0,-8],text:'Ahead',arrow:'↑',remaining:8}
   paint();paint()
   assert.deepEqual(directions,[''])
+})
+
+test('the first walk uses current keys, clears after movement and pairs the objective with its signal',t=>{
+  const {g,layers}=hud(t)
+  t.after(()=>bindings.load())
+  bindings.layout='fr'
+  const cachePos=[0,-9]
+  g.mode='survival'
+  g.mission={cache:'box',cachePos}
+  g.firstWalk={p:g.p.slice(),until:g.time+12}
+  g.objective=()=>({title:'Collect parts',hint:'Abandoned mower',p:cachePos})
+  const paint=()=>drawHud(g,{project:()=>({x:.5,y:.5})},{minimap:false,hints:true},{})
+  paint()
+  assert.match(layers.objective.innerHTML,/Follow <svg/)
+  assert.match(layers.objective.innerHTML,/Move <kbd>Z<\/kbd> <kbd>Q/)
+  g.p=[0,-1];paint()
+  g.p=[0,0];paint()
+  assert.doesNotMatch(layers.objective.innerHTML,/firstWalk/)
+  g.prompt={item:{id:'box',p:cachePos},label:'Search · Abandoned mower',action:'search'}
+  paint()
+  assert.match(layers.prompts.innerHTML,/<kbd>E<\/kbd> Search/)
+  assert.equal(layers.markers.children.length,0)
+  g.prompt=null
+  for(const address of ['33 شارع النور','33 Main Street']){
+    g.objective=()=>({title:'Find Tess',hint:address,p:[0,-39]})
+    paint()
+    assert.ok(layers.objective.innerHTML.includes('<bdi>'+address+'</bdi> · <bdi dir="ltr">39 m</bdi>'))
+  }
+})
+
+test('relay projection stays on its bearing above frame and nearby vehicles clear the primary distance',t=>{
+  const {g,layers}=hud(t)
+  for(const [key,value] of [['innerWidth',1366],['innerHeight',768]]){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]})
+    globalThis[key]=value
+  }
+  const tower=[0,-77],taxi={id:'taxi',p:[0,-9],y:0}
+  g.mission={tower}
+  g.vehicles={taxi};g.space.cast=()=>1
+  g.objective=()=>({title:'Restore the relay',hint:'Install',p:tower})
+  const goal={x:.5,y:.29},car={x:.5,y:.29}
+  const paint=(hudScale=100)=>drawHud(g,{project:p=>p===tower?goal:car},{hudScale,minimap:false,hints:false},{})
+  for(const scale of [100,125,150])for(car.x of [.47,.5,.53]){
+    paint(scale)
+    const [marker,vehicle]=layers.markers.children
+    assert.ok((parseFloat(vehicle.style.top)-parseFloat(marker.style.top))*768>=scale*23)
+    assert.match(layers.markers.html,/77 m.*9 m/)
+  }
+  car.x=.65;paint()
+  assert.equal(layers.markers.children[0].style.top,layers.markers.children[1].style.top)
+  tower[1]=-9;goal.y=-.1
+  for(goal.x of [.28,.5,.72]){
+    paint()
+    assert.equal(layers.markers.children[0].style.left,goal.x*100+'%')
+  }
+  tower[1]=-2
+  g.prompt={action:'relay',label:'Install parts',item:{id:'relay',p:tower}}
+  paint()
+  assert.match(layers.prompts.innerHTML,/Install parts/)
+  assert.doesNotMatch(layers.markers.html,/2 m/)
 })

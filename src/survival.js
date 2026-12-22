@@ -101,7 +101,11 @@ export class Survival {
     if(group)this.clearMessage(group)
     if(this.messages.at(-1)?.text===text)this.messages.pop()
     this.messages.push({text,until:this.time+duration,group})
-    if(this.messages.length>4)this.messages.shift()
+    // Keep the relay receipt visible through bulk transfers.
+    if(this.messages.length>4){
+      const first=this.messages[0]
+      this.messages.splice(first.group==='relay'&&first.until>this.time?1:0,1)
+    }
   }
   log(text){
     this.records.push({text,time:this.date,day:this.day})
@@ -455,7 +459,8 @@ export class Survival {
     if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take',null,1,undefined,{item:id})
-    this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
+    const component=!deposit&&this.mode==='survival'&&this.mission?.phase===missionRules.relay.stages.collect&&relayParts.includes(id)
+    this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name,3.35,component?'relay':undefined)
     if(!deposit)pickedClean(this,f)
     if(!deposit)transcribe(this,f,id)
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)

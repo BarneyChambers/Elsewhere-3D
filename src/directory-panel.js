@@ -36,7 +36,8 @@ export function shopPage(app,k,advance=false){
   const row=book.rows[index]
   if(!row?.length)return
   if(advance)book.page[index]=((book.page[index]||0)+1)%row.length
-  return row[book.page[index]||0]
+  const branch=row[book.page[index]||0]
+  return {...branch,name:companies[index].name}
 }
 
 function card(g,c,book){
