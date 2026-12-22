@@ -77,3 +77,25 @@ test('a swimmer can launch from deep water without moving an existing craft',()=
   assert.deepEqual(b.p,from)
   assert.ok(validFleet(g.snapshot()))
 })
+
+test('Claymoor trial swaps explain only the blocking condition and preserve the current boat until clear',()=>{
+  const g=slip(),solo=boatOrder(7040,{key:'record'}),wing=seaTrial(code).boat
+  assert.ok(startTrial(g,solo))
+  const original=g.helm
+  for(let i=0;i<100&&!original.grounded;i++)advance(g,.1,{w:true})
+  assert.ok(original.grounded)
+  assert.ok(dist(original.p,[333870.2,33107.3])<1)
+  const {error}=launchNearby(g,wing)
+  assert.match(error,/clear of rocks/)
+  assert.doesNotMatch(error,/seats/)
+  assert.equal(g.helm,original)
+  advance(g,2.5,{s:true})
+  advance(g,2.2,{jump:true})
+  const result=launchNearby(g,wing)
+  assert.equal(result.error,undefined)
+  assert.equal(g.helm,result.boat)
+  assert.deepEqual(g.helm.order,wing)
+  g.helm.crew=true
+  assert.match(launchNearby(g,solo).error,/two seats/)
+  assert.equal(g.helm,result.boat)
+})
