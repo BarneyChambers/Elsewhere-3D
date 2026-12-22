@@ -61,7 +61,8 @@ const routes=[
   ['honey','Survey-ae7c4dfd',-32711.82575,-25537.97838,-3.0719,-0.2296,'p2/-8/-6~p2/-9/-6/farm5/house'],
   ['nursery','Halcyon',-22294.20352,-3133.23015,-0.4466,-0.1507,'p0/0/0/river/0/1/bank1/farm33/house'],
   ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house'],
-  ['bunker','Halcyon',-1120.85541,371.82773,-1.2528519,-0.041,'p0/0/0/underworld/8/bore0/branch/shelter',73.47342]
+  ['bunker','Halcyon',-1120.85541,371.82773,-1.2528519,-0.041,'p0/0/0/underworld/8/bore0/branch/shelter',73.47342],
+  ['mall','Halcyon',-1033.47627,86.59943,1.0516,-0.2785,'p0/0/0/ward/2k~baaaaaaaa/lot4-0']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

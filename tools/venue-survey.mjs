@@ -79,7 +79,7 @@ export function inspectVisit(id,land){
   }
   for(const mesh of [sector.base,sector.near,sector.glass,roomBatch(room)])
     assert.ok(mesh.data.every(Number.isFinite),'Invalid mesh for '+key)
-  return {seed,point,room,door,sector,area:Math.abs(area(f.p))}
+  return {seed,point,room,door,sector,space,area:Math.abs(area(f.p))}
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

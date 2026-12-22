@@ -1,13 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
-import {add,dot,middle,rect,sub} from '../src/geo.js'
+import {add,basis,dot,middle,normal,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
 import {doorHeight} from '../src/interaction.js'
 import {roofHeight,roofClear} from '../src/roof-height.js'
 import {occupiedFinish} from '../src/room-palette.js'
+import {localCounter} from '../src/trade.js'
+import {roomBatch} from '../src/interior.js'
+import {mall} from '../src/venues/mall.js'
+import {mallSizes,mallFeature,mallKiosk} from '../src/venues/mall-shops.js'
 import {farms} from '../src/venues/farms.js'
 import {farmLeaf} from '../src/venues/farm-front.js'
 import {industry} from '../src/venues/industry.js'
@@ -302,4 +306,43 @@ test('farm doors follow the two-sided grip, threshold and hinge dimensions',()=>
   assert.equal(door.farmLeaf,'mill')
   assert.ok(room.fittings.some(f=>f.machine==='mill'))
   assert.equal(room.roof.shape,'farm')
+})
+
+test('mall shop units and water feature have collision-sized models',()=>{
+  geometry(mall,18,14,0)
+  geometry(mall,31,24,4.65)
+  const {mallKiosk:size,...features}=mallSizes
+  furnitureSet(features,mallFeature)
+  for(let vendor=0;vendor<6;vendor++)
+    furnitureSet({mallKiosk:size},(m,f,y)=>mallKiosk(m,{...f,vendor},y,0,false))
+})
+
+test('shop counters, two-storey atrium, guarded deck and working tap at the shopping mall',()=>{
+  const {space,room,sector}=inspectVisit('mall')
+  const deck=space.level(room,1),bay=deck.gallery
+  assert.ok(bay?.deck)
+  assert.deepEqual(room.gallery.ring,bay.ring)
+  assert.equal(deck.hall,'community')
+  assert.equal(deck.counter,false)
+  assert.ok(deck.fittings.filter(f=>f.type==='mallKiosk').length>=6)
+  assert.ok(roomBatch(deck).data.every(Number.isFinite))
+  if(room.stairs.levels>2)assert.ok(!space.level(room,2).gallery)
+  const {p,u,w,d,ring}=bay,q=basis(p,u)
+  assert.equal(space.cast(p,room.y+1.68,p,deck.y+1.68),1)
+  for(const a of [q(0,-d*.5-.69),q(w*.5+.72,0)])assert.ok(space.cast(a,room.y+1.68,a,deck.y+1.68)<1)
+  assert.equal(space.ground(p,deck.y),room.y)
+  for(const [i,a] of ring.entries())assert.ok(space.solid(middle(a,ring[(i+1)%4]),deck.y,.334))
+  const vendors=sector.containers.filter(f=>f.counter&&f.room===room.id)
+  assert.equal(new Set(vendors.map(f=>f.place)).size,6)
+  const counters=room.fittings.filter(f=>f.type==='mallKiosk')
+  assert.equal(counters.length,vendors.length)
+  for(const [i,stall] of counters.entries()){
+    const p=add(stall.p,normal(stall.u),1.717)
+    assert.ok(!space.solid(p,room.y,.33,1.71),'inaccessible shop '+i)
+    assert.equal(localCounter({p,y:room.y,room,space})?.id,vendors[i].id)
+  }
+  const tap=sector.fixtures.find(f=>f.room===room.id&&f.type==='water')
+  assert.ok(tap)
+  const a=add(tap.p,normal(room.u),.91)
+  assert.equal(space.cast(a,room.y+1.2,tap.p,tap.y+.26,.025),1)
 })

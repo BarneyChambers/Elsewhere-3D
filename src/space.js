@@ -681,7 +681,7 @@ export class Space{
           if(t<=0||t>=slab)continue
           const point=lerp(p,q,t)
           if(!inShape(point,room)||inWell(s,point))continue
-          if(i===s.levels-1){
+          if(i===s.levels-1||i===1&&room.gallery){
             const bay=this.level(room,i)?.gallery
             if(bay?.deck&&contains(point,bay.ring))continue
           }

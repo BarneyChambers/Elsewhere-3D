@@ -65,3 +65,4 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Plant nursery | Plant nursery · 387 Coalport Road | Halcyon | -22294.2, -3133.2 | `?capture=off&visit=building-nursery` |
 | Smokehouse | Smokehouse · 465 কৃষ্ণবাড়ি সরণি | barney | 15895.5, 17655.6 | `?capture=off&visit=building-smokehouse` |
 | Underground bunker | B-07, U9 Civil Defence | Halcyon | -1120.9, 371.8 | `?capture=off&visit=building-bunker` |
+| Shopping mall | Shopping mall | Halcyon | -1033.5, 86.6 | `?capture=off&visit=building-mall` |

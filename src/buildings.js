@@ -1,3 +1,5 @@
+import {mallAtrium} from './venues/mall.js'
+import {ceilingHoles} from './gallery.js'
 import {farmFront} from './venues/farm-front.js'
 import {factoryFront} from './venues/factory-front.js'
 import {leaseWall} from './venues/leases.js'
@@ -486,7 +488,8 @@ export function building(tile,f){
     }
 
 
-    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
+    if(venue?.model.id==='mall')room.gallery=mallAtrium(venue,s)
+    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)
     room.walls=roomWalls(f)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
