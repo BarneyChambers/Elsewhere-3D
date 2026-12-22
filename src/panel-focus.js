@@ -1,7 +1,7 @@
 // Keep a logical control across replacement of the sheet. No DOM nodes
 // need to survive a render, and menu history stays out of survivor saves.
 const selector='button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href],[tabindex]'
-const panes='.sheet,.list,.invScroll,.locker,.recipeDetails,.motorList,.tabs'
+const panes='.sheet,.journalPage,.list,.invScroll,.locker,.recipeDetails,.motorList,.tabs'
 const controls=host=>Array.from(host.querySelectorAll(selector)).filter(el=>
   el.tabIndex>=0&&!el.closest('[inert],[hidden]')&&el.getClientRects().length)
 const fields=['do','inv','option','key','slot','cell','map','back','id']

@@ -1,5 +1,4 @@
 /* The Boat Yard shares the bound journal and its playback controls. */
-#panel .boatSheet{width:min(1160px,95vw)}
 .boatBook{display:grid;grid-template-columns:minmax(230px,1fr) minmax(320px,2fr) minmax(222px,1fr);gap:clamp(14px,1.7vw,24px);align-items:start}
 .boatBook>*{min-width:0}
 .boatBook .button{gap:6px;min-height:37px;padding:7px 9px;letter-spacing:.04em;font-size:15px}

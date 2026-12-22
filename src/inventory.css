@@ -303,13 +303,9 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 @media(max-width:460px){.tradeSheet{grid-template-columns:minmax(0,1fr)}}
 
 @media(min-width:960px) and (max-height:950px){
- .sheet:has(.tradeSheet){width:min(clamp(910px,124vh,1060px),95vw);padding:clamp(13px,2.05vh,25px) 20px;max-height:96vh}
- .sheet:has(.tradeSheet) header{margin-bottom:4px}
- .sheet:has(.tradeSheet) header h2{font-size:clamp(25px,3.8vh,38px);margin-top:5px}
- .sheet:has(.tradeSheet) .tabs{margin-bottom:10px}
- .sheet:has(.tradeSheet) .tabs button{padding:8px 11px;font-size:18px}
  .tradeSheet{gap:10px}
  .shopSummary{margin:-2px 0 8px}
+ .tradeSheet,.shopSummary{max-width:clamp(842px,117vh,1060px);margin-inline:auto}
  .shopSummary b{font-size:18px}
  .tradeCopy{padding:7px 9px 9px}
  .tradeCopy h4{font-size:20px;margin-bottom:3px}
@@ -320,8 +316,6 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 }
 @media(min-width:960px) and (max-height:735px){
  .tradeCopy{padding:6px 8px}
- .sheet:has(.tradeSheet) header .eyebrow{display:none}
- .sheet:has(.tradeSheet) header .square{width:34px;height:34px}
  .shopSummary .button{min-height:27px;padding-block:2px}
 }
 /* Armoury occupies the paused inventory viewport. */

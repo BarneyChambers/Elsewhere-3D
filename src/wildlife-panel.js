@@ -5,6 +5,7 @@ import {speciesOrder} from './observations.js'
 import {validPrint} from './finds.js'
 import {dist,readableDistance,pad2} from './geo.js'
 
+const selections=new WeakMap()
 const pages={
   'hooded-crow':['Roadside','Look for grey backs along the kerb in daylight. One shout and the whole flock lifts off the tarmac.'],
   'mountain-hare':['Grass & scrub','Watch the grass for a pair of black ear tips. Wait for a hop before you try to follow.'],
@@ -21,7 +22,8 @@ const portrait=i=>`<i class="wildArt" style="background-position:${i%4*100/3}% $
 export function wildlifePanel(app,g){
   const entries=g.sightings||{}
   const recent=speciesOrder.filter(key=>entries[key]).sort((a,b)=>entries[b].day-entries[a].day||entries[b].time.localeCompare(entries[a].time))
-  const selected=speciesOrder.includes(app.selected)?app.selected:recent[0]||speciesOrder[0]
+  if(speciesOrder.includes(app.selected))selections.set(g,app.selected)
+  const selected=selections.get(g)||recent[0]||speciesOrder[0]
   const record=entries[selected],i=speciesOrder.indexOf(selected)
   const [where,desc]=pages[selected]
   const care=domestic(selected)?' Press '+keyText('use')+' again to share water. Feed here on either of the next two days for extra '+
