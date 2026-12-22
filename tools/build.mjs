@@ -89,6 +89,24 @@ export async function compile({lightingCheck=false,textPreview}={}){
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')
+  // Split a platform mismatch by build input without logging the assets themselves.
+  if(process.argv.includes('--parts')||process.env.GITHUB_JOB==='candidate'){
+    const digest=value=>createHash('sha256').update(value).digest('hex')
+    const parts={game,worker,raster,tailor,css,licenceStyle,licenses,atlas,characters:JSON.stringify(report)}
+    for(const [name,value] of Object.entries(parts)){
+      const buf=Buffer.from(value)
+      console.log('Build input',name,buf.length,digest(buf))
+      const sections=[]
+      for(let i=0;i<buf.length;i+=8192)sections.push(digest(buf.subarray(i,i+8192)).slice(0,8))
+      console.log('Build ranges',name,sections.join(' '))
+    }
+    for(const [i,c] of report.characters.entries())console.log('Character input',i,digest(JSON.stringify(c)))
+    console.log('Crowd input',JSON.stringify(report.crowd))
+    for(const line of blocks.split('\n')){
+      const name=line.split('>',1)[0].split('"')[3]
+      console.log('Payload',name,Buffer.byteLength(line),digest(line))
+    }
+  }
   const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=source('src/shell.html')
     .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)
