@@ -56,6 +56,6 @@ const frontages={
 }
 export function frontStock(room){
   if(room.level||room.hall||room.ghost||!Object.hasOwn(frontages,room.business))return
-  const [issue,name]=frontages[room.business]
-  return {issue,name}
+  const [issue,issueName]=frontages[room.business]
+  return {issue,issueName}
 }

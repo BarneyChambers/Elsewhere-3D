@@ -279,6 +279,7 @@ function checkWorld(s){
     check(integer(m.phase,0,4)&&point(m.tower)&&Number.isFinite(m.y)&&
       (m.timer===undefined&&m.phase>=3||Number.isFinite(m.timer))&&
       (m.cache==null||id(m.cache)&&point(m.cachePos)),'relay mission')
+    if(m.shipment!==undefined)check(typeof m.shipment==='boolean','relay shipment')
     if(m.spares!==undefined)for(const [key,value] of entries(m.spares,'relay spares'))
       check(['fuse','cell'].includes(key)&&value===true,'relay spares')
   }

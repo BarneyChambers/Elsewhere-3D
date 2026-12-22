@@ -1,4 +1,4 @@
-import {missionRules,relayParts} from './mission-rules.js'
+import {missionRules,relayParts,relayShipment} from './mission-rules.js'
 import {campIntegrity,healing} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
@@ -353,8 +353,10 @@ export class Survival {
       // Collect both essentials first, even with only a couple of slots left.
       const relay=missionRules.relay,first={}
       for(const id of relayParts){change(bag,id,1);first[id]=bag[id]}
-      bag[relay.weapon]=1
-      change(bag,relay.ammunition,relay.rounds)
+      if(relayShipment(f)){
+        bag[relay.weapon]=1
+        change(bag,relay.ammunition,relay.rounds)
+      }
       return {...first,...bag}
     }
     return bag

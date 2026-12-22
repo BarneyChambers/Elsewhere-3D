@@ -648,7 +648,7 @@ export function panel(app){
       const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
       const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
       const stacks=Object.keys(a).filter(k=>items[k]).length
-      title=f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
+      title=f.issueName||f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'

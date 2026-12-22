@@ -124,7 +124,13 @@ test('authored, cached, emptied and deposited contents survive the new stock rul
   const mission=world({testKit:false},t)
   mission.readyAtSpawn()
   assert.equal(mission.mission.cache,'signal/box')
+  assert.equal(mission.mission.shipment,true)
   assert.ok(!mission.peekLoot(f).warden)
+  // A saved mission may still name a pre-overhaul cabinet.
+  mission.mission.cache=f.id
+  delete mission.mission.shipment
+  const postal=mission.peekLoot(f)
+  assert.ok(postal.cell&&postal.fuse&&!postal.warden&&!postal.ammo)
 })
 
 test('the atlas supplies real storefronts and only their signed ground-floor display carries issued gear',()=>{
@@ -139,7 +145,8 @@ test('the atlas supplies real storefronts and only their signed ground-floor dis
     const [front]=tagged
     assert.equal(front.fitting,'shelf')
     assert.equal(front.issue,key)
-    assert.equal(front.name,frontStock(room).name)
+    assert.equal(front.name,room.name)
+    assert.equal(front.issueName,frontStock(room).issueName)
     assert.equal(frontStock({...room,level:1}),undefined)
     for(const f of fixtures)for(let seed=1;seed<=8;seed++){
       const bag=stockFor(f,seed)

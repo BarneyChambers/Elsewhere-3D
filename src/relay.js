@@ -1,4 +1,4 @@
-import {missionRules,relayParts as parts,relayStages,relayDefence} from './mission-rules.js'
+import {missionRules,relayParts as parts,relayStages,relayDefence,relayShipment} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 import {add,sub,unit,facing,dist,dist2,dot,random,hash,heading,readableDistance} from './geo.js'
 import {withinReach} from './vicinity.js'
@@ -216,8 +216,9 @@ export function siteRelay(g){
     const score=f=>dist(f.p,g.p)+(1-dot(forward,unit(sub(f.p,g.p))))*28
     // A marked relief shipment can be in roadside cargo or luggage. When
     // there is no suitable site, place its own case beside a safe route.
-    cache=s.nearby(g.p,'containers',75).filter(f=>!f.room&&!f.pickup&&!f.fitting&&!f.storage&&!f.metro&&
-      ['crate','car','bag','clothes'].includes(f.kind)&&!Object.hasOwn(g.cache,f.id)&&dist2(f.p,g.p)>5**2&&!s.water(f.p))
+    const post=f=>g.postcard==='broadcast'&&f.post&&!f.room
+    cache=s.nearby(g.p,'containers',75).filter(f=>(relayShipment(f)||post(f))&&
+      !Object.hasOwn(g.cache,f.id)&&dist2(f.p,g.p)>5**2&&!s.water(f.p))
       .sort((a,b)=>score(a)-score(b)).find(f=>accessible(s,f))
     if(!cache){
       const p=s.safeSpot(add(g.p,forward,11),.44,true,24)||s.safeSpot(g.p,.44,true,70)
@@ -235,7 +236,8 @@ export function siteRelay(g){
   }
   if(cache?.id==='signal/box')g.drops.push(cache)
   g.mission={phase:equipped?relayStages.ready:relayStages.collect,tower,y:s.height(tower),timer:relayDefence.seconds,claimed:!!claimed,
-    ...(cache&&{cache:cache.id,cachePos:cache.p,cacheName:cache.id==='signal/box'?'Relay supplies':'Relay supplies · '+(cache.name||'Cargo')}),
+    ...(cache&&{cache:cache.id,cachePos:cache.p,shipment:relayShipment(cache),
+      cacheName:cache.post?cache.name:cache.id==='signal/box'?'Relay supplies':'Relay supplies · '+(cache.name||'Cargo')}),
     ...((previous?.secured||equipped)&&{secured:true})}
   return true
 }

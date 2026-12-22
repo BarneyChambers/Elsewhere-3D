@@ -73,12 +73,12 @@ function nearby(g,sources,valueOf,sort,selected){
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
           ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
-        ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+f.name,'moveCount'):''}
-        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name+(note?' · '+note:''),'smallGold'):''}
+        ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+(f.issueName||f.name),'moveCount'):''}
+        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+(f.issueName||f.name)+(note?' · '+note:''),'smallGold'):''}
       </div>`
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
-      <div class="invSub"><strong>${esc(f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
+      <div class="invSub"><strong>${esc(f.issueName||f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
       ${rows}
       ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
         ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
