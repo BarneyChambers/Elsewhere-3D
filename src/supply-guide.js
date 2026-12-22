@@ -1,0 +1,183 @@
+import {items,recipesFor} from './items.js'
+import {readableDistance} from './geo.js'
+import {esc,icon} from './icons.js'
+import {cap} from './control-labels.js'
+import {preparePanel} from './panel-focus.js'
+import {stamp,packStamp} from './inventory-art.js'
+import {benefitLine} from './recipe-panel.js'
+import {guideItems,matchingGoods,outfitPieces} from './stock/guide.js'
+import {supplyLeads} from './stock/sources.js'
+
+const size=30
+const labels=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather',
+  'Unpack','Salvage','Make','Look in','Specialists','Recover','Shops and services','Street stalls','Household yards',
+  'Recordings','Stockrooms','Infected pockets']
+function locations(row){
+  let count=0
+  const more=[],main=[]
+  for(const label of labels){
+    const locations=row.sources.get(label)
+    if(!locations)continue
+    const list=[...locations]
+    const heading='<b>'+esc(label)+'</b>'
+    if(main.length<3){
+      main.push('<li>'+heading+esc(list.slice(0,3).join(' · '))+'</li>')
+      list.splice(0,3)
+    }
+    if(list.length){
+      more.push('<li>'+heading+esc(list.join(' · '))+'</li>')
+      count+=list.length
+    }
+  }
+  return '<ul>'+main.join('')+'</ul>'+(count?'<details><summary>More sources ('+count+')</summary><ul>'+more.join('')+'</ul></details>':'')
+}
+
+function setPieces(g,{name,ids},selected){
+  const held=ids.filter(k=>g.bag[k]).length
+  return `<h4>${esc(name)} <span>${held} / ${ids.length} carried</span></h4>
+    <div>${ids.map(id=>`<button data-piece="${id}" aria-pressed="${id===selected}" title="${esc(items[id].name)}" aria-label="${esc(items[id].name)}">
+      ${stamp(id)}${g.bag[id]?icon('check',14):''}</button>`).join('')}</div>`
+}
+function related(g,row,state){
+  const sets=outfitPieces(row.id)
+  if(!sets.length)return ''
+  // Keep the current outfit as the user inspects a common cut such as
+  // boots or trousers. Only draw the pieces in that outfit.
+  const set=sets.find(s=>s.name===state.setName)||
+    sets.find(s=>state.query.toLowerCase().includes(s.name.toLowerCase()))||sets[0]
+  state.setName=set.name
+  const choices=sets.length===1?'':`<select aria-label="Matching outfit" data-set>${sets.map(s=>
+    `<option ${s===set?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`
+  return `<div class="supplySet">${choices}<section>${setPieces(g,set,row.id)}</section></div>`
+}
+
+function detail(g,row,leads,state){
+  const {id}=row,item=items[id],held=g.bag[id]||0,spot=leads.get(id)
+  const recipes=recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade)
+  const makes=recipes.find(r=>r.id===id),uses=recipes.filter(r=>r.cost[id]).length
+  const local=spot?`<section class="supplyLead">
+    <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong></div>
+    <button class="invButton gold" data-pin>${icon('map',17)} Mark on map</button></section>`:''
+  const actions=`<div class="supplyActions">
+    ${makes?`<button class="invButton" data-do="supplyRecipe:${makes.key??id}">${icon('craft',17)} How to make</button>`:''}
+    ${uses?`<button class="invButton" data-do="supplyUses:${id}">Used in ${uses} ${uses===1?'recipe':'recipes'}</button>`:''}
+    ${held?`<button class="invButton" data-do="supplyInspect:${id}">View in pack</button>`:''}
+    </div>`
+  return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
+    <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
+    <p>${esc(item.note||'')}</p>${benefitLine(item)}${local}${actions}
+    <h3>Where to look</h3>${locations(row)}${related(g,row,state)}`
+}
+
+export function supplyGuide(app){
+  const host=document.getElementById('panel'),g=app.game
+  const restore=preparePanel(host,'supplies')
+  const state=app.supplyPage
+  const leads=supplyLeads(g)
+  const groups=[...new Set(guideItems().map(r=>r.group))]
+  const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
+  host.hidden=false
+  host.innerHTML=`<section class="locker supplyBook" role="dialog" aria-modal="true" aria-label="Supply guide">
+    <header class="invBar"><div><span class="invInlay">${icon('compass',20)} Supply guide</span>
+      <span>${guideItems().length} items</span></div>
+      <nav><button data-do="close">Back to ${state.from==='craft'?'crafting':'inventory'} ${cap('back')}</button></nav></header>
+    <div class="supplyBody">
+      <section class="invPane supplyIndex" aria-label="Browse items">
+        <div class="supplySearch">
+          <input type="search" spellcheck="false" maxlength="64" placeholder="Search by item, outfit or source" aria-label="Search by item, outfit or source" value="${esc(state.query)}">
+          <select aria-label="Limit items"><option value="">All sources</option><option value="local">Nearby sources</option><option value="carried">In my pack</option></select>
+        </div>
+        <nav class="supplyTabs" aria-label="Category">${tabs}</nav>
+        <div class="supplyResults invScroll" role="group" aria-label="Items"></div>
+        <footer><button data-page="-1">Previous</button><span role="status"></span><button data-page="1">Next</button></footer>
+      </section>
+      <article class="invPane supplyDetail invScroll" aria-label="Item details"></article>
+    </div>
+    <footer>${icon('map',16)} Local markers show unsearched places that could stock an item. Contents vary.</footer>
+  </section>`
+  const root=host.querySelector('.supplyBook'),$=s=>root.querySelector(s)
+  const search=$('input'),scope=$('select'),grid=$('.supplyResults'),article=$('article')
+  scope.value=state.scope
+  let matches,selected
+  function choose(row){
+    selected=row
+    state.id=row?.id
+    for(const b of grid.querySelectorAll('[data-good]'))b.setAttribute('aria-pressed',String(b.dataset.good===state.id))
+    article.innerHTML=row?detail(g,row,leads,state):'<p>Choose another category or search term to see more items.</p>'
+    const set=article.querySelector('[data-set]')
+    if(set)set.onchange=()=>{
+      state.setName=set.value
+      const match=outfitPieces(row.id).find(s=>s.name===set.value)
+      article.querySelector('.supplySet section').innerHTML=setPieces(g,match,row.id)
+    }
+    article.scrollTop=0
+  }
+  function showPage(page){
+    const start=page*size,visible=matches.slice(start,start+size)
+    for(const b of root.querySelectorAll('[data-category]'))b.setAttribute('aria-pressed',String(b.dataset.category===state.group))
+    grid.innerHTML=visible.map(({id})=>`<button data-good="${id}" aria-label="${esc(items[id].name)}">${stamp(id)}
+      <span>${esc(items[id].name)}</span>${g.bag[id]?`<b>× ${g.bag[id]}</b>`:''}${leads.has(id)?icon('map',15):''}</button>`).join('')||
+      '<p class="supplyEmpty">No matches. <button data-reset>Show all items</button></p>'
+    grid.scrollTop=0
+    $('[data-page="-1"]').disabled=!start
+    $('[data-page="1"]').disabled=start+size>=matches.length
+    $('[role=status]').textContent=matches.length?(start+1)+'–'+(start+visible.length)+' of '+matches.length:'0 items'
+    choose(visible.find(row=>row.id===state.id)||visible[0])
+    grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+  }
+  function filter(keep=false){
+    state.query=search.value
+    state.scope=scope.value
+    matches=matchingGoods({...state,bag:g.bag,leads})
+    if(!keep)state.id=null
+    showPage(Math.floor(Math.max(0,matches.findIndex(row=>row.id===state.id))/size))
+  }
+  search.oninput=scope.onchange=()=>{state.setName=null;filter()}
+  grid.onkeydown=e=>{
+    const move={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key]
+    if(!move||!e.target.dataset.good)return
+    e.preventDefault()
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    const step=move*(e.key==='ArrowLeft'||e.key==='ArrowRight'?1:columns)
+    const next=matches.findIndex(row=>row.id===e.target.dataset.good)+step
+    if(!matches[next])return
+    state.id=matches[next].id
+    if(Math.floor(next/size)!==Math.floor(matches.indexOf(selected)/size))showPage(Math.floor(next/size))
+    else choose(matches[next])
+    grid.querySelector('[aria-pressed=true]')?.focus()
+  }
+  search.onkeydown=e=>{
+    if(e.key!=='Enter'||!selected)return
+    e.preventDefault()
+    grid.querySelector('[aria-pressed=true]')?.focus()
+  }
+  root.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    const data=b.dataset
+    if(data.category!==undefined){state.group=data.category;filter()}
+    if(data.page){
+      const page=Math.floor(matches.indexOf(selected)/size)+Number(data.page)
+      showPage(page)
+      grid.querySelector('[aria-pressed=true]')?.focus()
+    }
+    if(data.good)choose(matches.find(r=>r.id===data.good))
+    if(data.reset!==undefined||data.piece){
+      search.value=scope.value=state.group=''
+      state.id=data.piece
+      filter(true)
+      grid.querySelector('[aria-pressed=true]')?.focus()
+    }
+    if(data.pin!==undefined&&selected){
+      const lead=supplyLeads(g).get(selected.id)
+      if(!lead){leads.delete(selected.id);filter(true);return}
+      g.marker=lead.p.slice()
+      g.route=g.directions=null
+      app.show('map')
+    }
+  }
+  filter(true)
+  restore()
+  if(!state.opened&&window.innerWidth>720)search.focus({preventScroll:true})
+  state.opened=true
+}

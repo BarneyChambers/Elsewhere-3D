@@ -1,0 +1,168 @@
+import {dist2} from '../geo.js'
+import {items,preparations} from '../items.js'
+import {outfits,rewards} from '../professions.js'
+import {companies} from '../companies.js'
+import {yardFinds} from '../yard-finds.js'
+import {stalls} from '../yard-stock.js'
+import {recordings} from '../recordings.js'
+import {inventoryGear,recoverable} from '../wardrobe/ratings.js'
+import {presets} from '../wardrobe/catalogue.js'
+import {pools,storageDraw} from './supplies.js'
+import {trades,homes,wild,fittings,motoring,fixtureStock} from './fixtures.js'
+import {specialties,specialtyFor} from './specialties.js'
+import {ranges,acceptsClothes} from './workwear.js'
+import {equipmentHint,surfaceEquipment,nearbySources} from './locations.js'
+
+const workplaces={
+  kitchen:'Restaurant kitchens, bakeries and butchers',service:'Pubs and bars',takeaway:'Takeaways and ice cream counters',
+  coffee:'Coffee shops',workshop:'Garages and cycle shops',courier:'Cycle depots',mail:'Post offices and sorting halls',
+  ramp:'Air cargo terminals',ship:'Ferry terminals and lighthouses',patrol:'Police stations',turnout:'Fire stations',
+  security:'Banks and courts',medical:'Hospitals and clinics',surgery:'Dentists',rescue:'Emergency departments',
+  lab:'Laboratories and pharmacies',trade:'Factories and workshops',power:'Power stations and signal depots',
+  field:'Farms and stables',forestry:'Weather stations and refuges',games:'Sports centres',boxing:'Boxing clubs',
+  climbing:'Climbing centres',pool:'Swimming pools',athletic:'Gyms and dance studios',diving:'Aquariums',
+  event:'Theatres and cinemas',reception:'Hotels and hostels',cold:'Cold stores',rail:'Clothing shops',
+  shoes:'Shoe shops',wardrobe:'Bedroom wardrobes',hall:'Hall stands'
+}
+const tradeNames={
+  coffee:'Coffee shops',pub:'Pubs',restaurant:'Restaurants',grocery:'Grocers',bakery:'Bakeries',
+  butcher:'Butchers',medical:'Clinics',clothes:'Clothes shops',salon:'Hair salons',
+  electronics:'Electronic shops',auto:'Auto shops',hardware:'Hardware stores',office:'Offices',
+  civic:'Civic halls',books:'Bookshops',school:'Schools',laboratory:'Laboratories',pavilion:'Sports halls',
+  florist:'Florists',gift:'Gift shops',farm:'Farm stores',transit:'Stations',hotel:'Hotels',bank:'Banks'
+}
+const fittingNames={
+  kitchen:'Kitchen drawers',larder:'Pantry shelves',kitchenPrep:'Kitchen worktops',cold:'Refrigerators',
+  pantry:'Home fridges',dairy:'Bakery fridges',chilledMeat:'Butcher’s fridges',drinks:'Drinks fridges',
+  dispensary:'Medical fridges',paper:'Desks and files',mail:'Mailboxes',books:'Bookcases',till:'Tills',
+  drawers:'Cabinets',counter:'Counters',rescue:'Fire stations',uniform:'Police lockers',
+  outdoors:'Sporting goods shops',cargo:'Cargo pallets',garage:'Garage benches',luggage:'Travel trunks'
+}
+const poolNames={
+  woodland:'Woodland',crops:'Vegetable beds',berry:'Berry bushes',home:'Homes',wash:'Washstands',
+  medical:'First aid lockers',parts:'Parts cases',tools:'Tool chests',food:'Food stores',garden:'Gardens',
+  clothes:'Wardrobes',library:'Bookcases',scrap:'Scrap piles',car:'Vehicles',bag:'Travel bags',crate:'Supply crates'
+}
+// Invert the physical manifests, including quantity-limited clothing lines.
+// Only eligibility is needed. Looking for a uniform must never choose its
+// actual wearer, consume a roll or inspect a closed container.
+function clothingIds(line){
+  const ids=new Set()
+  for(const n of line.presets)for(const cut of presets[n-1].items){
+    const p=recoverable.get(cut)
+    if(p&&(!line.slots.length||line.slots.includes(p.slot)))ids.add(p.id)
+  }
+  for(const cut of line.spares??[])ids.add(recoverable.get(cut).id)
+  return [...ids]
+}
+const inventoryBy=(catalogue,identify)=>Object.fromEntries(Object.entries(catalogue)
+  .map(([key,entry])=>[key,[...new Set(identify(entry))]]))
+const uniforms=inventoryBy(ranges,clothingIds)
+const specialtyItems=inventoryBy(specialties,t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))])
+const loose=offer=>offer.stock.flatMap(bundle=>bundle.split(' '))
+const stallItems=inventoryBy(stalls,loose),yardItems=inventoryBy(yardFinds,loose)
+const music=recordings.map(r=>r.id)
+stallItems.records=stallItems.records.filter(id=>id!=='cassette').concat(music)
+
+let index
+export function sourceIndex(){
+  if(index)return index
+  const result=new Map()
+  const add=(ids,group,label)=>{
+    if(!label)throw Error('Missing source description in '+group)
+    for(const id of ids){
+      if(!result.has(id))result.set(id,new Map())
+      const groups=result.get(id)
+      if(!groups.has(group))groups.set(group,new Set())
+      groups.get(group).add(label)
+    }
+  }
+  for(const [key,ids] of Object.entries(uniforms))add(ids,'Clean clothing',workplaces[key])
+  for(const [key,ids] of Object.entries(specialtyItems))add(ids,'Specialists',specialties[key].name)
+  for(const c of companies){
+    add(c.products,'Suppliers',c.name)
+    add(c.stock,'Stockrooms',c.name)
+  }
+  for(const [key,ids] of Object.entries(fittings))add(ids,'Look in',fittingNames[key])
+  for(const [key,ids] of Object.entries(trades))add(ids,'Shops and services',tradeNames[key])
+  for(const [key,ids] of Object.entries(pools))add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(wild))add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(yardItems))add(ids,'Household yards',yardFinds[key].name)
+  for(const [key,ids] of Object.entries(stallItems))add(ids,'Street stalls',stalls[key].name)
+  for(const ids of Object.values(homes))add(ids,'Look in','Household shelves')
+  add(storageDraw,'Look in','Clothes rails and bags')
+  add(motoring.motor,'Look in','Motor suppliers')
+  add(motoring.car,'Look in','Vehicle boots')
+  add(motoring.hardware,'Look in','Hardware stores')
+  add(music,'Recordings','Night Owl Radio, tape exchanges and vehicle boots')
+  for(const [id,item] of Object.entries(items)){
+    const weapon=equipmentHint(id)
+    if(weapon)add([id],'Equipment',weapon)
+    if(item.costume)add([id],'Complete costume','Defeat an infected wearing this rare costume')
+  }
+  add(['vaultRation'],'Sealed stores','Reserve relic cases at 32 m or deeper')
+  add(['vaultSerum'],'Sealed stores','Bottom-level reserve relic cases at 40 m')
+  add(['clay','gravel','sand','rush'],'Gather','Stand on open ground and gather through Journal → Trades')
+  add(['waterjar'],'Make','Fill a stoneware jar with two bottles in Journal → Trades')
+  add(['water'],'Gather','Fill an empty bottle at a clean tap')
+  add(['dirty'],'Gather','Fill an empty bottle from open water')
+  add(['freshfish'],'Gather','Fish with a line and worms')
+  add(['spoiled'],'Salvage','Let perishable provisions spoil')
+  add(['orange'],'Unpack','Open a citrus crate')
+  for(const [role,{id}] of Object.entries(rewards))add([id],'Rare encounter',outfits[role].role)
+  for(const {id,loot,role} of Object.values(outfits)){
+    add(loot,'Infected pockets',role)
+    if(rewards[id])add([rewards[id].id],'Recover','Defeat this rare infected and search their belongings')
+  }
+  for(const [id,cut] of Object.entries(inventoryGear)){
+    if(recoverable.get(cut)?.id!==id)continue
+    const names=presets.filter(p=>!p.stagewear&&p.items.includes(cut)).map(p=>p.name)
+    add([id],'Recover','Search an infected wearing this piece')
+    for(const name of names)add([id],'Worn with',name)
+  }
+  for(const {id,bench,fire,skill} of preparations)
+    add([id],'Make',bench?'At a workbench':fire?'At a lit fire or stove':skill==='cook'?'Prepare cold':'By hand')
+  index=result
+  return index
+}
+
+const own=(data,key)=>Object.hasOwn(data,key)?data[key]:undefined
+// Return possibilities only. Do not call peekLoot, use the world seed or
+// present a player stash, emptied container or private delivery as a store.
+export function surfaceGoods(f){
+  if(f.metro||f.reserve||f.type==='stash'||f.kind==='infected')return
+  if(f.stall)return own(stallItems,f.stall)
+  if(f.pickup)return [f.pickup]
+  if(f.storage&&!f.vehicle&&f.fitting!=='fridge')return
+  const clothes=f.workwear&&acceptsClothes(f)?uniforms[f.workwear]:null
+  if(clothes&&['wardrobe','clothing','cabinet'].includes(f.fitting))
+    return ['wardrobe','rail'].includes(f.workwear)?clothes.concat(storageDraw):clothes
+  const tools=surfaceEquipment(f)
+  const line=specialtyFor(f)
+  if(line)return specialtyItems[line].concat(clothes??[],tools??[])
+  const pool=fixtureStock(f)
+  const ids=pool?[...pool]:[...own(yardItems,f.kind)??own(pools,f.kind)??[],...own(wild,f.kind)??[]]
+  if(clothes)ids.push(...clothes)
+  if(tools)ids.push(...tools)
+  if(f.post||f.issue)return ids
+  if(f.fitting==='wardrobe'||f.fitting==='clothing'||!pool&&['bag','home','crate','clothes'].includes(f.kind))ids.push(...storageDraw)
+  const counter=f.fitting==='shelf'||f.fitting==='dispatch'
+  const company=counter&&own(companies,f.company)
+  if(company)ids.push(...company.products)
+  if(f.kind==='car')ids.push(...motoring.car,...music)
+  if(counter&&(f.company===0||f.place==='auto'))ids.push(...motoring.motor)
+  if(counter&&(f.company===7||['radio','lateShow','electronics'].includes(f.place)))ids.push(...music)
+  if(f.fitting==='till')ids.push('coins')
+  return ids
+}
+
+export function supplyLeads(g){
+  const spots=g.space?.nearby?nearbySources(g,surfaceGoods):new Map()
+  const m=g.mission
+  if(m?.shipment&&m.cache&&m.cachePos&&!m.claimed&&!Object.hasOwn(g.cache,m.cache)){
+    const target={key:m.cache,p:m.cachePos,name:m.cacheName||'Relay supplies',
+      distance:dist2(g.p,m.cachePos)}
+    for(const id of ['warden','ammo','fuse','cell'])if(target.distance<(spots.get(id)?.distance??Infinity))spots.set(id,target)
+  }
+  return spots
+}

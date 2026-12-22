@@ -37,8 +37,10 @@ function requirement(g,id,n){
   const label=have+'/'+n
   const more=!ok&&recipesFor(g).find(r=>r.id===id&&(g.mode!=='horde'||!r.trade))
   const content=stamp(id,item.icon)+'<span>'+esc(item.name)+'</span><b>'+label+'</b>'+icon(ok?'check':more?'arrow':'x',15)
-  return more?'<button data-do="recipe:'+(more.key??id)+'" class="needItem needLink" aria-label="View recipe for '+esc(item.name)+'">'+content+'</button>':
-    '<div class="needItem '+(ok?'enough':'')+'">'+content+'</div>'
+  if(ok)return '<div class="needItem enough">'+content+'</div>'
+  const row=more?'<button data-do="recipe:'+(more.key??id)+'" class="needItem needLink" aria-label="View recipe for '+esc(item.name)+'">'+content+'</button>':
+    '<div class="needItem">'+content+'</div>'
+  return '<div class="needSource">'+row+'<button data-do="findGoods:'+id+'" aria-label="Find '+esc(item.name)+'">Find</button></div>'
 }
 
 const recipeKey=({r})=>r.key??r.id

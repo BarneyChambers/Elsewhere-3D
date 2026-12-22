@@ -55,6 +55,7 @@ import {profile} from './company.js'
 import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
 import {autoWear,items,weight} from './items.js'
+import {supplyGuide} from './supply-guide.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
@@ -689,6 +690,7 @@ export function panel(app){
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
     }
+    case 'supplies':return supplyGuide(app)
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=garagePanel(app);size='wide garage';break
