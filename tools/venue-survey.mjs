@@ -22,7 +22,7 @@ export function inspectVisit(id,land){
   land??=new Land(new World(seed))
   assert.equal(land.w.seed,seed)
   const bounds=centerBox(point,128)
-  const fs=parcel.startsWith('highway/')?streetFeatures(land.w,bounds,19):land.w.query(bounds,19)
+  const fs=parcel.startsWith('highway/')||parcel.includes('/buildings/')?streetFeatures(land.w,bounds,19):land.w.query(bounds,19)
   const space=new Space()
   function sample(p){
     if(!space.get(p))space.add(land.generate(...p.map(tile),0,'explore'))

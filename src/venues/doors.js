@@ -2,7 +2,7 @@ import {Batch,T} from '../mesh.js'
 import {doorHandle,doorHeight} from '../interaction.js'
 
 const brass=0xd4ae5f,iron=0x313b3e,white=0xeae2ce
-const paint={police:0x244570,firehouse:0x9f332d,'post-office':0x813c32,bank:0x27574a,
+const paint={refuge:0xb63f2d,keeper:0x285469,tickets:0x305741,ferry:0x287488,police:0x244570,firehouse:0x9f332d,'post-office':0x813c32,bank:0x27574a,
   chalet:0x86512f,cottage:0x34664a,villa:0x2b7575,townhouse:0x793936,
   'seed-bank':0x365d46,'wind-power':0x2a5573,'solar-power':0x3a5057,'weather-station':0x316989,sawmill:0x975d32,
   'air-cargo':0x265478,motel:0x2c726c,'service-station':0xb2352e}
@@ -22,7 +22,24 @@ export function venueDoor(id,w){
       m.beam([x,h,z*1.35],[X,H,z*1.35],r,col,T.brass,5)
     }
     for(const a of [.069,w-.069])box(a,z,.012,.091,2.31,.032,iron)
-    if(id==='motel'||id==='air-cargo'||id==='service-station'){
+    if(id==='keeper'||id==='refuge'){
+      const red=id==='refuge'
+      for(let j=0;j<6;j++)box(c+(j-2.5)*.185,z,.119,.171,1.112,.035,red?0x994629:d,T.woodwork)
+      for(const y of [.196,1.148])box(c,z*1.29,y,w-.27,.081,.02,iron,T.metal)
+      const porthole=(r,Z,col,t)=>m.beam([c,1.69,z*.7],[c,1.69,z*Z],r,col,t,16,r,true)
+      porthole(.361,1.13,brass,T.brass)
+      porthole(.294,1.34,0x73949f,T.frosted)
+      if(red){
+        box(c,z*1.49,1.514,.102,.351,.017,white,T.mark)
+        box(c,z*1.49,1.644,.351,.102,.017,white,T.mark)
+      }
+    }else if(id==='ferry'||id==='tickets'){
+      const ticket=id==='tickets'
+      box(c,z,.077,w-.198,.211,.032,ticket?brass:iron,T.metal)
+      box(c,z,.349,w-.378,1.766,.03,0x9fb6b4,T.frosted)
+      for(let i=0;i<(ticket?3:2);i++)box(c,z*1.273,.676+i*(ticket?.541:.928),w-.321,.065,.022,ticket?d:white)
+      if(ticket)box(c,z*1.29,.341,.049,1.803,.02,d)
+    }else if(id==='motel'||id==='air-cargo'||id==='service-station'){
       const cargo=id==='air-cargo',shop=id==='service-station'
       box(c,z,.116,w-.247,.221,.036,iron,T.treadPlate)
       box(c,z,1.286,w-.524,.766,.036,0x97aeb1,T.frosted)

@@ -78,7 +78,11 @@ const routes=[
   ['sawmill','barney',20311.49319,22676.7476,-2.0966,-0.2195,'p1/1/1~p1/2/2/farm16/shed'],
   ['air-cargo','Halcyon',20435.40621,-1521.66561,2.7092,-0.14,'p0/0/0/cargo/warehouse4'],
   ['motel','Survey-8d8afa50',-11034.56266,-18399.22669,-0.358,-0.1699,'highway/p0/-1/0~p0/0/0:45/stop/0/room/01'],
-  ['service-station','Survey-8d8afa50',-11061.97125,-18398.49939,-0.358,-0.1725,'highway/p0/-1/0~p0/0/0:45/stop/0/kiosk']
+  ['service-station','Survey-8d8afa50',-11061.97125,-18398.49939,-0.358,-0.1725,'highway/p0/-1/0~p0/0/0:45/stop/0/kiosk'],
+  ['refuge','Survey-76b9edeb',-455112.18199,157095.38921,-2.3606,-0.1444,'peak/-422/145/buildings/refuge'],
+  ['tickets','Halcyon',5411.94506,-96618.43576,1.2449,-0.1529,'p0/0/-2/station/buildings/tickets'],
+  ['ferry','Ash-JHQNUG',-10684094.57746,909817.45774,-1.2706,-0.14,'p0/-200/17/waterfront/landing0/buildings/ferry'],
+  ['keeper','Ash-JHQNUG',-10684080.66456,909823.91078,1.5228,-0.1417,'p0/-200/17/waterfront/landing0/buildings/keeper']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

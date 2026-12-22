@@ -1,3 +1,4 @@
+import {waystationSizes,stationEquipment} from './waystation-kit.js'
 import {transportSizes,serviceEquipment} from './transport.js'
 import {fieldSizes,fieldEquipment} from './field-fittings.js'
 import {serviceSizes,serviceDesk} from './service-fittings.js'
@@ -6,7 +7,7 @@ import {T} from '../mesh.js'
 import {TAU} from '../geo.js'
 import {fixtureFrame} from './community-rooms.js'
 
-export const machineSizes={...farmToolSizes,...serviceSizes,...fieldSizes,...transportSizes,
+export const machineSizes={...farmToolSizes,...serviceSizes,...fieldSizes,...transportSizes,...waystationSizes,
   'paint-works':[3.76,2.126,2.231],spares:[2.679,.977,2.267],
   'frame-shop':[2.274,1.041,1.935],'cycle-depot':[2.51,.892,1.516],
   sorting:[3.243,1.193,1.623],freight:[2.342,1.347,2.093],
@@ -21,7 +22,7 @@ export function fitMachines(s){
   const machine=room.venue,dim=machineSizes[machine]
   if(!dim||room.level)return
   if(Object.hasOwn(fieldSizes,machine))return
-  if(machine==='service-station'||Object.hasOwn(serviceSizes,machine)){
+  if(machine==='service-station'||Object.hasOwn(waystationSizes,machine)||Object.hasOwn(serviceSizes,machine)){
     s.fit('table',point(.521,.492),'service',{machine},dim)
     return
   }
@@ -191,6 +192,7 @@ function receiver({box,bar}){
 
 export function machinePiece(m,f,y){
   const g=fixtureFrame(m,f,y)
+  if(Object.hasOwn(waystationSizes,f.machine))return stationEquipment(g,f.machine)
   if(Object.hasOwn(transportSizes,f.machine))return serviceEquipment(g,f.machine)
   if(Object.hasOwn(fieldSizes,f.machine))return fieldEquipment(g,f.machine)
   if(Object.hasOwn(serviceSizes,f.machine))return serviceDesk(g,f.machine)

@@ -1,3 +1,4 @@
+import {waystations} from '../src/venues/waystations.js'
 import {transport} from '../src/venues/transport.js'
 import {dressFurniture,placeFind} from '../src/interior-props.js'
 import {stations} from '../src/venues/field-stations.js'
@@ -388,8 +389,8 @@ test('public services keep their occupant, original counter and a working floor 
 })
 
 test('opening service doors and both handles fit the whole doorway',()=>{
-  for(const {id,home,field} of [...services,...homes,...stations,...transport]){
-    const w=home||field||id==='air-cargo'?1.42:1.83,{data}=venueDoor(id,w)
+  for(const {id,home,field,waystation} of [...services,...homes,...stations,...transport,...waystations]){
+    const w=home||field||waystation||id==='air-cargo'?1.42:1.83,{data}=venueDoor(id,w)
     assert.ok(data.every(Number.isFinite))
     let grips=0
     for(let i=0;i<data.length;i+=STRIDE){
@@ -484,4 +485,28 @@ test('day and night services use separate shop and motel doors at the same highw
   assert.equal(shop.business,'convenience')
   assert.ok(shop.fittings.some(f=>f.machine==='service-station'))
   assert.ok(shop.counter)
+})
+
+test('dry shelters have working domestic facilities and station buildings keep public seating and equipment',()=>{
+  const roofs=new Set()
+  for(const model of waystations){
+    const {id,w,d,type}=model
+    roofs.add(geometry(model,w,d,0))
+    const {room,door}=inspectVisit(id)
+    assert.equal(room.business,type)
+    assert.equal(door.venueLeaf,id)
+    assert.equal(room.roof.shape,'farm')
+    assert.ok(roofHeight(room,room.center)>room.top)
+    const has=type=>room.fittings.some(f=>f.type===type)
+    if(type==='cabin'){
+      assert.ok(has('bed')&&has('kitchen')&&has('desk'))
+      assert.ok(room.zones.some(z=>z.role==='bathroom'&&z.door))
+    }else{
+      assert.ok(has('counter')&&has('noticeboard')&&has('couch'))
+      assert.ok(room.fittings.some(f=>f.machine===id))
+    }
+    const f={id:room.id,p:room.p,tags:{name:model.title,building:type}}
+    assert.equal(venueSite(f,roofPlan(f)),undefined)
+  }
+  assert.equal(roofs.size,4)
 })

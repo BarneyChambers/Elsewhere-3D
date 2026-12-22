@@ -82,3 +82,7 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Air freight terminal | Daybreak Fruit Co. | Halcyon | 20435.4, -1521.7 | `?capture=off&visit=building-air-cargo` |
 | Roadside motel | Daybreak Motel 01 | Survey-8d8afa50 | -11034.6, -18399.2 | `?capture=off&visit=building-motel` |
 | Highway service station | Daybreak Services | Survey-8d8afa50 | -11062.0, -18398.5 | `?capture=off&visit=building-service-station` |
+| Mountain refuge | Mountain refuge | Survey-76b9edeb | -455112.2, 157095.4 | `?capture=off&visit=building-refuge` |
+| Ticket office | Ticket office | Halcyon | 5411.9, -96618.4 | `?capture=off&visit=building-tickets` |
+| Ferry hall | Ferry hall | Ash-JHQNUG | -10684094.6, 909817.5 | `?capture=off&visit=building-ferry` |
+| Keeper’s cottage | Keeper’s cottage | Ash-JHQNUG | -10684080.7, 909823.9 | `?capture=off&visit=building-keeper` |

@@ -3,7 +3,7 @@ import {T} from './mesh.js'
 
 // Keep adjoining fittings in the same finish family. Weather and repairs
 // change individual panels, without giving every drawer an unrelated hue.
-const houseDye={chalet:'log',cottage:'garden',villa:'zellij',townhouse:'deco'}
+const houseDye={refuge:'log',keeper:'garden',chalet:'log',cottage:'garden',villa:'zellij',townhouse:'deco'}
 const upholstery={
   felt:[0x80352d,0xe69328,0xe9dbc0,0xae542f,0x315c64],
   reed:[0x864236,0xe1ab51,0xdbc29a,0x77492e,0x436454],
@@ -107,8 +107,8 @@ export function occupiedFinish(room){
       t.warm?b.conversion?T.brick:t.modern?T.limewash:T.wainscot:T.limewash
     return {...f,wall,cold:!t.warm,shade:t.warm?'drum':'panel'}
   }
-  if(room.venue==='chalet')return {...f,tex:T.fir,wall:T.wood,color:0x946440}
-  if(room.venue==='cottage')return {...f,tex:T.fir,wall:T.limewash,color:0x8f765c}
+  if(room.venue==='chalet'||room.venue==='refuge')return {...f,tex:T.fir,wall:T.wood,color:0x946440}
+  if(room.venue==='cottage'||room.venue==='keeper')return {...f,tex:T.fir,wall:T.limewash,color:0x8f765c}
   if(room.venue==='villa')return {...f,tex:T.ceramic,wall:T.limewash,color:0xaf9e87}
   if(room.venue==='townhouse')return {...f,tex:T.parquet,wall:T.wainscot}
   if(b.radial)return {...f,wall:b.craft==='felt'?T.cloth:T.limewash,

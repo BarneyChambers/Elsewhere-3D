@@ -1,3 +1,4 @@
+import {waystations} from './waystations.js'
 import {transport,transportModel} from './transport.js'
 import {fieldStation,stations} from './field-stations.js'
 import {homeModel,homes} from './homes.js'
@@ -15,7 +16,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker,mall,...services,...homes,...stations,...transport]
+export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker,mall,...services,...homes,...stations,...transport,...waystations]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -42,7 +43,9 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   const residential=type==='detached'
   const shed=type==='shed'
   const stop=f.highwayStop||f.airportId&&type==='warehouse'
-  if(stop){
+  if(f.waystation){
+    if(!f.id.endsWith('/buildings/'+f.waystation)||role||company!=null||f.tags['roof:shape'])return
+  }else if(stop){
     if(f.tags['elsewhere:fabric']||f.terminalId||f.airportId&&f.tags.name)return
   }else if(shed){
     if(!/\/farm\d+\/(shed|store)$/.test(f.id)||f.tags.name||f.tags['roof:shape']||role||company!=null)return
@@ -60,12 +63,14 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   const frame=rectangle(f)
   if(!frame)return
   const code=hash(f.id+'/venues')
-  if(!facility&&!works&&!role&&!stop){
+  if(!facility&&!works&&!role&&!stop&&!f.waystation){
     const t=f.tags
     if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
   }
   let model
-  if(stop)model=transportModel(f,frame)
+  if(f.waystation)model=waystations.find(m=>m.id===f.waystation&&type===m.type&&
+    Math.abs(frame.w-m.w)<.001&&Math.abs(frame.d-m.d)<.001)
+  else if(stop)model=transportModel(f,frame)
   else if(shed)model=fieldStation(frame,code)
   else if(residential)model=homeModel(f.tags,frame,code)
   else if(rural)model=farmModel(type,frame,code)

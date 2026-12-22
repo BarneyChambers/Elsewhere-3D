@@ -1,3 +1,4 @@
+import {waystationDesk} from './venues/waystation-kit.js'
 import {T} from './mesh.js'
 import {scale,TAU} from './geo.js'
 import {black,brass,ivory,metal,steel,books,potPlant,vessel} from './fitting-tools.js'
@@ -190,7 +191,7 @@ function deskEquipment(g,f,s,r){
   }
 }
 
-export function workstation(g,f,s,r){
+export function workstation(g,f,s,r,venue){
   const witness=g.m.n
   const {w,d}=f,{box}=g
   const thickness=writingDepth(f)
@@ -210,7 +211,9 @@ export function workstation(g,f,s,r){
       }
     }else for(const a of [-1,1])box(side*(w/2-.073),z+a*(thickness*.5-.096),.003,.062,.724,.059,legs,T.metal)
   }
-  deskEquipment(g.subframe(0,z,s.office?.791:.781),f,s,r)
+  const equipment=g.subframe(0,z,s.office?.791:.781)
+  if((venue==='keeper'||venue==='refuge')&&w>1.13&&thickness>.5)waystationDesk(equipment,venue)
+  else deskEquipment(equipment,f,s,r)
   if(f.chair){
     const {x,z,angle}=chairFrame(f)
     taskChair(g.subframe(x,z,0,angle),

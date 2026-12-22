@@ -1,3 +1,4 @@
+import {waystationFront} from './venues/waystations.js'
 import {transportFront} from './venues/transport.js'
 import {fieldFront} from './venues/field-stations.js'
 import {homeFront} from './venues/homes.js'
@@ -475,7 +476,7 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
-    if(venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
+    if(venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -741,6 +742,7 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.waystation&&ring===ps)waystationFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door)
       else if(venue?.model.transport&&ring===ps)transportFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door,name,t['addr:housenumber'])
       else if(venue?.model.field&&ring===ps)fieldFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue?.model.home&&ring===ps)homeFront(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,dy})
