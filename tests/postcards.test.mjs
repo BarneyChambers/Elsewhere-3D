@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
-import {postcards,collections,tripState,galleryHTML} from '../src/postcards.js'
+import {postcards,collections,tripState,galleryHTML,browseAlbum,revealFormation} from '../src/postcards.js'
+import {sectionArt} from '../src/formation-cards.js'
 import {summary,runId} from '../src/saves.js'
 import {Game,gameFormat} from '../src/game.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -311,4 +312,89 @@ test('Through the pass drives onto the actual N-297 tunnel floor from the viaduc
   assert(!car.airborne)
   assert.equal(car.surface,'asphalt')
   assert.equal(g.snapshot().floor.id,g.space.publicFloor(g.p,g.y).id)
+})
+
+test('an album remembers the chosen trip per shelf, volume and family until closed',()=>{
+  const data={card:'club',survival:false}
+  const formations=[{model:'barchan-dune',family:'wind'},{model:'yardang',family:'wind'},{model:'adit',family:'human'}]
+  const go=(cmd,key)=>browseAlbum(data,cmd,key,formations)
+  go('pickCard','vesper')
+  go('tripMode','survival')
+  go('shelf','1')
+  assert.equal(data.card,'forest')
+  go('shelf','0')
+  assert.equal(data.card,'vesper')
+  go('volume','13')
+  assert.equal(data.card,postcards.find(t=>t.shelf===13).id)
+  go('shelf','17')
+  const other=postcards.filter(t=>t.shelf===17).at(-1)
+  go('pickCard',other.id)
+  go('surveyCard')
+  assert.equal(data.model,'barchan-dune')
+  go('surveyCard','yardang')
+  go('sectionCard')
+  go('surveyFamily','adit')
+  assert.equal(data.profile,false)
+  go('surveyFamily','barchan-dune')
+  assert.equal(data.model,'yardang')
+  assert.equal(data.profile,true)
+  go('volume','13')
+  assert.equal(data.card,other.id)
+  go('volume','0')
+  assert.equal(data.card,'vesper')
+  assert.equal(data.survival,true)
+  assert.equal(data.model,undefined)
+  const html=galleryHTML(data,files,formations)
+  assert.match(html,/data-do="pickCard:vesper" aria-pressed="true"/)
+  assert.match(html,/data-do="tripMode:survival" aria-pressed="true"/)
+  assert.match(html,/data-do="visit:vesper"/)
+  go('surveyCard')
+  assert.equal(data.model,'yardang')
+  assert.equal(data.profile,true)
+  const fresh={}
+  browseAlbum(fresh,'shelf','0',formations)
+  assert.equal(fresh.card,'club')
+})
+
+test('switching between photo and section reveals the last selection without moving the whole sheet',()=>{
+  const card={offsetTop:798,offsetHeight:80}
+  const list={querySelector:()=>card,clientHeight:300,scrollHeight:888,scrollTop:0}
+  const root={querySelector:()=>list}
+  revealFormation(root)
+  assert.ok(list.scrollTop>0&&list.scrollTop+list.clientHeight>=878)
+  list.scrollTop=588
+  revealFormation(root)
+  assert.equal(list.scrollTop,588)
+  card.offsetTop=5
+  revealFormation(root)
+  assert.ok(list.scrollTop<=5)
+  revealFormation({querySelector:()=>null})
+})
+
+test('single-site families display field context and the current family name without a duplicate photograph',()=>{
+  for(const [model,heading] of [['adit','Modified ground'],['lava-tube','Volcanic and geothermal']]){
+    const card={model,heading,title:model,family:model,picture:'photo',seed:'Travel',rock:'rock',centre:[1,2],
+      text:'Survey',change:'Look for the roof',needs:[],processes:['weathering']}
+    const html=galleryHTML({model},files,[card])
+    assert.equal(html.split('src="photo"').length,2)
+    assert.match(html,/surveyOnly/)
+    assert.doesNotMatch(html,/tripThumb/)
+    assert.ok(html.includes('aria-hidden="true">'+heading+'</span>'))
+    for(const cmd of ['surveyVisit:','surveyFly:'])assert.ok(html.includes(cmd+model))
+  }
+})
+
+test('terrain sections disclose the displayed height scale and explain the dune in walking terms',()=>{
+  const card={model:'barchan-dune',family:'wind',heading:'Wind and drylands',title:'Barchan dune',
+    picture:'dune',seed:'Halcyon',centre:[5,6],rock:'sand',text:'Stoss',change:'Change',
+    needs:['open fetch'],processes:['saltation'],span:297,rows:Array.from({length:97},(_,k)=>[k===48?27.8:0,0])}
+  const html=galleryHTML({model:card.model},files,[card])
+  for(const term of ['gentle windward','steep, sheltered','tips of the crescent','stoss'])assert.ok(html.includes(term))
+  assert.ok(!html.includes('open fetch'))
+  const section=sectionArt(card)
+  for(const term of ['Distance 297 m','Elevation 27.8 m','Vertical range 27.8 m','Vertical scale ×2.54'])
+    assert.ok(section.includes(term))
+  assert.match(sectionArt({...card,span:594}),/Vertical scale ×5.08/)
+  const equal={...card,span:576,rows:[[137,0],[0,0]]}
+  assert.match(sectionArt(equal),/Vertical scale ×1.00/)
 })
