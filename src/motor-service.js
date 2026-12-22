@@ -51,11 +51,11 @@ export function toggleTelemetry(g){
   }
   if(!g.telemetryKnown&&g.mode!=='explore'){
     if(g.bag.handbook)return studyHandbook(g)
-    g.message('Read a driver’s handbook to see live suspension data')
+    g.message('Read a driver’s handbook to see live suspension data',3.35,'wheel-instruments')
     return false
   }
   g.telemetry=!g.telemetry
-  g.message(g.telemetry?'Wheel instruments on':'Wheel instruments off')
+  g.message(g.telemetry?'Wheel instruments on':'Wheel instruments off',3.35,'wheel-instruments')
   return true
 }
 
