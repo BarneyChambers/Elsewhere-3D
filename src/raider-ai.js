@@ -2,7 +2,7 @@ import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse,sight} fr
 import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
-import {issued} from './wardrobe/ratings.js'
+import {protection} from './wardrobe/loadout.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
@@ -25,7 +25,7 @@ export function receiveShot(g,a,power){
     g.sound('hit',g.p,.84,g.y)
     return true
   }
-  const mitigated=power*(1-(issued[g.equip.body]?.mitigation||0))
+  const mitigated=power*(1-protection(g.equip))
   g.health=Math.max(0,g.health-mitigated)
   g.damage=1
   g.pain=Math.min(100,g.pain+4)

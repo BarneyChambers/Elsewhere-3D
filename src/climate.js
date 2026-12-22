@@ -246,7 +246,8 @@ export function exposureRates(g,running=g.speed>3){
   const coat=g.equip.body==='coat'
   const fit=garmentFit(g,g.equip.body)
   const heat=(issued[g.equip.body]?.insulation??(g.equip.body?4:0))*fit+
-    (issued[g.equip.neck]?.insulation??0)*garmentFit(g,g.equip.neck)+(running?3:0)
+    (issued[g.equip.neck]?.insulation??0)*garmentFit(g,g.equip.neck)+
+    (issued[g.equip.head]?.insulation??0)*garmentFit(g,g.equip.head)+(running?3:0)
   const cold=clamp((10-degrees-heat)/21)
   const exposed=coat?1-fit:1
   const chill=exposed*clamp((Math.hypot(...wind)-5)*.094)*cold*.113

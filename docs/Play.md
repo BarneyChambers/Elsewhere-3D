@@ -287,6 +287,12 @@ An explosion can also hurt the survivor. The game tracks released objects across
 
 Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
 
+### Taking clothes from a fallen infected
+
+Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef’s jacket**, **Work pants** and **Clogs**. You keep the checked print on the trousers. Click a piece to fill an empty position. If you’re already wearing something there, the new piece goes into your pockets. Choose **Equip** to swap when the old piece will fit in the pack.
+
+Hats and helmets share one position. Glasses and masks have their own. Take off glasses before fitting a sealed helmet. Watch the item details for warmth, protection and pocket space. A lone boot or glove cannot give you a pair. Identical items stack using the colour and print already in that stack.
+
 ## Shopping and making a home
 
 Walk past the front gardens. Where there’s space by the gate, residents have left a book exchange, farm stand, potting bench, pair of trunks, tape table or clothes rail. Check the shelves with **Tab** or use **E** at the counter. You can leave things in them and collect them later. A house with a tape table has a different sort of clutter inside than a house with a potting bench. Roof windows, chimney pots, aerials, shallow balconies, trusses and awnings vary with the home and its street. Dormers are exterior details above the mapped storeys.

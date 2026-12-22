@@ -14,8 +14,8 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {moveAmount} from '../src/transfer-plan.js'
 import {takeNearby} from '../src/vicinity.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
-import {actorOutfit} from '../src/wardrobe/population.js'
-import {inventoryGear,issued} from '../src/wardrobe/ratings.js'
+import {actorOutfit,uniformWithGear} from '../src/wardrobe/population.js'
+import {recoverable,issued} from '../src/wardrobe/ratings.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {world,flat,advance,aimAt} from './fixture.mjs'
 
@@ -82,7 +82,7 @@ function encounter(ids){
   return g
 }
 
-test('a minority of fallen infected add one garment they wore to their usual belongings',()=>{
+test('fallen infected leave each complete worn cut once with its actual dye and pattern',()=>{
   const ids=Array.from({length:144},(_,i)=>'clothes/'+i)
   // This costume includes ordinary shoes. Keep the folded set intact.
   const g=encounter([...ids,'fancy/15007']),actors=[]
@@ -98,26 +98,27 @@ test('a minority of fallen infected add one garment they wore to their usual bel
   assert.equal(actors.length,ids.length+1)
   assert.equal(new Set(actors.map(z=>z.id)).size,actors.length)
   assert.equal(g.drops.filter(f=>f.outfit).length,actors.length)
-  const slots=new Set()
-  let count=0
+  const counts={}
+  let incomplete=0
   for(const z of actors){
     const expected=outfitLoot(z.id,g.seedInt,z.outfit),loot=g.cache['drop/'+z.id]
     if(z.gear)expected[z.gear]=(expected[z.gear]||0)+1
-    const extra=Object.keys(loot).find(id=>loot[id]>(expected[id]||0))
+    const state=uniformWithGear(actorOutfit(g,z,true),z.gear)
     if(z.id==='fancy/15007')expected.costume139=1
-    else if(extra){
-      const cut=inventoryGear[extra]
-      assert(actorOutfit(g,z,true).items.some(i=>i.id===cut&&i.side==='both'),z.id+' dropped '+extra)
-      assert(!items[extra].exclusive&&!items[extra].costume)
-      assert(!z.gear||items[z.gear].slot!==items[extra].slot)
-      expected[extra]=(expected[extra]||0)+1
-      slots.add(items[extra].slot)
-      count++
+    else for(const layer of state.items){
+      const piece=recoverable.get(layer.id)
+      if(!piece||piece.id===z.gear)continue
+      if(layer.side!=='both'){incomplete++;continue}
+      const {id,slot}=piece
+      assert(!items[id].exclusive&&!items[id].costume)
+      assert.deepEqual(g.storedFabrics['drop/'+z.id]?.[id],{color:layer.color,pattern:layer.pattern},z.id+'/'+id)
+      expected[id]=(expected[id]||0)+1
+      counts[slot]=(counts[slot]||0)+1
     }
     assert.deepEqual(loot,expected,z.id)
   }
-  assert(count>ids.length*.1&&count<ids.length*.4)
-  assert(slots.has('legs')&&slots.has('feet')&&slots.has('body'))
+  assert(incomplete>0)
+  assert(counts.legs>100&&counts.feet>75&&counts.body>100&&counts.head>0,JSON.stringify(counts))
 })
 
 test('taking jeans from the loot panel fills empty legs once, even with full pockets, and survives a save',async()=>{

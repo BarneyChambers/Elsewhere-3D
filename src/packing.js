@@ -1,11 +1,12 @@
 import {carryBonus} from './skills.js'
 import {items,change,weight} from './items.js'
 import {rack} from './field-kit.js'
+import {obstructingGear,packSlots} from './wardrobe/loadout.js'
 
 // Worn pieces, the lantern hook and both shoulder positions each reserve
 // one copy in the bag. Every additional stack occupies a grid cell.
 export const pockets=12
-export const clothing=['body','legs','back','hands','feet','neck']
+export const clothing=packSlots
 export const shoulder=['warden','grouse']
 const stacks={
   slides:12,orange:6,valve:5,coins:99,ticket:12,diary:6,postcard:24,letter:24,apple:6,pear:6,tomato:6,mushroom:8,coffee:6,lemon:6,sugar:8,
@@ -103,6 +104,12 @@ export function roomFor(g,delta,equip=g.equip){
   }
   const after={...equip}
   for(const slot of clothing)if(!bag[after[slot]])delete after[slot]
+  if(equip!==g.equip)for(const slot of clothing){
+    if(after[slot]&&after[slot]!==g.equip[slot]){
+      const held=obstructingGear(after,after[slot],slot)
+      if(held)return 'Remove '+items[held].name+' first'
+    }
+  }
   const mass=packMass(bag,g.testKit,g.loan,g.loanCount)-kgLimit(g,after)
   if(mass>.00001&&mass>g.load-g.capacity+.00001)return 'Weight limit reached'
   const excess=usedSlots(bag,after,g.testKit,g.loan,g.loanCount)-slotLimit(after)

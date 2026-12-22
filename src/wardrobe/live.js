@@ -3,13 +3,11 @@ import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
 import {outfitMesh} from './outfit-mesh.js'
 import {assemblyPool} from './assembly.js'
 import {decodeGeometry} from './mesh-packet.js'
-import {actorOutfit,gearCut} from './population.js'
+import {actorOutfit,uniformWithGear} from './population.js'
 import {survivorIdentity,visibleWardrobe} from './gameplay.js'
-import {wornGear,bags} from '../infected-gear.js'
+import {wornGear} from '../infected-gear.js'
 import {infectedFemale} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
-import {equip} from './wardrobe.js'
-import {costumeFor} from './costume-loot.js'
 
 // A full costume has its own integrated head. Keep it and any helmet
 // selected by the player instead of drawing a second shell on top.
@@ -61,15 +59,6 @@ export function fitSurvivor(actor,game,helmet=null){
   skin.quaternion.copy(mesh.quaternion)
   skin.scale.copy(mesh.scale)
   mesh.parent.add(skin)
-}
-
-function overlay(game,actor,state){
-  const gear=wornGear(game,actor)
-  if(!gear||costumeFor(state.preset))return state
-  // Lootable bags have their own pose-driven draw in InfectedPacks.
-  if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
-  const id=gearCut(state,gear)
-  return id?equip(state,id):state
 }
 
 // Detailed bodies reuse the pose matrix already prepared by Crowd or
@@ -125,7 +114,7 @@ export class FittingRoom{
           return decodeGeometry(task.ticket.result)
       }
       if(!this.pool.available||this.promotions>=detail.assemblies)return null
-      const look=this.infected?overlay(game,actor,state):state
+      const look=this.infected?uniformWithGear(state,gear):state
       const ticket=this.pool.submit(sk,model,look,options)
       if(ticket){
         this.promotions++
@@ -135,7 +124,7 @@ export class FittingRoom{
     }
     if(this.promotions>=detail.assemblies)return null
     this.promotions++
-    return outfitMesh(sk,model,this.infected?overlay(game,actor,state):state,options)
+    return outfitMesh(sk,model,this.infected?uniformWithGear(state,gear):state,options)
   }
   // Warmup and live transfers must use the same defines and pose bank.
   material(model,lod,band){
