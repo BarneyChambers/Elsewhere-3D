@@ -451,13 +451,57 @@ export function tripState(files,id,survival,nonce){
   return saved
 }
 
+// This history belongs to the open album. A new visit or a deep link
+// starts with an empty history, without writing to any survivor's save.
+export function browseAlbum(data,cmd,key,formations){
+  if(cmd==='sectionCard'){data.profile=!data.profile;return}
+  if(cmd==='tripMode'){data.survival=key==='survival';return}
+  const seen=data.seen??=new Map()
+  const current=postcards.find(t=>t.id===data.card)
+  if(current){
+    seen.set(current.shelf,current.id)
+    seen.set(current.shelf<13?'mainland':'isles',current.id)
+  }
+  const old=formations?.find(c=>c.model===data.model)
+  if(old){
+    const page={model:old.model,profile:data.profile}
+    seen.set('family:'+old.family,page)
+    seen.set('landforms',page)
+  }
+  if(cmd==='surveyCard'||cmd==='surveyFamily'){
+    const target=formations.find(c=>c.model===key)??formations[0]
+    if(!target)return
+    const saved=cmd==='surveyFamily'?seen.get('family:'+target.family):!key&&seen.get('landforms')
+    data.model=saved?.model??target.model
+    data.profile=saved?.profile??false
+    return
+  }
+  const remembered=cmd==='volume'?seen.get(+key===13?'isles':'mainland'):seen.get(+key)
+  const next=cmd==='pickCard'?postcards.find(t=>t.id===key):
+    postcards.find(t=>t.id===remembered)??postcards.find(t=>t.shelf===+key)
+  if(!next)return
+  delete data.model
+  data.card=next.id
+}
+
+export function revealFormation(host){
+  const strip=host.querySelector('.surveySpread .tripThumbnails')
+  const card=strip?.querySelector('[aria-pressed=true]')
+  if(!card||strip.scrollHeight<=strip.clientHeight)return
+  // Move only the thumbnail list. Keep focus on the family picker or
+  // the section toggle when either of those caused the new page.
+  const top=card.offsetTop,bottom=top+card.offsetHeight
+  if(top<strip.scrollTop||bottom>strip.scrollTop+strip.clientHeight)
+    strip.scrollTop=top-(strip.clientHeight-card.offsetHeight)/2
+}
+
 export function galleryHTML({card,survival,model,profile},files,formations){
   if(model&&formations?.length)return landformAlbum(formations,model,profile)
   const main=postcards.find(t=>t.id===card)||postcards[0]
   const {start,picture}=files[main.id]
   const index=postcards.indexOf(main)+1
   const isles=main.shelf>=13
-  const volume=(i,name)=>`<button data-do="shelf:${i}" aria-pressed="${isles===(i===13)}">${name}</button>`
+  const volume=(i,name)=>`<button data-do="volume:${i}" aria-pressed="${isles===(i===13)}">${name}</button>`
   const shelves=collections.map((name,i)=>({name,i})).filter(({i})=>isles===(i>=13))
   const choices=shelves.map(({name,i})=>
     `<option value="${i}"${main.shelf===i?' selected':''}>${esc(name)}</option>`).join('')

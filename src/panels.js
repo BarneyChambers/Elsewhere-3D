@@ -22,7 +22,7 @@ import {tradePanel} from './trade-school.js'
 import {trailPanel} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
-import {galleryHTML,postcards} from './postcards.js'
+import {galleryHTML,postcards,revealFormation} from './postcards.js'
 import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
@@ -835,6 +835,7 @@ export function panel(app){
       action.setAttribute('aria-describedby','travelTarget')
   }
   restore()
+  if(id==='postcards'&&app.data.model)revealFormation(panel)
   if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})
   if(focusGroup==='.motorBook'&&!keepFocus){

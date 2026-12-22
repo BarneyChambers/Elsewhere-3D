@@ -101,7 +101,7 @@ import {partnerRig,speak} from './company.js'
 import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
-import {postcards,tripState} from './postcards.js'
+import {postcards,tripState,browseAlbum} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,backupFilename} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
@@ -1067,23 +1067,14 @@ class App{
         await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
-    else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
-      if(cmd==='sectionCard')this.data.profile=!this.data.profile
-      else {
-        this.data.model=GAME_FILES.formations.find(c=>c.model===k)?.model||GAME_FILES.formations[0].model
-        this.data.profile=false
-      }
+    else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','volume','shelf','pickCard','tripMode'].includes(cmd)){
+      browseAlbum(this.data,cmd,k,GAME_FILES.formations)
       panel(this)
     }else if((cmd==='surveyVisit'||cmd==='surveyFly')&&this.panelId==='postcards'){
       const card=GAME_FILES.formations.find(c=>c.model===k)
       if(!card)return
       this.link=surveyStart(card,cmd==='surveyFly')
       await this.start({seed:card.seed,point:this.link.point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
-    }else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
-      delete this.data.model
-      if(cmd==='tripMode')this.data.survival=k==='survival'
-      else this.data.card=postcards.find(t=>cmd==='shelf'?t.shelf===+k:t.id===k).id
-      panel(this)
     }else if(cmd==='visit'&&this.panelId==='postcards'){
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
@@ -1558,7 +1549,7 @@ class App{
         return
       }
       if(e.target.id==='surveyFamily'&&this.panelId==='postcards'){
-        this.cmd('surveyCard:'+e.target.value).then(()=>$('surveyFamily')?.focus({preventScroll:true})).catch(err=>this.error(err))
+        this.cmd('surveyFamily:'+e.target.value).then(()=>$('surveyFamily')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }
       if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
