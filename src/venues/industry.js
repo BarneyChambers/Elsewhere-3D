@@ -181,21 +181,30 @@ function signalDepot(k){
 }
 
 export const industry=[
-  ['paint-works','Automotive paint works',paintWorks,0xccc4b2,iron,T.precast,red,'car_repair'],
-  ['spares','Motor parts depot',spares,0x977062,iron,T.brick,gold,'car_repair'],
-  ['frame-shop','Bicycle frame works',frameShop,0xa36a49,navy,T.brick,navy,'bicycle'],
-  ['cycle-depot','Cycle warehouse',cycleDepot,0xabbdc2,steel,T.siding,navy,'bicycle'],
-  ['sorting','Mail sorting office',mailOffice,0xa96f52,iron,T.brick,navy,'post_office'],
-  ['freight','Freight depot',freight,0xa7adb3,navy,T.seam,navy,'post_office'],
-  ['cannery','Fruit cannery',cannery,0xcab699,iron,T.slab,green,'greengrocer'],
-  ['cold-store','Produce cold store',coldStore,0xc9d4d5,steel,T.precast,navy,'greengrocer'],
-  ['coil-shop','Radio component works',coilShop,0x856957,iron,T.brick,rust,'electronics'],
-  ['signal-depot','Communications warehouse',signalDepot,0xa1abb2,navy,T.siding,navy,'electronics']
-].map(([id,title,draw,wall,roof,material,trim,work],i)=>
-  ({id,title,draw,wall,roof,material,trim,work,storehouse:i%2===1}))
+  ['paint-works','Automotive paint works',paintWorks,0xccc4b2,iron,T.precast,red,'car_repair',500],
+  ['spares','Motor parts depot',spares,0x977062,iron,T.brick,gold,'car_repair',300],
+  ['frame-shop','Bicycle frame works',frameShop,0xa36a49,navy,T.brick,navy,'bicycle',600],
+  ['cycle-depot','Cycle warehouse',cycleDepot,0xabbdc2,steel,T.siding,navy,'bicycle',600],
+  ['sorting','Mail sorting office',mailOffice,0xa96f52,iron,T.brick,navy,'post_office',900],
+  ['freight','Freight depot',freight,0xa7adb3,navy,T.seam,navy,'post_office',600],
+  ['cannery','Fruit cannery',cannery,0xcab699,iron,T.slab,green,'greengrocer',800],
+  ['cold-store','Produce cold store',coldStore,0xc9d4d5,steel,T.precast,navy,'greengrocer',800],
+  ['coil-shop','Radio component works',coilShop,0x856957,iron,T.brick,rust,'electronics',650],
+  ['signal-depot','Communications warehouse',signalDepot,0xa1abb2,navy,T.siding,navy,'electronics',600]
+].map(([id,title,draw,wall,roof,material,trim,work,minArea],i)=>
+  ({id,title,draw,wall,roof,material,trim,work,minArea,storehouse:i%2===1}))
 
-export function factoryModel(type,{w,d},company){
-  if(w<12||d<10||w*d<202)return
-  const role=companies[company]?.business
-  return industry.find(m=>m.work===role&&m.storehouse===(type==='warehouse'))
+// Reserve the larger plant for the first parcel along a block edge or
+// a site with space for its own yard. Use the stable atlas lot index so
+// the skyline and the street agree even when neighbours are not loaded.
+export function factoryModel(f,{w,d},company){
+  if(w<12||d<10)return
+  const role=companies[company]?.business,warehouse=f.tags.building==='warehouse'
+  const model=industry.find(m=>m.work===role&&m.storehouse===warehouse)
+  const area=w*d
+  if(!model||area<model.minArea)return
+  if(/\/lot\d+-0$/.test(f.id))return model
+  // Sorting and canning need end access for frequent deliveries.
+  if(model.id==='sorting'||model.id==='cannery')return
+  if(area>=1200||model.id==='spares'&&area<=500)return model
 }
