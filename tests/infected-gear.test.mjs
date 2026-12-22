@@ -85,12 +85,18 @@ function encounter(ids){
 test('a minority of fallen infected add one garment they wore to their usual belongings',()=>{
   const ids=Array.from({length:144},(_,i)=>'clothes/'+i)
   // This costume includes ordinary shoes. Keep the folded set intact.
-  const g=encounter([...ids,'fancy/15007']),actors=g.enemies.slice()
-  assert.equal(actors.length,ids.length+1)
+  const g=encounter([...ids,'fancy/15007']),actors=[]
   g.clock+=60*1440 // Late infection can leave an incomplete pair of shoes.
-  for(const z of actors)g.horde.hurt(z,400)
+  // Cycle through the complete sample in daylight-sized groups.
+  while(g.enemies.length&&actors.length<=ids.length){
+    actors.push(...g.enemies)
+    for(const z of g.enemies)g.horde.hurt(z,400)
+    g.horde.prune(true)
+    g.horde.seedArea()
+  }
   g.horde.prune(true)
-  g.horde.prune(true)
+  assert.equal(actors.length,ids.length+1)
+  assert.equal(new Set(actors.map(z=>z.id)).size,actors.length)
   assert.equal(g.drops.filter(f=>f.outfit).length,actors.length)
   const slots=new Set()
   let count=0

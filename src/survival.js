@@ -23,6 +23,7 @@ import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {planCamp,matchesCamp} from './camp-plan.js'
 import {placeCargo} from './mantle.js'
+import {nightWatch,nightRestWarning} from './night-watch.js'
 import {lightRadius} from './camp-light.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
@@ -552,20 +553,27 @@ export class Survival {
   sleep(minutes){
     if(this.dead||this.health<=0||!Number.isFinite(minutes)||minutes<=0)return 0
     if(this.raids?.danger()||this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return 0}
-    if(this.restWarning){this.message(this.restWarning,5);return 0}
+    let watch=nightWatch(this),wake=this.restWarning||nightRestWarning(this,watch)
+    if(wake){this.message(wake,5);return 0}
     const start=this.clock,ring=nextRing(this),end=Math.min(ring,start+minutes)
     // Stop time itself on waking. Weather, food spoilage, fires and growing
     // crops must only advance by the time actually slept.
     do{
-      if(!this.advance(Math.min(3,end-this.clock),'sleep'))return this.clock-start
-    }while(this.clock<end&&!this.restWarning)
+      const until=watch?Math.min(end,watch.end):end
+      if(!this.advance(Math.min(3,until-this.clock),'sleep'))return this.clock-start
+      if(watch&&this.clock>=watch.end){
+        watch=nightWatch(this)
+        if(watch.night&&!this.serverReplica)this.horde.seedArea()
+      }
+      wake=this.restWarning||nightRestWarning(this,watch)
+    }while(this.clock<end&&!wake)
     const slept=this.clock-start
     this.energy=Math.min(100,this.energy+slept*.24)
     this.health=Math.min(100,this.health+slept*.039)
     this.stamina=Math.min(this.staminaLimit,this.stamina+slept*3.4)
     this.pain=Math.max(0,this.pain-slept*.114)
     const alarm=this.clock>=ring
-    const wake=this.restWarning||(alarm?'Pocket watch':'')
+    if(alarm&&!wake)wake='Pocket watch'
     const text=wake?'Woke at '+this.date+' · '+wake:'Rested until '+this.date
     this.message(text,wake?6:3.35);this.sound(alarm?'clock':'sleep')
     if(wake)this.log(text)

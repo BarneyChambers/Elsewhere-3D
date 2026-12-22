@@ -274,7 +274,7 @@ test('a gathering keeps its clothes through sector reload, private relay, save a
   g.readyAtSpawn()
   const outfitsOf=game=>new Map(game.enemies.map(a=>[a.id,a.attire]))
   const before=outfitsOf(g)
-  assert(before.size>30)
+  assert.equal(before.size,20,'the full daylight gathering')
   assert([...before.values()].every(validAttire))
   const z=g.enemies[0],first=actorOutfit(g,z,true)
   assert.equal(actorOutfit(g,z,true),first)
