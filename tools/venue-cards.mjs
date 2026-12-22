@@ -21,23 +21,23 @@ group('Places of worship',{
   stave:'Under the stacked timber roofs, two candle wheels light the green runner. Look for the organ beside the lectern.',
   parish:'Look for the parish clock above the green. The red banners hang from a gallery overlooking the nave.',
   basilica:'Find the twin spires, then follow the purple aisle to the rose window. Gold ribs trace the vault overhead.',
-  onion:'Four small domes surround a taller central dome. A deep blue aisle divides the parquet floor below.',
-  folded:'Light picks out the folds of the roof beside a slender concrete tower. Look for the green aisle inside.',
-  friday:'Two tall minarets flank a turquoise dome. A pale aisle runs between the prayer rugs to a recessed niche.',
-  'square-minaret':'A square tower rises beside a row of small domes. The tile floor shows through between the rows of rugs.',
-  pagoda:'Count the four tiers above the roofline, then look for the brass gong across the timber floor.',
-  'carved-temple':'Step beneath the carved towers and follow the rows of red mats to the lamp stand.'
+  onion:'Four small domes surround the central one. Inside, a crown of lights hangs above the gilded screen.',
+  folded:'The slender tower marks a concrete church. A fan of benches follows the folds of the ceiling.',
+  friday:'Two minarets flank a turquoise dome. The lamp ring hangs above green prayer rows and a blue tiled niche.',
+  'square-minaret':'The square tower rises over low domes. Striped arches frame the prayer hall and its wooden pulpit.',
+  pagoda:'Count four tiers above the roofline. A brass gong stands beyond the red mats inside the timber hall.',
+  'carved-temple':'Walk between the carved columns and circle the lamps on their stone plinth.'
 })
 
 group('Education and health',{
-  observatory:'The small dome above the classrooms marks the astronomy school. Look for the tripod telescope inside.',
-  ateliers:'A glass roof brings daylight into the art school. Find the study on the easel below.',
-  conservatoire:'Organ pipes rise beside the school entrance. Inside, look for an upright piano with brass pedals.',
-  botanical:'The long glasshouse crowns a school for growers. Look for the seedling trays in the classroom.',
-  emergency:'Look for the medical cross through the trees, then follow the signs to the emergency ward and its supply cart.',
-  children:'Inside the children’s ward, colourful toys and supplies share a low trolley beside the waiting area.',
+  observatory:'Below the little dome, follow the telescope to the star charts and the model of the planets.',
+  ateliers:'A glass roof brings daylight into the art school. Compare the canvas on the easel with the colour chart.',
+  conservatoire:'Organ pipes rise beside the school entrance. A cello and music stands flank the piano in the practice room.',
+  botanical:'Look below the long glasshouse for the seedlings, grow lights and boxes of seed.',
+  emergency:'Follow the medical cross to the emergency bay. The red supply cart stands beside the monitors.',
+  children:'A rainbow marks the play area in the children’s ward. Look for the rocking horse and the stacking rings.',
   practice:'A narrow street entrance leads into the clinic. Find the curtains that screen off each treatment bay.',
-  dental:'Walk past reception to the screened treatment bay. Look for the washbasin beside the examination bed.',
+  dental:'Find the reclining dental chair by the window. The examination lamp reaches over the headrest.',
   optician:'Look closely at the paired lenses and frames set out behind the shop window.',
   chemist:'Open the door beneath the green cross and look along the dispensary shelves for medicine packets.'
 })
@@ -69,15 +69,15 @@ group('Sport and recreation',{
 })
 
 group('Industry and freight',{
-  'paint-works':'Look for the colour samples above the door. Inside, a ventilated spray booth stands on the workshop floor.',
+  'paint-works':'Colour samples mark the paint shop. A coiled air hose hangs beside the fan in the spray booth.',
   spares:'A pair of wheels marks the depot. Rows of replacement rims fill the storage racks.',
-  'frame-shop':'The sawtooth roof lets daylight into a bicycle factory. Find the bare yellow frame on the assembly jig.',
-  'cycle-depot':'Follow the cycle sign to the finished bicycles waiting on the warehouse stands.',
-  sorting:'The clock and envelope mark the sorting office. Look for parcels lined up on the dispatch bench.',
+  'frame-shop':'Under the sawtooth roof, a pair of red clamps holds a yellow bicycle frame on the jig.',
+  'cycle-depot':'Follow the cycle sign to the warehouse. The finished bicycles stand in blue wheel chocks.',
+  sorting:'The clock and envelope mark the sorting office. Barcoded parcels line up on the rollers inside.',
   freight:'Look above the loading bays for the gantry. Straps hold the crates in place on the freight racks.',
   cannery:'Follow the line of tins beneath the filling hoppers inside the fruit works.',
-  'cold-store':'The snowflake above the door marks a refrigerated warehouse. Crates of produce line the shelves.',
-  'coil-shop':'Trace the wire from one copper spool to the next at the winding bench.',
+  'cold-store':'A snowflake marks the cold store. Open bins of fresh produce sit beside racks of sealed cases.',
+  'coil-shop':'Follow the wire from one copper spool to the next through the small guide wheel.',
   'signal-depot':'A line of dishes faces the sky. Look for the matching banks of radio equipment inside.'
 })
 
@@ -119,7 +119,7 @@ group('Field stations',{
 })
 
 group('Travel and transport',{
-  'air-cargo':'Find the blue sign where the two hangar roofs meet. A strapped freight container stands on the loading floor.',
+  'air-cargo':'Look below the twin hangar roofs for the strapped containers. Yellow lines mark the outbound pallets.',
   motel:'The first guest room is under the red 01 sign. A bedside lamp lights the striped coverlet.',
   'service-station':'Look for the arrow over the red shopfront. A drinks dispenser stands between the shelves by the counter.',
   refuge:'Head for the red roof above the snow. The radio and medical kit sit on a desk by the window.',
