@@ -512,16 +512,6 @@ export function vegetation(tile,treesOnly=null,clumps){
         const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays)
         if(r()<.12&&visible){
           const id='bush/'+x+'/'+z,y=tile.h(p)
-          // The leaves can be almost transparent against snow. Connect the
-          // fruit to a visible stem which stays behind when it is picked.
-          for(const [dx,dy,dz] of sprays){
-            const tip=[p[0]+dx,y+dy,p[1]+dz]
-            tile.near.beam(at(p,y),tip,.017,0x60452d,T.bark,4,.008)
-            for(const side of [-1,1]){
-              const end=[tip[0]+side*.112,tip[1]+.033,tip[2]+side*.055]
-              tile.near.beam(tip,end,.039,side===1?0x557b38:0x799346,T.slab,4,.008)
-            }
-          }
           tile.loot(id,p,y+.45,'berry','Gather wild fruit',null,
             {gathering:bushHarvest(id,seed,env,kind),sprays})
         }
@@ -533,4 +523,23 @@ export function vegetation(tile,treesOnly=null,clumps){
     }
   }
   return gaps
+}
+
+// Finish the stationary branches after trunks and ground cover. The
+// harvest and its regrowth never shift another tree's geometry ranges.
+export function fruitStems(tile){
+  for(const {p,y:height,sprays} of tile.containers){
+    if(!sprays)continue
+    const y=height-.45
+    // The leaves can be almost transparent against snow. Connect the
+    // fruit to a visible stem which stays behind when it is picked.
+    for(const [dx,dy,dz] of sprays){
+      const tip=[p[0]+dx,y+dy,p[1]+dz]
+      tile.near.beam(at(p,y),tip,.017,0x60452d,T.bark,4,.008)
+      for(const side of [-1,1]){
+        const end=[tip[0]+side*.112,tip[1]+.033,tip[2]+side*.055]
+        tile.near.beam(tip,end,.039,side===1?0x557b38:0x799346,T.slab,4,.008)
+      }
+    }
+  }
 }

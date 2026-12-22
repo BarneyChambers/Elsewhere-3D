@@ -59,7 +59,7 @@ import {planJunctions} from './junctions.js'
 import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
 import {placeSign,pointFeature,siteFeature} from './sites.js'
-import {vegetation} from './flora.js'
+import {vegetation,fruitStems} from './flora.js'
 import {harvest} from './harvest.js'
 import {forestFloor} from './forest-floor.js'
 import {courtyards} from './courtyards.js'
@@ -403,6 +403,7 @@ class Sector {
     this.cover=earthworkCover(this,groundCover(this))
     const clumps=this.district&&this.rooms.length?[]:null
     forestFloor(this,vegetation(this,null,clumps))
+    fruitStems(this)
     this.debris?.finish(this)
     if(this.riverFlow)buildRiverCover(this)
     for(const site of this.waterscapes){
