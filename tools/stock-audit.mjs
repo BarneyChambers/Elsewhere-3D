@@ -10,21 +10,25 @@ import {guns} from '../src/field-kit.js'
 import {ordnance} from '../src/ordnance.js'
 import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
 import {acceptsClothes,uniformStock} from '../src/stock/workwear.js'
+import {specialtyFor,specialties} from '../src/stock/specialties.js'
 import {stockFor,restricted} from '../src/local-stock.js'
 
 // The assertions deliberately check the finished bag against its physical
 // source. A second supplement introducing a gun would bypass a pool-only test.
-export function checkSource(f,bag){
+export function checkSource(f,bag,seed=0){
   const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
   const armory=f.metro&&f.reserve&&f.stock==='arsenal'
   const sealed=f.metro&&['vaultArms','response','civilDefence'].includes(f.stock)
   const tools=implementsByUse[implementUse(f)]??[]
   const issueDesk=f.fitting==='shelf'&&['sporting','police'].includes(f.issue)
   check(Object.keys(bag).length,'empty')
+  const line=specialties[specialtyFor(f)],clothing=f.workwear&&uniformStock(f,seed)
   if(f.workwear)check(acceptsClothes(f),f.workwear)
   if(bag.found_chefJacket||bag.found_toque)check(f.workwear==='kitchen','kitchen uniform')
   for(const [id,n] of Object.entries(bag)){
     check(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
+    if(line)check(Object.hasOwn(line.stock,id)||line.extra.choices.some(b=>Object.hasOwn(b.items,id))||
+      Object.hasOwn(clothing??{},id)||tools.includes(id),id)
     if(!restricted(id))continue
     if(guns[id])check(armory||sealed||issueDesk&&issue[f.issue].includes(id),id)
     if(guns[id]?.family==='launcher'||issue.deep.includes(id))check(armory&&f.depth>=32,id)
@@ -44,7 +48,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -54,7 +58,9 @@ export function survey(radius){
       const site=visits.get(seed+'/'+(f.reserve?f.id.split('/reserve/')[0]+'/shelter':f.room))
       if(site)reached.add(site)
       const bag=stockFor(f,key)
-      checkSource(f,bag)
+      checkSource(f,bag,key)
+      const line=specialtyFor(f)
+      if(line)report.specialties[line]=(report.specialties[line]||0)+1
       if(f.workwear){
         const fabrics=uniformStock(f,key)
         assert.ok(fabrics,f.id+' missing garments')

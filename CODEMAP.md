@@ -163,6 +163,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Review the gameplay catalogue | [authoring](docs/Authoring.md) → [variants](src/recipe-variants.js) · [missions and speech](src/mission-rules.js) · [loot](src/local-stock.js) → [catalogue](tools/content-catalogue.mjs) → [validation](tools/content-validation.mjs) | [contracts and crafting](tests/content-catalogue.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
 | Stock work clothes | [Floor plan](src/interior.js) → [wardrobes and uniforms](src/stock/workwear.js) → [fabric](src/wardrobe/recovery.js) → [shared storage](src/coop-world.js) · [checkpoint](src/coop-save.js) | [workplaces and clothing shops](tests/workwear.test.mjs) · [shared drawers](tests/coop-world.test.mjs) |
+| Set weights, bundles and specialist shelves | [departments](src/stock/specialties.js) → [weighted draws](src/stock/drop-table.js) → [local stock](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) · [district checks](tools/stock-audit.mjs) | [drop tables](tests/drop-tables.test.mjs) |
 | Trace a find to its source | [Places](src/places.js) → [fixtures](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [equipment and reserves](src/stock/equipment.js) → [local stock](src/local-stock.js) → [first search](src/survival.js) | [source contracts](tests/stock-sources.test.mjs) · [world audit](tools/stock-audit.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
 | Fit and light infected bodies | [infected-identity](src/infected-identity.js) → [infected-form](src/infected-form.js) → [infected-head](src/infected-head.js) → [infected-body](src/infected-body.js) → [infected-fabric](src/infected-fabric.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) | [infected-tailoring](tests/infected-tailoring.test.mjs) · [animation](tests/animation.test.mjs) |
@@ -709,6 +710,9 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Source** [staff uniforms and clothing suppliers](src/stock/workwear.js)
 - **Tests** [staff and personal wardrobes](tests/workwear.test.mjs)
 - **Source** [physical fittings](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [specialist equipment and sealed manifests](src/stock/equipment.js)
+- **Source** [specialist shelves](src/stock/specialties.js) · [weighted assortments and rates](src/stock/drop-table.js)
+- **Tools** [working shelf odds](tools/drop-tables.mjs)
+- **Tests** [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
 - **Tools** [district stock audit](tools/stock-audit.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)

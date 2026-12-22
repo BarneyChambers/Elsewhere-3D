@@ -1,5 +1,6 @@
 import {hash,random} from '../geo.js'
 import {lists} from './supplies.js'
+import {specialtyFor,specialties} from './specialties.js'
 
 // An explicit list is a release decision. A new field item cannot quietly
 // enter every workshop, including the one in a civilian flat.
@@ -11,7 +12,7 @@ export const implementsByUse=lists({
   garden:'fw137 fw139 fw146',farm:'fw110 fw117 fw118 fw120 fw137 fw139 fw145',
   sport:'fw122 fw123 fw142 fw143',pub:'fw144 fw147',
   rescue:'fw116 fw116 fw150',patrol:'fw131 fw132 fw133 fw136',
-  hunting:'fw102 fw106 fw107 fw118 fw121',
+  climbing:'fw121',hunting:'fw102 fw106 fw107 fw118 fw121',
   evidence:'fw103 fw104 fw105 fw134 fw135',
   field:'fw101 fw106 fw110 fw111 fw112 fw119 fw138'
 })
@@ -43,6 +44,8 @@ export function implementUse(f){
   const {place,fitting}=f
   if(fitting==='dispatch')return 'packing'
   if(!['shelf','bench','rack','industrial'].includes(fitting))return
+  const line=specialtyFor(f)
+  if(line)return specialties[line].tools??undefined
   if(f.business==='bicycle'||f.company===2)return 'cycles'
   if(f.business==='fire_station')return 'rescue'
   if(Object.hasOwn(use,place))return use[place]

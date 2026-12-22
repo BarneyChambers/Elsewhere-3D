@@ -19,7 +19,7 @@ const sources={
   auto:'Garages and auto shops',cycles:'Bicycle workshops',garden:'Florists and garden shops',
   farm:'Farm stores and barns',sport:'Sports pavilions',pub:'Pubs and bars',
   rescue:'Fire stations',patrol:'Police lockers and underground checkpoints',
-  hunting:'Sporting arms racks in gun shops',evidence:'Police equipment lockers',
+  climbing:'Climbing centres and mountain refuges',hunting:'Sporting arms racks in gun shops',evidence:'Police equipment lockers',
   field:'Sealed underground armoury cases'
 }
 const hints=new Map()
@@ -28,6 +28,7 @@ function hint(id,name){
   hints.get(id).add(name)
 }
 for(const table of [issue,implementsByUse])for(const [group,ids] of Object.entries(table)){
+  if(!sources[group])throw Error('Missing equipment source for '+group)
   for(const id of ids)hint(id,sources[group])
 }
 hint('warden','Marked relay supplies')

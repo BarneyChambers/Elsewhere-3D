@@ -1,3 +1,4 @@
+import {stockName} from './stock/specialties.js'
 import {relayDefence,relayStages} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './interaction-choice.js'
@@ -674,7 +675,7 @@ export class Game extends Survival{
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
         continue
       }
-      if(f.counter)push(f,'search','Search or trade  ·  '+(f.issueName||f.name),2.73)
+      if(f.counter)push(f,'search','Search or trade  ·  '+(stockName(f)),2.73)
       else if(cleared)push(f,'search','Store  ·  '+f.name,2.73)
       else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73)
       else if(f.kind==='raider'){
@@ -682,7 +683,7 @@ export class Game extends Survival{
         push(f,'search','Search  ·  '+f.name+(weapon?'  ·  '+items[weapon].name:''),2.75)
       }
       else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
-      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+(f.issueName||f.name),2.73)
+      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+(stockName(f)),2.73)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.levels&&Math.abs(f.y-this.y-1.29)>1.15)continue

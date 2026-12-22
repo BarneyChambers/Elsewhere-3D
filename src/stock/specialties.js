@@ -1,0 +1,183 @@
+// A shop's *work* determines what goes on its working shelves. The broad
+// trade is still useful for its floor plan, tills, vehicles and staff.
+// Keep weights separate from quantities. Each extra choice is a complete
+// bundle, and at most one bundle can arrive per fixture.
+const line=(name,stock,chance,choices,tools,draws=[1,2])=>({
+  name,stock,draws,tools:tools??null,
+  extra:{chance,choices:choices.map(([weight,items])=>({weight,items}))}
+})
+export const specialties={
+  optician:line('Optical counter',{cloth:8,wire:3,parts:4,soap:2,book:1,lens:1},.16,[
+    [5,{lens:1,cloth:1}],[2,{binoculars:1,cloth:1}]]),
+  eyewear:line('Glasses display',{found_spectacles:4,found_readers:4,found_shades:3,found_aviators:1,cloth:5,lens:1},.12,[
+    [5,{cloth:1,found_spectacles:1}],[1,{binoculars:1,cloth:1}]],null,[1,1]),
+  jewellery:line('Jewellery case',{found_silverChain:4,found_pearls:2,found_cross:2,found_watch:3,watch:2},.15,[
+    [3,{cloth:1}],[1,{coins:3}]],null,[1,1]),
+  dentist:line('Dental supplies',{soap:6,cloth:4,wrap:4,gloves:3,tablets:2,bandage:2},.19,[
+    [4,{gloves:1,wrap:2}],[1,{kit:1,soap:1}]],'dispensary'),
+  paediatric:line('Children’s ward',{bandage:5,book:3,soap:4,cloth:4,tablets:2,water:3},.21,[
+    [4,{bandage:2,wrap:1}],[1,{kit:1,firstbox:1}]],'dispensary'),
+  ambulance:line('Ambulance bay',{wrap:5,bandage:5,gloves:3,salve:2,kit:2,tablets:2},.32,[
+    [4,{bandage:2,wrap:1,soap:1}],[1,{kit:1,serum:1}]],'dispensary'),
+  prescriptions:line('Dispensary',{tablets:7,salve:4,bandage:3,tonic:3,soap:2,serum:1,wrap:2},.2,[
+    [4,{salve:1,wrap:1}],[2,{tablets:2,bandage:1}],[1,{firstbox:1,kit:1}]],'dispensary'),
+  veterinary:line('Veterinary practice',{bandage:6,wrap:4,cloth:3,gloves:3,soap:4,herbs:2},.22,[
+    [3,{salve:1,bandage:1}],[1,{kit:1,gloves:1}]],'dispensary'),
+  watches:line('Watchmaker’s case',{parts:7,wire:6,cloth:6,cell:4,watch:1},.16,[
+    [4,{parts:2,cell:1}],[1,{watch:1,cloth:1}]]),
+  art:line('Artist’s supplies',{postcard:6,cloth:4,diary:4,tape:3,slides:1,pane:2},.18,[
+    [4,{postcard:2,diary:1}],[1,{camera:1,slides:1}]]),
+  photography:line('Photographic supplies',{slides:3,parts:4,wire:3,cell:4,postcard:4,ticket:3},.18,[
+    [4,{slides:1,cloth:1}],[1,{lens:1,camera:1}]]),
+  cinema:line('Cinema concessions',{soda:6,chocolate:5,crackers:4,ticket:5,juice:2},.21,[
+    [5,{soda:2,ticket:2}],[1,{slides:1,postcard:1}]]),
+  theatre:line('Backstage wardrobe',{sewing:2,cloth:7,thread:5,scarf:2,perfume:1,ticket:3},.19,[
+    [4,{sewing:1,thread:2}],[1,{silk:1,perfume:1}]]),
+  strings:line('Music room',{wire:5,cassette:4,book:4,cloth:3,tape:4,parts:2},.2,[
+    [4,{cassette:1,tape:1}],[1,{radio:1,cell:2}]]),
+  jazz:line('Jazz club',{cassette:3,ticket:5,juice:3,soda:4,lemon:2,crackers:3},.2,[
+    [4,{ticket:2,soda:1}],[1,{cassette:1,postcard:1}]],'pub'),
+  sanctuary:line('Community donations',{book:6,letter:4,cloth:3,water:4,beans:4,bouquet:1},.19,[
+    [4,{beans:1,water:1}],[1,{bandage:2,wrap:1}]]),
+  library:line('Lending shelves',{book:10,diary:3,letter:3,postcard:2,tape:2,token:1},.15,[
+    [6,{book:1,diary:1}],[1,{slides:1,book:1}]]),
+  sorting:line('Parcel sorting',{letter:8,postcard:6,tape:4,thread:2,parcel:1},.15,[
+    [6,{letter:2,postcard:1}],[1,{parcel:1,tape:1}]],'packing'),
+  terminal:line('Passenger hall',{ticket:8,water:4,postcard:4,sandwich:2,roadbook:1},.13,[
+    [4,{ticket:2,postcard:1}],[1,{compass:1,roadbook:1}]]),
+  freight:line('Freight platform',{tape:6,wood:5,wire:4,gloves:2,parts:3,parcel:1},.18,[
+    [4,{tape:2,wood:2}],[1,{parcel:1,gloves:1}]],'packing'),
+  ramp:line('Air cargo',{tape:5,gloves:2,parts:4,wire:3,radio:1,letter:3},.16,[
+    [4,{gloves:1,tape:2}],[1,{radio:1,cell:2}]],'packing'),
+  radar:line('Weather instruments',{cell:6,wire:5,parts:5,book:3,radio:2,compass:1},.21,[
+    [5,{cell:2,parts:1}],[1,{binoculars:1,compass:1}]],'repair'),
+  astronomy:line('Observatory equipment',{lens:2,book:5,slides:3,cloth:3,parts:4,wire:2},.18,[
+    [3,{lens:1,cloth:1}],[1,{binoculars:1,book:1}]]),
+  marine:line('Boat stores',{line:6,braid:4,gloves:3,compass:1,water:4,radio:1,driedfish:3},.24,[
+    [5,{line:1,worms:2}],[1,{radio:1,cell:2}]]),
+  aquarium:line('Aquarium stores',{fish:3,water:5,cloth:3,parts:3,wire:4,gloves:2},.2,[
+    [5,{fish:1,gloves:1}],[1,{pane:2,parts:1}]]),
+  alpine:line('Trail supplies',{water:6,trailcakes:5,gloves:3,braid:3,matches:3,compass:1},.24,[
+    [4,{trailcakes:2,water:1}],[1,{bedroll:1,matches:1}]],'climbing'),
+  sports:line('Sports equipment',{water:6,cloth:4,wrap:3,trainers:2,tape:3,bandage:1},.19,[
+    [5,{water:1,wrap:2}],[1,{trainers:1,cloth:1}]],'sport'),
+  dance:line('Dance studio',{water:6,cloth:5,tape:3,thread:2,trainers:2,wrap:2},.17,[
+    [4,{wrap:2,water:1}],[1,{sewing:1,thread:2}]]),
+  boxing:line('Boxing club',{wrap:8,tape:4,water:5,cloth:3,salve:2,gloves:1},.21,[
+    [5,{wrap:2,tape:1}],[1,{kit:1,salve:1}]]),
+  pool:line('Pool changing room',{soap:6,cloth:6,water:5,empty:3,salve:1,bandage:1},.16,[
+    [4,{soap:1,cloth:2}],[1,{salve:1,bandage:2}]]),
+  games:line('Games room',{coins:4,ticket:5,soda:6,chocolate:3,crackers:3,dice:1},.2,[
+    [5,{coins:3,ticket:1}],[1,{dice:1,soda:1}]]),
+  billiards:line('Billiard hall',{cloth:5,dice:1,coins:3,soda:5,crackers:3,eightball:1},.13,[
+    [4,{coins:3,soda:1}],[1,{eightball:1,cloth:1}]],'pub'),
+  bicycle:line('Cycle spares',{parts:7,wire:6,tape:3,gloves:2,wrench:2,bell:1},.2,[
+    [5,{parts:2,wire:1}],[1,{toolroll:1,bell:1}]],'cycles'),
+  paint:line('Paint workshop',{rag:7,cloth:5,gloves:3,soap:3,tape:4,scrap:2},.22,[
+    [3,{gloves:1,rag:2}],[1,{soap:1,tape:2}]],'repair'),
+  roadside:line('Service station',{fuel:6,water:4,service:2,parts:4,rag:4,roadbook:1},.23,[
+    [4,{fuel:1,rag:2}],[1,{jack:1,spare:1}]],'auto'),
+  mill:line('Mill stores',{flour:9,wood:4,cloth:3,thread:2,gloves:1},.23,[
+    [5,{flour:2,cloth:1}],[1,{gloves:1,wood:2}]],'farm'),
+  timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1},.26,[
+    [6,{wood:3}],[1,{gloves:1,wrench:1}]],'farm'),
+  electrical:line('Electrical stores',{wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3},.23,[
+    [6,{wire:2,tape:1}],[2,{fuse:1,parts:2}],[1,{batterycase:1,cell:2}]],'repair'),
+  pottery:line('Ceramics studio',{clay:9,sand:4,unfired:2,crock:1,cloth:3},.22,[
+    [5,{clay:2,sand:1}],[1,{crock:1,linen:1}]]),
+  haberdashery:line('Tailoring supplies',{thread:7,cloth:6,linen:2,sewing:2,scarf:1},.22,[
+    [4,{thread:2,cloth:2}],[1,{silk:1,sewing:1}]]),
+  laundry:line('Laundry supplies',{soap:8,cloth:5,linen:2,thread:3,rag:2,coins:1},.17,[
+    [4,{soap:2,cloth:1}],[1,{sewing:1,thread:2}]]),
+  footwear:line('Shoe shop',{trainers:6,boots:5,cloth:4,thread:2,rag:2},.16,[
+    [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}]]),
+  produce:line('Fruit and vegetables',{apple:6,pear:4,lemon:3,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
+    [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[1,{lemon:2,juice:1}]]),
+  orchard:line('Orchard press',{apple:8,pear:6,juice:4,empty:3,marmalade:1},.18,[
+    [4,{apple:2,juice:1}],[1,{marmalade:1,pear:2}]]),
+  dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,cloth:2,empty:2},.19,[
+    [4,{milk:2,cheese:1}],[1,{cheese:2,cloth:1}]]),
+  apiary:line('Apiary',{herbs:5,gloves:3,empty:6,crock:2,cloth:3,bouquet:2},.18,[
+    [4,{gloves:1,herbs:2}],[1,{crock:2,cloth:1}]]),
+  greenhouse:line('Nursery',{seed:8,compost:6,herbs:5,bouquet:2,gloves:2,greens:3},.25,[
+    [5,{seed:2,compost:1}],[1,{gloves:1,herbs:2}]],'garden'),
+  stables:line('Stable supplies',{carrot:6,braid:4,gloves:2,water:4,wood:2,cloth:3},.18,[
+    [5,{carrot:2,water:1}],[1,{gloves:1,braid:2}]],'farm'),
+  seafood:line('Fish counter',{fish:4,freshfish:7,lemon:3,driedfish:2,cloth:2},.22,[
+    [5,{freshfish:1,lemon:1}],[1,{driedfish:2,cloth:1}]],'butcher'),
+  smokehouse:line('Smokehouse',{sausage:6,driedfish:5,wood:4,matches:2,cloth:2},.22,[
+    [4,{sausage:1,driedfish:1}],[1,{wood:2,matches:1}]],'butcher'),
+  cold:line('Cold storage',{steak:4,freshfish:4,cheese:5,milk:4,sausage:6},.21,[
+    [4,{steak:1,sausage:1}],[1,{milk:2,cheese:1}]],'packing'),
+  cannery:line('Canning line',{beans:7,fish:6,empty:4,tomato:4,gloves:1},.26,[
+    [5,{beans:2,fish:1}],[1,{gloves:1,empty:2}]],'packing'),
+  deli:line('Delicatessen',{cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2},.2,[
+    [6,{bread:1,cheese:1}],[1,{sandwich:1,juice:1}]],'kitchen'),
+  takeaway:line('Takeaway counter',{bread:4,potato:5,sausage:4,soda:5,sandwich:3,tomato:2},.2,[
+    [5,{sandwich:1,soda:1}],[1,{skillet:1,lemonade:1}]],'kitchen'),
+  sweets:line('Confectioner',{sugar:6,chocolate:6,shortbread:2,pastry:4,tart:3},.19,[
+    [4,{sugar:2,chocolate:1}],[1,{shortbread:1,pastry:1}]],'kitchen'),
+  gelato:line('Ice cream counter',{milk:6,sugar:6,lemon:3,berries:4,chocolate:4},.19,[
+    [5,{milk:1,sugar:1}],[1,{lemonade:1,berries:2}]])
+}
+
+
+// Prefer an installed venue. A working upper floor carries its own
+// business and no venue. Company contracts own their designated bays.
+export const venueLines={
+  children:'paediatric',emergency:'ambulance',dental:'dentist',practice:'prescriptions',
+  jeweller:'watches',ateliers:'art','art-house':'photography',theatre:'theatre',studio:'theatre',
+  conservatoire:'strings','jazz-bar':'jazz',basilica:'sanctuary','bell-gable':'sanctuary',stave:'sanctuary',
+  parish:'sanctuary',onion:'sanctuary','square-minaret':'sanctuary',friday:'sanctuary',pagoda:'sanctuary',
+  'carved-temple':'sanctuary',folded:'sanctuary',reading:'library',sorting:'sorting','post-office':'sorting',
+  tickets:'terminal',freight:'freight','air-cargo':'ramp','weather-station':'radar',
+  observatory:'astronomy',planetarium:'astronomy',ferry:'marine',keeper:'marine',aquarium:'aquarium',
+  refuge:'alpine',climbing:'alpine',fitness:'sports',gymnasium:'sports',skate:'sports',dance:'dance',
+  boxing:'boxing',swimming:'pool',bath:'pool',arcade:'games',bowling:'games',billiards:'billiards',
+  'cycle-depot':'bicycle','cycle-shop':'bicycle','frame-shop':'bicycle','paint-works':'paint',
+  'service-station':'roadside',mill:'mill',elevator:'mill',sawmill:'timber','coil-shop':'electrical',
+  'solar-power':'electrical','wind-power':'electrical','signal-depot':'electrical',pottery:'pottery',tailor:'haberdashery',
+  laundry:'laundry',press:'orchard',dairy:'dairy',honey:'apiary',botanical:'greenhouse',nursery:'greenhouse',
+  'seed-bank':'greenhouse',stable:'stables',smokehouse:'smokehouse','cold-store':'cold',cannery:'cannery',
+  gelato:'gelato'
+}
+export const businessLines={
+  optician:'optician',dentist:'dentist',veterinary:'veterinary',chemist:'prescriptions',pharmacy:'prescriptions',
+  jewelry:'watches',jewellery:'watches',art:'art',cinema:'cinema',theatre:'theatre',arts_centre:'theatre',
+  church:'sanctuary',chapel:'sanctuary',cathedral:'sanctuary',place_of_worship:'sanctuary',
+  library:'library',books:'library',bookshop:'library',post_office:'sorting',station:'terminal',
+  train_station:'terminal',bus_station:'terminal',terminal:'terminal',ferry_terminal:'marine',aquarium:'aquarium',
+  sports_centre:'sports',sports_hall:'sports',public_bath:'pool',bicycle:'bicycle',fuel:'roadside',
+  tailor:'haberdashery',laundry:'laundry',laundrette:'laundry',shoes:'footwear',greengrocer:'produce',
+  greenhouse:'greenhouse',garden_centre:'greenhouse',stable:'stables',seafood:'seafood',
+  deli:'deli',fast_food:'takeaway',confectionery:'sweets',ice_cream:'gelato'
+}
+// A specific department within a shop can keep different goods. These
+// assignments are deliberately narrow. The equipment roll still needs
+// an eligible shelf or bench, even if a case holds tools for the trade.
+export const fittingsByLine={
+  gelato:{displayCase:'sweets',bench:'sweets',cabinet:'sweets'},stables:{bench:'veterinary'},cannery:{market:'seafood'},
+  optician:{cabinet:'optician',rack:'eyewear',displayCase:'eyewear'},watches:{cabinet:'watches',displayCase:'jewellery'},art:{cabinet:'art'},
+  bicycle:{cabinet:'bicycle'},haberdashery:{cabinet:'haberdashery'},laundry:{cabinet:'laundry'},
+  electrical:{cabinet:'electrical'},dentist:{cabinet:'dentist'},prescriptions:{cabinet:'prescriptions'}
+}
+export const salesFittings=['shelf','bench','rack','market','industrial','pallet','displayCase','dispatch']
+const working=new Set(salesFittings)
+const look=(table,key)=>Object.hasOwn(table,key)?table[key]:undefined
+export function specialtyFor(f){
+  if(f.post||f.issue||f.metro||f.vehicle||f.storage||f.reserve||f.pickup||f.stall||
+    f.type==='stash'||f.company!=null||f.workwear&&f.fitting==='cabinet')return
+  const key=look(venueLines,f.venue)??look(businessLines,f.business)
+  const detail=look(fittingsByLine,key)
+  if(detail&&Object.hasOwn(detail,f.fitting))return detail[f.fitting]
+  if(working.has(f.fitting))return key
+}
+
+// Preserve the address on a front counter and every signed issue point.
+// Descriptive labels on individual cases tell the player what to search
+// without looking at (or generating) the contents of that particular case.
+export function stockName(f){
+  if(f.issueName)return f.issueName
+  if(f.fitting!=='shelf')return specialties[specialtyFor(f)]?.name??f.name
+  return f.name
+}

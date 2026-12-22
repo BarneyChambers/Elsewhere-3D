@@ -33,6 +33,16 @@ Run `pnpm test tests/stock-sources.test.mjs tests/workwear.test.mjs tests/conten
 
 Run [the wardrobe coverage test](../tests/worn-layers.test.mjs) when adding garments. It visits seeded encounters in different climates, checks physical stores, fits every new specialist item, and exercises full crew equipment through saving and shared games. Add a spare to an appropriate department for a cut without a source. Spares have a 32% chance per eligible drawer and never displace required uniform pieces.
 
+### Weight a specialist shelf
+
+An optician and a dispensary may share a medical floor plan. Their working stock comes from [separate assortments](../src/stock/specialties.js). The shelves, sales cases, workbenches and delivery bays use the installed venue first and then the business. A finer assignment can give the stable bench veterinary supplies or a gelato display wrapped sweets. A named company still owns its front and freight stock. A wardrobe, washstand, postbox, fridge or till keeps its own physical purpose. A separate issue point or signed uniform retains its label.
+
+Use the shelf's stable ID and the world seed. A primary draw picks a single unit in proportion to its weight. The number of draws has an inclusive uniform range. A skilled survivor can make one extra primary draw. A second stream can add **one entire bundle**, selected by its own weights. The quantity in a bundle is the amount issued. For example, a cycle tool roll can be packed with a bell. The delivery roll cannot change the first draw.
+
+- Run `pnpm stock:rates --line bicycle` to compare one draw with the chance of finding at least one and the mean number of units per stocked fitting.
+- Run `pnpm stock:rates --item cloth --skill 10 --json` for a machine-readable list of assignments, overrides, bundles and exact rates. These figures cover working stock only. Uniforms, tools and signed issue points have separate rolls. They do not give the odds of a whole building containing an item.
+- Check [the exact probability calculation](../src/stock/drop-table.js) with `pnpm test tests/drop-tables.test.mjs`. Run `pnpm stock:check --districts --json` to count actual locations and check every delivered item against its source, including specialist cases.
+
 ## One recipe variation
 
 Try making oatcakes with jam and cereal. The normal version spends berries and cereal. In [recipe-variants.js](../src/recipe-variants.js) extend the existing `trailcakes` row.
@@ -55,6 +65,7 @@ The [example test](../tests/content-catalogue.test.mjs) adds the row only in its
 | --- | --- | --- |
 | Items and recipes | [Items](../src/items.js), [provisions](../src/provisions.js), [trade goods](../src/trade-goods.js), [variants](../src/recipe-variants.js) | Use a unique item ID, existing icon, positive mass and registered return item. Costs and yields count whole items. Choose hand, heat or workbench. A lesson belongs to the named trade. |
 | Loot | [Base pools](../src/stock/supplies.js), [fixtures](../src/stock/fixtures.js), [issued equipment](../src/stock/equipment.js), [local stock](../src/local-stock.js), [places](../src/places.js), [household stalls](../src/yard-stock.js), [companies](../src/companies.js) | Preserve list order and repeated IDs. Each repeated entry adds a chance in a seeded draw. Keep one stall per household story, two products per company and a kit for each service branch. |
+| Weighted shelves | [Specialties](../src/stock/specialties.js), [draws and bundles](../src/stock/drop-table.js), [odds](../tools/drop-tables.mjs) | Review assignments, verify quantities and check the physical locations in a fresh district survey. |
 | Occupations | [Outfits](Zombie-outfits.json), [businesses and rewards](../src/professions.js) | Keep the three-letter group and two-digit identity. The three loot entries follow the percentage weights in order. An exclusive reward needs a rare occupation and a registered item. |
 | Dialogue | [Profiles](../src/company.js), [lines and replies](../src/mission-rules.js), [conversation](../src/contact.js) | Write plain speech. Keep `{home}`, `{weight}`, `{capacity}` and `{item}` in the lines that use them. Preserve reply IDs. The panel and the transaction read the same costs. |
 | Missions | [Rules](../src/mission-rules.js), [relay](../src/relay.js), [companion](../src/company.js) | Keep the saved relay phases 0 through 4, part IDs and reply commands. Each reward references registered items. Check that the starting contents fit and the unlock points to a prior stage. |
@@ -80,6 +91,6 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/3` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/4` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

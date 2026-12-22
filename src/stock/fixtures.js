@@ -105,6 +105,7 @@ export function fixtureStock(f){
   const company=main&&lookup(companies,f.company)
   const line=company?.stock||home||shop
   if(f.post)return fittings.mail
+  if(part==='fridge'&&f.business==='optician')return fittings.drinks
   if(part==='fridge')return fittings[lookup(chillers,place)||(home?'pantry':'cold')]
   if(part==='washbasin')return pools.wash
   if(part==='wardrobe'||part==='clothing')return place==='clothes'?shop:pools.clothes

@@ -1,3 +1,4 @@
+import {stockName} from './stock/specialties.js'
 import {defaultCombatKit} from './field-kit.js'
 import {departureProblem,separation} from './reunion.js'
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
@@ -654,7 +655,7 @@ export function panel(app){
       const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
       const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
       const {supplies,clothing}=lootCounts([{bag:a}]),stacks=supplies+clothing
-      title=f.issueName||f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
+      title=stockName(f);tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
