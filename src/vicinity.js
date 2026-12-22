@@ -4,6 +4,7 @@ import {dist2} from './geo.js'
 import {autoWear,items} from './items.js'
 import {fits,roomFor} from './packing.js'
 import {pickupOrder,validAmount} from './transfer-plan.js'
+import {outfitPlan,putOnSet} from './wardrobe/dressing.js'
 
 export const reachRadius=2.75
 export function withinReach(g,f,room=g.space.room(g.p,g.y)){
@@ -53,6 +54,15 @@ export function takeNearby(g,sourceId,id,amount=1,equip=false,autoEquip=true){
   const n=g.transfer(f,id,amount)
   if(n)g.cleanDrop(f)
   return n
+}
+
+export function wearSet(g,sourceId,key){
+  const source=vicinity(g).find(s=>s.f.id===sourceId)
+  const plan=source&&outfitPlan(g,source.f,source.bag)
+  if(!plan||plan.key!==key){g.message('Outfit unavailable · check the source');return 0}
+  if(plan.reason){g.message(plan.reason);return 0}
+  g.reveal(source.f)
+  return putOnSet(g,source.f,key)
 }
 
 export function collectNearby(g,sourceId){

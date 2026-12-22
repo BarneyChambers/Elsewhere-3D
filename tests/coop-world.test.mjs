@@ -12,7 +12,10 @@ import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {action,packAction} from '../src/server-actions.js'
 import {moveAmount} from '../src/transfer-plan.js'
-import {takeNearby} from '../src/vicinity.js'
+import {takeNearby,wearSet} from '../src/vicinity.js'
+import {outfitPlan} from '../src/wardrobe/dressing.js'
+import {clothingManifest} from '../src/wardrobe/ratings.js'
+import {dress} from '../src/wardrobe/wardrobe.js'
 import {world,flat,advance} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
@@ -1231,4 +1234,85 @@ test('a host-opened uniform drawer shares remaining colours and survives handoff
   assert.deepEqual(b.storedFabrics[f.id],a.storedFabrics[f.id])
   assert(!a.storedFabrics[f.id][id])
   assert(!takeNearby(a,f.id,id))
+})
+
+function sharedSet(ground=false){
+  const group=pair(),{a,b,step}=group
+  const clothes=clothingManifest(dress(19,96))
+  const stock=Object.fromEntries(Object.keys(clothes).map(id=>[id,1]))
+  const origin=ground?a.addDrop(a.p,'dropped',null,stock):a.space.nearby(a.p,'containers',4)[0]
+  a.cache[origin.id]=stock
+  a.storedFabrics[origin.id]=structuredClone(clothes)
+  step()
+  const f=ground?b.drops[0]:b.space.nearby(b.p,'containers',4)[0]
+  const plan=outfitPlan(b,f,b.cache[f.id])
+  return {...group,clothes,origin,f,plan}
+}
+
+test('a shared outfit is a single reservation with no partial loss or duplication on replay',()=>{
+  for(const ground of [false,true])for(const race of [false,true]){
+    const {a,b,step,clothes,origin,f,plan,intents,snapshots,guest,host}=sharedSet(ground)
+    const send=host.send
+    host.send=()=>false
+    assert.equal(wearSet(b,f.id,plan.key),0)
+    step()
+    assert.equal(intents[0].commands.length,1)
+    assert.equal(intents[0].commands[0][0],'outfit')
+    assert.equal(a.cache[origin.id].found_clogs,1)
+    assert(!b.bag.found_clogs)
+    if(race)assert.equal(takeNearby(a,origin.id,'found_clogs'),1)
+    host.send=send
+    step()
+    host.receive(intents[0])
+    guest.receive(snapshots.at(-1))
+    assert.equal(b.bag.found_toque,race?undefined:1)
+    assert.equal(a.cache[origin.id]?.found_toque,race?1:undefined)
+    if(race){
+      assert(!b.fabrics)
+      assert.equal(a.bag.found_clogs,1)
+      assert.deepEqual(b.cache[f.id],a.cache[origin.id])
+    }else{
+      assert.deepEqual(b.fabrics,clothes)
+      assert.deepEqual(b.equip,plan.equip)
+      assert(!a.storedFabrics[origin.id]&&!b.storedFabrics[f.id])
+    }
+  }
+})
+
+test('an outfit paid for during a change of gear arrives as one complete labelled pile',()=>{
+  for(const overflow of [false,true]){
+    const {a,b,step,f,clothes,origin,plan,host}=sharedSet(true)
+    const send=host.send
+    host.send=()=>false
+    assert.equal(wearSet(b,f.id,plan.key),0)
+    step()
+    if(overflow)b.bag.scrap=150
+    else assert(b.give('found_beanie')&&b.use('found_beanie'))
+    host.send=send
+    step()
+    assert(!a.cache[origin.id]&&!a.storedFabrics[origin.id])
+    assert(!b.bag.found_clogs&&!b.bag.found_toque)
+    if(!overflow)assert.equal(b.equip.head,'found_beanie')
+    assert.equal(b.drops.length,1)
+    const pile=b.drops[0]
+    assert.deepEqual(b.storedFabrics[pile.id],clothes)
+    assert.deepEqual(Object.keys(b.cache[pile.id]),Object.keys(clothes))
+  }
+})
+
+test('a private outfit request cannot name extra stock, reuse a stale dye or take an empty selection',()=>{
+  for(const change of ['mask','dye','empty','bad','wrong']){
+    const {a,b,step,f,origin,plan,guest}=sharedSet()
+    wearSet(b,f.id,plan.key)
+    const row=guest.outbox[0]
+    if(change==='mask')row[3]=2**29-1
+    if(change==='dye')a.storedFabrics[origin.id].found_clogs.color=0x10386d
+    if(change==='empty')row[3]=0
+    if(change==='bad')row[2]='found_toque'
+    if(change==='wrong')row[2]=(row[2]+1)>>>0
+    step()
+    assert(!b.bag.found_toque&&!b.bag.found_clogs)
+    assert.equal(a.cache[origin.id].found_toque,1)
+    assert.equal(a.cache[origin.id].found_clogs,1)
+  }
 })

@@ -44,7 +44,7 @@ import {boatBook} from './boats/book.js'
 import {showBoatStage,hideBoatStage} from './boats/preview.js'
 import {counterPanel} from './trade-panel.js'
 import {relayNote,remoteSignal} from './relay.js'
-import {inventory} from './inventory.js'
+import {dressButton,inventory} from './inventory.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {packStamp} from './inventory-art.js'
 import {stackNote} from './wardrobe/recovery.js'
@@ -679,6 +679,7 @@ export function panel(app){
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
+          ${dressButton(g,f,a)}
           <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+

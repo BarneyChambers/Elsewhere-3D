@@ -131,8 +131,12 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .wornGrid{margin-top:12px}
 .wornGrid .invSub{border:none;padding-top:0}
 .wearGrid,.shoulders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.wearGrid{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
+.wearGrid{min-height:0;grid-auto-rows:max-content;align-content:start;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
 .wearGrid .wearSlot{overflow-wrap:anywhere}
+.wearGrid .wearSlot>span:last-child{min-width:0}
+@media(max-width:800px), (min-width:1001px) and (max-width:1170px){
+ .wearGrid .wearSlot small{letter-spacing:.02em}
+}
 .wornGrid[data-overflow] .invSub:after{content:'More gear ↑';font:var(--mono);font-size:12px;color:var(--warm)}
 .wornGrid[data-more] .invSub:after{content:'More gear ↓'}
 @media(min-width:1001px){
@@ -486,3 +490,12 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 #moveHint{color:#f7ce94;min-height:2.7em}
 .countActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .moveQuantity .confirmCount{background:#f5b342;color:#21190e;border-color:#ffc978}
+
+.wearSet{display:flex;align-items:center;justify-content:space-between;text-align:right;gap:10px;width:100%;
+  min-height:40px;margin-bottom:6px;padding:7px 10px;border:1px solid #efa35199;border-radius:5px;
+  background:linear-gradient(105deg,#733f22ad,#332a23b5);color:#f7e5c7;font:500 15px/1.16 Barlow,sans-serif}
+.wearSet strong{white-space:nowrap;text-transform:uppercase;letter-spacing:.08em;color:var(--warm);
+  font:400 18px/1 var(--credit)}
+.wearSet:hover:not(:disabled),.wearSet:focus-visible{border-color:var(--warm);background:#744327}
+.wearSet:disabled{background:#162936;color:#ffc7ad;border-color:#bb84636b;cursor:default}
+.wearSet:disabled strong{color:#e7ceb3}

@@ -291,6 +291,8 @@ Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicin
 
 For a clean chef’s set, look in a restaurant or bakery. Walk past the counter and press **Tab** near the kitchen drawers. Look for **Chef’s uniform**. In a small shop the counter itself can hold the set. Check fire stations for turnout gear, boxing gyms for gloves and boots, and postal depots for a courier’s cap. Shoe displays carry footwear. Clothes rails and home wardrobes hold smaller selections in matching fabrics.
 
+Use **Wear set** to put on the matching pieces from a single drawer or body. Hold the pointer over it for the list. The weight and number of replacements are shown before you commit. If the new outfit fits, your previous gear moves into the pack and other supplies stay put. You can take individual pieces instead. In a private game, wait for the host to confirm the set. If you fill your pack in the meantime, look for the whole set at your feet.
+
 ### Taking clothes from a fallen infected
 
 Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef’s jacket**, **Work pants** and **Clogs**. You keep the checked print on the trousers. Click a piece to fill an empty position. If you’re already wearing something there, the new piece goes into your pockets. Choose **Equip** to swap when the old piece will fit in the pack.

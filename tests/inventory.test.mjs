@@ -9,7 +9,7 @@ import {inventory} from '../src/inventory.js'
 import {panel} from '../src/panels.js'
 import {actionSlots} from '../src/hud.js'
 import {stamp,packStamp} from '../src/inventory-art.js'
-import {inventoryGear} from '../src/wardrobe/ratings.js'
+import {clothingManifest,inventoryGear} from '../src/wardrobe/ratings.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {scale} from '../src/geo.js'
@@ -31,7 +31,7 @@ function openPack(t,bag,setup){
   inventory(app)
   function click(inv,detail=1,timeStamp=100,clientX=100,shiftKey=false){
     assert.ok(root.html.includes('data-inv="'+inv+'"'),inv)
-    const source=inv.startsWith('take:')?vicinity(g)[Number(inv.split(':')[1])]:null
+    const source=/^(take|outfit):/.test(inv)?vicinity(g)[Number(inv.split(':')[1])]:null
     const target={dataset:{inv},closest(q){
       if(q==='[data-inv]'||q==='.invActions'&&!source)return target
       if(q==='[data-source-id]'&&source)return {dataset:{sourceId:source.f.id}}
@@ -558,4 +558,29 @@ test('Vicinity takes the two missing relay parts across different sources before
   assert.equal(g.cache[far.id],undefined)
   assert.equal(packing(g).used,12)
   assert.equal(collectNearby(g),0)
+})
+
+test('Wear set previews replacements, keeps a spare in the bag and a fast second click cannot take the next row',t=>{
+  const {g,app,click,html}=openPack(t,{jacket:1},g=>{
+    g.equip={body:'jacket'}
+    const clothes=clothingManifest(dress(19,20))
+    const f=place(g,'chef',[.1,0],Object.fromEntries(Object.keys(clothes).map(id=>[id,1])))
+    g.storedFabrics[f.id]=clothes
+    place(g,'water',[1,0],{water:1})
+  })
+  assert.match(html(),/Wear set<\/strong><span>4 pieces · 2\.17 kg · 1 to pack/)
+  const code=html().match(/data-inv="(outfit:0:[a-z0-9]+)"/)[1]
+  const messages=[]
+  app.online={command:m=>messages.push(m)}
+  click(code)
+  assert.equal(g.equip.body,'found_chefJacket')
+  assert.equal(g.bag.jacket,1)
+  assert.equal(messages[0].source,'drop/chef')
+  assert.equal(messages[0].kind,'outfit')
+  assert.equal(messages[0].k,code.split(':')[2])
+  assert(!html().includes('data-inv="outfit:'))
+  click('take:0:water',2,164)
+  assert(!g.bag.water)
+  click('take:0:water',1,505)
+  assert.equal(g.bag.water,1)
 })

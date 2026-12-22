@@ -49,6 +49,7 @@ import {defaultCombatKit,switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
+import {putOnSet} from './wardrobe/dressing.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
@@ -1409,9 +1410,10 @@ class App{
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
-    }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
+    }else if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='dress'&&this.panelId==='loot'){
       const c=this.data
       if(cmd==='all')takeContainer(g,c)
+      else if(cmd==='dress')putOnSet(g,c,k)
       else if(!moveAmount(g,c,k,amount??1,cmd==='stow'))g.sound('deny')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)

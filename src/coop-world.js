@@ -10,6 +10,7 @@ import {observeCondition,populateAt,restoreMetro,withInjury} from './population.
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
+import {confirmedPieces,maxSelection,receiveSet,requestedSet} from './wardrobe/dressing.js'
 import {validFabrics,withoutFabric} from './wardrobe/recovery.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {privateSignals,hearVisitor} from './raid-signals.js'
@@ -187,7 +188,7 @@ export class CoopWorld{
     this.heardAt=-Infinity
     // A missing pose can be a slow tab. Keep replay guards and outstanding
     // receipts for the same seat, but never execute stale actions on return.
-    for(const c of this.outbox||[])if(c[0]==='take')this.pending.delete(c[4])
+    for(const c of this.outbox||[])if(c[0]==='take'||c[0]==='outfit')this.pending.delete(c[4])
     for(const request of this.requests||[])request.cancelled=true
     this.outbox=[]
     this.separated=null
@@ -304,7 +305,7 @@ export class CoopWorld{
     signals?.commit()
     for(const [i,c] of commands.entries()){
       this.raids.sent(c)
-      if(c[0]==='take')this.pending.get(c[4]).sent=true
+      if(c[0]==='take'||c[0]==='outfit')this.pending.get(c[4]).sent=true
       if(i<ordinary)continue
       const r=this.conditions.get(c[1])
       if(r?.row!==c)continue
@@ -449,9 +450,13 @@ export class CoopWorld{
   command(c,ticket){
     if(!list(c,5)||!key(c[1]))return
     const g=this.g,p=this.peer,[kind,id,value]=c
-    if(kind==='take'&&sequence(c[4])&&c[4]>this.lastTicket&&typeof value==='string'&&Object.hasOwn(items,value)&&integer(c[3],1,10000)){
+    const tick=sequence(c[4])&&c[4]>this.lastTicket
+    const take=kind==='take'&&typeof value==='string'&&Object.hasOwn(items,value)&&integer(c[3],1,10000)
+    const outfit=kind==='outfit'&&integer(value,0,0xffffffff)&&integer(c[3],1,maxSelection)
+    if(tick&&(take||outfit)){
       this.lastTicket=c[4]
-      if(this.requests.length<24)this.requests.push({id,item:value,n:c[3],ticket:c[4],cancelled:!this.nearby||p.dead||!!p.car})
+      const wanted=take?{item:value,n:c[3]}:{set:{stamp:value,selection:c[3]}}
+      if(this.requests.length<24)this.requests.push({id,...wanted,ticket:c[4],cancelled:!this.nearby||p.dead||!!p.car})
       return
     }
     if(!this.nearby||p.dead)return
@@ -493,11 +498,18 @@ export class CoopWorld{
     n=Math.min(10000,n)
     // Hold the source dye across a delayed receipt, even if a ground
     // pile or a staff drawer leaves streaming range.
-    this.pending.set(ticket,{f,id,n,mode,fabric:this.g.storedFabrics[f.id]?.[id]})
-    this.outbox.push(['take',remote||f.id,id,n,ticket])
+    if(mode==='outfit'){
+      const set=requestedSet(this.g.storedFabrics[f.id],id)
+      this.pending.set(ticket,{f,set,n:1,mode})
+      this.outbox.push(['outfit',remote||f.id,set.stamp,set.selection,ticket])
+      this.g.message('Waiting for the outfit')
+    }else{
+      this.pending.set(ticket,{f,id,n,mode,fabric:this.g.storedFabrics[f.id]?.[id]})
+      this.outbox.push(['take',remote||f.id,id,n,ticket])
+    }
     return true
   }
-  reserve({id,item,n,ticket,cancelled},reserved){
+  reserve({id,item,n,ticket,cancelled,set},reserved){
     const g=this.g,p=this.peer
     let amount=0,expiry=null
     if(!cancelled&&this.nearby&&!p.dead&&!p.car){
@@ -514,11 +526,18 @@ export class CoopWorld{
         if(f.fitting==='fridge')g.fridges[id]??={checked:g.clock}
         g.checkStorage(id)
         const pending=reserved.get(id),bag=pending?.bag??{...g.cache[id]}
-        amount=Math.min(n,bag[item]||0)
-        if(amount){
+        let fabrics=pending?pending.fabrics:g.storedFabrics[id]
+        const ids=set&&confirmedPieces(bag,fabrics,set)
+        if(ids){
+          for(const key of ids){
+            change(bag,key,-1)
+            if(!bag[key])fabrics=withoutFabric(fabrics,key)
+          }
+          reserved.set(id,{f,bag,fabrics})
+          amount=1
+        }else if(!set&&(amount=Math.min(n,bag[item]||0))){
           expiry=g.storedExpiry[id]?.[item]??null
           change(bag,item,-amount)
-          let fabrics=pending?pending.fabrics:g.storedFabrics[id]
           if(fabrics?.[item]&&!bag[item])fabrics=withoutFabric(fabrics,item)
           reserved.set(id,{f,bag,fabrics})
         }
@@ -535,13 +554,17 @@ export class CoopWorld{
     if(!amount){g.message('Supplies unavailable');return true}
     const mirror=f.id.startsWith('drop/party/')
     if(!mirror)g.coopLive.stock.add(f.id)
-    const bag=g.cache[f.id]??={}
-    bag[id]=Math.max(amount,bag[id]||0)
-    if(fabric)(g.storedFabrics[f.id]??={})[id]=fabric
-    if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
-    if(expiry!==null)g.storeUntil(f.id,id,expiry)
     this.settling=true
     try{
+      if(request.set){
+        receiveSet(g,f,request.set)
+        return true
+      }
+      const bag=g.cache[f.id]??={}
+      bag[id]=Math.max(amount,bag[id]||0)
+      if(fabric)(g.storedFabrics[f.id]??={})[id]=fabric
+      if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
+      if(expiry!==null)g.storeUntil(f.id,id,expiry)
       // Earlier receipts may already have filled the slot. Only an explicit
       // Wear action can replace gear that is now in use.
       const equip=mode==='wear'||mode==='auto'&&autoWear(g,id,f)

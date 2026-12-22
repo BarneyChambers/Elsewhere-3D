@@ -10,6 +10,7 @@ import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.
 import {esc,icon} from './icons.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {visibleWardrobe} from './wardrobe/gameplay.js'
+import {outfitPlan} from './wardrobe/dressing.js'
 import {garments} from './wardrobe/catalogue.js'
 import {coversEquipment,hiddenBy} from './wardrobe/ratings.js'
 import {stackNote,takeAllNote} from './wardrobe/recovery.js'
@@ -19,7 +20,7 @@ import {actionSlots} from './hud.js'
 import {canUse,bindable,binding,bindAction,slotLabel,actionName} from './action-bar.js'
 import {cap,keyText} from './control-labels.js'
 import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
-import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
+import {canWear,collectNearby,takeNearby,vicinity,wearSet} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 import {benefitLine,ingredientIn} from './recipe-panel.js'
 import {garmentNote} from './garment-care.js'
@@ -55,6 +56,17 @@ function priceSort(sort){
     `<button data-inv="sort:${key}" aria-pressed="${sort===key}" title="${key?'Highest coin value '+(key==='rate'?'per kilogram':'per item')+' first':'Closest containers first'}">${label}</button>`).join('')}</div>
     <span>${icon('coins',17)} ${sort==='rate'?'Coins/kg':'Coins each'}</span></div>`
 }
+export function dressButton(g,f,bag,index){
+  const plan=outfitPlan(g,f,bag)
+  if(!plan)return ''
+  const {ids,mass,key,reason,replacements}=plan
+  const names=ids.map(id=>items[id].name).join(', ')
+  const note=reason||[ids.length+' pieces',itemMass(mass),replacements&&replacements+' to pack',
+    ids.some(id=>stackNote(g,f,id))&&'Keeps your stack colours'].filter(Boolean).join(' · ')
+  const command=index===undefined?`data-do="dress:${key}"`:`data-inv="outfit:${index}:${key}"`
+  return `<button class="wearSet" ${command} title="${esc(names)}" ${reason?'disabled':''}
+    aria-label="${esc('Wear set · '+names+' · '+note)}"><strong>Wear set</strong><span>${esc(note)}</span></button>`
+}
 function nearby(g,sources,valueOf,sort,selected){
   const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
     const {f,bag,distance}=sources[index]
@@ -81,6 +93,7 @@ function nearby(g,sources,valueOf,sort,selected){
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(f.issueName||f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
+      ${dressButton(g,f,bag,index)}
       ${rows}
       ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
         ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
@@ -296,6 +309,12 @@ export function inventory(app,previousClick){
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
     if(cmd==='all'&&!collectNearby(g))g.sound('deny')
+    if(cmd==='outfit'&&f){
+      const plan=outfitPlan(g,f,sources[k].bag)
+      app.online?.command(packAction('outfit',id,f))
+      if(wearSet(g,f.id,id))app.selected=plan.ids[0]
+      else if(!g.coopWorld)g.sound('deny')
+    }
     if(pickup&&f){
       const n=one?1:sources[k].bag[id]
       if(takeNearby(g,f.id,id,n,cmd==='wear',cmd==='take')){
