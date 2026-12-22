@@ -1,7 +1,22 @@
-import {add,at,basis,TAU} from '../geo.js'
+import {add,at,basis,normal,TAU} from '../geo.js'
 import {T} from '../mesh.js'
 
 const brass=0xc99943,walnut=0x643c2c,red=0x993d28,cream=0xe9d7ad,jade=0x245951
+
+// Surface, lining and aisle textiles follow the architecture. Keep them
+// in the floor plan so distant floors and detailed furniture agree.
+const finishes=new Map([
+  ['bell-gable',T.fir,0xb08b5f,T.limewash,0xe1d4b8,walnut,0x933f24],
+  ['stave',T.fir,0xb5845f,T.wood,0xad7348,0x4c2d20,0x326052],
+  ['parish',T.slab,0xb9b09a,T.ashlar,0xd0c3a2,walnut,0x7a2121],
+  ['basilica',T.terrazzo,0xd4c6ab,T.plaster,0xe0d2b1,0x796041,0x6b294e],
+  ['onion',T.parquet,0xad8457,T.limewash,0xf0dfaf,0x284656,0x294578],
+  ['folded',T.concrete,0xaaa99e,T.precast,0xc9c9c1,0x435861,0x28605e],
+  ['friday',T.terrazzo,0xd7cbb2,T.limewash,0xe3d7b5,jade],
+  ['square-minaret',T.ceramic,0xc0ad8b,T.plaster,0xe4c894,0x69412a],
+  ['pagoda',T.fir,0xb48450,T.boards,0xb84e2e,0x6f271b],
+  ['carved-temple',T.slab,0xc8a773,T.ashlar,0xd49762,0x75422b]
+].map(([id,tex,color,wall,paint,trim,runner])=>[id,{tex,color,wall,paint,trim,runner}]))
 
 export const sanctuarySizes={
   organ:[2.38,.83,2.52],prayerNiche:[2.24,.681,2.43],gong:[1.957,.691,2.13],lampStand:[1.61,1.12,1.91]
@@ -10,6 +25,20 @@ export const sanctuarySizes={
 // The shared hall planner checks the entry, landing, other furniture
 // and the entire piece footprint before it accepts a position.
 export function sanctuary(room,place,shapeOK,q,u,breadth,depth){
+  const finish=finishes.get(room.venue)
+  if(finish)Object.assign(room.finish,finish)
+  // A wayside chapel can be shallower than a pair of pews. Turn the
+  // congregation along the long side, away from the stair and doorway.
+  if(room.venue==='bell-gable'&&!room.level&&depth<=6.72){
+    for(const sign of [1,-1]){
+      const across=normal(u).map(c=>sign*c),z=depth*.5
+      if(!place('lectern',q(sign*(breadth-.81),z),across))continue
+      for(let x=breadth-2.72;x>1.87;x-=1.95)
+        place('pew',q(sign*x,z),across.map(c=>-c))
+      break
+    }
+    return true
+  }
   const mosque=room.venue==='friday'||room.venue==='square-minaret'
   const temple=room.venue==='pagoda'||room.venue==='carved-temple'
   if(!mosque&&!temple)return false

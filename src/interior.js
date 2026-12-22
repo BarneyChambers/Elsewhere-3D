@@ -543,6 +543,10 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   const base=interiorStyle(room)
   const style=room.zones?roomPalette(room,base):base
+  if(room.finish.paint!=null){
+    style.wall=room.finish.paint
+    style.trim=room.finish.trim
+  }
   const clock=lining(m,room,r,style,brokenPanes)
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
@@ -573,7 +577,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   if(room.runner){
     const {p,u,length}=room.runner
     m.flat(p,u,y+.012,1.653,length,0xae8b4e,T.cloth)
-    m.flat(p,u,y+.014,1.57,length-.074,0x772b24,T.plaid,2,length*.7)
+    m.flat(p,u,y+.014,1.57,length-.074,room.finish.runner??0x772b24,T.plaid,2,length*.7)
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)

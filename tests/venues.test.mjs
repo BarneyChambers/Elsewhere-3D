@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
+import {Space} from '../src/space.js'
+import {sit} from '../src/seating.js'
 import {add,basis,dot,middle,normal,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
@@ -98,6 +100,22 @@ test('a real small chapel and a large mosque share the atlas door and can be ent
   const small=inspectVisit('bell-gable'),large=inspectVisit('friday')
   assert.ok(small.area<100&&large.area>350)
   assert.equal(small.room.hall,'nave')
+  assert.equal(small.room.finish.tex,T.fir)
+  assert.ok(small.room.fittings.some(f=>f.type==='lectern'))
+  const bench=small.sector.fixtures.find(f=>f.room===small.room.id&&f.type==='seat')
+  assert.ok(bench)
+  const space=new Space(),{door}=small,q=basis(door.p,door.u)
+  space.add(small.sector)
+  space.open.add(door.id)
+  const spot=add(bench.p,bench.front,bench.depth*.5+.438)
+  let p=q(0,.53)
+  for(const end of [q(dot(sub(spot,door.p),door.u),.53),spot]){
+    p=space.move(p,sub(end,p),door.y,.334)
+    assert.ok(Math.hypot(...sub(p,end))<.01,'the aisle must lead to the front of the pew')
+  }
+  const g={space,p,y:door.y,room:small.room,yaw:0,walkView:true,message:assert.fail}
+  assert.ok(sit(g,bench))
+  assert.equal(g.seat.seat,bench)
   assert.ok(large.room.mats.length>=4)
   assert.ok(large.room.fittings.some(f=>f.type==='prayerNiche'))
 })

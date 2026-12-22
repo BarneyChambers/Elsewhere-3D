@@ -192,7 +192,9 @@ function arrangeHall(room,e,place,shapeOK,along,r){
       }else place(r.pick(['table','bookcase','desk','plant']),p,u)
     }
   }
-  if(room.hall!=='community')for(const name of hydro?['bench','industrial','files','desk','cabinet','rack']:gallery?['counter','files','bookcase','desk','cabinet','plant']:['bookcase','plant','cabinet','plant','desk'])along(name)
+  // The shallow chapel uses these side walls as access to the pews.
+  const chapel=room.venue==='bell-gable'&&!room.level&&depth<=6.72
+  if(!chapel&&room.hall!=='community')for(const name of hydro?['bench','industrial','files','desk','cabinet','rack']:gallery?['counter','files','bookcase','desk','cabinet','plant']:['bookcase','plant','cabinet','plant','desk'])along(name)
   // Pendant locations are also used by the local light pool pass.
   for(let j=0;j<Math.min(depth-1,56);j+=7.79){
     for(const s of [-1,1])for(let i=3.52;i<Math.min(breadth,34);i+=11.78){
