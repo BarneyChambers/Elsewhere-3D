@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {world,advance,flat} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {mobility} from '../src/pace.js'
-import {freshCondition,personalAction,balanced,staminaRecovery,areas,injury} from '../src/wellbeing.js'
+import {freshCondition,personalAction,balanced,staminaRecovery,areas,injury,nextDressing} from '../src/wellbeing.js'
 import {conditionPanel,practicePanel} from '../src/wellbeing-panel.js'
 
 const survivor=()=>world({testKit:false})
@@ -211,7 +211,7 @@ test('a validated save resumes active effects, accepts legacy snapshots and reje
 test('injuries precede meters and keep distinct named treatments and descriptions through healing',()=>{
   const g=world({mode:'horde',testKit:false})
   Object.assign(g.wellbeing,{hands:64,legs:100,chest:32})
-  const treated=new Set()
+  const treated=new Map()
   let html=conditionPanel(g,'METERS',treated)
   assert.ok(html.indexOf('Injury severity')<html.indexOf('METERS'))
   assert.match(html,/Higher percentages mean worse injuries/)
@@ -222,9 +222,11 @@ test('injuries precede meters and keep distinct named treatments and description
   }
   for(const left of [4,3]){
     assert.ok(personalAction(g,'dress/hands'))
-    treated.add('hands')
+    treated.set('hands','bandage')
+    assert.equal(g.messages.at(-1).group,'treatment')
     assert.equal(g.messages.at(-1).text,'Hands · Used Sterile bandage · '+left+' left')
     html=conditionPanel(g,'METERS',treated)
+    assert.ok(html.includes(left===4?'Applied · 4 left':'Bandage used · 3 left'))
     if(left===4)assert.match(html,/id="injury-hands">16% severity/)
   }
   assert.match(html,/aria-label="Treated for Hands" aria-describedby="injury-hands" aria-disabled="true"/)
@@ -236,6 +238,45 @@ test('injuries precede meters and keep distinct named treatments and description
   assert.equal(g.wellbeing.legs,52)
   assert.equal(g.wellbeing.chest,32)
   assert.doesNotMatch(conditionPanel(g),/dress\/hands/)
+})
+
+test('the injury control stays in place through a fallback and the last dressing',()=>{
+  const g=survivor(),treated=new Map()
+  g.bag={bandage:1,wrap:1,cloth:2}
+  Object.assign(g.wellbeing,{hands:100,legs:64})
+  assert.match(conditionPanel(g),/1 available/)
+  for(const id of ['bandage','wrap']){
+    assert.equal(nextDressing(g),id)
+    assert.ok(personalAction(g,'dress/hands'))
+    treated.set('hands',id)
+    const html=conditionPanel(g,'',treated)
+    assert.equal(g.wellbeing.legs,64)
+    if(id==='bandage'){
+      assert.match(html,/aria-label="Cloth wrap for Hands".*Bandage used · 0 left/)
+      assert.doesNotMatch(html,/Crafting → Care/)
+    }else{
+      assert.match(html,/data-do="personal:dress\/hands" aria-label="Needs dressing for Hands" aria-describedby="injury-hands" aria-disabled="true".*Cloth wrap used · 0 left/)
+      assert.match(html,/Craft a wrap from spare cloth\. Backpack → Crafting → Care/)
+    }
+  }
+  assert.equal(personalAction(g,'dress/hands'),false)
+  assert.ok(g.craft('wrap'))
+  assert.doesNotMatch(conditionPanel(g),/Crafting → Care/)
+  assert.match(conditionPanel(g),/Cloth wrap for Hands/)
+})
+
+test('wrap guidance respects actual injuries, ingredients and pack space for the batch',()=>{
+  const g=survivor()
+  g.bag={cloth:2}
+  assert.doesNotMatch(conditionPanel(g),/Crafting → Care/)
+  g.bleed=1
+  assert.match(conditionPanel(g),/Craft a wrap/)
+  g.bag={radio:11,cloth:2}
+  assert.match(conditionPanel(g),/Make 2 cloth wraps together/)
+  assert.equal(g.craft('wrap'),false)
+  assert.ok(g.craft('wrap',2))
+  g.bag={}
+  assert.doesNotMatch(conditionPanel(g),/Crafting → Care/)
 })
 
 test('the circuit receipt shows the actual Fitness gain, resulting level and current strain',()=>{

@@ -213,9 +213,11 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .injuries{margin-bottom:20px}
 .injuryRow{display:grid;grid-template-columns:minmax(0,1fr) 12.5em;gap:6px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:18px}
 .injuryRow strong{margin-right:9px}
-.injuryRow b,.injuryRow [id^="injury-"],.sheet .trainingResult{color:var(--warm)}
+.injuryRow [id^="injury-"],.sheet .trainingResult{color:var(--warm)}
+.injuryRow .button{gap:8px;padding:5px 10px}
+.injuryRow .dressingInfo{display:block;font:500 16px/1.2 Barlow,sans-serif;letter-spacing:normal;text-transform:none;color:var(--warm)}
 .injuryRow .button[aria-disabled=true]{background:transparent;color:#b8ccbf;cursor:default}
-@media(max-width:620px){.injuryRow{grid-template-columns:minmax(0,1fr)}}
+@container sheet (max-width:415px){.injuryRow{grid-template-columns:minmax(0,1fr)}}
 .conditionGuide{margin:12px 0}
 .conditionGuide summary{padding:10px 0;color:#ffcf96;cursor:pointer}
 .conditionGuide summary:focus-visible{outline:2px solid currentColor}
