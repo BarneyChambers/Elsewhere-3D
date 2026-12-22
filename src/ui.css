@@ -204,8 +204,9 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #directions{color:#c0f1eb;font:600 18px Barlow;text-shadow:0 1px 3px #000a;margin-top:12px}
 #directions b{margin-right:6px;font:24px sans-serif}
 #directions small{display:block;font:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin:3px 0 0 29px}
+@media(min-width:621px){#saveList{max-height:48vh}}
 .save-row{display:flex;align-items:center;gap:10px}
-.save-row .choice{flex:1;min-width:0;overflow-wrap:anywhere}
+.save-row .choice{flex:1;min-width:0;overflow-wrap:anywhere;padding-block:14px}
 .save-row small{margin-top:4px}
 .save-row .choice>div,.save-review,#saveStatus,#messages span{min-width:0;overflow-wrap:anywhere}
 #saveStatus{font-variant-numeric:tabular-nums}

@@ -20,8 +20,11 @@ test('the suggested download identifies an instant and a survivor without exposi
   const at=Date.UTC(2026,11,19,0,0,5,37)
   const original={seed:'Private / 海',mode:'explore',nonce:42,savedAt:at}
   const a=backupFilename(original),b=backupFilename({...original,slot:copy})
-  assert.match(a,/^Elsewhere-3D-backup-2026-12-19T000005037Z-run-[a-f0-9]{8}\.json$/)
-  assert.match(b,/-copy-[a-f0-9]{8}\.json$/)
+  assert.match(a,/^Elsewhere-3D-backup-2026-12-19T000005037Z-run-42-[a-f0-9]{8}\.json$/)
+  assert.match(b,/-copy-81ac65f0-[a-f0-9]{8}\.json$/)
+  assert.equal(saveReference({...original,slot:copy},true),'Copy 81ac65f0')
+  assert.match(backupFilename({...original,slot:'../../private.json'}),/-run-42-[a-f0-9]{8}\.json$/)
+  assert.match(backupFilename({...original,nonce:3994201567}),/-run-3994201567-[a-f0-9]{8}\.json$/)
   assert.notEqual(b,backupFilename({...original,slot:copy.slice(0,-1)+'0'}))
   assert.notEqual(a,backupFilename({...original,seed:'Another world'}))
   assert(a<backupFilename({...original,savedAt:at+1}))
