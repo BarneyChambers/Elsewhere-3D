@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '27 */6 * * *'
   workflow_dispatch:
+    inputs:
+      fresh_atlas:
+        description: Run the standalone atlas tests even with a matching result
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -108,6 +113,9 @@ jobs:
 
   atlas-tests:
     if: github.event_name != 'schedule'
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -123,17 +131,27 @@ jobs:
         with:
           node-version: 24.22.3
       - run: node tools/check-atlas.mjs
+      - name: Look for a complete set of passing atlas reports on main
+        id: atlas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATLAS_PARTS: ${{ strategy.job-total }}
+          FRESH_ATLAS: ${{ inputs.fresh_atlas }}
+        run: node tools/atlas-results.mjs
       - run: node tools/build.mjs
+        if: steps.atlas.outputs.reused != 'true'
         working-directory: Elsewhere
       - run: mkdir -p Elsewhere/dist
+        if: steps.atlas.outputs.reused != 'true'
       - name: Run the atlas suite on the exact pin
+        if: steps.atlas.outputs.reused != 'true'
         working-directory: Elsewhere
         run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} --test-concurrency=3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=dist/atlas-tests.xml
       - run: test -z "$(git -C Elsewhere status --porcelain)"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.atlas.outputs.reused != 'true'
         with:
-          name: atlas-test-reports-${{ matrix.shard }}
+          name: atlas-test-reports-${{ matrix.shard }}${{ steps.atlas.outputs.suffix }}
           path: Elsewhere/dist/atlas-tests.xml
           if-no-files-found: warn
           retention-days: 14
