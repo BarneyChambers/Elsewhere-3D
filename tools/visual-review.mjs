@@ -17,6 +17,11 @@ const scenes={
     {name:'sand below the dune',box:[294,374,317,125],mean:14,changed:.15,detail:2.75,spikes:.02},
     {name:'dune crest',box:[281,112,300,142],mean:9,changed:.06,detail:2}
   ],
+  yardang:[
+    // The lit valley behind each ridge used to cut through its shaded face.
+    {name:'inner ridge',box:[686,310,26,18],mean:12,changed:.12,detail:2.5},
+    {name:'outer ridge',box:[834,300,36,49],mean:12,changed:.12,detail:2.5}
+  ],
   rockslide:[
     {name:'snow and loose toe',box:[561,475,317,88],mean:9,changed:.055,detail:1.35,spikes:.029},
     {name:'exposed headwall',box:[440,200,197,128],mean:14,changed:.15,detail:2.1},
@@ -36,6 +41,18 @@ async function rgb(file){
   return {data,width:info.width,height:info.height}
 }
 
+async function savePhoto(page,file){
+  const button=page.locator('#photoDownload[href^="blob:"]')
+  const [photo]=await Promise.all([page.waitForEvent('download'),button.click()])
+  await photo.saveAs(file)
+  return rgb(file)
+}
+async function leavePhoto(page){
+  await page.locator('[aria-label="Leave photo mode"]').click()
+  if(await page.locator('#hud').isVisible())await page.keyboard.press('h')
+  await page.locator('#hud[hidden]').waitFor({state:'attached'})
+}
+
 // The same active ridge should remain warm against the snowy apron at
 // both lens settings. Average over patches in the saved JPEG to avoid
 // false alarms from snowflakes passing in front of the camera.
@@ -49,11 +66,8 @@ async function snowShots(page,dir){
   const initial=await span()
   for(const wide of [false,true]){
     if(wide)await lens.press('End')
-    const button=page.locator('#photoDownload[href^="blob:"]')
-    const [photo]=await Promise.all([page.waitForEvent('download'),button.click()])
     const file=join(dir,'barchan-snow'+(wide?'-wide':'')+'.jpg')
-    await photo.saveAs(file)
-    const {data,width,height}=await rgb(file)
+    const {data,width,height}=await savePhoto(page,file)
     // Offsets from the optical centre, in fractions of image height.
     const scale=height*initial/await span()
     function warmth(y){
@@ -68,9 +82,7 @@ async function snowShots(page,dir){
     const ridge=warmth(-.145),apron=warmth(.144)
     shots.push({wide,ridge,apron,passed:ridge>10&&apron< -8})
   }
-  await page.locator('[aria-label="Leave photo mode"]').click()
-  if(await page.locator('#hud').isVisible())await page.keyboard.press('h')
-  await page.locator('#hud[hidden]').waitFor({state:'attached'})
+  await leavePhoto(page)
   return shots
 }
 
@@ -113,6 +125,13 @@ try{
       assert.equal(device.lock,false)
       const shot=await page.screenshot({path:join(dir,id+'.png')})
       const results=compareRegions(reference,await rgb(shot),scenes[id])
+      if(id==='yardang'){
+        await page.keyboard.press('k')
+        const saved=await savePhoto(page,join(dir,'yardang-photo.jpg'))
+        const regions=scenes[id].map(q=>({...q,name:'saved '+q.name}))
+        results.push(...compareRegions(reference,saved,regions))
+        await leavePhoto(page)
+      }
       const failed=results.filter(t=>t.failures.length)
       const frame={id,seed,formation,camera,viewport,device,results,passed:!failed.length}
       if(id==='barchan-dune'){

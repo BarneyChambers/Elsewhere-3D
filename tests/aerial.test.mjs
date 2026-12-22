@@ -9,6 +9,22 @@ import {Land} from '../src/tiles.js'
 import {canopy,lineColour} from '../src/aerial.js'
 import {centerBox,inShape} from '../src/geo.js'
 
+test('the Yardang reference keeps the bright valley behind both right-hand ridges',async()=>{
+  const bytes=await readFile(new URL('../assets/formations/yardang.webp',import.meta.url))
+  const {data,info}=await sharp(bytes).greyscale().raw().toBuffer({resolveWithObject:true})
+  assert.deepEqual([info.width,info.height],[872,523])
+  // Compare each patch with the adjacent shaded slope in the same light.
+  // The old wedges brightened 28% and 46% of the two samples.
+  for(const [x,y,w,h] of [[686,310,26,18],[834,300,36,49]]){
+    let bright=0
+    for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+      const k=j*info.width+i
+      if(data[k]>data[k-w]+35)bright++
+    }
+    assert.ok(bright<w*h*.10,'bright valley showing through at '+x+', '+y)
+  }
+})
+
 test('flight extends streets, roads and windows using the same zoom 16 geometry',()=>{
   const building={kind:'area',id:'a',tags:{building:'house','roof:material':'roof_tiles'},
     p:[[95,22],[108,22],[108,30],[95,30]],box:[95,22,108,30]}
