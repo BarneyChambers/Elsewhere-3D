@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {equipmentHint,equipmentLeads} from './stock/locations.js'
+import {readableDistance} from './geo.js'
 import {guns,weapons,starterIds} from './field-kit.js'
 import {selectGun} from './field-state.js'
 import {packAction} from './server-actions.js'
@@ -14,7 +16,7 @@ const section=id=>!weapons[id]?4:Number(id.slice(2))<=100?0:Number(id.slice(2))<
 const groups=['Firearms','Melee','Throwables','Specialist','Originals']
 const normalize=text=>text.toLowerCase().replace(/[^a-z0-9]/g,'')
 const title=id=>collection[id].category||collection[id].familyName
-const keywords=new Map(ids.map(id=>[id,normalize(collection[id].name+' '+title(id)+' '+groups[section(id)])]))
+const keywords=new Map(ids.map(id=>[id,normalize(collection[id].name+' '+title(id)+' '+groups[section(id)]+' '+equipmentHint(id))]))
 const sights={
   iron:['Iron','M2 8h4v9h12V8h4M12 17V7m-1 0h2'],
   reflex:['Red dot','M4 18V9c0-7 16-7 16 0v9ZM2 21h20M11 11a1 1 0 1 0 2 0 1 1 0 1 0-2 0'],
@@ -76,6 +78,7 @@ export class WeaponStudio{
 
 export function weaponRoom(app,root,back){
   const g=app.game,studio=app.weaponStudio??=new WeaponStudio()
+  const leads=equipmentLeads(g)
   let selected=app.lastInspected||g.loan||g.equip.gun||ids[0],filtered=ids,group=-1
   let yaw=1.32,pitch=.16,zoom=1,pending=false,drag=null
   root.innerHTML=`<section class="weaponRoom" aria-label="Armoury">
@@ -83,9 +86,9 @@ export function weaponRoom(app,root,back){
       <nav><button data-back>Back to inventory ${cap('back')}</button><button data-do="close" aria-label="Resume game">Resume ${icon('x',19)}</button></nav></header>
     <div class="bench">
       <div class="weaponIndex">
-        <input type="search" spellcheck="false" placeholder="Search by name or type" aria-label="Search weapons">
+        <input type="search" spellcheck="false" placeholder="Search name, type or source" aria-label="Search weapons">
         <div class="weaponFilters">${['All',...groups].map((label,i)=>`<button data-filter="${i-1}" aria-pressed="${i===0}">${label}</button>`).join('')}</div>
-        <div class="invSub"><strong>Catalogue</strong><small data-count></small></div>
+        <div class="invSub"><label class="sourceCheck"><input type="checkbox" data-nearby> Local sources</label><small data-count></small></div>
         <div class="weaponList" role="group" aria-label="Weapon list"></div>
       </div>
       <article class="weaponFile">
@@ -157,10 +160,13 @@ export function weaponRoom(app,root,back){
       [['Power',w.power],['Interval',w.period+' s'],['Length',Math.round(w.length/10)+' cm']]
     stats.push(['Weight',w.mass+' kg'])
     $('[data-heading]').innerHTML=`<small>${esc(groups[section(id)])} &nbsp; / &nbsp; ${esc(title(id))}</small><h2>${esc(w.name)}</h2>`
+    const lead=leads.get(id),where=equipmentHint(id)
+    const mark=lead?`<button type="button" data-source title="${esc(lead.name)}" aria-label="Mark possible source at ${esc(lead.name)}">${icon('map',16)} Mark · ${readableDistance(Math.sqrt(lead.distance))}</button>`:''
     $('[data-details]').innerHTML=`<div class="weaponStats">${stats.map(([k,v])=>`<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
-      <p>${esc(w.note)}</p>`
+      <p>${esc(w.note)}</p>
+      <div class="weaponSource"><div><small>Where to look</small><span>${esc(where)}</span></div>${mark}</div>`
     status.textContent=loan?(g.loan?'Returns '+collection[g.loan].name+' to the rack.':'Borrow one selection at a time.') :
-      owned?(throwable?'Assign to the '+keyName('slot13')+' slot.':current?'Already in hand.':'Carried in your pack.'):'Find this item in the world to equip it.'
+      owned?(throwable?'Assign to the '+keyName('slot13')+' slot.':current?'Already in hand.':'Carried in your pack.'):lead?'Possible local source · '+lead.name:'Search these locations to find one.'
     equip.textContent=current?'Equipped':throwable?'Assign to '+keyName('slot13'):loan?'Borrow & equip':'Equip'
     equip.disabled=current||!(owned||loan)
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')
@@ -170,11 +176,11 @@ export function weaponRoom(app,root,back){
     reset()
   }
   function filter(){
-    const query=normalize(search.value)
-    filtered=ids.filter(id=>(group<0||group===section(id))&&keywords.get(id).includes(query))
+    const query=normalize(search.value),local=$('[data-nearby]').checked
+    filtered=ids.filter(id=>(!local||leads.has(id))&&(group<0||group===section(id))&&keywords.get(id).includes(query))
     $('[data-count]').textContent=filtered.length+' / '+ids.length
     list.innerHTML=filtered.map(id=>`<button data-model="${id}" aria-pressed="false"><i>${weapons[id]?id.slice(2):'•'}</i>
-      <span>${esc(collection[id].name)}<small>${esc(title(id))}</small></span>${g.bag[id]?'<em>In pack</em>':''}</button>`).join('')||'<p>No matches. Try another name or category.</p>'
+      <span>${esc(collection[id].name)}<small>${esc(title(id))}</small></span>${g.bag[id]?'<em>In pack</em>':''}</button>`).join('')||(local?'<p>No matching sources nearby. Clear Local sources to search the full catalogue.</p>':'<p>No matches. Try another name, category or place.</p>')
     $('.weaponFile').hidden=!filtered.length
     if(filtered.length)inspect(filtered.includes(selected)?selected:filtered[0])
   }
@@ -189,6 +195,14 @@ export function weaponRoom(app,root,back){
       for(const el of root.querySelectorAll('[data-filter]'))el.setAttribute('aria-pressed',String(el===button))
       filter()
     }
+    if(data.source!==undefined){
+      const spot=leads.get(selected)
+      if(spot){
+        g.marker=spot.p.slice();g.route=g.directions=null
+        app.show('map')
+      }
+      return
+    }
     if(data.back!==undefined)back()
     if(data.reset!==undefined)reset()
     if(data.equip!==undefined&&!equip.disabled){
@@ -199,6 +213,7 @@ export function weaponRoom(app,root,back){
       }else status.textContent='Finish your current action and try again on foot.'
     }
   }
+  $('[data-nearby]').onchange=filter
   search.oninput=filter
   const magnify=factor=>{zoom=T.MathUtils.clamp(zoom*factor,.68,2.4);paint()}
   canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0012))}

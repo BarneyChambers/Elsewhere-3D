@@ -45,7 +45,7 @@ import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
-import {switchGun} from './field-kit.js'
+import {defaultCombatKit,switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
@@ -156,7 +156,7 @@ class App{
       button.setAttribute('aria-disabled',String(!!this.audio.retrying))
       status.textContent=warning
     }
-    this.input=input();this.keys=new HeldKeys();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
+    this.input=input();this.keys=new HeldKeys();this.testKit=undefined;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.prev=0;this.frame=0
     this.clock=new PlayClock()
     this.frameTimes=new FrameTimes()
@@ -178,7 +178,7 @@ class App{
       const siege=params.has('siege')
       const link=readLocation(location.hash)||(siege&&{seed:viewSeed(params.get('siege'))||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
-        this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
+        this.testKit=undefined;this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
       }else return openStudioBuild(this,studioFragment(location.hash))
     }
     addEventListener('hashchange',linked)
@@ -382,7 +382,7 @@ class App{
     this.outfit=s.profile.outfit
     this.link=null
     s.load()
-    try{this.start({...s.settings,testKit:true,saved:s.restore()})}
+    try{this.start({...s.settings,testKit:defaultCombatKit(s.settings.mode),saved:s.restore()})}
     catch(e){this.error(e)}
   }
   roomFrame(t,dt){
@@ -418,7 +418,7 @@ class App{
     })
   }
   async start(options,draft){
-    const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}=options
+    const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit,siege=false,release,rules}=options
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
     // Never discard the prior session or a slot claim on a failed probe.
@@ -1076,7 +1076,7 @@ class App{
       if(this.cancelledSetup)this.show('new',{draft:this.cancelledSetup})
       else{
         this.rules=standardRules;this.rulesOpen=false
-        this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
+        this.testKit=undefined;this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
       }
     }else if(cmd==='literalSeed'&&this.panelId==='new'&&this.unconfirmedLink){
       this.unconfirmedLink=null
@@ -1150,7 +1150,10 @@ class App{
     }else if(cmd==='worldOnly'&&this.panelId==='runCopy'){
       const {seed,point}=this.data
       await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
-    }else if(cmd==='mode'){this.mode=k;panel(this)}
+    }else if(cmd==='mode'){
+      if(this.mode!==k)this.testKit=undefined
+      this.mode=k;panel(this)
+    }
     else if(cmd==='unpin'){
       const previous=unpinEncounter(this)
       if(!previous)this.point=this.link=null
@@ -1667,7 +1670,7 @@ class App{
         const link=!this.unconfirmedLink&&!e.isComposing&&readLocation(el.value)
         if(link){
           this.link=link;this.seed=link.seed;this.point=link.point
-          if(link.view)this.mode='explore'
+          if(link.view&&this.mode!=='explore'){this.testKit=undefined;this.mode='explore'}
           panel(this)
           $('seed').focus()
         }else{

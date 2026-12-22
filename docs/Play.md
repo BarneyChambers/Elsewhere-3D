@@ -251,7 +251,11 @@ For guns, look for a **Sporting arms rack** in a gun shop or a **Police equipmen
 
 ## Armoury
 
-Press **Tab → Armoury** on foot. Search by name or category, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
+Press **Tab → Armoury** on foot. Search by name, category or source, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
+
+Try searching for **butcher** or **police**. **Where to look** gives the usual source. Tick **Local sources** for equipment you could find at a nearby unsearched business or the marked relay shipment. **Mark** opens the map at the closest matching entrance or pickup. The catalogue cannot see inside the container. Searching it still determines what you get.
+
+Survival starts with food, water, first aid, basic supplies, a radio and a watch lantern. Your first weapon is a find. For a solo practice run, enable **Combat kit & Armoury loans** during setup. Exploration and Horde start with the kit enabled unless you clear the checkbox. Saved survivors retain their original choices.
 
 With **Combat kit & Armoury loans** enabled, borrow one selection at a time. A new loan replaces the last one and draws on the existing ammo pouch. Selecting a throwable assigns **G** and gives a stack of three. Without the kit, search the world and use **Equip** for weapons already in the pack. The search and model viewer are available in either mode.
 
@@ -277,7 +281,7 @@ Look for **Clock market** or **Street market** on the local map in town. Zoom in
 
 New survivors get 12 pocket slots and a 17 kg initial limit. The optional combat kit leaves three slots free in Survival. Characters with the kit start with 360 shared ammo in Survival and Exploration, or 540 in Horde. A pouch holds 600. Existing saves retain their own supplies. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
 
-Scroll below the pockets in Tab to reach the equipment rack. It holds the original five rack items and your current loan separately. With the combat kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
+Scroll below the pockets in Tab to reach the equipment rack. It holds the original five rack items and your current loan separately. With the combat kit off, search the specialist locations listed in the Armoury. Recovered equipment uses regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
 
 An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
 

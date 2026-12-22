@@ -382,6 +382,8 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #reticle.struck.down .ticks{stroke:#ff8548}
 #reticle .reloadRing circle:last-child{stroke-dasharray:var(--sweep,0) 100}
 .testKit{display:flex;align-items:center;gap:9px;cursor:pointer;margin-top:12px;color:var(--paper);font:600 17px Barlow,sans-serif}
+.startKit:has(:checked) [data-loadout],.startKit:not(:has(:checked)) [data-practice]{display:none}
+.startKit .note{margin:5px 0 0 23px}
 .testKit input{accent-color:var(--warm);margin:0}
 .testKit span{font:var(--mono);text-transform:uppercase;font-size:11px;color:var(--warm);letter-spacing:.07em}
 #reticle{position:absolute;transform:translate(-50%,-50%);left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#eeeaddcc;box-shadow:0 1px 3px #0007}

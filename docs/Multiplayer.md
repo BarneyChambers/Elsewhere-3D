@@ -8,6 +8,8 @@
 4. Walk with **W A S D**, interact with **E** and open your pack with **Tab**. Press **Esc** for your invite, server status and **Meet near** when you’re both on foot. **The world keeps running in menus.** Find a safe place before opening one in Survival.
 5. Choose **Esc → Save and leave**. Wait for the menu. Other players may stay online. Reopen the host shortcut and select **Play** to continue. The guest uses the original invite. Reopen the shortcut if you refresh the host tab.
 
+Hosts and guests start Survival with a field pack and a watch lantern. Both find weapons in the world. The Armoury shows where to look. Resuming an older survivor keeps the saved pack and kit setting.
+
 ### Build and drive together
 
 - In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Anyone in the world can interact with them.

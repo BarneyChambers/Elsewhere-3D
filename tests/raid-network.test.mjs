@@ -1246,6 +1246,14 @@ test('a dense private street keeps the closest guards, driver, horde and stock i
   assert(b.raids.remote&&b.raids.actors.has('raid/unit/0/0'))
 })
 
+// Dedicated Survival seats start unarmed. Give these two rewind scenes
+// exactly the single loaded shot that they exercise.
+function armSeat(g){
+  assert(!g.testKit&&!g.bag.warden)
+  assert(g.give('warden',1)&&g.give('ammo',1))
+  g.loaded.warden=1
+}
+
 function fire(server,client,p,y,weapon='warden'){
   const tx={},rx={},out=[]
   assert(selectGun(server,weapon))
@@ -1312,6 +1320,7 @@ test('opening a shared door from a second seat cannot expose a guard to an earli
   engine.step(.1,inputs);state.sync()
   const [chief]=a.raids.actors.values()
   a.p=[0,-12];b.p=[1,-15];chief.p=[0,-19]
+  armSeat(a)
   const client=home(),{request,send}=fire(a,client,chief.p,1.22)
   assert(!client.shotFX.hit)
   const door=b.space.get(b.p).doors.find(f=>f.id==='willow/5')
@@ -1333,6 +1342,7 @@ test('a delayed shot cannot hit the old cabin occupant after a peer has taken th
   const v=event(a)
   v.p=[0,-9];a.reindex(false)
   engine.mirrorTraffic(b,a)
+  armSeat(a)
   const seat=getawayDriver(v),client=scene(),{request,send}=fire(a,client,seat.p,seat.y)
   assert(client.shotFX.hit)
   approach(b,v)
