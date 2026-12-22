@@ -113,7 +113,7 @@ export function mapRecords(fs,box,canyons=[]){
   for(const f of fs){
     // A shoulder or bank may cross a sector seam before its centreline.
     const surveyed=f.widths&&(f.cataract||f.waterscape||gorge&&f.id===gorge.channel)
-    const clip=f.kind==='line'&&f.tags.highway?pad(box,width(f.tags)/2+2.1):
+    const clip=f.kind==='line'&&(f.tags.highway||f.tags.man_made==='breakwater')?pad(box,width(f.tags)/2+2.1):
       surveyed?pad(box,Math.max(...f.widths)/2):
       f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue

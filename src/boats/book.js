@@ -56,7 +56,8 @@ export function boatBook(app,g){
     '<dl>'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
     '<p class="note"><b>Look for this boat</b><br>'+t.sites.map(title).join(' · ')+'<br>'+t.waters.map(title).join(' · ')+'</p>'+
     (local?button('boats:launch',g.helm?.site==='launch'?'Swap at rest':'Launch here','play','primary')+
-      '<p class="note">Face open water at a low bank or swim clear. Only a stopped trial boat can be replaced.</p>':'')+
+      (book.launchError?'<p class="note" role="alert">'+esc(book.launchError)+'</p>':
+        '<p class="note">Face open water at a low bank or swim clear. Only a stopped trial boat can be replaced.</p>'):'')+
     (solo?button('boats:trial','New sea trial','compass',local?'':'primary')+
       '<p class="note">Save this journey and start a separate solo Explore trip off Claymoor.</p>':
       '<p class="note">Board a moored boat at a landing or swim to the stern ladder.</p>')+
@@ -81,15 +82,15 @@ export async function boatAction(app,key,panel){
   const note=text=>{b.note=text;refresh()}
   const choose=order=>{
     b.order=app.lastBoat=order
-    b.note='';b.pending=undefined
+    b.note='';b.pending=undefined;b.launchError=undefined
     refresh()
   }
   if(key==='trial'||key==='launch'){
     if(app.online||g.dead||g.benchmark)return
     if(key==='trial')return app.start(seaTrial(boatCode(b.order)))
     if(g.mode!=='explore')return
-    const {error}=launchNearby(g,b.order)
-    if(error)return note(error)
+    b.launchError=launchNearby(g,b.order).error
+    if(b.launchError)return refresh()
     app.resume();app.save()
   }else if(key==='apply'){
     const order=readBoatCode((b.pending??boatCode(b.order)).trim())

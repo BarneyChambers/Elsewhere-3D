@@ -4,7 +4,7 @@ import {Box3,Vector3,PerspectiveCamera} from 'three'
 import {boatTypes,boatOrder} from '../src/boats/catalogue.js'
 import {boatPlan} from '../src/boats/plan.js'
 import {buildBoat,disposeBoat} from '../src/boats/build.js'
-import {framePreview} from '../src/boats/preview.js'
+import {framePreview,restoreBoatList} from '../src/boats/preview.js'
 
 test('the whole rotating craft fits a portrait or wide Boat Yard, including signal masts',()=>{
   const camera=new PerspectiveCamera(26,1,.04,160)
@@ -25,4 +25,17 @@ test('the whole rotating craft fits a portrait or wide Boat Yard, including sign
     }
     disposeBoat(root)
   }
+})
+
+test('reopening the yard restores visible neighbours and reveals a clipped selection',()=>{
+  const selected={offsetTop:2700,offsetHeight:55}
+  const list={clientHeight:320,querySelector:()=>selected}
+  restoreBoatList(list,2540)
+  assert.equal(list.scrollTop,2540)
+  for(const top of [0,2420,2720]){
+    restoreBoatList(list,top)
+    assert.ok(list.scrollTop<=selected.offsetTop)
+    assert.ok(list.scrollTop+list.clientHeight>=selected.offsetTop+selected.offsetHeight)
+  }
+  restoreBoatList({...list,querySelector:()=>null})
 })
