@@ -251,7 +251,7 @@ OpenAI ImageGen supplied the original one-sheet, title lettering, illustrated in
 
 ### Inventory art in the current game
 
-The pack, action bar, search panel, traders and tape player share [one drawing per item](../src/inventory-art.js). Original paths describe each silhouette, panel of colour, seam and highlight. Patterned fabric uses the dye carried with the item. The model sheet uses the same warm edge, dark ink and contact shadow, rendered directly from the game's geometry with [the field kit tool](../tools/armory-art.mjs). See [the review procedure](Authoring.md#illustrate-an-item).
+The pack, action bar, search panel, traders and tape player share [one drawing per item](../src/inventory-art.js). Original paths describe each silhouette, panel of colour, seam and highlight. Patterned fabric uses the dye carried with the item. The 190 field kit drawings use the same [ink, pigments and highlights](../src/item-art/ink.js) as the rest of the inventory. The [sheet compiler](../tools/armory-art.mjs) packs them in save-number order for the offline game. See [the review procedure](Authoring.md#illustrate-an-item).
 
 The old inventory sheets below are kept for their source history. The game build omits kit, field, depot, storage, pantry, camp, aid, supply, market, kitchen, keepsakes, parcels, sleeves and motoring. The separate touring backgrounds, world posters, murals and title art remain in use.
 
@@ -330,7 +330,7 @@ The [rooftop advertising](../assets/murals.webp) and [special deliveries](../ass
 
 ## Field kit
 
-The Armoury uses original procedural game interpretations of the named weapons. [Firearms](../src/weapon-model.js), [melee](../src/melee-model.js) and [throwables](../src/ordnance-model.js) share [indexed geometry](../src/weapon-mesh.js) and a [finish shader](../src/weapon-finish.js). Rebuild the inventory sheet with `node tools/armory-art.mjs` after changing a model. The paused turntable shares the live mesh cache and WebGL context.
+The Armoury uses original procedural game interpretations of the named weapons. [Firearms](../src/weapon-model.js), [melee](../src/melee-model.js) and [throwables](../src/ordnance-model.js) share [indexed geometry](../src/weapon-mesh.js) and a [finish shader](../src/weapon-finish.js). When a silhouette changes, update its drawing in [sidearms](../tools/armory/sidearms.mjs), [long arms](../tools/armory/long-arms.mjs), [hand tools](../tools/armory/tools.mjs) or [field equipment](../tools/armory/field.mjs). Rebuild the inventory sheet with `node tools/armory-art.mjs`. The paused turntable shares the live mesh cache and WebGL context.
 
 The [sight choices](../src/weapon-design.js) change the geometry in both the turntable and the field. Inventory icons show the original sight. The [scope view](../src/shaders.js) draws a circular lens and etched reticle in the existing screen pass. Magnification changes the projection of the same scene camera used for aiming. The sleeve pass returns when reloading or leaving the scope.
 

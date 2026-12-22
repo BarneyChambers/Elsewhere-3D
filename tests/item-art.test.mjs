@@ -9,13 +9,19 @@ import {foodArt} from '../src/item-art/provisions.js'
 import {essentialArt} from '../src/item-art/essentials.js'
 import {findArt} from '../src/item-art/finds.js'
 import {icon} from '../src/icons.js'
+import {sidearms} from '../tools/armory/sidearms.mjs'
+import {longArms} from '../tools/armory/long-arms.mjs'
+import {tools} from '../tools/armory/tools.mjs'
+import {field} from '../tools/armory/field.mjs'
 
 function local(art,id){
   assert.ok(art.startsWith('<i aria-hidden="true" class="painted"'),id)
   const encoded=art.match(/url\(data:image\/svg\+xml,([^)]+)\)/)?.[1]
   assert.ok(encoded,id)
   assert.doesNotMatch(encoded,/[\s()"']/)
-  const svg=decodeURIComponent(encoded)
+  return localSvg(decodeURIComponent(encoded),id)
+}
+function localSvg(svg,id){
   assert.match(svg,/^<svg [^>]+>.*<\/svg>$/)
   assert.doesNotMatch(svg,/<(?:image|script|foreignObject|style)\b|\bon\w+=|NaN|undefined|null|href="(?!#)|url\((?!#)/i,id)
   const refs=[...svg.matchAll(/\bid="(\w+)"/g)].map(m=>m[1])
@@ -59,6 +65,25 @@ test('the stored colour, cut and named bag badge survive every drawing path',()=
     }
     assert.equal(new Set(rack.map(id=>packStamp(g,id))).size,rack.length)
   }
+})
+
+test('every field kit drawing uses the same ink and is packed at its permanent number',()=>{
+  const ids=new Set(),images=new Set()
+  const example=local(stamp('apple'),'apple')
+  for(const group of [sidearms,longArms,tools,field])for(const [n,svg] of Object.entries(group)){
+    const id='fw'+n.padStart(3,'0')
+    assert.ok(Object.hasOwn(weapons,id),id)
+    assert.ok(!ids.has(id)&&!images.has(svg),id)
+    ids.add(id)
+    images.add(svg)
+    localSvg(svg,id)
+    for(const tint of ['#ffeac1','#2c241f','#fff2c4'])assert.ok(svg.includes(tint)&&example.includes(tint),id)
+    const match=stamp(id).match(/background-size:1400%;background-position:([\d.]+)% ([\d.]+)%/)
+    assert.ok(match,id)
+    const col=Math.round(Number(match[1])*13/100),row=Math.round(Number(match[2])*13/100)
+    assert.equal(1+col+row*14,Number(n),id)
+  }
+  assert.deepEqual(ids,new Set(Object.keys(weapons)))
 })
 
 test('all wardrobe prints can be told apart on the same jacket',()=>{

@@ -54,7 +54,7 @@ function print(pattern){
 // Each extra field is [pigment, silhouette, seams, highlight, ink width].
 // All paths and colours are local artwork. Only checked dyes from a real
 // garment enter the colour fields. No text, remote assets or SVG filters.
-export function illustration(tone,shape,detail='',accent='',fields=[],options={}){
+export function illustrationSvg(tone,shape,detail='',accent='',fields=[],options={}){
   const ids=new Map(),fills=[]
   function paint(colour){
     if(!ids.has(colour)){
@@ -72,8 +72,12 @@ export function illustration(tone,shape,detail='',accent='',fields=[],options={}
     // Repeat an item's silhouette as the small emblem on its packet.
     return Number.isFinite(scale)?`<g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${field}</g>`:field
   }).join('')
-  const turn=options.turn?` transform="rotate(${options.turn} 32 32)"`:''
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68">'+
+  const pose=[]
+  if(options.turn)pose.push(`rotate(${options.turn} 32 32)`)
+  if(options.aspect)pose.push(`translate(32 0) scale(${options.aspect} 1) translate(-32 0)`)
+  const turn=pose.length?` transform="${pose.join(' ')}"`:''
+  const box=options.overscan?'-20 -20 104 104':'-2 -2 68 68'
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'">'+
     `<defs>${fills.join('')}<path id="a" d="${shape}"/>${weave}</defs>`+
     `<g stroke-linejoin="round" stroke-linecap="round"${turn}>`+
     '<use href="#a" stroke="#101319" stroke-width="5" opacity=".50" transform="translate(.6 1.2)"/>'+
@@ -82,6 +86,10 @@ export function illustration(tone,shape,detail='',accent='',fields=[],options={}
     (weave?'<use href="#a" fill="url(#p)"/>':'')+
     path(options.shadow,'fill="#28282b" opacity=".83"')+
     etch(detail)+colours+shine(accent)+'</g></svg>'
+}
+
+export function illustration(...art){
+  const svg=illustrationSvg(...art)
   // CSS url() is unquoted so escape gradient and transform parentheses too.
   const data=encodeURIComponent(svg).replaceAll('(','%28').replaceAll(')','%29').replaceAll("'",'%27')
   return '<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>'
