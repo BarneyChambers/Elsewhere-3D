@@ -49,7 +49,7 @@ import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
+import {rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from './input-keys.js'
@@ -72,7 +72,7 @@ import {Generator} from './files.js'
 import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
 import {Atlas} from './map.js'
-import {panel} from './panels.js'
+import {panel,modes,updateSaveStep} from './panels.js'
 import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
@@ -90,7 +90,6 @@ import {startTrainTrip} from './train-trip.js'
 import {moveTo,returnTicket,startingSectors} from './travel-load.js'
 import {randomSeed} from './spawn.js'
 import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
-import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {openMetroPicker,chooseMetro,selectedMetro} from './underworld-visits.js'
@@ -103,10 +102,10 @@ import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId} from './saves.js'
+import {Records,runId,backupFilename} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
-import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
-import {checkpointName} from './save-status.js'
+import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,openRun,deleteRun,readBackup,validateLocalRun} from './run-session.js'
+import {importName,localStamp,worldTime} from './save-status.js'
 const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -742,11 +741,13 @@ class App{
     if(!current())return
     if(saved){
       const list=this.online?.durable&&this.online.host
-      const notice=!this.online&&this.saved?'Saved on this device · '+checkpointName(this.saved):''
+      const savedRun=!this.online&&this.saved
       this.home()
-      if(notice){
+      if(savedRun){
         clearTimeout(this.menuNotice)
-        update('messages','<span>'+esc(notice)+'</span>')
+        update('messages','<span class="save-confirmation"><strong>Saved on this device</strong> · '+
+          esc(localStamp(savedRun.savedAt))+'<br>'+identifier(savedRun.town)+' · '+
+          esc(modes[savedRun.mode][0])+' · '+worldTime(savedRun)+'</span>')
         this.menuNotice=setTimeout(()=>{if(!this.game&&!this.panelId)update('messages','')},5500)
       }
       if(list)this.lobby()
@@ -760,18 +761,28 @@ class App{
     if(status)status.textContent=text
   }
   async export(selected,current){
-    const name='Elsewhere-3D-backup.json'
     this.exportStatus('Preparing your backup…')
     try{
+      const source=selected||this.game||this.saved
+      const name=backupFilename(source)
+      const label=source.town+' · '+modes[source.mode][0]+' · '+worldTime(source)
       const data=await backupBody(this,selected,current)
-      if(current()&&data)this.exportStatus(downloadNotice(downloadJSON(document,data,name),name))
+      if(current()&&data)this.exportStatus(label+' · '+downloadNotice(downloadJSON(document,data,name),name))
     }catch(error){if(current())this.exportStatus(exportProblem(error))}
+  }
+  fileOrigin(action){
+    if(this.panelId!=='new'&&this.panelId!=='saves')return this.data?.fileOrigin
+    // Mouse and touch activation need not focus the originating button.
+    const host=$('panel')
+    host.querySelector('[data-do="'+action+'"]')?.focus({preventScroll:true})
+    return {id:this.panelId,data:this.data,focus:rememberPanel(host),seed:$('seed')?.value}
   }
   show(id,data){
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
-    if(id==='runtime')this.runtimeParent=this.panelId
+    if(this.panelId==='settings'&&(id==='runtime'||id==='defaults'))
+      data={restoreSettings:rememberSettings($('panel'),id)}
     if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.game?.placement)delete this.game.placement
@@ -786,11 +797,11 @@ class App{
     this.audio.panel(id)
     if(this.game){
       this.game.glasses=0
-      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
+      if(!['photo','pause','settings','defaults','guide','recovery'].includes(id))this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
-    if(id==='new'&&this.panelId!=='new'&&!this.online){
+    if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
       const look=readStarterLook()
       this.storedLook=look
       this.rememberLook=!!look
@@ -835,6 +846,13 @@ class App{
     if(this.panelId==='new'&&this.fitting.back?.())return
     if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
+    if(['runCopy','importFailed','exportReview'].includes(this.panelId)&&this.data?.fileOrigin){
+      const {id,data,focus,seed}=this.data.fileOrigin
+      this.show(id,data)
+      if(seed!==undefined&&$('seed'))$('seed').value=seed
+      restorePanel($('panel'),focus)
+      return
+    }
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -844,7 +862,12 @@ class App{
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
-    if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
+    if((this.panelId==='runtime'||this.panelId==='defaults')&&this.data?.restoreSettings){
+      const restore=this.data.restoreSettings
+      this.show('settings')
+      restore()
+      return
+    }
     if(['results','death','error','startFailed'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
@@ -1110,7 +1133,10 @@ class App{
     }
     else if(cmd==='home')await this.saveAndQuit()
     else if(cmd==='quit')this.home()
-    else if(cmd==='export')await this.export(null,panelRequest(this))
+    else if(cmd==='export'&&this.panelId==='new'&&this.saved){
+      this.show('exportReview',{saved:this.saved,fileOrigin:this.fileOrigin('export')})
+    }
+    else if(cmd==='export')await this.export(this.panelId==='exportReview'?this.data.saved:null,panelRequest(this))
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
@@ -1278,17 +1304,21 @@ class App{
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
     }else if(cmd==='keyboard'&&this.panelId==='settings'){
+      const restore=rememberSettings($('panel'),cmd)
       editKeys($('panel'),this.settings,keyboard=>{
         this.settings.keyboard=keyboard
         return write(optionKey,this.settings)
       },()=>{
         panel(this)
-        $('panel').querySelector('[data-do="keyboard"]')?.focus()
+        restore()
       })
-    }else if(cmd==='defaults'){
+    }else if(cmd==='applyDefaults'&&this.panelId==='defaults'){
       bindings.load()
       Object.assign(this.settings,defaults,{keyboard:bindings.save()})
-      this.options();panel(this)
+      const saved=this.options()
+      this.show('settings')
+      $('settingsStatus').textContent=saved?'Device settings reset to defaults.':
+        'Settings reset for this visit. This browser could not save your changes.'
     }else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
     else if(cmd==='reportFile'&&this.panelId==='runtime'){
       const body=$('reportBody'),status=$('reportStatus')
@@ -1391,11 +1421,13 @@ class App{
   }
   options(key){
     if(!key||Object.hasOwn(displayDefaults,key))this.applyDisplay()
-    write(optionKey,this.settings);this.audio.volume()
+    const saved=write(optionKey,this.settings)
+    this.audio.volume()
     if(Object.hasOwn(displayDefaults,key)||Object.hasOwn(effortDefaults,key))return
     if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
     if(this.view)this.frameTimes.option(this.view,key)
+    return saved
   }
   get graphicsLost(){return this.graphics.lost}
   async restoreGraphics(){
@@ -1487,6 +1519,12 @@ class App{
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(k==='adaptive')$('panel').querySelector('[data-option="adaptiveEffects"]').disabled=!el.checked
+      if(k==='music'){
+        const score=$('panel').querySelector('[data-option="score"]')
+        $('scoreState').hidden=el.checked
+        if(el.checked)score.removeAttribute('aria-describedby')
+        else score.setAttribute('aria-describedby','scoreState')
+      }
       if(k==='aimMode')$('panel').querySelector('[data-option="aimTiming"]').disabled=!!this.settings.aimMode
       if(k==='textScale')el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
@@ -1512,16 +1550,20 @@ class App{
       const file=e.target.files[0]
       if(!file)return
       e.target.value=''
+      const fileOrigin=this.fileOrigin('import'),name=importName(file)
       const current=panelRequest(this)
       try{
-        if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
-        const text=await file.text()
-        if(!current())return
-        const data=await readWorldSave(text)
-        if(current())this.show('runCopy',importOptions(data))
-      }catch(e){if(current())this.show('importFailed',e.message)}
+        const data=await readBackup(file,current)
+        if(current())this.show('runCopy',{...data,fileOrigin,name})
+      }catch(e){if(current())this.show('importFailed',{fileOrigin,name,problem:e.message})}
     }
-    addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
+    addEventListener('resize',()=>{
+      this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true
+      if(this.panelId==='saves')updateSaveStep()
+      if(this.panelId==='map')this.map.draw()
+      if(this.panelId==='pack')showPackStage(this)
+      if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)
+    })
     document.addEventListener('fullscreenchange',()=>{
       this.screenRequest=null;this.fullscreenProblem=''
       this.runtimeNotice()

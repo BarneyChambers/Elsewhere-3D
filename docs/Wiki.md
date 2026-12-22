@@ -308,7 +308,7 @@ Use **Esc** and check the save status before leaving. Local saves belong to the 
 
 Choose **Export save** in the pause menu to keep a backup. Open **Saved games → Load file** or **New game → Load file** to import it. Choose **Open as a copy** to restore your survivor when the file contains valid 3D progress. An atlas save without that progress gives you a location for a new start.
 
-A local save confirmation shows a **Run** number or **Copy** identifier followed by the checkpoint date and 24-hour time on your device. Match it against **Saved games** to distinguish survivors sharing a seed. A save with only one local copy is worth exporting. When a later write fails, the pause menu shows the previous confirmed time for that survivor when available.
+After **Save and quit** the main menu shows the settlement, mode, in-game day and time, and the local checkpoint date and time. **Saved games** also lists the full **Run** or **Copy** identifier. **Export latest save** in **New game** shows the saved world for confirmation before downloading. The JSON filename includes the UTC date and time and a short code for this survivor. A save with only one local copy is worth exporting. When a later write fails, the pause menu shows the previous confirmed time for that survivor when available.
 
 Use **Saved games** to choose an existing survivor. Death ends the current local Survival or Horde run.
 

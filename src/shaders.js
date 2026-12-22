@@ -2276,7 +2276,7 @@ void main(){
  // Both ordinary and damaged panes use the transparent window pass.
  vec2 paneUV=st;
  float dress=-1.;
- if((m==15||m==38||m==61)&&st.x<-.5&&st.y<-.5){
+ if((m==15||m==23||m==38||m==39||m==61)&&st.x<-.5&&st.y<-.5){
    vec2 tag=floor(-st*.5-.25);
    dress=dot(tag,vec2(1.,16.));
    paneUV+=2.*(tag+1.);
@@ -2319,13 +2319,23 @@ void main(){
    float frame=1.-smoothstep(.02-aa,.032+aa,edge);
    float sash=shop?.008:.013;
    float crossbar=min(abs(paneUV.x-.5),abs(paneUV.y-.61));
+   if(shop&&dress>0.){
+     // The etched salon light, jewellery display and café transom
+     // share a single window quad. A broken pane loses all three.
+     if(dress==1.)crossbar=abs(paneUV.y-.794);
+     else if(dress==2.)crossbar=min(abs(paneUV.y-.835),abs(abs(paneUV.x-.5)-.387));
+     else{
+       crossbar=abs(paneUV.y-.741);
+       if(paneUV.y>.741)crossbar=min(crossbar,abs(fract(paneUV.x*6.+.5)-.5)/6.);
+     }
+   }
    if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(paneUV.x-.5)-.25)*1.64);
    float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
    float value=roomUV.y;
    float type=fract(seed*8.91);
    vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
    room*=.37+.68*smoothstep(.01,.73,1.-value);
-   if(dress>=0.){
+   if(!shop&&dress>=0.){
      ${shadeFinish}
    }else if(!shop&&seed>.276&&seed<.71){
      float w=.13+type*.27+.31*abs(value-.41);
@@ -2367,6 +2377,29 @@ void main(){
    if(vc.g<.43&&vc.r<.35){
      albedo=mix(vec3(.126,.159,.164),vec3(.099,.28,.324)*(.81+seed*.24),clear);
      reflectivity=clear*(.595+tint*.30);reflections*=vec3(.64,.81,.915);
+   }
+   if(shop&&dress>0.){
+     // Use distance to the printed lines so both fine bands fade
+     // cleanly down the street. Keep sightlines open at eye height.
+     float bar=.0;
+     vec3 enamel=vec3(.894,.815,.61);
+     if(dress==1.){
+       float edgeY=abs(paneUV.y-.376);
+       float frost=(1.-smoothstep(.341-aa,.355+aa,paneUV.y))*clear;
+       albedo=mix(albedo,vec3(.545,.668,.622),frost*.31);
+       opacity=mix(opacity,.65,frost*(1.-fade));
+       bar=abs(edgeY-.013);
+     }else if(dress==2.){
+       float jewel=abs(abs(paneUV.x-.5)*1.35+abs(paneUV.y-.844)-.096);
+       bar=min(jewel,abs(paneUV.y-.164));
+       enamel=vec3(.819,.601,.333);
+     }else{
+       bar=abs(paneUV.y-.274);
+       enamel=vec3(.73,.498,.291);
+     }
+     float line=(1.-smoothstep(.002-aa,.009+aa,bar))*clear;
+     albedo=mix(albedo,enamel,line);
+     opacity=mix(opacity,1.,line);
    }
    spec=.49*clear;shine=(.05+paneUV.y*.093)*clear;
    if(seed>(vc.r>.917?.69:.882)&&clear>.01){

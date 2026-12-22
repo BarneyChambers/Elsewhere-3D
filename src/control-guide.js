@@ -11,6 +11,7 @@ export function actionDetails(s){
   const mouse='Also use the mouse'
   return {
     next:'Tab also works',previous:'Shift + Tab also works',back:'Escape always works',
+    journal:'In a solo world, open the Journal and choose Team for co-op.',
     confirm:'Native buttons also accept Space',forward:hold(s.toggleForward),gas:hold(s.toggleForward),
     walk:hold(s.toggleWalk),creep:hold(s.toggleWalk),sprint:hold(s.toggleSprint),pedal:hold(s.toggleSprint),
     steady:hold(s.toggleBreath)+' for up to eight seconds',handbrake:hold(s.toggleBrake),rear:hold(s.toggleRear),
@@ -49,6 +50,8 @@ export function controlGuide(s){
       '<div class="controlList">'+actions.map(row).join('')+'</div></details>').join('')+'</section>'
 }
 
+const arrows={'←':'left arrow','→':'right arrow','↑':'up arrow','↓':'down arrow'}
+
 // Keep every group collapsed until requested. A search expands matching
 // groups, then restores the reader's previous choices when cleared.
 export function bindControlSearch(host){
@@ -65,7 +68,10 @@ export function bindControlSearch(host){
       const name=group.querySelector('summary').textContent.toLowerCase()
       let found=0
       for(const row of group.querySelectorAll('[data-action]')){
-        row.hidden=!name.includes(query)&&!row.textContent.toLowerCase().includes(query)
+        const text=row.textContent.toLowerCase()
+        // Use the displayed keys so the names follow swaps and second keys.
+        const named=query.includes('arrow')&&text.replace(/[←→↑↓]/g,key=>' '+arrows[key]+' ').includes(query)
+        row.hidden=!name.includes(query)&&!text.includes(query)&&!named
         if(!row.hidden)found++
       }
       count+=found

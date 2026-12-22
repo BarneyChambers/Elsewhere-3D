@@ -144,12 +144,22 @@ export class KeyBindings{
     }
     return this.commit(next)?{ok:true}:{error:'Choose another key.'}
   }
-  reset(id){
+  reset(id,swap=false){
     if(!id){this.commit(defaults());this.recovered=false;return {ok:true}}
     const action=controlActions.get(id)
+    const next=new Map(this.map).set(id,action.shortcuts)
     const conflicts=action.shortcuts.flatMap(k=>this.conflicts(id,k)).filter(c=>c.action!==action)
-    if(conflicts.length)return {conflicts}
-    return {ok:this.commit(new Map(this.map).set(id,action.shortcuts))}
+    if(conflicts.length){
+      // Offer to undo a reciprocal swap only. Never displace an unrelated
+      // binding or remove a second key from the other action.
+      const [other]=conflicts
+      const original=other.action.shortcuts[other.slot]
+      if(conflicts.length!==1||!this.map.get(id).includes(original))return {conflicts}
+      replace(next,other.action.id,other.slot,original)
+      const canSwap=!!indexByContext(next)
+      if(!swap||!canSwap)return {conflicts,canSwap}
+    }
+    return {ok:this.commit(next)}
   }
 }
 

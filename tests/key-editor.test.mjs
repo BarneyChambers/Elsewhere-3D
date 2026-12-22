@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {editorContent,assignmentIssue} from '../src/key-editor.js'
+import {editorContent,assignmentIssue,editKeys} from '../src/key-editor.js'
 import {controlActions} from '../src/control-actions.js'
 import {bindings} from '../src/key-bindings.js'
 import {ariaKeys,keyText,compactKey} from '../src/control-labels.js'
 import {settingsContent} from '../src/panels.js'
-import {controlGuide} from '../src/control-guide.js'
-import {actionSlots,helpKeys} from '../src/hud.js'
+import {actionDetails,bindControlSearch,controlGuide} from '../src/control-guide.js'
+import {actionSlots,helpKeys,mainMenu} from '../src/hud.js'
 import {binding} from '../src/action-bar.js'
 import {ammoReadout} from '../src/vitals.js'
 import {aircraftHud} from '../src/aircraft-hud.js'
@@ -25,12 +25,104 @@ test('settings exposes a searchable editor with main, alternate and reset for ev
   assert.match(editor,/Reset all keys/)
 })
 
+test('the editor starts at a visible control and wraps Tab in the frontmost dialog only',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  const control=()=>({tabIndex:0,closest:()=>null,getClientRects:()=>[1],addEventListener(){},
+    focus(){document.activeElement=this}})
+  const top=control(),bottom=control(),search=control(),listen=control(),cancel=control()
+  const dialog=(elements,items)=>({
+    setAttribute(){},showModal(){},close(){},remove(){},append(){},
+    querySelector:s=>elements[s]||{},querySelectorAll:s=>s.includes('button')?items:[],
+    getBoundingClientRect:()=>({bottom:600})
+  })
+  const editor=dialog({'header button':top,'#controlSearch':search},[top,search,bottom])
+  const capture=dialog({'#listenKey':listen},[listen,cancel])
+  const dialogs=[editor,editor,capture]
+  globalThis.document={createElement:tag=>tag==='dialog'?dialogs.shift():{}}
+  const open=()=>editKeys({querySelector:()=>null,append(){}},{})
+  search.getBoundingClientRect=()=>({bottom:410})
+  open()
+  assert.equal(document.activeElement,search)
+  search.getBoundingClientRect=()=>({bottom:640})
+  open()
+  assert.equal(document.activeElement,top)
+  function tab(host,shiftKey,want){
+    let prevented=false
+    host.onkeydown({target:document.activeElement,code:'Tab',shiftKey,stopPropagation(){},preventDefault(){prevented=true}})
+    assert(prevented)
+    assert.equal(document.activeElement,want)
+  }
+  tab(editor,true,bottom)
+  tab(editor,false,top)
+  const key={...control(),scrollIntoView(options){this.revealed=options.block},
+    dataset:{keySlot:'0'},hasAttribute:s=>s==='data-key-slot',
+    closest:s=>s==='button'?key:{dataset:{action:'journal'}}}
+  editor.onclick({target:key})
+  assert.equal(document.activeElement,listen)
+  tab(capture,true,cancel)
+  tab(capture,false,listen)
+  capture.onkeydown({code:'Escape',stopPropagation(){},preventDefault(){}})
+  assert.equal(document.activeElement,key)
+  assert.equal(key.revealed,'nearest')
+})
+
 test('conflict feedback names the action, actual context, swap and recovery options',()=>{
   const valid=bindings.assign('forward',0,'KeyA')
   assert.match(assignmentIssue(valid),/Step left \(On foot\).*Swap/)
   const many=bindings.assign('hud',0,'KeyW')
   assert.match(assignmentIssue(many),/On foot.*Driving.*Aircraft.*different key/)
   assert.match(assignmentIssue(bindings.assign('pack',0,'Escape')),/Escape/)
+})
+
+test('Team finds the Journal and arrow names follow displayed main and secondary keys',t=>{
+  t.after(()=>bindings.load())
+  const input={},status={},notes=actionDetails({})
+  const rows=Array.from(controlActions.values(),({id,name})=>({
+    id,get textContent(){return [name,notes[id],bindings.label(id),bindings.label(id,1)].join(' ')}
+  }))
+  const group={open:false,querySelector:()=>({textContent:'Controls'}),querySelectorAll:()=>rows}
+  bindControlSearch({querySelector:s=>s==='#controlSearch'?input:status,querySelectorAll:()=>[group]})
+  function results(query){
+    input.value=query
+    input.oninput()
+    return rows.filter(row=>!row.hidden).map(row=>row.id)
+  }
+  assert(bindings.assign('journal',0,'KeyB',true).ok)
+  assert.deepEqual(results('Team'),['journal'])
+  assert.match(controlGuide({}),/data-action="journal"><div>Journal<span>[^<]*Team[^<]*<\/span><\/div><div><kbd>B<\/kbd>/)
+  assert.match(editorContent({}),/data-action="journal"><div>Journal<span>[^<]*Team/)
+  assert.equal(results('arrow').length,16)
+  for(const [name,symbol] of [['Left','←'],['Right','→'],['Up','↑'],['Down','↓']]){
+    assert.equal(results(symbol).length,4)
+    assert.deepEqual(results(name+' arrow'),results(symbol))
+  }
+  assert(bindings.assign('lookLeft',0,'Numpad4').ok)
+  assert(bindings.assign('forward',1,'ArrowLeft').ok)
+  assert.deepEqual(results('left arrow'),['modelLeft','opticLeft','forward','west'])
+  assert(group.open)
+  results('')
+  assert(!group.open)
+})
+
+test('the title screen separates Multiplayer from the in-world Journal shortcut for Team',t=>{
+  const page=Object.getOwnPropertyDescriptor(globalThis,'document'),files=globalThis.GAME_FILES
+  t.after(()=>{
+    bindings.load()
+    if(page)Object.defineProperty(globalThis,'document',page)
+    else delete globalThis.document
+    if(files)globalThis.GAME_FILES=files
+    else delete globalThis.GAME_FILES
+  })
+  const nodes={home:{querySelectorAll:()=>[]},menu:{},'home-footer':{}}
+  globalThis.document={getElementById:id=>nodes[id]}
+  globalThis.GAME_FILES={build:'01234567'}
+  mainMenu(null,{})
+  assert.match(nodes.menu.innerHTML,/data-do="multiplayer"/)
+  assert.match(nodes['home-footer'].innerHTML,/In a solo world · Journal \(J\) → Team/)
+  assert(bindings.assign('journal',0,'KeyB',true).ok)
+  mainMenu(null,{})
+  assert.match(nodes['home-footer'].innerHTML,/In a solo world · Journal \(B\) → Team/)
 })
 
 test('HUD, action strip and accessible inventory refresh without changing items or reloading',t=>{

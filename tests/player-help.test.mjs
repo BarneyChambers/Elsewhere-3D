@@ -66,7 +66,8 @@ test('the player checklist uses real settings, menu choices and the backup downl
     'Open as a copy','Explore world only','Load file','Leave without saving','Save report','Retry save'])
     assert(menu.includes(name)&&sheet.includes(name),name)
   const main=read('src/main.js')
-  for(const name of ['Saved on this device','Elsewhere-3D-backup.json'])assert(main.includes(name)&&sheet.includes(name))
+  assert(main.includes('Saved on this device')&&sheet.includes('Saved on this device'))
+  assert(read('src/saves.js').includes('Elsewhere-3D-backup-')&&sheet.includes('Elsewhere-3D-backup-'))
   assert(menu.includes('helpPanel()'))
 })
 

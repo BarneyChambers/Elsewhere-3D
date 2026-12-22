@@ -24,9 +24,12 @@ export function porchCamera(f,p,y,q,dy,limit){
   return limit-(limit-t)*ramp*ramp*(3-2*ramp)
 }
 
+const shopPaint={salon:0x52736a,jeweller:0x213735,dining:0x85412d}
+
 // Hinge-local coordinates. Both the handle and the character hand follow
 // the interaction model all the way through the arc of the door.
-export function doorLeaf(store,wood){
+export function doorLeaf(store,wood,front){
+  if(front)wood=shopPaint[front]
   const m=new Batch(),w=store?1.83:1.42,c=w/2
   const leaf={a:[0,0],out:[0,1],u,y:0,w}
   const dark=scale(wood,.47),lip=scale(wood,1.29)
@@ -43,7 +46,40 @@ export function doorLeaf(store,wood){
       }
     }
     panel(c,0,w,doorHeight,.038,wood,T.woodwork)
-    for(const side of [-1,1]){
+    if(front){
+      // The same hinges and hand contact points serve each panel pattern.
+      const tall=front==='jeweller',cafe=front==='dining'
+      const bed=tall?.361:cafe?.713:.872
+      const light=doorHeight-bed-.152,half=c-.171
+      const trim=tall?brass:cafe?0xbd905b:0xf0deb0
+      const glass=tall?0x4b6563:cafe?0x8d785b:0x939d99
+      edge(c,bed,half,light,.064,trim)
+      panel(c,bed+.033,2*half-.066,light-.066,.065,glass,T.frosted)
+      if(cafe){
+        // A single high transom over two narrow panes, with a solid
+        // kick panel to keep the lower framing out of the way.
+        edge(c,.219,half,.411,.064,wood)
+        panel(c,.252,2*half-.066,.345,.065,dark,T.woodwork)
+        panel(c,bed+.027,.061,light-.054,.068,lip)
+        panel(c,doorHeight-.566,2*half-.052,.068,.071,trim)
+        for(const dx of [-.355,.355])panel(c+dx,doorHeight-.536,.026,.356,.068,lip)
+      }else if(tall){
+        // Fine brass borders leave one clear full-height light.
+        for(const dx of [-half+.123,half-.123])panel(c+dx,bed+.102,.014,light-.204,.071,trim)
+        for(const h of [bed+.107,bed+light-.107])panel(c,h,2*half-.233,.016,.071,trim)
+        for(const dx of [-1,1])for(const dh of [-1,1]){
+          const a=[c+dx*.196,1.411,s*.074],b=[c,1.411+dh*.284,s*.074]
+          m.beam(a,b,.014,trim,T.brass,4)
+        }
+      }else{
+        for(let i=-2;i<=2;i++){
+          const x=c+i*.266
+          panel(x,.223,.211,.538,.051,dark)
+          panel(x,.242,.167,.494,.053,lip,T.woodwork)
+        }
+        for(const h of [1.224,1.266,1.346])panel(c,h,2*half-.06,h===1.266?.054:.016,.071,trim)
+      }
+    }else for(const side of [-1,1]){
       const x=c+side*(w-.154)*.25,d=(w-.387)*.25
       // Moulded timber fields below the rail and a shaded, reeded light
       // above it. The panes keep their reflection when the door swings.

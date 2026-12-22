@@ -57,6 +57,7 @@
 #menu .button.primary:before,#menu .button:not(.primary):hover:before,#menu .button:focus-visible:before{content:"";position:absolute;inset:0;z-index:-2;transform:skew(-9deg) rotate(-1.2deg);background:linear-gradient(177deg,#f86529,#cb2717 39%,#a81e15);border:2px solid #ffb24f;box-shadow:inset 0 0 0 2px #831413,inset 0 0 0 3px #fa8d3985;clip-path:polygon(0 0,97% 0,100% 3%,99% 12%,99.7% 16%,100% 84%,99% 87%,99.84% 100%,4% 100%,0 98%,.38% 33%,0 32%)}
 #menu .button.primary:after{content:"";position:absolute;inset:3px;z-index:-1;opacity:.21;background:radial-gradient(#350807 20%,transparent 25%) 0 0/3px 3px;transform:skew(-9deg) rotate(-1.2deg)}
 #menu .button:hover,#menu .button:focus-visible{transform:translateX(.21em);color:white;outline:none;filter:brightness(1.16)}
+:root[data-motion=reduced] #menu .button:is(:hover,:focus-visible){transform:none}
 #menu .button:not(.primary):hover:before,#menu .button:not(.primary):focus-visible:before{background:linear-gradient(90deg,#9a2e21da,#d83d220c);border:0;box-shadow:inset 3px 0 #ffb747}
 #home-footer{bottom:max(22px,4.1vh);right:3.3vw;align-items:end}
 #home .version{font:400 clamp(14px,1.11vw,22px) var(--credit);color:#f1d9b5c9;letter-spacing:.134em}

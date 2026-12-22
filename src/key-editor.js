@@ -3,6 +3,7 @@ import {bindings,layouts,shortcutOf,shortcutLabel} from './key-bindings.js'
 import {controlActions,controlGroups,contextNames,menuContexts} from './control-actions.js'
 import {actionDetails,bindControlSearch} from './control-guide.js'
 import {menuActionFor,navigateMenu} from './input-keys.js'
+import {cyclePanel} from './panel-focus.js'
 
 const button=(id,label,primary=false)=>'<button type="button" class="button'+(primary?' primary':'')+'" data-bind="'+id+'">'+label+'</button>'
 const fullKey=key=>shortcutLabel(key,bindings.layout,true)
@@ -51,6 +52,12 @@ export function editKeys(host,settings,save,finish){
   host.append(dialog)
   const find=s=>dialog.querySelector(s)
   const notice=find('#keyNotice')
+  const conflict=document.createElement('div')
+  conflict.className='resetConflict'
+  function clearConflict(){
+    conflict.parentElement?.querySelector('[data-key-reset]').removeAttribute('aria-describedby')
+    conflict.remove()
+  }
   const close=()=>{dialog.close();dialog.remove();finish()}
   function render(){
     for(const row of dialog.querySelectorAll('[data-action]')){
@@ -68,10 +75,38 @@ export function editKeys(host,settings,save,finish){
     }
   }
   function applied(message){
+    clearConflict()
     render()
     notice.textContent=save(bindings.save())?message:'Applied for this visit. This browser cannot save your changes.'
   }
-  function ask(id,slot){
+  // A new notice can move the opener after the browser saves its position.
+  // Native dialog focus restoration does not scroll an already focused key.
+  function reveal(el){
+    el.focus({preventScroll:true})
+    el.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+  function reset(row,swap){
+    const id=row.dataset.action
+    const result=bindings.reset(id,swap)
+    if(result.ok){
+      applied(controlActions.get(id).name+' reset.')
+      reveal(row.querySelector('button'))
+      return
+    }
+    clearConflict()
+    notice.textContent=''
+    conflict.innerHTML='<div id="resetIssue" role="status"></div>'+
+      (result.canSwap?button('swapBack','Undo swap',true):'')
+    row.append(conflict)
+    const [other]=result.conflicts
+    find('#resetIssue').textContent=result.canSwap?
+      other.action.name+' uses '+bindings.label(other.action.id,other.slot,true)+'.':assignmentIssue(result)
+    const resetButton=row.querySelector('[data-key-reset]')
+    resetButton.setAttribute('aria-describedby','resetIssue')
+    resetButton.focus({preventScroll:true})
+    row.scrollIntoView({block:'nearest'})
+  }
+  function ask(opener,id,slot){
     const action=controlActions.get(id)
     const original=action&&bindings.label(id,slot,true)
     const modal=document.createElement('dialog')
@@ -90,7 +125,7 @@ export function editKeys(host,settings,save,finish){
       '<h3 id="captureTitle">Reset all keys?</h3><p id="captureHint">Remove your custom keys and restore the default shortcuts. Keyboard labels stay the same.</p>'+
       '<div class="actions">'+button('cancel','Cancel')+button('reset','Reset all keys',true)+'</div>'
     dialog.append(modal)
-    const cancel=()=>{modal.close();modal.remove()}
+    const cancel=()=>{modal.close();modal.remove();reveal(opener)}
     const get=s=>modal.querySelector(s)
     const listen=get('#listenKey')
     const status=get('#captureStatus')
@@ -121,8 +156,8 @@ export function editKeys(host,settings,save,finish){
     modal.onkeydown=e=>{
       e.stopPropagation()
       if(e.code==='Escape'){e.preventDefault();cancel();return}
+      if(e.code==='Tab'){shift=null;cyclePanel(modal,e);return}
       if(!listen||e.target!==listen)return
-      if(e.code==='Tab'){shift=null;return}
       if(e.repeat){e.preventDefault();return}
       if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shift=e.code;return}
       shift=null
@@ -156,6 +191,7 @@ export function editKeys(host,settings,save,finish){
   dialog.oncancel=e=>{e.preventDefault();close()}
   dialog.onkeydown=e=>{
     e.stopPropagation()
+    if(cyclePanel(dialog,e))return
     const action=menuActionFor('menu',e)
     if(navigateMenu(dialog,action,e))return
     if(action?.id==='back'){e.preventDefault();close()}
@@ -164,28 +200,25 @@ export function editKeys(host,settings,save,finish){
   dialog.onclick=e=>{
     const el=e.target.closest('button')
     if(!el)return
-    const id=el.closest('[data-action]')?.dataset.action
+    const row=el.closest('[data-action]')
     if(el.dataset.bind==='done')close()
-    if(el.dataset.bind==='defaults')ask()
-    if(el.hasAttribute('data-key-slot'))ask(id,Number(el.dataset.keySlot))
-    if(el.hasAttribute('data-key-reset')){
-      const result=bindings.reset(id)
-      if(result.ok){
-        applied(controlActions.get(id).name+' reset.')
-        el.closest('[data-action]').querySelector('button').focus()
-      }else{
-        notice.textContent=assignmentIssue(result)
-        notice.scrollIntoView({block:'nearest'})
-      }
-    }
+    if(el.dataset.bind==='defaults')ask(el)
+    if(el.hasAttribute('data-key-slot'))ask(el,row.dataset.action,Number(el.dataset.keySlot))
+    if(el.hasAttribute('data-key-reset'))reset(row,false)
+    if(el.dataset.bind==='swapBack')reset(row,true)
   }
   find('#keyLayout').onchange=e=>{
     bindings.layout=e.target.value
     applied('Labels updated.')
   }
+  const search=find('#controlSearch')
+  search.addEventListener('input',clearConflict)
   bindControlSearch(dialog)
   render()
   if(bindings.recovered)notice.textContent='Some shortcuts could not be restored. Default keys are active.'
   dialog.showModal()
-  find('#controlSearch').focus()
+  // Keep the heading and instructions visible at large menu scales.
+  const fits=search.getBoundingClientRect().bottom+6<=dialog.getBoundingClientRect().bottom
+  const first=fits?search:find('header button')
+  first.focus({preventScroll:true})
 }

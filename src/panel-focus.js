@@ -91,6 +91,18 @@ export function preparePanel(host,id,returnTo){
   return ()=>restorePanel(host,saved,!same)
 }
 
+// Restore the open groups before measuring the saved scroll position.
+// Some browsers leave the last field focused when a button is tapped.
+export function rememberSettings(host,command){
+  host.querySelector('[data-do="'+command+'"]')?.focus({preventScroll:true})
+  const state=rememberPanel(host)
+  const groups=Array.from(host.querySelectorAll('details.audioMix'),group=>group.open)
+  return ()=>{
+    host.querySelectorAll('details.audioMix').forEach((group,i)=>{group.open=groups[i]})
+    restorePanel(host,state)
+  }
+}
+
 // An alternate shortcut has no native Tab action, so move focus explicitly.
 export function movePanelFocus(host,reverse){
   if(!host||host.hidden)return

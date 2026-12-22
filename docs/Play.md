@@ -9,7 +9,7 @@ Keep **Start here.html** and **Elsewhere 3D.html** in the same ordinary folder. 
 1. Open **Settings**. On a slower computer enable **Adaptive resolution** and **Adaptive effects**. The FPS display marks temporary changes in detail with **(auto)**. Choose **Graphics → Performance** for the lowest preset. For drag controls, turn off **Capture mouse**. The arrow keys also turn the camera.
 2. Under **Keyboard controls**, search **Move forward**. Choose its key or **+ Add** and press a new key. **Escape** cancels a pending change. Return with **Done**.
 3. Select **New game → Exploration**. Enter **Halcyon** as the seed or leave it blank. Choose **Start game**. Use **Escape** to pause on the street.
-4. Choose **Export save**. Check your downloads for **Elsewhere-3D-backup.json**. Keep a copy with the game. Use **Save and quit** and wait for the main menu.
+4. Choose **Export save**. Check your downloads for a JSON file starting with **Elsewhere-3D-backup-**. Keep a copy with the game. Use **Save and quit** and wait for the main menu.
 5. To restore on another computer, open **Saved games → Load file** and select the backup. At **Import survivor**, check the town and day and choose **Open as a copy**. **Explore world only** starts a new character.
 
 An empty **Saved games** list can mean you used a different profile, site address, port or file location. Reopen the original in the same browser profile and export from there. If the original location is unavailable, use your last download. A seed or view link alone cannot recover the survivor.
@@ -46,7 +46,9 @@ Up to three cues appear below the compass. **!** marks an urgent cue. Repeated a
 
 ## Motion and flash settings
 
-Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately. **Reset** returns both to the automatic settings.
+Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately.
+
+**Settings → Reset** asks before restoring all device preferences, including graphics, text size, captions, audio and keyboard shortcuts. Choose **Cancel** or press **Escape** to keep your settings. **Reset settings** restores the defaults and leaves saved games intact.
 
 Reduced motion stops menu animations, camera bob, speed zoom and impact shake. The flight camera keeps a level horizon and reports the bank angle in words. Reduced flashes remove lightning flashes, muzzle flashes, explosive glare and the sudden red damage overlay. Indicators and emergency lights stay steady while active. The weather, smoke, damage text, health and low-resource warnings remain visible. Aiming still follows the survivor’s breathing. The world can still move or change in brightness, especially while turning, travelling or changing time of day.
 
@@ -409,6 +411,8 @@ The [map integration](Geography.md) uses the pinned [Elsewhere submodule](https:
 
 **Load file** offers to open the survivor as a separate copy. This also works for a backup exported before death. **Explore world only** starts a fresh character at the file’s map location. If the map opens but the survivor data is incompatible, you can choose to explore or cancel. Your existing survivors stay intact.
 
-**Export save** writes a local file named **Elsewhere-3D-backup.json**. It includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
+**Export save** suggests a filename starting with **Elsewhere-3D-backup-** followed by the UTC date, time and a short code for the run or copy. The file includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. **New game → Export latest save** shows the saved world and survivor for review before downloading. The seed field only affects a new start.
+
+A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.

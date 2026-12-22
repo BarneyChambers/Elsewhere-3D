@@ -44,7 +44,7 @@ export function construct(parcel){
 // geometry and closed hinge pose as the live scene for visual comparisons.
 function closedDoor(f,origin){
   const wood=f.store?0x384c55:[0x386162,0x62523f,0x73473d,0x4a5541][hash(f.id)%4]
-  const mesh=f.entrance?entranceLeaf(f.entrance):doorLeaf(f.store,wood)
+  const mesh=f.entrance?entranceLeaf(f.entrance):doorLeaf(f.store,wood,f.shopfront)
   const {data}=mesh,[c,s]=f.u
   for(let i=0;i<data.length;i+=STRIDE){
     for(const j of [i,i+3]){

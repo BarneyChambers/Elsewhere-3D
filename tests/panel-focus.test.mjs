@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {controlId,cyclePanel,preparePanel,restorePanel,rememberPanel,watchOverflow} from '../src/panel-focus.js'
+import {controlId,cyclePanel,preparePanel,restorePanel,rememberPanel,rememberSettings,watchOverflow} from '../src/panel-focus.js'
 
 function mock(t){
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -135,4 +135,28 @@ test('scroll hints follow overflow after scrolling, resizing and replacing the s
   assert.equal(list.tabIndex,-1)
   list.isConnected=false;resize()
   assert(stopped)
+})
+
+test('settings returns to diagnostics or reset with both disclosure states and scroll intact',t=>{
+  const {host,pane,add}=mock(t),query=host.querySelectorAll
+  let groups
+  host.querySelectorAll=s=>s==='details.audioMix'?groups:query(s)
+  host.querySelector=s=>host.items.find(item=>s==='[data-do="'+item.dataset.do+'"]')
+  for(const [command,open] of [['runtime',[true,true]],['defaults',[false,true]],['keyboard',[true,false]]]){
+    host.items=[]
+    add({do:'close'}).focus()
+    add({do:command})
+    pane.scrollTop=865
+    groups=open.map(value=>({open:value}))
+    const restore=rememberSettings(host,command)
+    host.items=[]
+    add({do:'close'}).focus()
+    const returned=add({do:command})
+    pane.scrollTop=0
+    groups=[{open:false},{open:false}]
+    restore()
+    assert.deepEqual(groups.map(group=>group.open),open)
+    assert.equal(document.activeElement,returned)
+    assert.equal(pane.scrollTop,865)
+  }
 })
