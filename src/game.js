@@ -1281,6 +1281,7 @@ export class Game extends Survival{
         this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving,this.vehicles?.[this.driving]?.u))
         if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
           this.directions.next=this.room.door;this.directions.arrow='↥'
+          this.directions.preview=this.directions.bearing=false
           this.directions.text='Exit · '+readableDistance(dist(this.p,this.room.door))
         }
       }

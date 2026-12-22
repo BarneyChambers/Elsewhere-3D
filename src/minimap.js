@@ -439,7 +439,7 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   const changed=metro?gatherPlan(chart,canvas,g,metro,x,z):gather(chart,canvas,g,px,x,z)
   if(chart.metro!==!!metro){chart.metro=!!metro;chart.ready=false}
   const pin=!metro&&!!g.marker,goal=!metro&&(g.marker||objective)
-  const route=pin&&g.route,next=route&&g.directions?.next
+  const route=pin&&!g.directions?.bearing&&g.route,next=route&&g.directions?.next
   const index=route&&g.navigator?.path===route?Math.max(1,g.navigator.index):1
   const team=localPixel(partner,px,x,z),rally=localPixel(meeting,px,x,z)
   const danger=!metro&&localPixel(raidBeacon(g),px,x,z)

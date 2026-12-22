@@ -179,3 +179,57 @@ test('saving retains the destination without mistaking an approach for a complet
   applyRoute(g,{...plan,cursor:4})
   assert.deepEqual(g.snapshot().route,legs[4].p)
 })
+
+test('walking guidance includes a final bearing beyond the path, including after loading a save',()=>{
+  const path=[[0,0],[0,-45],[72,-45]],marker=[72,-63]
+  const g={p:path[0],marker,tick:0,message:text=>g.notice=text}
+  const map=new FieldMap({game:g})
+  const at=p=>{g.p=p;Game.prototype.updateGuidance.call(g);return g.directions}
+  for(const mode of ['walk','wheelchair',null]){
+    if(mode)applyRoute(g,{p:path,metres:117,seconds:90},mode)
+    else{applyRoute(g,null);g.route=path} // Saved single-leg routes restore points and the pin.
+    assert.match(map.status(),/135 m/)
+    const first=at(path[0])
+    assert.equal(first.title,'Right')
+    assert.equal(first.preview,true)
+    assert.equal(first.remaining,135)
+    assert.equal(at([40,-45]).text,'Path end · 32 m')
+    const off=at([65,-58])
+    assert.ok(off.bearing)
+    assert.equal(off.next,marker)
+    assert.equal(off.text,'Waypoint · 9 m')
+    assert.equal(off.remaining,off.metres)
+    assert.match(map.status(),/9 m/)
+    const close=at([72,-59])
+    assert.equal(close.text,'Waypoint · 4 m')
+    assert.equal(close.remaining,4)
+    assert.equal(at(path.at(-1)).text,'Waypoint · 18 m')
+    assert.equal(g.marker,marker)
+    assert.equal(g.route,path)
+    assert.equal(g.route.length,3)
+    assert.equal(at([72,30]).title,'Rejoin route')
+  }
+  assert.equal(at([72,-61]),null)
+  assert.equal(g.route,null)
+  assert.equal(g.marker,null)
+  assert.equal(g.notice,'Waypoint reached')
+})
+
+test('a pin beyond a bend cannot shortcut a turn, dismount or exit',()=>{
+  const path=[[0,0],[0,-35],[20,-35],[20,0]],marker=[5,0]
+  const g={p:path[0],marker,tick:0}
+  applyRoute(g,{p:path,metres:90,seconds:80},'walk')
+  const at=p=>{g.p=p;Game.prototype.updateGuidance.call(g);return g.directions}
+  assert.equal(at(path[0]).title,'Right')
+  g.driving='car'
+  assert.equal(at([20,-8]).remaining,8)
+  assert.deepEqual(g.directions.next,path.at(-1))
+  g.driving=null
+  assert.equal(at([20,-1]).next,marker)
+  g.room={door:[19,-4],id:'shop'}
+  g.space={room:()=>null}
+  const exit=at([20,-1])
+  assert.match(exit.text,/Exit/)
+  assert.equal(exit.next,g.room.door)
+  assert.ok(!exit.preview&&!exit.bearing)
+})
