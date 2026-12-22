@@ -1,19 +1,23 @@
+import {specialty,specialtyFront,specialtyMark} from './specialty.js'
 import {at,clamp,TAU} from '../geo.js'
 import {T} from '../mesh.js'
 import {markets,marketMark} from './markets.js'
 
 const white=0xf4e9cf,iron=0x303638,brass=0xc19657
 
-export const shops=markets.map(([role,id,title,draw,wall,material,trim,accent])=>({
-  id,role,title,draw,wall,material,trim,accent,roof:iron,highStreet:true
-}))
+function designs(rows,mark,detail){
+  return rows.map(([role,id,title,draw,wall,material,trim,accent])=>({
+    id,role,title,draw,wall,material,trim,accent,mark,detail,roof:iron,highStreet:true
+  }))
+}
+export const shops=[...designs(markets,marketMark),...designs(specialty,specialtyMark,specialtyFront)]
 const byTrade=new Map(shops.map(model=>[model.role,model]))
 
 // Retain the regional detailing, awning, window tints and lamp circuit of
 // the existing store. Only parcels with a known occupant can use a model.
 export function shopModel(tags,role,{w,d},code){
   const m=byTrade.get(role)
-  if(!m||w<8.5||d<7.24||w*d<96||tags.historic||+tags['building:levels']<2)return
+  if(!m||w<8.5||d<7.24||w*d<96||tags.historic||!(+tags['building:levels']>=2))return
   if(!['flat','gabled','hipped'].includes(tags['roof:shape']))return
   if(m.id==='supermarket')return w>=18&&d>=12&&w*d>=334&&code%3!==2?m:undefined
   if(+tags['building:levels']>6||w>33||d>30||code%3===1)return
@@ -39,7 +43,7 @@ function emblem(tile,model,{q,u,y,mid,dw,len}){
   n.beam(pt(0,1.143,.698),pt(0,1.143,.401),.042,iron,T.metal,6)
   n.beam(pt(0,1.043,0),pt(0,1.173,0),.544,trim,T.enamel,16,.544,true)
   disc(0,0,.506,.039,brass)
-  marketMark({id,bar,dot,disc,box})
+  model.mark({id,bar,dot,disc,box})
 }
 
 export function shopWall(tile,model,wall){
@@ -53,6 +57,7 @@ export function shopWall(tile,model,wall){
   band(len/2,.282,cap-.162,len+.267,.163,.087,accent)
   if(!front)return
   emblem(tile,model,wall)
+  model.detail?.(model,wall,band,n,pt)
   for(const s of [-1,1]){
     const x=len*.5+s*(len*.5-.165)
     band(x,.118,.046,.281,.317,cap-.262,trim,stone?T.brick:T.woodwork)
@@ -112,17 +117,26 @@ export function shopWall(tile,model,wall){
 }
 
 // Three joinery profiles share the opening width and both latch poses.
-export function shopLeaf(id,box,c,z,w){
+export function shopLeaf(id,box,c,z,w,m){
   const model=shops.find(v=>v.id===id)
   if(!model)return
   const {trim,accent}=model
-  const broad=id==='supermarket'||id==='butcher'
-  const light=id==='gelato'||id==='florist'
+  const broad=id==='supermarket'||id==='butcher'||id==='electronics'
+  const light=id==='gelato'||id==='florist'||id==='tailor'||id==='jeweller'
   const span=w-.366
   box(c,z,.116,span,.187,.029,accent,T.woodwork)
-  if(broad){
+  if(id==='laundrette'){
+    const circle=(r,Z,col)=>m.beam([c,1.507,z*.74],[c,1.507,z*Z],r,col,T.enamel,16,r,true)
+    circle(.49,1.131,accent)
+    circle(.389,1.354,0x74a6b4)
+    box(c,z,.399,span,.431,.041,white,T.louver)
+  }else if(id==='barber'){
+    box(c,z,1.061,span-.081,1.021,.036,0xd7dad5,T.frosted)
+    for(let j=-3;j<=3;j++)m.beam([c+j*.143-.074,.356,z*1.326],[c+j*.143+.074,.752,z*1.326],.052,j%2?accent:white,T.enamel,5)
+  }else if(broad){
     box(c,z,.331,span,1.842,.033,0x8ea3aa,T.partitionGlass)
     for(const h of [.814,1.569])box(c,z*1.247,h,span,.11,.042,trim,T.enamel)
+    if(id==='electronics')for(let j=-3;j<=3;j++)box(c+j*.158,z*1.432,1.56,.109,.136,.032,accent,T.light)
     if(id==='butcher')for(let i=0;i<10;i++)box(c+(i-4.5)*span*.1,z*1.423,1.566,span*.1,.122,.022,i%2?trim:white,T.enamel)
   }else{
     const cells=light?3:2

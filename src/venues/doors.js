@@ -23,7 +23,7 @@ export function venueDoor(id,w){
       m.beam([x,h,z*1.35],[X,H,z*1.35],r,col,T.brass,5)
     }
     for(const a of [.069,w-.069])box(a,z,.012,.091,2.31,.032,iron)
-    if(!paint[id])shopLeaf(id,box,c,z,w)
+    if(!paint[id])shopLeaf(id,box,c,z,w,m)
     else if(id==='keeper'||id==='refuge'){
       const red=id==='refuge'
       for(let j=0;j<6;j++)box(c+(j-2.5)*.185,z,.119,.171,1.112,.035,red?0x994629:d,T.woodwork)

@@ -88,7 +88,13 @@ const routes=[
   ['florist','Halcyon',25.07697,27.60342,-1.7467,-0.334,'p0/0/0/ward/2l~ababa/lot1-2'],
   ['greengrocer','Salt-1XQQGTC',-121094.0184,-6638157.96731,-0.1178,-0.334,'p0/-2/-124/bclnyer~babbb/lot2-5'],
   ['supermarket','Survey-ae7c4dfd',-797.82193,-1145.4061,0.0944,-0.334,'p0/0/0/ward/2u~aaabbb/lot0-1'],
-  ['gelato','barney',-802.03644,1388.50868,0.0561,-0.334,'p0/0/0/ward/5v~abba/lot2-3']
+  ['gelato','barney',-802.03644,1388.50868,0.0561,-0.334,'p0/0/0/ward/5v~abba/lot2-3'],
+  ['bookshop','barney',1413.11527,-70.22358,3.1123,-0.2812,'p0/0/0/ward/3w~bbbbbbaabaa/lot2-8'],
+  ['tailor','Ash-3RZBLT',630.17228,838.27344,-2.4292,-0.334,'p0/0/0/ward/3x~babbbbb/lot1-0'],
+  ['barber','Salt-1XQQGTC',-2087.3534,-480.83694,-0.1762,-0.334,'p0/0/0/ward/2s~bbbbabaaab/lot3-1'],
+  ['jeweller','Hollow-18PWFT0',207.35582,-1855.33139,-0.8529,-0.334,'p0/0/0/ward/3i~ababbbbaaaab/lot0-3'],
+  ['electronics','Halcyon',1381.24414,253.7478,2.3373,-0.334,'p0/0/0/ward/40~abaaaaa/lot7-3'],
+  ['laundrette','Survey-ae7c4dfd',-1419.78088,-808.86716,-2.6776,-0.2608,'p0/0/0/ward/2m~babbbababab/lot7-5']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

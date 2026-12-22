@@ -92,3 +92,9 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Produce market | متجر بئر النسيم | Salt-1XQQGTC | -121094.0, -6638158.0 | `?capture=off&visit=building-greengrocer` |
 | Supermarket | نیا باغ مارکیٹ | Survey-ae7c4dfd | -797.8, -1145.4 | `?capture=off&visit=building-supermarket` |
 | Gelato parlour | নবগড় স্টোর | barney | -802.0, 1388.5 | `?capture=off&visit=building-gelato` |
+| Bookshop & reading room | সুবর্ণনগর বইঘর | barney | 1413.1, -70.2 | `?capture=off&visit=building-bookshop` |
+| Tailor’s atelier | Lunesc Centre | Ash-3RZBLT | 630.2, 838.3 | `?capture=off&visit=building-tailor` |
+| Barber shop | Rochesc Centre | Salt-1XQQGTC | -2087.4, -480.8 | `?capture=off&visit=building-barber` |
+| Jeweller’s gallery | गोविंदखेड़ा स्टोर | Hollow-18PWFT0 | 207.4, -1855.3 | `?capture=off&visit=building-jeweller` |
+| Electronics showroom | Beckland Corner | Halcyon | 1381.2, 253.7 | `?capture=off&visit=building-electronics` |
+| Steam laundrette | لطیف درہ اسٹور | Survey-ae7c4dfd | -1419.8, -808.9 | `?capture=off&visit=building-laundrette` |
