@@ -88,11 +88,7 @@ function approach(g,site,id){
 // A finite roster per evening and site. Rechecking a sector, killing a
 // visitor, loading a save or passing midnight cannot roll a replacement.
 // A new night has its own travellers, even on a previously cleared street.
-export function* nightArrivals(g,sites,prefix,limit){
-  const present=new Set(g.enemies.map(z=>z.id))
-  if(g.metroParty?.size>1)for(const peer of g.metroParty.values()){
-    if(peer!==g&&!peer.dead)for(const z of peer.enemies)present.add(z.id)
-  }
+export function* nightArrivals(g,sites,prefix,limit,present=new Set(g.enemies.map(z=>z.id))){
   for(let n=1;n<NIGHT_POPULATION;n++)for(let i=0;i<limit&&i<sites.length;i++){
     const {d,f}=sites[i],id=prefix+n+'/'+f.id
     if(present.has(id)||Object.hasOwn(g.killed,id))continue
