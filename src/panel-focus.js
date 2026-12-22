@@ -8,10 +8,12 @@ const fields=['do','inv','option','key','slot','cell','map','back','id']
 
 // Native scrollbars can disappear between gestures. Keep the visible cue
 // in sync with the actual panel, including zoom and restored scroll offsets.
-export function watchOverflow(list){
+export function watchOverflow(list,{watchChildren=false}={}){
   if(!list?.parentElement)return
   const scrollOnly=!list.querySelector('button:enabled')
   const update=()=>{
+    // Focus can queue a scroll just before a new panel replaces this sheet.
+    if(!list.parentElement)return
     const room=list.scrollHeight-list.clientHeight
     if(scrollOnly)list.tabIndex=room>1?0:-1
     list.parentElement.toggleAttribute('data-overflow',room>1)
@@ -20,6 +22,8 @@ export function watchOverflow(list){
   list.addEventListener('scroll',update)
   const observer=new ResizeObserver(()=>list.isConnected?update():observer.disconnect())
   observer.observe(list)
+  // A title can gain Continue or a save receipt can wrap without resizing the viewport.
+  if(watchChildren)for(const child of list.children)observer.observe(child)
   update()
 }
 

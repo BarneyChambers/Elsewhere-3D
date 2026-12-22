@@ -49,7 +49,7 @@ import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
+import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
@@ -160,6 +160,7 @@ class App{
     this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
     this.events();this.home()
+    watchOverflow($('menu').parentElement,{watchChildren:true})
     requestAnimationFrame(t=>this.loop(t))
     const linked=()=>{
       const room=inviteRoom(location.hash)
@@ -1677,7 +1678,11 @@ class App{
           if(key==='Escape'){e.preventDefault();$('panel').querySelector('[data-back]').click()}
           return
         }
-        if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
+        if(key==='Escape'&&this.panelId){
+          e.preventDefault()
+          if(!e.repeat&&!this.photo?.sky.dismiss())this.close()
+          return
+        }
         if(this.photo){
           if(key==='KeyK'&&!e.repeat)this.close()
           else if(key==='KeyH'||!e.target.matches('input,select'))this.photo.key(key)

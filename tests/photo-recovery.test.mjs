@@ -6,7 +6,7 @@ import {album} from '../src/journal-panel.js'
 
 const jpeg='data:image/jpeg;base64,/9j/'+('ABCD'.repeat(45))
 const image={type:'image/jpeg',size:31848}
-function camera(t,online=false){
+function camera(t,online=false,mode){
   t.mock.timers.enable({apis:['setTimeout']})
   const nodes={},callbacks=[],revoked=[]
   let serial=0
@@ -25,7 +25,7 @@ function camera(t,online=false){
   }
   const create=t.mock.method(URL,'createObjectURL',()=>('blob:test-'+(++serial)))
   t.mock.method(URL,'revokeObjectURL',url=>revoked.push(url))
-  const g=world()
+  const g=world({mode})
   g.bag={camera:1}
   g.onSave=()=>true
   const view={draw(){},camDistance:4,lastHeight:1.3,origin:[0,0],screen:{focus:{value:2}},
@@ -177,4 +177,43 @@ test('temporary multiplayer prints never claim a host save and point to a lastin
   assert.match(nodes.albumStatus.textContent,/this visit only.*Save photo/)
   assert.match(album(g,null,true),/this visit only.*Save photo/)
   assert.doesNotMatch(album(g,null),/this visit only/)
+})
+
+test('the weather list keeps reset and Apply outside its scroll area and previews until applied',t=>{
+  const {photo,nodes,g}=camera(t,false,'explore')
+  const html=photo.el.innerHTML
+  assert.match(html,/id="skyReset"[\s\S]+class="skyOptions"[\s\S]+id="skyRate"[\s\S]+<\/label>\s*<\/div>\s*<button[^>]+data-do="use-sky"/)
+  const now=g.clock,tide=g.space.waterClock
+  photo.sky.show(true)
+  photo.sky.change({minute:720,sky:'Snow'})
+  assert.equal(g.clock,now)
+  assert.equal(g.space.waterClock,tide)
+  assert(photo.sky.dismiss())
+  assert.equal(document.activeElement,nodes.skyToggle)
+  assert.equal(nodes.skyToggle['aria-expanded'],'false')
+  assert(nodes.skyForm.hidden)
+  assert(!photo.sky.dismiss())
+  photo.sky.show(true)
+  assert.equal(photo.scene.clock%1440,720)
+  assert.equal(photo.scene.climateControl.sky,'Snow')
+  nodes.skyReset.onclick()
+  assert.equal(photo.scene.clock,now)
+  photo.sky.change({minute:720,sky:'Rain'})
+  nodes.skyRate.value='0'
+  assert(photo.sky.apply())
+  assert.equal(g.clock%1440,720)
+  assert.equal(g.space.waterClock,g.clock)
+  assert.deepEqual(g.climateControl,{sky:'Rain',rate:0})
+  photo.dispose()
+})
+
+test('Survival keeps its live clock and cannot apply photo weather',t=>{
+  const {photo,g}=camera(t,false,'survival')
+  assert.doesNotMatch(photo.el.innerHTML,/id="skyRate"|data-do="use-sky"/)
+  assert.match(photo.el.innerHTML,/only affect your photo/)
+  const now=g.clock
+  photo.sky.change({minute:0,sky:'Snow'})
+  assert.equal(photo.sky.apply(),false)
+  assert.equal(g.clock,now)
+  photo.dispose()
 })
