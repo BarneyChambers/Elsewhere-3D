@@ -5,7 +5,7 @@ import {motorPool} from './motor-pool.mjs'
 import {boatStudio} from './boat-studio.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
-import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
+import {recordArtifact,sha256} from '../Elsewhere/tools/artifact.mjs'
 import {playerGuide} from './player-help.mjs'
 import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
@@ -82,13 +82,24 @@ export async function compile({lightingCheck=false,textPreview}={}){
   // Each independent block can stay one byte per character even if another
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
-  const build=createHash('sha256').update(game).update(worker).update(raster).update(tailor).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
+  // Keep the protocol inputs in their original order. The optional log identifies
+  // the first differing component without printing any code or asset contents.
+  const trace=process.argv.includes('--parts')||process.env.GITHUB_JOB==='candidate'
+  const token=createHash('sha256')
+  for(const [name,value] of Object.entries({game,worker,raster,tailor,css,licenceStyle,licenses,atlas})){
+    token.update(value)
+    if(trace)console.log('Build input',name,Buffer.byteLength(value),sha256(value))
+  }
+  if(trace)console.log('Character report',report.sha256,'crowd',report.crowd.sha256)
+  const build=token.update(report.sha256).digest('hex')
   const release=releaseInfo(build,textPreview?'language-preview':lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
   const data={build,release,art:menu,trips,formations:formationCards(),buildings:venueCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,tailor,worker:pack(worker),atlas:pack(atlas)}
   if(textPreview)data.language=textPreview.language
-  const blocks=Object.entries(data).map(([name,values])=>
-    '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
-  ).join('\n')
+  const blocks=Object.entries(data).map(([name,values])=>{
+    const block='<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
+    if(trace)console.log('Payload',name,Buffer.byteLength(block),sha256(block))
+    return block
+  }).join('\n')
   const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=source('src/shell.html')
     .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)

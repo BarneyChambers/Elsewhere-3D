@@ -10,7 +10,19 @@ import {contact} from '../src/infected-motion.js'
 import {steps} from '../src/ground-motion.js'
 import {injuredRows} from '../src/injured-motion.js'
 import {readBank,unshuffle} from '../src/pose-bank.js'
-import {packCharacters,shuffle,checkContacts,checkSkin,checkMotion} from '../tools/character-pack.mjs'
+import {packCharacters,stabilizePoses,shuffle,checkContacts,checkSkin,checkMotion} from '../tools/character-pack.mjs'
+
+test('tiny platform differences in finished poses pack identically without losing signed movement',()=>{
+  const a=new Float32Array([0,-0,2e-8,-2e-8,4.9e-10,-4.9e-10,.125,-1.5,1])
+  const b=new Float32Array([-0,0,2.0000002e-8,-2.0000002e-8,-4.9e-10,4.9e-10,.125,-1.5,1])
+  assert.notEqual(a[2],b[2])
+  stabilizePoses(a)
+  stabilizePoses(b)
+  assert.deepEqual(a,b)
+  assert.deepEqual(a,new Float32Array([0,0,2e-8,-2e-8,0,0,.125,-1.5,1]))
+  for(const value of [NaN,Infinity,-Infinity])
+    assert.throws(()=>stabilizePoses(new Float32Array([value])),/non-finite pose/)
+})
 
 test('reject broken contact windows, skipped feet, missing clips and unbounded loop seams',()=>{
   const markers={...reachMarkers,Interact:{...reachMarkers.Interact,release:1.2}}
@@ -64,6 +76,9 @@ test('the animation pack round trips every float and leaves live rows free',()=>
 
 test('the web payload separates living town skins from the infected and matches every offline frame',async()=>{
   const {rigs,crowd,townspeople,report,reference}=await packCharacters({retain:true})
+  const stable=reference.slice()
+  stabilizePoses(stable)
+  assert.deepEqual(stable,reference)
   assert.deepEqual(Object.keys(rigs).sort(),['female-mechanic','fisherman','hiker'])
   assert.equal(report.characters.length,7)
   assert.deepEqual(Object.keys(townspeople),library)
