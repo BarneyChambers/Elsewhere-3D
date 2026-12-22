@@ -184,6 +184,11 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   const rise=skin?0:Math.max(5,(fitted?6:10)+ease*.76)
   const lined=skin&&hem===1466
   const base=lined?[hem]:courses(b,hem,skin),bra=skin&&b.bra
+  // The vest overlaps the waistband. Its long flat panels bridge the
+  // belly folds of a tucked uniform, so leave the hidden shirt out of the
+  // mesh. Keep the original hem for UVs and the full shoulder seam.
+  const covered=b.coveredShirt===g
+  if(covered)base.splice(0,base.findIndex(y=>y>=1243))
   // Continue the two fabric panels to the upper thigh. Reuse the
   // courses that used to form a separate overlapping shell at the hips.
   if(cut?.vent)base.splice(close?3:1,0,...(b.far?[ventTop]:[mix(hem,thigh,.48),thigh,close?861:ventTop]))
@@ -303,7 +308,9 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       .14*muscle(y-1425,28)*muscle(x,22)-.09*muscle(y-1409,16)*muscle(Math.abs(x)-46,76)):0
     const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
     const lip=cut?.vent&&!back&&Math.abs(k-n/2)<=1&&row<=ventTop
-    const index=b.add(chest,g.color,x,y,z,lip?shade*.91:shade)
+    // Turn the new edge inside the vest, including the wider chords at distance.
+    const inset=covered?mix(b.count(.82,.72,.52),1,limit((row-1269)/84)):1
+    const index=b.add(chest,g.color,x*inset,y,z*inset,lip?shade*.91:shade)
     if(cut?.vent&&row<947)coatHem(b,index,row,hem,side,across,back,lip)
     if(skin){
       // Keep the sternum centred. Follow the arc round each flank so

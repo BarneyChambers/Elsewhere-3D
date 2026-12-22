@@ -39,6 +39,7 @@ function build(b,state,single,helmet){
   b.bibExposed=!costume&&(!main||['shirt','undershirt'].includes(part(main)))&&!at('chestArmour')
   b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
   b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
+  b.coveredShirt=b.tucked&&main.id==='uniformShirt'&&at('chestArmour')?.id==='vest'?main:null
   b.waistband=b.tucked||b.cropped||!main&&!b.stringBottom||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
   b.toolRig=at('specialist')?.id==='toolRig'
   b.kneePad=b.toolRig&&at('kneeProtection')
