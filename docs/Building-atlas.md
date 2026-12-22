@@ -86,3 +86,9 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Ticket office | Ticket office | Halcyon | 5411.9, -96618.4 | `?capture=off&visit=building-tickets` |
 | Ferry hall | Ferry hall | Ash-JHQNUG | -10684094.6, 909817.5 | `?capture=off&visit=building-ferry` |
 | Keeper’s cottage | Keeper’s cottage | Ash-JHQNUG | -10684080.7, 909823.9 | `?capture=off&visit=building-keeper` |
+| Brick bakehouse | Dartcombe Bakery | Halcyon | 160.9, 462.4 | `?capture=off&visit=building-bakery` |
+| Butcher’s shop | Malille Centre | Ash-3RZBLT | -27.6, 1893.1 | `?capture=off&visit=building-butcher` |
+| Flower shop & winter garden | Fleetworth Market | Halcyon | 25.1, 27.6 | `?capture=off&visit=building-florist` |
+| Produce market | متجر بئر النسيم | Salt-1XQQGTC | -121094.0, -6638158.0 | `?capture=off&visit=building-greengrocer` |
+| Supermarket | نیا باغ مارکیٹ | Survey-ae7c4dfd | -797.8, -1145.4 | `?capture=off&visit=building-supermarket` |
+| Gelato parlour | নবগড় স্টোর | barney | -802.0, 1388.5 | `?capture=off&visit=building-gelato` |

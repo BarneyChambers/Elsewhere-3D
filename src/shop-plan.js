@@ -1,3 +1,4 @@
+import {marketSizes} from './venues/market-fixtures.js'
 import {basis} from './geo.js'
 import {item} from './interior-space.js'
 import {reverse} from './workplace-space.js'
@@ -49,6 +50,12 @@ export function shopPlan(s){
       s.fit('market',rear,'stock',{zone:'stock'},[1.563,.757,1.517])
     s.fit('fridge',point(1-side,1),'cold storage')
     s.counterTable(point(side,.273))
+    if(s.room.venue==='supermarket'&&!s.room.level){
+      // Leave the usual till and a clear route to the door. Fit the
+      // conveyor first so stock rows can start beyond the checkout.
+      for(const x of [.21,.79])if(s.place('table',point(x,.344),reverse(front),'service',
+        {machine:'supermarket'},marketSizes.supermarket,.497))break
+    }
     const fruit=variant===1||s.room.business==='greengrocer'
     const options={produce:fruit}
     s.rows({w:2.043,d:.824,across:variant!==0,pitch:1.51,gap:.155,limit:18,start:.213,end:.848},

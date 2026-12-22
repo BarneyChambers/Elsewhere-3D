@@ -1,3 +1,4 @@
+import {shopWall} from './venues/high-street.js'
 import {waystationFront} from './venues/waystations.js'
 import {transportFront} from './venues/transport.js'
 import {fieldFront} from './venues/field-stations.js'
@@ -428,6 +429,7 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(venue)room.venue=venue.model.id
+  if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
   if(regional)room.architecture=regional.family
   if(fabric)room.fabricPlan=fabric.plan
@@ -476,7 +478,7 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
-    if(venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
+    if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -575,7 +577,7 @@ export function building(tile,f){
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
           if(venue?.model.service||venue?.model.transport)r() // consume the ordinary shop shade draw
-          else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
+          else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||(venue?.model.highStreet?venue.model.trim:storeColor),shop,regional,door)
         }else{
           if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -742,6 +744,7 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.highStreet&&ring===ps)shopWall(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,levels,dy})
       else if(venue?.model.waystation&&ring===ps)waystationFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door)
       else if(venue?.model.transport&&ring===ps)transportFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door,name,t['addr:housenumber'])
       else if(venue?.model.field&&ring===ps)fieldFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)

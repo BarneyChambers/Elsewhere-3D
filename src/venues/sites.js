@@ -1,3 +1,4 @@
+import {shops,shopModel} from './high-street.js'
 import {waystations} from './waystations.js'
 import {transport,transportModel} from './transport.js'
 import {fieldStation,stations} from './field-stations.js'
@@ -16,7 +17,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker,mall,...services,...homes,...stations,...transport,...waystations]
+export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker,mall,...services,...homes,...stations,...transport,...waystations,...shops]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -77,7 +78,7 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   else if(works)model=factoryModel(type,frame,company)
   else if(!facility&&!role)model=leaseModel(frame,code)
   else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
-  else model=educationModel(type,frame,code,role)||!facility&&serviceModel(role,frame)
+  else model=educationModel(type,frame,code,role)||!facility&&(serviceModel(role,frame)||shopModel(f.tags,role,frame,code))
   if(!model)return
   // The ordinary slope remains the supporting deck. The structure
   // supplies its own obstructions in place of the generic roof ornament.
