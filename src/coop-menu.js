@@ -106,7 +106,7 @@ export function roomPause(session,g){
     ${session.dedicated?note('The world keeps running in menus. Press '+keyName('ride')+' beside a stopped car to ride with your friend.'):''}
     <div class="stack">${button('resume','Resume','play','primary')+
       (regroup?button('regroup','Meet near '+session.partnerName(g.peer),'pin'):'')+
-      button('atlas','World atlas','globe')+button('guide','Field guide','book')+
+      button('atlas','World atlas','map')+button('guide','Field guide','book')+
       button('recovery','Stuck?','pin')+
       button('settings','Settings','settings')+button('export','Export save','load')+
       (session.durable?button('home','Save and leave','save'):guest?button('leaveWorld','Leave world','back'):button('quit','End session','back'))}</div>`

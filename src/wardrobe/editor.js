@@ -1,3 +1,4 @@
+import {watchOverflow} from '../panel-focus.js'
 import {bodyTypes,buildFields,underwearField} from './physique.js'
 import {fields,groups,limitByte} from './dna.js'
 import {SurvivorDraft} from './studio-draft.js'
@@ -23,6 +24,7 @@ export function mountEditor(fitting,app,stand){
   const page=by('dnaPage'),rows=by('dnaRows'),build=by('buildRow'),layers=one('.dnaLayers')
   const rig=by('outfit'),stage=by('dnaStage'),light=by('studioLight'),amount=by('dnaAmount')
   const tools=one('.studioTools'),code=by('dnaCode'),note=by('dnaNote')
+  watchOverflow(page,{watchChildren:true})
   let draft,group='Look',tool='',returnTo,restoreView,timer,expanded,scroll=0
   let locks=new Set()
   const report=(text,announceOnly=false)=>{

@@ -19,10 +19,10 @@ import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
 import {closetPanel} from './wardrobe/closet.js'
 import {tradePanel} from './trade-school.js'
-import {trailPanel} from './trail-library.js'
+import {trailPanel,bindTrailEditor} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
-import {galleryHTML,postcards} from './postcards.js'
+import {galleryHTML,postcards,revealFormation} from './postcards.js'
 import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
@@ -56,7 +56,7 @@ import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
-import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
+import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
 import {encounters,needsPursuit} from './encounter-visits.js'
@@ -70,7 +70,7 @@ const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
 const range=(key,a,b,step,val,note,status='')=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}>${status}</span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values,signal)=>'<div class="tabs">'+values.map(n=>
-  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===signal?' aria-description="Companion request"':''}>${n}`+
+  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===group?' aria-current="page"':''}${n===signal?' aria-description="Companion request"':''}>${n}`+
   (n===signal?'<span class="crewSignal" aria-hidden="true">●</span>':'')+'</button>').join('')+'</div>'
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,f){
@@ -145,19 +145,22 @@ function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
   const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
     ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
-  if(group==='Trades')return tabs+tradePanel(g)
-  if(group==='Add-ons')return tabs+trailPanel(g)
-  if(group==='Shelter')return tabs+shelterPanel(g)
-  if(group==='Herd')return tabs+herdPanel(g)
-  if(group==='Team')return tabs+expeditionPanel(g)
-  if(group==='Field')return tabs+fieldLog(g,app.selected)
-  if(group==='Finds')return tabs+findsPanel(g,app.data)
-  if(group==='Shops')return tabs+directoryPanel(app,g)
-  if(group==='Cars')return tabs+motorPanel(app,g)
-  if(group==='Boats')return tabs+boatBook(app,g)
-  if(group==='Tapes')return tabs+deckPanel(app,g)
-  if(group==='Wildlife')return tabs+wildlifePanel(app,g)
-  if(group==='Album')return tabs+album(g,app.selected,!!app.online)
+  return tabs+'<div class="journalPage">'+journalPage(app,g,group,obj)+'</div>'
+}
+function journalPage(app,g,group,obj){
+  if(group==='Trades')return tradePanel(g)
+  if(group==='Add-ons')return trailPanel(g)
+  if(group==='Shelter')return shelterPanel(g)
+  if(group==='Herd')return herdPanel(g)
+  if(group==='Team')return expeditionPanel(g)
+  if(group==='Field')return fieldLog(g,app.selected)
+  if(group==='Finds')return findsPanel(g,app.data)
+  if(group==='Shops')return directoryPanel(app,g)
+  if(group==='Cars')return motorPanel(app,g)
+  if(group==='Boats')return boatBook(app,g)
+  if(group==='Tapes')return deckPanel(app,g)
+  if(group==='Wildlife')return wildlifePanel(app,g)
+  if(group==='Album')return album(g,app.selected,!!app.online)
   let html
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
@@ -175,7 +178,7 @@ function journal(app,g){
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
-  return tabs+html+hr+
+  return html+hr+
     `<h3>${esc(obj.title)}</h3><p>${esc(note)}</p>`+
     actions(remote?.p?button('findRelay','Locate signal','map'):button('map','Map','map'),
       remote?.retune?button('retune','Tune local relay','radio','primary'):button('pack','Backpack','pack'))
@@ -378,6 +381,11 @@ function bindSaves(host){
 }
 
 const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
+export function seedLinkWarning(seed){
+  return 'This link has no valid Elsewhere destination. Correct the link or start in a random settlement using '+
+    identifier(seed)+' as the seed. <button type="button" class="unpin" data-do="literalSeed">Use as seed text</button>'
+}
+
 export function panel(app){
   hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
@@ -518,9 +526,9 @@ export function panel(app){
         }).join('')}</div>
         ${starts}
         ${hr}
-        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
-        <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        <p class="note" id="spawnNote" role="status">${app.unconfirmedLink?seedLinkWarning(app.seed):app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+atlasPosition(...app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
         ${app.mode==='survival'?rulesPanel(app.rules,blocked||app.rulesOpen):''}
@@ -542,7 +550,7 @@ export function panel(app){
         break
       }
       title='Paused';size='soloPause'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -675,22 +683,18 @@ export function panel(app){
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
-      size=['Field','Finds','Album','Shops','Skills','Condition'].includes(app.group||'Condition')?'wide':'medium'
+      size='wide journalSheet'
       if(app.group==='Wildlife'){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
-        size='wide wildSheet'
       }
       if(app.group==='Boats'){
         title='Boat Yard';tag='Survivor journal   /   Coastal and inland craft'
-        size='wide motorSheet boatSheet'
       }
       if(app.group==='Cars'){
         title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' chassis driven · '+app.riddenCount+' of 90 bikes ridden'
-        size='wide motorSheet'
       }
       if(app.group==='Tapes'){
         title='Road tapes';tag='Survivor journal   /   '+shelf(g).count+' of 9 collected'
-        size='wide jukebox'
       }
       break
     }
@@ -707,7 +711,7 @@ export function panel(app){
       if(app.data.diagram){
         const {diagram,id}=app.data
         tag='UNDERGROUND   /   '+diagram.lines.length+' lines   /   '+diagram.stations.length+' stops'
-        body=metroMap(diagram,id)+actions(close,button('atlas','World atlas','globe'))
+        body=metroMap(diagram,id)+actions(close,button('atlas','World atlas','map'))
         break
       }
       const lift=fixture.levels&&!selected
@@ -719,16 +723,16 @@ export function panel(app){
           '</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
       if(lift&&fixture.viewing){
         tag='Observation tower  /  Lift A'
-        body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       if(lift&&fixture.level!==1){
         tag='S1  /  Monorail  /  Lift '+fixture.code
-        body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       if(!trips?.length){
-        body=liftPanel+'<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       const duration=t=>t.minutes<60?t.minutes+' min':Math.floor(t.minutes/60)+' h '+pad2(t.minutes%60)+' min'
@@ -760,7 +764,7 @@ export function panel(app){
         if(planned>0)rows.unshift(...rows.splice(planned,1))
         body=liftPanel+(approach?'<p class="note">'+approach+'</p>':'')+
           '<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
-          '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','globe'))
+          '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','map'))
       }
       break
     }
@@ -831,6 +835,7 @@ export function panel(app){
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
   if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
+  if(id==='journal'&&app.group==='Add-ons')bindTrailEditor(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
@@ -841,6 +846,7 @@ export function panel(app){
       action.setAttribute('aria-describedby','travelTarget')
   }
   restore()
+  if(id==='postcards'&&app.data.model)revealFormation(panel)
   if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})
   if(focusGroup==='.motorBook'&&!keepFocus){

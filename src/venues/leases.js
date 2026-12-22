@@ -1,3 +1,4 @@
+import {sports,sportsSign} from './sport.js'
 import {portico} from './porticos.js'
 import {at,clamp,scale} from '../geo.js'
 import {T} from '../mesh.js'
@@ -10,8 +11,8 @@ export function leaseModel({w,d},code){
   const area=w*d
   if((code>>>20)%4===0)return
   if(area>=400&&w>=18&&d>=14&&(code>>>11)%5===1)return
-  if((code>>>7)%2)return
-  const choices=community.filter(({lease:t})=>w>=t.w&&d>=t.d&&area>=t.area)
+  const uses=(code>>>7)%2?sports:community
+  const choices=uses.filter(({lease:t})=>w>=t.w&&d>=t.d&&area>=t.area)
   if(choices.length)return choices[code%choices.length]
 }
 
@@ -63,7 +64,9 @@ export function leaseWall(tile,site,wall,name,door){
     const j=mid+sign*(dw*.5+.156)
     band(j,.103,.012,.234,2.57,.293,formal?chalk:trim,formal?T.ashlar:T.enamel)
   }
-  if(id==='courthouse'||id==='planetarium'){
+  if(site.model.lease.sport){
+    sportsSign(tile,id,trim,q,u,x,width,y,depth)
+  }else if(id==='courthouse'||id==='planetarium'){
     portico(tile,wall,id,x,width,depth,2.427+height,trim)
   }else if(formal){
     for(const sign of [-1,1]){

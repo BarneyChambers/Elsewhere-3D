@@ -161,3 +161,35 @@ test('HUD touch taps swallow world input while mouse drags and scene taps pass t
   assert(down(70,{isPrimary:false}).prevented);listeners.pointerup(e)
   assert.deepEqual(opened,['map','journal'])
 })
+
+test('only a touch down and up on the same current hotbar slot uses an item',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'getComputedStyle')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'getComputedStyle',old);else delete globalThis.getComputedStyle})
+  globalThis.getComputedStyle=el=>el
+  const bounds=(x,w)=>({left:x,right:x+w,top:450,bottom:490})
+  const slots=[2,46,90].map(x=>({visibility:'visible',getBoundingClientRect:()=>bounds(x,40)}))
+  const listeners={},used=[]
+  bindHudTaps({addEventListener:(k,fn)=>{listeners[k]=fn}},
+    {hotbar:{querySelectorAll:q=>q==='.slot'?slots:[]}},id=>used.push(id))
+  const touch=(x,extra={})=>({clientX:x,clientY:470,pointerType:'touch',pointerId:1,isPrimary:true,
+    preventDefault(){this.prevented=true},...extra})
+  function tap(x,up=x,extra={}){
+    const start=touch(x,extra)
+    listeners.pointerdown(start);listeners.pointerup(touch(up,extra))
+    return !!start.prevented
+  }
+  assert.equal(tap(59),true)
+  assert.equal(tap(59,102),true)
+  assert.equal(tap(44),false)
+  assert.equal(tap(59,59,{pointerType:'mouse'}),false)
+  listeners.pointerdown(touch(59))
+  listeners.pointermove(touch(76));listeners.pointerup(touch(59))
+  listeners.pointerdown(touch(59))
+  slots[1].getBoundingClientRect=()=>bounds(0,0)
+  slots[1]={visibility:'visible',getBoundingClientRect:()=>bounds(46,40)}
+  listeners.pointerup(touch(59))
+  assert.equal(tap(102),true)
+  slots.splice(0)
+  assert.equal(tap(59),false)
+  assert.deepEqual(used,['slot2','slot3'])
+})

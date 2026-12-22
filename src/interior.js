@@ -1,3 +1,5 @@
+import {machinePiece} from './venues/machines.js'
+import {sportFloor} from './venues/sport-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
@@ -305,6 +307,10 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
+  if(f.machine){
+    machinePiece(m,f,y)
+    return
+  }
   if(f.practical){
     schoolBench(m,room.venue,pt,u,y,f.practical)
     return
@@ -537,6 +543,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   const sacred=room.venue&&(room.hall==='nave'||room.hall==='hall')
   if(sacred)sanctuaryFloor(m,room)
+  if(room.hall==='community')sportFloor(m,room)
   for(const [i,p] of room.lamps.entries()){
     if(sacred){
       sanctuaryLamp(m,room,p,y,2.92+excess)

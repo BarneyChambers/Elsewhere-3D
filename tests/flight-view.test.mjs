@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
-import {readLocation} from '../src/location.js'
+import {readLocation,unrecognisedLocation} from '../src/location.js'
 import {clockText} from '../src/finds.js'
 import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {flightURL,beginFlightView,toggleFlight} from '../src/flight.js'
@@ -117,4 +117,13 @@ test('the standalone and embedded maps share exactly the selected world and view
     assert.deepEqual(readLocation(url),expected)
     assert.match(url,/&traffic=1&tour=walk&feature=church&gate=east$/)
   }
+})
+
+test('a broken destination needs an explicit seed choice, ordinary seeds and complete links do not',()=>{
+  for(const value of ['https://example.invalid/?seed=Leaf&x=55&z=12','https://example.invalid/',
+    'https://example.invalid/#seed=Leaf&x=12&y=NaN','#seed=Leaf&x=12','seed=Leaf&y=4','#seed='])
+    assert.equal(unrecognisedLocation(value),true,value)
+  for(const value of ['Leaf','Map #1','雪 & Rain','', '#seed=Leaf','seed=Leaf&x=-10&y=20',
+    'https://example.test/#seed=Leaf&x=55&y=0&z=12'])
+    assert.equal(unrecognisedLocation(value),false,value)
 })

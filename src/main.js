@@ -8,7 +8,7 @@ import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
-import {recipeFor} from './recipe-panel.js'
+import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
 import {fieldAction} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
@@ -17,7 +17,7 @@ import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
-import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
+import {previewPack,readPackFile,packAction,downloadPack,showPackResult} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput,openStudioBuild} from './motor-panel.js'
@@ -73,7 +73,7 @@ import {Generator} from './files.js'
 import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
 import {Atlas} from './map.js'
-import {panel,modes,updateSaveStep} from './panels.js'
+import {panel,modes,updateSaveStep,seedLinkWarning} from './panels.js'
 import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
@@ -81,7 +81,7 @@ import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from 
 import {esc,icon,identifier} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {viewSeed} from '../Elsewhere/app/view-link.js'
-import {readLocation} from './location.js'
+import {readLocation,unrecognisedLocation} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
@@ -101,7 +101,7 @@ import {partnerRig,speak} from './company.js'
 import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
-import {postcards,tripState} from './postcards.js'
+import {postcards,tripState,browseAlbum} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,backupFilename} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
@@ -829,6 +829,7 @@ class App{
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
       this.cancelledSetup=null
+      this.unconfirmedLink=null
       if(data?.draft)Object.assign(this,data.draft)
       else{
         const look=readStarterLook()
@@ -847,7 +848,7 @@ class App{
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.recipeSearch=''
+    this.recipeSearch='';this.recipeHistory=[]
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -970,6 +971,19 @@ class App{
     console.error('Elsewhere 3D stopped',details.code)
     this.loading=false;$('loading').hidden=true;this.show('error',details)
   }
+  // Keyboard and touch share the same safety check, placement preview
+  // and network command. A touch selects a slot, not a physical key.
+  useBarSlot(action){
+    const g=this.game,index=actionKeys.indexOf(action.code)
+    if(index<0||!g.actionBar||g.dead||g.health<=0)return
+    const risk=riskyShortcut(g,index)
+    if(risk){this.show('pack',{inspectItem:risk});return}
+    const item=g.actionBar[index]
+    if(isCampItem(item)&&g.bag[item]&&this.startPlacement(item))return
+    if(this.online?.dedicated)this.online.command(keyAction(action.code))
+    wakeControls(g)
+    useAction(g,index)
+  }
   startPlacement(type){
     const g=this.game
     if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.helm||g.passenger||g.driving)return false
@@ -1058,7 +1072,17 @@ class App{
         this.rules=standardRules;this.rulesOpen=false
         this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
       }
+    }else if(cmd==='literalSeed'&&this.panelId==='new'&&this.unconfirmedLink){
+      this.unconfirmedLink=null
+      panel(this)
+      $('seed').focus()
     }else if(cmd==='begin'||cmd==='retry'){
+      if(cmd==='begin'&&this.unconfirmedLink&&$('seed')){
+        $('seed').focus()
+        $('seed').select()
+        $('spawnNote').scrollIntoView({block:'nearest'})
+        return
+      }
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
         if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
@@ -1068,12 +1092,8 @@ class App{
         await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
-    else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
-      if(cmd==='sectionCard')this.data.profile=!this.data.profile
-      else {
-        this.data.model=GAME_FILES.formations.find(c=>c.model===k)?.model||GAME_FILES.formations[0].model
-        this.data.profile=false
-      }
+    else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','volume','shelf','pickCard','tripMode'].includes(cmd)){
+      browseAlbum(this.data,cmd,k,GAME_FILES.formations)
       panel(this)
     }else if((cmd==='surveyVisit'||cmd==='surveyFly')&&this.panelId==='postcards'){
       const card=GAME_FILES.formations.find(c=>c.model===k)
@@ -1082,11 +1102,6 @@ class App{
       this.link=surveyStart(card,fly)
       const loadingText=(fly?'Preparing a flight over ':'Preparing a walk at ')+card.title+'…'
       await this.start({seed:card.seed,point:this.link.point,mode:'explore',loadingText,nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
-    }else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
-      delete this.data.model
-      if(cmd==='tripMode')this.data.survival=k==='survival'
-      else this.data.card=postcards.find(t=>cmd==='shelf'?t.shelf===+k:t.id===k).id
-      panel(this)
     }else if(cmd==='visit'&&this.panelId==='postcards'){
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
@@ -1127,7 +1142,7 @@ class App{
       panel(this)
       if(previous)$('panel').querySelector('[data-do="encounter:'+previous+'"]')?.focus()
     }
-    else if(cmd==='roll'){this.point=this.link=null;this.seed=randomSeed();panel(this)}
+    else if(cmd==='roll'){this.unconfirmedLink=this.point=this.link=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
       try{
         const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
@@ -1231,16 +1246,17 @@ class App{
         if(k==='mark'){this.show('map',{fieldMark:true});return}
       }
       panel(this)
+      if(k==='preview'||k==='sample')showPackResult($('panel'))
     }
     else if(cmd==='closet'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'){
       if(closetAction(g,k))this.save()
     }
     else if(this.panelId==='journal'&&(cmd==='trade'&&this.group==='Trades'||cmd==='garment'&&(this.group||'Condition')==='Condition')){
-      const y=$('panel').querySelector('.sheet').scrollTop
+      const y=$('panel').querySelector('.journalPage').scrollTop
       if((cmd==='trade'?tradeAction:garmentAction)(g,k))this.save()
       if(g.dead)return
       panel(this)
-      $('panel').querySelector('.sheet').scrollTop=y
+      $('panel').querySelector('.journalPage').scrollTop=y
     }
     else if(cmd==='expedition'&&this.panelId==='journal'&&this.group==='Team'){
       await expeditionAction(g,k,()=>{if(this.game===g&&this.panelId==='journal'&&this.group==='Team')panel(this)})
@@ -1278,11 +1294,11 @@ class App{
     else if(cmd==='shops')this.show('journal',{group:'Shops'})
     else if(cmd==='searchShops'&&this.panelId==='journal'&&this.group==='Shops')await extendDirectory(this,panel)
     else if(cmd==='shopNext'){
-      const sheet=$('panel').querySelector('.sheet')
+      const sheet=$('panel').querySelector('.journalPage')
       if(shopPage(this,k,true)){
         const scroll=sheet.scrollTop
         panel(this)
-        $('panel').querySelector('.sheet').scrollTop=scroll
+        $('panel').querySelector('.journalPage').scrollTop=scroll
         $('panel').querySelector('[data-do="shopNext:'+k+'"]')?.focus({preventScroll:true})
       }
     }else if(cmd==='shopMap'){
@@ -1297,7 +1313,7 @@ class App{
       panel(this)
     }
     else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
-      const scroll=$('panel').querySelector('.sheet').scrollTop
+      const scroll=$('panel').querySelector('.journalPage').scrollTop
       if(cmd==='select')this.selected=k
       else{
         if(personalAction(g,k)){
@@ -1309,7 +1325,7 @@ class App{
         this.selected=null
       }
       panel(this)
-      $('panel').querySelector('.sheet').scrollTop=scroll
+      $('panel').querySelector('.journalPage').scrollTop=scroll
       const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
       if(chosen){
         chosen.focus({preventScroll:true})
@@ -1320,18 +1336,33 @@ class App{
         return
       }
     }
-    else if(cmd==='group'){
-      if(k!==(this.group||'Condition'))this.treated=this.circuitResult=null
-      this.group=k;this.selected=null;panel(this)
+    else if(cmd==='group'||cmd==='training'&&this.panelId==='journal'){
+      const next=cmd==='training'?'Skills':k
+      if(next!==(this.group||'Condition'))this.treated=this.circuitResult=null
+      this.group=next;this.selected=null;panel(this)
+      if(this.panelId==='journal')$('panel').querySelector('.journalPage').scrollTop=0
+      if(cmd==='training'){
+        $('training').focus({preventScroll:true})
+        $('training').scrollIntoView({block:'start',behavior:'instant'})
+      }
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
-      $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
+    else if(this.panelId==='craft'&&cmd==='recipe'){
+      if(!followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))return
+      panel(this)
+      revealRecipe($('panel'))
+    }
+    else if(this.panelId==='craft'&&cmd==='recipeBack'){
+      const top=previousRecipe(this)
+      if(top===undefined)return
+      panel(this)
+      revealRecipe($('panel'),top)
     }
     else if(cmd==='make'||cmd==='batch'){
       const r=recipeFor(k,g)
       if(r&&g.craft(k,cmd==='batch'?maxBatch(g,r):1))this.save()
       this.selected=k;panel(this)
+      revealRecipe($('panel'))
     }
     else if(cmd==='use'||cmd==='drop'){
       const result=cmd==='use'?g.use(k):g.drop(k)
@@ -1401,7 +1432,7 @@ class App{
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
-    }else if(cmd==='travel')await this.travel()
+    }else if(cmd==='travel')await this.travel(this.atlas.destination())
     else if(cmd==='reviewTravel'&&this.panelId==='travelFailed'){
       const {q,platform}=this.data.request
       if(q&&!q.airfield&&!platform&&!g.trainTrip)this.show('atlas',{p:[q.x,q.y],z:q.z})
@@ -1555,13 +1586,16 @@ class App{
       }
       if(e.target.id==='trailFile'&&this.panelId==='journal'&&this.group==='Add-ons'){
         const g=this.game,file=e.target.files[0]
-        if(file)readPackFile(g,file).then(()=>{
-          if(this.game===g&&this.panelId==='journal'&&this.group==='Add-ons')panel(this)
+        if(file)readPackFile(g,file).then(changed=>{
+          if(changed&&this.game===g&&this.panelId==='journal'&&this.group==='Add-ons'){
+            panel(this)
+            showPackResult($('panel'))
+          }
         })
         return
       }
       if(e.target.id==='surveyFamily'&&this.panelId==='postcards'){
-        this.cmd('surveyCard:'+e.target.value).then(()=>$('surveyFamily')?.focus({preventScroll:true})).catch(err=>this.error(err))
+        this.cmd('surveyFamily:'+e.target.value).then(()=>$('surveyFamily')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }
       if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
@@ -1611,7 +1645,8 @@ class App{
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
-        const link=!e.isComposing&&readLocation(el.value)
+        this.unconfirmedLink=unrecognisedLocation(el.value)?el.value:null
+        const link=!this.unconfirmedLink&&!e.isComposing&&readLocation(el.value)
         if(link){
           this.link=link;this.seed=link.seed;this.point=link.point
           if(link.view)this.mode='explore'
@@ -1619,7 +1654,7 @@ class App{
           $('seed').focus()
         }else{
           this.seed=viewSeed(el.value);this.point=this.link=null
-          if($('spawnNote'))$('spawnNote').innerHTML=el.value.trim().length>80?
+          if($('spawnNote'))$('spawnNote').innerHTML=this.unconfirmedLink?seedLinkWarning(this.seed):el.value.trim().length>80?
             'Long seed. Starting with '+identifier(this.seed)+'.':'Start in a random settlement generated from this seed.'
         }
       }
@@ -1838,11 +1873,7 @@ class App{
         if(cycleChoice(g,key==='BracketLeft'?-1:1))wakeControls(g)
         return
       }
-      const slot=actionKeys.indexOf(key)
-      const risk=slot<0?null:riskyShortcut(g,slot,e.shiftKey)
-      if(risk){this.show('pack',{inspectItem:risk});return}
-      const campItem=slot<0?null:g.actionBar?.[slot]
-      if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
+      if(action.id.startsWith('slot'))return this.useBarSlot(action)
       if(g.helm&&key==='KeyV'&&e.shiftKey){
         this.show('journal',{group:'Boats'})
         return
@@ -1927,10 +1958,6 @@ class App{
         const v=g.vehicles[g.driving]
         indicate(v,key==='KeyG'?2:key==='Comma'?-1:1,g.time)
       }else if(key==='KeyG'&&e.shiftKey)g.use('lure')
-      else{
-        const index=actionKeys.indexOf(key)
-        if(index>=0){wakeControls(g);useAction(g,index);return}
-      }
       if(key==='Backspace'&&g.driving&&g.vehicles[g.driving]?.tow){
         e.preventDefault()
         if(couple(g))this.save()
@@ -1989,10 +2016,12 @@ class App{
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
     },{passive:false})
-    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective')},id=>{
+    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective'),hotbar:$('hotbar')},id=>{
       const g=this.game
       if(!this.playing||this.loading||this.graphicsLost||!g||g.dead)return
-      if(!controlActions.get(id).contexts.includes(playContext(g)))return
+      const action=controlActions.get(id)
+      if(!action?.contexts.includes(playContext(g)))return
+      if(id.startsWith('slot'))return this.useBarSlot(action)
       this.show(id,id==='journal'?{group:g.objective().journal}:undefined)
     })
     canvas.onmousedown=e=>{

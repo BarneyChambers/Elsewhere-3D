@@ -113,8 +113,8 @@ try{
   await frame.locator('.nearby-entry').first().click()
   await frame.locator('#return-results').waitFor()
   await page.waitForFunction(()=>{
-    const coords=document.querySelector('#where3d small')?.textContent
-    return coords&&Math.abs(parseFloat(coords))>20
+    const coords=document.querySelector('#where3d small')?.dataset
+    return coords&&Math.abs(+coords.x)>20
   })
   await cmd('travel')
   await page.locator('#loading:not([hidden])').waitFor()

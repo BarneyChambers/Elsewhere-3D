@@ -93,11 +93,39 @@
     .trips header h2{grid-column:1/-1;letter-spacing:-.02em}
     .tripAlbum .tripVolumes button{flex-basis:100%}
     .tripAlbum :is(.tripSelect,.surveySelect){flex-direction:column;align-items:stretch;gap:4px;padding:6px}
-    .tripAlbum .surveySelect select{max-width:none}
   }
 }
 .surveySelect{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 18px Barlow;color:#e6dcc3}
-.surveySelect select{min-width:0;max-width:65%;font:600 18px Barlow;color:#ffd36b;background:#0d2530;border:1px solid var(--line);padding:6px}
+/* Native select interaction and accessibility, with a label that can wrap. */
+.surveyPicker{position:relative;min-width:0;flex:1;color:#ffd36b;background:#0d2530;border:1px solid var(--line)}
+.surveyPicker:focus-within{outline:2px solid white;outline-offset:2px}
+.surveyName{display:block;padding:7px 26px 7px 9px;overflow-wrap:anywhere;line-height:1.12}
+.surveyName:after{content:"";position:absolute;right:10px;top:44%;border:5px solid transparent;border-top-color:currentColor}
+.surveyPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit}
+.surveyOnly{align-self:stretch;margin:auto 0;border-block:1px solid var(--line);padding:18px 8px}
+.surveyOnly h3{color:var(--warm);margin:7px 0}
+.surveyOnly small{font:600 16px/1.2 Barlow;color:#e6dcc3}
+@media(min-width:721px) and (min-height:540px){
+  .sheet.trips:has(.surveySpread){display:flex;flex-direction:column;height:min(92dvh,850px)}
+  .sheet.trips:has(.surveySpread) :is(header,.tripFooter){flex:none}
+  .surveySpread{flex:1;min-height:315px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);overflow:visible}
+  .surveySpread .tripPage{display:flex;flex-direction:column;align-self:stretch;min-height:0;overflow:auto}
+  .surveySpread .tripPrint{flex:1;min-height:110px;overflow:hidden}
+  .surveySpread .tripPrint img,.surveySpread .tripPrint svg[role=img]{position:absolute;inset:0;height:100%;max-height:none;aspect-ratio:auto}
+  .surveySpread .tripPrint:has(svg){max-height:none;background:#f3eedb}
+  .surveySpread .tripAlbum{min-height:0}
+  .surveySpread .tripAlbum>:not(.tripThumbnails){flex:none}
+  .surveySpread .tripThumbnails{position:relative;min-height:0;overflow-y:auto;
+    padding:5px;grid-auto-rows:minmax(74px,1fr);scroll-padding:5px;scrollbar-width:thin}
+  .surveySpread .tripThumb span{padding:10px 8px 6px;letter-spacing:.025em}
+  .surveySpread .surveyOnly{overflow:auto;flex:0 1 auto}
+  @container sheet (max-width:850px){
+    .surveySpread{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:2%}
+    .surveySpread .surveySelect{flex-direction:column;align-items:stretch;gap:5px}
+    .surveySpread .tripAlbum .tripSwitch button{font-size:15px}
+  }
+}
 .tripThumb svg{aspect-ratio:2.01;object-fit:cover}
 .tripPage:has(svg[role=img]) .tripPrint{max-height:31vh}
 .tripPrint svg[role=img]{max-height:31vh}

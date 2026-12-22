@@ -41,12 +41,50 @@ function requirement(g,id,n){
     '<div class="needItem '+(ok?'enough':'')+'">'+content+'</div>'
 }
 
+const recipeKey=({r})=>r.key??r.id
+function catalogue(app,g){
+  const group=app.group||'All',from=app.data?.ingredient
+  const list=recipeList(g,group,from,app.recipeSearch)
+  return {group,from,list,selected:list.find(s=>recipeKey(s)===app.selected)||list[0]}
+}
+
+// Remember the displayed recipe, including the implicit first result and
+// keyed variants. Rebuild availability from current supplies on the way back.
+export function followRecipe(app,key,scrollTop){
+  const target=recipeFor(key,app.game)
+  const {list,group,selected}=catalogue(app,app.game)
+  if(!target||!selected||recipeKey(selected)===key)return false
+  const history=app.recipeHistory??=[]
+  history.push({group,recipeSearch:app.recipeSearch||'',selected:recipeKey(selected),scrollTop,label:items[selected.r.id].name})
+  if(history.length>8)history.shift()
+  if(!list.some(s=>recipeKey(s)===key)){
+    app.group='All'
+    if(!matchesRecipe(target,app.recipeSearch))app.recipeSearch=''
+  }
+  app.selected=key
+  return true
+}
+export function previousRecipe(app){
+  const parent=app.recipeHistory?.pop()
+  if(!parent)return
+  app.group=parent.group
+  app.recipeSearch=parent.recipeSearch
+  app.selected=parent.selected
+  return parent.scrollTop
+}
+export function revealRecipe(host,scrollTop){
+  const row=host.querySelector('.recipes .item.chosen')
+  if(!row)return
+  if(scrollTop!==undefined)row.parentElement.scrollTop=scrollTop
+  row.focus({preventScroll:true})
+  row.scrollIntoView({block:'nearest',behavior:'instant'})
+}
+
 export function renderCraft(app,g){
-  const from=app.data?.ingredient
+  const {list,group,from,selected}=catalogue(app,g)
   const groups=[...(from?['Ingredient']:[]),'All','Available',...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
     'Camp','Equipment','Care','Cooking','Supplies','Workbench']
-  const group=app.group||'All',list=recipeList(g,group,from,app.recipeSearch)
-  const selected=list.find(s=>(s.r.key??s.r.id)===app.selected)||list[0],r=selected?.r,it=items[r?.id]
+  const r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
     (name==='Ingredient'?esc(items[from].name):name)+'</button>').join('')
   const left=list.map(s=>{
@@ -80,6 +118,8 @@ export function renderCraft(app,g){
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
     '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
   const search='<input id="recipeSearch" type="text" maxlength="60" aria-label="Search dishes, items and ingredients" placeholder="Search by item or ingredient" value="'+esc(app.recipeSearch)+'">'
+  const parent=app.recipeHistory?.at(-1)
+  const back=parent?button('recipeBack','Back to '+parent.label,'back'):''
   return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+'<section class="list">'+(left||empty)+'</section></div>'+
-    info+'</div><div class="actions">'+button('pack','Backpack','pack')+'</div>'
+    info+'</div><div class="actions">'+back+button('pack','Backpack','pack')+'</div>'
 }

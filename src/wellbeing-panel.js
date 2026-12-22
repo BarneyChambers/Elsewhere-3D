@@ -42,7 +42,7 @@ export function practicePanel(g,selected,result){
   const hint=!study.length?'All skills mastered.':g.bag.book?
     'Spend one manual to study a skill. Your new focus replaces the previous one and earns 50% more XP.':
     'Look for a field manual at a bookshop. Bring it here to choose a skill.'
-  return rule+'<h3>Training</h3>'+line('Field manuals · '+(g.bag.book||0),'<b>Study</b>')+focus+note(hint)+studyList+
+  return rule+'<h3 id="training" tabindex="-1">Training</h3>'+line('Field manuals · '+(g.bag.book||0),'<b>Study</b>')+focus+note(hint)+studyList+
     line('Circuit · 15 min · 8 energy · 25 stamina',warning?'<b>'+esc(warning)+'</b>':action('exercise','Exercise','energy'))+
     (result?'<p class="trainingResult" role="status">Last circuit · '+esc(result)+'</p>':
       note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'%. Rest to recover.'))+
@@ -80,5 +80,5 @@ export function conditionPanel(g,meters='',treated){
     note('Nearby infected raise stress. Shelter settles nerves. Sleep relieves strain and speeds recovery.')+
     rule+'<h3>'+(balanced(g)?'Balanced diet':'Meals in the last 12 hours')+'</h3>'+meals+
     note('Eat from all three groups within 12 hours for faster stamina recovery and more fitness from exercise.')+
-    '<div class="actions">'+button('group:Skills','Background and training','book')+'</div>'
+    '<div class="actions">'+button('training','Background and training','book')+'</div>'
 }

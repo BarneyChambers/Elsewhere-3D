@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
+import {Space} from '../src/space.js'
 import {signalPlan} from '../src/signals.js'
 import {T,STRIDE} from '../src/mesh.js'
 import {add,centerBox,line,point,segDist2,street,width,tileAt,normal,dot,sub,dist2} from '../src/geo.js'
@@ -110,5 +111,31 @@ test('3D road tiles use the repaired bridge, walking link and bus platform from 
     const w=new World(seed),land=new Land(w),key=tileAt(at)
     const d=land.generate(...key.split(':').map(Number),0)
     check(d.features)
+  }
+})
+
+test('bank streets meet the crossing on dry playable ground',()=>{
+  for(const [seed,id,at] of [
+    ['Halcyon','bay/ward/c9/s',[-183348,302048]],
+    ['Survey-297319e3','p0/0/0/ward/3d~bbb/s',[789,1040]],
+    ['Survey-e49fe6ab','bay/ward/51~bbab/s',[-59279,279752]]
+  ]){
+    const w=new World(seed),land=new Land(w),space=new Space()
+    const d=land.generate(...tileAt(at).split(':').map(Number),0)
+    space.add(d)
+    const approach=d.features.find(f=>f.id===id)
+    assert(approach&&!approach.tags.bridge,id)
+    const tip=[approach.p[0],approach.p.at(-1)].find(p=>dist2(p,at)<1)
+    assert(tip,id)
+    const atlas=w.query(centerBox(tip,80),18)
+    const landing=atlas.find(f=>f.source&&street(f.tags)&&!f.tags.bridge&&
+      f.p.some((q,i)=>i&&segDist2(tip,f.p[i-1],q)<.001))
+    const deck=atlas.find(f=>f.source===landing?.source&&f.tags.bridge&&street(f.tags))
+    assert(landing&&deck,id)
+    assert(d.features.some(f=>f.id===landing.id&&!f.tags.bridge),id)
+    assert(d.features.some(f=>f.id===deck.id&&f.tags.bridge),id)
+    assert(space.road(tip)?.d<.01,id)
+    assert(Number.isFinite(space.ground(tip)),id)
+    assert.equal(space.water(tip),false,id)
   }
 })
