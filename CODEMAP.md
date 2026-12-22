@@ -145,6 +145,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Reopen a partial search and finish a stack | [offer](src/interaction-choice.js) → [approach](src/interaction.js) → [reach](src/vicinity.js) → [slot limits](src/packing.js) → [search](src/panels.js) · [pocket layout](src/inventory.css) → [focus and overflow](src/panel-focus.js) | [one or many targets](tests/targeting.test.mjs) · [pickup capacity](tests/inventory.test.mjs) · [keyboard and scrolling](tests/panel-focus.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
 | Set a destination without a pointer | [map and routing](src/map.js) → [controls and reader updates](src/map-controls.js) · [layout](src/accessibility.css) | [pan, pin, directions and error recovery](tests/field-map.test.mjs) |
+| Chart a marina entrance | [Sector records](src/tiles.js) → [harbour marks](src/harbour-chart.js) → [field map](src/map.js) · [minimap](src/minimap.js) | [Claymoor basin](tests/field-map.test.mjs) · [breakwaters](tests/minimap.test.mjs) |
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Review the gameplay catalogue | [authoring](docs/Authoring.md) → [variants](src/recipe-variants.js) · [missions and speech](src/mission-rules.js) · [loot](src/local-stock.js) → [catalogue](tools/content-catalogue.mjs) → [validation](tools/content-validation.mjs) | [contracts and crafting](tests/content-catalogue.test.mjs) |
@@ -278,7 +279,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 
 Open the pinned viewer inside the game. Inspect a named feature, set a waypoint and compare the local map with the original seed and route.
 
-- **Source** [atlas-bridge](src/atlas-bridge.js) · [district](src/district.js) · [inspection](src/inspection.js) · [map](src/map.js) · [map controls](src/map-controls.js) · [navigation](src/navigation.js)
+- **Source** [atlas-bridge](src/atlas-bridge.js) · [district](src/district.js) · [inspection](src/inspection.js) · [map](src/map.js) · [harbour chart](src/harbour-chart.js) · [map controls](src/map-controls.js) · [navigation](src/navigation.js)
 - **Source** [field log](src/field-log.js)
 - **Tests** [field log and world settings](tests/field-log.test.mjs)
 - **Source** [tactile paving and cycle signs](src/active-street.js)

@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Atlas,FieldMap,coordinates,mapReference} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
+import {World} from '../Elsewhere/src/world.js'
+import {mapRecords} from '../src/tiles.js'
+import {streetFeatures} from '../src/street-lots.js'
+import {inShape,water,dist} from '../src/geo.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 test('pedal bikes use the cycle graph while the walking planner offers accessible routes',()=>{
@@ -454,4 +458,32 @@ test('leaving a world drops its field map even with a pan and a worker reply in 
   assert.equal(map.extent,null)
   assert.equal(app.map,next)
   assert.equal(typeof canvas.onwheel,'function')
+})
+
+test('the Claymoor chart leaves water between the piers and keeps the cut by the light open',t=>{
+  const {map,game,strokes,canvas}=field(t)
+  const w=new World('Halcyon'),box=map.rect=[333200,32750,334500,33700]
+  map.extent=mapRecords(streetFeatures(w,box),box)
+  game.p=map.center=[333838,33291]
+  const sheet=map.layers(map.extent)
+  assert.equal(sheet.marinas.length,1)
+  for(const p of [game.p,[333814,33310],[333782,33328],[333742,33318]]){
+    assert.ok(inShape(p,sheet.marinas[0]))
+    assert.ok(water(sheet.land.filter(f=>inShape(p,f)).at(-1).tags))
+  }
+  for(const across of [437,590,698]){
+    map.zoom=canvas.clientWidth*294/(canvas.clientHeight*across)
+    strokes.length=0
+    map.draw()
+    assert.ok(strokes.includes('#8fcce17a'),'outline only')
+    assert.ok(strokes.includes('#efc382'),'pier')
+  }
+  const [outer,inner]=sheet.harbour.filter(f=>f.kind==='line')
+  const light=sheet.harbour.find(f=>f.kind==='point')
+  assert.ok(dist(outer.p.at(-1),light.p[0])<.01)
+  assert.ok(dist(inner.p.at(-1),light.p[0])>90)
+  game.p=map.center=[333857,33181]
+  strokes.length=0
+  map.draw()
+  assert.equal(strokes.filter(c=>c==='#cec5b0').length,2)
 })
