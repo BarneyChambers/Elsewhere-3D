@@ -180,17 +180,23 @@ test('settings returns to diagnostics or reset with both disclosure states and s
   }
 })
 
-test('adding Continue or enlarging the title updates the hint without adding a tab stop',t=>{
+function changingRows(t,children,height){
   const old=Object.getOwnPropertyDescriptor(globalThis,'ResizeObserver')
   t.after(()=>{if(old)Object.defineProperty(globalThis,'ResizeObserver',old);else delete globalThis.ResizeObserver})
-  const observed=new Map(),hints=new Set(),brand={},menu={}
+  const observed=new Map(),hints=new Set()
   globalThis.ResizeObserver=class{
     constructor(fn){this.fn=fn}
     observe(item){observed.set(item,this.fn)}
   }
-  const title={children:[brand,menu],isConnected:true,clientHeight:200,scrollHeight:200,scrollTop:0,
+  const page={children,isConnected:true,clientHeight:height,scrollHeight:height,scrollTop:0,
     parentElement:{toggleAttribute(key,on){if(on)hints.add(key);else hints.delete(key)}},
     querySelector:()=>({}),addEventListener(name,fn){this[name]=fn}}
+  return {observed,hints,page}
+}
+
+test('adding Continue or enlarging the title updates the hint without adding a tab stop',t=>{
+  const brand={},menu={}
+  const {observed,hints,page:title}=changingRows(t,[brand,menu],200)
   watchOverflow(title,{watchChildren:true})
   assert.equal(hints.size,0)
   title.scrollHeight+=40;observed.get(menu)()
@@ -200,4 +206,20 @@ test('adding Continue or enlarging the title updates the hint without adding a t
   title.scrollHeight+=30;observed.get(brand)()
   assert(hints.has('data-more'))
   assert(!Object.hasOwn(title,'tabIndex'))
+})
+
+test('studio hints follow changing trait rows even when the panel size stays fixed',t=>{
+  const rows={}
+  const {observed,hints,page}=changingRows(t,[rows],575)
+  page.tabIndex=0
+  watchOverflow(page,{watchChildren:true})
+  page.scrollHeight+=118;observed.get(rows)()
+  assert(hints.has('data-more'))
+  page.scrollTop=118;page.scroll()
+  assert(!hints.has('data-more'))
+  page.scrollTop=0;page.scroll()
+  assert(hints.has('data-more'))
+  page.scrollHeight=page.clientHeight;observed.get(rows)()
+  assert.equal(hints.size,0)
+  assert.equal(page.tabIndex,0)
 })
