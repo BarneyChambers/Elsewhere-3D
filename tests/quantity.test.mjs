@@ -147,3 +147,34 @@ test('bulk selection reserves only one missing component, respecting installed s
   g.mode='survival';g.mission.phase=2
   assert.deepEqual(order(),normal)
 })
+
+test('bulk collection reserves pocket space for provisions before loose garments while preserving special finds',()=>{
+  const {g,f}=crate()
+  g.cache.box={found_hoodie:1,found_jeans:1,kit:1,water:1,costume121:1,routezero:1}
+  const order=scope=>pickupOrder(g,[f],scope).map(([,id])=>id)
+  assert.deepEqual(order(),['kit','water','costume121','routezero','found_hoodie','found_jeans'])
+  assert.deepEqual(order('supplies'),['kit','water'])
+  assert.deepEqual(order('clothing'),['costume121','routezero','found_hoodie','found_jeans'])
+  assert.deepEqual(order('unknown'),[])
+  assert.equal(takeContainer(g,f,'supplies'),2)
+  assert.deepEqual(g.cache.box,{found_hoodie:1,found_jeans:1,costume121:1,routezero:1})
+})
+
+test('the dedicated host respects a supplies-only pass in both the open search and nearby collection',()=>{
+  for(const single of [false,true]){
+    const {g,f}=crate()
+    g.cache.box={found_clogs:1,water:1,bandage:1,found_tacticalGloves:1,coat:1}
+    assert(!action(g,menuAction('all','supplies',f)),'requires the active panel')
+    g.onPanel('loot',f)
+    const send=scope=>action(g,single?menuAction('all',scope,f):packAction('all',scope))
+    assert(!send('all'))
+    assert(!send('unknown'))
+    assert(!g.bag.water)
+    assert(send('supplies'))
+    assert(!send('supplies'))
+    assert.deepEqual(g.bag,{water:1,bandage:1})
+    assert.deepEqual(g.cache.box,{found_clogs:1,found_tacticalGloves:1,coat:1})
+    assert(send('clothing'))
+    assert.deepEqual(g.cache.box,{})
+  }
+})

@@ -216,7 +216,7 @@ function keyboard(g,key,shift,choice){
 function inventory(g,{kind,k,source,one,count,index}){
   if(!pack.has(kind)||count!==undefined&&!validAmount(count))return false
   if(kind==='selectGun')return selectGun(g,k)
-  if(kind==='all')return !!collectNearby(g)
+  if(kind==='all')return !!collectNearby(g,undefined,k)
   if(kind==='outfit')return count===undefined&&!one&&!!wearSet(g,source,k)
   if(kind==='bind'){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
@@ -345,7 +345,7 @@ export function action(g,m){
     if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
     if(cmd==='service')return !!f.vehicle&&Object.hasOwn(items,k)&&!!g.serviceVehicle(k,f)
     let moved=0
-    if(cmd==='all')moved=takeContainer(g,f)
+    if(cmd==='all')moved=takeContainer(g,f,k)
     else if(Object.hasOwn(items,k))moved=moveAmount(g,f,k,m.count===undefined?1:m.count,cmd==='stow')
     g.cleanDrop(f)
     return !!moved

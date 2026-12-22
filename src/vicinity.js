@@ -3,7 +3,7 @@ import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
 import {autoWear,items} from './items.js'
 import {fits,roomFor} from './packing.js'
-import {pickupOrder,validAmount} from './transfer-plan.js'
+import {inScope,pickupOrder,validAmount,validScope} from './transfer-plan.js'
 import {outfitPlan,putOnSet} from './wardrobe/dressing.js'
 
 export const reachRadius=2.75
@@ -65,19 +65,21 @@ export function wearSet(g,sourceId,key){
   return putOnSet(g,source.f,key)
 }
 
-export function collectNearby(g,sourceId){
+export function collectNearby(g,sourceId,scope){
+  if(!validScope(scope))return 0
   let count=0,remaining=0
-  const nearby=vicinity(g).filter(s=>!sourceId||sourceId===s.f.id)
+  const nearby=vicinity(g).filter(s=>(!sourceId||sourceId===s.f.id)&&
+    (!scope||Object.keys(s.bag).some(id=>inScope(id,scope))))
   const mission=s=>s.f.id===g.mission?.cache?1:0
   nearby.sort((a,b)=>mission(b)-mission(a))
   const sources=nearby.map(s=>s.f)
   for(const f of sources)g.reveal(f)
-  for(const [f,id,n] of pickupOrder(g,sources)){
+  for(const [f,id,n] of pickupOrder(g,sources,scope)){
     const fit=fits(g,id,n),accepted=fit?g.transfer(f,id,fit):0
     count+=accepted;remaining+=n-accepted
   }
   for(const f of sources)g.cleanDrop(f)
-  if(!count&&!remaining)g.message('No supplies in reach')
+  if(!count&&!remaining)g.message(scope==='clothing'?'No clothing in reach':'No supplies in reach')
   else g.message('Took '+count+(count===1?' item':' items')+(remaining?' · '+remaining+' left behind · storage full':''))
   return count
 }
