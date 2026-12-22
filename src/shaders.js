@@ -410,10 +410,13 @@ void main(){
   }
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   if(detailFade>.0&&k<1.5&&gl_Position.w>0.){
-    // Retain depth overlap through the transition between the two meshes.
-    // Removing overlap there can expose sky where their slopes diverge.
-    float bias=clamp(drawLimit-length(worldPos.xz-cameraPosition.xz),0.,38.);
-    gl_Position.z+=(-projectionMatrix[3][2])*bias/(bias+gl_Position.w);
+    // Keep the horizon beneath the fine mesh while their slopes diverge.
+    // Use one distance along the view ray for both the taper and the
+    // projection. The half slope keeps distance + bias increasing even
+    // where one ridge hides another near the edge of a wide frame.
+    float distanceToEye=length(worldPos-cameraPosition);
+    float bias=clamp(.5*(drawLimit-distanceToEye),0.,38.);
+    gl_Position.z+=(-projectionMatrix[3][2])*bias/(bias+distanceToEye);
   }
 }
 `
