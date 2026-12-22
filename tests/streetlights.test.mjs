@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {point,line,polygon,add,tileAt,segDist2,centerBox,dist2,width} from '../src/geo.js'
+import {Space} from '../src/space.js'
+import {STRIDE,T} from '../src/mesh.js'
+import {point,line,polygon,add,tileAt,segDist2,centerBox,dist2,width,tile,centroid,surface,lerp} from '../src/geo.js'
 import {placeSign} from '../src/sites.js'
 import {vergeLamp,clearLamp,signPositions} from '../src/streetlights.js'
 import {Land} from '../src/tiles.js'
@@ -91,4 +93,53 @@ test('a Northwick street sign clears all five carriageways at the real game star
       assert.ok(segDist2(add(p,u,x),f.p[i-1],f.p[i])>(width(f.tags)/2+.13)**2,f.id)
   }
   assert.ok(d.labels.some(l=>l.text==='Northwick'&&l.c===0x2d453e))
+})
+
+test('doorway poles retain their surveyed cable head and leave a straight walk inside',()=>{
+  // A tailor, a greengrocer across a sector boundary, a bookseller, a
+  // second tailor and a house with its own off-sector building owner.
+  for(const [seed,id,p] of [
+    ['barney','p1/-1/2/bwsiwp~bba/lot2-2',[-12070.54046,26988.73928]],
+    ['Salt-1XQQGTC','p0/0/0/ward/2u~bbabaabbb/lot2-1',[328.65045,-346.50397]],
+    ['Survey-92ebb5fd','p0/0/0/ward/4s~aaabb/lot5-1',[147.60753,-588.26844]],
+    ['Survey-92ebb5fd','p0/0/0/ward/4s~aaabb/lot7-0',[102.54946,-480.99550]],
+    ['barney','p1/1/1/b1j5ej90~ababbba/lot4-0',[17012.10781,20927.73330]]
+  ]){
+    const world=new World(seed),land=new Land(world),space=new Space()
+    const load=q=>{
+      if(!space.get(q))space.add(land.generate(...q.map(tile),0))
+      return space.get(q)
+    }
+    const d=load(p),host=world.query(centerBox(p,28),19).find(f=>f.id===id)
+    const door=load(centroid(host.p)).doors.find(d=>d.id===id)
+    const posts=d.solids.filter(s=>s.r===.135&&dist2(s.a,p)<.001**2)
+    assert.equal(posts.length,1,id)
+    const [post]=posts,ground=surface(d.heights,d.origin,...post.a)
+    assert(post.y>door.y+3.2)
+    assert(Math.abs(post.y+post.h-ground-8)<1e-5)
+    // Check the visible shaft as well as its collider. A shortened
+    // collider alone would still put a timber post in the player's face.
+    let lo=Infinity,hi=-Infinity
+    const data=d.base.data
+    for(let k=0;k<data.length;k+=STRIDE){
+      if(data[k+8]!==T.wood||data[k+9]!==0x66513d)continue
+      if(dist2([data[k]+d.origin[0],data[k+2]+d.origin[1]],post.a)>.14**2)continue
+      lo=Math.min(lo,data[k+1]);hi=Math.max(hi,data[k+1])
+    }
+    assert(Math.abs(lo-post.y)<.001&&Math.abs(hi-ground-8.13)<.001)
+    const a=add(door.p,door.out,1.18),b=add(door.p,door.out,-.84)
+    load(a);load(b)
+    space.open.add(door.id)
+    assert.equal(space.cast(a,door.y+1.3,b,door.y+1.3,.33),1,id)
+    for(let i=0;i<=24;i++)assert.equal(space.solid(lerp(a,b,i/24),door.y,.32,1.72),false,id)
+    assert.equal(space.room(b,door.y)?.id,id)
+  }
+})
+
+test('an adjacent pole outside the walking corridor keeps its footing',()=>{
+  const p=[-175.13227,-476.60884],land=new Land(new World('barney'))
+  const d=land.generate(...p.map(tile),0,'coarse')
+  const post=d.solids.find(s=>s.r===.135&&dist2(s.a,p)<.001**2)
+  assert.equal(post.h,8)
+  assert.equal(post.y,surface(d.heights,d.origin,...post.a))
 })
