@@ -174,7 +174,7 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
     <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
-      <nav><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting ${cap('craft')}</button><button data-do="journal">${icon('book',16)} Journal ${cap('journal')}</button>
+      <nav><button data-do="findGoods" class="findGoods">Find items</button><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting ${cap('craft')}</button><button data-do="journal">${icon('book',16)} Journal ${cap('journal')}</button>
       <button data-do="close" aria-label="Close inventory">Close ${cap('back')} ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">

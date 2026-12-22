@@ -267,6 +267,10 @@ Hold **Shift** while aiming through any sight or over your shoulder to stop sway
 
 ## Pockets and looting
 
+Press **Tab → Find items** to search by name, use, outfit or workplace. Try **chef outfit** for the toque, jacket, trousers and clogs. Select a piece to see the rest of the set and how many you’re carrying. Search a restaurant kitchen for a clean uniform or take the clothes from a fallen chef.
+
+Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.
+
 Press **E** to use the action shown. When several targets are in reach, use **[** and **]** to choose one or **Esc** to cancel your choice. If you leave supplies behind after searching, press **E** again from the same spot to reopen the container.
 
 **Search** shows the number of stacks, your carried weight and your free slots. Scroll when you see **More below**. Select an item to take one or use **Qty** to choose how many. With no free slots you can still add to a stack that has room. A blocked item tells you what to free up.

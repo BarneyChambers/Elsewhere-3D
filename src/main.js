@@ -803,6 +803,7 @@ class App{
     return {id:this.panelId,data:this.data,focus:rememberPanel(host),seed:$('seed')?.value}
   }
   show(id,data){
+    this.supplyPage=null
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
@@ -884,6 +885,14 @@ class App{
   close(){
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
+    if(this.panelId==='supplies'&&this.supplyPage){
+      const {from,focus}=this.supplyPage
+      this.panelId=from
+      this.supplyPage=null
+      panel(this)
+      restorePanel($('panel'),focus,false)
+      return
+    }
     if(this.panelId==='new'&&this.fitting.back?.())return
     if(this.panelId==='credits'){this.show('guide');return}
     if(this.panelId==='landing'){this.home();return}
@@ -1174,6 +1183,26 @@ class App{
       const seed=this.panelId==='results'?g.seed:'Ember-Field'
       const scene=this.panelId==='results'&&interiorRun(g.interiorTest?.key)
       await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
+    }
+    else if(cmd==='findGoods'&&['pack','craft'].includes(this.panelId)){
+      // This is a reference page inside the current menu. Preserve the
+      // selected recipe, search, history, focus and inventory return path.
+      this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:'',query:'',scope:'',
+        id:k||this.selected}
+      this.panelId='supplies'
+      panel(this)
+    }
+    else if(this.panelId==='supplies'&&['supplyRecipe','supplyUses','supplyInspect'].includes(cmd)){
+      this.close()
+      if(cmd==='supplyInspect')this.show('pack',{inspectItem:k})
+      else if(cmd==='supplyUses')this.show('craft',{group:'Ingredient',ingredient:k})
+      else if(this.panelId==='craft'){
+        if(followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))panel(this)
+        revealRecipe($('panel'))
+      }else{
+        this.show('craft',{inspectItem:k})
+        revealRecipe($('panel'))
+      }
     }
     else if(cmd==='close')this.close()
     else if(cmd==='keepLanding'&&this.panelId==='landing'&&g.arrivalPending){
