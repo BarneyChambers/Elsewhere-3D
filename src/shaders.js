@@ -1332,6 +1332,7 @@ void main(){
  float reflectivity=0.;
 #ifdef TERRAIN
  float waterFootprint=length(fwidth(vp.xz));
+ float mirrorRipple=0.;
  float bubbles=0.;
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
@@ -1486,6 +1487,7 @@ void main(){
      bool inland=riverBank.z<.0||(surveyed&&riverBank.z==.0&&inkCell.b<128.5/255.);
      vec3 ripples=smallWaves(n,uv,d,waterFootprint,(river||inland?.54:.87)+.27*rain+.38*storm);
      w=ripples.x+ripples.y;
+     if(!surveyed||inland)mirrorRipple=ripples.x-.5;
      albedo=vec3(.095,.191,.198)*(.84+w*.14);
      if(river){
        float depth=max(.0,vc.r*8.25-1.5);
@@ -1805,6 +1807,9 @@ void main(){
      if(p.w>.064){
        vec2 ru=p.xy/p.w*.5+.5;
        if(m!=5)ru+=n.xz*.82;
+       // When fine normals filter out, keep a little of the broad chop
+       // in the reflected outline. Drop it before the horizon aliases.
+       else ru.y+=.012*mirrorRipple*smoothstep(.37,1.05,waterFootprint)*(1.-smoothstep(3.,7.,waterFootprint));
        float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
        vec3 reflectedScene=texture(mirror,clamp(ru,0.,1.)).rgb;
        reflections=mix(reflections,reflectedScene,inImage*.92);
