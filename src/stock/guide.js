@@ -69,3 +69,25 @@ export function outfitPieces(id){
   }
   return groups
 }
+
+const order=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
+  'Unpack','Salvage','Make','On tables','Specialists','Look in','Recover','Shops and services','Street stalls','Household yards',
+  'Recordings','Vehicle boots','Stockrooms','Occasional deliveries','Infected pockets']
+
+// Keep every source in the index available, even when a new kind hasn't
+// been given an editorial priority. Outfit names have their own selector.
+export function sourceGroups({sources},query=''){
+  const words=plain(query).split(' ').filter(Boolean)
+  const rank=label=>{
+    const text=plain(label)
+    return words.reduce((score,w)=>score+Number(text.includes(w)),0)
+  }
+  const groups=[]
+  for(const [label,values] of sources){
+    if(label==='Worn with')continue
+    const entries=[...values].map(name=>({name,score:rank(name)})).sort((a,b)=>b.score-a.score)
+    const first=order.indexOf(label)
+    groups.push({label,list:entries.map(e=>e.name),score:entries[0].score,priority:first<0?order.length:first})
+  }
+  return groups.sort((a,b)=>b.score-a.score||a.priority-b.priority)
+}

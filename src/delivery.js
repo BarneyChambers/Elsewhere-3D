@@ -74,13 +74,19 @@ const keepsakes=[
   ['postcard','letter','chocolate','slides','reel1','book'],
   ['toolroll','gloves','soda','wire','roadbook','coins']
 ]
-export function deliveryStock(f,stock,seed){
-  if(f.vehicle&&f.kind==='car'&&keepsakes[f.model-4]){
+export function cargoFor(f){
+  if(f.kind!=='car')return
+  const personal=f.vehicle&&keepsakes[f.model-4]
+  const shop=Number.isInteger(f.operator)?companies[f.operator]:undefined
+  if(personal||shop)return {personal,shop}
+}
+export function deliveryStock(f,stock,seed,cargo=cargoFor(f)){
+  if(cargo?.personal){
     const packed=random(hash(f.id+'/keepsake',seed))
-    stock(packed.pick(keepsakes[f.model-4]))
+    stock(packed.pick(cargo.personal))
   }
-  const shop=companies[f.operator]
-  if(!shop||f.kind!=='car')return
+  const shop=cargo?.shop
+  if(!shop)return
   const r=random(hash(f.id+'/dispatch',seed))
   stock(r.pick(shop.stock))
   if(f.vehicle||r()<.568)stock(r.pick(shop.products))

@@ -281,6 +281,8 @@ Hold **Shift** while aiming through any sight or over your shoulder to stop sway
 
 Press **Tab → Find items** to search by name, use, outfit or workplace. Try **chef outfit** for the toque, jacket, trousers and clogs. Select a piece to see the rest of the set and how many you’re carrying. Search a restaurant kitchen for a clean uniform or take the clothes from a fallen chef.
 
+Search for a company name to see what it ships in its vans. For a classic car, try **Mistral GT** to see what its owner might keep in the boot. Matching places can carry those items even when a particular shelf or vehicle turns out to be empty.
+
 Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.
 
 Press **E** to use the action shown. When several targets are in reach, use **[** and **]** to choose one or **Esc** to cancel your choice. If you leave supplies behind after searching, press **E** again from the same spot to reopen the container.

@@ -28,13 +28,16 @@ export function edition(f,seed){
   const n=hash(f.id+'/sleeve',seed)
   return recordings[n%recordings.length].id
 }
-export function addRecording(f,seed,stock){
-  const chance=hash(f.id+'/tape case',seed)/4294967296
+export function recordingOdds(f){
   const counter=f.fitting==='shelf'||f.fitting==='dispatch'
-  const odds=f.kind==='car'?(f.operator===7?.98:.242):
+  return f.kind==='car'?(f.operator===7?.98:.242):
     f.company===7&&counter?.955:
     ['radio','lateShow','electronics'].includes(f.place)?(counter?.803:.193):
     f.place==='painter'?.105:f.kind==='bag'?.066:0
+}
+
+export function addRecording(f,seed,stock,odds=recordingOdds(f)){
+  const chance=hash(f.id+'/tape case',seed)/4294967296
   if(chance<odds)stock(edition(f,seed))
 }
 
