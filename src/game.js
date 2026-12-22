@@ -4,6 +4,7 @@ import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './i
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
+import {visibleCamp} from './camp-light.js'
 import {gameFormat} from './saves.js'
 import {atDestination,boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
@@ -1303,7 +1304,7 @@ export class Game extends Survival{
   renderObjects(){
     const out=[]
     if(this.mission&&dist2(this.mission.tower,this.p)<270**2)out.push({id:'relay',type:'tower',p:this.mission.tower,u:[1,0],y:this.mission.y})
-    for(const b of this.structures)out.push(b)
+    for(const b of visibleCamp(this))out.push(b)
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected'&&
       !(d.kind==='raider'&&this.raids.actors.has(d.id.slice(5)))&&
       !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===(d.animal||d.cow)?.id)))

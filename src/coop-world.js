@@ -3,6 +3,7 @@ import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {visitorSite} from './night-population.js'
+import {sendLights,readLights} from './coop-lights.js'
 import {autoWear,items,change} from './items.js'
 import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
 import {observeCondition,populateAt,restoreMetro,withInjury} from './population.js'
@@ -181,6 +182,8 @@ export class CoopWorld{
     this.signals=null
     this.throws=null;this.throwing=false;this.nextThrow=0
     this.litUntil=0
+    this.lights=[]
+    this.sentLights=null
     this.heardAt=-Infinity
     // A missing pose can be a slow tab. Keep replay guards and outstanding
     // receipts for the same seat, but never execute stale actions on return.
@@ -272,6 +275,7 @@ export class CoopWorld{
     this.full-=dt
     if(this.cooldown>0)return
     this.cooldown=period
+    sendLights(this)
     if(this.host)this.snapshot(layer)
     else{
       const signals=privateSignals(this)
@@ -363,6 +367,14 @@ export class CoopWorld{
   }
   receive(packet){
     if(packet?.kind!==(this.host?'intent':'snapshot')||!sequence(packet.seq)||packet.seq<=this.seen)return
+    if(packet.lights!==undefined){
+      if(this.waiting)return
+      const lights=readLights(this.g,packet.lights)
+      if(!lights)return
+      this.seen=packet.seq
+      this.lights=lights
+      return
+    }
     if(!this.host&&!validRaidProjection(packet))return
     const live=!this.host&&this.g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
     if(!this.host&&packet.actorMetro!==undefined&&(!live||!validActorMetro(packet.actorMetro,packet.actors.length)))return

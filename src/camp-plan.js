@@ -1,18 +1,23 @@
 import {add,basis,dist2,facing,normal,overlaps,rect} from './geo.js'
 import {inWell,reserved} from './stairs.js'
 import {campContact} from './camp-contact.js'
+import {visibleCamp} from './camp-light.js'
 import {doorTarget,interactionView,objectTarget} from './targeting.js'
 
 const sizes={lantern:[.4,.4,.64],wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],
   stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16],board:[1.86,.34,1.9]}
 export const isCampItem=id=>Object.hasOwn(sizes,id)
+export function campDimensions(type){
+  const [w,d,h]=sizes[type]
+  return {w,d,h}
+}
 const validTurn=n=>Number.isInteger(n)&&n>=0&&n<24
 
 // A preview never reserves a serial, trains a skill or changes a container.
 // The authority independently computes the same footprint on confirmation.
 export function planCamp(g,type,turn=0){
   if(!isCampItem(type)||!validTurn(turn))return {reason:'Choose a camp item'}
-  const [w,d,h]=sizes[type],p=add(g.p,facing(g.camYaw),2.11)
+  const {w,d,h}=campDimensions(type),p=add(g.p,facing(g.camYaw),2.11)
   const u=normal(facing(g.camYaw+turn*Math.PI/12))
   const y=g.space.get(p)?g.space.ground(p,g.y):g.y
   const plan={type,p,u,y,w,d,h,turn,reason:''}
@@ -45,7 +50,7 @@ export function planCamp(g,type,turn=0){
     if(Math.abs(f.y-y)<1.5&&overlaps(boundary,rect(f.p,f.u,Math.max(1,f.w||1)+.6,2.58)))
       return deny('Keep the doorway clear')
   }
-  for(const s of g.structures){
+  for(const s of visibleCamp(g)){
     if(!s.w||!s.d||Math.abs(s.y-y)>=Math.max(h,s.h)+.12||dist2(s.p,p)>12)continue
     if(overlaps(boundary,rect(s.p,s.u,s.w,s.d)))return deny('Leave space beside your camp')
   }

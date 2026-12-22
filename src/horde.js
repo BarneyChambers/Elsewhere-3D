@@ -763,7 +763,7 @@ export class Horde{
       }
       // A lamp is reversible. Leave the site eligible if its owner packs
       // up or the fire goes out. Check the final offset on its own floor.
-      if(g.structures.length&&coveringLight(g,q,f.metro?f.y:f.room?g.space.ground(q):g.space.height(q)))return
+      if(coveringLight(g,q,f.metro?f.y:f.room?g.space.ground(q):g.space.height(q)))return
       // Retry a watched spot once the survivor has looked away.
       const visible=f.metro?metroExposed(g,q,f.y):streetWatched(g,q)
       if(visible){
@@ -903,7 +903,7 @@ export class Horde{
       const i=flow.index(p)
       if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
       if(spawnExposed(g,p)||g.enemies.some(z=>dist2(z.p,p)<.91))continue
-      if(g.structures.length&&coveringLight(g,p,g.space.height(p)))continue
+      if(coveringLight(g,p,g.space.height(p)))continue
       const prior=g.round.travellers?.[g.enemies.length]
       const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
       const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))

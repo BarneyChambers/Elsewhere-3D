@@ -1,4 +1,4 @@
-import {activeRadius,drawCoverage} from './camp-light.js'
+import {visibleCamp,activeRadius,drawCoverage} from './camp-light.js'
 import {noteColours} from './field-log.js'
 import {bindings} from './key-bindings.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
@@ -1047,7 +1047,7 @@ export class FieldMap{
       label(b.p,b.plan.name+' · '+b.plan.tier,'#aef6f4',3)
     }
     mapAircraft(c,g,point,k,label)
-    for(const b of g.structures){
+    for(const b of visibleCamp(g)){
       const radius=g.mode==='survival'&&activeRadius(b,g.clock,g.y)
       if(radius&&k*radius>=7){
         const [x,y]=point(b.p)
