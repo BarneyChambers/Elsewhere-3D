@@ -199,6 +199,22 @@ test('vehicle transitions yield to the controls and stay out of saved state',()=
   advance(g,.12,{s:true})
   assert(!g.board&&!g.driving&&g.speed>0)
 })
+test('a late interaction cannot board a car after a fatal hit',()=>{
+  for(const dead of [false,true]){
+    const t=flat()
+    t.vehicles=[{p:[0,0],yaw:Math.PI*.5,id:'ride',y:0,model:0}]
+    const g=world({mode:'survival'},t)
+    g.p=[0,1.77];g.updateContext()
+    assert.equal(g.prompt.action,'car')
+    g.health=0
+    if(dead)g.die()
+    const parked=g.vehicles.ride.parked
+    const accepted=g.interact()
+    assert(!g.board&&!g.driving)
+    assert.equal(g.vehicles.ride.parked,parked)
+    assert.equal(accepted,false)
+  }
+})
 test('a wall blocks both the car door and the boot',()=>{
   const t=flat(0,0,[{a:[-3,-1],b:[3,-1],h:4,y:0,r:.08}])
   t.vehicles=[{p:[0,-2.96],yaw:0,id:'veh',y:0,model:2}]

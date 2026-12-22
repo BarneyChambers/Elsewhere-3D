@@ -164,11 +164,14 @@ function recruit(g,kerbId){
   // can move it out of its original parking space before the save.
   const car=g.vehicles[kerbId]
   assert(car&&car.hp>0&&dist(car.p,friend.p)<18,'no usable car near the rendezvous')
-  // Treat any wounds from the relay before the drive. A longer wait
-  // in traffic can otherwise leave the driver bleeding out at the door.
-  if(g.bleed||g.health<50)assert(g.use('bandage'))
+  // Clear pavements also give the crowd a shorter approach. In a
+  // critical state use the first aid kit we earned at the relay.
+  // The companion's own kit is still waiting at Ashmouth Way.
+  if(g.health<35)assert(g.use('kit'))
+  else if(g.bleed||g.health<50)assert(g.use('bandage'))
   walk(g,car.p,2.94)
   advance(g,.09)
+  assert(g.health>0&&!g.dead,'survived the walk to the car')
   interact(g,'car',car.p,car.y+.85)
   advance(g,1.33,{},30)
   assert.equal(g.driving,car.id)

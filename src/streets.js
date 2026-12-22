@@ -1,3 +1,5 @@
+import {buildingHeight,floorFinish} from '../Elsewhere/src/grade.js'
+import {entry} from './buildings.js'
 import {reserveCycle} from './cycles/street.js'
 import {pierGate} from './boat-sites.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
@@ -13,7 +15,7 @@ import {poster} from './frontage.js'
 import {roadEdge} from './road-edge.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
-import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
+import { at,add,sub,unit,dir,dist,dist2,dot,area,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
 
 export function align(tile,p) {
   let best=1e9,u=[1,0],v=[0,1]
@@ -107,16 +109,42 @@ function cable(m,a,b,dip,c=0x272924,r=.021){
     prev=v
   }
 }
+// Keep every support on its original station so spans still meet across
+// sector seams. Only lift a foot that interrupts a direct walk through a
+// mapped door. The building may belong to a neighbour or be built later.
+const postRadius=.135
+function mastFoot(tile,p,y){
+  for(const pin of tile.entrances){
+    if(dist2(p,pin.p[0])>2.1**2||!pin.id.endsWith('/door'))continue
+    const f=tile.ids.get(pin.id.slice(0,-5))
+    if(!f?.tags.building||f.kind!=='area'||f.wing||f.split||f.propertyId||Math.abs(area(f.p))<=8)continue
+    const e=entry(tile,f),delta=sub(p,e.p)
+    if(e.w<=2.48||dot(delta,e.out)<=0||segDist2(p,e.p,add(e.p,e.out,1.18))>=(.33+postRadius)**2)continue
+    const floor=tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish
+    const low=floor+3.55
+    if(low-y<2.6||low-y>6)continue
+    // A triangular bracket fits between shop signs and the window
+    // boxes above. On a single storey the plate sits below the eaves.
+    const a=add(e.p,e.u,dot(delta,e.u)),h=floor+Math.min(3.39,buildingHeight(f.tags)-.18)
+    const iron=0x50575a,m=tile.base,seat=at(p,low+.01)
+    m.box(a,h-.138,.23,.276,.154,iron,T.metal,e.u,true)
+    m.beam(at(a,h-.094),seat,.056,iron,T.metal,6)
+    m.beam(at(a,h+.094),seat,.044,iron,T.metal,6)
+    return low
+  }
+  return y
+}
 function telegraph(tile,p,v,next){
-  const m=tile.base,n=tile.near,y=tile.h(p)
-  m.pole(p,y,8.13,.136,0x66513d,T.wood,7,.088)
+  const m=tile.base,n=tile.near,y=tile.h(p),foot=mastFoot(tile,p,y)
+  const cut=foot-y,radius=.136-(.136-.088)*cut/8.13
+  m.pole(p,foot,8.13-cut,radius,0x66513d,T.wood,7,.088)
   for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
   for(const k of [-.72,-.4,.4,.72]){
     const a=add(p,v,k)
     n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
     if(next)cable(m,at(a,y+7.98),at(add(next,v,k),tile.h(next)+7.98),.6+Math.abs(k)*.8)
   }
-  tile.solid(p,p,y,8,null,.135)
+  tile.solid(p,p,foot,8-cut,null,postRadius)
 }
 export function bench(tile,p,u,id){
   if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksWalk(f,p,1)))return

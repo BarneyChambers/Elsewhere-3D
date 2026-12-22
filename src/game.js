@@ -723,6 +723,7 @@ export class Game extends Survival{
   // Live key presses include an offer. Direct simulation actions without a
   // displayed prompt can still resolve the current context on demand.
   interact(kickstand=false,expected=this.pinnedChoice?choiceIntent(this):null){
+    if(this.dead||this.health<=0)return false
     if(this.board?.pickup){cancelLift(this,true);this.updateContext();return}
     if(this.helm){exitBoat(this);return}
     if(this.pilot){exitAircraft(this);return}
