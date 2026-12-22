@@ -29,7 +29,7 @@ import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
 import {jobPanel} from './unfinished.js'
 import {fieldRows} from '../Elsewhere/app/field-survey.js'
 import {fishingStock} from './fieldwork.js'
-import {carSpec,range as carRange} from './range.js'
+import {range as carRange} from './range.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
 import {fridgeStatus,needsBattery,freshnessHours} from './household.js'
 import {motorPanel} from './motor-panel.js'
@@ -774,9 +774,9 @@ export function panel(app){
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
-      title=ad?carSpec(ad).name:motor?motor.nick||carSpec(motor).name:shop?.name||g.street||g.town
+      app.map=new FieldMap(app);title=app.map.title
       mapLabel=mapReference(run?.place||ad?.road||motor?.lastTown||g.town,g.seed,at)
-      size='wide';app.map=new FieldMap(app);body=app.map.html();break
+      size='wide';body=app.map.html();break
     }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'

@@ -254,6 +254,10 @@ export class FieldMap{
     this.controls=new MapControls(this)
     this.routeTicket=0
   }
+  get title(){
+    const vehicle=this.source?.ad||this.source?.motor
+    return vehicle?carName(vehicle):this.source?.shop?.name||this.g.street||this.g.town
+  }
   floorSelection(){
     if(this.mode!=='walk'&&this.mode!=='wheelchair')return
     const startLevel=publicLevel(this.g),endLevel=this.floorTarget

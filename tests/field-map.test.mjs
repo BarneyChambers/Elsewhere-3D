@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Atlas,FieldMap,coordinates,atlasPosition,mapReference} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {World} from '../Elsewhere/src/world.js'
 import {mapRecords} from '../src/tiles.js'
 import {streetFeatures} from '../src/street-lots.js'
@@ -30,6 +31,18 @@ test('pedal bikes use the cycle graph while the walking planner offers accessibl
   const car=new FieldMap({game})
   assert.equal(car.mode,'drive')
   assert.match(car.html(),/Drive route/)
+})
+
+test('pinned vehicle headings use the cycle design or nickname instead of the shared car model',()=>{
+  const title=data=>new FieldMap({game:{p:[0,0],street:'Lane',town:'Lake'},data}).title
+  const bike=orderVehicle(buildOrder('Lake 104','citybike'))
+  const moto=orderVehicle(buildOrder('Lake 104','superbike'))
+  assert.equal(title({motor:bike}),'City bicycle')
+  assert.equal(title({motor:moto}),'Superbike')
+  assert.equal(title({ad:moto}),'Superbike')
+  assert.equal(title({motor:{...moto,nick:'Berry'}}),'Berry')
+  assert.equal(title({shop:{name:'Grocer'}}),'Grocer')
+  assert.equal(title(),'Lane')
 })
 
 test('the Motor book map shows bicycle condition without a fuel gauge',()=>{
