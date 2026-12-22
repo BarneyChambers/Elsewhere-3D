@@ -421,6 +421,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Source** [sport and recreation](src/venues/sport.js) · [sports equipment and court lines](src/venues/sport-rooms.js)
+- **Source** [works and depots](src/venues/industry.js) · [factory entrances](src/venues/factory-front.js) · [industrial machinery](src/venues/machines.js)
 - **Tests** [landmark placements](tests/venues.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)
 - **Docs** [Building atlas](docs/Building-atlas.md)

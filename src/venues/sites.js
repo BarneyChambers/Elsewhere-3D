@@ -1,3 +1,4 @@
+import {industry,factoryModel} from './industry.js'
 import {sports} from './sport.js'
 import {tenant,serviceTenant} from '../companies.js'
 import {community} from './community.js'
@@ -7,7 +8,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports]
+export const venues=[...worship,...education,...community,...sports,...industry]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -29,7 +30,10 @@ export function tenantIndex(fs){
 export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
   const facility=publicSites.has(type)
-  if(!facility){
+  const works=type==='industrial'||type==='warehouse'
+  if(works){
+    if(company==null||f.tags['elsewhere:fabric']||f.tags['roof:shape']!=='flat')return
+  }else if(!facility){
     if(type!=='retail'&&type!=='commercial')return
     if((!role&&!vacant)||company!=null||f.tags['elsewhere:fabric']||regional?.medina||regional?.chinese)return
   }
@@ -37,12 +41,15 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   const frame=rectangle(f)
   if(!frame)return
   const code=hash(f.id+'/venues')
-  if(!facility&&!role){
+  if(!facility&&!works&&!role){
     const t=f.tags
     if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
   }
-  const model=!facility&&!role?leaseModel(frame,code):facility&&type!=='school'&&type!=='hospital'?worshipModel(f.tags,frame,code):
-    educationModel(type,frame,code,role)
+  let model
+  if(works)model=factoryModel(type,frame,company)
+  else if(!facility&&!role)model=leaseModel(frame,code)
+  else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
+  else model=educationModel(type,frame,code,role)
   if(!model)return
   // The ordinary slope remains the supporting deck. The structure
   // supplies its own obstructions in place of the generic roof ornament.
@@ -55,5 +62,7 @@ export function overviewVenue(f,plan,mapped,regional,seed,detail){
   const role=mapped||businessRole(f.tags)
   const retail=['commercial','retail'].includes(f.tags.building)
   const vacant=retail&&!!detail&&!role&&!tenant(f,seed)&&!serviceTenant(f,seed)
-  return venueSite(f,plan,role,null,regional,vacant)
+  const works=!role&&['industrial','warehouse'].includes(f.tags.building)
+  const company=works?tenant(f,seed)?.index:undefined
+  return venueSite(f,plan,role,company,regional,vacant)
 }

@@ -36,11 +36,21 @@ const routes=[
   ['boxing','Halcyon',-201.91883,-1390.92892,-0.2529,-0.323,'p0/0/0/ward/2z~bbaaabaab/lot0-3'],
   ['bowling','Halcyon',1228.11445,-810.54401,2.7549,-0.323,'p0/0/0/ward/4a~bbbaaabbab/lot7-0'],
   ['dance','Hollow-18PWFT0',-950.92445,-232.09611,-0.28,-0.2448,'p0/0/0/ward/lj~b/lot2-3'],
-  ['arcade','Elsewhere 3D',-472.32668,-807.12646,-1.7471,-0.323,'p0/0/0/ward/2w~ababaaa/lot5-0'],
+  ['arcade','barney',-5.04479,-2134.56138,-2.593,-0.323,'p0/0/0/ward/4c~bbbaababa/lot5-2'],
   ['skate','Salt-1XQQGTC',1267.79879,-193.79573,-2.279,-0.323,'p0/0/0/ward/2u~bbbba/lot3-0'],
   ['swimming','Halcyon',802.99296,1009.39893,1.235,-0.323,'p0/0/0/ward/md~ba/lot10-0'],
   ['billiards','Survey-ae7c4dfd',78.80699,-848.60214,-3.0498,-0.323,'p0/0/0/ward/3m~baaaa/lot6-6'],
-  ['fitness','Ash-3RZBLT',896.37098,-576.93176,-0.5295,-0.323,'p0/0/0/ward/38~babbab/lot8-2']
+  ['fitness','Ash-3RZBLT',896.37098,-576.93176,-0.5295,-0.323,'p0/0/0/ward/38~babbab/lot8-2'],
+  ['paint-works','Ash-3RZBLT',4174742.47851,7536802.16747,-0.0032,-0.1864,'p0/78/141/bpvamit~ababbb/lot1-0'],
+  ['spares','Hollow-18PWFT0',-3721419.20184,8772278.43486,-1.4101,-0.14,'p1/-237/559/b3hvwav~aaaba/lot4-2'],
+  ['frame-shop','Hollow-18PWFT0',-3721110.40096,8772617.49889,-1.4325,-0.14,'p1/-237/559/b1kd36hy~baaa/lot2-2'],
+  ['cycle-depot','Salt-1XQQGTC',2239664.4665,445846.51953,2.94,-0.2182,'p0/42/8/b6p71pd~bbaabaa/lot5-0'],
+  ['sorting','Salt-1XQQGTC',2239425.65082,445973.02693,2.8864,-0.2664,'p0/42/8/b1mwvj09~abbba/lot0-0'],
+  ['freight','Ash-3RZBLT',4174477.94741,7536549.76935,-3.0965,-0.1808,'p0/78/141/bpvamit~abbbbab/lot0-0'],
+  ['cannery','Hollow-18PWFT0',-3721007.29118,8772520.52781,0.0048,-0.14,'p1/-237/559/b14vugkh~aaa/lot3-0'],
+  ['cold-store','Salt-1XQQGTC',3968897.69799,-1348033.11553,0.3684,-0.145,'p0/74/-25/budbxa7~abbbbbaa/lot1-1'],
+  ['coil-shop','Salt-1XQQGTC',-5464580.17063,837133.77034,-0.962,-0.1733,'p0/-102/16/b5h5dzf~abbab/lot3-0'],
+  ['signal-depot','Ash-3RZBLT',4175275.85876,7537312.45119,1.9626,-0.2553,'p0/78/141/b1xq4xs8~aabababb/lot0-0']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>

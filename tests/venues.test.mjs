@@ -5,6 +5,9 @@ import {dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {industry} from '../src/venues/industry.js'
+import {machineSizes,machinePiece} from '../src/venues/machines.js'
+import {companies} from '../src/companies.js'
 import {sports} from '../src/venues/sport.js'
 import {sportSizes,sportPiece} from '../src/venues/sport-rooms.js'
 import {community} from '../src/venues/community.js'
@@ -205,4 +208,28 @@ test('the gymnasium keeps a clear practice court and solid rim supports',()=>{
   assert.ok(room.fittings.some(f=>f.type==='hoopStand'))
   assert.ok(room.fittings.some(f=>f.type==='ballRack'))
   assert.ok(sector.solids.some(f=>f.entity?.includes('hoopStand')))
+})
+
+test('factory and depot machinery, small roofs and large roofs keep distinct fitted profiles',()=>{
+  const forms=new Set()
+  for(const model of industry){
+    geometry(model,12,10,0)
+    forms.add(geometry(model,36,23,0))
+  }
+  assert.equal(forms.size,industry.length)
+  furnitureSet(machineSizes,(m,f,y)=>machinePiece(m,{...f,machine:f.type},y))
+})
+
+test('industrial additions respect the actual company, authored roof and stock key',()=>{
+  const {room,sector}=inspectVisit('frame-shop')
+  assert.equal(companies[room.company].business,'bicycle')
+  assert.equal(room.business,'bicycle')
+  assert.ok(room.fittings.some(f=>f.machine==='frame-shop'))
+  assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'&&c.company===room.company))
+  const site={id:'works',p:rect(centre,axis,23,14),tags:{building:'industrial','roof:shape':'flat'}}
+  const forType=tags=>venueSite({...site,tags:{...site.tags,...tags}},roofPlan(site),null,room.company)
+  assert.equal(forType({})?.model.id,'frame-shop')
+  assert.equal(forType({building:'warehouse'})?.model.id,'cycle-depot')
+  assert.equal(forType({'roof:shape':'sawtooth'}),undefined)
+  assert.equal(venueSite(site,roofPlan(site),'bicycle',null),undefined)
 })
