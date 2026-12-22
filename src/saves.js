@@ -2,6 +2,7 @@ import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES,saveWorld} from '../Elsewhere/src/save
 import {VERSION} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {hash} from '../Elsewhere/src/math.js'
+import {saveReference} from './save-status.js'
 
 export const gameFormat='elsewhere3d/2'
 export const mapChanged=state=>state?.savedGenerator!==undefined&&state.savedGenerator!==GENERATOR_ID
@@ -39,7 +40,10 @@ export function backupFilename(state,now=Date.now()){
   const at=Number.isSafeInteger(saved)&&saved>0&&saved<=8.64e15?saved:now
   const date=new Date(at).toISOString().replace(/[:.]/g,'')
   const tag=hash(runId(state)).toString(16).padStart(8,'0')
-  return 'Elsewhere-3D-backup-'+date+'-'+(state.slot?'copy':'run')+'-'+tag+'.json'
+  // Match the visible run number or first group of the copy ID.
+  // Keep the suffix for equal numbers in different worlds.
+  const label=saveReference(state,true).toLowerCase().replace(' ','-')||'save'
+  return 'Elsewhere-3D-backup-'+date+'-'+label+'-'+tag+'.json'
 }
 
 export function summary(state,at=state.savedAt||Date.now()){

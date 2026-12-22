@@ -1,5 +1,5 @@
 import {T} from './mesh.js'
-import {at,basis,contains,dot,hash,normal,random,rect,scale,sub} from './geo.js'
+import {at,basis,contains,dot,hash,lerp,normal,random,rect,scale,sub} from './geo.js'
 import {overlap} from './interior-space.js'
 import {insideFloor} from './floor-space.js'
 import {inBay} from './garage-space.js'
@@ -74,17 +74,79 @@ export function layFloor(m,room,holes=room.holes){
   }
 }
 
+// A shadow across a threshold can span two finishes. Split its five
+// convex faces at the same edges as the slab, carrying the fade through
+// the cuts. Only the fragments outside one inlay can meet the next.
+function splitShadow(m,room,outer,inner,fields){
+  const n=[0,1,0],anchor=room.p[0]
+  function patch(poly,field){
+    const {tex,color}=field||room.finish,u=field?.u||room.u,v=normal(u)
+    const start=m.n
+    for(const {p,light} of poly){
+      const delta=sub(p,anchor)
+      m.vertex(at(p,room.y+.004),n,dot(delta,u),dot(delta,v),tex,scale(color,light))
+    }
+    for(let j=2;j<poly.length;j++)m.indices.push(start,start+j-1,start+j)
+  }
+  function cut(poly,i=0){
+    if(!fields[i])return patch(poly)
+    const {p,u,w,d}=fields[i],v=normal(u)
+    for(const [axis,half] of [[u,w/2],[v,d/2]])for(const sign of [-1,1]){
+      const gap=q=>sign*dot(sub(q.p,p),axis)-half
+      const inside=[],outside=[]
+      let a=poly.at(-1),x=gap(a)
+      for(const b of poly){
+        const y=gap(b)
+        if(x*y<0){
+          const t=x/(x-y)
+          const edge={p:lerp(a.p,b.p,t),light:a.light+(b.light-a.light)*t}
+          inside.push(edge);outside.push(edge)
+        }
+        if(y<=0)inside.push(b)
+        if(y>=0)outside.push(b)
+        a=b;x=y
+      }
+      if(outside.length>=3)cut(outside,i+1)
+      if(inside.length<3)return
+      poly=inside
+    }
+    patch(poly,fields[i])
+  }
+  const outerRing=outer.map(p=>({p,light:1})),core=inner.map(p=>({p,light:.53}))
+  for(let j=0;j<4;j++){
+    const k=(j+1)%4
+    cut([outerRing[j],outerRing[k],core[k],core[j]])
+  }
+  cut(core)
+}
+
 // Sample the floor under a fitting in exactly the same metre coordinates as
 // the full polygon. Shade the inner vertices to fade gently into the floor.
 export function floorShadow(m,room,f){
-  const area=room.finish.fields?.find(q=>contains(f.p,rect(q.p,q.u,q.w,q.d)))
+  const outer=rect(f.p,f.u,f.w+.307,f.d+.307),inner=rect(f.p,f.u,f.w-.029,f.d-.029)
+  let area
+  if(room.finish.fields){
+    const footprint={p:f.p,u:f.u,w:f.w+.307,d:f.d+.307}
+    const fields=room.finish.fields.filter(q=>overlap(q,footprint))
+    if(fields.length){
+      area=fields[0]
+      const ring=rect(area.p,area.u,area.w,area.d)
+      if(!outer.every(p=>contains(p,ring))){
+        // Only bake a contact patch across a seam in a detailed room.
+        // On distant or crowded floors the extra fan at every dividing
+        // wall can exhaust the geometry budget for the whole floor.
+        if(!m.coarse&&!m.lightDetail)splitShadow(m,room,outer,inner,fields)
+        return
+      }
+    }
+  }
   const {tex,color}=area||room.finish,dark=scale(color,.53),a=m.n
   const u=area?.u||room.u
   const n=[0,1,0],v=normal(u)
-  for(const edge of [.307,-.029]){
-    for(const q of rect(f.p,f.u,f.w+edge,f.d+edge)){
+  for(const ring of [outer,inner]){
+    for(const q of ring){
       const delta=sub(q,room.p[0])
-      m.vertex(at(q,room.y+.004),n,dot(delta,u),dot(delta,v),tex,edge>0?color:dark)
+      m.vertex(at(q,room.y+.004),n,dot(delta,u),dot(delta,v),tex,ring===outer?color:dark)
     }
   }
   for(let j=0;j<4;j++){

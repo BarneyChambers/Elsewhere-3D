@@ -40,6 +40,20 @@ export class Fitting{
     this.yaw=close?-.12:-.32
     this.updateCamera()
   }
+  // Preview can temporarily move from a carefully framed detail to a
+  // full-body animation. Keep light and infection choices independent.
+  rememberView(){
+    const {zoom,yaw,pan,pose,revealHeadgear}=this
+    return ()=>{
+      Object.assign(this,{zoom,yaw,pan})
+      this.updateCamera()
+      if(this.revealHeadgear!==revealHeadgear){
+        this.revealHeadgear=revealHeadgear
+        this.dirty=true
+      }
+      if(this.pose!==pose){this.pose=pose;this.transition()}
+    }
+  }
   updateCamera(){
     const inspect=!!this.draft&&this.zoom>=faceZoom/2
     if(this.inspectHead!==inspect){

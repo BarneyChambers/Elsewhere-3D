@@ -1,6 +1,6 @@
 import {waitAtStop,pinMeeting} from './reunion.js'
 import {GraphicsRecovery} from './graphics-recovery.js'
-import {LoadControl,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
+import {LoadControl,launchDraft,prepareView,stageHud,startAgain,loadProblem} from './load-control.js'
 import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
@@ -46,13 +46,13 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
+import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
+import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from './input-keys.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
@@ -403,7 +403,7 @@ class App{
       return this.view.init(outfit,companion,traffic)
     })
   }
-  async start(options){
+  async start(options,draft){
     const {seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,boat,testKit=this.testKit,siege=false,release,rules}=options
     if(this.loading){release?.();return}
     // A pinned link or direct benchmark can start before the probe answers.
@@ -425,6 +425,7 @@ class App{
       }
     }
     this.releaseRun()
+    this.cancelledSetup=null
     this.loadBegan=performance.now()
     this.endSurvey()
     this.fitting.clear()
@@ -436,8 +437,11 @@ class App{
     const signal=this.online||benchmark?null:this.progress.begin('Cancel loading',this.pointer.foreground,error=>{
       this.opening=false
       this.home()
-      if(error)this.show('startFailed',{retry,problem:loadProblem(error)})
-      else if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved?'continue':'new')+'"]')?.focus()
+      if(error)this.show('startFailed',{retry,draft,problem:loadProblem(error)})
+      else{
+        this.cancelledSetup=draft
+        if(this.pointer.foreground)$('home').querySelector('[data-do="'+(this.saved&&!draft?'continue':'new')+'"]')?.focus()
+      }
     })
     try{
       if(signal)retry=startAgain(options)
@@ -788,6 +792,8 @@ class App{
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.game?.placement)delete this.game.placement
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
+    if(id==='credits'&&this.panelId==='guide')data={restoreGuide:rememberGuide($('panel'))}
+    const restoreGuide=id==='guide'&&this.panelId==='credits'&&this.data?.restoreGuide
     if(!this.game&&!this.panelId)this.homeFocus=rememberPanel($('home'))
     if(this.panelId==='pack'&&['craft','journal'].includes(id)){
       this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
@@ -803,10 +809,14 @@ class App{
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
-      const look=readStarterLook()
-      this.storedLook=look
-      this.rememberLook=!!look
-      if(look)Object.assign(this,look)
+      this.cancelledSetup=null
+      if(data?.draft)Object.assign(this,data.draft)
+      else{
+        const look=readStarterLook()
+        this.storedLook=look
+        this.rememberLook=!!look
+        if(look)Object.assign(this,look)
+      }
     }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
@@ -816,6 +826,7 @@ class App{
     if(id==='map')this.map?.dispose()
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
+    this.treated=this.circuitResult=null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch=''
     $('hud').hidden=true
@@ -826,12 +837,13 @@ class App{
     }
     if(id==='atlas'){
       $('panel').hidden=true
-      this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
+      this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0],data?.z).catch(e=>this.error(e));return
     }
     clearTimeout(this.menuNotice)
     update('messages','')
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
-    panel(this)
+    if(restoreGuide)restoreGuide()
+    else panel(this)
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
     if(id==='shareView'){$('viewLink').focus();$('viewLink').select()}
   }
@@ -845,6 +857,7 @@ class App{
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
     if(this.panelId==='new'&&this.fitting.back?.())return
+    if(this.panelId==='credits'){this.show('guide');return}
     if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
     if(['runCopy','importFailed','exportReview'].includes(this.panelId)&&this.data?.fileOrigin){
@@ -1017,8 +1030,11 @@ class App{
       const [x,y]=g.peer.p
       await this.travel({seed:g.seed,x:x+1.8,y,regroup:true})
     }else if(cmd==='new'){
-      this.rules=standardRules;this.rulesOpen=false
-      this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
+      if(this.cancelledSetup)this.show('new',{draft:this.cancelledSetup})
+      else{
+        this.rules=standardRules;this.rulesOpen=false
+        this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
+      }
     }else if(cmd==='begin'||cmd==='retry'){
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
@@ -1026,7 +1042,7 @@ class App{
       }else{
         const run=selectedMetro(this)??encounters.selected(this)??{seed:viewSeed($('seed').value)||randomSeed(),
           mode:this.mode,siege:this.siege,point:this.point}
-        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce})
+        await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
       }
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
@@ -1068,7 +1084,7 @@ class App{
     }
     else if(cmd==='retryStart'&&this.panelId==='startFailed'){
       const {id,options}=this.data.retry
-      if(options)await this.start(options)
+      if(options)await this.start(options,this.data.draft)
       else await this.openSelection(id)
     }
     else if(cmd==='continue'||cmd==='loadRun'){
@@ -1255,14 +1271,30 @@ class App{
       const scroll=$('panel').querySelector('.sheet').scrollTop
       if(cmd==='select')this.selected=k
       else{
-        if(personalAction(g,k))this.save()
+        if(personalAction(g,k)){
+          if(k.startsWith('dress/'))(this.treated??=new Set()).add(k.slice(6))
+          if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
+          this.save()
+        }
         if(g.dead)return
         this.selected=null
       }
       panel(this)
       $('panel').querySelector('.sheet').scrollTop=scroll
+      const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
+      if(chosen){
+        chosen.focus({preventScroll:true})
+        chosen.scrollIntoView({block:'nearest'})
+      }
+      if(k==='exercise'&&this.circuitResult){
+        $('panel').querySelector('.trainingResult')?.scrollIntoView({block:'nearest'})
+        return
+      }
     }
-    else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
+    else if(cmd==='group'){
+      if(k!==(this.group||'Condition'))this.treated=this.circuitResult=null
+      this.group=k;this.selected=null;panel(this)
+    }
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
       $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
@@ -1341,7 +1373,10 @@ class App{
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
-    else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
+    else if(cmd==='reviewTravel'&&this.panelId==='travelFailed'){
+      const {q,platform}=this.data.request
+      if(q&&!q.airfield&&!platform&&!g.trainTrip)this.show('atlas',{p:[q.x,q.y],z:q.z})
+    }else if(cmd==='retryTravel'&&this.panelId==='travelFailed'){
       await moveTo(this,{...this.data.request,proceed:k==='proceed'&&this.data.storage})
     }else if(cmd==='platform'&&this.panelId==='travelFailed'&&g.trainTrip)await moveTo(this,returnTicket(g))
     else if(cmd==='lift'&&this.panelId==='departures'){
@@ -1499,12 +1534,16 @@ class App{
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
     })
-    const repeatedChoice=journalClickGuard()
+    const repeatedChoice=journalClickGuard(),afterCancel=cancelClickGuard()
+    document.addEventListener('mousedown',e=>{
+      // Leave keyboard focus where cancellation put it.
+      if(e.button===0&&afterCancel(null,e))e.preventDefault()
+    })
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-do]')
       if(!b)return
       e.preventDefault()
-      if(repeatedChoice(b.dataset.do,e))return
+      if(afterCancel(b.dataset.do,e)||b.getAttribute('aria-disabled')==='true'||repeatedChoice(b.dataset.do,e))return
       this.cmd(b.dataset.do).catch(err=>this.error(err))
     })
     document.addEventListener('input',e=>{
@@ -1523,6 +1562,7 @@ class App{
       if(k==='music'){
         const score=$('panel').querySelector('[data-option="score"]')
         $('scoreState').hidden=el.checked
+        $('scoreOff').hidden=el.checked
         if(el.checked)score.removeAttribute('aria-describedby')
         else score.setAttribute('aria-describedby','scoreState')
       }
@@ -1562,6 +1602,8 @@ class App{
       this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true
       if(this.panelId==='saves')updateSaveStep()
       if(this.panelId==='map')this.map.draw()
+      if(this.panelId==='journal'&&this.group==='Skills')
+        document.activeElement?.closest('.personalChoice')?.scrollIntoView({block:'nearest'})
       if(this.panelId==='pack')showPackStage(this)
       if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)
     })
@@ -1592,6 +1634,7 @@ class App{
     })
     addEventListener('keydown',raw=>{
       if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
+      if(launchRepeat(raw,this.panelId)){raw.preventDefault();return}
       if(!raw.repeat)this.audio.unlock()
       if(this.loading&&this.progress.task&&raw.code==='Escape'&&!raw.repeat){
         raw.preventDefault()
@@ -1868,7 +1911,7 @@ class App{
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
-        else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+        else quickAid(g)
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}

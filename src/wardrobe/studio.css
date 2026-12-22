@@ -45,7 +45,7 @@
 .creation .createGrid :is(.studioPrimary,#editBody):not(:disabled):hover{background:#ffdc94;color:#081923}
 .creation .createGrid :is(.studioPrimary,#editBody):focus-visible{outline-color:var(--ink);outline-offset:-4px}
 .studioHeader,.studioActions,.stageTop,.cameraBar,.viewStops,.zoomSteps,.changeOutfit,.turnHint,
-.dnaHeading,.dnaLayers,.traitOptions,.traitChoice,.dnaFooter,.toolButtons,.studioRange,.poses{
+.dnaHeading,.dnaLayers,.traitOptions,.traitChoice,.dnaFooter,.toolButtons,.studioRange,.poses,.facialStyles{
   display:flex;align-items:center
 }
 .studioHeader{
@@ -183,14 +183,17 @@
 .dnaHeading h3{margin-right:auto}
 .creation .dnaHeading [data-edit=shuffle]{padding:0 10px}
 .dnaHeading [data-edit=reset]{border-left:1px solid var(--studio-line)}
-.dnaLayers,.poses{
+.dnaLayers,.poses,.facialStyles{
   gap:3px;border-radius:4px;border:1px solid var(--studio-line);
   background:#061821;padding:4px;margin-bottom:10px
 }
-.creation .dnaPanel :is(.dnaLayers,.poses) button{
+.creation .dnaPanel :is(.dnaLayers,.poses,.facialStyles) button{
   flex:1;padding:0 5px;min-width:0;border-radius:2px;min-height:39px
 }
-.creation .dnaPanel :is(.dnaLayers,.poses) button[aria-pressed=true]{
+.facialStyles{margin-bottom:0}
+.creation .dnaPanel .facialStyles button:first-child{flex:1.6}
+.creation .dnaPanel :is(.dnaLayers,.poses) button[aria-pressed=true],
+.creation .dnaPanel .facialStyles button[aria-checked=true]{
   background:#304854;color:var(--studio-accent);box-shadow:inset 0 0 0 1px #789ca450
 }
 .creation .dnaPanel :is(.dnaLayers,.poses) button[aria-pressed=true] svg{color:var(--studio-accent)}
@@ -383,6 +386,7 @@
   .creation .stageTop .changeOutfit button{width:28px}
   .sheet.isEditing .createGrid{grid-template-columns:minmax(0,1fr) 405px;--gutter:15px}
   .dnaPanel{--trait-label:102px;font-size:17px}
+  .creation .dnaPanel .facialStyles button{padding:0 3px;font-size:16px}
 }
 @container sheet ((max-width:780px) and (min-height:551px)) or (max-width:600px){
   .sheet.isEditing .createGrid{
@@ -450,13 +454,14 @@
   .creation .dnaPanel .dnaTabs button{font-size:13px}
   .creation .dnaPanel .dnaTabs #tabProfile{font-size:12px}
   .isEditing .dnaPanel .choiceRow{grid-template-columns:minmax(0,1fr) 32px;row-gap:5px;padding-block:8px}
-  .choiceRow label{grid-column:1/-1}
+  .choiceRow label,#facialLabel{grid-column:1/-1}
   .creation .dnaPanel .dnaFooter button{padding-inline:7px;font-size:15px}
   .creation .dnaPanel .traitOptions button{padding-inline:7px;gap:3px;font-size:15px}
 }
 @container sheet (max-height:550px) and (min-width:601px){
   .sheet.isEditing .createGrid{grid-template-columns:minmax(0,1fr) max(342px,49%);--gutter:12px}
   .creation .studioHeader{min-height:48px;padding-block:4px}
+  .creation .dnaPanel .facialStyles button:first-child{flex:1.2}
   .creation .studioHeader .studioActions .studioPrimary{min-height:36px;font-size:18px}
   .creation .stageTop .changeOutfit button,.creation .stageTop .stagePreview span,.viewStops svg{display:none}
   .creation .dnaPanel .dnaTabs button{height:42px;font-size:15px}

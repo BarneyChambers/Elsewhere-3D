@@ -1,35 +1,30 @@
 import {islandSample} from '../Elsewhere/src/isles.js'
 import {add,at,clamp,dir,dist,hash,inShape,lerp,normal,random,scale,segDist2,sub,TAU,unit} from './geo.js'
 import {T} from './mesh.js'
+import {seaStack} from './sea-stacks.js'
 import {slab} from './talus.js'
 import {weeds,tree} from './flora.js'
 import {sections,ribbon,signboard} from './isle-craft.js'
 
-// Fractures continue across the joints between strata. The wave notch
-// narrows the first three metres without narrowing the crown overhead.
 function stack(tile,f){
   const {centre:p,height,radius}=f.isle
   if(!tile.owns(p))return
-  const m=tile.base,r=random(hash(f.id,tile.seed)),lean=dir(r(0,TAU))
-  const teeth=f.p.map(()=>r(-.13,.09))
+  const {rings,summit}=seaStack(f,tile.seed)
+  const m=tile.base,r=random(hash(f.id+'/faces',tile.seed))
+  const joints=f.p.map(()=>r(.86,1.12))
   let old
-  for(const [j,[h,w]] of [[-1,1.07],[.8,1],[2.5,.82],[4.3,.96],[height*.61,.87],[height*.89,.7],[height,.54]].entries()){
-    const ring=f.p.map((q,i)=>{
-      const centre=add(p,lean,h*.066)
-      const v=lerp(centre,add(q,lean,h*.066),w+teeth[i]*(h/height))
-      return at(v,h+(j===6?teeth[i]*height*.68:r(-.19,.19)))
-    })
+  for(const [j,ring] of rings.entries()){
     if(old){
       for(let i=0;i<ring.length;i++){
         const a=old[i],b=old[(i+1)%ring.length],c=ring[(i+1)%ring.length],d=ring[i]
-        const tint=scale(j<3?0x504c46:0x86796c,r(.86,1.12))
-        m.quad(a,b,c,d,tint,T.gorgeWall,radius*.28,Math.abs(d[1]-a[1])*.33)
+        const tint=scale(0x726c66,joints[i]*r(.96,1.04))
+        m.quad(a,b,c,d,tint,T.seaCliff,radius*.28,Math.abs(d[1]-a[1])*.33)
         if(j===2){
           const a2=[a[0],a[2]],b2=[b[0],b[2]]
           tile.solid(a2,b2,-1,height+1,null,.12)
           tile.glass.flat(a2,unit(sub(b2,a2)),.13,radius*.86,3.5,0xe9f6ef,T.foam,2,2,-1,-1)
         }
-        if(j===6)m.tri(d,c,at(add(p,lean,height*.066),height+.22),0x96917e,T.stone)
+        if(j===rings.length-1)m.tri(d,c,summit,0x96917e,T.stone)
       }
     }
     old=ring
@@ -158,6 +153,38 @@ export function islandCover(tile){
     }
     return true
   }
+  // Thin, chipped slabs follow the same strike along the headland.
+  // A few tufts take hold in sheltered cracks away from the path.
+  function shelf(q,y,i){
+    const split=random(hash(tile.key+'/shelf/'+i,tile.seed))
+    const strike=dir(.42+.26*Math.sin(q[1]*.064)),v=normal(strike)
+    const sheltered=split()<.54
+    for(let j=0;j<2;j++){
+      const centre=add(q,strike,split(-.72,.72)+j*.56)
+      if(!tile.owns(centre)||!free(centre,1.27))continue
+      const level=tile.h(centre)
+      if(Math.abs(level-y)>.28)continue
+      const span=split(.39,1.21)*(1-.22*j)
+      // Only the exposed lip and tilted top emerge from the turf.
+      const rock=(x,z,h)=>{
+        const p=add(add(centre,strike,x*span),v,z*span)
+        return at(p,tile.h(p)+h*span)
+      }
+      const ink=scale(0x726c66,split(.73,1.16))
+      const a=rock(-.88,-.51,-.08),b=rock(.75,-.33,-.08)
+      const c=rock(.93,.31,.087),d=rock(-.63,.26,.183)
+      const e=rock(.93,.31,-.07),f=rock(-.63,.26,-.07)
+      tile.near.quad(a,d,c,b,ink,T.stone)
+      tile.near.quad(f,e,c,d,scale(ink,.73),T.stone)
+      tile.near.tri(a,f,d,ink,T.stone)
+      tile.near.tri(b,c,e,ink,T.stone)
+      if(sheltered){
+        const tuft=add(centre,v,span*split(.56,1.03))
+        if(tile.owns(tuft)&&free(tuft,.58)&&Math.abs(tile.h(tuft)-level)<.24)
+          weeds(tile,tuft,split,split(.24,.42),split(.54,1.12))
+      }
+    }
+  }
   for(let i=0;i<536;i++){
     const q=[x+r(-64,64),z+r(-64,64)],t=islandSample(tile.world,...q)
     if(!t||t.water||t.inundation||!free(q,1.45))continue
@@ -172,7 +199,23 @@ export function islandCover(tile){
       const col=glacier?0xa2ccdc:lava?0x403333:toe?0x85796d:scar?0xb6a793:t.bedrock==='sandstone'?0xca854d:0x837c73
       const h=size*r(lava?.31:.43,glacier?1.98:lava?.75:.97)
       const grain=lava?dir(1.52+Math.sin(q[1]*.093)*.29):axis
-      slab(big?tile.base:tile.near,q,y,r,grain,size,h,scale(col,r(.77,1.32)),!big)
+      const cape=bare&&t.bedrock==='basalt'
+      // A metre of map and a sloping terrain triangle can straddle
+      // the lip together. Roll loose chips back onto the dry shelf
+      // instead of pinning them halfway up a vertical face.
+      let anchor=q
+      if(cape&&!big&&Math.abs(t.h-y)>.75){
+        for(const delta of [[2,0],[-2,0],[0,2],[0,-2]]){
+          const p=add(q,delta)
+          if(tile.owns(p)&&free(p,.95)&&Math.abs(tile.h(p)-t.h)<.55){
+            anchor=p
+            break
+          }
+        }
+      }
+      slab(big?tile.base:tile.near,anchor,anchor===q?y:tile.h(anchor),r,grain,size,h,scale(col,r(.77,1.32)),!big,
+        cape?p=>tile.h(p):null)
+      if(cape&&t.margin>3&&i%3===0&&free(q,2.4))shelf(q,y,i)
       if(big&&(lava||t.slide)){
         tile.shadows.push([q,size*1.25,size*.95,Math.atan2(grain[1],grain[0])])
         // Use an independent stream so grains and pioneer plants can

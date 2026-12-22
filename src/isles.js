@@ -45,7 +45,7 @@ export function islandMask(tile,res){
       t.cover==='scree'||t.cover==='bare_rock'?6:0):t.bedrock==='gneiss'&&t.cover==='bare_rock'?7:0)
     // The cell containing a breaking wave can straddle a near-vertical
     // rock face on the terrain grid. Keep the rock above the waterline dry.
-    ink[k+2]=kind||(t.water==='sea'?129:128)
+    ink[k+2]=kind||(t.water==='sea'||t.bedrock==='basalt'&&t.cover==='bare_rock'?129:128)
     ink[k+3]=band>2?band:t.water?211+Math.round(43*clamp(Math.log1p(t.depth||1)/4)):kind?1:255
     // Cut the grass down under floors, landings and at-grade paths. The
     // same footprint that carries feet clears the roots, while planting

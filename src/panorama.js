@@ -336,7 +336,7 @@ export function panorama(land,origin,res=0,moved){
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
-  let buildings=regions.length?islandSkyline(regions,origin,vertex,indices):0
+  let buildings=regions.length?islandSkyline(regions,origin,vertex,indices,land.w.s):0
   for(const f of fs){
     if(f.isle)continue
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue

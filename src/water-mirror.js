@@ -1,4 +1,38 @@
 import {Plane,Vector4,WebGLCoordinateSystem} from 'three'
+import {GRID,HALF,SIZE} from './geo.js'
+import {riverDatum} from './riverbed.js'
+
+// From a dry bank the reflected eye can end up level with the water.
+// Every point down the channel then projects onto the same row of the
+// mirror. Look for open water on the two-metre grid, near to far.
+const pitch=SIZE/GRID,probe=[0,0],offsets=[]
+for(const r of [6,16,32,56]){
+  for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])offsets.push([r*x,r*z])
+}
+// Signed river soundings, falls, seas and islands use their own levels.
+const bank=d=>d&&!d.riverDepth&&!d.falls?.length&&!d.isles&&!d.seafloor
+export function mirrorDatum(space,p,wet){
+  const here=space.get?.(p)
+  if(!bank(here)||here.quays?.length||wet&&here.roads?.length)return riverDatum(space,p)
+  const ground=space.height(p)
+  const cell=Math.floor(p[0]-here.origin[0]+HALF)+SIZE*Math.floor(p[1]-here.origin[1]+HALF)
+  if(here.shore?.[cell])return ground
+  const x=Math.round(p[0]/pitch)*pitch,z=Math.round(p[1]/pitch)*pitch
+  for(const [dx,dz] of offsets){
+    probe[0]=x+dx;probe[1]=z+dz
+    const d=space.get(probe)
+    if(!d?.shore||!bank(d))continue
+    const i=probe[0]-d.origin[0]+HALF,j=probe[1]-d.origin[1]+HALF
+    const k=i+j*SIZE
+    // Stay off sloped bank triangles, temporary flood bands and steps
+    // between unrelated water bodies. Only nearby banks need correction.
+    if(i<pitch||j<pitch||i>=SIZE-pitch||j>=SIZE-pitch||d.bands?.[k]>2||
+      !d.shore[k]||!d.shore[k-pitch]||!d.shore[k+pitch]||!d.shore[k-SIZE*pitch]||!d.shore[k+SIZE*pitch])continue
+    const y=d.heights[(i+j*(GRID+1))/pitch]
+    if(y<=ground&&ground-y<4)return y
+  }
+  return ground
+}
 
 const boundary=new Plane(),edge=new Vector4(),far=new Vector4()
 

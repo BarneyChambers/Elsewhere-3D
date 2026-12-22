@@ -59,6 +59,30 @@ export function menuActionFor(context,e){
   return bindings.resolve(context,e)
 }
 
+// Native Enter clicks still run when loading has suspended menu input.
+// The new owner of focus must wait for a fresh press to undo a launch.
+export function launchRepeat(e,panel){
+  if(!e.repeat||e.code!=='Enter'&&e.code!=='NumpadEnter')return false
+  const cmd=e.target?.dataset?.do
+  return cmd==='cancelLoad'||cmd==='close'&&(panel==='new'||panel==='travelFailed')||
+    !panel&&(cmd==='new'||cmd==='continue')
+}
+
+// Removing the loading layer can reset the native click count. Only
+// suppress the rest of this pointer sequence at the cancellation point.
+export function cancelClickGuard(){
+  let last
+  return (command,e)=>{
+    if(last&&e.detail&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<6&&
+       (e.detail>1?e.timeStamp-last.time<850:!last.consumed&&e.timeStamp-last.time<350)){
+      if(e.type==='click')last.consumed=true
+      return true
+    }
+    if(e.type==='click')last=e.detail&&command==='cancelLoad'?{x:e.clientX,y:e.clientY,time:e.timeStamp}:null
+    return false
+  }
+}
+
 const permanentChoice=/^(select|personal):(background|trait)\//
 
 // Rebuilding the journal can reset the browser's click count even though

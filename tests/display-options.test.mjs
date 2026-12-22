@@ -101,6 +101,9 @@ test('music level preserves its value and describes the inactive Ambient score s
     assert.doesNotMatch(slider,/disabled/)
     assert.equal(slider.includes('aria-describedby="scoreState"'),!music)
     assert.equal(content.includes('id="scoreState" class="note" role="status" hidden'),music)
+    const state=content.match(/data-option="score"[^>]*><b id="scoreOff" aria-hidden="true"( hidden)?>Off<\/b>/)
+    assert.ok(state)
+    assert.equal(!!state[1],music)
     assert.match(content,/Ambient score is off.*under Sound/)
   }
 })
@@ -167,6 +170,29 @@ function survivorPreview(width=400,height=300){
   fitting.bindControls(canvas)
   return fitting
 }
+
+test('leaving a full-body walk restores the previous portrait without resetting preview lighting or infection',()=>{
+  const f=survivorPreview()
+  f.draft={}
+  f.setView(true)
+  f.turn(.35)
+  f.zoomBy(1.36)
+  f.pan=.035
+  f.revealHeadgear=true
+  const view=()=>[f.zoom,f.yaw,f.pan,f.inspectHead,f.revealHeadgear,f.pose]
+  const old=view(),back=f.rememberView()
+  f.setView(false)
+  f.pose=1
+  f.stage=3
+  f.key={intensity:1.2}
+  let next
+  f.transition=()=>{next=f.pose}
+  back()
+  assert.deepEqual(view(),old)
+  assert.equal(next,0)
+  assert.equal(f.stage,3)
+  assert.equal(f.key.intensity,1.2)
+})
 
 test('scrolling out from a face close-up fits the whole survivor from crown to soles',()=>{
   const fitting=survivorPreview(300,400)

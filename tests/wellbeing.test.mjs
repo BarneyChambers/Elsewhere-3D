@@ -13,6 +13,24 @@ function press(g,command,html){
   assert(personalAction(g,command),command)
 }
 
+test('a permanent choice leaves a named focus stop before any further selections',()=>{
+  const g=survivor()
+  for(const [kind,key,name] of [['background','cook','Galley cook'],['trait','restless','Restless']]){
+    const id=kind+'/'+key
+    assert(!practicePanel(g).includes('id="chosen-'+kind+'"'))
+    assert(practicePanel(g).includes('data-do="select:'+id+'"'))
+    press(g,id,practicePanel(g,id))
+    const html=practicePanel(g)
+    assert(html.includes('id="chosen-'+kind+'" tabindex="0" role="group" aria-label="'+name+' · Chosen"'))
+    assert(!html.includes('data-do="personal:'+kind+'/'))
+    assert(!html.includes('data-do="select:'+kind+'/'))
+    if(kind==='background'){
+      assert(html.includes('data-do="select:trait/'))
+      assert(!html.includes('data-do="personal:trait/'))
+    }
+  }
+})
+
 test('a journal preview is reversible and permanent choices only affect relevant learning',()=>{
   const g=survivor()
   assert.match(practicePanel(g),/select:background\/keeper/)
@@ -188,4 +206,49 @@ test('a validated save resumes active effects, accepts legacy snapshots and reje
   assert.deepEqual(old.wellbeing,freshCondition())
   advance(old,.1)
   validateSurvivor(old.snapshot())
+})
+
+test('injuries precede meters and keep distinct named treatments and descriptions through healing',()=>{
+  const g=world({mode:'horde',testKit:false})
+  Object.assign(g.wellbeing,{hands:64,legs:100,chest:32})
+  const treated=new Set()
+  let html=conditionPanel(g,'METERS',treated)
+  assert.ok(html.indexOf('Injury severity')<html.indexOf('METERS'))
+  assert.match(html,/Higher percentages mean worse injuries/)
+  for(const [key,[label]] of Object.entries(areas)){
+    assert.ok(html.indexOf('personal:dress/'+key)<html.indexOf('METERS'))
+    assert.ok(html.includes('aria-label="Sterile bandage for '+label+'" aria-describedby="injury-'+key+'"'))
+    assert.ok(html.includes('id="injury-'+key+'">'+g.wellbeing[key]+'% severity'))
+  }
+  for(const left of [4,3]){
+    assert.ok(personalAction(g,'dress/hands'))
+    treated.add('hands')
+    assert.equal(g.messages.at(-1).text,'Hands · Used Sterile bandage · '+left+' left')
+    html=conditionPanel(g,'METERS',treated)
+    if(left===4)assert.match(html,/id="injury-hands">16% severity/)
+  }
+  assert.match(html,/aria-label="Treated for Hands" aria-describedby="injury-hands" aria-disabled="true"/)
+  assert.ok(html.indexOf('Treated for Hands')<html.indexOf('Sterile bandage for Legs'))
+  assert.equal(personalAction(g,'dress/hands'),false)
+  assert.equal(g.wellbeing.legs,100)
+  assert.equal(g.bag.bandage,3)
+  assert.ok(personalAction(g,'dress/legs'))
+  assert.equal(g.wellbeing.legs,52)
+  assert.equal(g.wellbeing.chest,32)
+  assert.doesNotMatch(conditionPanel(g),/dress\/hands/)
+})
+
+test('the circuit receipt shows the actual Fitness gain, resulting level and current strain',()=>{
+  const g=world({mode:'explore',testKit:false})
+  assert.ok(personalAction(g,'exercise'))
+  const first=g.messages.at(-1).text
+  assert.equal(first,'Fitness level 1 · +8 XP · 35% strain')
+  assert.ok(practicePanel(g,null,first).includes(first))
+  g.wellbeing.background='courier'
+  Object.assign(g.wellbeing,{protein:g.clock+60,produce:g.clock+60,starch:g.clock+60})
+  assert.ok(personalAction(g,'exercise'))
+  const next=g.messages.at(-1).text
+  assert.equal(next,'Fitness level 1 · +15 XP · 68% strain')
+  assert.equal(g.skills.fitness,23)
+  assert.ok(practicePanel(g,null,next).includes(next))
 })

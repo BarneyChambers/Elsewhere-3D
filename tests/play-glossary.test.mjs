@@ -147,3 +147,59 @@ test('authored button and prompt references resolve to a real command',()=>{
     }
   }
 })
+
+test('save and load queries expose the guide instructions in one disclosure without hiding item matches',()=>{
+  const rows=playGlossary()
+  for(const query of ['save','save game','SAVE   GAME']){
+    const found=searchGlossary(rows,query)
+    assert.equal(found[0].id,'backup')
+    assert.match(termHTML(found[0]),/<summary>Back up a survivor<\/summary>.*Export save/)
+    assert(found.some(row=>row.id==='restore'))
+  }
+  const [load]=searchGlossary(rows,'load file')
+  assert.equal(load.id,'restore')
+  assert.match(termHTML(load),/<summary>Restore a backup<\/summary>.*Load file.*Open as a copy/)
+  assert.equal(searchGlossary(rows,'load file','Help')[0].id,'restore')
+  assert(searchGlossary(rows,'save','Help').some(row=>row.id==='missing'))
+  const items=searchGlossary(rows,'save','Item')
+  assert(items.some(row=>row.name==='Bunched carrots'))
+  assert(items.every(row=>row.kind==='Item'))
+  assert.equal(searchGlossary(rows,'camera').length,7)
+})
+
+test('save menu labels lead to the help topic that explains the selected action',()=>{
+  const rows=playGlossary()
+  const labels={
+    launch:['Saved games','Save and quit','Continue'],
+    backup:['Export','Export save'],
+    restore:['Load file','Import','Import survivor','Open as a copy','Explore world only'],
+    problems:['Progress not saved','Retry save','Leave without saving']
+  }
+  for(const [id,queries] of Object.entries(labels)){
+    for(const query of queries){
+      const [first]=searchGlossary(rows,query)
+      assert.equal(first?.id,id,query)
+      assert(termHTML(first).includes(query),query)
+      assert.equal(searchGlossary(rows,query,'Help')[0]?.id,id,query)
+    }
+  }
+  for(const q of ['  SAVE   AND QUIT ','saved game','how to save','saving']){
+    assert.match(termHTML(searchGlossary(rows,q)[0]),/<summary>[^<]*save[^<]*<\/summary>.*Save and quit.*Continue.*Saved games/)
+  }
+  for(const q of ['load save','save file'])assert.equal(searchGlossary(rows,q)[0]?.id,'restore')
+  assert.equal(searchGlossary(rows,'export latest save')[0]?.id,'backup')
+})
+
+test('common action names rank the matching shortcut first and follow assigned keys',()=>{
+  const keys=new KeyBindings()
+  assert(keys.assign('pack',0,'Numpad4').ok)
+  const rows=playGlossary({},keys)
+  for(const query of ['inventory','Backpack']){
+    const [pack]=searchGlossary(rows,query)
+    assert.equal(pack.id,'pack')
+    assert.equal(pack.shortcut,'Num 4')
+  }
+  for(const query of ['run','sprint'])assert.equal(searchGlossary(rows,query)[0].id,'sprint')
+  assert.equal(searchGlossary(rows,'inventory','Setting')[0].id,'interface')
+  assert.equal(searchGlossary(rows,'run','Item')[0].name,'Runners')
+})

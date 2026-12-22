@@ -11,6 +11,7 @@ import {torso,cuts,leg} from '../src/wardrobe/patterns.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
 import {face,features} from '../src/wardrobe/portrait.js'
 import {changeBuild,fields} from '../src/wardrobe/dna.js'
+import {bodyTypes} from '../src/wardrobe/physique.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
@@ -284,6 +285,68 @@ test('long waves and plaits clear the moving shirt at full length and volume',as
     geo.dispose()
   }
   mixer.uncacheRoot(scene)
+})
+
+test('the Patrol shirt stays inside the vest from the front and sides during movement',async()=>{
+  for(const [model,name] of Object.keys(outfits).entries()){
+    const {scene,mesh,sk,animations}=await rig(name),mixer=new AnimationMixer(scene)
+    const {clips,fit}=motionClips(animations,sk,name,true)
+    const starter=starterDNA(name),{seed}=identity(starter).state,state=dress(31,seed)
+    const tailor=new Tailor(sk,model,0,seed)
+    const offset=id=>{
+      tailor.start(state.items.find(g=>g.id===id))
+      return Math.fround(tailor.offset)
+    }
+    const shirt=offset('uniformShirt'),vest=offset('vest')
+    const height=y=>tailor.fit('Spine02',0,y,0).y*.001
+    const belt=height(1018),chest=height(1300)
+    const torso=new Set(['Hips','Spine02','Spine01','Spine'].map(j=>tailor.joints[j]))
+    const samples=geo=>{
+      const {position,uv,skinIndex}=geo.attributes,ids=[]
+      for(let i=0;i<position.count;i++)if(uv.getY(i)===shirt&&torso.has(skinIndex.getX(i))&&
+        position.getY(i)>belt&&position.getY(i)<chest)ids.push(i)
+      return ids
+    }
+    for(const build of Object.keys(bodyTypes))for(const lod of build==='Heavy'?[0,1,2]:[0]){
+      const {traits}=identity(changeBuild(starter,build))
+      fit(state,traits)
+      const opts={traits,skinned:true,lod}
+      const geo=mesh.geometry=outfitMesh(sk,model,state,opts)
+      const {position,uv}=geo.attributes,index=geo.index.array
+      const ids=samples(geo),points=new Map(),shell=[]
+      for(const i of ids)points.set(i,new Vector3())
+      for(let i=0;i<position.count;i++)if(uv.getY(i)===vest)points.set(i,new Vector3())
+      for(let i=0;i<index.length;i+=3)if(uv.getY(index[i])===vest)
+        shell.push([points.get(index[i]),points.get(index[i+1]),points.get(index[i+2])])
+      assert(shell.length&&ids.length)
+      // A ray from any covered shirt vertex must meet the moving vest
+      // before emerging in front or on either flank.
+      const ray=new Ray(),hit=new Vector3()
+      for(const clip of [clips.Standing,clips.walk,clips.Sprint_Loop]){
+        const action=mixer.clipAction(clip).play()
+        for(const phase of [0,.25,.5,.75]){
+          mixer.setTime(clip.duration*phase)
+          scene.updateMatrixWorld(true)
+          for(const [i,p] of points)mesh.applyBoneTransform(i,p.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+          for(const i of ids){
+            ray.origin.copy(points.get(i))
+            for(const x of [-1,0,1]){
+              ray.direction.set(x,0,x?0:1)
+              assert(shell.some(([a,b,c])=>ray.intersectTriangle(a,b,c,false,hit)),[name,build,lod,clip.name,phase,i,x].join(' '))
+            }
+          }
+        }
+        action.stop()
+      }
+      if(build==='Heavy'){
+        const exposed=outfitMesh(sk,model,remove(state,'chestArmour'),opts)
+        assert(samples(exposed).some(i=>exposed.attributes.position.getY(i)<height(1120)))
+        exposed.dispose()
+      }
+      geo.dispose()
+    }
+    mixer.uncacheRoot(scene)
+  }
 })
 
 test('both tool pouches clear the raised thigh and cargo pockets through a sprint',async()=>{
