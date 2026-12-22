@@ -1,7 +1,7 @@
 import {shops,shopModel} from './high-street.js'
 import {waystations} from './waystations.js'
 import {transport,transportModel} from './transport.js'
-import {fieldStation,stations} from './field-stations.js'
+import {fieldStation,fieldStore,stations} from './field-stations.js'
 import {homeModel,homes} from './homes.js'
 import {serviceModel,services} from './services.js'
 import {mall} from './mall.js'
@@ -72,7 +72,13 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   if(f.waystation)model=waystations.find(m=>m.id===f.waystation&&type===m.type&&
     Math.abs(frame.w-m.w)<.001&&Math.abs(frame.d-m.d)<.001)
   else if(stop)model=transportModel(f,frame)
-  else if(shed)model=fieldStation(frame,code)
+  else if(shed){
+    model=fieldStation(frame,code)
+    // Multiple turbines, solar roofs and seed greenhouses can share a
+    // yard. A second identical mill or instrument tower needs only storage.
+    if(f.farmShed&&(model?.id==='weather-station'||model?.id==='sawmill')&&
+       venueSite(f.farmShed,{})?.model.id===model.id)model=fieldStore(model)
+  }
   else if(residential)model=homeModel(f.tags,frame,code)
   else if(rural)model=farmModel(type,frame,code)
   else if(works)model=factoryModel(f,frame,company)

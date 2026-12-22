@@ -113,9 +113,15 @@ function solar({w,d,cover,footprint,block,m,n,pt}){
   for(let i=0;i<=count;i++)m.beam(cell(i/count,0,.055),cell(i/count,1,.055),.047,white,T.metal,4)
 }
 
-function timberYard({w,d,cover,footprint,block,drum,m,n,pt,q,top}){
-  const a=w*.5,h=Math.min(w*.182,2.689),x=w*.287,z=d*.183
+function timberRoof({w,d,cover}){
+  const a=w*.5,h=Math.min(w*.182,2.689)
   cover(0,0,d,[[-a,.084],[a*.419,h],[a,.084]],0x5b7561,T.seam,oak,T.boards)
+  return h
+}
+
+function timberYard(g){
+  const {w,d,footprint,block,drum,m,n,pt,q,top}=g
+  const h=timberRoof(g),x=w*.287,z=d*.183
   // A timber shavings collector with a swan-neck extraction duct.
   footprint(x,z,2.087,2.079)
   block(x,z,0,1.142,1.114,h+1.391,iron,T.seam)
@@ -141,10 +147,18 @@ export const stations=[
   ['sawmill','Sawmill',timberYard,0x9e6b3c,T.boards,green,126]
 ].map(([id,title,draw,wall,material,trim,min])=>({id,title,draw,wall,material,trim,min,roof:iron,field:true}))
 
+// The store is part of the existing operation, without a second
+// catalogue entry. Retain the same walkable roof and remove the plant.
+export function fieldStore({id,...model}){
+  const timber=id==='sawmill'
+  return {...model,storageFor:id,title:timber?'Timber store':'Instrument store',
+    draw:timber?timberRoof:()=>{}}
+}
+
 export function fieldFront(tile,site,wall,door){
   const {q,y,top,front,mid,dw,cols,len,u,flip}=wall
   const {id,title,trim}=site.model,m=tile.base,n=tile.near
-  const timber=id==='sawmill',energy=id==='solar-power'||id==='wind-power'
+  const timber=(id||site.model.storageFor)==='sawmill',energy=id==='solar-power'||id==='wind-power'
   const box=(x,z,h,w,d,H,c,t=T.enamel)=>m.box(q(x,z),y+h,w,H,d,c,t,u,true)
   const cap=top-y
   box(len*.5,.139,cap-.344,len+.19,.397,.372,trim,timber?T.wood:T.enamel)

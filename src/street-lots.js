@@ -1,5 +1,5 @@
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
-import {add,area,bounds,centroid,contains,dist2,dot,hits,inShape,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,water,width} from './geo.js'
+import {add,area,bounds,centerBox,centroid,contains,dist2,dot,hits,inside,inShape,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,water,width} from './geo.js'
 import {roadEdge} from './road-edge.js'
 import {surfaceRoads} from './road-profile.js'
 import {waystationPlots} from './venues/waystation-sites.js'
@@ -181,7 +181,38 @@ export function streetFeatures(world,box,zoom=19,source=world.query(box,zoom)){
   if(onIslandShelf(world,box))return source
   const roads=groundCrossings(surfaceRoads(source,world.s))
   const stops=highwayStops(world,roads,box,zoom)
-  const fs=waystationPlots(world,stops,box,zoom),conflicts=corridors(fs,box)
+  const fs=fitLots(waystationPlots(world,stops,box,zoom),box)
+  return pairStores(world,fs,box)
+}
+
+// A large holding may have two sheds, one on each side of the drive.
+// The atlas clips each separately. At a crop boundary recover the whole
+// yard so the store keeps the same role even in a one-building query.
+function pairStores(world,fs,box){
+  let out=fs
+  for(let i=0;i<fs.length;i++){
+    const f=fs[i]
+    if(f.tags.building!=='shed'||!/\/farm\d+\/store$/.test(f.id))continue
+    const id=f.id.slice(0,-6)+'/shed',p=centroid(f.p)
+    let yard=fs,shed=fs.find(g=>g.id===id)
+    if(!shed&&world.query&&!inside(p,pad(box,-96))){
+      // The widest farmyard is 88 m. Refit against the same road
+      // margins without recursively asking for another street survey.
+      const local=centerBox(p,96)
+      yard=fitLots(groundCrossings(surfaceRoads(world.query(local,19),world.s)),local)
+      shed=yard.find(g=>g.id===id)
+    }
+    if(!shed||shed.tags.building!=='shed')continue
+    if(yard.some(g=>g.kind==='point'&&(g.tags.shop||g.tags.amenity||g.tags.tourism||g.tags.office)&&
+      (inShape(g.p[0],f)||inShape(g.p[0],shed)||g.id.startsWith(id+'/')||g.id.startsWith(f.id+'/'))))continue
+    if(out===fs)out=fs.slice()
+    out[i]={...f,farmShed:shed}
+  }
+  return out
+}
+
+function fitLots(fs,box){
+  const conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){
