@@ -384,7 +384,7 @@ Handle station departures and arrival points. Move between timed fast travel and
 
 ### Streets and public spaces
 
-Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic. Garden boundaries keep the hedge core and close foliage in separate breakable ranges. Each gate has its own planting seed for matching pots, with soil and rooted plants in the base mesh and rolled rims in the detail mesh.
+Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic. Garden boundaries keep the rounded hedge ends and close foliage in separate breakable ranges. Each gate has its own planting seed for matching pots, with soil and rooted plants in the base mesh and rolled rims in the detail mesh. Plots reserve walkable decks and raised beds for garden props and wild planting. Gardens place searches and exchanges in the original order before moving equipment clear of beds and decks. A cramped lot keeps the original search if no better site fits.
 
 - **Tests** [city-parking](tests/city-parking.test.mjs) · [street debris](tests/street-debris.test.mjs)
 - **Source** [streets](src/streets.js) · [junctions](src/junctions.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)

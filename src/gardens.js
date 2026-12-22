@@ -16,14 +16,15 @@ function roomFor(tile,g,p,u,w,d,margin=.21){
   if(tile.scenery.some(v=>dist2(v.p,p)<.72*(w+d)**2*.25))return false
   return true
 }
-function prop(tile,g,key,p,u,loot=null){
+function prop(tile,g,key,p,u,loot=null,moves){
   const [w,h,d]=gardenProps[key],y=tile.h(p)
   if(!roomFor(tile,g,p,u,w,d))return false
   if(rect(p,u,w,d).some(v=>Math.abs(tile.h(v)-y)>.154))return false
   const tone=g.r.pick([0xc6bfb8,0xb0a798,0xccd0c2,0xbdb3a4,0xdcc3a3])
   tile.prop(key,p,u,y,tone)
   tile.shadows.push([p,w*.71+.25,d*.72+.26,Math.atan2(u[1],u[0])])
-  if(key!=='rose'&&key!=='rucksack'&&key!=='case'){
+  const solid=key!=='rose'&&key!=='rucksack'&&key!=='case'
+  if(solid){
     tile.obstacle(p,u,w,d,y,h)
     for(let i=1;i<=4;i++)tile.solids.at(-i).garden=true
     tile.yardSpace.push([p,w*.49,d*.49,u])
@@ -33,8 +34,56 @@ function prop(tile,g,key,p,u,loot=null){
     const site=dot(sub(p,g.o),g.out)>0?'/front/':'/'
     tile.loot(g.id+site+key,add(p,normal(u),-d*.52),y+Math.min(h*.77,1.18),loot[0],loot[1])
   }
+  // Decide which items exist at their original sites. This preserves the
+  // exchange, companion pack and rear garden rolls before anything moves.
+  if(moves&&g.overlaps(p,u,w,d))moves.push({g,model:tile.scenery.at(-1),shadow:tile.shadows.at(-1),
+    find:loot&&tile.containers.at(-1),walls:solid&&tile.solids.slice(-4),space:solid&&tile.yardSpace.at(-1)})
   return true
 }
+
+function moveEquipment(tile,{g,model,shadow,find,walls,space}){
+  const {u,out,front,corridor,aim,q}=g,{key,p:home}=model
+  const [w,h,d]=gardenProps[key],angle=shadow[3],axis=dir(angle)
+  const side=dot(sub(home,g.o),u)<aim*front?-1:1
+  // Ignore only this object. Check the completed plot, including the
+  // final stall and the standing space in front of its counter.
+  const site={vehicles:tile.vehicles,scenery:tile.scenery.filter(v=>v!==model),
+    solids:walls?tile.solids.filter(s=>s.shape!==walls[0].shape):tile.solids}
+  function place(p,v){
+    if(g.overlaps(p,v,w,d)||!roomFor(site,g,p,v,w,d))return false
+    const y=tile.h(p)
+    if(rect(p,v,w,d).some(a=>Math.abs(tile.h(a)-y)>.154))return false
+    shadow[0]=model.p=p
+    model.y=y
+    shadow[3]=Math.atan2(v[1],v[0])
+    model.theta=Math.PI-shadow[3]
+    if(find){
+      find.p=add(p,normal(v),-d*.52)
+      find.y=y+Math.min(h*.77,1.18)
+    }
+    if(walls){
+      const shape=rect(p,v,w,d)
+      for(let i=0;i<4;i++)Object.assign(walls[i],{a:shape[i],b:shape[(i+1)%4],shape,y})
+      space[0]=p;space[3]=v
+      tile.yardObstacles=null
+    }
+    return true
+  }
+  const spot=(s,z)=>q(aim*front+s*(corridor+1.43),z)
+  const z=front*.56
+  if(place(spot(side,z+.24),axis)||find&&place(spot(-side,z),axis)||
+    place(spot(side,front-w*.5-.43),out)||place(spot(side,1.16),out)||
+    place(add(spot(side,1.16),u,side*.95),axis))return
+  // Short frontages may need the long side parked parallel to the wall.
+  // If no safe alternative exists keep the original reachable item.
+  for(const s of [side,-side])for(const v of [out,u]){
+    const dx=(v===out?d:w)*.5+.28,dz=(v===out?w:d)*.5+.28
+    for(let z=front-dz;z>=dz;z-=.47){
+      for(let x=aim*z+s*(corridor+dx);x>g.lx+dx&&x<g.rx-dx;x+=s*.5)if(place(q(x,z),v))return
+    }
+  }
+}
+
 function blossom(n,p,y,axis,c){
   // Shallow bowl of petals. Fold a pair of leaves around the stem so
   // adjacent rows are distinct even when viewed along their length.
@@ -63,7 +112,10 @@ function gardenBed(tile,g,x,z,w){
   }
   tile.base.box(p,y-.167,w-.06,.37,d-.08,0x513525,T.gravel,u)
   tile.shadows.push([p,w*.72,d*.97,Math.atan2(u[1],u[0])])
+  // Keep the original exchange clearance. The broader planting margin
+  // only applies to foliage and to the final equipment placement.
   tile.yardSpace.push([p,w*.5,.46,u])
+  g.reserve(p,w+.11,.98)
   const tint=r.pick([0xcd421c,0xf7b42f,0xf1dfa0,0xcc482a])
   for(let i=-w*.5+.19;i<w*.5;i+=.24){
     const a=q(x+i,z+r(-.24,.24)),h=r(.281,.56),axis=dir(r()*TAU)
@@ -254,7 +306,7 @@ function gardenFeature(tile,g,p,urn,palette){
   tile.solids.at(-1).garden=true
 }
 
-function frontage(tile,g,d){
+function frontage(tile,g,d,moves){
   const {q,id,u,front,lx,rx,r,gateX,corridor,wide,left,right,aim}=g
   const style=wallStyle(r)
   if(front<.86)return
@@ -301,13 +353,14 @@ function frontage(tile,g,d){
     const list=[['mower','parts','Abandoned mower'],['rose'],['barrow','tools','Garden tools'],['case','bag','Travel case'],['grill','food','Garden grill']]
     const [key,loot,label]=list[hash(id+'/frontprop',tile.seed)%list.length]
     const angle=Math.atan2(u[1],u[0])+r(-.58,.58)
-    if(prop(tile,g,key,p,dir(angle),loot?[loot,label]:null)){
-      if(key==='case')prop(tile,g,'rucksack',add(p,u,.662),u,['bag','Traveller’s rucksack'])
+    if(prop(tile,g,key,p,dir(angle),loot?[loot,label]:null,moves)){
+      if(key==='case')prop(tile,g,'rucksack',add(p,u,.662),u,['bag','Traveller’s rucksack'],moves)
       weeds(tile,add(p,u,.55),r,.267,.67)
     }
   }
 }
 export function gardens(tile){
+  const moves=[],decks=[]
   tile.yardSpace=[]
   for(const f of tile.fs)if(f.kind==='area'&&f.tags.landuse==='religious')grounds(tile,f)
   for(const d of tile.doors){
@@ -315,8 +368,11 @@ export function gardens(tile){
     const g=plot(tile,d)
     if(!g)continue
     if(!d.fittedPortal)portico(tile,g,d)
-    frontage(tile,g,d)
+    if(g.deck)decks.push(g.deck)
+    frontage(tile,g,d,moves)
     backGarden(tile,g)
     yardSale(tile,g,roomFor)
   }
+  tile.yardSpace.push(...decks)
+  for(const move of moves)moveEquipment(tile,move)
 }

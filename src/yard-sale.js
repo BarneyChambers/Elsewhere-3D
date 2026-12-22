@@ -201,7 +201,7 @@ export function yardSale(tile,g,roomFor){
     const y=tile.h(p)
     if([...rect(p,g.u,w,d),standing].some(v=>Math.abs(tile.h(v)-y)>.125))continue
     build[kind](painter(tile,g,p,y,r))
-    tile.yardSpace.push([add(p,g.out,.723),w*.5+.54,d*.5+1.274,g.u])
+    tile.yardSpace.push(g.reserve(add(p,g.out,.723),w+1.08,d+2.548))
     tile.shadows.push([p,w*.704+.162,d*.748+.162,Math.atan2(g.u[1],g.u[0])])
     const id=g.id+'/exchange'
     tile.obstacle(p,g.u,w,d,y-.123,h+.123,id)
