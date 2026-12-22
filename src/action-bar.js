@@ -68,9 +68,15 @@ export function useAction(g,index){
   return useShortcut(g,id)
 }
 
-export function useShortcut(g,id){
-  if(id==='bandage'&&g.health>=100&&!g.bleed&&!Object.keys(areas).some(key=>g.wellbeing[key]>0)){
-    g.message('No injuries or bleeding · Bandage kept',1.8)
+const dressings=['bandage','wrap','kit']
+export function quickAid(g){
+  const id=dressings.find(k=>g.bag[k])
+  return !!id&&useShortcut(g,id)
+}
+function useShortcut(g,id){
+  if(dressings.includes(id)&&g.health>=100&&!g.bleed&&!(items[id].pain&&g.pain)&&
+    !Object.keys(areas).some(key=>g.wellbeing[key]>0)){
+    g.message('No injuries or bleeding · '+actionName(id)+' kept',1.8)
     return false
   }
   // A clock tick after a drink leaves a fractional deficit while the

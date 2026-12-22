@@ -46,7 +46,7 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction,useShortcut,riskyShortcut} from './action-bar.js'
+import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
@@ -1875,7 +1875,7 @@ class App{
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
-        else useShortcut(g,g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+        else quickAid(g)
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}
