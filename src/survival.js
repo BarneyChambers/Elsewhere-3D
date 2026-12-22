@@ -252,7 +252,7 @@ export class Survival {
       this.addDrop(this.p,'dropped',null,{[it.returns]:1})
       this.message(items[it.returns].name+' left at your feet')
     }
-    if(it.bleed&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left')
+    if(it.bleed&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left',3.35,'treatment')
     else if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
     this.checkMission()
     return true

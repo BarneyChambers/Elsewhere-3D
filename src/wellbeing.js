@@ -17,6 +17,7 @@ export const traits={
 export const areas={
   hands:['Hands','slower craft learning'],legs:['Legs','shorter stride'],chest:['Chest','slower stamina recovery']
 }
+export const nextDressing=g=>['bandage','wrap','kit'].find(k=>g.bag[k])
 export const foods={
   protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage'],
   produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs'],
@@ -120,7 +121,7 @@ export function personalAction(g,command){
   const [kind,key]=command.split('/'),w=g.wellbeing
   if(kind==='study')return known(skills,key)&&g.use('book',{skill:key})
   if(kind==='dress'){
-    const id=['bandage','wrap','kit'].find(k=>g.bag[k])
+    const id=nextDressing(g)
     return !!id&&known(areas,key)&&g.use(id,{area:key})
   }
   if(kind==='exercise'){

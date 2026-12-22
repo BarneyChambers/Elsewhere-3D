@@ -61,7 +61,7 @@ import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {alarmSetting,journalPoint} from './finds.js'
-import {personalAction} from './wellbeing.js'
+import {nextDressing,personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
@@ -1316,8 +1316,9 @@ class App{
       const scroll=$('panel').querySelector('.journalPage').scrollTop
       if(cmd==='select')this.selected=k
       else{
+        const dressing=k.startsWith('dress/')&&nextDressing(g)
         if(personalAction(g,k)){
-          if(k.startsWith('dress/'))(this.treated??=new Set()).add(k.slice(6))
+          if(dressing)(this.treated??=new Map()).set(k.slice(6),dressing)
           if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
           this.save()
         }
@@ -1512,10 +1513,13 @@ class App{
     const last=g?.messages.at(-1)
     if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
       clearTimeout(this.menuNotice)
-      update('messages','<span>'+esc(last.text)+'</span>')
+      // The injury row already shows this receipt. Keep its live announcement
+      // without laying a second copy over the journal tabs.
+      const treated=last.group==='treatment'
+      update('messages',(treated?'<span class="srOnly">':'<span>')+esc(last.text)+'</span>')
       // The panel clock runs while simulation time is frozen. Don't
       // replay a delivered quest receipt when the player resumes.
-      if(last.group==='relay')g.messages.pop()
+      if(last.group==='relay'||treated)g.messages.pop()
       this.menuNotice=setTimeout(()=>{if(!this.playing)update('messages','')},2350)
     }
   }
