@@ -1,3 +1,4 @@
+import {sportFloor} from './venues/sport-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
@@ -537,6 +538,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   const sacred=room.venue&&(room.hall==='nave'||room.hall==='hall')
   if(sacred)sanctuaryFloor(m,room)
+  if(room.hall==='community')sportFloor(m,room)
   for(const [i,p] of room.lamps.entries()){
     if(sacred){
       sanctuaryLamp(m,room,p,y,2.92+excess)

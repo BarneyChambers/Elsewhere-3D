@@ -34,3 +34,13 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Ceramics workshop | Ceramics workshop | Hollow-18PWFT0 | 1719.6, -812.2 | `?capture=off&visit=building-pottery` |
 | Public bathhouse | Public bathhouse | barney | -1098.9, -134.5 | `?capture=off&visit=building-bath` |
 | Playhouse | Playhouse | Elsewhere 3D | -635.3, 579.3 | `?capture=off&visit=building-theatre` |
+| Gymnasium | Gymnasium | Ash-3RZBLT | -22.5, 159.5 | `?capture=off&visit=building-gymnasium` |
+| Bouldering centre | Bouldering centre | barney | 1952.8, 370.8 | `?capture=off&visit=building-climbing` |
+| Boxing club | Boxing club | Halcyon | -201.9, -1390.9 | `?capture=off&visit=building-boxing` |
+| Bowling alley | Bowling alley | Halcyon | 1228.1, -810.5 | `?capture=off&visit=building-bowling` |
+| Dance academy | Dance academy | Hollow-18PWFT0 | -950.9, -232.1 | `?capture=off&visit=building-dance` |
+| Games arcade | Games arcade | Elsewhere 3D | -472.3, -807.1 | `?capture=off&visit=building-arcade` |
+| Indoor skate park | Indoor skate park | Salt-1XQQGTC | 1267.8, -193.8 | `?capture=off&visit=building-skate` |
+| Aquatic training centre | Aquatic training centre | Halcyon | 803.0, 1009.4 | `?capture=off&visit=building-swimming` |
+| Billiard hall | Billiard hall | Survey-ae7c4dfd | 78.8, -848.6 | `?capture=off&visit=building-billiards` |
+| Weightlifting gym | Weightlifting gym | Ash-3RZBLT | 896.4, -576.9 | `?capture=off&visit=building-fitness` |

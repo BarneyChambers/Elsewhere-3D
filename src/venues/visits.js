@@ -30,7 +30,17 @@ const routes=[
   ['art-house','Survey-ae7c4dfd',-765.41397,-1514.18541,2.3201,-0.2364,'p0/0/0/ward/4n~ababbbab/lot3-9'],
   ['pottery','Hollow-18PWFT0',1719.56066,-812.20916,1.4713,-0.323,'p0/0/0/ward/ll~bbaaaab/lot3-1'],
   ['bath','barney',-1098.93967,-134.48558,1.2979,-0.323,'p0/0/0/ward/56~babbbbb/lot4-1'],
-  ['theatre','Elsewhere 3D',-635.29773,579.27499,-0.5233,-0.323,'p0/0/0/ward/1z~bababa/lot2-1']
+  ['theatre','Elsewhere 3D',-635.29773,579.27499,-0.5233,-0.323,'p0/0/0/ward/1z~bababa/lot2-1'],
+  ['gymnasium','Ash-3RZBLT',-22.51845,159.45585,-1.582,-0.323,'p0/0/0/ward/3d~babbababa/lot3-1'],
+  ['climbing','barney',1952.83985,370.75954,-0.4491,-0.323,'p0/0/0/ward/3w~bbbbbbbbaba/lot4-2'],
+  ['boxing','Halcyon',-201.91883,-1390.92892,-0.2529,-0.323,'p0/0/0/ward/2z~bbaaabaab/lot0-3'],
+  ['bowling','Halcyon',1228.11445,-810.54401,2.7549,-0.323,'p0/0/0/ward/4a~bbbaaabbab/lot7-0'],
+  ['dance','Hollow-18PWFT0',-950.92445,-232.09611,-0.28,-0.2448,'p0/0/0/ward/lj~b/lot2-3'],
+  ['arcade','Elsewhere 3D',-472.32668,-807.12646,-1.7471,-0.323,'p0/0/0/ward/2w~ababaaa/lot5-0'],
+  ['skate','Salt-1XQQGTC',1267.79879,-193.79573,-2.279,-0.323,'p0/0/0/ward/2u~bbbba/lot3-0'],
+  ['swimming','Halcyon',802.99296,1009.39893,1.235,-0.323,'p0/0/0/ward/md~ba/lot10-0'],
+  ['billiards','Survey-ae7c4dfd',78.80699,-848.60214,-3.0498,-0.323,'p0/0/0/ward/3m~baaaa/lot6-6'],
+  ['fitness','Ash-3RZBLT',896.37098,-576.93176,-0.5295,-0.323,'p0/0/0/ward/38~babbab/lot8-2']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>

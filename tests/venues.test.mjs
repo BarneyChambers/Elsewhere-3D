@@ -5,6 +5,8 @@ import {dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {sports} from '../src/venues/sport.js'
+import {sportSizes,sportPiece} from '../src/venues/sport-rooms.js'
 import {community} from '../src/venues/community.js'
 import {civicSizes,civicPiece} from '../src/venues/community-rooms.js'
 import {education} from '../src/venues/education.js'
@@ -183,4 +185,24 @@ test('hospital equipment belongs to the correct department and every patient bay
   }
   const {room}=inspectVisit('optician')
   assert.ok(room.fittings.some(f=>f.dispensary==='optician'&&f.opticalCase))
+})
+
+test('sports buildings retain different silhouettes and use collision-sized equipment',()=>{
+  const forms=new Set()
+  for(const model of sports){
+    const {w,d}=model.lease
+    geometry(model,w,d,2.286)
+    forms.add(geometry(model,25,15,0))
+  }
+  assert.equal(forms.size,sports.length)
+  furnitureSet(sportSizes,sportPiece)
+})
+
+test('the gymnasium keeps a clear practice court and solid rim supports',()=>{
+  const {room,sector}=inspectVisit('gymnasium')
+  assert.equal(room.business,'sports_hall')
+  assert.ok(room.court)
+  assert.ok(room.fittings.some(f=>f.type==='hoopStand'))
+  assert.ok(room.fittings.some(f=>f.type==='ballRack'))
+  assert.ok(sector.solids.some(f=>f.entity?.includes('hoopStand')))
 })
