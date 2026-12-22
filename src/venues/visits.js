@@ -1,4 +1,4 @@
-// Fixed street approaches checked against the same streamed buildings.
+// Fixed approaches checked against the same streamed buildings.
 // Open a fresh Explore game. Visits never relocate an existing survivor.
 const routes=[
   ['bell-gable','Halcyon',58552.62779,53114.24867,3.0877,-0.203,'p1/4/3/b1g7532l~aabaa/main'],
@@ -60,20 +60,25 @@ const routes=[
   ['mill','Halcyon',-23364.43832,-2987.63209,-0.3862,-0.14,'p0/0/0/river/0/1/bank1/farm40/barn'],
   ['honey','Survey-ae7c4dfd',-32711.82575,-25537.97838,-3.0719,-0.2296,'p2/-8/-6~p2/-9/-6/farm5/house'],
   ['nursery','Halcyon',-22294.20352,-3133.23015,-0.4466,-0.1507,'p0/0/0/river/0/1/bank1/farm33/house'],
-  ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house']
+  ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house'],
+  ['bunker','Halcyon',-1120.85541,371.82773,-1.2528519,-0.041,'p0/0/0/underworld/8/bore0/branch/shelter',73.47342]
 ]
 
-export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>
-  ['building-'+id,{seed,point:[x,z],yaw,pitch,parcel}]))
+export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>
+  ['building-'+id,{seed,point:[x,z],yaw,pitch,parcel,floor}]))
 
 export function enterBuildingVisit(g,key){
   const visit=buildingVisits.get(key)
   if(!visit)return false
   if(g.mode!=='explore'||g.benchmark)throw Error('Expected an Explore visit')
-  const p=visit.point.slice(),y=g.space.height(p)
-  if(!g.space.get(p)||g.space.solid(p,y,.33))throw Error('Street approach obstructed · '+key)
+  const p=visit.point.slice()
+  const floor=visit.floor===undefined?null:g.space.publicFloor(p,visit.floor)
+  if(visit.floor!==undefined&&floor?.kind!=='metro')throw Error('Bunker floor unavailable')
+  const y=floor?.y??g.space.height(p)
+  if(!g.space.get(p)||g.space.solid(p,y,.33))throw Error('Building approach obstructed · '+key)
   g.p=p;g.y=y;g.room=null;g.walkView=true
   g.yaw=g.camYaw=g.skyYaw=visit.yaw;g.pitch=visit.pitch
+  if(floor)g.torch=true
   g.updateContext()
   return true
 }

@@ -10,12 +10,12 @@ function compound(lining,side,depth,type,loop){
   const portals=[{p,y:20,t:.25},{p:q(52,0),y:22,t:.75}].slice(0,loop?2:1)
   const branch={id:'U12/bore0/branch',i:1,side,type,depth,code:'G-07',portals}
   const t={id:'U12/bore0',heights:[19,23],lining,line:{colour:'#714181',name:'Park',ref:'U12'},branch}
-  const space=new Space(),bags=[],guards=[],doors=[]
+  const space=new Space(),bags=[],guards=[],doors=[],fixtures=[]
   for(const x of [-128,0,128,256])for(const z of [-128,0,128,256]){
     const origin=[x,z],key=tileAt(origin)
     const d={origin,key,box:centerBox(origin,64),seed:7,heights:new Float32Array((GRID+1)**2).fill(44),
       owns:p=>tileAt(p)===key,solids:[],rooms:[],wrecks:[],features:[],base:new Batch(origin),near:new Batch(origin),
-      underground:[],lights:[],spawns:[],metroSites:[],label(){},
+      underground:[],lights:[],spawns:[],metroSites:[],fixtures:[],label(){},
       solid(a,b,y,h,door=null,r=.055){this.solids.push({a,b,y,h,door,r})},
       obstacle(p,u,w,d,y,h){
         const ps=rect(p,u,w,d)
@@ -25,11 +25,12 @@ function compound(lining,side,depth,type,loop){
     buildTunnel(d,{p:[q(-26,0),q(78,0)],underworld:t})
     d.doors=d.metroDoors||[]
     doors.push(...d.doors)
+    fixtures.push(...d.fixtures)
     guards.push(...d.spawns)
     for(const mesh of [d.base.bake(),d.near.bake()])if(mesh)assert.ok(mesh.data.every(Number.isFinite))
     space.add(d)
   }
-  return {space,bags,guards,doors,q}
+  return {space,bags,guards,doors,q,fixtures}
 }
 for(const [i,type] of ['bunker','drain','lab','military','depot','power'].entries()){
   const depth=16+8*(i%4),side=i%2?1:-1,loop=i!==4
@@ -38,8 +39,8 @@ for(const [i,type] of ['bunker','drain','lab','military','depot','power'].entrie
     const {space,q,bags,guards,doors}=compound(lining,side,depth,type,loop)
     assert.ok(space.project(q(0,2),21.35,q(0,8),21.35)>.99,'open portal')
     assert.ok(space.project(q(3,2),21.35,q(3,8),21.35)<.6,'solid lining')
-    assert.equal(doors.length,1)
-    const door=doors[0],low=20-depth
+    assert.equal(doors.length,type==='bunker'?2:1)
+    const door=doors.find(d=>d.id.endsWith('/security')),low=20-depth
     assert.ok(space.project(q(45,30),low+1,q(50,30),low+1)<.6)
     space.open.add(door.id)
     assert.equal(bags.length,4)
@@ -79,8 +80,34 @@ for(const [i,type] of ['bunker','drain','lab','military','depot','power'].entrie
       assert.ok(!space.solid(near,y,.33,1.74))
       assert.ok(space.project(near,y+1.25,b.p,b.y)>.99)
     }
+    if(type==='bunker'){
+      const shelter=doors.find(d=>d.id.endsWith('/shelter'))
+      const hall=[[41.5,30],[41.5,43]]
+      follow(hall)
+      assert.ok(space.project(q(41.5,43),low+1,q(41.5,45),low+1)<.6)
+      space.open.add(shelter.id)
+      follow([[41.5,55],[49,55],[49,57],[53.75,57],[53.75,63.5],[55,63.5],[55,75],[41.5,75],[41.5,77],
+        [41.5,69],[55,69],[41.5,69],[41.5,30],[58,30]])
+    }
     follow(path.reverse().slice(1,-1))
     follow(loop?[[52,36],[52,0]]:[[0,0]])
     assert.ok(Math.abs(y-(loop?22:20))<.02)
   })
 }
+
+for(const depth of [16,24,32,40])test('Bunker sleeping and water fixtures stay on the lower level at '+depth+' m',()=>{
+  const {space,fixtures,q}=compound('box',depth%16===0?1:-1,depth,'bunker',true)
+  const y=20-depth
+  assert.equal(fixtures.filter(f=>f.type==='bed').length,12)
+  assert.equal(fixtures.filter(f=>f.type==='water').length,1)
+  assert.equal(new Set(fixtures.map(f=>f.id)).size,13)
+  for(const f of fixtures){
+    const approach=add(f.p,sub(q(0,0),q(0,1)),.912)
+    assert.equal(space.metro(approach,y)?.y,y)
+    assert.ok(!space.solid(approach,y,.33,1.74))
+    assert.ok(space.cast(approach,y+1.2,f.p,f.y+.26,.025)>.85,f.id)
+    assert.ok(f.y>y&&f.y<y+1.5)
+  }
+  for(const [x,z] of [[36,53],[50,53.5],[49.9,66.1],[37.7,78.5]])
+    assert.ok(space.solid(q(x,z),y,.33,1.74),'missing collision at '+[x,z])
+})

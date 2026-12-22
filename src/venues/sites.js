@@ -1,3 +1,4 @@
+import {bunker} from './bunker.js'
 import {farms,farmModel} from './farms.js'
 import {industry,factoryModel} from './industry.js'
 import {sports} from './sport.js'
@@ -9,7 +10,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports,...industry,...farms]
+export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
