@@ -98,3 +98,9 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Jeweller’s gallery | गोविंदखेड़ा स्टोर | Hollow-18PWFT0 | 207.4, -1855.3 | `?capture=off&visit=building-jeweller` |
 | Electronics showroom | Beckland Corner | Halcyon | 1381.2, 253.7 | `?capture=off&visit=building-electronics` |
 | Steam laundrette | لطیف درہ اسٹور | Survey-ae7c4dfd | -1419.8, -808.9 | `?capture=off&visit=building-laundrette` |
+| Cycle showroom | 平山田商店 | Elsewhere 3D | -293.2, 1765.1 | `?capture=off&visit=building-cycle-shop` |
+| Grand hotel | হোটেল চন্দ্রডাঙা | barney | -134.1, 2058.0 | `?capture=off&visit=building-hotel` |
+| Public house | The Northbridge Arms | Halcyon | -1644.6, -421.8 | `?capture=off&visit=building-pub` |
+| Coffee house | Café Säveland | Salt-1XQQGTC | 2240371.7, 446612.3 | `?capture=off&visit=building-coffeehouse` |
+| Terrace restaurant | Osteria Rosier | Ash-3RZBLT | -1022.5, 789.9 | `?capture=off&visit=building-restaurant` |
+| Jazz bar | रामधाम बार | Hollow-18PWFT0 | -1486.5, 734.8 | `?capture=off&visit=building-jazz-bar` |

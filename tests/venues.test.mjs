@@ -554,3 +554,20 @@ test('a vacant site, a chain or a traditional frontage never receives the local 
   assert.equal(venueSite({...f,tags:{...f.tags,'elsewhere:fabric':'manor'}},roofPlan(f),'bakery'),undefined)
   assert.equal(venueSite(f,roofPlan(f),'supermarket'),undefined)
 })
+
+test('the hotel has a sheltered entrance and usable beds on every floor of its named address',()=>{
+  const {room,sector,space,door}=inspectVisit('hotel')
+  assert.ok(door.awning.depth>2&&door.shopLamp)
+  assert.ok(room.stairs.levels>=3)
+  for(let i=0;i<room.stairs.levels;i++){
+    const floor=space.level(room,i)
+    assert.equal(floor.workplace.kind,'hotel')
+    const rooms=floor.zones.filter(z=>z.role==='bedroom'&&z.door)
+    const beds=floor.fittings.filter(f=>f.type==='bed')
+    const fixtures=i?floor.fixtures:sector.fixtures.filter(f=>f.room===room.id)
+    assert.equal(rooms.length,floor.workplace.suites)
+    assert.ok(rooms.length>=2&&beds.length>=rooms.length)
+    assert.equal(fixtures.filter(f=>f.type==='bed').length,beds.length)
+    assert.ok(roomBatch(floor).data.every(Number.isFinite))
+  }
+})

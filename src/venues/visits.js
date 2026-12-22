@@ -94,7 +94,13 @@ const routes=[
   ['barber','Salt-1XQQGTC',-2087.3534,-480.83694,-0.1762,-0.334,'p0/0/0/ward/2s~bbbbabaaab/lot3-1'],
   ['jeweller','Hollow-18PWFT0',207.35582,-1855.33139,-0.8529,-0.334,'p0/0/0/ward/3i~ababbbbaaaab/lot0-3'],
   ['electronics','Halcyon',1381.24414,253.7478,2.3373,-0.334,'p0/0/0/ward/40~abaaaaa/lot7-3'],
-  ['laundrette','Survey-ae7c4dfd',-1419.78088,-808.86716,-2.6776,-0.2608,'p0/0/0/ward/2m~babbbababab/lot7-5']
+  ['laundrette','Survey-ae7c4dfd',-1419.78088,-808.86716,-2.6776,-0.2608,'p0/0/0/ward/2m~babbbababab/lot7-5'],
+  ['cycle-shop','Elsewhere 3D',-293.21946,1765.07051,0.2427,-0.334,'p0/0/0/ward/1z~bbabbababa/lot4-0'],
+  ['hotel','barney',-134.05918,2057.98441,0.1363,-0.334,'p0/0/0/ward/5y~bbab/lot3-1'],
+  ['pub','Halcyon',-1644.55918,-421.76991,-1.5442,-0.334,'p0/0/0/ward/2k~bbbaabbba/lot1-3'],
+  ['coffeehouse','Salt-1XQQGTC',2240371.65986,446612.34532,-1.5755,-0.334,'p0/42/8/biupyqw~babbb/lot5-1'],
+  ['restaurant','Ash-3RZBLT',-1022.51489,789.92619,-0.6356,-0.334,'p0/0/0/ward/3d~babaabaabbba/lot2-0'],
+  ['jazz-bar','Hollow-18PWFT0',-1486.51548,734.82961,2.3407,-0.2574,'p0/0/0/ward/2s~abaababa/lot2-1']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

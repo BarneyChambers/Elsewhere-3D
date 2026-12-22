@@ -1,3 +1,4 @@
+import {hospitality,hospitalityFront,hospitalityMark} from './hospitality.js'
 import {specialty,specialtyFront,specialtyMark} from './specialty.js'
 import {at,clamp,TAU} from '../geo.js'
 import {T} from '../mesh.js'
@@ -10,7 +11,8 @@ function designs(rows,mark,detail){
     id,role,title,draw,wall,material,trim,accent,mark,detail,roof:iron,highStreet:true
   }))
 }
-export const shops=[...designs(markets,marketMark),...designs(specialty,specialtyMark,specialtyFront)]
+export const shops=[...designs(markets,marketMark),...designs(specialty,specialtyMark,specialtyFront),
+  ...designs(hospitality,hospitalityMark,hospitalityFront)]
 const byTrade=new Map(shops.map(model=>[model.role,model]))
 
 // Retain the regional detailing, awning, window tints and lamp circuit of
@@ -19,8 +21,14 @@ export function shopModel(tags,role,{w,d},code){
   const m=byTrade.get(role)
   if(!m||w<8.5||d<7.24||w*d<96||tags.historic||!(+tags['building:levels']>=2))return
   if(!['flat','gabled','hipped'].includes(tags['roof:shape']))return
+  if(m.id==='hotel')return w>=10&&d>=10&&w*d>=188&&+tags['building:levels']>=3&&code%3!==2?m:undefined
   if(m.id==='supermarket')return w>=18&&d>=12&&w*d>=334&&code%3!==2?m:undefined
   if(+tags['building:levels']>6||w>33||d>30||code%3===1)return
+  if(m.id==='restaurant'&&(w<12||w*d<188||(code>>>3)%4!==1))return
+  if(m.id==='coffeehouse'&&(w>23||(code>>>4)%2))return
+  if(m.id==='pub'&&+tags['building:levels']>4)return
+  if(m.id==='cycle-shop'&&w*d<127)return
+  if(m.id==='jazz-bar'&&(w*d<133||code%4!==2))return
   return m
 }
 
@@ -116,16 +124,30 @@ export function shopWall(tile,model,wall){
   }
 }
 
-// Three joinery profiles share the opening width and both latch poses.
+// The joinery profiles share the opening width and both latch poses.
 export function shopLeaf(id,box,c,z,w,m){
   const model=shops.find(v=>v.id===id)
   if(!model)return
   const {trim,accent}=model
   const broad=id==='supermarket'||id==='butcher'||id==='electronics'
-  const light=id==='gelato'||id==='florist'||id==='tailor'||id==='jeweller'
+  const light=id==='gelato'||id==='florist'||id==='tailor'||id==='jeweller'||id==='pub'||id==='restaurant'
   const span=w-.366
   box(c,z,.116,span,.187,.029,accent,T.woodwork)
-  if(id==='laundrette'){
+  if(id==='hotel'||id==='jazz-bar'){
+    for(let i=-2;i<=2;i++){
+      const x=c+i*.234,base=id==='hotel'?.451:.454+Math.abs(i)*.198
+      box(x,z,base,.179,2.036-base,.032,0x8da6ac,T.frosted)
+      box(x,z*1.26,base-.091,.203,.093,.019,accent,T.brass)
+    }
+    box(c,z*1.293,.322,span,.082,.036,accent,T.brass)
+  }else if(id==='cycle-shop'){
+    m.beam([c,1.519,z*.6],[c,1.519,z*1.13],.539,0x86abab,T.frosted,16,.539,true)
+    for(let i=0;i<12;i++){
+      const angle=TAU*i/12
+      m.beam([c,1.519,z*1.467],[c+.558*Math.cos(angle),1.519+.558*Math.sin(angle),z*1.467],.016,accent,T.metal,5)
+    }
+    box(c,z,.392,span,.192,.029,accent,T.treadPlate)
+  }else if(id==='laundrette'){
     const circle=(r,Z,col)=>m.beam([c,1.507,z*.74],[c,1.507,z*Z],r,col,T.enamel,16,r,true)
     circle(.49,1.131,accent)
     circle(.389,1.354,0x74a6b4)

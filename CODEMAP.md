@@ -430,6 +430,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Source** [sport and recreation](src/venues/sport.js) · [sports equipment and court lines](src/venues/sport-rooms.js)
 - **Source** [works and depots](src/venues/industry.js) · [factory entrances](src/venues/factory-front.js) · [industrial machinery](src/venues/machines.js)
+- **Source** [hospitality and the cycle showroom](src/venues/hospitality.js) · [hospitality and cycling fixtures](src/venues/guest-fixtures.js)
 - **Source** [specialist shops](src/venues/specialty.js) · [shop displays and equipment](src/venues/specialty-fixtures.js)
 - **Source** [high street frontages](src/venues/high-street.js) · [markets and produce shops](src/venues/markets.js) · [market counters and equipment](src/venues/market-fixtures.js)
 - **Source** [summit and platform sites](src/venues/waystation-sites.js) · [shelters and station buildings](src/venues/waystations.js) · [ticket machines, ferry displays and cabin desk equipment](src/venues/waystation-kit.js)
