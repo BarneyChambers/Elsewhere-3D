@@ -152,8 +152,8 @@ export const inventoryGear={
 }
 // Stable inventory keys keep a recovered cut separate from an actor's rig,
 // colour, infection stage and identity. Reuse existing equipment when possible.
-const wearableSlots={trousers:'legs',shorts:'legs',skirt:'legs',shirt:'body',midlayer:'body',
-  jacket:'body',coat:'body',chestArmour:'body',footwear:'feet',gloves:'hands',neckwear:'neck',
+const wearableSlots={trousers:'legs',shorts:'legs',skirt:'legs',shirt:'shirt',midlayer:'mid',
+  jacket:'body',coat:'body',chestArmour:'armour',footwear:'feet',gloves:'hands',neckwear:'neck',
   headwear:'head',helmet:'head',eyewear:'eyes',faceCovering:'face',respirator:'face',
   jewellery:'jewellery',undershirt:'base',shoulderArmour:'shoulders',elbowProtection:'elbows',
   forearmProtection:'forearms',belt:'waist',utilityBelt:'waist',holster:'holster',pouches:'pouches',
@@ -207,6 +207,8 @@ export const issued=Object.fromEntries(Object.entries(inventoryGear).map(([key,i
 for(const [cut,{id}] of recoverable){
   const {slot}=garments[cut],gear=issued[id]
   if(slot==='chestArmour'&&construction[cut])gear.mitigation=construction[cut].bite*.6
+  if(slot==='shirt'||slot==='midlayer'||slot==='chestArmour')
+    gear.insulation=Math.max(1,Math.round(gear.warmth*16))
   if(slot==='headwear'||slot==='helmet')gear.insulation=Math.min(4,Math.round(gear.warmth*75))
   if(slot==='helmet')gear.mitigation=Math.round(gear.impact*100)/100
   if(['shoulderArmour','elbowProtection','forearmProtection','kneeProtection','shinProtection'].includes(slot))

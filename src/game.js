@@ -14,7 +14,7 @@ import {bicycleParking,bikePrompt,dismount,integrateCycles,luggageName} from './
 import {isLooseRoad,roadWidth} from './road-profile.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {issued} from './wardrobe/ratings.js'
-import {protection} from './wardrobe/loadout.js'
+import {protection,separateLayers,torsoGuard} from './wardrobe/loadout.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {standardRules,legacyRules} from './world-rules.js'
 import {injury,staminaRecovery} from './wellbeing.js'
@@ -162,6 +162,7 @@ export class Game extends Survival{
         if(v.swing&&!['x','z','u','w','twist'].every(key=>Number.isFinite(v.swing[key])))delete v.swing
       }
       for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(v.rolling&&v.id!==this.driving)this.rolling.set(v.id,v)
+      this.equip=separateLayers(this.equip)
       upgradeKit(this)
       this.resumeFloor=saved.floor
       if(saved.lures)this.resumeSounds={time:this.time,lures:saved.lures}
@@ -182,7 +183,7 @@ export class Game extends Survival{
         Object.assign(this.bag,{warden:1,ammo:240,boots:1})
         this.equip.feet='boots'
       }
-      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
+      if(mode==='horde')this.equip={armour:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
       if(mode==='survival')this.bag.lantern=1
       if(this.testKit)grantKit(this)
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
@@ -1137,7 +1138,7 @@ export class Game extends Survival{
     if(this.melee.block(this,z))return
     if(this.benchmark||this.mode==='explore'||this.evading&&this.evading.progress>.13&&this.evading.progress<.8)return
     const r=random(hash(z.id,++this.serial))
-    const armored=this.equip.body==='vest'
+    const armored=torsoGuard(this.equip)>0
     const mitigation=protection(this.equip)
     this.health=Math.max(0,this.health-r(6.2,11.5)*(1-mitigation))
     biteOutfit(this)

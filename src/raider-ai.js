@@ -2,7 +2,7 @@ import {alive,focus,front,height,muzzle,shotPath,listenOut,lostGlimpse,sight} fr
 import {attackOrder,orders,patrolSignal} from './raid-lines.js'
 import {add,clamp,dist,dist2,facing,heading,pick,roll,sub,turn,unit} from './geo.js'
 import {guns} from './field-kit.js'
-import {protection} from './wardrobe/loadout.js'
+import {protection,torsoGuard} from './wardrobe/loadout.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {useDoor} from './interaction.js'
 import {breakCrossed} from './windows.js'
@@ -31,7 +31,7 @@ export function receiveShot(g,a,power){
   g.pain=Math.min(100,g.pain+4)
   g.mood=Math.max(0,g.mood-2)
   biteOutfit(g)
-  if(roll(a.seed,++g.serial)<(g.equip.body==='vest'?.035:.105))g.bleed=Math.min(4,g.bleed+1)
+  if(roll(a.seed,++g.serial)<(torsoGuard(g.equip)>0?.035:.105))g.bleed=Math.min(4,g.bleed+1)
   if(!g.health)g.deathCause='Raider gunfire'
   g.sound('hurt')
   return true

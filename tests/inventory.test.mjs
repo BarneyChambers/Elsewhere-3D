@@ -262,12 +262,12 @@ test('spare clothing leaves the worn item in place and reordering survives a sav
   const g=world()
   g.give('vest');g.use('vest');g.give('coat')
   g.drop('coat')
-  assert.equal(g.equip.body,'vest')
+  assert.equal(g.equip.armour,'vest')
   const slots=packing(g).order
   assert(placeStack(g,'radio',slots.indexOf('water'),slots.indexOf('radio')))
   const h=world({saved:structuredClone(g.snapshot())})
   assert.equal(packing(h).groups[0].cells[0].id,'radio')
-  assert.equal(h.equip.body,'vest')
+  assert.equal(h.equip.armour,'vest')
   assert.equal(vicinity(h)[0].bag.coat,1)
 })
 test('old weight-only saves expose overflow and can be repaired without losing any stack',()=>{
@@ -468,9 +468,9 @@ test('taking a different fabric explains the stack colour before merging in both
 test('a sealed outfit explains hidden gear without losing the item or its pockets',t=>{
   const {g,html}=openPack(t,{found_hoodie:1},g=>{
     g.wardrobe=dress(17,48,-1)
-    g.equip={body:'found_hoodie'}
+    g.equip={mid:'found_hoodie'}
   })
-  assert.match(html(),/Outerwear · Hoodie · Hidden by Coveralls/)
+  assert.match(html(),/Mid layer · Hoodie · Hidden by Coveralls/)
   assert.match(html(),/<strong>Hidden by Coveralls<\/strong>/)
   assert.match(html(),/data-inv="use:found_hoodie"/)
   assert.equal(slotLimit(g.equip),14)
@@ -521,7 +521,7 @@ test('recovered clothing has the same dye before and after pickup for each survi
     const worn=visibleWardrobe(g).items.find(i=>i.id==='hoodie')
     const dark=scale(worn.color,.78).toString(16).padStart(6,'0')
     assert(decodeURIComponent(art).includes('#'+dark))
-    assert(html().includes('Outerwear · Hoodie'))
+    assert(html().includes('Mid layer · Hoodie'))
     assert(html().split(art).length>=3,'same drawing in equipped and detail')
     assert.equal(packStamp(g,'water'),stamp('water'))
     swatches.push(art)
