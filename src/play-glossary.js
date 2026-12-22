@@ -12,7 +12,7 @@ import {esc} from './icons.js'
 // the same names. Device settings and per-survivor rules stay separate.
 export const modes={
   survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
-  horde:['Horde',phrase('mode.horde','Face up to {limit} infected. If the horde can’t reach you, you’ll start on a dry street.',{limit:MAX_INFECTED}),'skull'],
+  horde:['Horde',phrase('mode.horde','Defeat every infected to win the round (up to {limit}). If the horde can’t reach you, you’ll start on a dry street.',{limit:MAX_INFECTED}),'skull'],
   explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
 }
 

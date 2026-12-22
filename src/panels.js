@@ -780,12 +780,18 @@ export function panel(app){
       title='Horde cleared';tag=phrase('horde.clear','Round {round}  /  {town}',{round:g.round.number,town:g.town})
       body='<p class="note">Horde · '+identifier(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
-    case 'death':
+    case 'death':{
+      // Freeze the round clock at the fatal hit, before the death animation.
+      const seconds=Math.max(0,Math.floor(g.deathTime-g.round.start))
+      const progress=g.mode==='horde'?
+        `<p><strong>Round ${g.round.number} · Survived ${Math.floor(seconds/60)}:${pad2(seconds%60)} · ${g.round.size-g.horde.count} of ${g.round.size} infected down</strong></p><p class="note">`:
+        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; `
       title='You died';tag=phrase('life.lastDay','Day {day}  /  {town}',{day:pad2(g.day),town:g.town})
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
-        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${identifier(g.seed)}</p>`+
+        progress+`${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${identifier(g.seed)}</p>`+
         (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+
         actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
+    }
     case 'results':{
       const r=app.result
       title=r.interior?r.interior.label+' test':'Horde test'

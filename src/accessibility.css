@@ -512,6 +512,7 @@ label.setting+.note{margin-top:9px}
  #hud .hud-top{position:relative;inset:auto;margin:3cqh 2% 0}
  #hud:has(#telemetry:not(:empty),#soundCaptions:not(:empty)) #intro{display:none}
  #hud #context #minimap{width:clamp(90px,calc(27cqw * var(--hud-scale)),125px);justify-self:end}
+ #hud .target.waypoint{width:max-content}
  #hud #soundCaptions{position:relative;inset:auto;float:right;transform:none;width:47%;margin:5px 2% 0 0;
    justify-items:end;font-size:clamp(12px,4cqw,15px);overflow-wrap:anywhere}
  #hud #soundCaptions li{padding:4px;gap:1px 5px}

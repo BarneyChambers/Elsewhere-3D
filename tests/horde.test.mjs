@@ -234,3 +234,42 @@ test('pursuit phase follows supported metres and cadence remains continuous thro
   assert(Math.abs(z.phase-half)<1e-9)
   assert(Math.abs((half-phase+2*Math.PI)%(2*Math.PI)-.6*strideRate(1.45)/1.1)<1e-9)
 })
+
+test('Horde setup and field goal agree with the round completion rule',async()=>{
+  const {modes}=await import('../src/play-glossary.js')
+  assert.match(modes.horde[1],/Defeat every infected to win/)
+  assert.ok(modes.horde[1].includes(String(MAX_INFECTED)))
+  const g=world({mode:'horde'},island(17))
+  g.readyAtSpawn()
+  assert.equal(g.objective().title,'Defeat all infected')
+  assert.equal(g.objective().hint,'0 down  ·  '+g.round.size+' active')
+})
+
+test('Horde debrief counts the current wave and stops at the fatal hit',async t=>{
+  const {panel}=await import('../src/panels.js')
+  const host={querySelectorAll:()=>[]}
+  const original=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:()=>host}})
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'document',original);else delete globalThis.document})
+  const g=world({mode:'horde'})
+  g.round={start:121,size:17,number:2}
+  g.stats.kills=99
+  g.horde.count=17
+  g.deathCause='Blood loss'
+  for(const [length,clock] of [[9.8,'0:09'],[89.2,'1:29']]){
+    g.deathTime=g.round.start+length
+    g.time=g.deathTime+1.85
+    panel({game:g,panelId:'death'})
+    assert.ok(host.innerHTML.includes('Round 2 · Survived '+clock+' · 0 of 17 infected down'))
+    assert.match(host.innerHTML,/Blood loss/)
+    assert.match(host.innerHTML,/on foot/)
+    assert.doesNotMatch(host.innerHTML,/99 infected down/)
+  }
+  g.horde.count=12
+  panel({game:g,panelId:'death'})
+  assert.match(host.innerHTML,/5 of 17 infected down/)
+  g.mode='survival'
+  panel({game:g,panelId:'death'})
+  assert.match(host.innerHTML,/99 infected down/)
+  assert.doesNotMatch(host.innerHTML,/Survived/)
+})
