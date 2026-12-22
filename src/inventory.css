@@ -204,10 +204,9 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .craftHeading .painted{margin:0;width:clamp(46px,8.8vh,92px)}
 .needItem{width:100%;border-bottom:1px solid #ece9d81a;min-height:39px;font-size:17px;color:#e1d2bc}
 .needItem .painted{width:26px;margin:0}
-.needItem span:first-of-type{flex:1;text-align:left}
+.needItem>span:first-of-type{flex:1;min-width:0;text-align:left}
 .needItem svg,.needItem b{color:#f1a482}
-.needItem .button{padding:4px 7px;font-size:16px;min-height:26px}
-.needItem .button span{flex:0}
+.needItem .button{flex:none;min-width:max-content;white-space:nowrap;padding:4px 7px;font-size:16px;min-height:26px}
 .needItem.enough svg,.needItem.enough b{color:#a9d7b9}
 .needLink:hover,.needLink:focus-visible{background:#bd80461c;color:var(--warm)}
 .craftDetail .actions,.sheet:has(.recipes)>.actions{margin-top:14px}

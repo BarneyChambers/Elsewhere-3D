@@ -8,7 +8,7 @@ import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
-import {recipeFor} from './recipe-panel.js'
+import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
 import {fieldAction} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
@@ -848,7 +848,7 @@ class App{
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.recipeSearch=''
+    this.recipeSearch='';this.recipeHistory=[]
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -1336,13 +1336,22 @@ class App{
       this.group=k;this.selected=null;panel(this)
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
-      $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
+    else if(this.panelId==='craft'&&cmd==='recipe'){
+      if(!followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))return
+      panel(this)
+      revealRecipe($('panel'))
+    }
+    else if(this.panelId==='craft'&&cmd==='recipeBack'){
+      const top=previousRecipe(this)
+      if(top===undefined)return
+      panel(this)
+      revealRecipe($('panel'),top)
     }
     else if(cmd==='make'||cmd==='batch'){
       const r=recipeFor(k,g)
       if(r&&g.craft(k,cmd==='batch'?maxBatch(g,r):1))this.save()
       this.selected=k;panel(this)
+      revealRecipe($('panel'))
     }
     else if(cmd==='use'||cmd==='drop'){
       const result=cmd==='use'?g.use(k):g.drop(k)
