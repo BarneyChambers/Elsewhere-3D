@@ -7,6 +7,8 @@ import {readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {nightWatch,NIGHT_POPULATION} from '../src/night-watch.js'
+import {partition} from '../tools/population-grid.mjs'
+import {SharedState} from '../src/shared-state.js'
 import {nightVisitor,dayCapacity} from '../src/night-population.js'
 import {MAX_INFECTED} from '../src/horde.js'
 import {spawnExposed} from '../src/population.js'
@@ -97,6 +99,32 @@ test('a lamp, water, solid walls, buildings and another camera rule out actual n
   peer.metroParty=g.metroParty;peer.clock=g.clock
   peer.horde.seedArea()
   assert(!night(peer).some(z=>shared.has(z.id)))
+})
+
+test('nearby survivors share one street budget across joining and the first night before the next grid refresh',()=>{
+  const a=neighbourhood(120),b=neighbourhood(120)
+  a.p=[-16,0];b.p=[16,0]
+  const state=new SharedState({seed:a.seed,nonce:a.nonce,mode:'survival'})
+  for(const [seat,g] of [['host',a],['guest',b]]){
+    g.seatId=seat
+    state.bind(seat,g)
+    g.clock=720
+    g.horde.seedArea()
+  }
+  partition([a,b])
+  assert.equal(a.enemies.length,20)
+  assert.equal(b.enemies.length,20)
+  a.structures.push({type:'lantern',p:[-36,46],y:0})
+  for(const g of [a,b]){
+    g.clock=1300
+    g.horde.seedArea()
+  }
+  partition([a,b])
+  const bodies=new Set(a.enemies)
+  assert.equal(bodies.size,200)
+  assert.equal(b.enemies.length,200)
+  assert(b.enemies.every(z=>bodies.has(z)))
+  assert(night(b).every(z=>!coveringLight(b,z.p,0)))
 })
 
 test('a killed visitor stays dead across midnight, eviction and save reload, then a fresh roster comes the next evening',()=>{

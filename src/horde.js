@@ -673,18 +673,33 @@ export class Horde{
     // Living metro occupants can leave interest before their home sectors
     // unload. A sector's permanent marks must not keep them from returning.
     const residents=underground?new Set():null
-    let party
+    let party,streets
+    const count=z=>{
+      remaining--
+      if(underground)return
+      if(nightVisitor(z))visitors--
+      else if(!z.force&&!z.id.startsWith('chase/'))daylight--
+    }
     for(const z of g.enemies){
-      if(!!z.metro===underground){
-        remaining--
-        if(!underground){
-          if(nightVisitor(z))visitors--
-          else if(!z.force&&!z.id.startsWith('chase/'))daylight--
-        }
-      }
+      if(!!z.metro===underground)count(z)
       // A legacy co-op transfer may not have recovered its layer yet.
       residents?.add(z.id)
     }
+    // Neighbouring seats seed in sequence before the moving grid is
+    // rebuilt. Share their newly admitted bodies as well as their IDs,
+    // or a second camera can double the budget at dusk and on joining.
+    if(!underground&&g.metroParty?.size>1&&(daylight>0||visitors>0)){
+      streets=new Set(g.enemies.map(z=>z.id))
+      for(const peer of g.metroParty.values()){
+        if(peer===g||peer.dead)continue
+        for(const z of peer.enemies){
+          if(z.metro||streets.has(z.id))continue
+          streets.add(z.id)
+          if(dist2(z.p,g.p)<=populateAt**2&&g.space.get(z.p))count(z)
+        }
+      }
+    }
+    remaining=Math.max(0,remaining)
     const approach=railApproach(floor,forward),reserve=approach?railReserve:0
     const platform=approach&&floor.rail?.station!=null?floor.rail:null
     // Even a single seat in a dedicated room may have a shot in flight
@@ -694,7 +709,7 @@ export class Horde{
     let sleepers
     const addOne=(d,f,group,entry)=>{
       const spawned=d.spawned
-      if(spawned.has(f.id)||!remaining&&!entry?.staged)return
+      if(spawned.has(f.id)||streets?.has(f.id)||!remaining&&!entry?.staged)return
       if(!!f.metro!==underground||residents?.has(f.id))return
       if(f.room&&g.raids?.holds(f.room))return
       if(f.metro&&g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
@@ -788,7 +803,7 @@ export class Horde{
         if(daylight<=0||!remaining)break
         if(addOne(d,f,group))daylight--
       }
-      if(visitors>0&&remaining)for(const {d,id,p,q} of nightArrivals(g,sites,prefix,limit)){
+      if(visitors>0&&remaining)for(const {d,id,p,q} of nightArrivals(g,sites,prefix,limit,streets)){
         const z=areaInfected(g,d,{id,p},q)
         z.radius=18
         g.enemies.push(z)
