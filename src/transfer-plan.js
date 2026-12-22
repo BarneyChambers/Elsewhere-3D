@@ -1,3 +1,4 @@
+import {needsRelayPart} from './mission-rules.js'
 import {autoWear,items,weight} from './items.js'
 import {fits,roomFor} from './packing.js'
 
@@ -51,11 +52,26 @@ export function moveAmount(g,f,id,n,deposit=false){
   return moved
 }
 
+// Take one of each green relay item first, even when the two parts are in
+// different containers. Extra copies must not fill the last pocket or use
+// up the weight allowance before the other part. Preserve all other order.
+export function pickupOrder(g,sources){
+  const first=[],rest=[],picked=new Set()
+  for(const f of sources)for(const [id,n] of Object.entries(g.cache[f.id]||{})){
+    if(!Object.hasOwn(items,id))continue
+    if(!picked.has(id)&&needsRelayPart(g,id)&&Number.isSafeInteger(n)&&n>0){
+      picked.add(id)
+      first.push([f,id,1])
+      if(n>1)rest.push([f,id,n-1])
+    }else rest.push([f,id,n])
+  }
+  return first.concat(rest)
+}
+
 export function takeContainer(g,f){
   g.checkStorage(f.id)
-  const before=Object.entries(g.cache[f.id]||{}).filter(([id])=>Object.hasOwn(items,id))
   let moved=0,left=0
-  for(const [id,n] of before){
+  for(const [,id,n] of pickupOrder(g,[f])){
     const accepted=g.transfer(f,id,n)
     moved+=accepted
     left+=n-accepted

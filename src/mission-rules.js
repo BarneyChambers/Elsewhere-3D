@@ -41,4 +41,8 @@ export const replies={
 
 export const relayParts=Object.keys(missionRules.relay.parts)
 export const relayStages=missionRules.relay.stages
+export function needsRelayPart(g,id){
+  return g.mode==='survival'&&g.mission?.phase<relayStages.defend&&relayParts.includes(id)&&
+    !g.bag[id]&&!g.mission.spares?.[id]
+}
 export const relayDefence=waveRules[missionRules.relay.encounter]
