@@ -34,7 +34,7 @@ function dome(k,r,d,top,church){
   const {m,bar,pt,box}=k
   const n=m.coarse?12:24,fill=church?blue:teal,trim=church?gold:aqua
   const rx=church?d*.864:r*.918,rz=church?d*.864:d
-  const rim=top-(church?2.143:1.772)
+  const rim=top-(church?1.194:1.095)
   // Painted pendentives take the corners of the rectangular bay into a
   // circular drum. Facets and gilded ribs converge at its crown.
   const circle=(i,scale,y)=>{
@@ -43,9 +43,10 @@ function dome(k,r,d,top,church){
   }
   const corner=i=>{
     const a=i*TAU/n,s=Math.sin(a),c=Math.cos(a),f=Math.max(Math.abs(s),Math.abs(c))
-    return pt(s*r/f,c*d/f,church?rim-.117:rim-.412)
+    return pt(s*r/f,c*d/f,top-.766)
   }
-  const bands=[[1,rim-.05],[church?.996:.967,rim+(church?.743:.287)],[.859,rim+(church?1.172:.802)],[.644,top-.409],[.357,top-.109],[.127,top-.033]]
+  const bands=[[1,rim-.05],[church?.996:.967,rim+(church?.463:.218)],[.859,rim+(church?.681:.528)],
+    [.644,top-.313],[.357,top-.109],[.127,top-.033]]
   for(let i=0;i<n;i++){
     const p=(j,b)=>pt(...circle(j,...bands[b]))
     m.quad(corner(i),corner(i+1),p(i+1,0),p(i,0),i%2?cream:ivory,T.plaster)
@@ -56,14 +57,14 @@ function dome(k,r,d,top,church){
     }
     if(church){
       // A fluted drum and gold-edged clerestory beneath the smaller dome.
-      bar(circle(i,1,rim+.678),circle(i+1,1,rim+.678),.053,gold,T.brass)
+      bar(circle(i,1,rim+.447),circle(i+1,1,rim+.447),.053,gold,T.brass)
       if(i%2===1){
-        const pane=(a,h)=>pt(...circle(i+a,.944,rim+h))
+        const pane=(a,h)=>pt(...circle(i+a,.944,rim+h*.65))
         m.quad(pane(.196,.112),pane(.804,.112),pane(.804,.451),pane(.196,.451),cream,T.light)
         m.tri(pane(.196,.451),pane(.804,.451),pane(.5,.582),cream,T.light)
       }
     }else if(!m.coarse){
-      const a=circle(i+.5,.826,rim+.69)
+      const a=circle(i+.5,.826,rim+.382)
       const star=(x,y)=>pt(a[0]+.116*x*Math.cos(i*TAU/n),a[1]-.116*x*Math.sin(i*TAU/n),a[2]+.161*y)
       m.quad(star(0,-1),star(1,0),star(0,1),star(-1,0),gold,T.light)
     }
@@ -71,8 +72,8 @@ function dome(k,r,d,top,church){
     m.tri(p(i,5),p(i+1,5),pt(0,0,top),cream,T.light)
   }
   for(const s of [-1,1]){
-    box(s*r,0,rim-.586,.154,d*2,.22,trim,T.enamel)
-    box(0,s*d,rim-.586,r*2,.166,.22,trim,T.enamel)
+    box(s*r,0,top-.911,.154,d*2,.22,trim,T.enamel)
+    box(0,s*d,top-.911,r*2,.166,.22,trim,T.enamel)
   }
 }
 
@@ -118,7 +119,7 @@ function starPanel({m,pt,bar},z){
     }
   }
   m.beam(pt(0,z-.097,h),pt(0,z-.053,h),.123,aqua,T.enamel,8,.189,true)
-  for(const s of [-1,1])bar([s*.403,z,h+.491],[s*.403,z+.301,h+.511],.041,bronze,T.metal)
+  for(const s of [-1,1])bar([s*.403,z,h+.491],[s*.403,z+.301,h+1.569],.026,bronze,T.metal)
 }
 
 function domedHall(k,venue,r,d,top){
@@ -126,9 +127,9 @@ function domedHall(k,venue,r,d,top){
   const x=church?4.998:r
   dome(k,r,d,top,church)
   for(const s of [-1,1]){
-    arch(k,0,s*d,x,top-2.174,venue)
+    arch(k,0,s*d,x,top-1.079,venue)
     for(const t of [-1,1]){
-      box(s*x,t*d,2.948,.378,.383,top-4.993,cream,T.ashlar)
+      box(s*x,t*d,2.948,.378,.383,top-3.678,cream,T.ashlar)
       if(!church)box(s*x,t*d,3.714,.439,.421,.17,aqua,T.azulejo)
     }
   }
@@ -136,7 +137,7 @@ function domedHall(k,venue,r,d,top){
     // A suspended cross and narrow painted fascias over the central doors.
     box(0,d-.242,2.44,.119,.083,1.58,gold,T.brass)
     box(0,d-.252,3.39,.929,.103,.109,gold,T.brass)
-    bar([0,d-.242,3.98],[0,d-.19,top-2.123],.024,gold,T.brass)
+    bar([0,d-.242,3.98],[0,d-.19,top-1.031],.024,gold,T.brass)
     lights(k,.836,4.271,top,true)
   }else{
     starPanel(k,d-.295)
@@ -184,7 +185,7 @@ function folded({m,pt,bar,box},r,d,top){
   // return. The open span leaves the fan of seats free of central posts.
   const at=(i,s,h=0)=>{
     const x=r*(i/6-1),z=s*d
-    return [x,z,top-.09-(i%2?.121:1.273)-Math.abs(x)*.037-.192*s+h]
+    return [x,z,top-.039-(i%2?.087:.736)-Math.abs(x)*.014-.076*s+h]
   }
   for(let i=0;i<12;i++){
     m.quad(pt(...at(i,-1)),pt(...at(i+1,-1)),pt(...at(i+1,1)),pt(...at(i,1)),i%2?0xa19783:ivory,T.precast,1,3)
@@ -193,7 +194,7 @@ function folded({m,pt,bar,box},r,d,top){
     for(const s of [-1,1])bar(at(i,s,-.053),at(i+1,s,-.053),.087,walnut)
   }
   for(const s of [-1,1]){
-    box(s*r,0,top-1.873,.179,d*2,.482,ivory,T.precast)
+    box(s*r,0,top-1.042,.179,d*2,.356,ivory,T.precast)
     box(s*1.972,d-.11,3.162,2.537,.444,.167,walnut)
     for(let i=0;i<6;i++){
       const x=s*(1.063+i*.372),h=4.113-i*.128,b=2.227+i*.124
@@ -206,7 +207,7 @@ function folded({m,pt,bar,box},r,d,top){
   box(0,z,3.734,1.645,.162,.122,0x964c29,T.metal)
   box(0,z-.084,2.289,.052,.024,2.45,cream,T.light)
   box(0,z-.087,3.769,1.594,.023,.051,cream,T.light)
-  bar([0,z,4.721],[0,z,top-1.193],.021,bronze,T.metal)
+  bar([0,z,4.721],[0,z,top-.712],.021,bronze,T.metal)
 }
 
 function floor({m,u,y},room){

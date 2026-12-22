@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Ray,Vector3} from 'three'
 import {Game} from '../src/game.js'
 import {add,basis,dist,dot,inShape,lerp,normal,sub} from '../src/geo.js'
 import {insideFloor} from '../src/floor-space.js'
@@ -65,6 +66,28 @@ function checkGallery({room:base,seed,sector,space},deck){
   assert.ok(inShape(loaded.p,deck))
   assert.ok(!loaded.space.solid(loaded.p,deck.y,.334))
   assert.deepEqual(loaded.cache[id],{water:1})
+}
+
+// Ceiling panels do not have collision bodies. Check the actual triangles
+// along the sightline from a standing position behind each side rail.
+function galleryViews(room,deck,space,{data,indices}){
+  const {p,u,w,d}=room.gallery,q=basis(p,u)
+  const vec=(a,h)=>new Vector3(a[0]-room.center[0],h,a[1]-room.center[1])
+  const end=vec(p,room.y+1.567),hit=new Vector3()
+  const a=new Vector3(),b=new Vector3(),c=new Vector3()
+  for(const side of [-1,1])for(const z of [-.203,.203]){
+    const spot=q(side*(w*.5+.511),z*d)
+    assert.ok(!space.solid(spot,deck.y,.334))
+    assert.equal(space.cast(spot,deck.y+1.671,p,end.y),1)
+    const eye=vec(spot,deck.y+1.671),range=end.distanceTo(eye)
+    const ray=new Ray(eye,end.clone().sub(eye).normalize())
+    for(let i=0;i<indices.length;i+=3){
+      a.fromArray(data,indices[i]*STRIDE)
+      b.fromArray(data,indices[i+1]*STRIDE)
+      c.fromArray(data,indices[i+2]*STRIDE)
+      if(ray.intersectTriangle(a,b,c,false,hit)&&eye.distanceTo(hit)<range)assert.fail('obstructed gallery view')
+    }
+  }
 }
 
 function checkHall({room,door,space}){
@@ -147,6 +170,7 @@ for(const [id,pews,stores,landmarks] of [
       assert.ok(mesh.data.every(Number.isFinite))
       assert.ok(mesh.indices.every(i=>i<mesh.data.length/STRIDE))
       assert.ok(mesh.indices.length/3<(coarse?10500:24000),room.id+' mesh budget')
+      if(!room.level&&room.gallery&&!room.gallery.choir)galleryViews(room,deck,space,mesh)
     }
   }
   assert.equal(count,stores)

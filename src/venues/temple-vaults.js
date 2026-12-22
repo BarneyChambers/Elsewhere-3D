@@ -40,7 +40,9 @@ function timberHall(k,r,d,top){
       }
       bar([x,z,3.368],[x*.648,z,4.276],.117,cinnabar)
       bar([x,z,3.368],[x,z*.648,4.276],.117,cinnabar)
-      lantern(k,x*.593,z*.853,4.269)
+      box(x,z,4.312,.229,.226,top-5.018,cinnabar)
+      box(x,z,top-1.126,.315,.312,.161,gold,T.wood)
+      lantern(k,x*.593,z*.853,top-.637)
     }
     box(0,s*d,3.568,r*2+.531,.373,.456,cinnabar)
     box(s*r,0,3.568,.378,d*2+.508,.456,cinnabar)
@@ -48,16 +50,16 @@ function timberHall(k,r,d,top){
     box(0,s*d,4.009,r*2+.572,.426,.121,gold,T.wood)
     box(s*r,0,4.009,.428,d*2+.561,.121,gold,T.wood)
     box(0,s*d,4.13,r*2+.51,.418,.201,jade)
-    box(s*r,0,4.13,.426,d*2+.582,.201,jade)
+    box(s*(r+.092),0,4.094,.224,d*2+.582,.124,jade)
     // The centre layer is deep enough to see from the threshold.
     for(let i=-4;i<=4;i++){
       const x=i*r/4.29
-      bar([x,s*d,4.326],[x*.62,s*d*.604,top-1.118],.076,cedar)
+      bar([x,s*d,top-.826],[x*.62,s*d*.604,top-.571],.076,cedar)
     }
   }
   for(let j=0;j<3;j++){
     const f=[1,.62,.39,.14][j],next=[.62,.39,.14][j]
-    const h=[4.324,top-1.123,top-.584][j],a=[top-1.123,top-.584,top-.101][j]
+    const h=[top-.824,top-.57,top-.299][j],a=[top-.57,top-.299,top-.101][j]
     for(const s of [-1,1]){
       m.quad(pt(-r*f,d*f*s,h),pt(r*f,d*f*s,h),pt(r*next,d*next*s,a),pt(-r*next,d*next*s,a),j%2?jade:0xaa5337,T.boards,2,1)
       m.quad(pt(r*f*s,-d*f,h),pt(r*f*s,d*f,h),pt(r*next*s,d*next,a),pt(r*next*s,-d*next,a),j%2?jade:0xb9744a,T.boards,2,1)
@@ -89,6 +91,8 @@ function stoneHall(k,r,d,top){
     for(const t of [-1,1])for(const x of [s*r,s*r*.49]){
       const z=t*d
       const inner=Math.abs(x)===r?x-s*.646:x
+      box(x,z,3.935,.374,.377,top-4.906,sand,T.ashlar)
+      box(x,z,top-1.371,.477,.481,.177,redStone,T.slab)
       box(x,z,2.821,1.084,.925,.214,sand,T.ashlar)
       box(x,z,3.032,1.519,.946,.177,redStone,T.ashlar)
       box(inner,z-t*.209,3.209,1.875,1.032,.212,sand,T.slab)
@@ -98,6 +102,8 @@ function stoneHall(k,r,d,top){
     box(s*r,0,3.417,.786,d*2+.665,.41,redStone,T.ashlar)
     box(0,d*s,3.822,r*2+.527,.955,.131,sand,T.slab)
     box(s*r,0,3.822,.927,d*2+.725,.131,sand,T.slab)
+    box(0,d*s,top-1.149,r*2+.446,.453,.168,sand,T.slab)
+    box(s*r,0,top-1.149,.453,d*2+.319,.168,sand,T.slab)
     for(const t of [-1,1])oilLamp(k,s*1.587,d*t,3.421)
     for(let i=-8;i<=8;i++){
       box(i*r*.119,s*(d-.422),3.5,.229,.082,.236,sand,T.ashlar)
@@ -107,13 +113,13 @@ function stoneHall(k,r,d,top){
   const n=16
   const ring=(i,f,h)=>[r*f*Math.sin(i*TAU/n),d*f*Math.cos(i*TAU/n),h]
   for(let j=0;j<6;j++){
-    const h=3.948+j*.346,f=1-j*.138,b=f-.139
+    const h=top-1.012+j*.132,f=1-j*.138,b=f-.139
     const c=j%2?redStone:sand
     for(let i=0;i<n;i++){
       const a=ring(i,f,h),e=ring(i+1,f,h)
       const x=ring(i,b,h),z=ring(i+1,b,h)
       m.quad(pt(...a),pt(...e),pt(...z),pt(...x),c,T.slab)
-      m.quad(pt(...x),pt(...z),pt(...ring(i+1,b,h+.349)),pt(...ring(i,b,h+.349)),j%2?sand:redStone,T.ashlar)
+      m.quad(pt(...x),pt(...z),pt(...ring(i+1,b,h+.135)),pt(...ring(i,b,h+.135)),j%2?sand:redStone,T.ashlar)
       if(!m.coarse)bar(x,z,.023,gold,T.brass)
     }
   }
