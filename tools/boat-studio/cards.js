@@ -4,6 +4,12 @@ import {boatColours} from '../../src/boats/finish.js'
 import {icon} from '../motor-pool/icons.js'
 import {knots,metres,title} from './library.js'
 
+export function bookmark(button,name,held,shortcut=false){
+  button.title=(held?'Remove '+name+' from Saved':'Save '+name)+(shortcut?' (S)':'')
+  button.setAttribute('aria-label',button.title)
+  button.setAttribute('aria-pressed',String(held))
+}
+
 const span=(name,text)=>{
   const el=document.createElement('span')
   el.className=name
@@ -94,9 +100,8 @@ export class Gallery{
         pin.className='bookmark square'
         pin.innerHTML=icon('bookmark')
         pin.dataset.code=code
-        pin.setAttribute('aria-label','Save '+type.name)
-        pin.title='Save '+type.name
-        pin.setAttribute('aria-pressed',String(saved.has(code)))
+        pin.dataset.name=type.name
+        bookmark(pin,type.name,saved.has(code))
         pin.addEventListener('click',()=>this.toggle(order))
         card.append(pin)
       }
