@@ -54,7 +54,7 @@ import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {raidDoors,signBatch,syncWarningSign} from './raider-sign.js'
-import {doorLeaf,porchCamera} from './door-leaf.js'
+import {doorLeaf,porchCamera,shopCamera} from './door-leaf.js'
 import {entranceLeaf} from './aat-entrance.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
@@ -1467,7 +1467,8 @@ export class View {
     }else{
       // The focus can cross the bike's own changing collision footprint.
       const ignore=vehicleId||transfer?.id||(follow?dropping.id:undefined)
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id)
+      const trim=driving||room||front?1:shopCamera(g.space,center,smoothY,desired,high)
+      let bound=Math.min(trim,g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id))
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
