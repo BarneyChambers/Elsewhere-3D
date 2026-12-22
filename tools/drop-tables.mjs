@@ -1,37 +1,47 @@
 // Designer view of local stock. This describes the rates in the working
 // assortment before staff clothing or a workshop implement is added.
 import {parseArgs} from 'node:util'
+import {harvests} from '../src/stock/gathering.js'
 import {specialties,venueLines,businessLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
 import {tableRates} from '../src/stock/drop-table.js'
 import {items} from '../src/items.js'
 
-const {values:{item,line,skill,json}}=parseArgs({
-  options:{item:{type:'string'},line:{type:'string'},skill:{type:'string',default:'0'},json:{type:'boolean'}}
+const {values:{item,line,skill,json,harvest}}=parseArgs({
+  options:{harvest:{type:'boolean'},item:{type:'string'},line:{type:'string'},skill:{type:'string',default:'0'},json:{type:'boolean'}}
 })
 const level=Number(skill)
 if(!Number.isInteger(level)||level<0||level>10)throw Error('Forage skill must be a whole number from 0 to 10')
 if(item!=null&&!Object.hasOwn(items,item))throw Error('Unknown item '+item)
-if(line!=null&&!Object.hasOwn(specialties,line))throw Error('Unknown specialty '+line)
+const catalogue=harvest?harvests:specialties
+if(line!=null&&!Object.hasOwn(catalogue,line))throw Error('Unknown '+(harvest?'harvest ':'specialty ')+line)
 const assigned=(source,key)=>Object.keys(source).filter(id=>source[id]===key)
 const tables=[]
-for(const [id,table] of Object.entries(specialties)){
+for(const [id,table] of Object.entries(catalogue)){
   if(line&&id!==line)continue
   const rates=tableRates(table,level)
   if(item&&!Object.hasOwn(rates,item))continue
   const list=Object.keys(rates).filter(k=>!item||item===k)
+  const contents={id,name:table.name,draws:table.draws,extra:table.extra,items:list.map(k=>({id:k,name:items[k].name,...rates[k]}))}
+  if(harvest){
+    tables.push({...contents,kind:table.kind,regrowth:table.regrowth})
+    continue
+  }
   const counters=Object.entries(fittingsByLine).flatMap(([key,map])=>
     assigned(map,id).map(part=>({key,part,businesses:assigned(businessLines,key),venues:assigned(venueLines,key)})))
-  tables.push({id,name:table.name,businesses:assigned(businessLines,id),venues:assigned(venueLines,id),counters,
-    overrides:fittingsByLine[id]??{},
-    draws:table.draws,extra:table.extra,items:list.map(k=>({id:k,name:items[k].name,...rates[k]}))})
+  tables.push({...contents,businesses:assigned(businessLines,id),venues:assigned(venueLines,id),counters,
+    overrides:fittingsByLine[id]??{}})
 }
-if(json)console.log(JSON.stringify({skill:level,fittings:salesFittings,tables},null,2))
+if(json)console.log(JSON.stringify({skill:level,fittings:harvest?undefined:salesFittings,tables},null,2))
 else{
   const pct=x=>(100*x).toFixed(2)+'%'
-  console.log('Specialty shelves · Forage '+level+' · base goods and bundles only')
-  console.log('The separate rolls for tools and uniforms are excluded.')
-  for(const {id,name,businesses,venues,counters,overrides,draws,extra,items} of tables){
+  if(harvest)console.log('Gathering sites · Forage '+level+' · first harvest and regrowth')
+  else{
+    console.log('Specialty shelves · Forage '+level+' · base goods and bundles only')
+    console.log('The separate rolls for tools and uniforms are excluded.')
+  }
+  for(const {id,name,businesses=[],venues=[],counters=[],overrides={},regrowth,draws,extra,items} of tables){
     console.log(`\n${name} (${id}) · ${draws.join('–')} draws · ${pct(extra.chance)} bundle`)
+    if(regrowth)console.log('  Regrows     '+Object.entries(regrowth).map(([k,n])=>k+' × '+n).join(', '))
     if(businesses.length)console.log('  Businesses  '+businesses.join(', '))
     if(venues.length)console.log('  Venues      '+venues.join(', '))
     for(const {key,part} of counters)console.log('  Also at     '+key+' / '+part)
@@ -41,5 +51,5 @@ else{
       console.log('  '+pct(entry.perDraw).padStart(7)+pct(entry.chance).padStart(15)+entry.units.toFixed(3).padStart(13)+
         '      '+entry.name+' ('+entry.id+')')
   }
-  if(!tables.length)console.log('No working assortment matches. Check ordinary fittings, clothing, encounters and reserve cases.')
+  if(!tables.length)console.log(harvest?'No harvest matches.':'No working assortment matches. Check ordinary fittings, clothing, encounters and reserve cases.')
 }

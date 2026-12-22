@@ -7,6 +7,7 @@ import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerPantry} from './food/pantry.js'
 import {registerGarden} from './food/garden.js'
+import {registerFields} from './food/milling.js'
 import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
 import {registerTapes} from './recordings.js'
@@ -148,6 +149,7 @@ registerProducts(item,provision,make)
 const workshops=registerTrades(item,provision,recipes)
 registerPantry(provision,make)
 registerGarden(item,provision,make)
+registerFields(item,provision,make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

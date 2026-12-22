@@ -1,3 +1,4 @@
+import {harvests} from '../src/stock/gathering.js'
 import {compatible} from '../src/message-format.js'
 import {glyphs} from '../src/icons.js'
 import {validRules} from '../src/world-rules.js'
@@ -15,7 +16,7 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/4'
+export const contentFormat='elsewhere3d.content/5'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -182,10 +183,6 @@ function checkDepartments(d,civilian){
   }
   need(list(d.salesFittings,home+'.salesFittings').join(' ')===salesFittings.join(' '),
     home+'.salesFittings','invalid sales fittings')
-  function positive(n,path,bound){
-    units(n,path)
-    need(n<=bound,path,'expected at most '+bound)
-  }
   for(const [id,row] of Object.entries(d.specialties)){
     const path=home+'.specialties.'+id
     need(lines.has(id),path,'unassigned specialty')
@@ -193,31 +190,39 @@ function checkDepartments(d,civilian){
     text(row.name,path+'.name')
     need(row.tools===specialties[id].tools&&(row.tools===null||own(implementsByUse,row.tools)),
       path+'.tools','unexpected implements')
-    const draws=list(row.draws,path+'.draws',2)
-    for(const n of draws)positive(n,path+'.draws',4)
-    need(draws[0]<=draws[1],path+'.draws','invalid draw range')
-    const goods=(entries,k,cap)=>{
-      const rows=record(entries,k)
-      civilian(rows.map(([item])=>item),k)
-      for(const [item,n] of rows)positive(n,k+'.'+item,cap)
-    }
-    goods(row.stock,path+'.stock',1000)
-    fields(row.extra,path+'.extra',['chance','choices'])
-    number(row.extra.chance,path+'.extra.chance')
-    need(row.extra.chance<=1,path+'.extra.chance','expected a probability')
-    for(const [i,offer] of list(row.extra.choices,path+'.extra.choices').entries()){
-      const root=path+'.extra.choices['+i+']'
-      fields(offer,root,['weight','items'])
-      positive(offer.weight,root+'.weight',1000)
-      goods(offer.items,root+'.items',12)
-      need(Object.values(offer.items).reduce((sum,n)=>sum+n,0)<=12,root+'.items','too many units')
-    }
+    checkAssortment(row,path,civilian)
+  }
+}
+
+function checkAssortment(row,path,civilian){
+  function positive(n,path,bound){
+    units(n,path)
+    need(n<=bound,path,'expected at most '+bound)
+  }
+  const draws=list(row.draws,path+'.draws',2)
+  for(const n of draws)positive(n,path+'.draws',4)
+  need(draws[0]<=draws[1],path+'.draws','invalid draw range')
+  const goods=(entries,k,cap)=>{
+    const rows=record(entries,k)
+    civilian(rows.map(([item])=>item),k)
+    for(const [item,n] of rows)positive(n,k+'.'+item,cap)
+  }
+  goods(row.stock,path+'.stock',1000)
+  fields(row.extra,path+'.extra',['chance','choices'])
+  number(row.extra.chance,path+'.extra.chance')
+  need(row.extra.chance<=1,path+'.extra.chance','expected a probability')
+  for(const [i,offer] of list(row.extra.choices,path+'.extra.choices').entries()){
+    const root=path+'.extra.choices['+i+']'
+    fields(offer,root,['weight','items'])
+    positive(offer.weight,root+'.weight',1000)
+    goods(offer.items,root+'.items',12)
+    need(Object.values(offer.items).reduce((sum,n)=>sum+n,0)<=12,root+'.items','too many units')
   }
 }
 
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -234,6 +239,24 @@ function checkSupply({items,supply:s}){
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
   checkDepartments(s.departments,civilian)
+  fields(s.harvests,'supply.harvests',Object.keys(harvests))
+  for(const [id,row] of Object.entries(s.harvests)){
+    const path='supply.harvests.'+id,reference=harvests[id]
+    fields(row,path,['kind','name','draws','stock','extra','regrowth'])
+    text(row.name,path+'.name')
+    need(row.kind===reference.kind,path+'.kind','unexpected type of gathering site')
+    const local=(ids,key)=>{
+      civilian(ids,key)
+      for(const k of ids)need(own(reference.stock,k)||reference.extra.choices.some(c=>own(c.items,k)),
+        key,'outside this harvest '+k)
+    }
+    checkAssortment(row,path,local)
+    bag(items,row.regrowth,path+'.regrowth')
+    for(const [key,n] of Object.entries(row.regrowth)){
+      const field=path+'.regrowth.'+key
+      need(own(row.stock,key)&&n<=row.draws[1],field,'must regrow the original crop within its yield')
+    }
+  }
   for(const table of ['pools','draws','shops','homes','wild','relief','fittings','motoring']){
     const path='supply.'+table
     for(const [id,pool] of record(s[table],path)){

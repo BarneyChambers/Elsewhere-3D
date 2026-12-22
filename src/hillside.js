@@ -176,7 +176,7 @@ function terrace(tile,f,q,base){
       }
     }
   }
-  tile.loot(f.split.gardenId+'/herbs',q(side-1.33,mid),y+.51,'crops','Terrace herb bed')
+  tile.loot(f.split.gardenId+'/herbs',q(side-1.33,mid),y+.51,'crops','Terrace herb bed',null,{gathering:'herbs'})
 }
 const pitch=.46
 function roof(tile,q,s,a,b,y,colour){

@@ -2,6 +2,7 @@ import {skylineShapes} from './skyline-shapes.js'
 import {T,span} from './mesh.js'
 import {add,at,basis,dist,hits,lerp,middle,mix,normal,pad,rect,scale,segDist2,sub,unit,width} from './geo.js'
 import {waterbusLine} from './waterbus.js'
+import {fieldHarvest} from './stock/gathering.js'
 
 const ink=0x263d41,steel=0x586b6a,cream=0xf5ebd3,blue=0x175174,teal=0x19695e
 const ochre=0xebaa36,red=0xb54c36,brick=0x9e735f,wood=0x99704e,stone=0xb7ab96,iron=0x303c3a
@@ -277,6 +278,7 @@ function beacon(tile,f){
   tile.lights.push({p,y:y+16.44,kind:'lamp'})
 }
 
+const tops={flax:0x8baade,sugar_beet:0x8f4651,rapeseed:0xffe151,wheat:0xe1af4d,potato:0xe6d6d9,barley:0xf3cb70}
 const crops={flax:0x7b8c8b,sugar_beet:0x789851,rapeseed:0xd4be4b,wheat:0xc4a15e,potato:0x9aa953,barley:0xd2bb7d}
 function furrows(tile,f){
   const [a,b,c,d]=f.p,w=dist(a,b),y=f.structure.start
@@ -286,6 +288,18 @@ function furrows(tile,f){
     sections(tile,start,end,(l,r,p,j)=>{
       const along=unit(sub(r,l)),across=normal(along),tone=scale(col,.87+.027*((i+j)%4))
       tile.base.flat(p,along,y+.068,dist(l,r),2.11,tone,T.grass,dist(l,r)*.3,.73)
+      // Polders bypass ordinary farmland generation. Mark a ripe clump
+      // on every fifth row at the section's uniquely owned midpoint.
+      if(i%5===(j%2?1:3)){
+        const id=f.id+'/harvest/'+i+'/'+j,crop=f.polder.crop
+        const grain=crop==='wheat'||crop==='barley'
+        tile.loot(id,p,y+.42,'crops','Gather crops',null,{gathering:fieldHarvest(f,tile.seed,id,grain)})
+        for(let k=-2;k<=2;k++){
+          const q=add(add(p,along,k*.16),across,(k%2)*.12),h=(grain?.58:.36)+.04*(k%3)
+          tile.near.pole(q,y+.065,h,.016,col,T.solid,4)
+          tile.near.pole(q,y+h+.065,grain?.14:.066,grain?.05:.073,tops[crop],T.solid,5,.028)
+        }
+      }
       for(const sign of [-1,1]){
         const x=add(p,across,sign*.74)
         tile.near.box(x,y+.03,dist(l,r),.224,.521,col,T.weeds,along)

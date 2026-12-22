@@ -1,4 +1,6 @@
 import {harbourLight} from './harbour-light.js'
+import {fieldHarvest} from './stock/gathering.js'
+import {fieldCode} from './furrows.js'
 import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
 import {terminalRoundabout} from './terminal-roundabout.js'
@@ -198,6 +200,7 @@ export function siteFeature(tile,f){
   }
   if(t.landuse==='farmland'||t.landuse==='vineyard'||t.landuse==='orchard'||t.landuse==='allotments'){
     const d=t.landuse==='orchard'?10:5
+    const grain=t.landuse==='farmland'&&fieldCode(f,tile.seed)<120
     for(let x=Math.ceil(tile.box[0]/d)*d;x<tile.box[2];x+=d)for(let z=Math.ceil(tile.box[1]/d)*d;z<tile.box[3];z+=d){
       const a=[x,z]
       if(!inShape(a,f)||tile.blocks.some(g=>inShape(a,g)))continue
@@ -210,7 +213,7 @@ export function siteFeature(tile,f){
       else if(d!==10&&t.landuse!=='farmland')bush(tile,a,r,1.16)
       if(r()<.044&&!paved){
         const key=id+'/'+x+'/'+z
-        tile.loot(key,a,tile.h(a)+.36,'crops','Gather crops')
+        tile.loot(key,a,tile.h(a)+.36,'crops','Gather crops',null,{gathering:fieldHarvest(f,tile.seed,key,grain)})
         if(t.landuse==='farmland'&&!f.polder)(tile.harvest??=[]).push({p:a,f,id:key})
       }
     }

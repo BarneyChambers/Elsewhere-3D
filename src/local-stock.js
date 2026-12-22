@@ -8,6 +8,7 @@ import {contents,handful,storageBonus} from './stock/supplies.js'
 import {fixtureStock,homes,wild,shopChances,relief,motoring} from './stock/fixtures.js'
 import {specialtyFor,specialties,salesFittings} from './stock/specialties.js'
 import {drawTable} from './stock/drop-table.js'
+import {gatheringFor} from './stock/gathering.js'
 import {uniformStock} from './stock/workwear.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
 
@@ -54,6 +55,12 @@ export function addStock(f,base,seed,skill=0){
   const result={}
   const put=(k,n=1)=>result[k]=(result[k]||0)+n
   const stock=(k,n)=>{if(!restricted(k))put(k,n)}
+  const harvest=gatheringFor(f)
+  if(harvest){
+    if(!base)drawTable(harvest,id,seed,skill,stock)
+    else for(const [k,n] of Object.entries(base))stock(k,n)
+    return result
+  }
   if(specialty){
     // A specific trade supplies the entire base here. The car repair,
     // medical or civic fallback would otherwise leak onto these shelves.

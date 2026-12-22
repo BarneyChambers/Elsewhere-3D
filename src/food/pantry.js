@@ -16,7 +16,7 @@ export const groceries=[
   ['blackTea','Black tea leaves',.06,0,0,'A folded paper packet. Brew with water or steep in hot milk.',ingredient],
   ['spices','Ground spices',.04,0,0,'Coriander, cumin and a little chilli for the cooking pot.',ingredient],
   ['salt','Flaked salt',.07,0,0,'A small paper twist. Use for pickles, bread or a pan of roast chickpeas.',ingredient],
-  ['oil','Cooking oil',.18,0,0,'A small tin of sunflower oil for frying or a cold chickpea dip.',ingredient],
+  ['oil','Cooking oil',.18,0,0,'A small tin of vegetable oil for frying or a cold chickpea dip.',ingredient],
   ['vinegar','Cider vinegar',.19,0,0,'Sharp enough to keep an onion pickle or a jar of spiced fruit.',ingredient],
   ['paste','Tomato paste',.1,0,0,'Concentrated tomatoes in a crimped metal tube. Stretch a sauce or a stew.',ingredient],
   ['yeast','Baker’s yeast',.02,0,0,'An unopened foil sachet. Let the dough rise before baking.',ingredient],

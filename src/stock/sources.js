@@ -1,4 +1,6 @@
+import {gatheringFor,harvests} from './gathering.js'
 import {dist2} from '../geo.js'
+import {newGrowth} from '../fieldwork.js'
 import {items,preparations} from '../items.js'
 import {outfits,rewards} from '../professions.js'
 import {companies} from '../companies.js'
@@ -58,7 +60,9 @@ function clothingIds(line){
 const inventoryBy=(catalogue,identify)=>Object.fromEntries(Object.entries(catalogue)
   .map(([key,entry])=>[key,[...new Set(identify(entry))]]))
 const uniforms=inventoryBy(ranges,clothingIds)
-const specialtyItems=inventoryBy(specialties,t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))])
+const tableItems=t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))]
+const specialtyItems=inventoryBy(specialties,tableItems)
+const harvestItems=inventoryBy(harvests,t=>[...tableItems(t),...Object.keys(t.regrowth)])
 const loose=offer=>offer.stock.flatMap(bundle=>bundle.split(' '))
 const stallItems=inventoryBy(stalls,loose),yardItems=inventoryBy(yardFinds,loose)
 const music=recordings.map(r=>r.id)
@@ -77,6 +81,7 @@ export function sourceIndex(){
       groups.get(group).add(label)
     }
   }
+  for(const [key,ids] of Object.entries(harvestItems))add(ids,'Gather',harvests[key].name)
   for(const [key,ids] of Object.entries(uniforms))add(ids,'Clean clothing',workplaces[key])
   for(const [key,ids] of Object.entries(specialtyItems))add(ids,'Specialists',specialties[key].name)
   for(const c of companies){
@@ -85,8 +90,8 @@ export function sourceIndex(){
   }
   for(const [key,ids] of Object.entries(fittings))add(ids,'Look in',fittingNames[key])
   for(const [key,ids] of Object.entries(trades))add(ids,'Shops and services',tradeNames[key])
-  for(const [key,ids] of Object.entries(pools))add(ids,'Look in',poolNames[key])
-  for(const [key,ids] of Object.entries(wild))add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(pools))if(key!=='crops')add(ids,'Look in',poolNames[key])
+  for(const [key,ids] of Object.entries(wild))if(key!=='crops')add(ids,'Look in',poolNames[key])
   for(const [key,ids] of Object.entries(yardItems))add(ids,'Household yards',yardFinds[key].name)
   for(const [key,ids] of Object.entries(stallItems))add(ids,'Street stalls',stalls[key].name)
   for(const ids of Object.values(homes))add(ids,'Look in','Household shelves')
@@ -130,9 +135,11 @@ export function sourceIndex(){
 const own=(data,key)=>Object.hasOwn(data,key)?data[key]:undefined
 // Return possibilities only. Do not call peekLoot, use the world seed or
 // present a player stash, emptied container or private delivery as a store.
-export function surfaceGoods(f){
+export function surfaceGoods(f,regrown=false){
   if(f.metro||f.reserve||f.type==='stash'||f.kind==='infected')return
+  if(regrown)return Object.keys(newGrowth(f))
   if(f.stall)return own(stallItems,f.stall)
+  if(f.gathering&&gatheringFor(f))return harvestItems[f.gathering]
   if(f.pickup)return [f.pickup]
   if(f.storage&&!f.vehicle&&f.fitting!=='fridge')return
   const clothes=f.workwear&&acceptsClothes(f)?uniforms[f.workwear]:null
