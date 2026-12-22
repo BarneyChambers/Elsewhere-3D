@@ -390,10 +390,11 @@ function walkPair(data,k,v,step,row){
   const t=(v-pavementInk)/(c-pavementInk)
   return t<-.14||t>1.14?-1:c
 }
+const walkBlendInk=c=>c>=0&&(c<=groundInk(leaves)||c===groundInk(mats.blend)||c===carriageInk)
 function walkEdge(c,v,k,fringe){
   if(c===pavementInk)return c
   const t=(v-pavementInk)/(c-pavementInk)
-  if(c<=groundInk(leaves)||c===groundInk(mats.blend)||c===carriageInk){
+  if(walkBlendInk(c)){
     if(t<=.5){
       const part=Math.round(t*6)
       if(part>0)fringe.push(k*8+(c===carriageInk?3-part:4+part))
@@ -671,17 +672,51 @@ export function edgeShade(mask,res,x,z,w,d,angle){
   }
 }
 
+// The splat is clamped at the sector boundary. Its last texel is half a
+// sample short of that boundary, so even a smooth gradient can jump to
+// a different shade on the next sector. Draw a one-pixel margin and give
+// both sectors the same midpoint shade. The only other continuous value
+// here is coverage between the same pair of dry paving and ground inks.
+export function groundMask(ctx,res,walk=false){
+  const mask=new Uint8Array(ctx.getImageData(1,1,res,res).data.buffer)
+  const end=res+1,row=res*4,last=(res-1)*row
+  const top=ctx.getImageData(0,0,res+2,1).data,bottom=ctx.getImageData(0,end,res+2,1).data
+  const left=ctx.getImageData(0,1,1,res).data,right=ctx.getImageData(end,1,1,res).data
+  function meet(k,strip,i,step){
+    mask[k+1]=(mask[k+1]+strip[i+1]+1)>>1
+    if(!walk||mask[k]===strip[i])return
+    const c=walkPair(mask,k,mask[k],step,row)
+    if(!walkBlendInk(c)||walkPair(strip,i,strip[i],4,strip.length)!==c)return
+    // Never turn a solid sample or a change of material into a blend.
+    const a=(mask[k]-pavementInk)/(c-pavementInk),b=(strip[i]-pavementInk)/(c-pavementInk)
+    if(a>0&&a<1&&b>0&&b<1&&(a>.5)===(b>.5))mask[k]=(mask[k]+strip[i]+1)>>1
+  }
+  for(let i=1;i<res-1;i++){
+    const x=i*4,y=i*row
+    meet(x,top,x+4,4)
+    meet(last+x,bottom,x+4,4)
+    meet(y,left,x,row)
+    meet(y+row-4,right,x,row)
+  }
+  for(const j of [0,res-1])for(const i of [0,res-1]){
+    const k=j*row+i*4+1,h=j?bottom:top,v=i?right:left
+    mask[k]=(mask[k]+v[j*4+1]+h[i*4+5]+h[i?end*4+1:1]+2)>>2
+  }
+  return mask
+}
+
 // Keep a single backing surface per worker. getImageData returns a fresh
 // transfer buffer, and the next sector fully repaints this canvas.
 let brush
 export function paint(tile,res=1024) {
   if(typeof OffscreenCanvas==='undefined')return null
-  const ctx=brush?.canvas.width===res?brush:new OffscreenCanvas(res,res).getContext('2d',{alpha:false,willReadFrequently:true})
+  const span=res+2
+  const ctx=brush?.canvas.width===span?brush:new OffscreenCanvas(span,span).getContext('2d',{alpha:false,willReadFrequently:true})
   brush=null
   ctx.save()
   ctx.beginPath()
   const {origin:o,fs}=tile
-  ctx.setTransform(res/SIZE,0,0,res/SIZE,res/2,res/2)
+  ctx.setTransform(res/SIZE,0,0,res/SIZE,span/2,span/2)
   const surface=biome[tile.env.biome]??grass
   // A shore tile can have its centre on the water. Only its mapped rings
   // are wet. Leave the adjacent bank and holes dry, even on this side.
@@ -844,8 +879,9 @@ export function paint(tile,res=1024) {
   }
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
-  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
-    dryRoadEdges(tile,res,baseMaterial,roads,sorted),roads.some(([f])=>roadEdge(f).walk))
+  const walk=roads.some(([f])=>roadEdge(f).walk)
+  const mask=resolveSurface(groundMask(ctx,res,walk),res,tile,
+    dryRoadEdges(tile,res,baseMaterial,roads,sorted),walk)
   for(const stamp of clipped)edgeShade(mask,res,...stamp)
   // The road edge is a continuous distance field, whether gravel or
   // soil lies underneath. Retain the two neutral low-bit values 3 and 4.

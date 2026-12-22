@@ -4,7 +4,7 @@ import {Batch,T} from '../src/mesh.js'
 import {add,basis,centerBox,line,linedRoute,normal,sub,unit,width} from '../src/geo.js'
 import {kerbs} from '../src/roadside.js'
 import {roadContact} from '../src/road-grip.js'
-import {edgeShade,groundInk,paint,resolveSurface} from '../src/ground.js'
+import {edgeShade,groundInk,groundMask,paint,resolveSurface} from '../src/ground.js'
 import {survey} from '../src/aerial.js'
 import {roadMaterials} from '../src/road-profile.js'
 import {roadEdge,gravelPixels,gravelStrips} from '../src/road-edge.js'
@@ -302,6 +302,63 @@ test('a wet sample in the next row cannot confirm an angled bank at the sector e
     for(let i=0;i<16;i++)data.set([row[i%4],195,128,255],4*i)
     resolveSurface(data,4,{},null,true)
     for(let i=0;i<4;i++)assert.notEqual(data[(i*4+(reverse?1:2))*4]>>3,5)
+  }
+})
+
+function readSector(res,s,t,pixel,walk=false){
+  const ctx={getImageData(x,z,w,h){
+    const data=new Uint8ClampedArray(4*w*h)
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)
+      data.set(pixel(s+x+i-1,t+z+j-1),4*(j*w+i))
+    return {data}
+  }}
+  return groundMask(ctx,res,walk)
+}
+
+test('adjoining sectors share the same shade at the hedge and all four corners',()=>{
+  const res=8
+  // The gradient under the hedge at Karlsbygatan 26 crosses the join at
+  // an angle. Even with no clipped prop the two edge samples were 144/152.
+  const pixel=(x,z)=>[groundInk(x<res?3:19),148+8*(z-res+.5)+3*(x-res),120+x,240+z%12]
+  function sector(s,t){
+    const mask=readSector(res,s,t,pixel)
+    assert.equal(mask.length,4*res*res)
+    return (i,j)=>Array.from(mask.slice(4*(j*res+i),4*(j*res+i+1)))
+  }
+  const a=sector(0,0),b=sector(res,0),c=sector(0,res),d=sector(res,res)
+  for(let i=0;i<res;i++){
+    assert.equal(a(res-1,i)[1],b(0,i)[1])
+    assert.equal(a(i,res-1)[1],c(i,0)[1])
+    assert.equal(c(res-1,i)[1],d(0,i)[1])
+    assert.equal(b(i,res-1)[1],d(i,0)[1])
+  }
+  assert.equal(d(0,0)[1],147)
+  for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+    const base=pixel(i,j),sample=a(i,j)
+    if(!i||!j||i===res-1||j===res-1)base[1]=sample[1]
+    assert.deepEqual(sample,base,'only shade at a sector edge may change')
+  }
+})
+
+test('only matching fractional paving samples share the cleared snow edge',()=>{
+  for(const vertical of [false,true]){
+    const pair=(a,b,bank=156,walk=true)=>{
+      const pixel=(x,z)=>{
+        const [along,across]=vertical?[z,x]:[x,z]
+        return [along<2?bank:along>2?28:across<4?a:b,140,128,255]
+      }
+      return [0,4].map(start=>{
+        const mask=readSector(4,vertical?start:0,vertical?0:start,pixel,walk)
+        const row=start?0:3
+        return mask[(vertical?8+row:row*4+2)*4]
+      })
+    }
+    // Both sides of the reported edge are partly snow-covered ground.
+    assert.deepEqual(pair(111,131),[121,121])
+    assert.deepEqual(pair(111,131,156,false),[111,131])
+    assert.deepEqual(pair(111,156),[111,156],'solid ground')
+    assert.deepEqual(pair(84,111),[84,111],'different dominant surfaces')
+    assert.deepEqual(pair(35,36,groundInk(5)),[35,36],'water')
   }
 })
 
