@@ -508,7 +508,7 @@ export function building(tile,f){
     }
 
 
-    if(venue&&room.hall==='nave')room.gallery=naveOpening(room)
+    if(venue&&church)room.gallery=naveOpening(room)
     if(venue?.model.id==='mall')room.gallery=mallAtrium(venue,s)
     if(venue?.model.id==='gymnasium')room.gallery=gymOpening(venue,s)
     m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)

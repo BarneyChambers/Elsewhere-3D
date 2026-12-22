@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game} from '../src/game.js'
-import {add,basis,dist,inShape,lerp,sub} from '../src/geo.js'
+import {add,basis,dist,dot,inShape,lerp,normal,sub} from '../src/geo.js'
 import {insideFloor} from '../src/floor-space.js'
 import {roomBatch,upperRoom} from '../src/interior.js'
 import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
 import {sit} from '../src/seating.js'
 import {approaches,inWell} from '../src/stair-frame.js'
 import {navePiece,naveSizes} from '../src/venues/naves.js'
+import {prayerPiece,prayerSizes} from '../src/venues/prayer-fittings.js'
+import {overlap} from '../src/interior-space.js'
+import {matWidth,matLength} from '../src/venues/prayer-halls.js'
 import {withinReach} from '../src/vicinity.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
 
@@ -64,17 +67,61 @@ function checkGallery({room:base,seed,sector,space},deck){
   assert.deepEqual(loaded.cache[id],{water:1})
 }
 
+function checkHall({room,door,space}){
+  const {venue,fittings,u,y}=room,v=normal(u)
+  const service=fittings.find(f=>['lectern','prayerNiche','gong','lampStand'].includes(f.type))
+  const start=add(door.p,v,.966),end=add(service.p,v,-service.d*.5-.566)
+  assert.equal(space.cast(start,y+1.62,end,y+1.46,.132),1,'sightline from door')
+  assert.ok(dist(space.move(start,sub(end,start),y,.334),end)<.01,'main aisle')
+  for(const f of fittings)if(Object.hasOwn(prayerSizes,f.type)){
+    const restored=space.resolveFurnishings(f.p,y)
+    assert.ok(inShape(restored,room)&&!space.solid(restored,y,.334),f.type+' save position')
+  }
+  if(venue==='folded'){
+    const benches=fittings.filter(f=>f.type==='pew')
+    for(const f of benches)assert.ok(dot(sub(f.p,door.p),u)*dot(f.u,v)>0,'inward facing bench')
+  }
+  if(service.type==='prayerNiche'){
+    const pulpit=fittings.find(f=>f.type==='minbar')
+    const feet=add(pulpit.p,v,-pulpit.d*.5-.619)
+    assert.ok(!space.solid(feet,y,.384),'pulpit approach')
+    assert.ok(dist(space.move(add(feet,v,-1.265),add([0,0],v,1.265),y,.334),feet)<.01)
+    const aligned=room.mats.filter(p=>Math.abs(dot(sub(p,service.p),u))<.05)
+    assert.equal(!!aligned.length,venue==='friday')
+    assert.ok(room.mats.length>60)
+    for(const p of room.mats){
+      assert.ok(dot(sub(service.p,p),v)>matLength*.5)
+      assert.ok(!fittings.some(f=>overlap(f,{p,u,w:matWidth,d:matLength},.14)))
+    }
+  }
+  if(venue==='carved-temple'){
+    const q=basis(service.p,u)
+    let p=q(-1.516,-1.428)
+    for(const next of [q(1.516,-1.428),q(1.516,1.428),q(-1.516,1.428),q(-1.516,-1.428)]){
+      p=space.move(p,sub(next,p),y,.334)
+      assert.ok(dist(p,next)<.01,'circuit around the lamps')
+    }
+  }
+}
+
 for(const [id,pews,stores,landmarks] of [
   ['bell-gable',1,5,{lectern:1}],
   ['stave',6,9,{timberPost:4,organ:1}],
   ['parish',22,12,{stonePier:4,font:1,votiveStand:1}],
-  ['basilica',22,10,{stonePier:8,highAltar:1,organ:1}]
-])test(id+' keeps the street entrance, pews, stairs and choir storage accessible',()=>{
+  ['basilica',22,10,{stonePier:8,highAltar:1,organ:1}],
+  ['onion',22,11,{drumPier:4,sanctuaryDoors:1,screenLeaf:2}],
+  ['folded',22,11,{organ:1,lectern:1}],
+  ['friday',0,8,{marblePost:4,prayerNiche:1,minbar:1}],
+  ['square-minaret',0,8,{arcadePost:8,prayerNiche:1,minbar:1}],
+  ['pagoda',0,8,{lacquerPost:4,gong:1}],
+  ['carved-temple',0,8,{carvedPost:8,lampStand:1,stoneShrine:1}]
+])test(id+' keeps the street entrance, aisles, stairs and storage accessible',()=>{
   const visit=inspectVisit(id)
   const {room:base,space,sector,door}=visit
   const deck=space.level(base,1)
   for(const [type,n] of Object.entries(landmarks))assert.equal(base.fittings.filter(f=>f.type===type).length,n,type)
-  assert.equal(!!base.gallery?.choir,id!=='bell-gable')
+  assert.equal(!!base.gallery?.worship,id!=='bell-gable')
+  if(base.gallery&&!base.gallery.choir)checkHall(visit)
   if(base.gallery)checkGallery(visit,deck)
   const seats=sector.fixtures.filter(f=>f.room===base.id&&f.type==='seat')
   assert.equal(seats.length,pews)
@@ -85,7 +132,7 @@ for(const [id,pews,stores,landmarks] of [
     for(const point of approaches(room.stairs))assert.ok(cells.some(p=>dist(p,point)<.326),'stair')
     if(room.gallery?.deck)for(const corner of room.gallery.ring){
       const target=add(corner,sub(corner,room.gallery.p),.19)
-      assert.ok(cells.some(p=>dist(p,target)<1.16),'choir corner')
+      assert.ok(cells.some(p=>dist(p,target)<1.16),'gallery corner')
     }
     if(!room.level)for(const seat of seats){
       const spot=add(seat.p,seat.front,seat.depth*.5+.438)
@@ -99,16 +146,16 @@ for(const [id,pews,stores,landmarks] of [
       const mesh=roomBatch(room,false,null,0,null,{coarse})
       assert.ok(mesh.data.every(Number.isFinite))
       assert.ok(mesh.indices.every(i=>i<mesh.data.length/STRIDE))
-      assert.ok(mesh.indices.length/3<(coarse?17000:24000))
+      assert.ok(mesh.indices.length/3<(coarse?10500:24000),room.id+' mesh budget')
     }
   }
   assert.equal(count,stores)
 })
 
-test('church fittings stay within their collision envelopes and mesh budgets',()=>{
-  for(const [type,[w,d,h]] of Object.entries(naveSizes)){
-    const f={type,p:[0,0],u:[1,0]},batch=new Batch([0,0]),layout=new BatchLayout([0,0])
-    navePiece(batch,f,0);navePiece(layout,f,0)
+test('worship fittings stay within their collision envelopes and mesh budgets',()=>{
+  const check=(draw,type,[w,d,h],prayer)=>{
+    const f={type,prayer,p:[0,0],u:[1,0]},batch=new Batch([0,0]),layout=new BatchLayout([0,0])
+    draw(batch,f,0);draw(layout,f,0)
     assert.ok(batch.n>12&&batch.n<8000,type)
     assert.equal(batch.n,layout.n)
     assert.equal(batch.indices.length,layout.indices.length)
@@ -119,4 +166,13 @@ test('church fittings stay within their collision envelopes and mesh budgets',()
       assert.ok(data[i+1]>=-.068&&data[i+1]<=h+.067,type)
     }
   }
+  for(const [type,size] of Object.entries(naveSizes))check(navePiece,type,size)
+  for(const [type,size] of Object.entries(prayerSizes))check(prayerPiece,type,size)
+  for(const id of ['friday','square-minaret'])check(prayerPiece,'prayerNiche',[2.24,.681,2.43],id)
+  check(prayerPiece,'lampStand',[1.61,1.12,1.91],'carved-temple')
+  check(prayerPiece,'gong',[1.957,.691,2.13],'pagoda')
+  check(prayerPiece,'desk',[1.92,.82,1.12],'pagoda')
+  check(prayerPiece,'pew',[2.76,.706,1.04],'folded')
+  check(prayerPiece,'lectern',[.851,.635,1.232],'folded')
+  check(prayerPiece,'organ',[2.38,.83,2.52],'folded')
 })

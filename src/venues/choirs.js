@@ -1,5 +1,6 @@
 import {add,at,basis,dot,normal,sub,TAU} from '../geo.js'
 import {T} from '../mesh.js'
+import {prayerVault} from './prayer-vaults.js'
 
 const oak=0x71412a,honey=0xb7834c,walnut=0x45251c,pine=0x27614f
 const brass=0xd6a050,gold=0xffcd70,ivory=0xf6e2bd,sandstone=0xb8a583
@@ -238,6 +239,7 @@ export function choirVault(m,room){
   if(room.level)return
   const {gallery:g,venue,y,stairs}=room
   const k=frame(m,g.p,g.u,y),r=g.w*.5,d=g.d*.5,top=stairs.rise+stairs.ceiling-.047
+  if(!g.choir)return prayerVault(k,room,top)
   const wood=venue==='stave'
   for(const s of [-1,1]){
     k.box(s*r,0,2.89,.341,g.d+.554,.194,wood?oak:ivory,wood?T.wood:T.ashlar)
