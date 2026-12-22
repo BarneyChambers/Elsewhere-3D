@@ -466,18 +466,25 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
   }
   function catalog(key){
     const owner=hostKey?key===hostKey:key===undefined
+    if(!store){
+      // Preview a temporary invite without claiming its guest seat or
+      // exposing the seed, host profile or any other live rooms.
+      if(owner||key===undefined)return {temporary:true}
+      const room=invite(key)&&rooms.get(key)
+      return room&&open(room.slots.get('host')?.socket)?{temporary:true,mode:room.game.mode}:null
+    }
     if(!owner&&!invite(key))return null
     const member=!owner&&dedicated&&store.member(key)
     if(member&&member.seat>=maxPlayers)return null
     const list=store.list(owner?undefined:key)
     if(!owner&&!list.length)return null
-    return list.map(world=>{
+    return {worlds:list.map(world=>{
       const room=rooms.get(member?.room??world.room)
       const online=connected(room).length
       return {...world,online}
-    })
+    })}
   }
-  return {close,catalog:store?catalog:null,
+  return {close,catalog,
     canDownload:key=>!!key&&(key===hostKey||rooms.has(key)||
       !!(store&&invite(key)&&(store.has(key)||store.member(key)?.seat<maxPlayers)))}
 }

@@ -23,7 +23,7 @@ import {trailPanel} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
-import {lobby,roomPause} from './coop-menu.js'
+import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
 import {jobPanel} from './unfinished.js'
@@ -533,6 +533,9 @@ export function panel(app){
         ${actions(app.saved?button('export','Export latest save','load'):'',button('import','Load file','import'),blocked?button('adjustPopulation','Set infected presence','settings','primary'):button('begin','Start game','arrow','primary'))}</div></div>`
       break
     }
+    case 'leaveWorld':
+      title='Leave world?';size='crewMenu';body=leaveWorldPrompt(exportStatus)
+      break
     case 'pause':
       if(app.online){
         title='Multiplayer';size='crewMenu';body=exportStatus+roomPause(app.online,g)
