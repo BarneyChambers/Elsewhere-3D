@@ -1290,6 +1290,24 @@ float bulbLight(vec3 n){
 ${motorFragment}
 ${windshieldFunctions}
 vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
+vec3 seaRock(vec3 face,vec3 n,vec3 pigment,float d,out float tide){
+   // The same tilted beds continue across the arch and isolated stacks.
+   // Fractures run down the face. Salt and damp follow the waterline
+   // rather than the perimeter of a particular course of triangles.
+   vec2 wall=vec2(abs(n.z)>.72?face.x:face.z,face.y);
+   float grain=mix(tex(2,face.zy*.41).g,tex(2,face.xy*.41).g,abs(n.z));
+   float chips=noise2(wall*vec2(3.9,6.4));
+   float crust=noise2(wall*vec2(1.7,2.6)+chips*.36);
+   float fault=noise2(wall*vec2(.81,.113)+crust*.47);
+   float vein=smoothstep(.31,.69,crust)*(1.-smoothstep(.017,.12,abs(fault-.49)));
+   float salt=noise2(wall*.58)*.54+grain*.32+chips*.2;
+   tide=face.y-salt*1.1;
+   vec3 body=strata(face,n,pigment,.54,d);
+   float close=1.-smoothstep(55.,205.,d);
+   body=mix(body,mix(pigment,vec3(.36,.34,.31),fault),.31);
+   body*=1.+close*((crust-.5)*.34+(chips-.5)*.18-.29*vein+.27*(salt-.45));
+   return body*mix(vec3(.46,.55,.55),vec3(1.),smoothstep(.25,1.68,tide));
+}
 #if defined(STAIR_SHADE) && !defined(TERRAIN)
  ${causticLight}
 #endif
@@ -1332,6 +1350,7 @@ void main(){
  float reflectivity=0.;
 #ifdef TERRAIN
  float waterFootprint=length(fwidth(vp.xz));
+ float mirrorRipple=0.;
  float bubbles=0.;
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
@@ -1493,6 +1512,7 @@ void main(){
      bool inland=riverBank.z<.0||(surveyed&&riverBank.z==.0&&inkCell.b<128.5/255.);
      vec3 ripples=smallWaves(n,uv,d,waterFootprint,(river||inland?.54:.87)+.27*rain+.38*storm);
      w=ripples.x+ripples.y;
+     if(!surveyed||inland)mirrorRipple=ripples.x-.5;
      albedo=vec3(.095,.191,.198)*(.84+w*.14);
      if(river){
        float depth=max(.0,vc.r*8.25-1.5);
@@ -1597,7 +1617,10 @@ void main(){
  bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
  bool rockSection=band==1.&&inkCell.b>.10;
- bool inclined=band>=211.&&band<255.&&m!=5&&!river;
+ // The same alpha range stores either dip or depth. An island sea
+ // cell can expose a dry cliff above its waterline. The original
+ // material still identifies the sounding, even after m becomes rock.
+ bool inclined=band>=211.&&band<255.&&(groundRed>>3)!=5&&m!=5&&!river;
  if(band==0.||inclined){
    int rock=int(mod(round(inkCell.r*255.),8.));
    // Interpolate exposure alone. Fetching the three RGB channels
@@ -1744,7 +1767,15 @@ void main(){
    albedo=dust*(.56+.68*tex(4,uv*.5).r+.44*noise2(uv*2.));
  }else if(m==0||m==1||m==2||m==6||m==7||m==10||m==18||m==19){
    float cliff=smoothstep(.094,.411,1.-abs(n.y));
-   if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
+   if(cliff>.01){
+     vec3 face=vec3(uv.x,vp.y,uv.y);
+     if(m==6&&abs(inkCell.b-129./255.)<.001){
+       float tide;
+       vec3 ledge=seaRock(face,n,vec3(.44,.412,.39),d,tide);
+       albedo=mix(albedo,ledge,cliff);
+       spec+=.22*cliff*(1.-smoothstep(.1,1.32,tide));
+     }else albedo=mix(albedo,escarpment(face,n),cliff);
+   }
  }
  // Water leaves a dark stain on gravel below tufts of bank grass. Break
  // the edge at two scales so furrows and urban paving stop above the river.
@@ -1813,6 +1844,9 @@ void main(){
      if(p.w>.064){
        vec2 ru=p.xy/p.w*.5+.5;
        if(m!=5)ru+=n.xz*.82;
+       // When fine normals filter out, keep a little of the broad chop
+       // in the reflected outline. Drop it before the horizon aliases.
+       else ru.y+=.012*mirrorRipple*smoothstep(.37,1.05,waterFootprint)*(1.-smoothstep(3.,7.,waterFootprint));
        float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
        vec3 reflectedScene=texture(mirror,clamp(ru,0.,1.)).rgb;
        reflections=mix(reflections,reflectedScene,inImage*.92);
@@ -2493,6 +2527,10 @@ void main(){
    albedo=passageStone(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,d,m==115);
    ao=m==115?.89:.76+.22*st.y;
    spec=m==115?.59:.048+.09*shelter;
+ }else if(m==${T.seaCliff}){
+   float tide;
+   albedo=seaRock(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,d,tide);
+   spec=.038+.21*wet+.32*(1.-smoothstep(.1,1.32,tide));
  }else if(m==107||m==108){
    albedo=strata(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,m==108?1.:0.,d);
    ao*=.64+.36*smoothstep(0.,.19,st.y);

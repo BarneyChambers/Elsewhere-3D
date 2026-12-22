@@ -116,7 +116,7 @@ export class Atlas{
     })
   }
   send(action,data={}){this.frame?.contentWindow?.postMessage({source:'elsewhere-game',action,...data,generator:GENERATOR_ID},'*')}
-  async show(seed,p){
+  async show(seed,p,z=16.5){
     const el=$('atlas')
     this.view=null;this.sent=false
     el.hidden=false
@@ -133,7 +133,7 @@ export class Atlas{
     if(this.frame!==frame)return
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
-    frame.dataset.viewport=viewParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.dataset.viewport=viewParams({seed,x:p[0],y:p[1],z})
     frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
     frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
     frame.srcdoc=viewerSource

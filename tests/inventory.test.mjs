@@ -228,6 +228,36 @@ test('Take all fills partial stacks without overfilling or destroying the remain
   assert.equal(collectNearby(g),0)
   assert.equal(packing(g).used,12)
 })
+test('Take all counts units on the ground even if several share a stack',()=>{
+  for(const n of [1,2]){
+    const g=world()
+    place(g,'x',[0,0],{beans:n})
+    assert.equal(collectNearby(g),n)
+    assert.equal(g.messages.at(-1).text,n===1?'Took 1 item':'Took 2 items')
+  }
+})
+test('Search exposes the slot budget, compatible stacks and auto-wear before the first transfer',t=>{
+  const {g,html}=openPack(t,{water:2,radio:11})
+  g.testKit=false
+  g.equip={}
+  const f=place(g,'x',[0,-1],{cell:1,water:1,boots:1,wire:2,empty:1,cloth:1,fuse:1})
+  f.kind='dropped'
+  const show=()=>panel({game:g,panelId:'loot',data:f})
+  show()
+  assert.match(html(),/12 \/ 12 slots · 0 free/)
+  assert.match(html(),/7 stacks<span>More below ↓/)
+  assert.match(html(),/data-do="take:cell"[^>]+disabled/)
+  assert.match(html(),/Pockets full · free 1 slot/)
+  assert.match(html(),/data-do="takeAmount:wire"[^>]+disabled/)
+  assert.doesNotMatch(html(),/data-do="take:(water|boots)"[^>]+disabled/)
+  assert.equal(g.give('radio',-1),true)
+  show()
+  assert.match(html(),/11 \/ 12 slots · 1 free/)
+  assert.doesNotMatch(html(),/data-do="take:cell"[^>]+disabled/)
+  g.cache[f.id]={cell:1}
+  show()
+  assert.match(html(),/1 stack<span>/)
+})
 test('spare clothing leaves the worn item in place and reordering survives a save',()=>{
   const g=world()
   g.give('vest');g.use('vest');g.give('coat')

@@ -181,6 +181,17 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .benefits{gap:6px 12px;margin:7px 0 12px;color:#afdbbb}
 .benefits span{display:inline-flex;align-items:center;gap:4px;font-size:15px;line-height:1}
 .benefits .caution{color:#ffad89}
+@media(max-height:680px) and (min-width:686px){
+ /* Keep the action row whole. Only a long description needs to scroll. */
+ .invInspect{display:flex;flex-direction:column;max-height:clamp(43%,167px,52%);padding-top:5px}
+ .invFacts{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332}
+ .invFacts .invIdentity .painted{width:40px}
+ .invFacts .saleNote{margin-top:3px}
+ .invFacts p,.invFacts .benefits{margin:4px 0 6px}
+ .invInspect[data-overflow]::after{content:'More details ↑';font:600 14px/1.15 Barlow;color:var(--warm);margin:3px 0;order:1}
+ .invInspect[data-more]::after{content:'More details ↓'}
+ .invActions{order:2;flex:none;gap:5px}
+}
 .recipes .item.ready>svg{color:#acdeb8}
 .painted.preserved{position:relative}
 .painted.preserved::after{content:"";position:absolute;left:8%;right:8%;bottom:15%;height:11%;background:#d8ae68;border-block:1px solid #582e1a;transform:rotate(-9deg)}
@@ -400,6 +411,36 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .amountRow,.depositRow{display:flex;gap:6px;align-items:center}
 .amountRow .item,.depositRow .deposit{flex:1;min-width:0}
 .amountRow .item>span,.vicTake>span{min-width:0;overflow-wrap:anywhere}
+.searchCount{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:600 16px/1.2 Barlow;color:var(--paper);margin-bottom:8px}
+.searchCount span{color:var(--warm);visibility:hidden}
+[data-more]>.searchCount span{visibility:visible}
+.amountRow .searchItem:disabled{cursor:default;background:#131c22;border-color:#9b775f;opacity:1}
+.item.searchItem .packLimit{font-weight:600;color:#ffc196}
+.amountRow .moveCount:disabled{cursor:default;opacity:.65}
+#panel[data-panel-kind=loot]>.sheet{container:sheet / inline-size}
+:root[data-contrast=high] #panel :is(.amountRow button,.packSlot,.vicTake,.invFacts):focus-visible{
+ outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #05131a!important
+}
+@media(max-width:760px){
+ /* A transfer notice needs its own line outside the title and stack count. */
+ #panel[data-panel-kind=loot]{padding-block:2vh 56px}
+ #panel[data-panel-kind=loot]>.sheet{max-height:calc((98dvh - 56px) / var(--menu-scale))}
+ #panel[data-panel-kind=loot]:not([hidden])~#messages{top:auto;bottom:4px;right:4vw;max-width:92vw;zoom:1;font-size:min(20px,16px * var(--hud-scale))}
+ #panel[data-panel-kind=loot]~#messages span{padding:4px 8px}
+}
+@container sheet (max-width:330px){
+ #panel[data-panel-kind=loot] .sheet>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #panel[data-panel-kind=loot] .sheet>header>div{display:contents}
+ #panel[data-panel-kind=loot] .sheet>header h2{grid-column:1/-1;grid-row:2;margin:0;font-size:clamp(21px,12cqi,34px);overflow-wrap:anywhere}
+ #panel[data-panel-kind=loot] .eyebrow{letter-spacing:.06em}
+ #panel[data-panel-kind=loot] .eyebrow:before{display:none}
+ .amountRow .item.searchItem{padding:7px;gap:6px}
+ .amountRow .item.searchItem>svg{display:none}
+}
+@container sheet (max-width:255px){
+ .amountRow .searchItem .painted{display:none}
+ .amountRow .searchItem b{font-size:11px}
+}
 .vicTake{min-width:0}
 .vicTake:has(.stackNote){flex-wrap:wrap;row-gap:0}
 .vicTake .stackNote{flex-basis:100%}

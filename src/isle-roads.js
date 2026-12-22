@@ -117,7 +117,7 @@ function arch(tile,f){
       edge.push([a[0],b[0]])
       for(let k=1;k<a.length;k++){
         const c=[0,0x554e46,0x625749,0x786553,0x685e56,0x81775f][k]
-        m.quad(a[k-1],b[k-1],b[k],a[k],c,T.gorgeWall,run/segments/3,(a[k][1]-a[k-1][1])/3)
+        m.quad(a[k-1],b[k-1],b[k],a[k],c,T.seaCliff,run/segments/3,(a[k][1]-a[k-1][1])/3)
       }
       const l=add(lerp(...f.p,i/segments),v,s*4.7)
       const r=add(lerp(...f.p,(i+1)/segments),v,s*4.7)
@@ -129,7 +129,7 @@ function arch(tile,f){
       }
     }
     const [[a,b],[c,d]]=edge
-    m.quad(a,b,d,c,0x59534b,T.gorgeWall,.57,4)
+    m.quad(a,b,d,c,0x59534b,T.seaCliff,.57,4)
     if(Math.min(a[1],b[1],c[1],d[1])<1.6)tile.solid(add(q,v,-5.6),add(q,v,5.6),-1.7,h+1.7,null,.46)
   }
 }
@@ -209,7 +209,7 @@ export function islandRoad(tile,f){
   if(role==='arch')arch(tile,f)
   const raised=+f.tags.layer>0||timber||role==='arch'||k.glass
   const stairs=f.tags.highway==='steps'
-  const mat=timber?T.boards:role==='arch'?T.gorgeWall:f.tags.surface==='gravel'||f.tags.surface==='dirt'?T.gravel:
+  const mat=timber?T.boards:role==='arch'?T.seaCliff:f.tags.surface==='gravel'||f.tags.surface==='dirt'?T.gravel:
     drive?T.asphalt:stairs?T.ashlar:T.paving
   const colour=f.id.includes('/court/')?0x86756b:timber?0xad8053:role==='arch'?0x736958:mat===T.gravel?0xb29576:drive?0x646465:0xc3b59f
   sections(tile,f,role==='arcade'||k.glass?5:8,e=>{

@@ -230,6 +230,10 @@ Hold **Shift** while aiming through any sight or over your shoulder to stop sway
 
 ## Pockets and looting
 
+Press **E** to use the action shown. When several targets are in reach, use **[** and **]** to choose one or **Esc** to cancel your choice. If you leave supplies behind after searching, press **E** again from the same spot to reopen the container.
+
+**Search** shows the number of stacks, your carried weight and your free slots. Scroll when you see **More below**. Select an item to take one or use **Qty** to choose how many. With no free slots you can still add to a stack that has room. A blocked item tells you what to free up.
+
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
 
 Gold marks valuables and local requests. Green marks immediate needs or extra storage compared with what you wear. Orange warns about unsafe food and water. A low resale price can still be a good find when you're hungry, hurt or short of crafting materials.

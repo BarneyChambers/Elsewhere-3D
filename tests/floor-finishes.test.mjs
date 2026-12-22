@@ -5,9 +5,9 @@ import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {visitRun,positionVisit} from '../src/benchmark-camera.js'
-import {area,contains,rect,tile} from '../src/geo.js'
+import {area,basis,contains,dir,dot,normal,rect,sub,tile} from '../src/geo.js'
 import {Batch,T,STRIDE} from '../src/mesh.js'
-import {layFloor} from '../src/room-style.js'
+import {layFloor,floorShadow} from '../src/room-style.js'
 import {livingSpace} from '../src/garage-space.js'
 import {galleryFloor} from '../src/gallery.js'
 import {wellOpening} from '../src/stairs.js'
@@ -95,4 +95,35 @@ test('home textiles are supported, clear of walls and free from workshop paint',
     floorTextiles(m,r,{trim:0x493f37,spot:0x985d37,ink:0x213b46})
   }
   assert(rugs>70,'retain woven surfaces')
+})
+
+test('contact shadows respect both sides of rotated tile boundaries and keep the floor texture aligned',()=>{
+  const origin=[2216080,-9039197],u=dir(.349),q=basis(origin,u)
+  const fields=[{p:q(0,0),u,w:1.46,d:2.65,color:0x879d9a,tex:T.ceramic},
+    {p:q(1.1,.4),u:normal(u),w:1.2,d:.57,color:0xb2a28b,tex:T.terrazzo}]
+  const room={p:[q(-3,-5)],u:dir(.87),y:164,finish:{fields,color:0x7a573e,tex:T.fir}}
+  for(const angle of [.349,1.05,2.41]){
+    const m=new Batch(origin)
+    const f={p:q(.76,.3),u:dir(angle),w:1.26,d:.57}
+    floorShadow(m,room,f)
+    const {data,indices}=m.bake(),used=new Set()
+    let total=0
+    for(let i=0;i<indices.length;i+=3){
+      const offsets=Array.from(indices.slice(i,i+3),k=>k*STRIDE)
+      const tri=offsets.map(k=>[data[k]+origin[0],data[k+2]+origin[1]])
+      total+=Math.abs(area(tri.map(p=>sub(p,origin))))
+      const center=[0,1].map(j=>(tri[0][j]+tri[1][j]+tri[2][j])/3)
+      const field=fields.find(r=>contains(center,rect(r.p,r.u,r.w,r.d)))
+      const axis=field?.u||room.u
+      for(const [j,k] of offsets.entries()){
+        used.add(data[k+8])
+        assert.equal(data[k+8],field?.tex??room.finish.tex)
+        const delta=sub(tri[j],room.p[0])
+        assert(Math.abs(data[k+6]-dot(delta,axis))<.00001)
+        assert(Math.abs(data[k+7]-dot(delta,normal(axis)))<.00001)
+      }
+    }
+    assert.equal(used.size,3)
+    assert(Math.abs(total-(f.w+.307)*(f.d+.307))<.00001)
+  }
 })
