@@ -113,13 +113,13 @@ async function respond(page,req,res,gate,catalog,ready,web){
       'Set-Cookie':gate.cookie+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800'}).end()
   }
   if(!['GET','HEAD'].includes(req.method))return res.writeHead(405,{Allow:'GET, HEAD'}).end()
-  if(path==='/worlds'&&catalog){
+  if(path==='/worlds'){
     res.setHeader('Cache-Control','no-store')
     const auth=req.headers.authorization
     const key=auth===undefined?undefined:auth.match(/^Bearer ([0-9a-f]{32}|[0-9a-f]{64})$/)?.[1]||null
-    const worlds=catalog(key)
-    if(!worlds)return res.writeHead(403).end()
-    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({worlds}))
+    const preview=catalog(key)
+    if(!preview)return res.writeHead(403).end()
+    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(preview))
   }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
   const photo=path.startsWith('/postcards/')

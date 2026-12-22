@@ -297,8 +297,9 @@ class App{
     document.title='Elsewhere 3D'
   }
   async lobby(room=null){
+    if(this.online?.state==='closed')this.online=null
     const data={room,seed:randomSeed(),name:room?'Guest':'Host',
-      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
+      dna:this.dna,outfit:this.dna?this.outfit:room?'female-mechanic':'hiker',mode:room?null:'explore',checking:location.protocol!=='file:'}
     this.show('multiplayer',data)
     if(!data.checking)return
     try{
@@ -306,15 +307,16 @@ class App{
       const response=await fetch('/worlds',{cache:'no-store',signal:AbortSignal.timeout(10000),
         headers:key?{Authorization:'Bearer '+key}:{}})
       if(response.ok){
-        const {worlds}=await response.json()
+        const {worlds,mode}=await response.json()
         data.worlds=worlds
-        data.pick=!room&&worlds.length>0
-        if(room&&worlds[0]?.name){
+        data.pick=!room&&worlds?.length>0
+        if(room)data.mode=worlds?.[0]?.game?.mode??mode
+        if(room&&worlds?.[0]?.name){
           data.returning=true
           data.name=worlds[0].name;data.outfit=worlds[0].outfit
         }
-      }else if(response.status===403){
-        data.error=room?'This invite is unavailable. Ask for a new link.':'Open your private host shortcut or use an invite to join a world.'
+      }else if(response.status===403||room&&response.status===404){
+        data.error=room?'This invite is unavailable or expired. Ask the host for a new invite.':'Open your private host shortcut or use an invite to join a world.'
       }else if(response.status!==404)throw Error()
     }catch{data.error='Could not reach your worlds. Check your connection and try again.'}
     data.checking=false
@@ -341,7 +343,13 @@ class App{
       d.outfit=rigs.value
       const code=$('crewDNA').value.trim()
       const profile=code&&parseSurvivor(code,d.outfit,[...rigs.options].map(o=>o.value))
-      if(code&&!profile){$('crewProblem').textContent='Invalid survivor code.';return}
+      if(code&&!profile){
+        const field=$('crewDNA')
+        field.setAttribute('aria-invalid','true')
+        $('crewCodeError').textContent='Invalid survivor code. Copy a code from Survivor studio or clear this field to use the selected outfit.'
+        field.focus();field.select()
+        return
+      }
       d.dna=profile?.dna
       if(profile)d.outfit=profile.outfit
     }
@@ -357,6 +365,10 @@ class App{
     $('crewProblem').textContent='Connecting…'
     const session=this.online=new CoopSession({hello,origin:location.origin,change:()=>{
       if(this.online!==session)return
+      if(this.panelId==='multiplayer'&&d.room&&session.state==='closed'){
+        d.error=session.problem
+        this.online=null
+      }
       if(this.panelId==='multiplayer'&&(!session.host||selected)&&session.state==='online'){
         this.setOut()
       }else if(this.panelId==='multiplayer'||this.panelId==='pause')panel(this)
@@ -770,6 +782,8 @@ class App{
     if(status)status.textContent=text
   }
   async export(selected,current){
+    const leave=this.panelId==='leaveWorld'&&$('panel').querySelector('[data-do="quit"]')
+    if(leave)leave.disabled=true
     this.exportStatus('Preparing your backup…')
     try{
       const source=selected||this.game||this.saved
@@ -778,6 +792,7 @@ class App{
       const data=await backupBody(this,selected,current)
       if(current()&&data)this.exportStatus(label+' · '+downloadNotice(downloadJSON(document,data,name),name))
     }catch(error){if(current())this.exportStatus(exportProblem(error))}
+    finally{if(leave&&current())leave.disabled=false}
   }
   fileOrigin(action){
     if(this.panelId!=='new'&&this.panelId!=='saves')return this.data?.fileOrigin
@@ -802,13 +817,13 @@ class App{
     if(this.panelId==='pack'&&['craft','journal'].includes(id)){
       this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
     }else if(!['craft','journal'].includes(id))this.packReturn=null
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))
-      this.pauseFocus=rememberPanel($('panel'))
+    const fromPause=this.panelId==='pause'&&['guide','settings','atlas','photo','recovery','leaveWorld'].includes(id)
+    if(fromPause)this.pauseFocus=rememberPanel($('panel'))
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
       this.game.glasses=0
-      if(!['photo','pause','settings','defaults','guide','recovery'].includes(id))this.game.reload=null
+      if(!['photo','pause','settings','defaults','guide','recovery','leaveWorld'].includes(id))this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
@@ -824,7 +839,7 @@ class App{
     }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
+    if(fromPause)this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(id==='map')this.map?.dispose()
@@ -1131,6 +1146,10 @@ class App{
       const next=retryRun(g,crypto.getRandomValues(new Uint32Array(1))[0])
       this.home()
       await this.start(next)
+    }
+    else if(cmd==='leaveWorld'&&this.panelId==='pause'&&this.online&&!this.online.durable&&!this.online.host){
+      this.show('leaveWorld')
+      $('panel').querySelector('.actions [data-do="close"]').focus()
     }
     else if(cmd==='recovery'&&this.panelId==='pause'&&!g.benchmark){
       this.show('recovery',recoveryPlan(g))
@@ -1560,6 +1579,10 @@ class App{
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
+      if(el.id==='crewDNA'&&el.hasAttribute('aria-invalid')){
+        el.removeAttribute('aria-invalid')
+        $('crewCodeError').textContent=''
+      }
       if(el.id==='recipeSearch'&&this.panelId==='craft'&&!e.isComposing){
         const pos=el.selectionStart
         this.recipeSearch=el.value;this.selected=null;panel(this)
