@@ -90,6 +90,13 @@ function waterChart(c,features,clock,shape,point,label,outside){
   return stage
 }
 
+// Use the same signed, rounded metre values in the start preview and in
+// New game. Keep the underlying camera at full precision, including zoom.
+const groupedMetres=new Intl.NumberFormat('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1})
+export function atlasPosition(x,y){
+  return [x,y].map((n,i)=>'<bdi dir="ltr" translate="no">'+(i?'Y ':'X ')+groupedMetres.format(+metres(n))+' m</bdi>').join(' ')
+}
+
 let viewerSource
 export class Atlas{
   constructor(app){
@@ -109,13 +116,29 @@ export class Atlas{
       const g=app.game
       const same=g&&g.seed===q.seed
       const route=same&&(q.journey?.length>1||q.plan?.mode==='indoor')
-      update('where3d',identifier(q.seed)+'<small dir="ltr" translate="no">'+metres(q.x)+' m E  /  '+metres(q.y)+' m S</small>')
-      update('atlasActions',(same?square('locateAtlas','crosshair','Centre on survivor')+button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
-        button('travel',same?'Travel here':'Play here','compass','primary'))
+      const label=same?'Destination':'Start'
+      update('where3d',q.pending?'Preview the edited seed first':
+        label+'<small data-x="'+q.x+'" data-y="'+q.y+'">'+atlasPosition(q.x,q.y)+'</small>')
+      update('atlasActions',(!q.pending&&same?square('locateAtlas','crosshair','Centre on survivor')+
+        button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
+        button('travel',q.pending?'Preview seed':same?'Travel to centre':'Play at centre',q.pending?'map':'compass','primary'))
       if(same&&!this.sent){this.send('progress',{seed:g.seed,progress:g.snapshot()});this.sent=true}
     })
   }
   send(action,data={}){this.frame?.contentWindow?.postMessage({source:'elsewhere-game',action,...data,generator:GENERATOR_ID},'*')}
+  // Read synchronously at activation. A user can pan or type just before
+  // clicking, between the frame's ordinary progress updates.
+  current(){
+    if(!this.view)return null
+    const q=this.frame?.contentWindow?.atlasView?.()??this.view
+    return q.generator===GENERATOR_ID?q:null
+  }
+  destination(){
+    const q=this.current()
+    if(!q?.pending)return q
+    this.send('applySeed')
+    return null
+  }
   async show(seed,p,z=16.5){
     const el=$('atlas')
     this.view=null;this.sent=false
@@ -133,14 +156,21 @@ export class Atlas{
     if(this.frame!==frame)return
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
-    frame.dataset.viewport=viewParams({seed,x:p[0],y:p[1],z})
+    const resume=!this.app?.game&&this.menuCamera
+    frame.dataset.viewport=viewParams(resume||{seed,x:p[0],y:p[1],z})
     frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
     frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
     frame.srcdoc=viewerSource
   }
   hide(){
+    const view=this.current()
+    if(view&&!this.app?.game){
+      const {seed,x,y,z}=view
+      this.menuCamera={seed,x,y,z}
+    }
     this.frame?.remove()
-    this.frame=null;$('atlas').hidden=true
+    this.frame=this.view=null
+    $('atlas').hidden=true
   }
 }
 const ridingModes={cycle:'Cycle route',park:'Park and walk',parkTransit:'Cycle then transit',

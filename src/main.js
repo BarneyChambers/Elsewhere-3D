@@ -73,7 +73,7 @@ import {Generator} from './files.js'
 import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
 import {Atlas} from './map.js'
-import {panel,modes,updateSaveStep} from './panels.js'
+import {panel,modes,updateSaveStep,seedLinkWarning} from './panels.js'
 import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
 import {mixDefaults} from './audio-mixer.js'
@@ -81,7 +81,7 @@ import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from 
 import {esc,icon,identifier} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {viewSeed} from '../Elsewhere/app/view-link.js'
-import {readLocation} from './location.js'
+import {readLocation,unrecognisedLocation} from './location.js'
 import {onObservationDeck} from './levels.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {FlightSurvey} from './flight-survey.js'
@@ -814,6 +814,7 @@ class App{
     this.photo?.dispose();this.photo=null
     if(id==='new'&&this.panelId!=='new'&&!this.online&&this.data?.fileOrigin?.id!=='new'){
       this.cancelledSetup=null
+      this.unconfirmedLink=null
       if(data?.draft)Object.assign(this,data.draft)
       else{
         const look=readStarterLook()
@@ -1042,7 +1043,17 @@ class App{
         this.rules=standardRules;this.rulesOpen=false
         this.seed=randomSeed();this.point=this.link=null;this.siege=false;this.mode='survival';this.show('new')
       }
+    }else if(cmd==='literalSeed'&&this.panelId==='new'&&this.unconfirmedLink){
+      this.unconfirmedLink=null
+      panel(this)
+      $('seed').focus()
     }else if(cmd==='begin'||cmd==='retry'){
+      if(cmd==='begin'&&this.unconfirmedLink&&$('seed')){
+        $('seed').focus()
+        $('seed').select()
+        $('spawnNote').scrollIntoView({block:'nearest'})
+        return
+      }
       const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
       if(cmd==='retry'){
         if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
@@ -1109,7 +1120,7 @@ class App{
       panel(this)
       if(previous)$('panel').querySelector('[data-do="encounter:'+previous+'"]')?.focus()
     }
-    else if(cmd==='roll'){this.point=this.link=null;this.seed=randomSeed();panel(this)}
+    else if(cmd==='roll'){this.unconfirmedLink=this.point=this.link=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
       try{
         const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
@@ -1379,7 +1390,7 @@ class App{
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
-    }else if(cmd==='travel')await this.travel()
+    }else if(cmd==='travel')await this.travel(this.atlas.destination())
     else if(cmd==='reviewTravel'&&this.panelId==='travelFailed'){
       const {q,platform}=this.data.request
       if(q&&!q.airfield&&!platform&&!g.trainTrip)this.show('atlas',{p:[q.x,q.y],z:q.z})
@@ -1585,7 +1596,8 @@ class App{
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
-        const link=!e.isComposing&&readLocation(el.value)
+        this.unconfirmedLink=unrecognisedLocation(el.value)?el.value:null
+        const link=!this.unconfirmedLink&&!e.isComposing&&readLocation(el.value)
         if(link){
           this.link=link;this.seed=link.seed;this.point=link.point
           if(link.view)this.mode='explore'
@@ -1593,7 +1605,7 @@ class App{
           $('seed').focus()
         }else{
           this.seed=viewSeed(el.value);this.point=this.link=null
-          if($('spawnNote'))$('spawnNote').innerHTML=el.value.trim().length>80?
+          if($('spawnNote'))$('spawnNote').innerHTML=this.unconfirmedLink?seedLinkWarning(this.seed):el.value.trim().length>80?
             'Long seed. Starting with '+identifier(this.seed)+'.':'Start in a random settlement generated from this seed.'
         }
       }

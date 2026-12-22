@@ -188,13 +188,32 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .conditionGuide{margin:12px 0}
 .conditionGuide summary{padding:10px 0;color:#ffcf96;cursor:pointer}
 .conditionGuide summary:focus-visible{outline:2px solid currentColor}
-#atlas{z-index:6;background:#101614;display:flex;flex-direction:column}
-#atlas iframe{display:block;flex:1;border:0;width:100%}
-.atlasbar{display:flex;align-items:center;gap:12px;min-height:65px;padding:10px 19px;background:#141b19;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.atlasbar .button{font-size:16px;min-height:40px;padding:10px 16px}
+#atlas{z-index:6;background:#0b2532;display:flex;flex-direction:column}
+#atlas iframe{display:block;flex:1;min-height:0;border:0;width:100%}
+#atlas .atlasbar{position:absolute;inset:0 0 auto;z-index:1;display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;background:transparent;pointer-events:none}
+.atlasbar>*{pointer-events:auto}
+#atlasActions{display:flex;align-items:center;gap:8px;flex:none}
+.atlasbar .button{font:600 12px/1.1 system-ui,sans-serif;letter-spacing:.045em;gap:7px;min-height:38px;padding:8px 11px;white-space:nowrap}
+.atlasbar .button:not(.primary){background:#0b2532;color:#f7edd4;border-color:#a58459}
+.atlasbar .button:not(.primary):hover{background:#74351d}
+.atlasbar .square{width:38px;height:38px}
 bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-spacing:normal;overflow-wrap:anywhere}
-#where3d{flex:1;min-width:0;letter-spacing:.035em;overflow-wrap:anywhere}
-#where3d small{display:block;letter-spacing:.04em;color:#b5bbb4}
+#where3d{margin-left:auto;min-width:0;color:#ffcf69;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.035em}
+#where3d small{display:flex;column-gap:10px;flex-wrap:wrap;color:#f7edd4;letter-spacing:0;font:var(--mono)}
+#where3d bdi{white-space:nowrap}
+@media(max-width:900px){
+ #atlas .atlasbar{padding:6px;gap:8px;min-height:50px}
+ #atlasActions{gap:4px}
+ .atlasbar .button{padding:6px 8px;font-size:11px}
+ #atlasActions [data-do="pinAtlas"] span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-width:520px){
+ #atlas .atlasbar{gap:5px}
+ #atlas .atlasbar .button{padding:6px;font-size:11px;letter-spacing:0;min-height:34px}
+ #atlas .atlasbar .button:not([data-do="pinAtlas"]) svg{display:none}
+ #where3d{font-size:11px}
+ #where3d small{font-size:10px}
+}
 #aimcenter{position:absolute;left:50%;top:calc(50% + 32px);transform:translate(-50%,-50%);pointer-events:none;border-radius:100%;color:#dc582f;filter:drop-shadow(0 1px 2px #fff)}
 #fieldmap{width:100%;height:min(49vh,580px);background:#202c29;cursor:crosshair;touch-action:none}
 #routestatus{max-width:100%;overflow-wrap:anywhere}
@@ -432,9 +451,6 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
  #needs{gap:12px}
  #prompts{font-size:15px}
  #messages{top:26%}
- #where3d{display:none}
- .atlasbar{gap:6px;padding:7px}
- .atlasbar .button{font-size:13px;padding:6px 8px}
 }
 :root[data-motion=reduced] *{transition:none!important;animation:none!important}
 :root[data-motion=reduced] #embers{display:none}

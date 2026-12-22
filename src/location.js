@@ -30,3 +30,12 @@ export function readLocation(input){
   return result
 }
 
+
+// A pasted address with missing or corrupt coordinates must not silently
+// become the name of a new world. A seed-only fragment is still valid.
+export function unrecognisedLocation(input){
+  const value=input.trim()
+  if(!/^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|[?#]?(?:seed|x|y|z)=)/i.test(value)&&!/[?#]seed=/.test(value))return false
+  const link=readLocation(value)
+  return !link||(!link.point&&/[#?&](?:x|y)=/i.test(value))
+}

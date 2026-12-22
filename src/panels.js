@@ -56,7 +56,7 @@ import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
-import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
+import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
 import {encounters,needsPursuit} from './encounter-visits.js'
@@ -378,6 +378,11 @@ function bindSaves(host){
 }
 
 const exportStatus='<p class="note" role="status" id="exportStatus" aria-atomic="true"></p>'
+export function seedLinkWarning(seed){
+  return 'This link has no valid Elsewhere destination. Correct the link or start in a random settlement using '+
+    identifier(seed)+' as the seed. <button type="button" class="unpin" data-do="literalSeed">Use as seed text</button>'
+}
+
 export function panel(app){
   hideBoatStage(app)
   const g=app.game,id=app.panelId,settings=app.settings
@@ -518,9 +523,9 @@ export function panel(app){
         }).join('')}</div>
         ${starts}
         ${hr}
-        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" aria-describedby="spawnNote" translate="no" dir="auto" spellcheck="false" autocapitalize="off" maxlength="2048" placeholder="Random seed" value="${esc(app.unconfirmedLink||app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         ${app.mode==='explore'&&!app.online?'<p class="note"><button type="button" data-do="startSkiff" class="unpin">Start a sea trial</button> &nbsp; Reed Skiff in Claymoor · Separate trip</p>':''}
-        <p class="note" id="spawnNote" role="status">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+coordinates(app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        <p class="note" id="spawnNote" role="status">${app.unconfirmedLink?seedLinkWarning(app.seed):app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+atlasPosition(...app.point)+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>`
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick">${destination}
         ${app.mode==='survival'?rulesPanel(app.rules,blocked||app.rulesOpen):''}
@@ -539,7 +544,7 @@ export function panel(app){
         break
       }
       title='Paused';size='soloPause'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+exportStatus+`<p style="margin-bottom:18px">${identifier(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -704,7 +709,7 @@ export function panel(app){
       if(app.data.diagram){
         const {diagram,id}=app.data
         tag='UNDERGROUND   /   '+diagram.lines.length+' lines   /   '+diagram.stations.length+' stops'
-        body=metroMap(diagram,id)+actions(close,button('atlas','World atlas','globe'))
+        body=metroMap(diagram,id)+actions(close,button('atlas','World atlas','map'))
         break
       }
       const lift=fixture.levels&&!selected
@@ -716,16 +721,16 @@ export function panel(app){
           '</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
       if(lift&&fixture.viewing){
         tag='Observation tower  /  Lift A'
-        body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p class="note">The deck is '+fixture.viewing+' m above the plaza. Landing elevations are measured from sea level.</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       if(lift&&fixture.level!==1){
         tag='S1  /  Monorail  /  Lift '+fixture.code
-        body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       if(!trips?.length){
-        body=liftPanel+'<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','map'))
         break
       }
       const duration=t=>t.minutes<60?t.minutes+' min':Math.floor(t.minutes/60)+' h '+pad2(t.minutes%60)+' min'
@@ -757,7 +762,7 @@ export function panel(app){
         if(planned>0)rows.unshift(...rows.splice(planned,1))
         body=liftPanel+(approach?'<p class="note">'+approach+'</p>':'')+
           '<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
-          '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','globe'))
+          '<div class="list">'+rows.join('')+'</div>'+actions(close,button('atlas','World atlas','map'))
       }
       break
     }
