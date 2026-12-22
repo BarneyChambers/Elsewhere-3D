@@ -75,7 +75,7 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   else if(shed)model=fieldStation(frame,code)
   else if(residential)model=homeModel(f.tags,frame,code)
   else if(rural)model=farmModel(type,frame,code)
-  else if(works)model=factoryModel(type,frame,company)
+  else if(works)model=factoryModel(f,frame,company)
   else if(!facility&&!role)model=leaseModel(frame,code)
   else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
   else model=educationModel(type,frame,code,role)||!facility&&(serviceModel(role,frame)||shopModel(f.tags,role,frame,code))

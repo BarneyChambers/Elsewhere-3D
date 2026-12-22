@@ -24,7 +24,7 @@ import {mall} from '../src/venues/mall.js'
 import {mallSizes,mallFeature,mallKiosk} from '../src/venues/mall-shops.js'
 import {farms} from '../src/venues/farms.js'
 import {farmLeaf} from '../src/venues/farm-front.js'
-import {industry} from '../src/venues/industry.js'
+import {industry,factoryModel} from '../src/venues/industry.js'
 import {machineSizes,machinePiece} from '../src/venues/machines.js'
 import {companies} from '../src/companies.js'
 import {sports} from '../src/venues/sport.js'
@@ -261,12 +261,26 @@ test('industrial additions respect the actual company, authored roof and stock k
   assert.equal(room.business,'bicycle')
   assert.ok(room.fittings.some(f=>f.machine==='frame-shop'))
   assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'&&c.company===room.company))
-  const site={id:'works',p:rect(centre,axis,23,14),tags:{building:'industrial','roof:shape':'flat'}}
+  const site={id:'works/lot4-0',p:rect(centre,axis,32,24),tags:{building:'industrial','roof:shape':'flat'}}
   const forType=tags=>venueSite({...site,tags:{...site.tags,...tags}},roofPlan(site),null,room.company)
   assert.equal(forType({})?.model.id,'frame-shop')
+  assert.equal(venueSite({...site,p:rect(centre,axis,23,14)},roofPlan(site),null,room.company),undefined)
   assert.equal(forType({building:'warehouse'})?.model.id,'cycle-depot')
   assert.equal(forType({'roof:shape':'sawtooth'}),undefined)
   assert.equal(venueSite(site,roofPlan(site),'bicycle',null),undefined)
+})
+
+test('industrial streets keep ordinary neighbours between plants without changing the employer',()=>{
+  for(const model of industry){
+    const company=companies.findIndex(c=>c.business===model.work)
+    const tags={building:model.storehouse?'warehouse':'industrial'}
+    const select=(index,area)=>factoryModel({id:'block/lot3-'+index,tags},{w:20,d:area/20},company)
+    assert.equal(select(0,model.minArea-1),undefined,model.id)
+    assert.equal(select(0,model.minArea),model,model.id)
+    assert.equal(select(1,950),undefined,model.id)
+    assert.equal(select(2,1500),['sorting','cannery'].includes(model.id)?undefined:model,model.id)
+    assert.equal(select(3,391),model.id==='spares'?model:undefined,model.id)
+  }
 })
 
 test('farm roof support interpolates each visible slope, including the gambrel shoulders',()=>{
