@@ -51,7 +51,7 @@ test('each building has a distinct model, identifier, and street visit',()=>{
 test('angled postcards face a clear walk to the advertised door past parked vehicles',()=>{
   const stop={w:false,a:false,s:false,d:false},walk={...stop,w:true}
   for(const id of [
-    'stave','basilica','folded','carved-temple','observatory','botanical',
+    'stave','basilica','folded','carved-temple','observatory','ateliers','botanical',
     'children','chemist','boxing','cold-store','air-cargo','dairy'
   ]){
     const {seed,point,space,door}=inspectVisit(id)
