@@ -53,6 +53,43 @@ const download=async(target,file)=>{
   record(file)
   return job.suggestedFilename()
 }
+// Recreate the short-display fight with real captions and the normal
+// keyboard bindings. Keep the clean profile's original settings afterwards.
+const compact=async on=>{
+  await click('settings')
+  const option=key=>p.locator('[data-option="'+key+'"]')
+  await option('hudScale').selectOption(on?'150':'100')
+  await option('captionMode').selectOption(on?'2':'0')
+  await p.keyboard.press('Escape')
+  await p.setViewportSize(on?{width:800,height:480}:{width:1280,height:720})
+}
+const reloadCheck=async()=>{
+  await p.keyboard.down('s')
+  await p.keyboard.down('t')
+  try{
+    await p.locator('#loadNotice .empty').waitFor({timeout:8000})
+    await p.keyboard.up('t')
+    await p.locator('#soundCaptions li').first().waitFor({timeout:5000})
+    for(const state of ['empty','loading']){
+      if(state==='loading')await p.keyboard.press('r')
+      const cue=p.locator('#loadNotice .'+state)
+      await cue.waitFor({timeout:4000})
+      const overlaps=await cue.evaluate(e=>{
+        const a=e.getBoundingClientRect()
+        const panels=document.querySelectorAll('#ammoHud,#soundCaptions,#telemetry,#playMessages,#minimap,#reticle')
+        return [...panels].filter(el=>{
+          const b=el.getBoundingClientRect()
+          return Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)
+        }).map(el=>el.id)
+      })
+      record('compact reload '+state,{overlaps})
+      assert.deepEqual(overlaps,[])
+    }
+  }finally{
+    await p.keyboard.up('t')
+    await p.keyboard.up('s')
+  }
+}
 const menu=async()=>{
   await action('new').waitFor()
   assert.equal(await p.locator('#home-footer b[title]').getAttribute('title'),manifest.build)
@@ -64,9 +101,10 @@ try{
   await menu()
   await snap('home')
   for(const mode of ['explore','survival','horde']){
+    if(mode==='horde')await compact(true)
     await click('new')
     await click('mode:'+mode)
-    await p.fill('#seed',mode==='explore'?'#seed=Halcyon&x=0&y=0&z=16':'Halcyon')
+    await p.fill('#seed',mode==='explore'?'#seed=Halcyon&x=0&y=0&z=16':mode==='horde'?'Ash-1YI9X2J':'Halcyon')
     await click('begin')
     await p.locator('#hud:not([hidden])').waitFor({timeout:120000})
     const gpu=await p.locator('#game').evaluate(canvas=>{
@@ -78,6 +116,7 @@ try{
     if(process.argv.includes('--hardware'))assert.ok(/nvidia|radeon|apple|intel|adreno|mali/i.test(gpu.device)&&!/swiftshader|llvmpipe|software/i.test(gpu.device),gpu.device)
     evidence.runs.push({mode,gpu})
     record('ready '+mode,gpu)
+    if(mode==='horde')await reloadCheck()
     if(mode==='explore'){
       const original=p.viewportSize()
       await p.keyboard.press('Tab')
@@ -155,10 +194,15 @@ try{
       assert.ok((await audio.locator('pre').innerText()).includes('NatalieMaynor'))
       await snap('notices')
       await click('close')
+      // Credits restores the exact place in the field guide before Back
+      // returns to the pause menu.
+      assert.ok(await action('credits').isVisible())
+      await click('close')
     }
     await snap(mode)
     await click('home')
     await menu()
+    if(mode==='horde')await compact(false)
   }
   await click('saves')
   await action('loadRun:2').waitFor()
@@ -167,11 +211,12 @@ try{
   await action('loadRun:2').waitFor()
   const file=join(dir,'backup.json')
   const suggestion=await download(action('archive:1'),'backup.json')
-  assert.match(suggestion,/^Elsewhere-3D-backup-\d{4}-\d\d-\d\dT\d{9}Z-(run|copy)-[a-f0-9]{8}\.json$/)
+  assert.match(suggestion,/^Elsewhere-3D-backup-\d{4}-\d\d-\d\dT\d{9}Z-(?:run-\d+|copy-[a-f0-9]{8})-[a-f0-9]{8}\.json$/)
   assert((await p.locator('#exportStatus').innerText()).includes(suggestion))
   const doc=JSON.parse(await readFile(file,'utf8'))
   assert.equal(doc.world.seed,'Halcyon')
   assert.equal(doc.world.progress.mode,'survival')
+  assert.ok(suggestion.includes('-run-'+doc.world.progress.nonce+'-'))
   assert.equal(doc.world.generator,manifest.generator)
   await click('removeRun:1')
   await click('deleteRun')
