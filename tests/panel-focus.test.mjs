@@ -133,6 +133,7 @@ test('scroll hints follow overflow after scrolling, resizing and replacing the s
   list.clientHeight=180;resize()
   assert.equal(visible.size,0)
   assert.equal(list.tabIndex,-1)
+  list.parentElement=null;scroll()
   list.isConnected=false;resize()
   assert(stopped)
 })
@@ -159,4 +160,26 @@ test('settings returns to diagnostics or reset with both disclosure states and s
     assert.equal(document.activeElement,returned)
     assert.equal(pane.scrollTop,865)
   }
+})
+
+test('adding Continue or enlarging the title updates the hint without adding a tab stop',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'ResizeObserver')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'ResizeObserver',old);else delete globalThis.ResizeObserver})
+  const observed=new Map(),hints=new Set(),brand={},menu={}
+  globalThis.ResizeObserver=class{
+    constructor(fn){this.fn=fn}
+    observe(item){observed.set(item,this.fn)}
+  }
+  const title={children:[brand,menu],isConnected:true,clientHeight:200,scrollHeight:200,scrollTop:0,
+    parentElement:{toggleAttribute(key,on){if(on)hints.add(key);else hints.delete(key)}},
+    querySelector:()=>({}),addEventListener(name,fn){this[name]=fn}}
+  watchOverflow(title,{watchChildren:true})
+  assert.equal(hints.size,0)
+  title.scrollHeight+=40;observed.get(menu)()
+  assert(hints.has('data-more'))
+  title.scrollTop=40;title.scroll()
+  assert(!hints.has('data-more'))
+  title.scrollHeight+=30;observed.get(brand)()
+  assert(hints.has('data-more'))
+  assert(!Object.hasOwn(title,'tabIndex'))
 })

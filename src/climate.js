@@ -132,7 +132,13 @@ export function setWeather(g,{minute,sky,rate}={}){
   const prev=g.climateControl
   g.climateControl={sky:sky===undefined?prev?.sky||'':skies.includes(sky)?sky:'',
     rate:Number.isFinite(rate)?clamp(rate,0,60):prev?.rate??1}
-  if(Number.isFinite(minute))g.clock=Math.floor(g.clock/dayLength)*dayLength+clamp(minute,0,1439.999999)
+  if(Number.isFinite(minute)){
+    const value=Math.floor(g.clock/dayLength)*dayLength+clamp(minute,0,1439.999999)
+    // Photo scenes inherit Game.clock. Its setter changes the live tide
+    // and navigation mesh. A local value can be removed by Restore.
+    if(g.photo)Object.defineProperty(g,'clock',{value,writable:true,configurable:true})
+    else g.clock=value
+  }
   if(Number.isFinite(minute)||sky!==undefined){
     g.localWeather=null
     seedClimate(g,false)
