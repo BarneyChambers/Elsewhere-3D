@@ -30,7 +30,8 @@ function monitor(g,x,z,h){
 function patientBed(g,f,s){
   const {box,cushion,pole,rod,disc}=g,{w,h,d}=f
   const dentistry=f.clinical==='dentist',vet=f.clinical==='veterinary'
-  const cover=dentistry?scale(s.fabric,1.22):vet?0x9daca8:0xb8cfc9
+  const child=f.department==='children',urgent=f.department==='emergency'
+  const cover=child?0xf0c96a:urgent?0x6f93ac:dentistry?scale(s.fabric,1.22):vet?0x9daca8:0xb8cfc9
   if(dentistry){
     pole(-.067,0,0,.095,.341,metal,T.metal,10,.232)
     pole(-.067,0,.095,h-.265,.136,ivory,T.enamel,10,.121)
@@ -79,6 +80,24 @@ function patientBed(g,f,s){
   box(x-.1,z,1.662,.121,.234,.056,0xc4dcdc,T.frosted)
   box(x-.1,z+.031,1.719,.085,.105,.008,white,T.paper)
   rod(x-.089,z,1.661,x-.069,z,1.1,.005,0xc9d7d9)
+  if(child){
+    for(const sign of [-1,1]){
+      for(let j=-4;j<=4;j++)pole(.203*j,sign*.398,h-.074,.553,.018,j%2?0x71a29a:0xd88453,T.enamel,6)
+      rod(-.892,sign*.397,h+.477,.884,sign*.397,h+.477,.037,white,T.enamel)
+    }
+    pole(-.69,-.358,h,.986,.019,pine,T.metal,6)
+    rod(-.69,-.357,h+.972,-.385,.016,h+.972,.023,steel)
+    for(let j=-1;j<=1;j++){
+      const a=-.389+j*.186
+      rod(a,0,h+.962,-.371,.013,h+.993,.014,steel)
+      rod(a,0,h+.957,a,.013,h+.786,.008,steel)
+      disc(a,.023,h+.741,.074,[0xda753a,0x78b6bc,0xe3b04a][j+1],T.enamel,8)
+    }
+  }
+  if(urgent){
+    box(.843,0,h+.067,.163,.154,.791,0xc64836,T.enamel)
+    box(.842,0,h+.223,.071,.021,.673,white,T.enamel)
+  }
   if(f.monitor){
     pole(-.891,-.363,.36,1.059,.024,steel,T.metal,7)
     monitor(g,-.834,-.309,1.174)
@@ -147,6 +166,81 @@ function medicines(g,f,s,r,stock){
   }
 }
 
+// Gold display cases belong to fitted optical dispensaries. The lower
+// shelf stock uses the same depleted and fully-looted states as a pharmacy.
+function opticalCase(g,f,r,stock){
+  const {w,d,h}=f,{box,face}=g
+  const n=Math.max(3,Math.floor((h-.15)/.328)),dz=d*.5
+  const brass=0xc19053,ink=0x20334c
+  box(0,-dz+.036,.067,w,h-.089,.054,ink,T.wood)
+  for(const hand of [-1,1])box(hand*(w-.048)/2,0,0,.047,h,d,brass,T.enamel)
+  box(0,0,h-.098,w,.098,d,ink,T.enamel)
+  face(0,dz+.001,h-.106,w-.039,.067,brass)
+  for(let i=0;i<n;i++){
+    const y=.151+i*(h-.236)/n
+    box(0,0,y-.051,w,.051,d,ink,T.enamel)
+    face(0,dz+.003,y-.042,w-.03,.021,brass)
+    if(stock===2)continue
+    const count=Math.max(2,Math.floor(w/.359))
+    for(let j=0;j<count;j++){
+      if(stock&&(i+j)%2)continue
+      const x=(w-.146)*((j+.5)/count-.5),color=r.pick([pine,0x75959e,0xb76542,0xba9c57,0x44718b])
+      box(x,-.036,y,.143,.041,.197,brass,T.brass)
+      box(x,-.021,y+.039,.052,.116,.089,ivory,T.enamel)
+      for(const sign of [-1,1]){
+        const X=x+sign*.068
+        g.disc(X,.113,y+.147,.063,j%2?brass:white,T.enamel,10)
+        g.disc(X,.117,y+.147,.052,j%2?0x152531:color,T.glass,10)
+        box(x+sign*.124,.031,y+.163,.012,.019,.164,brass,T.metal)
+      }
+      box(x,.115,y+.147,.033,.016,.012,brass,T.metal)
+    }
+  }
+}
+
+// A mobile emergency station and a low activity table use different
+// footprints. The children's play equipment stays inside the table edge.
+function careCart(g,kind){
+  const {box,pole,disc,rod}=g
+  if(kind==='children'){
+    const paints=[0xda673d,0xe6ae45,0x48897a,0x548fc3]
+    for(const hand of [-1,1])for(const end of [-1,1])
+      pole(hand*.638,end*.338,0,.498,.059,blue,T.enamel,8)
+    box(0,0,.478,1.53,.083,.915,0xe6ae45,T.enamel)
+    box(0,0,.562,1.437,.036,.821,ivory,T.enamel)
+    for(const hand of [-1,1]){
+      box(.149+hand*.498,-.193,.599,.071,.638,.089,pine,T.enamel)
+      for(let j=0;j<3;j++){
+        const a=.719+.161*j
+        rod(-.346,-.184,a,.644,-.184,a,.021,metal)
+        for(let i=0;i<5;i++)disc(i*.132-.21+j*.081,-.159,a,.067,paints[(i+j)%4],T.enamel,9)
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<4-j;i++){
+      box(-.51+i*.189+j*.094,.177,.594+j*.169,.174,.169,.17,paints[(i+j)%4],T.enamel)
+    }
+    pole(.486,.177,.593,.452,.024,pine,T.metal)
+    for(let j=0;j<4;j++)pole(.486,.177,.592+j*.079,.076,.152-j*.026,paints[j],T.enamel,10)
+    return
+  }
+  for(const hand of [-1,1])for(const end of [-1,1]){
+    disc(hand*.431,end*.323,.091,.089,black,T.metal,8)
+    disc(hand*.431,end*.327,.091,.044,steel,T.enamel,8)
+    pole(hand*.431,end*.323,.081,.164,.032,steel,T.metal)
+  }
+  box(0,0,.207,1.081,.723,.762,0xa23b33,T.enamel)
+  for(let i=0;i<4;i++){
+    box(0,.389,.241+i*.165,1.01,.144,.026,0xd05e43,T.enamel)
+    box(0,.402,.318+i*.165,.46,.021,.014,ivory,T.enamel)
+  }
+  box(0,0,.925,1.112,.072,.802,steel,T.metal)
+  box(-.202,-.176,.998,.513,.091,.292,blue,T.enamel)
+  monitor(g,-.204,-.176,1.072)
+  box(.281,-.147,.992,.366,.28,.391,0xe3b248,T.enamel)
+  cross(g,.282,.066,1.143,.189,white)
+  for(let i=0;i<4;i++)box(i*.14-.252,.249,1.011,.112,.031,.258,ivory,T.enamel)
+}
+
 export function clinicFitting(g,f,s,r,stock,ceiling){
   const {w,d,h}=f,{box,face,pole}=g
   if(f.type==='counter'&&f.clinical){
@@ -176,8 +270,10 @@ export function clinicFitting(g,f,s,r,stock,ceiling){
       lettering(g.m,g.q(.142,.05),g.u,g.y+bottom+.072,1.059,.157,'NURSES')
       face(0,.049,bottom+.012,1.451,.016,0x91d9c4,T.light)
     }
-  }else if(f.type==='bed')patientBed(g,f,s)
+  }else if(f.careCart)careCart(g,f.careCart)
+  else if(f.type==='bed')patientBed(g,f,s)
   else if(f.type==='washbasin')washStation(g,f,s)
+  else if(f.opticalCase)opticalCase(g,f,r,stock)
   else if(f.dispensary)medicines(g,f,s,r,stock)
   else if(f.curtain){
     box(0,0,ceiling-.084,w,.047,.074,steel,T.metal)
@@ -186,7 +282,8 @@ export function clinicFitting(g,f,s,r,stock,ceiling){
       const x=(j+.5)*step-w/2
       const z=j%2?.028:-.028
       if(j%3===0)pole(x,0,h,ceiling-h-.031,.008,metal,T.metal,4)
-      box(x,z,.217,step+.001,h-.217,.061,scale(0x83adae,j%2?.87:1.08),T.cloth)
+      const c=f.department==='children'?[0xe2bb6e,0xd6a071,0x7198b1][Math.floor(j/8)]:f.department==='emergency'?0x6394ac:0x83adae
+      box(x,z,.217,step+.001,h-.217,.061,scale(c,j%2?.87:1.08),T.cloth)
       face(x,z+.032,h-.312,step,.079,white,T.cloth)
     }
   }else if(f.waiting){

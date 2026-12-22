@@ -26,6 +26,12 @@ function classroom(s){
       if(s.place('pupilDesk',q(sign*(1.421+i*step+offset),z),u,'teaching',{school:true}))count++
     }
   }
+  if(s.room.venue&&s.available>365){
+    let i=0
+    for(const x of [.361,.639,.169,.831])for(const z of [.247,.429,.611]){
+      s.place('table',point(x,z),front,'teaching',{practical:++i},[2.294,1.172,1.893])
+    }
+  }
   s.wall('bookcase',point(1-side,.394),'reading')
   s.wall('files',point(side,.792),'records')
 }
