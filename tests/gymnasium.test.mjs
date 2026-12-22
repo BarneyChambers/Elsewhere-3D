@@ -74,13 +74,21 @@ test('the gym entrance leads to an open court with a guarded spectator deck and 
   const start={seed:'Ash-3RZBLT',town:'Chantère',centre:room.center,p:room.center,yaw:0}
   const saved=new Game(start,{mode:'explore'}).snapshot()
   saved.floor={id:room.id,above:room.stairs.rise}
-  const g=new Game(start,{mode:'explore',saved})
-  for(const sector of space.sectors.values())g.integrate(sector)
-  g.readyAtSpawn(true)
-  assert.equal(g.room.id,room.id+'/level/1')
-  assert.ok(inShape(g.p,g.room)&&!g.space.solid(g.p,g.y,.33,1.74))
-  assert.ok(dist(g.p,room.center)>1)
-  assert.equal(g.y,g.room.y)
+  const deck=space.level(room,1)
+  // This formerly clear apartment spot is 25 cm from the new guard.
+  // The centre is on the deck, but the character overlaps the railing.
+  const edge=[-42.575630527384654,151.29915828588946]
+  assert.ok(inShape(edge,deck)&&space.solid(edge,deck.y,.33,1.74))
+  for(const p of [room.center,edge,deck.door]){
+    const g=new Game(start,{mode:'explore',saved:{...saved,p}})
+    for(const sector of space.sectors.values())g.integrate(sector)
+    g.readyAtSpawn(true)
+    assert.equal(g.room.id,deck.id)
+    assert.ok(inShape(g.p,g.room)&&!g.space.solid(g.p,g.y,.33,1.74))
+    assert.equal(g.y,g.room.y)
+    if(p===deck.door)assert.deepEqual(g.p,p)
+    else assert.ok(dist(g.p,p)>.1)
+  }
 })
 
 test('a smaller gym fits a practice hoop under its intact floor, while a second large site has a stair-safe opening',()=>{

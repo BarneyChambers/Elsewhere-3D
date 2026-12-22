@@ -742,16 +742,17 @@ export class Space{
       const dx=q[0]-f.p[0],dz=q[1]-f.p[1]
       return Math.abs(dx*f.u[0]+dz*f.u[1])<f.w/2+.32&&Math.abs(dz*f.u[0]-dx*f.u[1])<f.d/2+.32
     })
-    // Old coordinates may lie over air after a loft conversion. Prefer a
-    // place on the original storey, with the stair lobby as a last resort.
-    const overVoid=room.gallery?.deck&&!inShape(p,room)
-    if(!overVoid&&!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32))&&
+    // Old coordinates can be over air or just outside the opening with
+    // the player's shoulders in a new guard. Use the saved height on
+    // stairs and keep the stair lobby as a last resort on the same floor.
+    const unsafeDeck=room.gallery?.deck&&(!inShape(p,room)||this.solid(p,ref??room.y,.33))
+    if(!unsafeDeck&&!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32))&&
       (!room.pockets||!this.solid(p,room.y,.34)))return p
     for(let i=1;i<260;i++){
       const q=add(p,dir(i*2.39996),.32+.025*i)
       if(!overlaps(q)&&inShape(q,room)&&(!room.stairs||!inWell(room.stairs,q))&&!this.solid(q,room.y,.35))return q
     }
-    return overVoid?room.door.slice():p
+    return unsafeDeck?room.door.slice():p
   }
   safeSpot(p,r=.45,dry=true,max=38,parking=null,ref){
     for(let i=0;i<450;i++){
