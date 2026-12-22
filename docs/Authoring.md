@@ -117,7 +117,9 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/7` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/8` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+
+`supply.transport` maps the 100 vehicle bodies, 90 cycle types and eight companies to their [luggage tables](../src/stock/transport.js). A company delivery replaces the driver's usual assortment. It also carries its own order. A matching classic can add one owner's item. A recording rolls separately. Use `pnpm stock:rates --vehicle --line ambulance` to inspect just the loose supplies and the optional kit. The content check adds up the heaviest possible skilled draw, full bundle and supplements against the smallest applicable luggage space. Keep the original basket or boot ID to preserve a searched vehicle.
 
 Each [venue keepsake](../src/souvenirs.js) has a permanent item ID, an inventory illustration and an `items[id].souvenir` field pointing to exactly one building style. Only the original ground floor shelf or a bunker expedition case stocks it. Keep this fixed addition separate from weighted assortments and occupational rewards. A new style needs a matching [visit](../src/venues/visits.js). Run `pnpm stock:check --districts` to verify all origins in generated buildings.
 

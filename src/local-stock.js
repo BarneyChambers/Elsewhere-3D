@@ -5,6 +5,7 @@ import {guns,weapons} from './field-kit.js'
 import {contents,handful,storageBonus} from './stock/supplies.js'
 import {fixtureStock,relief} from './stock/fixtures.js'
 import {specialtyFor,specialties} from './stock/specialties.js'
+import {vehicleStock} from './stock/transport.js'
 import {drawTable} from './stock/drop-table.js'
 import {gatheringFor} from './stock/gathering.js'
 import {uniformStock} from './stock/workwear.js'
@@ -68,8 +69,14 @@ export function addStock(f,base,seed,skill=0){
     return result
   }
   const pool=fixtureStock(f)
-  base??=pool?handful(id,seed,skill,pool,1,2):contents(id,f.kind,seed,skill)
   const plan=extrasFor(f,pool)
+  if(plan.transport){
+    if(!base)drawTable(vehicleStock[plan.transport],id,seed,skill,stock)
+    else for(const [k,n] of Object.entries(base))stock(k,n)
+    rollCargo(f,plan,seed,stock)
+    return result
+  }
+  base??=pool?handful(id,seed,skill,pool,1,2):contents(id,f.kind,seed,skill)
   rollExtras(f,pool,plan,result,seed,stock)
   if(f.metro&&f.stock==='metro'){
     const extra=random(hash(f.id+'/relief',seed)).pick(relief[f.kind]??relief.bag)

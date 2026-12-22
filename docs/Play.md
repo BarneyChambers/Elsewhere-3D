@@ -285,6 +285,8 @@ Look in **Find items → Keepsakes** for 100 personal objects, one for each of t
 
 Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
 
+Look at the vehicle itself. Ambulances carry dressings, refrigerated trucks carry chilled food, recovery trucks can carry spares and jacks, and touring bikes can carry a coffee flask. Repainting a van leaves its original cargo intact.
+
 Search for a company name to see what it ships in its vans. For a classic car, try **Mistral GT** to see what its owner might keep in the boot. Matching places can carry those items even when a particular shelf or vehicle turns out to be empty.
 
 Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.

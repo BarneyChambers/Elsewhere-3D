@@ -1,7 +1,7 @@
 import {isBike} from './cycles/catalogue.js'
 import {add,dir,dist2,facing,hash,heading,nearest,random,rect,segDist2,width} from './geo.js'
 import {bodyContact} from './body-contact.js'
-import {assignFleet,shipment} from './delivery.js'
+import {assignFleet,wreckShipment} from './delivery.js'
 import {roadSpace} from './roadside.js'
 import {paintRoll} from './paint-range.js'
 import {assignSeries,carSpec} from './range.js'
@@ -125,7 +125,7 @@ export function parkedShell(tile,v){
   tile.wrecks.push(v)
   const ps=rect(p,u,4.41,1.87),h=[1.46,1.72,1.74,2.04][model]
   for(let i=0;i<4;i++)tile.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,door:null,r:.055,entity:id})
-  tile.containers.push({id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(v.operator)})
+  tile.containers.push({id,p:add(p,u,-2.02),y:y+.9,kind:'car',...wreckShipment(v)})
 }
 
 // Old surveys sometimes run a garden fence through the stationary driver's

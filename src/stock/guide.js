@@ -73,7 +73,7 @@ export function outfitPieces(id){
 
 const order=['Keepsakes','Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
   'Unpack','Salvage','Make','On tables','Specialists','Look in','Recover','Shops and services','Street stalls','Household yards',
-  'Recordings','Vehicle boots','Stockrooms','Occasional deliveries','Infected pockets']
+  'Recordings','Vehicle boots','Bikes','Stockrooms','Occasional deliveries','Infected pockets']
 
 // Keep every source in the index available, even when a new kind hasn't
 // been given an editorial priority. Outfit names have their own selector.

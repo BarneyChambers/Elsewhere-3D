@@ -4,7 +4,7 @@ import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
 import {insideCaravan} from './caravan.js'
-import {shipment} from './delivery.js'
+import {wreckShipment} from './delivery.js'
 import {upperRoom} from './interior.js'
 import {routePastPanels} from './pocket-doors.js'
 import {garageDrop,inGarage} from './garage-space.js'
@@ -814,7 +814,7 @@ export class Space{
         if(item.offset)deck.offset=item.offset
         deck.start=this.dynamic.length;deck.w=w;deck.d=d;deck.h=h
         if(item.vehicle.wreck){
-          deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
+          deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...wreckShipment(item.vehicle)}
           this.wreckBoots.push(deck.boot)
         }
         this.decks.set(id,deck)

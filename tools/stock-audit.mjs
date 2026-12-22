@@ -8,7 +8,10 @@ import {displays} from '../src/stock/displays.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {upperRoom} from '../src/interior.js'
 import {Land} from '../src/tiles.js'
-import {items} from '../src/items.js'
+import {items,weight} from '../src/items.js'
+import {manifest} from '../src/delivery.js'
+import {luggageLimit} from '../src/garage.js'
+import {transportFor} from '../src/stock/transport.js'
 import {guns} from '../src/field-kit.js'
 import {ordnance} from '../src/ordnance.js'
 import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
@@ -28,6 +31,12 @@ export function checkSource(f,bag,seed=0){
       check(displays[f.displayLine]?.ids?.includes(f.pickup),'unexpected display item '+f.pickup)
       check(items[f.pickup]?.name===f.name,'wrong displayed name')
     }
+  }
+  if(f.roadStock||f.vehicle){
+    check(transportFor(f),'unknown vehicle cargo')
+    const possible=surfaceGoods(f)
+    for(const id of Object.keys(bag))check(possible.includes(id),'unlisted load '+id)
+    if(f.capacity)check(weight(bag)<=f.capacity,'luggage too heavy')
   }
   if(f.gathering){
     const crop=gatheringFor(f)
@@ -72,7 +81,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},transport:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -105,6 +114,8 @@ export function survey(radius){
         const row=report.displays[f.displayLine]??={}
         row[f.pickup]=(row[f.pickup]||0)+1
       }
+      const shipment=transportFor(f)
+      if(shipment)report.transport[shipment]=(report.transport[shipment]||0)+1
       if(f.gathering)report.harvests[f.gathering]=(report.harvests[f.gathering]||0)+1
       if(line)report.specialties[line]=(report.specialties[line]||0)+1
       if(f.workwear){
@@ -133,6 +144,9 @@ export function survey(radius){
       const sector=land.generate(...xy.split(',').map(Number),0,'survival')
       report.sectors++
       for(const f of sector.containers)inspect(f)
+      for(const v of [...sector.vehicles,...sector.cycles??[]]){
+        inspect({...manifest(v),capacity:luggageLimit(v),name:'Parked vehicle'})
+      }
       for(const r of sector.rooms){
         if(rooms.has(r.id))continue
         rooms.add(r.id)
@@ -163,6 +177,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.log(Object.keys(s.keepsakes).length+' distinct venue keepsakes')
     console.table(s.sources)
     console.table(s.workwear)
+    console.log(Object.keys(s.transport).length+' vehicle assortments sampled')
     console.log(Object.keys(s.displays).length+' worktop assortments sampled')
     console.log(`${s.launchers.length} launchers · all in reserve armouries at 32 m or deeper`)
   }
