@@ -1,3 +1,4 @@
+import {fitCampus} from './venues/campus-layout.js'
 import {fitMachines} from './venues/machines.js'
 import {workSpace} from './workplace-space.js'
 import {medicalPlan} from './medical-plan.js'
@@ -19,7 +20,10 @@ const arrange={
 export function workplacePlan(room,e,grid,plan){
   const s=workSpace(room,e,grid,plan)
   const counter=arrange[plan.kind](s)
-  if(room.venue)fitMachines(s)
+  if(room.venue){
+    fitMachines(s)
+    fitCampus(s)
+  }
   lightGrid(s,s.trade)
   return counter
 }

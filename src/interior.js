@@ -2,6 +2,7 @@ import {shopStock,mallKiosk,mallFloor} from './venues/mall-shops.js'
 import {machinePiece} from './venues/machines.js'
 import {gymTrusses} from './venues/gymnasium.js'
 import {sportFloor} from './venues/sport-rooms.js'
+import {campusFitting} from './venues/academic-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
 import {chapelRoof,choirVault} from './venues/choirs.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
@@ -43,7 +44,7 @@ import {workstation} from './workstations.js'
 import {fittedSeats} from './fitted-seats.js'
 import {officePlan} from './office-plan.js'
 import {workplacePlan} from './workplace-plan.js'
-import {clinicFitting} from './medical-fittings.js'
+import {clinicFitting,hospitalStreet} from './medical-fittings.js'
 import {shopFitting} from './shop-fittings.js'
 import {serviceFitting} from './service-fittings.js'
 import {partitions} from './partitions.js'
@@ -262,16 +263,24 @@ function lining(m,room,r,style,brokenPanes){
           (h-l)/(patterned?.45:2),patterned?1:height/2.92,l/(patterned?.45:2))
       }
     },ceiling)
+    // A campus can have a hundred window openings per floor. Keep
+    // the real exterior reveals, glass and broken-pane mask. At street
+    // distance only the room-facing surfaces of the inside trim show.
+    function casing(cut,x,z,b,w,h,d,texture,bottom=true){
+      if(m.coarse&&m.campus&&!cut.door)
+        m.panel(p(x,z+d/2),u,b,w,h,trim,texture,w/2.8,h/2.8)
+      else m.box(p(x,z),b,w,h,d,trim,texture,u,bottom)
+    }
     for(const cut of wall.holes){
       const {x,w,h,b,door}=cut,L=x-w*.5,R=x+w*.5
-      m.box(p(x,.057),y+b+h,w+post*2.1,.099,.171,trim,frame,u,true)
-      for(const x0 of [L,R])m.box(p(x0,.052),y+b,door?.088:post,h+.065,.167,trim,frame,u,true)
+      casing(cut,x,.057,y+b+h,w+post*2.1,.099,.171,frame)
+      for(const x0 of [L,R])casing(cut,x0,.052,y+b,door?.088:post,h+.065,.167,frame)
       if(door)continue
       m.box(p(x,.082),y+b-.078,w+post*2.2,.085,.33,trim,sill,u,true)
       const broken=brokenPanes?.[paneKey({room:room.stairs?.id||room.id,wall:index},cut,room.level||0)]
       if(!broken){
-        for(const t of mullions)m.box(p(x+t*w,.046),y+b,.04,h,.061,trim,frame,u)
-        if(rail)m.box(p(x,.042),y+b+h*rail,w,.044,.061,trim,frame,u,true)
+        for(const t of mullions)casing(cut,x+t*w,.046,y+b,.04,h,.061,frame,false)
+        if(rail)casing(cut,x,.042,y+b+h*rail,w,.044,.061,frame)
       }
       if(room.store||room.hall||room.office||room.workplace)continue
       const draped=r()<.64
@@ -315,14 +324,15 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   }
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
-  floorShadow(m,room,f)
+  if(!coarse||!m.campus)floorShadow(m,room,f)
   if(type==='mallKiosk')return mallKiosk(m,f,y,visited,coarse)
   if(f.machine){
     machinePiece(m,f,y)
     return
   }
+  if(f.campusKit)return campusFitting(fittingFrame(m,f,y),room.venue,coarse)
   if(f.practical){
-    schoolBench(m,room.venue,pt,u,y,f.practical)
+    schoolBench(m,room.venue,pt,u,y,f.practical,coarse)
     return
   }
   if(!coarse&&type==='pupilDesk'&&room.venue){
@@ -331,6 +341,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   }
   if(room.zones){
     const frame=fittingFrame(m,f,y)
+    if(coarse&&room.business==='hospital'&&room.venue&&hospitalStreet(frame,f,style))return
     if(coarse&&streetFitting(frame,f,style))return
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
     if(f.outerwear){outerwear(frame,f,style,rng,visited);return}
@@ -520,9 +531,13 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const m=new InteriorBatch(room.center),r=random(room.salt)
   // One mesh per floor, including behind closed doors. Reduce the
   // tessellation of upholstery and small hardware in busy blocks.
+  m.campus=!!room.venue&&(room.business==='school'||room.business==='hospital')
+  const ward=m.campus&&!room.level&&room.business==='hospital'
+  const largeHall=m.campus&&room.workplace?.panels.length>256
+  m.crowdedWard=ward&&room.fittings.length>90
   m.lightDetail=!!room.subdivision&&(room.units.length>=6||room.fittings.length>=86)
-  m.dense=!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
-  m.streetBlock=!!(power?.coarse&&room.subdivision)
+  m.dense=ward||largeHall||!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
+  m.streetBlock=!!(power?.coarse&&(room.subdivision||ward))
   m.coarse=!!power?.coarse
   // Clinics and laboratories share basin models but have their own
   // workplace mesh budget. Keep their detailed fittings intact.
@@ -608,7 +623,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     const first=m.n,detail=m.lightDetail
     // Five independent wet rooms can add hundreds of drilled jets and
     // hose segments behind closed doors. Limit only that repeated kit.
-    if(f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
+    // The same light profile keeps repeated IV rails, crib spindles
+    // and waiting chairs affordable on a full hospital floor.
+    if(ward||f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
     m.plumbing=domestic&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
     fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
     m.plumbing=false

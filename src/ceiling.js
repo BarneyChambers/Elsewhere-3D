@@ -84,6 +84,14 @@ export function officeCeiling(m,room,coarse=false,style,clock){
       continue
     }
     const fixture=m.n
+    if(m.dense&&m.campus){
+      // Sealed flush panels over wards and large teaching halls. A
+      // 4,400 m² floor can have over four hundred of these luminaires.
+      m.flat(p,u,y-.084,1.221,.602,0x777c7a,T.metal)
+      for(const side of [-1,1])m.flat(add(p,v,side*.133),u,y-.087,1.146,.237,0xd9eeff,T.light)
+      m.observe?.(fixture,'fluorescent')
+      continue
+    }
     m.box(p,y-.084,1.221,.057,.602,0x777c7a,T.metal,u,true)
     m.flat(p,u,y-.085,1.152,.533,0xd2d8d2,T.enamel)
     const worn=room.brief.wear>.52&&i%7===6
@@ -115,12 +123,13 @@ export function officeCeiling(m,room,coarse=false,style,clock){
       for(let i=0;i<n;i++){
         const at=high-.126-i*.082
         m.panel(p,dir,at,w-.031,.043,0x979f96,T.metal)
-        m.flat(p,dir,at,w-.031,.063,0xb8bbae,T.metal)
+        if(!m.crowdedWard)m.flat(p,dir,at,w-.031,.063,0xb8bbae,T.metal)
       }
       if(n)m.observe?.(witness,'blinds')
       for(const k of [-.329,.329]){
         const cord=add(p,dir,w*k)
-        m.pole(cord,high-n*.082-.105,n*.082+.068,.004,0x61605c,T.cloth,4)
+        if(m.crowdedWard)m.panel(add(cord,wall.inward,.007),dir,high-n*.082-.105,.008,n*.082+.068,0x61605c,T.cloth)
+        else m.pole(cord,high-n*.082-.105,n*.082+.068,.004,0x61605c,T.cloth,4)
       }
     }
   }
