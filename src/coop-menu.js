@@ -92,6 +92,12 @@ pnpm host</pre>
       button('openRoom',join?'Join world':d.worlds?'Create world':'Create room','crew','primary'))
 }
 
+export function leaveWorldPrompt(exportStatus){
+  return '<p>This room doesn’t autosave. Leaving now frees your place and discards your progress here.</p>'+
+    note('Export a solo copy to keep your current survivor. You’ll stay connected until you choose Leave.')+
+    exportStatus+action(button('close','Cancel','back','primary'),button('export','Export save','load'),button('quit','Leave','back'))
+}
+
 export function roomPause(session,g){
   const regroup=g.peer&&!g.peer.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.helm&&!g.peer.car&&!g.swimming
   const guest=!session.host
@@ -99,9 +105,9 @@ export function roomPause(session,g){
     `<p class="note" role="status" id="saveStatus">${session.durable?esc(session.saveStatus):'Co-op doesn’t autosave. Export a solo copy before leaving.'}</p>
     ${session.dedicated?note('The world keeps running in menus. Press '+keyName('ride')+' beside a stopped car to ride with your friend.'):''}
     <div class="stack">${button('resume','Resume','play','primary')+
-      (regroup?button('regroup','Meet near '+g.peer.name,'pin'):'')+
+      (regroup?button('regroup','Meet near '+session.partnerName(g.peer),'pin'):'')+
       button('atlas','World atlas','globe')+button('guide','Field guide','book')+
       button('recovery','Stuck?','pin')+
       button('settings','Settings','settings')+button('export','Export save','load')+
-      (session.durable?button('home','Save and leave','save'):button('quit',guest?'Leave world':'End session','back'))}</div>`
+      (session.durable?button('home','Save and leave','save'):guest?button('leaveWorld','Leave world','back'):button('quit','End session','back'))}</div>`
 }

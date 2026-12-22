@@ -4,7 +4,7 @@ import {once} from 'node:events'
 import {setTimeout as pause} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {CoopSession,PeerMotion,pose,inviteRoom} from '../src/coop-session.js'
-import {lobby,roomInfo} from '../src/coop-menu.js'
+import {lobby,roomInfo,roomPause,leaveWorldPrompt} from '../src/coop-menu.js'
 import {createGameServer} from '../tools/serve.mjs'
 import {tunnelOrigin} from '../tools/online.mjs'
 import {world} from './fixture.mjs'
@@ -206,4 +206,40 @@ test('first-time and returning guests can check the mode before joining, with no
     const view=lobby({data:{...invite,...state}})
     assert.doesNotMatch(view,/Survival|Exploration|Join world/)
   }
+})
+
+test('matching names gain the other role in presence and travel without changing either profile',()=>{
+  for(const host of [true,false]){
+    const origin='https://private.example'
+    const s=new CoopSession({hello,origin}),g=scene()
+    const peer={name:'Bea',paused:true}
+    Object.assign(s,{profile:{name:'Bea'},other:peer,inviteOrigin:origin,state:'online',game:g,host})
+    g.peer=peer
+    const role=host?'Guest':'Host'
+    assert.equal(s.status,'Bea ('+role+') · in menu')
+    assert.ok(roomPause(s,g).includes('Meet near Bea ('+role+')'))
+    assert.equal(g.peer.name,'Bea')
+    assert.equal(s.profile.name,'Bea')
+    assert.equal(s.partnerName({...peer,role:'guest3'}),'Bea (Guest 3)')
+    peer.name='Ada'
+    assert.equal(s.status,'Ada · in menu')
+    assert.match(roomPause(s,g),/Meet near Ada<\/span>/)
+  }
+})
+
+test('a temporary guest gets Cancel, Export save and deliberate Leave instead of a direct exit',()=>{
+  const origin='https://private.example'
+  const s=new CoopSession({hello,origin}),g=scene()
+  Object.assign(s,{inviteOrigin:origin,state:'online',host:false})
+  const pause=roomPause(s,g)
+  assert.match(pause,/data-do="leaveWorld".*Leave world/)
+  assert.doesNotMatch(pause,/data-do="quit"/)
+  const confirm=leaveWorldPrompt('<p id="exportStatus"></p>')
+  assert.match(confirm,/doesn’t autosave/)
+  assert.match(confirm,/exportStatus.*data-do="close".*Cancel.*data-do="export".*Export save.*data-do="quit".*Leave/)
+  s.host=true
+  assert.match(roomPause(s,g),/End session/)
+  s.durable=true
+  assert.match(roomPause(s,g),/Save and leave/)
+  assert.doesNotMatch(roomPause(s,g),/data-do="leaveWorld"/)
 })

@@ -782,6 +782,8 @@ class App{
     if(status)status.textContent=text
   }
   async export(selected,current){
+    const leave=this.panelId==='leaveWorld'&&$('panel').querySelector('[data-do="quit"]')
+    if(leave)leave.disabled=true
     this.exportStatus('Preparing your backup…')
     try{
       const source=selected||this.game||this.saved
@@ -790,6 +792,7 @@ class App{
       const data=await backupBody(this,selected,current)
       if(current()&&data)this.exportStatus(label+' · '+downloadNotice(downloadJSON(document,data,name),name))
     }catch(error){if(current())this.exportStatus(exportProblem(error))}
+    finally{if(leave&&current())leave.disabled=false}
   }
   fileOrigin(action){
     if(this.panelId!=='new'&&this.panelId!=='saves')return this.data?.fileOrigin
@@ -814,13 +817,13 @@ class App{
     if(this.panelId==='pack'&&['craft','journal'].includes(id)){
       this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
     }else if(!['craft','journal'].includes(id))this.packReturn=null
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))
-      this.pauseFocus=rememberPanel($('panel'))
+    const fromPause=this.panelId==='pause'&&['guide','settings','atlas','photo','recovery','leaveWorld'].includes(id)
+    if(fromPause)this.pauseFocus=rememberPanel($('panel'))
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
       this.game.glasses=0
-      if(!['photo','pause','settings','defaults','guide','recovery'].includes(id))this.game.reload=null
+      if(!['photo','pause','settings','defaults','guide','recovery','leaveWorld'].includes(id))this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
@@ -836,7 +839,7 @@ class App{
     }
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.clearControls()
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
+    if(fromPause)this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(id==='map')this.map?.dispose()
@@ -1142,6 +1145,10 @@ class App{
       const next=retryRun(g,crypto.getRandomValues(new Uint32Array(1))[0])
       this.home()
       await this.start(next)
+    }
+    else if(cmd==='leaveWorld'&&this.panelId==='pause'&&this.online&&!this.online.durable&&!this.online.host){
+      this.show('leaveWorld')
+      $('panel').querySelector('.actions [data-do="close"]').focus()
     }
     else if(cmd==='recovery'&&this.panelId==='pause'&&!g.benchmark){
       this.show('recovery',recoveryPlan(g))
