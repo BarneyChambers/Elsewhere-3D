@@ -46,7 +46,7 @@ import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
-import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
+import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
@@ -825,6 +825,7 @@ class App{
     if(id==='map')this.map?.dispose()
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
+    this.treated=this.circuitResult=null
     this.data=data;this.selected=id==='pack'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch=''
     $('hud').hidden=true
@@ -1269,14 +1270,25 @@ class App{
       const scroll=$('panel').querySelector('.sheet').scrollTop
       if(cmd==='select')this.selected=k
       else{
-        if(personalAction(g,k))this.save()
+        if(personalAction(g,k)){
+          if(k.startsWith('dress/'))(this.treated??=new Set()).add(k.slice(6))
+          if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
+          this.save()
+        }
         if(g.dead)return
         this.selected=null
       }
       panel(this)
       $('panel').querySelector('.sheet').scrollTop=scroll
+      if(k==='exercise'&&this.circuitResult){
+        $('panel').querySelector('.trainingResult')?.scrollIntoView({block:'nearest'})
+        return
+      }
     }
-    else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
+    else if(cmd==='group'){
+      if(k!==(this.group||'Condition'))this.treated=this.circuitResult=null
+      this.group=k;this.selected=null;panel(this)
+    }
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
       $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
@@ -1525,7 +1537,7 @@ class App{
       const b=e.target.closest('[data-do]')
       if(!b)return
       e.preventDefault()
-      if(afterCancel(b.dataset.do,e)||repeatedChoice(b.dataset.do,e))return
+      if(afterCancel(b.dataset.do,e)||b.getAttribute('aria-disabled')==='true'||repeatedChoice(b.dataset.do,e))return
       this.cmd(b.dataset.do).catch(err=>this.error(err))
     })
     document.addEventListener('input',e=>{
@@ -1887,7 +1899,7 @@ class App{
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
-        else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+        else quickAid(g)
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}
