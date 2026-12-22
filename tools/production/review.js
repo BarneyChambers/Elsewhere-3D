@@ -9,7 +9,10 @@ const key='elsewhere3d.review.0b28c92'
 const game='https://github.com/BarneyChambers/Elsewhere-3D'
 const play=location.protocol==='file:'?'./Elsewhere%203D.html':'http://127.0.0.1:4173/'
 const baseline='0b28c92'
-const generator='https://github.com/BarneyChambers/Elsewhere/blob/0de78731029fcacacef134b6a356c0db43033056/'
+const atlasPins={
+  [baseline]:'0de78731029fcacacef134b6a356c0db43033056',
+  '72caafba':'13db9dfd2d48cde9b99f9ad8fe16f025b6502252'
+}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const total=fn=>rows.filter(fn).length
 const checked=new Set()
@@ -113,7 +116,8 @@ function drawFeatures(sync=true){
   $('export').disabled=!visible.length
   $('featureRows').innerHTML=visible.map(row=>`<article class="logRow">
     <div><small>${esc(row.area)}</small><h2>${esc(row.title)}</h2></div>
-    <p>${esc(row.note)}${places(row)}</p>
+    <p>${esc(row.note)}${places(row)}
+    ${row.track?`<span class="visits"><a href="#search=${encodeURIComponent(row.track)}">Open ${esc(row.track)} worklist →</a></span>`:''}</p>
     <div><span class="stage stage${stages.indexOf(row.state)}">${esc(row.state)}</span>
     ${row.commit?wrap(row.commit,game+'/commit/'+row.commit):''}</div>
   </article>`).join('')||'<p class="empty">No matching requests. Try another search or select All entries.</p>'
@@ -154,6 +158,7 @@ function setChecked(id,value){
 }
 function evidence(text,revision){
   const source=game+'/blob/'+revision+'/'
+  const generator='https://github.com/BarneyChambers/Elsewhere/blob/'+(atlasPins[revision]||atlasPins[baseline])+'/'
   return esc(text).replace(/\b(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|md|css|json|yaml|html|webp|glb|txt)\b/g,path=>wrap(path,path.startsWith('Elsewhere/')?generator+path.slice(10):source+path))
 }
 function homeSample(){

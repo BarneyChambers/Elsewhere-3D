@@ -6,7 +6,13 @@ The game already has a distinctive premise. An address in a generated atlas can 
 
 The most immediate risk is **trust in the player's progress**. A recruited companion can prevent export. A valid ocean location can create a Horde round with no opponents and no victory. Several inventory and time-skip interactions disagree with the player's apparent state. Strong simulation tests coexist with these findings. The other major unknowns are sustained performance on real hardware, depth after the first objective, consistency of generated locations and the arrangements needed to deliver and maintain a paid copy.
 
-The companion [production backlog](Production-backlog.json) contains **230 individually testable work items** across **29 categories**. Use it to assign and close work. This document explains why the work matters, what the audit actually established and which decisions should come first.
+The companion [production backlog](Production-backlog.json) contains **237 individually testable work items** across **29 categories**. Use it to assign and close work. This document explains why the work matters, what the audit actually established and which decisions should come first.
+
+## Regional architecture · 22 December update
+
+**Queued for Alpha.** Seven core P1 tasks cover a [full rebuild of the procedural building families](Regional-architecture.md) in Chinese, Russian and Arabic-language regions. A player should know where they are from an ordinary street and from the skyline with all text hidden. The player also reported never seeing a glass skyscraper. In the sampled Chinese city centre the tallest of 809 buildings had eight floors.
+
+Start with the shared neighbourhood plan (WLD-12), then rebuild each region (ART-13, ART-14 and ART-15) and place visible clusters of glass towers (ART-16). Check traversal, existing saves and atlas agreement (WLD-13) before testing recognition with independent players (QA-11). Search **Regional architecture** in the production review to see the full list.
 
 ## Zombie outfits and loot · 15 December update
 
@@ -78,21 +84,21 @@ Each record has a stable ID, category, title, status, priority, target phase, ac
 
 | Classification | Count | How to use it |
 | --- | ---: | --- |
-| Core | 207 | Proposed work for the stated target, including 204 pre-launch records and three support activities. A decision can close by narrowing a promise and updating every affected surface. |
+| Core | 214 | Proposed work for the stated target, including 211 pre-launch records and three support activities. A decision can close by narrowing a promise and updating every affected surface. |
 | Conditional | 11 | Activate only if the selected platform, distribution method, regional edition or public promise triggers it. |
 | Optional | 12 | Separate expansion candidates. None is a prerequisite of core work. |
 
-**Status describes the evidence at review time.** Partial means an implementation exists and has an identified limitation or defect (122). Gap means a needed capability, artifact or process was absent from the reviewed tree (37). Verify means implementation or external activity may already be sufficient but requires proof (39). Decision means the team needs to choose and record an approach (32). A fresh verification result belongs against the relevant build. The counts do not express a completion percentage.
+**Status describes the evidence at review time.** Partial means an implementation exists and has an identified limitation or defect (126). Gap means a needed capability, artifact or process was absent from the reviewed tree (38). Verify means implementation or external activity may already be sufficient but requires proof (41). Decision means the team needs to choose and record an approach (32). A fresh verification result belongs against the relevant build. The counts do not express a completion percentage.
 
-**Priority governs escalation.** P0 covers release or milestone blockers (47), including five decisions, eleven verifications, eleven gaps and twenty partial implementations. P1 covers high-priority quality and production work (156). P2 covers targeted improvements or lower-risk decisions (15). P3 covers possible expansions (12). An unmet P0 blocks acceptance of the applicable milestone. A deferred P1 needs an accountable risk decision and a matching change to any customer promise. A defect capable of losing progress takes precedence over an enhancement regardless of the surrounding category.
+**Priority governs escalation.** P0 covers release or milestone blockers (47), including five decisions, eleven verifications, eleven gaps and twenty partial implementations. P1 covers high-priority quality and production work (163). P2 covers targeted improvements or lower-risk decisions (15). P3 covers possible expansions (12). An unmet P0 blocks acceptance of the applicable milestone. A deferred P1 needs an accountable risk decision and a matching change to any customer promise. A defect capable of losing progress takes precedence over an enhancement regardless of the surrounding category.
 
-**Phase is when evidence is due.** A late gate can require work to begin immediately. The 399 dependency links identify earlier results needed to finish particular items. They form an acyclic graph. There are no unknown IDs, later-phase prerequisites or conditional prerequisites for core work. The graph supports scheduling, while the gate review also checks every applicable commitment and unresolved defect.
+**Phase is when evidence is due.** A late gate can require work to begin immediately. The 411 dependency links identify earlier results needed to finish particular items. They form an acyclic graph. There are no unknown IDs, later-phase prerequisites or conditional prerequisites for core work. The graph supports scheduling, while the gate review also checks every applicable commitment and unresolved defect.
 
 | Target phase | Core | Conditional | Optional | P0 | Completion evidence |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Foundation | 14 | 1 | 1 | 12 | Approved product and mode rules, target devices, rights inventory owner, reproducible build and initial save fix. |
 | Vertical slice | 46 | 0 | 0 | 16 | One representative expedition, one controlled horde benchmark and a buyer-style first launch showing the intended quality. |
-| Alpha | 98 | 8 | 10 | 5 | Committed systems and content playable together, compatible save state and no unsolved critical interactions. |
+| Alpha | 105 | 8 | 10 | 5 | Committed systems and content playable together, compatible save state and no unsolved critical interactions. |
 | Beta | 41 | 2 | 0 | 9 | Feature and content freeze, target-machine matrix, broad world coverage, endurance, access review and buyer operations exercised. |
 | Release | 5 | 0 | 0 | 5 | Verified fulfillment copy, rollback drill, supported public claims, incident coverage and authorization. |
 | Support | 3 | 0 | 1 | 0 | Triage, safe patches and post-launch quality review. Support preparation begins before release. |
