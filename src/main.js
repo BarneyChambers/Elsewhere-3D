@@ -445,7 +445,7 @@ class App{
     this.fitting.clear()
     this.playing=false;this.loading=true;this.atlas.hide()
     this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
-    update('messages','');loading(seed,.06,'Finding a settlement…')
+    update('messages','');loading(seed,.06,options.loadingText||'Finding a settlement…')
     this.release()
     let retry={options}
     const signal=this.online||benchmark?null:this.progress.begin('Cancel loading',this.pointer.foreground,error=>{
@@ -1073,8 +1073,10 @@ class App{
     }else if((cmd==='surveyVisit'||cmd==='surveyFly')&&this.panelId==='postcards'){
       const card=GAME_FILES.formations.find(c=>c.model===k)
       if(!card)return
-      this.link=surveyStart(card,cmd==='surveyFly')
-      await this.start({seed:card.seed,point:this.link.point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
+      const fly=cmd==='surveyFly'
+      this.link=surveyStart(card,fly)
+      const loadingText=(fly?'Preparing a flight over ':'Preparing a walk at ')+card.title+'…'
+      await this.start({seed:card.seed,point:this.link.point,mode:'explore',loadingText,nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
     }else if(cmd==='visit'&&this.panelId==='postcards'){
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})

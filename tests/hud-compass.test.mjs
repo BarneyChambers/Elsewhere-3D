@@ -119,6 +119,18 @@ test('markers cast only on screen, keep their nodes during motion and restore af
   assert.deepEqual(directions,[''])
 })
 
+test('flight labels show horizontal and vertical controls using the active keyboard layout',t=>{
+  const {g,layers}=hud(t)
+  t.after(()=>bindings.load())
+  g.flight={y:40,level:true,scale:1}
+  for(const [layout,keys] of [['us','W A S D'],['fr','Z Q S D']]){
+    bindings.layout=layout
+    drawHud(g,{project:()=>null},{minimap:false,hints:true},{})
+    const text=layers.hotbar.innerHTML.replace(/<[^>]+>/g,'').replace(/&nbsp;/g,'').replace(/ +/g,' ')
+    assert.ok(text.startsWith(keys+' Move Space Up C Down'),text)
+  }
+})
+
 test('the first walk uses current keys, clears after movement and pairs the objective with its signal',t=>{
   const {g,layers}=hud(t)
   t.after(()=>bindings.load())

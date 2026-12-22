@@ -38,7 +38,9 @@ export function recall(g){
   g.landingWait=0
   f.pending=false;f.loaded=false
   g.p=f.origin.slice();f.y=f.takeoff??f.y;g.y=f.y-eye
-  g.pitch=0;g.yaw=g.camYaw=f.heading??g.camYaw
+  // Ordinary takeoffs and saves made before angled starts return level.
+  g.pitch=Number.isFinite(f.takeoffPitch)?clamp(f.takeoffPitch,-1.566,1.566):0
+  g.yaw=g.camYaw=f.heading??g.camYaw
   g.speed=0;g.velocity=[0,0]
   g.message('Returned to takeoff',2)
 }
@@ -251,7 +253,7 @@ export function beginFlightView(g,p,view){
   // Use the requested point, not the dry-ground spawn found by readyAtSpawn.
   g.p=f.origin=p.slice()
   g.yaw=g.camYaw=f.heading=view.yaw*Math.PI/180
-  g.pitch=view.pitch?clamp(-view.pitch*Math.PI/180,-1.566,1.566):0
+  g.pitch=f.takeoffPitch=view.pitch?clamp(-view.pitch*Math.PI/180,-1.566,1.566):0
   f.y=f.takeoff=clamp(view.alt??g.space.height(p)+view.agl,-12000,32000)
   if(view.fov)f.fov=view.fov
   f.level=!!view.level
