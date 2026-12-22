@@ -44,6 +44,9 @@ function issueRack(g){
   for(const [id,n] of Object.entries(rack))g.bag[id]=Math.max(n,g.bag[id]||0)
 }
 
+// Survival is a scavenging game, including fresh dedicated and direct seats.
+// Exploration and Horde keep their sandbox and wave loadouts.
+export const defaultCombatKit=mode=>mode==='explore'||mode==='horde'
 export const startingAmmo=360
 export const hordeAmmo=540
 export function grantKit(g){

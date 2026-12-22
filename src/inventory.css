@@ -326,7 +326,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .bench{display:grid;grid-template-columns:clamp(264px,25vw,395px) 1fr;gap:var(--gap);min-height:0}
 .weaponIndex,.weaponFile{border:1px solid var(--hair);padding:var(--pad);background:#091c28ef;display:grid;min-height:0}
 .weaponIndex{grid-template-rows:auto auto auto minmax(0,1fr);gap:11px}
-.weaponIndex input{width:100%;color:var(--paper);background:#041018;border:1px solid #9cadb552;padding:10px 12px;font:500 17px Barlow,sans-serif}
+.weaponIndex input[type=search]{width:100%;min-width:0;color:var(--paper);background:#041018;border:1px solid #9cadb552;padding:10px 12px;font:500 17px Barlow,sans-serif}
 .weaponIndex input::placeholder{color:#a9b6ba}
 .weaponFilters{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .weaponFilters button{background:#4057634a;padding:7px 2px;font:600 clamp(13px,1.08vw,17px) Barlow,sans-serif}
@@ -369,6 +369,13 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .opticChoices button{flex:1 0 43%;flex-direction:row;min-height:36px}
  .opticChoices button svg{width:16px}
 }
+.weaponIndex .invSub{flex-wrap:wrap;gap:4px 10px}
+.weaponIndex .sourceCheck{display:flex;align-items:center;gap:7px;cursor:pointer;font:600 16px/1.12 Barlow,sans-serif}
+.weaponIndex .sourceCheck input{accent-color:var(--warm);margin:0;width:16px;height:16px}
+.weaponSource{margin-top:12px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-left:2px solid var(--warm);background:#edb4580e}
+.weaponSource>div{display:grid;gap:3px;flex:1 1 160px;min-width:0}
+.weaponSource span{color:var(--paper);font:600 17px/1.16 Barlow,sans-serif;overflow-wrap:anywhere}
+.weaponSource button{display:flex;align-items:center;gap:7px;min-height:34px;padding:6px 10px;color:#ffda94;border:1px solid #edb45865;font:600 16px/1.12 Barlow,sans-serif}
 .weaponStats{display:flex;gap:4%;flex-wrap:wrap}
 .weaponStats div{display:grid;gap:3px}
 .weaponStats small{color:#9cbbc5;font-size:12px}
@@ -398,6 +405,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .weaponFilters button{font-size:12px;padding-inline:0}
  .weaponIndex{padding:5px;gap:6px}
  .weaponList button{padding:8px 4px;font-size:15px;overflow-wrap:anywhere}
+ .weaponIndex .sourceCheck,.weaponSource span,.weaponSource button{font-size:14px}
+ .weaponSource{padding:6px;gap:6px}
  .weaponIndex .invSub strong{display:none}
  .weaponFile .gold{font-size:18px;padding:8px 10px}
 }

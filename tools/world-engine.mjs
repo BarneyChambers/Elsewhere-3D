@@ -231,7 +231,7 @@ export class WorldEngine{
     try{
       const start=await this.terrain.ask('start',{point:saved?.p})
       const {mode,nonce}=this.settings
-      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit,testKit:true})
+      const g=new Game(start,{mode,nonce,saved,outfit:profile.outfit})
       if(validDNA(profile.dna))g.dna=profile.dna
       // Resolve all async terrain work before binding the new player. A
       // cancelled load must never mutate live world references.

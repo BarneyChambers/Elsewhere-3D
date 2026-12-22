@@ -1,3 +1,4 @@
+import {defaultCombatKit} from './field-kit.js'
 import {departureProblem,separation} from './reunion.js'
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
 import {helpPanel} from './player-help.js'
@@ -538,7 +539,11 @@ export function panel(app){
         ${app.mode==='survival'?rulesPanel(app.rules,blocked||app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         ${app.online?'':`<label class="testKit"><input id="rememberLook" type="checkbox" ${app.rememberLook?'checked':''}> Remember this look for new games <span>This device</span></label>`}
-        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
+        <div class="startKit">
+          <label class="testKit"><input id="testKit" type="checkbox" ${(app.testKit??defaultCombatKit(app.mode))?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
+          ${app.mode==='survival'?`<p class="note" data-loadout>Start with provisions, a radio and a lantern. Find weapons in the field.</p>
+          <p class="note" data-practice>Start with six guns, a sword, grenades and 360 rounds. Borrow equipment from the Armoury.</p>`:''}
+        </div>
         ${visit?.mode==='survival'?`<p class="note">With the combat kit, press ${cap('slot7')} to equip the Warden rifle, ${cap('attack')} to fire and ${cap('reload')} to reload.</p>`:''}
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         <p class="touchOnly">A keyboard and mouse are required to play. Tap Pause to open the menu.</p>

@@ -88,6 +88,22 @@ test('a thrown alarm outlives the thrower and cannot restart a completed search 
   assert.equal(owner.raids.groups.get(patrol.id).phase,'idle')
 })
 
+test('dedicated Survival starts both seats on the standard field loadout and denies rack loans',async t=>{
+  const {engine}=testRoom(t,{mode:'survival'})
+  for(const [seat,profile] of [['host',host],['guest',guest]]){
+    const g=await engine.add(seat,{...profile,testKit:true})
+    assert.equal(g.testKit,false)
+    assert.equal(g.bag.lantern,1)
+    assert.equal(g.bag.ammo,undefined)
+    assert.equal(g.bag.comet,undefined)
+    assert.equal(action(g,packAction('selectGun','fw180')),false)
+    assert.ok(!g.loan&&!g.bag.fw180)
+    const frame=makeFrame(g,{})
+    assert.equal(frame.pack.testKit,false)
+    assert.ok(!frame.pack.bag.ammo)
+  }
+})
+
 test('a backwards correction on a legacy server cannot put a predicted throw beyond the export limit',async t=>{
   const {engine}=testRoom(t,{mode:'survival'})
   const server=await engine.add('host',host),client=world({mode:'survival'})
@@ -285,6 +301,9 @@ test('a dedicated player predicts steady aim while the server alone spends energ
   const client=world({mode:'survival'})
   client.serverReplica=true
   client.readyAtSpawn()
+  assert(!action(server,packAction('selectGun','fw069')),'Survival seats cannot borrow a gun')
+  assert(server.give('fw069',1))
+  assert(server.give('ammo',26))
   assert(action(server,packAction('selectGun','fw069')))
   const tx={},rx={}
   const sync=()=>applyFrame(client,JSON.parse(JSON.stringify(makeFrame(server,tx))),rx)

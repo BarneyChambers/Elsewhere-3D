@@ -6,7 +6,9 @@ export function flat(i=0,j=0,solids=[]){
     rooms:[],solids,doors:[],spawns:[],containers:[],fixtures:[],vehicles:[],wrecks:[]}
 }
 export function world(options={},tile=flat()){
-  const g=new Game({seed:'Unit',town:'Field',p:[0,0],centre:[0,0],yaw:0},options)
+  // This long-standing sandbox fixture exercises the full playtest rack.
+  // Release defaults are exercised directly without this helper.
+  const g=new Game({seed:'Unit',town:'Field',p:[0,0],centre:[0,0],yaw:0},{testKit:true,...options})
   g.integrate(tile)
   return g
 }

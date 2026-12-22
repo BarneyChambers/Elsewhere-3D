@@ -41,7 +41,7 @@ import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
 import {checkSupplies,holdingSignal,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
-import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
+import {defaultCombatKit,grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cleanOptics} from './weapon-design.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
 import {resetBreath} from './field-motion.js'
@@ -105,7 +105,7 @@ export class Game extends Survival{
     this.minutes=value
     if(this.space?.setWaterClock(value))this.navVersion++
   }
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false,rules=standardRules}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=defaultCombatKit(mode),siege=false,rules=standardRules}={}){
     super()
     this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.metroClears=saved?.metroClears??[];this.horde=new Horde(this)
     this.injuredInfected={...saved?.injuredInfected}
