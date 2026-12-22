@@ -194,6 +194,10 @@ try{
       assert.ok((await audio.locator('pre').innerText()).includes('NatalieMaynor'))
       await snap('notices')
       await click('close')
+      // Credits restores the exact place in the field guide before Back
+      // returns to the pause menu.
+      assert.ok(await action('credits').isVisible())
+      await click('close')
     }
     await snap(mode)
     await click('home')
