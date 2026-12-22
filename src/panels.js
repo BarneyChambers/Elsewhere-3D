@@ -52,7 +52,7 @@ import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
 import {autoWear,items,weight} from './items.js'
 import {renderCraft} from './recipe-panel.js'
-import {pad2,readableDistance,clamp,dist} from './geo.js'
+import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
 import {FieldMap,coordinates,localWaterStage,mapReference} from './map.js'
@@ -416,10 +416,21 @@ export function panel(app){
     case 'travelFailed':{
       const {storage,message,request}=app.data,ride=g.trainTrip
       title=message?'Could not travel':'Travel cancelled'
+      const {q,platform,to}=request,review=q&&!ride&&!platform&&!q.airfield
+      let target=''
+      if(q){
+        const p=[q.x,q.y],d=dist(g.p,p),octant=Math.round(heading(sub(p,g.p))*4/Math.PI)
+        const direction=['north','northeast','east','southeast','south','southwest','west','northwest'][(octant+8)%8]
+        const gap=d<.5?'Here':readableDistance(d)+' '+direction
+        target='<div class="choice selected" id="travelTarget" style="margin-top:14px">'+icon('pin',25)+'<div><strong>'+(platform?'Return platform':'Destination')+
+          ' · '+gap+'</strong><small>'+coordinates(p)+(review?'<br>If the pin lacks clear ground, you may arrive nearby.':'')+
+          '</small></div></div>'
+      }else if(to?.name)target='<p id="travelTarget"><strong>Destination · '+esc(to.name)+'</strong></p>'
       const stay=ride?'Your ride is paused. Your departure checkpoint is unchanged.':'Your survivor is still here. No journey time or supplies were spent.'
-      body=(message?'<p role="alert">'+esc(message)+'</p>':'')+'<p>'+stay+'</p>'+
+      body=(message?'<p role="alert">'+esc(message)+'</p>':'')+'<p>'+stay+'</p>'+target+
         '<p class="note" role="status" id="saveStatus"></p>'+exportStatus+
         actions(!ride||ride.phase<ride.end?button('resume',ride?'Continue ride':'Resume here','play'):'',
+          review?button('reviewTravel','Review in atlas','globe'):'',
           ride&&!request.platform?button('platform','Return to platform','back'):'',
           request.platform?button('quit','Main menu','back'):'',
           storage||ride?button('export',ride?'Export checkpoint':'Export save','load'):'',
@@ -776,6 +787,10 @@ export function panel(app){
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)
   if(id==='new')app.fitting.mount(app)
   if(id==='saves')bindSaves(panel)
+  if(id==='travelFailed'&&$('travelTarget')){
+    for(const action of panel.querySelectorAll('[data-do^="retryTravel"],[data-do="reviewTravel"]'))
+      action.setAttribute('aria-describedby','travelTarget')
+  }
   restore()
   if(focusGroup==='.motorBook'&&!keepFocus){
     const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
