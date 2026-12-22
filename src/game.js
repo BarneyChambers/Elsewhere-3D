@@ -24,7 +24,7 @@ import {validSetup} from './tuning.js'
 import {careHistory,farmPrompt,offer} from './livestock.js'
 import {restoreSightings} from './observations.js'
 import {Wildlife} from './wildlife.js'
-import {hasRegrown,plotPrompt} from './fieldwork.js'
+import {fruiting,hasRegrown,plotPrompt} from './fieldwork.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {coachPlan,footprint,reachPoint} from './coach/plan.js'
@@ -1308,6 +1308,7 @@ export class Game extends Survival{
     const out=[]
     if(this.mission&&dist2(this.mission.tower,this.p)<270**2)out.push({id:'relay',type:'tower',p:this.mission.tower,u:[1,0],y:this.mission.y})
     for(const b of visibleCamp(this))out.push(b)
+    fruiting(this,out)
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected'&&
       !(d.kind==='raider'&&this.raids.actors.has(d.id.slice(5)))&&
       !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===(d.animal||d.cow)?.id)))

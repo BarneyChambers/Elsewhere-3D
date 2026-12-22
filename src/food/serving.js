@@ -7,6 +7,10 @@ const honey=0xf0a536,bread=0xd59b52,brown=0x87512c,fat=0xf9ca9c,meat=0xab4330
 const scarlet=0xc63931,navy=0x3b6273,teal=0x3f897d
 // Each surface has a base colour, a glaze and two identifiable toppings.
 const bowls={
+  cloudCream:[white,0xf3ad4b,honey,0xf18113],stewedPlums:[0x732846,leaf,0x992459,0xee6899],
+  figSalad:[0x4d8430,paper,0xd24f71,brown],coconutRice:[white,teal,0xc69d66,0xfffad1],
+  pineRice:[paper,0x38775b,0xcf8038,leaf],forestPan:[0x7f4327,navy,honey,leaf],
+  dateBites:[0x8d4531,bread,0xcc9466,0x663922],
   slaw:[paper,teal,0x9e356a,0xd1637e],gazpacho:[0xb53f2c,white,0x71a253,0xd83e26],
   gardenSalad:[0x4c8937,navy,0x97ba58,honey],berryCream:[white,berry,scarlet,0xf68382],
   borscht:[0x891734,teal,0xac496d,white],soupLeek:[0xf1d59d,leaf,0x95b361,white],
@@ -44,7 +48,7 @@ const squares={
   cornbread:[0xa35d27,0xffcf62],raisinLoaf:[brown,0xe0ad67],brownie:[0x48281e,0x753921]
 }
 export const cups={
-  barleyTea:[0xa66641,0x795225],teaBrew:[0x3e6b79,0x7b3821],milkTea:[0x8b5142,0xbd7942],hotCocoa:[0xb9362b,0x582d20],
+  berryBrew:[0xf3cf93,0xa71c48],barleyTea:[0xa66641,0x795225],teaBrew:[0x3e6b79,0x7b3821],milkTea:[0x8b5142,0xbd7942],hotCocoa:[0xb9362b,0x582d20],
   honeyTea:[0x507842,0xecad3c],broth:[0xe1af63,0xb57529]
 }
 export function drawServing(m,id){

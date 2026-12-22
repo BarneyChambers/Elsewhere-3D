@@ -36,6 +36,8 @@ test('rejects version drift, damaged items, ambiguous recipe commands and broken
   const sub=d=>d.recipes.find(r=>r.variant)
   rejects(
     [/format/,d=>d.format='elsewhere3d.content/1'],
+    [/format/,d=>d.format='elsewhere3d.content/5'],
+    [/freightLines.lumber/,d=>d.supply.departments.freightLines.lumber='drums'],
     [/unknown field/,d=>d.encounter={}],
     [/items.cell.id/,d=>d.items.cell.id='scrap'],
     [/items.cell.icon/,d=>d.items.cell.icon='typo'],

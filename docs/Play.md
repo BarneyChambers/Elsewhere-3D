@@ -353,6 +353,10 @@ Start **New game → Survival** and expand **Survival settings**. Choose **After
 
 Use **S** in the standalone atlas or **L** in 3D to check what the surrounding land can support. The atlas supplies the land survey. The survivor save owns each harvest, the remaining fish, stored food and household services. The [player guide](Wiki.md#living-off-the-land) covers local controls and the clocks behind them.
 
+Look for coloured fruit on bushes. Cold ground can grow cloudberries, while warmer thickets can give mulberries. Take just the fruit and the branches will look bare. Empty the site, including any bait or herbs, to start its recovery clock. Turn three handfuls of the same berry into preserves at a fire.
+
+Tree searches always yield wood. Under a pine you might also find kernels. Look under date and coconut palms for their fruit. Piles of fallen wood can hide mushrooms and bait. Street pallets give timber once. In freight yards look for cable reels for wire and lumber stacks for building supplies.
+
 ## Interiors, weather and shelter
 
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. Review the link and choose **Copy link**. A local file shares just the fragment so the path stays private. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.

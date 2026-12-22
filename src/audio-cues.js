@@ -1,3 +1,4 @@
+import {berryTones} from './food/wild.js'
 import {clamp} from './geo.js'
 import {items} from './items.js'
 import {weaponCues} from './audio-fire.js'
@@ -116,7 +117,7 @@ export function handling(meta){
   if(['beans','fish','fuse','wire','cell','scrap','parts','radio','service','lure'].includes(id)||
     it.icon==='bolt')return 'parts'
   if(['wood','wall','board','stash'].includes(id))return 'panel'
-  if(['greens','herbs','berries','worms','compost'].includes(id))return 'grass'
+  if(Object.hasOwn(berryTones,id)||['greens','herbs','worms','compost'].includes(id))return 'grass'
   if(it.group==='Provisions'||it.group==='Care'||id==='seed')return 'wrapper'
 }
 

@@ -154,6 +154,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Move a chosen quantity | [pack](src/inventory.js) · [loot](src/panels.js) → [quantity](src/quantity.js) → [capacity](src/transfer-plan.js) → [dedicated checks](src/server-actions.js) | [quantities](tests/quantity.test.mjs) |
 | Reopen a partial search and finish a stack | [offer](src/interaction-choice.js) → [approach](src/interaction.js) → [reach](src/vicinity.js) → [slot limits](src/packing.js) → [search](src/panels.js) · [pocket layout](src/inventory.css) → [focus and overflow](src/panel-focus.js) | [one or many targets](tests/targeting.test.mjs) · [pickup capacity](tests/inventory.test.mjs) · [keyboard and scrolling](tests/panel-focus.test.mjs) |
 | Wear a set from one source | [vicinity](src/vicinity.js) → [set and capacity](src/wardrobe/dressing.js) → [equipment](src/wardrobe/loadout.js) · [inventory](src/inventory.js) · [private reservations](src/coop-world.js) · [dedicated action](src/server-actions.js) | [outfit changes](tests/wear-set.test.mjs) · [reservations](tests/coop-world.test.mjs) · [pack](tests/inventory.test.mjs) |
+| Gather wild fruit or salvage cargo | [planting](src/flora.js) → [sites](src/stock/gathering.js) → [regrowth](src/fieldwork.js) · [food](src/food/wild.js) · [fruit models](src/food/picking.js) · [drawings](src/item-art/wild.js) · [street salvage](src/streets.js) → [freight lines](src/stock/specialties.js) | [wild harvests](tests/wild-stock.test.mjs) · [cargo](tests/drop-tables.test.mjs) |
 | Tie a field to its harvested crop | [farmland](src/sites.js) → [field profiles](src/stock/gathering.js) → [harvest and regrowth](src/fieldwork.js) · [pressing and milling](src/food/milling.js) · [field drawings](src/item-art/milling.js) | [field stock](tests/field-stock.test.mjs) · [streaming](tests/harvest.test.mjs) |
 | Grow a named crop from a packet | [crops and meals](src/food/garden.js) → [fieldwork](src/fieldwork.js) → [crop models](src/food/crop-props.js) · [garden drawings](src/item-art/garden.js) · [dishes and jars](src/item-art/servings.js) | [garden harvest](tests/garden-harvest.test.mjs) · [mixed seeds](tests/fieldwork.test.mjs) |
 | Stock a pantry and cook a meal | [groceries and recipes](src/food/pantry.js) → [variants](src/recipe-variants.js) · [fixtures](src/stock/fixtures.js) · [inventory drawings](src/item-art/pantry.js) → [held servings](src/food/serving.js) · [nutrition](src/wellbeing.js) | [pantry](tests/pantry.test.mjs) · [batch cooking](tests/craft-plan.test.mjs) |
@@ -693,6 +694,8 @@ Track the local relay, crew, conversations and partner movement, including trave
 
 Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
 
+- **Source** [wild foods](src/food/wild.js) · [handfuls and berry clusters](src/food/picking.js) · [wild food drawings](src/item-art/wild.js)
+- **Tests** [wild stock](tests/wild-stock.test.mjs)
 - **Source** [gathering profiles](src/stock/gathering.js) · [milling](src/food/milling.js) · [drawings of field crops](src/item-art/milling.js)
 - **Tests** [field stock](tests/field-stock.test.mjs)
 - **Source** [crops and meals](src/food/garden.js) · [crop models](src/food/crop-props.js) · [garden drawings](src/item-art/garden.js) · [kitchen shapes](src/item-art/servings.js)

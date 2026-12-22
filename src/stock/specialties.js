@@ -11,7 +11,15 @@ const line=(name,stock,chance,choices,tools,draws=[1,2])=>({
   name,stock,draws,tools:tools??null,
   extra:{chance,choices:choices.map(([weight,items])=>({weight,items}))}
 })
+// Cargo markings win over the nearby shop. An abandoned pallet can be
+// dismantled once. No produce or growth cycle belongs to a stack of timber.
+export const freightLines={drums:'drums',reels:'reels',lumber:'lumber',skids:'skids',pallet:'pallet'}
 export const specialties={
+  drums:line('Oil drums',{scrap:8,fuel:5},.16,[[3,{rag:1}],[1,{gloves:1}]],null,[1,1]),
+  reels:line('Cable reels',{wire:1},.28,[[3,{tape:1}],[1,{parts:1}]],null,[2,4]),
+  lumber:line('Lumber stacks',{wood:1},.31,[[3,{thread:1}],[1,{gloves:1}]],null,[2,4]),
+  skids:line('Freight skids',{parts:4,tape:2,cloth:2,scrap:3,gloves:1},.24,[[2,{wire:1}],[1,{wood:1}]]),
+  pallet:line('Abandoned pallet',{wood:1},.26,[[3,{scrap:1}],[1,{thread:1}]],null,[1,2]),
   optician:line('Optical counter',{cloth:8,wire:3,parts:4,soap:2,book:1,lens:1},.16,[
     [5,{lens:1,cloth:1}],[2,{binoculars:1,cloth:1}]]),
   eyewear:line('Glasses display',{found_spectacles:4,found_readers:4,found_shades:3,found_aviators:1,cloth:5,lens:1},.12,[
@@ -96,9 +104,9 @@ export const specialties={
     [4,{soap:2,cloth:1}],[1,{sewing:1,thread:2}]]),
   footwear:line('Shoe shop',{trainers:6,boots:5,cloth:4,thread:2,rag:2},.16,[
     [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}]]),
-  produce:line('Fruit and vegetables',{...produce,apple:6,pear:4,lemon:3,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
+  produce:line('Fruit and vegetables',{...produce,apple:6,pear:4,lemon:3,plum:3,peach:3,fig:2,guava:2,raspberry:2,blueberry:2,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
     [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[2,{spinach:1,cucumber:1,lemon:1}],[1,{lemon:2,juice:1}]]),
-  orchard:line('Orchard press',{apple:8,pear:6,grapes:6,juice:4,empty:3,marmalade:1},.18,[
+  orchard:line('Orchard press',{apple:8,pear:6,grapes:6,plum:4,peach:4,fig:2,guava:2,juice:4,empty:3,marmalade:1},.18,[
     [4,{apple:2,juice:1}],[1,{marmalade:1,pear:2}]]),
   dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,butter:6,cream:4,cloth:2,empty:2},.19,[
     [4,{milk:2,cheese:1}],[2,{cream:1,butter:1}],[1,{cheese:2,cloth:1}]]),
@@ -116,7 +124,7 @@ export const specialties={
     [4,{steak:1,sausage:1}],[1,{milk:2,cheese:1}]],'packing'),
   cannery:line('Canning line',{beans:7,fish:6,chickpeas:4,sweetcorn:5,peaches:4,tuna:4,empty:4,tomato:4,gloves:1},.26,[
     [5,{beans:2,fish:1}],[3,{sweetcorn:1,tuna:1}],[1,{gloves:1,empty:2}]],'packing'),
-  deli:line('Delicatessen',{cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2,oil:2,vinegar:2,nuts:2},.2,[
+  deli:line('Delicatessen',{cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2,oil:2,vinegar:2,nuts:2,walnuts:2,hazelnuts:2,dates:2,pineNuts:1},.2,[
     [6,{bread:1,cheese:1}],[1,{sandwich:1,juice:1}]],'kitchen'),
   takeaway:line('Takeaway counter',{bread:4,potato:5,sausage:4,soda:5,sandwich:3,tomato:2},.2,[
     [5,{sandwich:1,soda:1}],[1,{skillet:1,lemonade:1}]],'kitchen'),
@@ -172,6 +180,7 @@ const look=(table,key)=>Object.hasOwn(table,key)?table[key]:undefined
 export function specialtyFor(f){
   if(f.post||f.issue||f.metro||f.vehicle||f.storage||f.reserve||f.pickup||f.stall||
     f.type==='stash'||f.company!=null||f.workwear&&f.fitting==='cabinet')return
+  if(f.fitting==='pallet'&&Object.hasOwn(freightLines,f.stock))return freightLines[f.stock]
   const key=look(venueLines,f.venue)??look(businessLines,f.business)
   const detail=look(fittingsByLine,key)
   if(detail&&Object.hasOwn(detail,f.fitting))return detail[f.fitting]

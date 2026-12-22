@@ -3,7 +3,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {harvests} from '../src/stock/gathering.js'
 import {items,preparations,skills} from '../src/items.js'
-import {specialties,venueLines,businessLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
+import {specialties,venueLines,businessLines,freightLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
 import {pools,storageDraw} from '../src/stock/supplies.js'
 import {byBusiness,byVenue,ranges} from '../src/stock/workwear.js'
 import {implementsByUse,issue,serviceKits} from '../src/stock/equipment.js'
@@ -27,7 +27,7 @@ export function contentCatalogue(){
     supply:{
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,
-      departments:{specialties,venueLines,businessLines,salesFittings,fittingsByLine},
+      departments:{specialties,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}
     },
     occupations:{...occupationRoster,rewards,business:Object.fromEntries(business),regional,travelling,related},

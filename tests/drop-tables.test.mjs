@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stockFor,addStock} from '../src/local-stock.js'
 import {items} from '../src/items.js'
-import {specialties,venueLines,businessLines,salesFittings,specialtyFor,stockName,fittingsByLine} from '../src/stock/specialties.js'
+import {specialties,venueLines,businessLines,freightLines,salesFittings,specialtyFor,stockName,fittingsByLine} from '../src/stock/specialties.js'
 import {drawTable,tableRates} from '../src/stock/drop-table.js'
 import {implementsByUse,implementUse} from '../src/stock/equipment.js'
 import {contentCatalogue,checkContent} from '../tools/content-catalogue.mjs'
@@ -37,6 +37,13 @@ test('each business and installed venue has a real shelf with its own draws, too
     }
   }
   for(const overrides of Object.values(fittingsByLine))for(const key of Object.values(overrides))all.add(key)
+  for(const [stock,key] of Object.entries(freightLines)){
+    const f={id:'freight',kind:'tools',place:'hardware',stock,fitting:'pallet'}
+    assert.equal(specialtyFor(f),key)
+    assert.equal(specialtyFor({...f,fitting:'cabinet'}),undefined)
+    for(let i=0;i<32;i++)checkSource(f,stockFor(f,i),i)
+    all.add(key)
+  }
   assert.deepEqual(all,new Set(Object.keys(specialties)))
 })
 
