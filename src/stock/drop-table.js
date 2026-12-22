@@ -1,6 +1,9 @@
 import {random,hash} from '../geo.js'
 import {extraDraw} from '../skills.js'
 
+// The reverse index and catalogue searches use every possible bundle.
+export const tableItems=t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))]
+
 // A table has a named assortment, a closed interval for its number of
 // draws, and optionally one independently stocked bundle. All weights are
 // positive integers. The release catalogue validates the data at authoring

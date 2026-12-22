@@ -6,7 +6,7 @@ import {preparePanel} from './panel-focus.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,outfitPieces,sourceGroups} from './stock/guide.js'
-import {supplyLeads} from './stock/sources.js'
+import {supplyLeads,supplyFinder} from './stock/sources.js'
 
 const size=30
 function locations(row,query){
@@ -50,7 +50,8 @@ function detail(g,row,leads,state){
   const recipes=recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade)
   const makes=recipes.find(r=>r.id===id),uses=recipes.filter(r=>r.cost[id]).length
   const local=spot?`<section class="supplyLead">
-    <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong></div>
+    <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong>
+      ${spot.vehicle?`<span>Stand beside it · ${cap('boot')} Open ${spot.vehicle}</span>`:''}</div>
     <button class="invButton gold" data-pin>${icon('map',17)} Mark on map</button></section>`:''
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
@@ -70,7 +71,7 @@ export function supplyGuide(app){
   const host=document.getElementById('panel'),g=app.game
   const restore=preparePanel(host,'supplies')
   const state=app.supplyPage
-  const leads=supplyLeads(g)
+  let find=supplyFinder(g),leads
   const groups=[...new Set(guideItems().map(r=>r.group))]
   const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
   host.hidden=false
@@ -125,6 +126,7 @@ export function supplyGuide(app){
   function filter(keep=false){
     state.query=search.value
     state.scope=scope.value
+    leads=find(state.query)
     matches=matchingGoods({...state,bag:g.bag,leads})
     if(!keep)state.id=null
     showPage(Math.floor(Math.max(0,matches.findIndex(row=>row.id===state.id))/size))
@@ -166,8 +168,13 @@ export function supplyGuide(app){
       grid.querySelector('[aria-pressed=true]')?.focus()
     }
     if(data.pin!==undefined&&selected){
-      const lead=supplyLeads(g).get(selected.id)
-      if(!lead){leads.delete(selected.id);filter(true);return}
+      const old=leads.get(selected.id)
+      const lead=supplyLeads(g,state.query).get(selected.id)
+      if(!lead||lead.key!==old?.key||lead.p.some((x,i)=>x!==old.p[i])){
+        find=supplyFinder(g)
+        filter(true)
+        return
+      }
       g.marker=lead.p.slice()
       g.route=g.directions=null
       app.show('map')

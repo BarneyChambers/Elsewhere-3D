@@ -1,5 +1,7 @@
 import {souvenirs,souvenirAt} from '../souvenirs.js'
 import {venues} from '../venues/sites.js'
+import {tableItems} from './drop-table.js'
+import {roadFinder} from './road-guide.js'
 import {vehicleStock} from './transport.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
@@ -70,7 +72,6 @@ function clothingIds(line){
 const inventoryBy=(catalogue,identify)=>Object.fromEntries(Object.entries(catalogue)
   .map(([key,entry])=>[key,[...new Set(identify(entry))]]))
 const uniforms=inventoryBy(ranges,clothingIds)
-const tableItems=t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))]
 const vehicleItems=inventoryBy(vehicleStock,tableItems)
 const specialtyItems=inventoryBy(specialties,tableItems)
 const harvestItems=inventoryBy(harvests,t=>[...tableItems(t),...Object.keys(t.regrowth)])
@@ -192,7 +193,9 @@ export function surfaceGoods(f,regrown=false){
   return ids
 }
 
-export function supplyLeads(g){
+// Index the neighbourhood once per visit, even on every keystroke. Read
+// the streets again before pinning, since another player can drive away.
+export function supplyFinder(g){
   const spots=g.space?.nearby?nearbySources(g,surfaceGoods):new Map()
   const m=g.mission
   if(m?.shipment&&m.cache&&m.cachePos&&!m.claimed&&!Object.hasOwn(g.cache,m.cache)){
@@ -200,5 +203,8 @@ export function supplyLeads(g){
       distance:dist2(g.p,m.cachePos)}
     for(const id of ['warden','ammo','fuse','cell'])if(target.distance<(spots.get(id)?.distance??Infinity))spots.set(id,target)
   }
-  return spots
+  return roadFinder(g,spots,surfaceGoods)
+}
+export function supplyLeads(g,query=''){
+  return supplyFinder(g)(query)
 }

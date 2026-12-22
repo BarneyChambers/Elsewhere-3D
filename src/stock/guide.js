@@ -4,8 +4,8 @@ import {inventoryGear,recoverable} from '../wardrobe/ratings.js'
 import {presets} from '../wardrobe/catalogue.js'
 import {sourceIndex} from './sources.js'
 import {equipmentHint} from './locations.js'
+import {plain,roadMatches} from './road-guide.js'
 
-const plain=value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
 const slots={
   back:'backpack',sling:'shoulder bag',shirt:'shirt',mid:'mid layer',body:'outerwear jacket',armour:'body armour',
   feet:'shoes boots',legs:'trousers pants',hands:'gloves',head:'hat helmet',eyes:'glasses eyewear',face:'mask',
@@ -47,16 +47,16 @@ export function guideItems(){
 // A query for “chef hat” can match the chef’s toque even when the player
 // has never seen that item. Prefer a name hit to a supplier or outfit hit.
 export function matchingGoods({query='',group='',scope='',leads,bag}){
-  const phrase=plain(query),words=phrase.split(' ')
-  const direct=[],related=[]
+  const {text:phrase,matches,exact}=roadMatches(query),words=phrase.split(' ')
+  const direct=[],models=[],related=[]
   for(const row of guideItems()){
     if(group&&row.group!==group)continue
     if(scope==='local'&&!leads.has(row.id)||scope==='carried'&&!bag[row.id])continue
-    if(!words.every(word=>row.search.includes(word)))continue
     if(row.name.includes(phrase))direct.push(row)
-    else related.push(row)
+    else if(matches.has(row.id))models.push(row)
+    else if(!exact&&words.every(word=>row.search.includes(word)))related.push(row)
   }
-  return direct.concat(related)
+  return direct.concat(models,related)
 }
 
 export function outfitPieces(id){
@@ -77,7 +77,15 @@ const order=['Keepsakes','Clean clothing','Equipment','Suppliers','Sealed stores
 
 // Keep every source in the index available, even when a new kind hasn't
 // been given an editorial priority. Outfit names have their own selector.
-export function sourceGroups({sources},query=''){
+export function sourceGroups({id,sources},query=''){
+  const vehicles=roadMatches(query).matches.get(id)??[]
+  if(vehicles.length){
+    sources=new Map(sources)
+    for(const group of new Set(vehicles.map(v=>v.label))){
+      const names=vehicles.filter(v=>v.label===group).map(v=>v.name)
+      sources.set(group,new Set([...names,...sources.get(group)??[]]))
+    }
+  }
   const words=plain(query).split(' ').filter(Boolean)
   const rank=label=>{
     const text=plain(label)
