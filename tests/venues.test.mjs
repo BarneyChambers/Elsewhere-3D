@@ -1,10 +1,24 @@
+import {homes} from '../src/venues/homes.js'
+import {venueDoor} from '../src/venues/doors.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
-import {dot,middle,rect,sub} from '../src/geo.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
+import {Space} from '../src/space.js'
+import {sit} from '../src/seating.js'
+import {add,basis,dot,middle,normal,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {doorHeight} from '../src/interaction.js'
+import {roofHeight,roofClear} from '../src/roof-height.js'
+import {occupiedFinish} from '../src/room-palette.js'
+import {localCounter} from '../src/trade.js'
+import {roomBatch} from '../src/interior.js'
+import {services} from '../src/venues/services.js'
+import {mall} from '../src/venues/mall.js'
+import {mallSizes,mallFeature,mallKiosk} from '../src/venues/mall-shops.js'
+import {farms} from '../src/venues/farms.js'
+import {farmLeaf} from '../src/venues/farm-front.js'
 import {industry} from '../src/venues/industry.js'
 import {machineSizes,machinePiece} from '../src/venues/machines.js'
 import {companies} from '../src/companies.js'
@@ -89,6 +103,22 @@ test('a real small chapel and a large mosque share the atlas door and can be ent
   const small=inspectVisit('bell-gable'),large=inspectVisit('friday')
   assert.ok(small.area<100&&large.area>350)
   assert.equal(small.room.hall,'nave')
+  assert.equal(small.room.finish.tex,T.fir)
+  assert.ok(small.room.fittings.some(f=>f.type==='lectern'))
+  const bench=small.sector.fixtures.find(f=>f.room===small.room.id&&f.type==='seat')
+  assert.ok(bench)
+  const space=new Space(),{door}=small,q=basis(door.p,door.u)
+  space.add(small.sector)
+  space.open.add(door.id)
+  const spot=add(bench.p,bench.front,bench.depth*.5+.438)
+  let p=q(0,.53)
+  for(const end of [q(dot(sub(spot,door.p),door.u),.53),spot]){
+    p=space.move(p,sub(end,p),door.y,.334)
+    assert.ok(Math.hypot(...sub(p,end))<.01,'the aisle must lead to the front of the pew')
+  }
+  const g={space,p,y:door.y,room:small.room,yaw:0,walkView:true,message:assert.fail}
+  assert.ok(sit(g,bench))
+  assert.equal(g.seat.seat,bench)
   assert.ok(large.room.mats.length>=4)
   assert.ok(large.room.fittings.some(f=>f.type==='prayerNiche'))
 })
@@ -232,4 +262,170 @@ test('industrial additions respect the actual company, authored roof and stock k
   assert.equal(forType({building:'warehouse'})?.model.id,'cycle-depot')
   assert.equal(forType({'roof:shape':'sawtooth'}),undefined)
   assert.equal(venueSite(site,roofPlan(site),'bicycle',null),undefined)
+})
+
+test('farm roof support interpolates each visible slope, including the gambrel shoulders',()=>{
+  const forms=new Set()
+  for(const model of farms){
+    const w=17,d=model.house?11:23,p=rect(centre,axis,w,d)
+    forms.add(geometry(model,w,d,0))
+    const site={...rectangle({p}),model,rise:0},room={top:11,p}
+    const tile={base:new Batch(centre),near:new Batch(centre)}
+    buildVenue(tile,site,room.top,()=>{},room)
+    assert.equal(room.roof.shape,'farm')
+    const {u,v,bays}=room.roof
+    for(const {x,profile} of bays)for(let i=1;i<profile.length;i++){
+      const [a,h]=profile[i-1],[b,k]=profile[i]
+      for(const t of [.1,.49,.89]){
+        const p=add(add(centre,u,x+a+(b-a)*t),v,1.34)
+        const expected=room.top+h+(k-h)*t
+        assert.ok(Math.abs(roofHeight(room,p)-expected)<.001,model.id)
+        assert.equal(roofClear(room,p,0),true)
+      }
+    }
+  }
+  assert.equal(forms.size,farms.length)
+})
+
+test('farm workshops keep distinct materials and light the matching ceiling fixtures',()=>{
+  const finishes=new Set()
+  for(const {id} of farms){
+    const finish=occupiedFinish({venue:id,workplace:{kind:'farm'},finish:{}})
+    assert.ok(Number.isInteger(finish.tex)&&Number.isInteger(finish.wall))
+    finishes.add([finish.tex,finish.wall,finish.color].join('/'))
+  }
+  assert.equal(finishes.size,farms.length)
+  for(const [id,tex,wall,cold] of [['gambrel',T.fir,T.boards,false],['dairy',T.terrazzo,T.wallTile,true]]){
+    const {room}=inspectVisit(id)
+    assert.equal(room.finish.tex,tex)
+    assert.equal(room.finish.wall,wall)
+    assert.equal(room.workplace.industrial,cold)
+    const lights=room.luminaires.filter(l=>l.kind==='panel')
+    assert.ok(lights.length>0)
+    for(const l of lights){
+      assert.equal(l.cold,cold)
+      assert.ok(Math.abs(l.h-(room.stairs?.ceiling||2.92)+(cold?.224:.084))<.001)
+    }
+  }
+})
+
+test('farm doors follow the two-sided grip, threshold and hinge dimensions',()=>{
+  for(const {id} of farms){
+    const {data,indices}=farmLeaf(id)
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(indices.every(i=>i>=0&&i<data.length/STRIDE))
+    let sides=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      assert.ok(data[i]>=-.001&&data[i]<=1.421)
+      assert.ok(data[i+1]>=-.001&&data[i+1]<=doorHeight+.001)
+      assert.ok(Math.abs(data[i+2])<.16)
+      if(data[i+8]===T.brass&&Math.abs(data[i+2])>.099)sides|=data[i+2]>0?1:2
+    }
+    assert.equal(sides,3)
+  }
+  const {room,door}=inspectVisit('mill')
+  assert.equal(door.farmLeaf,'mill')
+  assert.ok(room.fittings.some(f=>f.machine==='mill'))
+  assert.equal(room.roof.shape,'farm')
+})
+
+test('mall shop units and water feature have collision-sized models',()=>{
+  geometry(mall,18,14,0)
+  geometry(mall,31,24,4.65)
+  const {mallKiosk:size,...features}=mallSizes
+  furnitureSet(features,mallFeature)
+  for(let vendor=0;vendor<6;vendor++)
+    furnitureSet({mallKiosk:size},(m,f,y)=>mallKiosk(m,{...f,vendor},y,0,false))
+})
+
+test('shop counters, two-storey atrium, guarded deck and working tap at the shopping mall',()=>{
+  const {space,room,sector}=inspectVisit('mall')
+  const deck=space.level(room,1),bay=deck.gallery
+  assert.ok(bay?.deck)
+  assert.deepEqual(room.gallery.ring,bay.ring)
+  assert.equal(deck.hall,'community')
+  assert.equal(deck.counter,false)
+  assert.ok(deck.fittings.filter(f=>f.type==='mallKiosk').length>=6)
+  assert.ok(roomBatch(deck).data.every(Number.isFinite))
+  if(room.stairs.levels>2)assert.ok(!space.level(room,2).gallery)
+  const {p,u,w,d,ring}=bay,q=basis(p,u)
+  assert.equal(space.cast(p,room.y+1.68,p,deck.y+1.68),1)
+  for(const a of [q(0,-d*.5-.69),q(w*.5+.72,0)])assert.ok(space.cast(a,room.y+1.68,a,deck.y+1.68)<1)
+  assert.equal(space.ground(p,deck.y),room.y)
+  for(const [i,a] of ring.entries())assert.ok(space.solid(middle(a,ring[(i+1)%4]),deck.y,.334))
+  const vendors=sector.containers.filter(f=>f.counter&&f.room===room.id)
+  assert.equal(new Set(vendors.map(f=>f.place)).size,6)
+  const counters=room.fittings.filter(f=>f.type==='mallKiosk')
+  assert.equal(counters.length,vendors.length)
+  for(const [i,stall] of counters.entries()){
+    const p=add(stall.p,normal(stall.u),1.717)
+    assert.ok(!space.solid(p,room.y,.33,1.71),'inaccessible shop '+i)
+    assert.equal(localCounter({p,y:room.y,room,space})?.id,vendors[i].id)
+  }
+  const tap=sector.fixtures.find(f=>f.room===room.id&&f.type==='water')
+  assert.ok(tap)
+  const a=add(tap.p,normal(room.u),.91)
+  assert.equal(space.cast(a,room.y+1.2,tap.p,tap.y+.26,.025),1)
+})
+
+test('public services keep their occupant, original counter and a working floor around the equipment',()=>{
+  const shapes=new Set()
+  for(const model of services){
+    geometry(model,8.5,12.4,1.63)
+    shapes.add(geometry(model,25,17,0))
+    const {room,sector,door}=inspectVisit(model.id)
+    assert.equal(door.venueLeaf,model.id)
+    assert.equal(room.business,model.role)
+    assert.ok(room.fittings.some(f=>f.machine===model.id),model.id)
+    const shelf=sector.containers.find(f=>f.id===room.id+'/shelf')
+    assert.equal(shelf?.name,room.name)
+    assert.equal(shelf.counter,model.role==='bank'||model.role==='post_office')
+  }
+  assert.equal(shapes.size,services.length)
+})
+
+test('opening service doors and both handles fit the whole doorway',()=>{
+  for(const {id,home} of [...services,...homes]){
+    const w=home?1.42:1.83,{data}=venueDoor(id,w)
+    assert.ok(data.every(Number.isFinite))
+    let grips=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      const x=data[i],y=data[i+1],z=data[i+2]
+      assert.ok(x>-.001&&x<w+.001&&y>-.001&&y<doorHeight+.001&&Math.abs(z)<.16,id)
+      if(Math.abs(x-(w-.199))<.144&&Math.abs(y-1.141)<.04&&Math.abs(z)>.102)grips|=z>0?1:2
+    }
+    assert.equal(grips,3)
+  }
+})
+
+test('new homes retain the mapped address, residential access and domestic interiors',()=>{
+  const shapes=new Set()
+  for(const model of homes){
+    geometry(model,7.65,8.7,model.id==='villa'?0:1.93)
+    shapes.add(geometry(model,15,18,model.id==='villa'?0:3.55))
+    const {room,door,sector}=inspectVisit(model.id)
+    assert.equal(door.venueLeaf,model.id)
+    assert.equal(door.store,false)
+    assert.equal(door.w,1.42)
+    assert.equal(room.business,'detached')
+    assert.notEqual(door.name,model.title)
+    assert.ok(room.fittings.some(f=>f.type==='bed'))
+    assert.ok(sector.fixtures.some(f=>f.room===room.id&&f.type==='bed'))
+    assert.ok(sector.fixtures.some(f=>f.room===room.id&&f.type==='water'))
+  }
+  assert.equal(shapes.size,homes.length)
+})
+
+test('a home upgrade requires the existing material and roof, without tenants or a special lot',()=>{
+  const {parcel}=buildingVisits.get('building-townhouse')
+  const f={id:parcel,p:rect(centre,axis,10,16),tags:{building:'detached','building:levels':'3',
+    'building:material':'brick','roof:shape':'gabled'}}
+  const select=(tags={},features={})=>venueSite({...f,tags:{...f.tags,...tags},...features},roofPlan(f))
+  assert.equal(select()?.model.id,'townhouse')
+  assert.equal(select({'roof:shape':'hipped'}),undefined)
+  assert.equal(select({name:'House of the Seven Springs'}),undefined)
+  assert.equal(select({building:'apartments'}),undefined)
+  assert.equal(select({shop:'books'}),undefined)
+  assert.equal(select({'elsewhere:fabric':'terrace'}),undefined)
+  assert.equal(select({},{wing:{}}),undefined)
 })

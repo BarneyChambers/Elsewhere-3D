@@ -1,4 +1,4 @@
-// Fixed street approaches checked against the same streamed buildings.
+// Fixed approaches checked against the same streamed buildings.
 // Open a fresh Explore game. Visits never relocate an existing survivor.
 const routes=[
   ['bell-gable','Halcyon',58552.62779,53114.24867,3.0877,-0.203,'p1/4/3/b1g7532l~aabaa/main'],
@@ -50,20 +50,44 @@ const routes=[
   ['cannery','Hollow-18PWFT0',-3721007.29118,8772520.52781,0.0048,-0.14,'p1/-237/559/b14vugkh~aaa/lot3-0'],
   ['cold-store','Salt-1XQQGTC',3968897.69799,-1348033.11553,0.3684,-0.145,'p0/74/-25/budbxa7~abbbbbaa/lot1-1'],
   ['coil-shop','Salt-1XQQGTC',-5464580.17063,837133.77034,-0.962,-0.1733,'p0/-102/16/b5h5dzf~abbab/lot3-0'],
-  ['signal-depot','Ash-3RZBLT',4175275.85876,7537312.45119,1.9626,-0.2553,'p0/78/141/b1xq4xs8~aabababb/lot0-0']
+  ['signal-depot','Ash-3RZBLT',4175275.85876,7537312.45119,1.9626,-0.2553,'p0/78/141/b1xq4xs8~aabababb/lot0-0'],
+  ['gambrel','Elsewhere',21674.11034,-13394.18631,0.5563,-0.14,'p1/1/-1~p1/2/0/farm37/barn'],
+  ['oast','Halcyon',-23385.03651,-7745.41197,2.492,-0.1473,'p2/-5/-2~p2/-6/-2/farm22/barn'],
+  ['dairy','Halcyon',-22684.55832,-2979.18863,-0.4407,-0.14,'p0/0/0/river/0/1/bank1/farm35/barn'],
+  ['elevator','Elsewhere',21463.05991,-13732.57894,0.7919,-0.14,'p1/1/-1~p1/2/0/farm34/barn'],
+  ['stable','barney',16452.33304,18146.03093,-3.0093,-0.14,'p0/0/0/river/0/1/bank1/farm46/barn'],
+  ['press','Survey-ae7c4dfd',-32901.35564,-25598.30153,-0.2154,-0.1491,'p2/-8/-6~p2/-9/-6/farm7/barn'],
+  ['mill','Halcyon',-23364.43832,-2987.63209,-0.3862,-0.14,'p0/0/0/river/0/1/bank1/farm40/barn'],
+  ['honey','Survey-ae7c4dfd',-32711.82575,-25537.97838,-3.0719,-0.2296,'p2/-8/-6~p2/-9/-6/farm5/house'],
+  ['nursery','Halcyon',-22294.20352,-3133.23015,-0.4466,-0.1507,'p0/0/0/river/0/1/bank1/farm33/house'],
+  ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house'],
+  ['bunker','Halcyon',-1120.85541,371.82773,-1.2528519,-0.041,'p0/0/0/underworld/8/bore0/branch/shelter',73.47342],
+  ['mall','Halcyon',-1033.47627,86.59943,1.0516,-0.2785,'p0/0/0/ward/2k~baaaaaaaa/lot4-0'],
+  ['police','Halcyon',343.84029,-1950.11666,1.2383,-0.1865,'p0/0/0/ward/2z~bbabaaa/lot4-0'],
+  ['firehouse','Salt-1XQQGTC',1044.65834,204.29935,-1.4128,-0.315,'p0/0/0/ward/2u~aabbaba/lot3-1'],
+  ['post-office','Survey-ae7c4dfd',181.30048,-803.42446,-2.4649,-0.334,'p0/0/0/ward/3m~baaaa/lot6-10'],
+  ['bank','barney',867.45343,578.84952,0.493,-0.334,'p0/0/0/ward/3w~bbbaaabab/lot5-3'],
+  ['chalet','barney',-1096.96949,275.22211,1.112,-0.2545,'p0/0/0/ward/56~bbbbbbba/lot6-1'],
+  ['cottage','Salt-1XQQGTC',13674421.38897,1433026.17725,-0.0897,-0.1792,'p1/871/91/b1gswe7v~bba/lot3-0'],
+  ['villa','Salt-1XQQGTC',-5463785.60319,835673.72157,2.8283,-0.334,'p0/-102/16/b1nt86vc~bbaaa/lot1-0'],
+  ['townhouse','Halcyon',-1555.57579,-189.43807,-1.0444,-0.334,'p0/0/0/ward/2k~bbbababba/lot5-2']
 ]
 
-export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>
-  ['building-'+id,{seed,point:[x,z],yaw,pitch,parcel}]))
+export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>
+  ['building-'+id,{seed,point:[x,z],yaw,pitch,parcel,floor}]))
 
 export function enterBuildingVisit(g,key){
   const visit=buildingVisits.get(key)
   if(!visit)return false
   if(g.mode!=='explore'||g.benchmark)throw Error('Expected an Explore visit')
-  const p=visit.point.slice(),y=g.space.height(p)
-  if(!g.space.get(p)||g.space.solid(p,y,.33))throw Error('Street approach obstructed · '+key)
+  const p=visit.point.slice()
+  const floor=visit.floor===undefined?null:g.space.publicFloor(p,visit.floor)
+  if(visit.floor!==undefined&&floor?.kind!=='metro')throw Error('Bunker floor unavailable')
+  const y=floor?.y??g.space.height(p)
+  if(!g.space.get(p)||g.space.solid(p,y,.33))throw Error('Building approach obstructed · '+key)
   g.p=p;g.y=y;g.room=null;g.walkView=true
   g.yaw=g.camYaw=g.skyYaw=visit.yaw;g.pitch=visit.pitch
+  if(floor)g.torch=true
   g.updateContext()
   return true
 }

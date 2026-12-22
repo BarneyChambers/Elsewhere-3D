@@ -1,3 +1,5 @@
+import {venueDoor} from './venues/doors.js'
+import {farmLeaf} from './venues/farm-front.js'
 import {linkedPrograms} from './graphics-recovery.js'
 import {survivorMaterial} from './wardrobe/live.js'
 import {CampPreview} from './camp-preview.js'
@@ -334,6 +336,8 @@ function makeDoorMesh(view,t,leaf){
   const {f}=leaf
   const model=f.metro?(view.bulkheads[f.w]??=makeBulkhead(f.w)):
     f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
+    f.venueLeaf?(view.entranceGeo['venue-'+f.venueLeaf+f.w]??=geometry(venueDoor(f.venueLeaf,f.w))):
+    f.farmLeaf?(view.entranceGeo['farm-'+f.farmLeaf]??=geometry(farmLeaf(f.farmLeaf))):
     f.entrance?(view.entranceGeo[f.entrance]??=geometry(entranceLeaf(f.entrance))):
     f.shopfront?(view.entranceGeo[f.shopfront]??=geometry(doorLeaf(true,undefined,f.shopfront))):
     view.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]

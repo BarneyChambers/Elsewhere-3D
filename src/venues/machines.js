@@ -1,8 +1,10 @@
+import {serviceSizes,serviceDesk} from './service-fittings.js'
+import {farmToolSizes,farmPiece} from './farm-tools.js'
 import {T} from '../mesh.js'
 import {TAU} from '../geo.js'
 import {fixtureFrame} from './community-rooms.js'
 
-export const machineSizes={
+export const machineSizes={...farmToolSizes,...serviceSizes,
   'paint-works':[3.76,2.126,2.231],spares:[2.679,.977,2.267],
   'frame-shop':[2.274,1.041,1.935],'cycle-depot':[2.51,.892,1.516],
   sorting:[3.243,1.193,1.623],freight:[2.342,1.347,2.093],
@@ -16,6 +18,10 @@ export function fitMachines(s){
   const {room,point,front}=s
   const machine=room.venue,dim=machineSizes[machine]
   if(!dim||room.level)return
+  if(Object.hasOwn(serviceSizes,machine)){
+    s.fit('table',point(.521,.492),'service',{machine},dim)
+    return
+  }
   let i=0
   for(const z of [.311,.559,.748])for(const x of [.327,.673]){
     if(s.place('table',point(x,z),front,'workshop',{machine},dim))i++
@@ -182,6 +188,8 @@ function receiver({box,bar}){
 
 export function machinePiece(m,f,y){
   const g=fixtureFrame(m,f,y)
+  if(Object.hasOwn(serviceSizes,f.machine))return serviceDesk(g,f.machine)
+  if(Object.hasOwn(farmToolSizes,f.machine))return farmPiece(g,f.machine)
   switch(f.machine){
   case 'paint-works':return paint(g)
   case 'spares':return tyres(g)

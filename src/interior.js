@@ -1,3 +1,4 @@
+import {shopStock,mallKiosk,mallFloor} from './venues/mall-shops.js'
 import {machinePiece} from './venues/machines.js'
 import {sportFloor} from './venues/sport-rooms.js'
 import {schoolBench,teachingKit} from './venues/campus.js'
@@ -160,13 +161,18 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
     if(reachable&&(type==='desk'&&piece.chair||(type==='table'||type==='dining')&&piece.chairs||piece.stools))
       fittedSeats(tile,room,piece,key,grid)
-    if(piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
+    if(type==='mallKiosk'||piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
     }
     if(piece===shelf)continue
     if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition')room.bays.push(p)
-    if(piece.outerwear){
+    if(type==='mallKiosk'){
+      shopStock(tile,room,piece,key)
+    }else if(type==='mallPool'){
+      const tap=add(p,normal(piece.u),piece.d*.5+.119)
+      tile.fixtures.push({id:key,p:tap,y:floor+.65,type:'water',name:'Collect water',room:id})
+    }else if(piece.outerwear){
       const label={hallStand:'Hall stand',coatTree:'Coat pockets',umbrellaStand:'Rain gear'}
       tile.loot(key,p,floor+Math.min(h-.09,1.302),'clothes',label[type],id,{place:placeType,fitting:'clothing'})
     }else if(type==='theatreSeat'){
@@ -307,6 +313,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
+  if(type==='mallKiosk')return mallKiosk(m,f,y,visited,coarse)
   if(f.machine){
     machinePiece(m,f,y)
     return
@@ -439,13 +446,18 @@ export function upperRoom(base,level){
 function makeUpper(base,level,bay,overlook){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
-  const business=upstairsUse(base,level),institution=base.campus||base.abbey
+  const shops=base.venue==='mall'&&level===1
+  const business=shops?'mall':upstairsUse(base,level),institution=base.campus||base.abbey
   const shop=!!business&&base.store&&!institution
   const {p,u,out}=shaftEntry(s,level)
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
-  if(base.hall==='community')room.hall=null
+  if(base.hall==='community'&&!shops)room.hall=null
+  if(base.venue==='mall'){
+    room.gallery=null
+    if(shops&&base.gallery)deckSpace(room,base.gallery)
+  }
   if(bay)deckSpace(room,bay)
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){
@@ -531,6 +543,10 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   const base=interiorStyle(room)
   const style=room.zones?roomPalette(room,base):base
+  if(room.finish.paint!=null){
+    style.wall=room.finish.paint
+    style.trim=room.finish.trim
+  }
   const clock=lining(m,room,r,style,brokenPanes)
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
@@ -543,7 +559,8 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   const sacred=room.venue&&(room.hall==='nave'||room.hall==='hall')
   if(sacred)sanctuaryFloor(m,room)
-  if(room.hall==='community')sportFloor(m,room)
+  if(room.venue==='mall')mallFloor(m,room)
+  else if(room.hall==='community')sportFloor(m,room)
   for(const [i,p] of room.lamps.entries()){
     if(sacred){
       sanctuaryLamp(m,room,p,y,2.92+excess)
@@ -560,7 +577,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   if(room.runner){
     const {p,u,length}=room.runner
     m.flat(p,u,y+.012,1.653,length,0xae8b4e,T.cloth)
-    m.flat(p,u,y+.014,1.57,length-.074,0x772b24,T.plaid,2,length*.7)
+    m.flat(p,u,y+.014,1.57,length-.074,room.finish.runner??0x772b24,T.plaid,2,length*.7)
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)

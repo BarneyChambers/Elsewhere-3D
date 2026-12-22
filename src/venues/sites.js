@@ -1,3 +1,8 @@
+import {homeModel,homes} from './homes.js'
+import {serviceModel,services} from './services.js'
+import {mall} from './mall.js'
+import {bunker} from './bunker.js'
+import {farms,farmModel} from './farms.js'
 import {industry,factoryModel} from './industry.js'
 import {sports} from './sport.js'
 import {tenant,serviceTenant} from '../companies.js'
@@ -8,7 +13,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports,...industry]
+export const venues=[...worship,...education,...community,...sports,...industry,...farms,bunker,mall,...services,...homes]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -31,7 +36,13 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
   const facility=publicSites.has(type)
   const works=type==='industrial'||type==='warehouse'
-  if(works){
+  const rural=type==='barn'||type==='farm'
+  const residential=type==='detached'
+  if(residential){
+    if(role||company!=null||f.tags['elsewhere:fabric']||regional?.medina||regional?.chinese)return
+  }else if(rural){
+    if(!/\/farm\d+\/(house|barn)$/.test(f.id)||f.tags.name||f.tags['roof:shape']||role||company!=null)return
+  }else if(works){
     if(company==null||f.tags['elsewhere:fabric']||f.tags['roof:shape']!=='flat')return
   }else if(!facility){
     if(type!=='retail'&&type!=='commercial')return
@@ -46,22 +57,27 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
     if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
   }
   let model
-  if(works)model=factoryModel(type,frame,company)
+  if(residential)model=homeModel(f.tags,frame,code)
+  else if(rural)model=farmModel(type,frame,code)
+  else if(works)model=factoryModel(type,frame,company)
   else if(!facility&&!role)model=leaseModel(frame,code)
   else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
-  else model=educationModel(type,frame,code,role)
+  else model=educationModel(type,frame,code,role)||!facility&&serviceModel(role,frame)
   if(!model)return
   // The ordinary slope remains the supporting deck. The structure
   // supplies its own obstructions in place of the generic roof ornament.
   plan.main=plan.accent=plan.utility=undefined
   if(!f.tags['roof:material'])plan.colour=model.roof
-  return {...frame,rise:plan.rise,model}
+  return {...frame,rise:plan.rise,inset:plan.inset,model}
 }
 
 export function overviewVenue(f,plan,mapped,regional,seed,detail){
-  const role=mapped||businessRole(f.tags)
+  const known=mapped||businessRole(f.tags)
   const retail=['commercial','retail'].includes(f.tags.building)
-  const vacant=retail&&!!detail&&!role&&!tenant(f,seed)&&!serviceTenant(f,seed)
+  const unassigned=retail&&!!detail&&!known&&!tenant(f,seed)
+  const publicRole=unassigned?serviceTenant(f,seed)?.tags.amenity:undefined
+  const role=known||publicRole
+  const vacant=unassigned&&!publicRole
   const works=!role&&['industrial','warehouse'].includes(f.tags.building)
   const company=works?tenant(f,seed)?.index:undefined
   return venueSite(f,plan,role,company,regional,vacant)

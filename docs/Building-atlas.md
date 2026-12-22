@@ -1,6 +1,6 @@
 # Building atlas
 
-Add a query from the last column to the game URL. Each visit starts a fresh Explore game at a reviewed approach to a real building. Walk to the entrance and press **E** to open it. The coordinates are east and south in Elsewhere metres.
+Add a query from the last column to the game URL. Each visit starts a fresh Explore game at a reviewed approach to a real building. Walk to the entrance and press **E** to open it. The bunker visit starts below ground on the lower security concourse, reached on foot from the U9 railway via the civil defence stairs. The coordinates are east and south in Elsewhere metres.
 
 | Design | Place | Seed | Approach | Game query |
 | --- | --- | --- | --- | --- |
@@ -54,3 +54,23 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Produce cold store | 790 улица Озерино | Salt-1XQQGTC | 3968897.7, -1348033.1 | `?capture=off&visit=building-cold-store` |
 | Radio component works | 550 Rua da Escola | Salt-1XQQGTC | -5464580.2, 837133.8 | `?capture=off&visit=building-coil-shop` |
 | Communications warehouse | 580 Calle de La Vega de Abajo | Ash-3RZBLT | 4175275.9, 7537312.5 | `?capture=off&visit=building-signal-depot` |
+| Hayloft barn | Hayloft barn | Elsewhere | 21674.1, -13394.2 | `?capture=off&visit=building-gambrel` |
+| Hop kiln | Hop kiln | Halcyon | -23385.0, -7745.4 | `?capture=off&visit=building-oast` |
+| Milking parlour | Milking parlour | Halcyon | -22684.6, -2979.2 | `?capture=off&visit=building-dairy` |
+| Grain elevator | Grain elevator | Elsewhere | 21463.1, -13732.6 | `?capture=off&visit=building-elevator` |
+| Stable block | Stable block | barney | 16452.3, 18146.0 | `?capture=off&visit=building-stable` |
+| Orchard press | Orchard press | Survey-ae7c4dfd | -32901.4, -25598.3 | `?capture=off&visit=building-press` |
+| Windmill | Windmill | Halcyon | -23364.4, -2987.6 | `?capture=off&visit=building-mill` |
+| Honey house | Honey house · 59 پیر ٹاؤن روڈ | Survey-ae7c4dfd | -32711.8, -25538.0 | `?capture=off&visit=building-honey` |
+| Plant nursery | Plant nursery · 387 Coalport Road | Halcyon | -22294.2, -3133.2 | `?capture=off&visit=building-nursery` |
+| Smokehouse | Smokehouse · 465 কৃষ্ণবাড়ি সরণি | barney | 15895.5, 17655.6 | `?capture=off&visit=building-smokehouse` |
+| Underground bunker | B-07, U9 Civil Defence | Halcyon | -1120.9, 371.8 | `?capture=off&visit=building-bunker` |
+| Shopping mall | Shopping mall | Halcyon | -1033.5, 86.6 | `?capture=off&visit=building-mall` |
+| Police station | Police station | Halcyon | 343.8, -1950.1 | `?capture=off&visit=building-police` |
+| Fire station | Fire station | Salt-1XQQGTC | 1044.7, 204.3 | `?capture=off&visit=building-firehouse` |
+| Post office | فیصل چک ڈاک خانہ | Survey-ae7c4dfd | 181.3, -803.4 | `?capture=off&visit=building-post-office` |
+| Bank | চাঁদগড় ব্যাংক | barney | 867.5, 578.8 | `?capture=off&visit=building-bank` |
+| Timber chalet | 153 কৃষ্ণবন সড়ক | barney | -1097.0, 275.2 | `?capture=off&visit=building-chalet` |
+| Stone cottage | 29 विजयखेड़ा मार्ग | Salt-1XQQGTC | 13674421.4, 1433026.2 | `?capture=off&visit=building-cottage` |
+| Roof garden villa | 245 Estrada de Paraíso do Mar | Salt-1XQQGTC | -5463785.6, 835673.7 | `?capture=off&visit=building-villa` |
+| Stepped brick townhouse | 13 Thornstead Road | Halcyon | -1555.6, -189.4 | `?capture=off&visit=building-townhouse` |

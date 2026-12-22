@@ -1,3 +1,4 @@
+import {mall,mallFront} from './mall.js'
 import {sports,sportsSign} from './sport.js'
 import {portico} from './porticos.js'
 import {at,clamp,scale} from '../geo.js'
@@ -10,7 +11,7 @@ import {ring} from './pavilions.js'
 export function leaseModel({w,d},code){
   const area=w*d
   if((code>>>20)%4===0)return
-  if(area>=400&&w>=18&&d>=14&&(code>>>11)%5===1)return
+  if(area>=400&&w>=18&&d>=14&&(code>>>11)%5===1)return mall
   const uses=(code>>>7)%2?sports:community
   const choices=uses.filter(({lease:t})=>w>=t.w&&d>=t.d&&area>=t.area)
   if(choices.length)return choices[code%choices.length]
@@ -21,6 +22,7 @@ const bulbs=0xffdda1
 export function leaseWall(tile,site,wall,name,door){
   const {q,u,y,top,len,cols,mid,front,dw,flip,dy}=wall
   const m=tile.base,n=tile.near,{id,trim}=site.model
+  if(id==='mall')return mallFront(tile,wall,door,name)
   const formal=id==='courthouse'||id==='reading'
   const marquee=id==='cinema'||id==='theatre'
   const water=id==='aquarium'||id==='bath'

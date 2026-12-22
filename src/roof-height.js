@@ -1,4 +1,4 @@
-import {contains,inside,segDist2} from './geo.js'
+import {add,contains,inside,segDist2} from './geo.js'
 import {roofPlan,skyline} from './roofline.js'
 import {aatHorizon} from './aat-roofs.js'
 import {terminalPlan} from './terminal-roof.js'
@@ -18,7 +18,16 @@ function panels(room){
     vertex(a,h,0,skin);vertex(b,h,0,skin);vertex(c,k,0,skin);vertex(d,k,0,skin)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  if(roof.shape==='terminal'){
+  if(roof.shape==='farm'){
+    const q=(x,z)=>add(add(roof.p,roof.u,x),roof.v,z)
+    for(const {x,z,depth,profile} of roof.bays){
+      const near=z-depth/2,far=z+depth/2
+      for(let j=1;j<profile.length;j++){
+        const [a,h]=profile[j-1],[b,k]=profile[j]
+        panel(q(x+a,near),q(x+a,far),q(x+b,far),q(x+b,near),h,k)
+      }
+    }
+  }else if(roof.shape==='terminal'){
     const layout=terminalPlan(room)
     for(const {sections,p,service} of layout.roof){
       if(!sections){

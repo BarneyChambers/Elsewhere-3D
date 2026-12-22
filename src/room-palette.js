@@ -3,6 +3,7 @@ import {T} from './mesh.js'
 
 // Keep adjoining fittings in the same finish family. Weather and repairs
 // change individual panels, without giving every drawer an unrelated hue.
+const houseDye={chalet:'log',cottage:'garden',villa:'zellij',townhouse:'deco'}
 const upholstery={
   felt:[0x80352d,0xe69328,0xe9dbc0,0xae542f,0x315c64],
   reed:[0x864236,0xe1ab51,0xdbc29a,0x77492e,0x436454],
@@ -34,11 +35,26 @@ const lacquer=[
   [0x70503d,0xb4a89a,0x747568,0x362828]
 ]
 
+// Keep the materials on the ground floor consistent with the work done
+// there. The dairy and grain elevator retain cold, washable service bays.
+export const farmFinishes=new Map([
+  ['gambrel',T.boards,0xaf7751,T.fir,0xb28960],
+  ['oast',T.brick,0xb67555,T.slab,0xb49879],
+  ['dairy',T.wallTile,0xd2e3d8,T.terrazzo,0xb0b9af,true],
+  ['elevator',T.precast,0xb4b3a4,T.concrete,0xa19d91,true],
+  ['stable',T.wood,0xbb9267,T.fir,0x98683f],
+  ['press',T.brick,0xb86c48,T.fir,0x9f7249],
+  ['mill',T.limewash,0xe5d7b8,T.fir,0xbd9768],
+  ['honey',T.boards,0xdcb075,T.fir,0xb9905d],
+  ['nursery',T.limewash,0xb8ccac,T.slab,0xb9ab91],
+  ['smokehouse',T.ashlar,0x95806d,T.slab,0x927960]
+].map(([id,wall,paint,tex,color,cold=false])=>[id,{wall,paint,tex,color,cold}]))
+
 export function roomPalette(room,base){
   const b=room.brief,r=random(hash('dye',b.seed))
   const office=room.office
-  const chosen=office?'office':upholstery[b.craft]?b.craft:upholstery[b.activity]?b.activity:
-    r.pick(['garden','textiles','ceramics','photography','study','deco'])
+  const chosen=office?'office':houseDye[room.venue]||(upholstery[b.craft]?b.craft:upholstery[b.activity]?b.activity:
+    r.pick(['garden','textiles','ceramics','photography','study','deco']))
   const [ink,spot,wall,wood,fabric]=upholstery[chosen]
   const light=r(.91,1.09)*(room.tier===-1?.91:1)
   const modern=b.fittingsYear>=1996||b.conversion
@@ -64,9 +80,10 @@ export function roomPalette(room,base){
     const local=upholstery[b.craft]&&r()<.48?b.craft:dyes[t.finish]
     const [ink,accent,paint,wood,fabric]=upholstery[local]
     const pale=civic||t.kind==='salon'||t.kind==='butcher'
-    const wall=pale?r.pick([0xd0d2c1,0xdbd9cc,0xd2c7ae,0xa5b7b2]):t.industrial?0x999786:paint
-    const trim=t.industrial?0x47484a:t.modern?scale(ink,.76):scale(wood,.71)
-    return {...base,ink,spot:accent,wood,trim,fabric,wall:scale(wall,light),age:b.wear,
+    const farm=farmFinishes.get(room.venue)
+    const wall=farm?farm.paint:pale?r.pick([0xd0d2c1,0xdbd9cc,0xd2c7ae,0xa5b7b2]):t.industrial?0x999786:paint
+    const trim=farm&&!farm.cold?0x613d27:t.industrial?0x47484a:t.modern?scale(ink,.76):scale(wood,.71)
+    return {...base,ink,spot:accent,wood:farm&&!farm.cold?0x805537:wood,trim,fabric,wall:scale(wall,light),age:b.wear,
       cabinets:t.warm&&t.modern?cabinets:ink,counter:t.warm?counter:0xcac8b9,hardware,tile,scheme,
       stone:!t.warm||scheme===4,craft:b.craft,activity:civic?'office':t.kind,
       modern:t.modern,office:civic||t.kind==='electronics'}
@@ -83,11 +100,17 @@ export function occupiedFinish(room){
   if(room.office)return {...f,cold:true,shade:'panel',wall:T.limewash}
   if(room.workplace){
     const t=room.workplace
+    const farm=farmFinishes.get(room.venue)
+    if(farm)return {...f,wall:farm.wall,tex:farm.tex,color:farm.color,cold:farm.cold,shade:farm.cold?'panel':'drum'}
     const tile=['butcher','salon','pavilion','laboratory'].includes(t.kind)
     const wall=t.industrial?b.renovated?T.concrete:T.brick:tile?T.wallTile:
       t.warm?b.conversion?T.brick:t.modern?T.limewash:T.wainscot:T.limewash
     return {...f,wall,cold:!t.warm,shade:t.warm?'drum':'panel'}
   }
+  if(room.venue==='chalet')return {...f,tex:T.fir,wall:T.wood,color:0x946440}
+  if(room.venue==='cottage')return {...f,tex:T.fir,wall:T.limewash,color:0x8f765c}
+  if(room.venue==='villa')return {...f,tex:T.ceramic,wall:T.limewash,color:0xaf9e87}
+  if(room.venue==='townhouse')return {...f,tex:T.parquet,wall:T.wainscot}
   if(b.radial)return {...f,wall:b.craft==='felt'?T.cloth:T.limewash,
     tex:b.craft==='felt'?T.carpet:T.clay,color:b.craft==='felt'?0x9d6b4a:0xad855c}
   if(b.conversion)return {...f,wall:T.brick,tex:b.renovated?T.fir:T.slab}

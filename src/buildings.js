@@ -1,3 +1,8 @@
+import {homeFront} from './venues/homes.js'
+import {serviceFront} from './venues/services.js'
+import {mallAtrium} from './venues/mall.js'
+import {ceilingHoles} from './gallery.js'
+import {farmFront} from './venues/farm-front.js'
 import {factoryFront} from './venues/factory-front.js'
 import {leaseWall} from './venues/leases.js'
 import {instituteWall} from './venues/campus.js'
@@ -297,7 +302,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         }
       }
     }
-    if(home&&!plan.main&&!local)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
+    if(home&&!plan.main&&!local&&!room.venue)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
     else if(!room.venue&&!local&&!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       reserve(p,u,.98,.82)
@@ -356,7 +361,8 @@ export function building(tile,f){
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
-  const name=business?.tags.name||t.name||campusName||address||shop?.name||t.building.replaceAll('_',' ')
+  const farmName=venue?.model.farm&&venue.model.title+(address?' · '+address:'')
+  const name=business?.tags.name||t.name||campusName||farmName||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
   const college=collegeUse[f.campus?.role]
   const abbey=f.abbey?.kind
@@ -404,6 +410,10 @@ export function building(tile,f){
     const {wall,material,trim}=venue.model
     if(!t['building:material']){style.c=wall;style.tex=material}
     style.trim=trim;style.designed=true
+    if(venue.model.home&&join){
+      join.kind=venue.model.join
+      join.trim=trim
+    }
   }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
@@ -461,6 +471,8 @@ export function building(tile,f){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
+    if(venue?.model.farm)door.farmLeaf=venue.model.id
+    if(venue?.model.service||venue?.model.home)door.venueLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -483,7 +495,8 @@ export function building(tile,f){
     }
 
 
-    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
+    if(venue?.model.id==='mall')room.gallery=mallAtrium(venue,s)
+    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)
     room.walls=roomWalls(f)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
@@ -557,7 +570,8 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
+          if(venue?.model.service)r() // consume the ordinary shop shade draw
+          else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
         }else{
           if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -724,7 +738,10 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.home&&ring===ps)homeFront(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,dy})
+      else if(venue?.model.service&&ring===ps)serviceFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door,address)
       else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
+      else if(venue?.model.farm&&ring===ps)farmFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
       else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
@@ -741,7 +758,7 @@ export function building(tile,f){
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
-  if(venue)buildVenue(tile,venue,top,reserve)
+  if(venue)buildVenue(tile,venue,top,reserve,room)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(service)serviceWall(tile,f,room,e,service)

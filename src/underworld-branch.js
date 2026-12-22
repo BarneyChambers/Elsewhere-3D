@@ -1,6 +1,7 @@
 import {add,at,bounds,dist,hash,hits,lerp,middle,mix,normal,pad,rect,sub,unit} from './geo.js'
 import {T,span} from './mesh.js'
 import {installMachine} from './underworld-machinery.js'
+import {buildShelter} from './venues/bunker.js'
 import {reserve} from './underworld-reserves.js'
 
 export const works={
@@ -145,6 +146,7 @@ export function buildBranch(tile,f){
   const first=tile.solids?.length
   service(kit)
   lowerWorks(kit)
+  if(b.type==='bunker')buildShelter(kit)
   if(tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].branch=b.id
   for(const [slot,x,z,y] of [['aid',-4,34,mid],['supply',49,62,mid],['arsenal',60,27,low],['relic',60,33,low]])
     reserve(tile,b,slot,q(x,z),y,b.side===1?v:v.map(t=>-t))
@@ -303,7 +305,8 @@ function lowerWorks(k){
     stripe(q(4,z-.97),q(36,z-.97),y)
     stripe(q(4,z+.97),q(36,z+.97),y)
   }
-  room(36,16,47,44,y,5.2,{w:[[18,22],[38,42]],e:[[29.16,30.84,2.35]]})
+  room(36,16,47,44,y,5.2,{w:[[18,22],[38,42]],e:[[29.16,30.84,2.35]],
+    s:b.type==='bunker'?[[40.66,42.34,2.35]]:[]})
   room(47,21,63,39,y,5.2,{w:true})
   const p=q(47,30),a=q(47,29.16),c=q(47,30.84),id=b.id+'/security'
   if(tile.owns(p)){

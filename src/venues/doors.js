@@ -1,0 +1,81 @@
+import {Batch,T} from '../mesh.js'
+import {doorHandle,doorHeight} from '../interaction.js'
+
+const brass=0xd4ae5f,iron=0x313b3e,white=0xeae2ce
+const paint={police:0x244570,firehouse:0x9f332d,'post-office':0x813c32,bank:0x27574a,
+  chalet:0x86512f,cottage:0x34664a,villa:0x2b7575,townhouse:0x793936}
+
+// Width belongs to the interactive opening, including both hand poses.
+// Cache these leaves by design and width so a door can open from either side.
+export function venueDoor(id,w){
+  const m=new Batch(),u=[1,0],q=(x,z)=>[x,z],c=w*.5,d=paint[id]
+  const f={a:[0,0],u,out:[0,1],w,y:0}
+  function box(x,z,y,width,h,b,col,t=T.metal){
+    m.box(q(x,z),y,width,h,b,col,t,u,true)
+  }
+  box(c,0,.008,w,doorHeight-.018,.081,d)
+  for(const s of [-1,1]){
+    const z=s*.053
+    function rail(x,h,X,H,r,col){
+      m.beam([x,h,z*1.35],[X,H,z*1.35],r,col,T.brass,5)
+    }
+    for(const a of [.069,w-.069])box(a,z,.012,.091,2.31,.032,iron)
+    if(id==='chalet'||id==='cottage'){
+      for(let j=0;j<7;j++)box(w*(j+.5)/7,z,.02,w/7-.012,2.311,.021,d,T.woodwork)
+      for(const h of [.147,.935,2.165])box(c,z*1.21,h,w-.12,.089,.022,iron)
+      if(id==='chalet'){
+        for(const side of [-1,1]){
+          rail(c,.197,c+side*.527,.923,.038,white)
+          rail(c+side*.527,1.067,c,1.925,.038,white)
+        }
+      }else{
+        box(c,z*1.216,1.341,.718,.693,.029,0x95afa3,T.frosted)
+        box(c,z*1.406,1.323,.047,.741,.018,white,T.woodwork)
+        box(c,z*1.406,1.658,.764,.052,.018,white,T.woodwork)
+      }
+    }else if(id==='townhouse'||id==='villa'){
+      for(const a of [-1,1]){
+        const x=c+a*w*.174
+        box(x,z,.166,.393,.633,.031,id==='villa'?0xb2d0bf:0x5e2822,T.woodwork)
+        box(x,z,1.347,.411,.697,.031,id==='villa'?0xb0d8d0:0xb9b395,T.frosted)
+        if(id==='villa')for(const h of [1.474,1.714,1.877])box(x,z*1.35,h,.416,.038,.018,white,T.woodwork)
+      }
+      if(id==='townhouse')box(c,z*1.25,1.043,.537,.111,.019,brass,T.brass)
+      else for(let j=0;j<7;j++)box(c+(j-3)*.149,z*1.146,.958,.094,.096,.019,brass,T.brass)
+    }else if(id==='bank'){
+      box(c,z,.382,w-.421,1.634,.019,iron,T.frosted)
+      for(let i=0;i<7;i++){
+        const a=c+(i-3)*.207
+        box(a,z*1.211,.347,.031,1.738,.022,brass,T.brass)
+      }
+      for(const h of [.293,.771,1.91,2.039])box(c,z*1.32,h,w-.331,.049,.027,brass,T.brass)
+      for(const side of [-1,1])rail(c,1.89,c+side*.587,1.267,.033,brass)
+      box(c,z,.04,w-.262,.143,.044,brass,T.brass)
+    }else if(id==='police'){
+      box(c,z,.698,w-.607,1.339,.021,0x779098,T.partitionGlass)
+      for(let i=0;i<8;i++)for(let j=0;j<2;j++)
+        box(c+(i-3.5)*.153,z*1.31,1.315+j*.146,.153,.146,.022,(i+j)%2?0xf3cb35:d,T.enamel)
+      box(c,z,.121,w-.262,.244,.033,iron,T.treadPlate)
+    }else if(id==='firehouse'){
+      for(let i=0;i<7;i++)box(c,z,.067+i*.19,w-.253,.026,.032,iron)
+      for(let i=-1;i<=1;i++)box(c+i*.468,z,1.329,.423,.709,.028,0x92a7ae,T.frosted)
+      for(const a of [.193,.432])box(c,z*1.282,a,w-.228,.116,.023,0xf1c02e,T.mark)
+      box(c,z,2.111,w-.234,.096,.026,white,T.enamel)
+    }else{
+      for(const side of [-1,1]){
+        const a=c+side*w*.19
+        box(a,z,.279,w*.326,.466,.026,0x653626,T.woodwork)
+        box(a,z,1.387,w*.334,.683,.026,0xb6b79d,T.frosted)
+        box(a,z*1.324,1.382,.054,.704,.025,white,T.woodwork)
+      }
+      box(c,z,.946,w*.487,.211,.034,brass,T.brass)
+      box(c,z*1.321,.998,w*.439,.107,.019,iron,T.dark)
+      box(c,z,2.139,w-.259,.067,.032,white,T.woodwork)
+    }
+    const {p:[x,Z],y}=doorHandle(f,0,s)
+    box(x,z*1.182,y-.161,.111,.286,.037,iron,T.metal)
+    m.beam([x+.044,y,z],[x+.044,y,Z],.025,brass,T.brass,7,.025,true)
+    m.beam([x+.061,y,Z],[x-.123,y,Z],.027,brass,T.brass,7,.027,true)
+  }
+  return m.bake()
+}
