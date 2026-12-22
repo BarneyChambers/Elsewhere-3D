@@ -73,7 +73,7 @@ export class Navigation{
     }
     const sign=drive&&!rejoin&&roadCue(this.roadbook,this.along,readableDistance)
     const text=[title,held&&!rejoin&&metres<1?'Now':readableDistance(metres),sign].filter(Boolean).join(' · ')
-    return {next,arrow,title,metres,remaining:last-this.along,text}
+    return {next,arrow,title,metres,remaining:last-this.along,text,preview:!rejoin&&look<at[pivot]}
   }
 }
 

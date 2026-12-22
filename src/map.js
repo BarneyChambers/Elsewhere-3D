@@ -5,7 +5,7 @@ import {bindFloor,bunkerPlan,drawFloor,floorKey,floorTools} from './bunker-plan.
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
-import {applyRoute,currentJourney,publicLevel} from './itinerary.js'
+import {applyRoute,currentJourney,publicLevel,walkingGap} from './itinerary.js'
 import {journeyInstructions} from '../Elsewhere/src/journey.js'
 import {roadInstructions,roadCue} from '../Elsewhere/src/roadbook.js'
 import {tankCount} from './garage.js'
@@ -294,9 +294,12 @@ export class FieldMap{
     if(!g.route)return g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):g.street||g.town
     if(journey)return journey.message
     if(plan?.p!==g.route)return 'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):'')
-    const remaining=g.navigator?.path===g.route&&g.directions?g.directions.remaining:plan.metres
+    const gap=walkingGap(g)
+    if(gap&&g.directions?.bearing)return 'Off path · '+readableDistance(g.directions.remaining)+' to pin'
+    const remaining=g.navigator?.path===g.route&&g.directions?g.directions.remaining:plan.metres+gap
     const minutes=Math.max(1,Math.round(plan.seconds/60*remaining/(plan.metres||1)))
-    return [fieldModes[plan.mode]||'Drive',readableDistance(remaining),'~'+minutes+' min'].join('  ·  ')
+    return [fieldModes[plan.mode]||'Drive',readableDistance(remaining),'~'+minutes+' min',
+      gap&&readableDistance(gap)+' off path'].filter(Boolean).join('  ·  ')
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
@@ -412,7 +415,7 @@ export class FieldMap{
         this.path=g.route
         this.metres=g.route.reduce((sum,p,i)=>i?sum+dist(g.route[i-1],p):0,0)
       }
-      parts.push('Following route · '+readableDistance(g.directions?.remaining??this.metres))
+      parts.push('Following route · '+readableDistance(g.directions?.remaining??this.metres+walkingGap(g)))
     }
     if(g.marker)parts.push((this.pinName||'Waypoint')+' · '+relativePlace(g.p,g.marker))
     if(!parts.length)parts.push(g.street||g.town)

@@ -210,3 +210,22 @@ test('a shorter ribbon redraws fewer bearings and keeps the offscreen cue at its
   resize(490);paint()
   assert.equal(draws.at(-1).mark[0],942)
 })
+
+test('moving path previews omit the fixed look-ahead distance and a pin stays on bearing',t=>{
+  const {g,layers}=hud(t)
+  g.marker=[0,-95]
+  g.directions={next:[0,-15],text:'Right · 40 m',remaining:104,arrow:'↱',preview:true}
+  const projection={x:.51,y:.4}
+  const paint=()=>drawHud(g,{project:()=>projection},{minimap:false,hints:false},{})
+  paint()
+  assert.match(layers.markers.html,/target waypoint/)
+  assert.doesNotMatch(layers.markers.html,/15 m/)
+  assert.equal(layers.markers.children[0].style.left,'51%')
+  g.marker=[0,-8]
+  g.directions={next:g.marker,text:'Waypoint · 8 m',remaining:8,arrow:'◆',bearing:true}
+  for(projection.y of [-.15,.25,.97]){
+    paint()
+    assert.equal(layers.markers.children[0].style.left,'51%')
+    assert.match(layers.markers.html,/8 m/)
+  }
+})

@@ -424,7 +424,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   let objectiveIndex
   const offscreen=v=>!v||v.x<.04||v.x>.96||v.y<.16||v.y>.77
   function badge(x,y,d,cls,type,label=''){
-    if(type==='signal')objectiveIndex=positions.length
+    if(type==='signal'||type==='path'||type==='pin'&&cls==='waypoint')objectiveIndex=positions.length
     else if(cls==='waypoint'&&objectiveIndex!=null){
       // Vehicle markers follow the objective. Reserve a label-sized box
       // in HUD pixels without forcing a layout read on every camera turn.
@@ -435,16 +435,16 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
         y=goalY+gap<=.77?goalY+gap:goalY-gap
     }
     positions.push(x,y)
-    markers+=`<span class="target ${cls}">${icon(type,19)}${label}${readableDistance(d)}</span>`
+    markers+=`<span class="target ${cls}">${icon(type,type==='path'?25:19)}${label}${type==='path'?'':readableDistance(d)}</span>`
   }
   function mark(p,y,cls,type,showOff=false,label=''){
     const projected=view.project(p,y)
     let x=projected?.x,y0=projected?.y
     // A tall mast can leave the top of the frame while its cabinet
     // stays dead ahead. Only horizontal exits warrant a side indicator.
-    const goal=type==='signal'
-    if(goal&&projected)y0=clamp(y0,.16,.77)
-    const off=goal?!projected||x<.04||x>.96:offscreen(projected)
+    const goal=type==='signal',bearing=goal||cls==='waypoint'&&(type==='pin'||type==='path')
+    if(bearing&&projected)y0=clamp(y0,.16,.77)
+    const off=bearing?!projected||x<.04||x>.96:offscreen(projected)
     if(off&&!showOff)return
     if(off){
       x=turn(g.camYaw,heading(sub(p,g.p)))<0?.055:.935
@@ -461,7 +461,12 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   if(meeting)
     mark(rally.p,(rally.y??g.space.height(rally.p))+1.32,'rally','pin',true,'Rally · ')
   if(!metro){
-    if(!g.flight&&!g.pilot&&!g.helm&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
+    if(!g.flight&&!g.pilot&&!g.helm&&g.directions){
+      // A moving look-ahead point marks the path, not a destination
+      // perpetually 15 m away. Keep distances on fixed turns and pins.
+      const {next,preview}=g.directions
+      mark(next,g.space.ground(next)+1.25,'waypoint',preview?'path':'pin',true)
+    }
     else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
     else if(obj.p){
       const tower=obj.p===g.mission?.tower,offer=offeredChoice(g)

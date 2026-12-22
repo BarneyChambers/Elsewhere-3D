@@ -1,4 +1,4 @@
-import {dist,dist2} from './geo.js'
+import {dist,dist2,readableDistance} from './geo.js'
 
 // Leave the final pin in place. Navigation projects the survivor onto
 // one street leg only, never onto a train alignment or a shipping lane.
@@ -96,8 +96,37 @@ export function resumeJourney(g,change){
   return true
 }
 
+// The router stops on a network edge. A dropped pin can still be on
+// the far side of a verge, in a garden, or at an isolated building.
+// Count this gap separately. Never append an unverified segment to a
+// signed road, step-free path, lift ride or saved trace.
+export function walkingGap(g){
+  if(g.driving||!g.marker||!g.route?.length||currentJourney(g))return 0
+  const gap=dist(g.route.at(-1),g.marker)
+  return gap>=3?gap:0
+}
+function finalApproach(g,cue){
+  if(g.driving||!g.marker||!g.route?.length)return cue
+  const gap=walkingGap(g),direct=dist(g.p,g.marker)
+  const last=cue.title==='Destination'
+  // Once alongside the endpoint, follow the bearing to the actual pin.
+  // The projection may already be outside the normal rejoin threshold.
+  // Keep real turns and any earlier recovery instruction in place.
+  if((last||cue.title==='Rejoin route')&&cue.remaining<=15&&
+    (direct<=15||gap&&direct<=gap+3&&(direct<gap||dist(g.p,g.route.at(-1))<=3))){
+    const title=gap?'Waypoint':'Destination'
+    return {next:g.marker,arrow:'◆',title,text:title+' · '+readableDistance(direct),
+      metres:direct,remaining:direct,bearing:true}
+  }
+  if(!gap)return cue
+  const remaining=Math.max(direct,cue.remaining+gap)
+  if(!last)return {...cue,remaining}
+  return {...cue,remaining,title:'Path end',text:'Path end · '+readableDistance(cue.metres)}
+}
+
 export function boardingGuide(g,cue){
   const plan=currentJourney(g)
+  if(cue&&!plan)return finalApproach(g,cue)
   if(plan?.mode==='indoor'&&plan.legs[plan.cursor].level!==publicLevel(g)){
     const waiting=plan.pendingLift&&g.time<=plan.pendingLift.until
     const title=waiting?'Waiting for the lift':'On another floor'
@@ -108,14 +137,14 @@ export function boardingGuide(g,cue){
   if(lift){
     const {from,to,code}=lift,metres=cue?.metres??dist(g.p,from.p)
     const title='Lift '+code+' · '+(to.label||'Level '+to.level)
-    return {...cue,next:from.p,arrow:to.level>from.level?'↑':'↓',title,metres,remaining:cue?.remaining??metres,
+    return {...cue,preview:false,next:from.p,arrow:to.level>from.level?'↑':'↓',title,metres,remaining:cue?.remaining??metres,
       text:title+(metres>3?' · '+Math.round(metres)+' m':'')}
   }
   const stand=plan?.legs[plan.cursor].parking
   if(stand){
     const near=dist(g.p,stand.p),metres=cue?.metres??near
     const title='Park bicycle'
-    return {...cue,next:stand.p,arrow:'P',title,metres,remaining:cue?.remaining??metres,
+    return {...cue,preview:false,next:stand.p,arrow:'P',title,metres,remaining:cue?.remaining??metres,
       text:near>2.1?title+' · '+Math.round(metres)+' m':title+' · Stop and dismount'}
   }
   const leg=nextBoarding(g)
