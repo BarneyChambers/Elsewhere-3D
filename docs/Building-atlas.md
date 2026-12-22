@@ -9,23 +9,23 @@ For a direct visit, append the query in the last column to the game URL. Walk to
 | Wayside chapel | St Mary’s | Halcyon | 58552.6, 53114.2 | `?capture=off&visit=building-bell-gable` |
 | Timber stave church | St Thomas’ | Halcyon | 2890.5, 78502.9 | `?capture=off&visit=building-stave` |
 | Clock tower parish church | St Mary’s | Halcyon | 11620.6, 34829.3 | `?capture=off&visit=building-parish` |
-| Twin-spired basilica | St Mary’s | Halcyon | 1184.2, 90906.5 | `?capture=off&visit=building-basilica` |
+| Twin-spired basilica | St Mary’s | Halcyon | 1183.6, 90911.7 | `?capture=off&visit=building-basilica` |
 | Five-domed church | St Anne’s | Halcyon | 887.2, 89698.0 | `?capture=off&visit=building-onion` |
-| Folded concrete church | St Mary’s | Halcyon | 32088.1, -35.7 | `?capture=off&visit=building-folded` |
+| Folded concrete church | St Mary’s | Halcyon | 32088.4, -35.6 | `?capture=off&visit=building-folded` |
 | Twin-minaret mosque | مسجد بستان الزيتون | Salt-1XQQGTC | -107963.1, -6644112.0 | `?capture=off&visit=building-friday` |
 | Square-minaret mosque | مسجد بستان الخير | Salt-1XQQGTC | -120060.8, -6637682.9 | `?capture=off&visit=building-square-minaret` |
 | Four-tier temple | 泉岗寺 | Elsewhere | 18626.7, 13226.6 | `?capture=off&visit=building-pagoda` |
-| Stepped stone temple | सूरजग्राम मंदिर | Salt-1XQQGTC | 13669909.5, 1506017.2 | `?capture=off&visit=building-carved-temple` |
+| Stepped stone temple | सूरजग्राम मंदिर | Salt-1XQQGTC | 13669907.5, 1506032.9 | `?capture=off&visit=building-carved-temple` |
 | Astronomy school | École Maiscourt | Salt-1XQQGTC | -706.2, -749.8 | `?capture=off&visit=building-observatory` |
 | School of art and design | Rosedale School | Salt-1XQQGTC | 372236.6, 1155647.8 | `?capture=off&visit=building-ateliers` |
 | Music conservatory | École Clairteuil | Salt-1XQQGTC | 568.4, 481.4 | `?capture=off&visit=building-conservatoire` |
-| Horticultural school | مدرسة دار الشمس | Salt-1XQQGTC | -121363.7, -6638739.4 | `?capture=off&visit=building-botanical` |
+| Horticultural school | مدرسة دار الشمس | Salt-1XQQGTC | -121358.7, -6638743.3 | `?capture=off&visit=building-botanical` |
 | Emergency hospital | Sandway Hospital | Halcyon | 2168.2, 113906.2 | `?capture=off&visit=building-emergency` |
 | Children’s hospital | Bradchine Hospital | Halcyon | 47504.5, 68417.8 | `?capture=off&visit=building-children` |
 | Family medical practice | Yorkbrook Medical Centre | Halcyon | -96.0, 178.2 | `?capture=off&visit=building-practice` |
 | Dental surgery | Barnton Dental Practice | Halcyon | 128.0, 440.2 | `?capture=off&visit=building-dental` |
 | Optical dispensary | Kirkworth Opticians | Halcyon | 500.6, -614.5 | `?capture=off&visit=building-optician` |
-| Dispensing pharmacy | Pharmacie Avonaumont | Salt-1XQQGTC | -621.0, -668.4 | `?capture=off&visit=building-chemist` |
+| Dispensing pharmacy | Pharmacie Avonaumont | Salt-1XQQGTC | -624.1, -672.0 | `?capture=off&visit=building-chemist` |
 | Reading room | Reading room | Halcyon | 1467.5, 127.2 | `?capture=off&visit=building-reading` |
 | Picture palace | Picture palace | Halcyon | 620.9, 948.7 | `?capture=off&visit=building-cinema` |
 | Municipal courthouse | Municipal courthouse | Halcyon | 1931.8, 242.1 | `?capture=off&visit=building-courthouse` |
@@ -38,7 +38,7 @@ For a direct visit, append the query in the last column to the game URL. Walk to
 | Playhouse | Playhouse | Elsewhere 3D | -635.3, 579.3 | `?capture=off&visit=building-theatre` |
 | Gymnasium | Gymnasium | Ash-3RZBLT | -22.5, 159.5 | `?capture=off&visit=building-gymnasium` |
 | Bouldering centre | Bouldering centre | barney | 1952.8, 370.8 | `?capture=off&visit=building-climbing` |
-| Boxing club | Boxing club | Halcyon | -201.9, -1390.9 | `?capture=off&visit=building-boxing` |
+| Boxing club | Boxing club | Halcyon | -197.2, -1410.0 | `?capture=off&visit=building-boxing` |
 | Bowling alley | Bowling alley | Halcyon | 1228.1, -810.5 | `?capture=off&visit=building-bowling` |
 | Dance academy | Dance academy | Hollow-18PWFT0 | -950.9, -232.1 | `?capture=off&visit=building-dance` |
 | Games arcade | Games arcade | barney | -5.0, -2134.6 | `?capture=off&visit=building-arcade` |
@@ -53,7 +53,7 @@ For a direct visit, append the query in the last column to the game URL. Walk to
 | Mail sorting office | 379 Tallgränd | Salt-1XQQGTC | 2239425.7, 445973.0 | `?capture=off&visit=building-sorting` |
 | Freight depot | 26 Calle de Mira de los Olivos | Ash-3RZBLT | 4174477.9, 7536549.8 | `?capture=off&visit=building-freight` |
 | Fruit cannery | 118 Wrenwall Road | Hollow-18PWFT0 | -3721007.3, 8772520.5 | `?capture=off&visit=building-cannery` |
-| Produce cold store | 790 улица Озерино | Salt-1XQQGTC | 3968897.7, -1348033.1 | `?capture=off&visit=building-cold-store` |
+| Produce cold store | 790 улица Озерино | Salt-1XQQGTC | 3968885.0, -1348054.7 | `?capture=off&visit=building-cold-store` |
 | Radio component works | 550 Rua da Escola | Salt-1XQQGTC | -5464580.2, 837133.8 | `?capture=off&visit=building-coil-shop` |
 | Communications warehouse | 580 Calle de La Vega de Abajo | Ash-3RZBLT | 4175275.9, 7537312.5 | `?capture=off&visit=building-signal-depot` |
 | Hayloft barn | Hayloft barn | Elsewhere | 21674.1, -13394.2 | `?capture=off&visit=building-gambrel` |
@@ -81,7 +81,7 @@ For a direct visit, append the query in the last column to the game URL. Walk to
 | Solar power house | Solar power house | Survey-ae7c4dfd | -24804.7, -26932.8 | `?capture=off&visit=building-solar-power` |
 | Weather station | Weather station | barney | 20006.0, 22339.2 | `?capture=off&visit=building-weather-station` |
 | Sawmill | Sawmill | barney | 20311.5, 22676.7 | `?capture=off&visit=building-sawmill` |
-| Air freight terminal | Daybreak Fruit Co. | Halcyon | 20435.4, -1521.7 | `?capture=off&visit=building-air-cargo` |
+| Air freight terminal | Daybreak Fruit Co. | Halcyon | 20442.5, -1539.2 | `?capture=off&visit=building-air-cargo` |
 | Roadside motel | Daybreak Motel 01 | Survey-8d8afa50 | -11034.6, -18399.2 | `?capture=off&visit=building-motel` |
 | Highway service station | Daybreak Services | Survey-8d8afa50 | -11062.0, -18398.5 | `?capture=off&visit=building-service-station` |
 | Mountain refuge | Mountain refuge | Survey-76b9edeb | -455112.2, 157095.4 | `?capture=off&visit=building-refuge` |
