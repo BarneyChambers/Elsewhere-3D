@@ -1,7 +1,7 @@
 import {moveAmount,takeContainer,validAmount} from './transfer-plan.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
-import {actionKeys,bindable,bindAction,useAction} from './action-bar.js'
+import {actionKeys,bindable,bindAction,useAction,useShortcut} from './action-bar.js'
 import {aircraftKey} from './aircraft.js'
 import {helmKey} from './boats/controls.js'
 import {FlightYoke} from './air-input.js'
@@ -204,7 +204,7 @@ function keyboard(g,key,shift,choice){
   else if(key==='KeyX')switchGun(g,key)
   else if(key==='KeyR'){
     if(g.equip.gun&&!shift&&!v)reloadField(g)
-    else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+    else useShortcut(g,g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
   }else if(key==='KeyP'&&v&&shift)toggleTelemetry(g)
   else if(key==='KeyV'&&!shift){
     if(v)g.cockpit=!g.cockpit

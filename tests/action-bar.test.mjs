@@ -189,3 +189,40 @@ test('only learned controls fade while on foot and a new choice, danger or input
   g.time=0
   assert(!quiet())
 })
+
+test('repeat taps keep a full survivor’s bandage and water, even after a fractional clock tick',()=>{
+  const g=world({mode:'survival',testKit:false})
+  for(let i=0;i<2;i++)assert.equal(press(g,'Digit3'),false)
+  assert.match(g.messages.at(-1).text,/Bandage kept/)
+  assert.equal(g.bag.bandage,2)
+  assert.equal(g.skills.care,undefined)
+  assert.equal(press(g,'Digit1'),true)
+  assert.equal(g.water,100)
+  assert.equal(press(g,'Digit1'),false)
+  g.advance(.5)
+  assert.ok(g.water<100&&Math.round(g.water)===100)
+  assert.equal(press(g,'Digit1'),false)
+  assert.match(g.messages.at(-1).text,/Already hydrated/)
+  assert.equal(g.bag.water,1)
+  assert.equal(g.bag.empty,1)
+  g.water=99
+  assert.ok(press(g,'Digit1'))
+  assert.equal(g.water,100)
+  assert.equal(g.bag.empty,2)
+})
+
+test('a health deficit, bleeding or any injured area alone permits immediate first aid',()=>{
+  for(const reason of ['health','bleed','hands','legs','chest']){
+    const g=world({mode:'survival',testKit:false})
+    if(reason==='health')g.health=95
+    else if(reason==='bleed')g.bleed=2
+    else g.wellbeing[reason]=32
+    assert.ok(press(g,'Digit3'),reason)
+    assert.equal(g.health,100)
+    assert.equal(g.bleed,0)
+    assert.equal(g.wellbeing.hands+g.wellbeing.legs+g.wellbeing.chest,0)
+    assert.equal(press(g,'Digit3'),false)
+    assert.equal(g.bag.bandage,1)
+    assert.equal(g.skills.care,2)
+  }
+})

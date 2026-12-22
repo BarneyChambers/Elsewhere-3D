@@ -177,6 +177,12 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .skillGrid summary{cursor:pointer;font-weight:600}
 .skillGrid details{margin-top:9px}
 .skillGrid summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.injuries{margin-bottom:20px}
+.injuryRow{display:grid;grid-template-columns:minmax(0,1fr) 12.5em;gap:6px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:18px}
+.injuryRow strong{margin-right:9px}
+.injuryRow b,.injuryRow [id^="injury-"],.sheet .trainingResult{color:var(--warm)}
+.injuryRow .button[aria-disabled=true]{background:transparent;color:#b8ccbf;cursor:default}
+@media(max-width:620px){.injuryRow{grid-template-columns:minmax(0,1fr)}}
 .conditionGuide{margin:12px 0}
 .conditionGuide summary{padding:10px 0;color:#ffcf96;cursor:pointer}
 .conditionGuide summary:focus-visible{outline:2px solid currentColor}
