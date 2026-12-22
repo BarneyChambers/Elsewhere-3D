@@ -21,9 +21,11 @@ export function atlasKey({pin,workflowText,helper,node,binary,git,platform,arch,
 
 function checkoutKey(env){
   const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
-  return atlasKey({pin:git('rev-parse','HEAD:Elsewhere'),workflowText:readFileSync(workflow,'utf8'),
+  const key=atlasKey({pin:git('rev-parse','HEAD:Elsewhere'),workflowText:readFileSync(workflow,'utf8'),
     helper:readFileSync(new URL(import.meta.url),'utf8'),node:process.version,
     binary:sha(readFileSync(process.execPath)),git:git('--version'),platform:process.platform,arch:process.arch,env})
+  console.log(key?'Atlas inputs '+key.slice(0,16):'Incomplete atlas or runner identity. Fresh tests required.')
+  return key
 }
 
 function fresh(a,repo,now){
