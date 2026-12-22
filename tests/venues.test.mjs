@@ -1,3 +1,5 @@
+import {dressFurniture,placeFind} from '../src/interior-props.js'
+import {stations} from '../src/venues/field-stations.js'
 import {homes} from '../src/venues/homes.js'
 import {venueDoor} from '../src/venues/doors.js'
 import test from 'node:test'
@@ -385,8 +387,8 @@ test('public services keep their occupant, original counter and a working floor 
 })
 
 test('opening service doors and both handles fit the whole doorway',()=>{
-  for(const {id,home} of [...services,...homes]){
-    const w=home?1.42:1.83,{data}=venueDoor(id,w)
+  for(const {id,home,field} of [...services,...homes,...stations]){
+    const w=home||field?1.42:1.83,{data}=venueDoor(id,w)
     assert.ok(data.every(Number.isFinite))
     let grips=0
     for(let i=0;i<data.length;i+=STRIDE){
@@ -428,4 +430,32 @@ test('a home upgrade requires the existing material and roof, without tenants or
   assert.equal(select({shop:'books'}),undefined)
   assert.equal(select({'elsewhere:fabric':'terrace'}),undefined)
   assert.equal(select({},{wing:{}}),undefined)
+})
+
+test('field stations fit working farmyards and keep their receiving counters and equipment',()=>{
+  const shapes=new Set()
+  for(const model of stations){
+    shapes.add(geometry(model,17,10,0))
+    geometry(model,11.5,7.4,0)
+    const {room,sector,door}=inspectVisit(model.id)
+    assert.match(room.id,/\/farm\d+\/(shed|store)$/)
+    assert.equal(door.venueLeaf,model.id)
+    assert.ok(room.fittings.some(f=>f.machine===model.id),model.id)
+    assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'))
+    if(['seed-bank','solar-power','sawmill'].includes(model.id)){
+      assert.equal(room.roof.shape,'farm')
+      assert.ok(roofHeight(room,room.center)>room.top)
+    }
+    const f={id:'city/shed',tags:{building:'shed'},p:room.p}
+    assert.equal(venueSite(f,roofPlan(f)),undefined)
+  }
+  assert.equal(shapes.size,stations.length)
+})
+
+test('toolboxes and pickups stay on tables and never balance above machine housings',()=>{
+  const room={id:'shed',workplace:{},fittings:[{type:'table',machine:'sawmill'}]}
+  const mesh=new Batch([0,0])
+  dressFurniture(mesh,room,{scene:'hardware'})
+  assert.equal(mesh.n,0)
+  placeFind({loot:()=>assert.fail('unsupported pickup')},room,'hardware')
 })

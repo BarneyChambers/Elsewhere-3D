@@ -74,3 +74,8 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Stone cottage | 29 विजयखेड़ा मार्ग | Salt-1XQQGTC | 13674421.4, 1433026.2 | `?capture=off&visit=building-cottage` |
 | Roof garden villa | 245 Estrada de Paraíso do Mar | Salt-1XQQGTC | -5463785.6, 835673.7 | `?capture=off&visit=building-villa` |
 | Stepped brick townhouse | 13 Thornstead Road | Halcyon | -1555.6, -189.4 | `?capture=off&visit=building-townhouse` |
+| Seed bank | Seed bank | barney | 29104.1, 19108.0 | `?capture=off&visit=building-seed-bank` |
+| Wind power station | Wind power station | Survey-ae7c4dfd | -33032.1, -25573.1 | `?capture=off&visit=building-wind-power` |
+| Solar power house | Solar power house | Survey-ae7c4dfd | -24804.7, -26932.8 | `?capture=off&visit=building-solar-power` |
+| Weather station | Weather station | barney | 20006.0, 22339.2 | `?capture=off&visit=building-weather-station` |
+| Sawmill | Sawmill | barney | 20311.5, 22676.7 | `?capture=off&visit=building-sawmill` |

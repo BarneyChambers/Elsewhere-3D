@@ -454,7 +454,9 @@ const finds={
   restaurant:['sandwich','Garden sandwich',-.308,.088]
 }
 function focusTable(room){
-  const eligible=room.fittings.filter(f=>f.type==='table'||f.type==='bench'||f.type==='dining')
+  // Machines reserve table-shaped collision hulls but their tops are
+  // gears, meters or open shelves. Use a real table for displayed finds.
+  const eligible=room.fittings.filter(f=>!f.machine&&(f.type==='table'||f.type==='bench'||f.type==='dining'))
   if(room.workplace)return eligible.find(f=>f.collection)||eligible.find(f=>f.type==='bench')||eligible[0]
   // The first home worktop is the one laid out with the resident's chair,
   // luggage or tools. Draw the pickup on that same surface after reload.
@@ -486,6 +488,7 @@ export function dressFurniture(m,room,style,empty=false){
   const focus=focusTable(room)
   let others=0
   for(const [i,f] of room.fittings.entries()){
+    if(f.machine)continue
     if(room.zones&&['bed','kitchen','desk','wardrobe','counter','files','till'].includes(f.type))continue
     if(f.station&&f!==focus)continue
     const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
