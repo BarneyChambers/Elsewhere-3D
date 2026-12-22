@@ -295,6 +295,8 @@ For a clean chef’s set, look in a restaurant or bakery. Walk past the counter 
 
 Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef’s jacket**, **Work pants** and **Clogs**. You keep the checked print on the trousers. Click a piece to fill an empty position. If you’re already wearing something there, the new piece goes into your pockets. Choose **Equip** to swap when the old piece will fit in the pack.
 
+Wear a shirt under a jumper, a jacket over the jumper and chest armour on top. Removing the armour reveals the jacket. Layers add weight and warmth. The jacket and coat share one outerwear position.
+
 Hats and helmets share one position. Glasses and masks have their own. Take off glasses before fitting a sealed helmet. Watch the item details for warmth, protection and pocket space. A lone boot or glove cannot give you a pair. Identical items stack using the colour and print already in that stack.
 
 Scroll through **Equipped** to see smaller pieces such as a wristwatch, pouches, socks and elbow pads. Belts and shoulder bags can add pockets. If a sealed suit blocks a fitting, the pack tells you which piece to remove. A bomb disposal rig is heavy. Start with the suit, then add its matching backpack and helmet. You may need to put supplies down first.

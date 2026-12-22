@@ -35,11 +35,11 @@ export const ranges={
   diving:department('Diving gear',[84]),
   event:department('Event staff kit',[115],.6),
   reception:department('Front desk uniform',[4,108],.42),
-  cold:department('Cold store gear',[82,111],.8,3,['body','hands','legs','head']),
+  cold:department('Cold store gear',[82,111],.8,3,['body','mid','hands','legs','head']),
   rail:department('Clothes rail',[1,2,3,4,5,6,7,9,10,11,12,13,14,15,92,113,114],1,3),
   shoes:department('Shoe display',[1,2,3,4,7,10,11,12,13,14,15,18,19,36,77,113],1,1,['feet']),
   wardrobe:department('Wardrobe',[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,61,113,114],1,2),
-  hall:department('Outdoor clothing',[2,7,9,13,14,22,27,61,69,82,111,114],.8,1,['body','hands','head','neck'])
+  hall:department('Outdoor clothing',[2,7,9,13,14,22,27,61,69,82,111,114],.8,1,['body','mid','hands','head','neck'])
 }
 // These individually stocked cuts suit the location but are not part
 // of a complete preset. Keep the secondary draw on its own seed stream.

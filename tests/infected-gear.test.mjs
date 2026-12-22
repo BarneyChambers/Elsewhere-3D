@@ -118,7 +118,7 @@ test('fallen infected leave each complete worn cut once with its actual dye and 
     assert.deepEqual(loot,expected,z.id)
   }
   assert(incomplete>0)
-  assert(counts.legs>100&&counts.feet>75&&counts.body>100&&counts.head>0,JSON.stringify(counts))
+  assert(counts.legs>100&&counts.feet>75&&counts.body+counts.shirt+counts.mid>100&&counts.head>0,JSON.stringify(counts))
 })
 
 test('taking jeans from the loot panel fills empty legs once, even with full pockets, and survives a save',async()=>{

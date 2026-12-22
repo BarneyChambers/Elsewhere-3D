@@ -82,6 +82,8 @@ Stage −1 is living. Stages 0–5 progress from recent infection through blood,
 
 `properties(item)` returns one piece's ratings. `stats(state)` computes totals. Weight is kilograms, storage counts inventory cells and attachments count mount points. Durability is mass-weighted. Breathability compounds across layers. Remaining ratings sum to a limit of one. Warmth, wind and water protection, bites, scratches, impact, ballistics, chemicals and fire account for coverage and damage. Noise, restriction and visibility are costs. These are simulation values for balancing gear.
 
+A recovered shirt, mid layer, outerwear and chest protection each have their own physical position. When loading an older save, [the equipment code](../src/wardrobe/loadout.js) moves a single shirt, jumper or vest from the old outerwear position. It keeps the item count and fabric intact. A conflicting duplicate fails validation.
+
 The journal's wardrobe is an appearance editor. Equipping a firefighter preset does not issue loot or grant a survival advantage. Existing inventory IDs still control ownership, transactions, washing, mending and storage. The ten standard equipment items take weight and storage from their issued profiles. Current gameplay also reads the vest's bite mitigation, outerwear and scarf insulation, boots' sprint saving and trainers' noise reduction. Ratings without a corresponding mechanic remain queryable through the module. Inventory dress overrides compatible cosmetic slots. A sealed costume can conceal an incompatible worn item without deleting it. Outdoor use, rain, swimming, drying and bite attacks change the selected look. Existing care records drive the visual wear of equipped inventory clothing.
 
 ## Persistence and peers

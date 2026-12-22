@@ -73,22 +73,25 @@ test('bags, watches, jewellery, armour and specialist clothing have distinct ill
 function recover(n){
   const g=world({testKit:false}),look=dress(n,875)
   const fabrics=clothingManifest(look)
+  // A full plate harness and its shield exceed a new survivor's carrying
+  // limit. Count the extra pack in the real load and equipment.
+  if(n===86)assert(g.give('pack')&&g.use('pack'))
   const f=g.addDrop(g.p,'infected','example/'+n,null,g.y,null,null,undefined,undefined,structuredClone(fabrics))
   for(const id of Object.keys(fabrics).sort((a,b)=>(items[b].carry||0)-(items[a].carry||0)))
     assert.equal(g.wearFrom(f,id),1,n+' '+id)
   assert.deepEqual(g.fabrics,fabrics)
-  assert.equal(Object.keys(g.equip).length,Object.keys(fabrics).length)
+  assert.equal(Object.keys(g.equip).length,Object.keys(fabrics).length+(n===86?1:0))
   return g
 }
 
-test('specialist crews keep the exact pack, layers and fittings after saving and on both peer transports',()=>{
-  for(const preset of [27,36,44,49,58,60,63,82,85]){
+test('all 120 regular outfits keep the exact layers and fittings after saving and on both peer transports',()=>{
+  for(let preset=1;preset<=120;preset++){
     const g=recover(preset),state=visibleWardrobe(g)
     assert(g.load<=g.capacity)
     for(const id of Object.values(g.equip)){
       const i=state.items.find(i=>i.id===inventoryGear[id])
       assert(i,id)
-      assert.deepEqual({color:i.color,pattern:i.pattern},g.fabrics[id])
+      if(id!=='pack'||preset!==86)assert.deepEqual({color:i.color,pattern:i.pattern},g.fabrics[id])
     }
     const h=world({saved:validateSurvivor(structuredClone(g.snapshot()))})
     assert.deepEqual(h.equip,g.equip)
@@ -125,4 +128,49 @@ test('a shoulder guard protects the remaining exposed area, fitted storage adds 
   assert(slotLimit(g.equip)>slotLimit(rest))
   assert.equal(slotLimit(g.equip)-slotLimit(rest),items[back].slots)
   assert.equal(roomFor(g,{[back]:-1}),'')
+})
+
+test('the old outerwear slot migrates on resume and validation leaves the source alone',()=>{
+  for(const [id,slot] of [['found_polo','shirt'],['found_hoodie','mid'],['vest','armour'],['found_plateCarrier','armour']]){
+    const g=world({testKit:false})
+    assert(g.give(id))
+    const old=structuredClone(g.snapshot())
+    old.equip={body:id}
+    const before=structuredClone(old)
+    assert.equal(validateSurvivor(old),old)
+    assert.deepEqual(old,before)
+    const h=world({saved:old})
+    assert.deepEqual(h.equip,{[slot]:id})
+    assert.deepEqual(h.bag,before.bag)
+    assert.deepEqual(old.equip,before.equip)
+    assert.equal(h.bag[id],1)
+    assert(h.use(id))
+    assert(!h.equip[slot])
+    const duplicate=structuredClone(before)
+    duplicate.equip[slot]=id
+    assert.throws(()=>validateSurvivor(duplicate),/equipped items/)
+  }
+})
+
+test('a shirt, fleece, jacket and armour fit in any pickup order and expose each piece on removal',()=>{
+  const ids=['found_polo','found_fleece','jacket','vest']
+  for(const order of [ids,ids.toReversed(),[ids[1],ids[3],ids[0],ids[2]]]){
+    const g=world({testKit:false})
+    for(const id of order)assert(g.give(id)&&g.use(id))
+    const check=()=>{
+      const cuts=visibleWardrobe(g).items.map(i=>i.id)
+      for(const key of Object.values(g.equip))assert(cuts.includes(inventoryGear[key]),key)
+    }
+    assert.deepEqual(g.equip,{shirt:ids[0],mid:ids[1],body:ids[2],armour:ids[3]})
+    check()
+    assert.equal(protection(g.equip),issued.vest.mitigation)
+    assert(g.use('vest'))
+    check()
+    assert.equal(protection(g.equip),0)
+    assert(g.use('jacket'))
+    check()
+    assert(g.use('found_fleece'))
+    check()
+    assert.deepEqual(g.equip,{shirt:'found_polo'})
+  }
 })

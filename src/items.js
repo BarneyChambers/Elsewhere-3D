@@ -83,7 +83,7 @@ for(const [id,name,slot,note,carry=0] of [
   ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',8],
   ['ruck','Expedition pack','back','A large framed pack for the long road.',12],
   ['cargo','Cargo trousers','legs','Room for tools in the thigh pockets.'],
-  ['jacket','Field jacket','body','Four patch pockets and a windproof lining.'],['vest','Padded vest','body','Reduces incoming damage.'],
+  ['jacket','Field jacket','body','Four patch pockets and a windproof lining.'],['vest','Padded vest','armour','Reduces incoming damage.'],
   ['coat','Insulated coat','body','Protects against cold and rain.'],['gloves','Work gloves','hands','Stronger strikes and less fatigue.'],
   ['trainers','Quiet shoes','feet','Your footsteps carry less far.'],['boots','Walking boots','feet','Running costs less stamina.']
 ]){

@@ -7,7 +7,7 @@ import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
-import {accessorySlots,obstructingGear} from './wardrobe/loadout.js'
+import {accessorySlots,obstructingGear,separateLayers} from './wardrobe/loadout.js'
 import {validFabrics} from './wardrobe/recovery.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
@@ -118,16 +118,18 @@ function checkInventory(s){
   if(s.actionBar!==undefined)check(validBar(s.actionBar),'action bar')
   if(s.gunOptics!==undefined)for(const [gun,key] of entries(s.gunOptics,'weapon sights'))
     check(Object.hasOwn(guns,gun)&&opticChoices(gun).includes(key),'weapon sights')
-  for(const [slot,key] of entries(s.equip,'equipment')){
+  check(record(s.equip),'equipment')
+  const equip=separateLayers(s.equip)
+  for(const [slot,key] of entries(equip,'equipment')){
     const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
   }
-  check(!(s.equip.gun&&s.equip.blade),'equipped items')
-  for(const slot of accessorySlots)if(s.equip[slot])
-    check(!obstructingGear(s.equip,s.equip[slot],slot),'incompatible equipment')
+  check(!(equip.gun&&equip.blade),'equipped items')
+  for(const slot of accessorySlots)if(equip[slot])
+    check(!obstructingGear(equip,equip[slot],slot),'incompatible equipment')
   // packing() builds one cell per stack. Allow old overfull bags, while
   // bounding the work even when a tiny file claims billions of items.
-  check(usedSlots(s.bag,s.equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')
+  check(usedSlots(s.bag,equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
   if(s.fabrics!==undefined)check(validFabrics(s.fabrics,s.bag),'clothing fabric')
   if(s.storedFabrics!==undefined)for(const [key,rows] of entries(s.storedFabrics,'stored fabric'))

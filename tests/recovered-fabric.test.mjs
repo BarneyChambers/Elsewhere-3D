@@ -63,7 +63,7 @@ test('a striped polo keeps its original dry fabric on the ground, in the pack, o
   }
   assert(g.drop(id))
   const pile=g.drops.at(-1)
-  assert(!g.fabrics?.[id]&&!g.equip.body)
+  assert(!g.fabrics?.[id]&&!g.equip.shirt)
   assert(wearOutfit(g,dress(6,411)))
   const h=resume(g)
   assert.equal(packStamp(h,id,undefined,pile),art)
@@ -268,6 +268,6 @@ test('every regular hat, helmet, pair of glasses and mask has a distinct drawing
   const helmet='found_combatHelmet',torso=issued.vest.mitigation
   assert(issued.found_beanie.insulation>0)
   assert.equal(protection({head:'found_toque'}),0)
-  assert.equal(protection({head:helmet,body:'vest'}),torso+(1-torso)*issued[helmet].mitigation)
-  assert(protection({head:helmet,body:'vest'})>torso)
+  assert.equal(protection({head:helmet,armour:'vest'}),torso+(1-torso)*issued[helmet].mitigation)
+  assert(protection({head:helmet,armour:'vest'})>torso)
 })
