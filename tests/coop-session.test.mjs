@@ -4,7 +4,7 @@ import {once} from 'node:events'
 import {setTimeout as pause} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {CoopSession,PeerMotion,pose,inviteRoom} from '../src/coop-session.js'
-import {roomInfo} from '../src/coop-menu.js'
+import {lobby,roomInfo,roomPause,leaveWorldPrompt} from '../src/coop-menu.js'
 import {createGameServer} from '../tools/serve.mjs'
 import {tunnelOrigin} from '../tools/online.mjs'
 import {world} from './fixture.mjs'
@@ -173,4 +173,73 @@ test('two real clients exchange world state and resume the same room across a lo
   host.finish()
   await until(()=>guest.state==='closed')
   assert.ok(!b.peer&&!b.coopWorld)
+})
+
+test('offline lobby explains private guest links and includes local host setup with a way back',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'location')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location})
+  globalThis.location=new URL('file:///Elsewhere%203D.html')
+  const view=lobby({})
+  assert.match(view,/Ask the host.*Copy invite.*#join=/)
+  assert.match(view,/<summary>Set up a two-player room/)
+  assert.match(view,/pnpm build\npnpm host/)
+  assert.match(view,/docs\/Multiplayer\.md/)
+  assert.match(view,/data-do="close".*Back/)
+})
+
+test('first-time and returning guests can check the mode before joining, with no fallback for an expired link',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'location')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location})
+  globalThis.location=new URL('http://localhost/')
+  const invite={room:'a'.repeat(32),name:'Bea',outfit:'hiker'}
+  for(const [mode,description] of [['explore',/Exploration.*without infected/],['survival',/Survival.*face nearby infected/]]){
+    for(const returning of [false,true]){
+      const data={...invite,mode,returning,worlds:returning?[{game:{seed:'Kestrel',mode}}]:undefined}
+      const view=lobby({data})
+      assert.match(view,description)
+      assert.match(view,/Join world/)
+      assert.doesNotMatch(view,/name="crewMode"/)
+      if(!returning)assert.match(view,/id="crewDNA" aria-describedby="crewCodeError"/)
+    }
+  }
+  for(const state of [{},{checking:true},{mode:'explore',error:'Room expired.'}]){
+    const view=lobby({data:{...invite,...state}})
+    assert.doesNotMatch(view,/Survival|Exploration|Join world/)
+  }
+})
+
+test('matching names gain the other role in presence and travel without changing either profile',()=>{
+  for(const host of [true,false]){
+    const origin='https://private.example'
+    const s=new CoopSession({hello,origin}),g=scene()
+    const peer={name:'Bea',paused:true}
+    Object.assign(s,{profile:{name:'Bea'},other:peer,inviteOrigin:origin,state:'online',game:g,host})
+    g.peer=peer
+    const role=host?'Guest':'Host'
+    assert.equal(s.status,'Bea ('+role+') · in menu')
+    assert.ok(roomPause(s,g).includes('Meet near Bea ('+role+')'))
+    assert.equal(g.peer.name,'Bea')
+    assert.equal(s.profile.name,'Bea')
+    assert.equal(s.partnerName({...peer,role:'guest3'}),'Bea (Guest 3)')
+    peer.name='Ada'
+    assert.equal(s.status,'Ada · in menu')
+    assert.match(roomPause(s,g),/Meet near Ada<\/span>/)
+  }
+})
+
+test('a temporary guest gets Cancel, Export save and deliberate Leave instead of a direct exit',()=>{
+  const origin='https://private.example'
+  const s=new CoopSession({hello,origin}),g=scene()
+  Object.assign(s,{inviteOrigin:origin,state:'online',host:false})
+  const pause=roomPause(s,g)
+  assert.match(pause,/data-do="leaveWorld".*Leave world/)
+  assert.doesNotMatch(pause,/data-do="quit"/)
+  const confirm=leaveWorldPrompt('<p id="exportStatus"></p>')
+  assert.match(confirm,/doesn’t autosave/)
+  assert.match(confirm,/exportStatus.*data-do="close".*Cancel.*data-do="export".*Export save.*data-do="quit".*Leave/)
+  s.host=true
+  assert.match(roomPause(s,g),/End session/)
+  s.durable=true
+  assert.match(roomPause(s,g),/Save and leave/)
+  assert.doesNotMatch(roomPause(s,g),/data-do="leaveWorld"/)
 })

@@ -369,3 +369,24 @@ test('invalid handshakes, malformed poses, role forgery, excessive frames and st
   for(let seq=0;seq<120;seq++)flooded.send({...pose,seq})
   assert.match((await flooded.next()).message,/Too many/)
 })
+
+test('temporary invites reveal just the confirmed mode without claiming a seat and expire on closure',limit,async t=>{
+  const {base,connect}=await fixture(t)
+  const lookup=key=>fetch(base+'/worlds',{headers:key?{authorization:'Bearer '+key}:{}})
+  assert.deepEqual(await (await lookup()).json(),{temporary:true})
+  assert.equal((await lookup('1'.repeat(32))).status,403)
+  for(const mode of ['explore','survival']){
+    const a=await connect(),{room,token}=await a.ask({...host,mode})
+    assert.equal((await lookup(token)).status,403)
+    const response=await lookup(room)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    assert.deepEqual(await response.json(),{temporary:true,mode})
+    const b=await connect()
+    assert.equal((await b.ask(guest(room))).game.mode,mode)
+    a.send({type:'leave'})
+    await a.closed
+    const gone=await lookup(room)
+    assert.equal(gone.status,403)
+    assert.equal(await gone.text(),'')
+  }
+})
