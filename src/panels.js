@@ -67,7 +67,7 @@ export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
-const range=(key,a,b,step,val,note)=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}></span>`
+const range=(key,a,b,step,val,note,status='')=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}>${status}</span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
@@ -135,7 +135,8 @@ export function settingsContent(s,warning=''){
     row('effects',range('effects',0,1,.01,s.effects))+
     row('ambience',range('ambience',0,1,.01,s.ambience))+
     row('interface',range('interface',0,1,.01,s.interface))+
-    row('score',range('score',0,1,.01,s.score,s.music===false?'scoreState':''))+
+    row('score',range('score',0,1,.01,s.score,s.music===false?'scoreState':'',
+      '<b id="scoreOff" aria-hidden="true"'+(s.music===false?'':' hidden')+'>Off</b>'))+
     '<p id="scoreState" class="note" role="status"'+(s.music===false?'':' hidden')+'>Ambient score is off. Turn it on under Sound to hear this level.</p></details>'
 }
 function journal(app,g){
