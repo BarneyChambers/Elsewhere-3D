@@ -309,7 +309,7 @@ label.setting+.note{margin-top:9px}
    align-items:end;gap:10px}
  #bottom,#gearCorner{display:contents}
  #hud #context{position:static;grid-area:context;max-width:23cqw;width:fit-content;min-width:0;margin:0;font-size:16px}
- #hud #minimap{position:static;width:clamp(86px,19cqh,170px)}
+ #hud #minimap{position:static;width:clamp(104px,calc(19cqh * var(--hud-scale)),186px)}
  #hud:has(#hotbar .slot) #minimap{position:static}
  #bottom #needs{grid-area:needs;justify-self:start;gap:8px}
  #bottom #health{min-width:clamp(87px,9cqw,139px)}
@@ -335,14 +335,16 @@ label.setting+.note{margin-top:9px}
  #hud #loadNotice{top:auto;bottom:calc(50cqh - 3cqh + 25px)}
  #hud .target{font-size:13px}
  #hud .target:not(.selectedTarget){max-width:34%;flex-wrap:wrap;justify-content:center;text-align:center}
- #hud #telemetry{right:2%;font-size:12px}
+ #hud .hudReports{right:2%;max-width:30%;overflow-wrap:anywhere}
+ #hud .hudReports:has(#telemetry:not(:empty)){top:calc(3% + 66px)}
+ #hud #telemetry{font-size:12px}
 }
 @container hud (max-width:1175px){
  #hud .readouts{grid-template-columns:28% minmax(0,1fr) 24%;grid-template-areas:"context prompts hints" "needs . ammo" "strip strip strip";gap:6px}
  #hud #bottom #hints{font-size:15px}
  #hud #bottom #hotbar .slot{max-width:min(10cqh,59px)}
  #hud #bottom #needs{gap:7px}
- #hud #context #minimap{width:clamp(80px,19cqh,123px)}
+ #hud #context #minimap{width:clamp(97px,calc(19cqh * var(--hud-scale)),min(180px,25cqw))}
  #hud #prompts .action{padding:6px 8px;gap:5px;font-size:16px}
  #hud #bottom #hotbar{min-height:0}
  #hud #context{max-width:100%;display:flex;gap:6px;align-items:end}
@@ -357,7 +359,6 @@ label.setting+.note{margin-top:9px}
  #hud #bottom .ammunition div b{font-size:19px}
  #hud #bottom .breathDial{margin-bottom:2px}
  #hud #bottom #hotbar .slot{max-width:42px}
- #hud #context #minimap{width:83px}
 }
 @container hud (max-width:790px) or (max-height:440px){
  #hud .readouts{grid-template-columns:auto minmax(0,1fr) auto;
@@ -367,7 +368,7 @@ label.setting+.note{margin-top:9px}
  #hud #bottom #needs{align-self:end}
  #hud #context{display:contents}
  #hud #condition{grid-area:status;justify-self:start;max-width:94%;margin:0;font-size:15px}
- #hud #context #minimap{grid-area:chart;justify-self:center;align-self:end;width:min(15cqh,90px);max-width:100%}
+ #hud #context #minimap{grid-area:chart;justify-self:center;align-self:end;width:min(28cqh,calc(19cqh * var(--hud-scale)),138px);max-width:100%}
  #hud #prompts:not(.lifting){font-size:16px}
  #hud #prompts .action{padding:4px 8px;gap:5px}
  #hud #objective b,#hud #time{font-size:17px}
@@ -378,7 +379,7 @@ label.setting+.note{margin-top:9px}
  #hud #objective small,#hud #time .tiny{font-size:12px}
  #hud #objective:has(.flightFix) .flightFix{font-size:11px}
  #hud .hud-top>div:first-child{max-width:43%}
- #hud #compass{width:27%;left:58%}
+ #hud #compass{width:26%;left:57%;height:36px}
  #hud #bottom #needs{gap:5px}
  #hud #bottom #health{min-width:75px;grid-template-columns:20px 1fr}
  #hud #bottom #health strong{font-size:23px}
@@ -396,7 +397,7 @@ label.setting+.note{margin-top:9px}
  #hud #bottom #health span{grid-column:3}
  #hud .hud-top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:4px}
  #hud .hud-top>div:first-child,#hud #time{max-width:none}
- #hud #compass{position:absolute;transform:none;left:auto;right:0;top:76px;width:39%}
+ #hud #compass{position:static;transform:none;width:100%;grid-row:2;grid-column:1/-1}
  #hud #objective{padding:4px 6px}
  #hud #objective b,#hud #time{font-size:16px}
  #hud #objective small,#hud #time .tiny{font-size:11px;line-height:1.1}
@@ -405,8 +406,9 @@ label.setting+.note{margin-top:9px}
  #hud #bottom .breathDial{width:auto;min-width:0;flex-wrap:wrap}
 }
 @container hud (max-width:370px){
- #hud .readouts{grid-template-columns:minmax(0,1fr) 43%;grid-template-areas:"prompts prompts" "status ammo" "needs ammo" "strip strip"}
- #hud #context #minimap{display:none}
+ #hud .readouts{grid-template-columns:minmax(0,1fr) auto;
+   grid-template-areas:"prompts prompts" "status ammo" "needs chart" "strip strip"}
+ #hud #context #minimap{max-width:39cqw}
  #hud #bottom #needs{gap:3px;max-width:100%}
  #hud #bottom .need svg{width:24px}
  #hud #bottom .need{font-size:12px}
@@ -493,17 +495,54 @@ label.setting+.note{margin-top:9px}
 :root[data-contrast=high] #soundCaptions li{background:#020d14;border:1px solid white}
 :root[data-contrast=high] #soundCaptions .urgent{border:2px solid var(--warm)}
 @container hud (width>0px){
- #hud #soundCaptions{top:calc(3% + min(4.5cqw,72px) + 5px);font-size:16px}
+ #hud #soundCaptions{top:calc(3% + 48px);font-size:16px}
 }
 @container hud (max-width:790px){
- #hud #soundCaptions{width:25%;left:57%;top:calc(3% + 3.5cqw + 5px);font-size:15px;gap:2px}
+ #hud #soundCaptions{width:26%;left:57%;top:calc(3% + 40px);font-size:14px;gap:2px}
  #hud #soundCaptions li{padding:3px 4px;gap:0 5px}
 }
-@container hud (max-width:490px){
- #hud #soundCaptions{width:37%;left:auto;right:2%;transform:none;top:calc(3% + 95px)}
+@container hud (max-width:790px){
+ #hud .hudReports{max-width:27%;top:calc(3% + 57px)}
+ #hud #playMessages{font-size:14px;gap:3px}
+ #hud #playMessages span{padding:4px 6px}
 }
-@media(max-width:735px){
- #hud:has(#soundCaptions:not(:empty))~#messages{top:46%;max-width:33%}
+/* In portrait the compass follows both top labels. Keep performance and
+   notices in one column, with independently wrapping sounds beside it. */
+@container hud (max-width:490px) and (orientation:portrait){
+ #hud .hud-top{position:relative;inset:auto;margin:3cqh 2% 0}
+ #hud:has(#telemetry:not(:empty),#soundCaptions:not(:empty)) #intro{display:none}
+ #hud #context #minimap{width:clamp(90px,calc(27cqw * var(--hud-scale)),125px);justify-self:end}
+ #hud #soundCaptions{position:relative;inset:auto;float:right;transform:none;width:47%;margin:5px 2% 0 0;
+   justify-items:end;font-size:clamp(12px,4cqw,15px);overflow-wrap:anywhere}
+ #hud #soundCaptions li{padding:4px;gap:1px 5px}
+ #hud .hudReports,#hud .hudReports:has(#telemetry:not(:empty)){position:relative;inset:auto;margin:5px 0 0 2%;width:47%;max-width:none;gap:4px}
+ #hud #telemetry{font-size:clamp(10px,3.5cqw,12px);text-align:left;letter-spacing:0;line-height:1.25}
+ #hud #telemetry strong{font-size:1.18em}
+ #hud #playMessages{font-size:clamp(12px,4cqw,15px);text-align:left}
+ #hud #playMessages span{justify-self:start}
+}
+@container hud (max-height:350px) and (orientation:landscape){
+ #hud .hud-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.92fr);gap:4px}
+ #hud .hud-top>div:first-child,#hud #time{max-width:none}
+ #hud #time{justify-self:end}
+ #hud #compass{position:static;transform:none;width:100%;grid-area:1/2;height:32px}
+ #hud .readouts{grid-template-columns:minmax(0,1fr) auto auto;
+   grid-template-areas:"status prompts chart" "needs ammo chart" "strip strip strip";gap:3px}
+ #hud #context #minimap{width:min(29cqh,24cqw,100px);justify-self:end}
+ #hud #bottom #hotbar:has(.slot){display:flex;flex-wrap:nowrap;gap:2px}
+ #hud #bottom #hotbar .slot{max-width:clamp(23px,11cqh,42px);min-height:0}
+ #hud #bottom #hotbar .slot :is(b,em){font-size:10px;line-height:1.06}
+ #hud #bottom #needs{max-width:none;gap:4px;flex-wrap:nowrap}
+ #hud #bottom #health{width:auto;min-width:72px;grid-template-columns:20px 1fr}
+ #hud #bottom #health svg,#hud #bottom #health strong,#hud #bottom #health span{grid-area:auto}
+ #hud #bottom #health span{grid-column:1/-1}
+ #hud #bottom .need svg{width:23px}
+ #hud #bottom .need{font-size:12px}
+ #hud #soundCaptions{width:32%;left:52.8%;top:calc(3% + 36px);font-size:clamp(10px,2.5cqw,14px)}
+ #hud #soundCaptions li{padding:2px 3px}
+ #hud .hudReports{max-width:28%;top:calc(3% + 55px)}
+ #hud #playMessages{font-size:12px}
+ #hud #telemetry{font-size:10px}
 }
 
 /* Shape and text cues remain even on a monochrome display. */
@@ -521,7 +560,7 @@ label.setting+.note{margin-top:9px}
 :root[data-contrast=high] :is(.sheet,.locker .invPane,.locker .invInspect,.photoTools,.photoFocus,.skyForm,.atlasbar,.itemInfo),
 :root[data-contrast=high] #panel .talk{background:#03131c;border-color:var(--line);color:white;box-shadow:none}
 :root[data-contrast=high] :is(#home,.sheet)::after{display:none}
-:root[data-contrast=high] :is(#menu .button,.tag,#home .version,#loading>*,#messages span,.photoTitle,.invBar,.barEditor){
+:root[data-contrast=high] :is(#menu .button,.tag,#home .version,#loading>*,#messages span,#playMessages span,.photoTitle,.invBar,.barEditor){
  background:#020c13;color:white;text-shadow:none
 }
 :root[data-contrast=high] #menu .button{transform:none}

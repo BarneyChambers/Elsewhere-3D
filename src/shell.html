@@ -14,7 +14,7 @@
 <div id="hud" hidden>
   <div class="hud-top">
     <div><div id="objective"></div><div id="crewHud"></div><div id="directions"></div><div id="intro"></div></div>
-    <canvas id="compass" width="960" height="125"></canvas>
+    <canvas id="compass" width="960" height="84"></canvas>
     <div id="time"></div>
   </div>
   <div id="markers"></div>
@@ -81,7 +81,11 @@
     </div>
     <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="gearCorner"><div id="hints"></div><div id="ammoHud"></div></div></div>
   </div>
-  <div id="wheelLoad"></div><div id="telemetry"></div>
+  <div id="wheelLoad"></div>
+  <div class="hudReports">
+    <div id="telemetry"></div>
+    <div id="playMessages" role="status"></div>
+  </div>
   <button type="button" class="touchOnly" id="touchPause" data-do="pause">Pause</button>
 </div>
 <main id="home">

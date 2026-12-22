@@ -278,3 +278,38 @@ test('captions neither advance the game nor consume audio randomness',()=>{
   assert.deepEqual([g.time,g.clock,g.health,g.stamina,...g.p],start)
   assert.deepEqual(labels(s),['Infected lunge'])
 })
+
+test('matching camera directions share one slot, rotate apart and leave space for a distinct sound',()=>{
+  const s=track({captionMode:2,captionDirection:0}),g=scene()
+  const bearing=d=>[Math.sin(d*Math.PI/180)*7,-Math.cos(d*Math.PI/180)*7]
+  g.camYaw=Math.PI/8
+  // Opposite sides of a compass boundary, both ahead of the camera.
+  s.play('spotted',g,bearing(18))
+  s.play('spotted',g,bearing(28))
+  s.play('crow',g,bearing(195))
+  s.play('warning',g,bearing(-90))
+  const {lines,notice}=s.captions.read()
+  assert.equal(lines.length,3)
+  assert.deepEqual(lines[1],{text:'Infected spot a survivor ×2',urgent:false,direction:'Ahead'})
+  assert.equal(lines[2].text,'Crow')
+  assert.equal(notice.match(/Infected spot a survivor/g).length,1)
+  g.time=.3;g.camYaw=0;s.update(g,true)
+  const split=s.captions.read()
+  assert.deepEqual(split.lines.slice(1).map(l=>l.direction).sort(),['Ahead','Front right'])
+  assert.equal(split.notice,undefined)
+  g.time=.6;g.camYaw=Math.PI/8;s.update(g,true)
+  assert.deepEqual(s.captions.read().lines,lines)
+})
+
+test('separate sources on a shared bearing count once each without counting loop samples',()=>{
+  const s=track({captionMode:2}),g=scene()
+  s.play('spotted',g,[0,-3])
+  s.play('spotted',g,[0,-7])
+  s.play('spotted',g,[7,0])
+  assert.deepEqual(labels(s).sort(),['Infected spot a survivor','Infected spot a survivor ×2'])
+  g.health=20
+  for(let i=1;i<=8;i++){g.time=i*.22;s.update(g,true)}
+  assert.ok(labels(s).includes('Heartbeat'))
+  g.time=3;s.update(g,true)
+  assert.deepEqual(labels(s),['Heartbeat'])
+})

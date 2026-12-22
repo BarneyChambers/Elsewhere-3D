@@ -210,3 +210,17 @@ test('a private co-op peer has its own local marker and shares the wide passenge
   assert.deepEqual(map.points,[[160,160]])
   assert(map.labels.includes('50 m'))
 })
+
+test('enlarging the HUD repaints the scale legend even when the player stays still',()=>{
+  const map=chart(world())
+  const dataset={hud:'100'}
+  map.el.ownerDocument.documentElement={dataset}
+  map.paint()
+  const font=()=>Number.parseInt(map.el.getContext().font.split(' ')[1])
+  const before=font(),sheets=map.sheets.length
+  dataset.hud='150'
+  map.paint()
+  assert.ok(font()>before)
+  assert.equal(map.sheets.length,sheets)
+  assert.deepEqual(map.labels.slice(-2),['N','25 m'])
+})

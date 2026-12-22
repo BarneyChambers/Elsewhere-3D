@@ -113,7 +113,7 @@ option{background:var(--ink)}
 .nowPlaying{display:inline-flex;align-items:center;gap:8px;margin:7px 0 0 auto;padding:5px 8px 5px 16px;background:linear-gradient(95deg,transparent,#061822cb 15%);font:600 clamp(13px,1vw,18px)/1 Barlow;letter-spacing:.04em}
 .nowPlaying span,.nowPlaying b{color:var(--warm)}
 .nowPlaying b{font:var(--mono)}
-#hud:has(.nowPlaying) #telemetry{top:calc(4vh + 99px)}
+#hud:has(.nowPlaying) .hudReports{top:calc(4vh + 99px)}
 @media(min-aspect-ratio:14/10) and (max-aspect-ratio:19/10) and (min-width:1100px){
  #hud:has(.dash.inCab) .nowPlaying{display:none}
 }
