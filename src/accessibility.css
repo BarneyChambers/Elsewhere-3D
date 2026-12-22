@@ -157,8 +157,11 @@ label.setting+.note{margin-top:9px}
  .locker .invBar nav button{min-height:31px}
  .barKeys{width:100%}
  .barKeys .slot :is(b,em){background:#06141cdd;font-size:13px}
+ /* The enlarged version label can wrap. Keep the cue in the gap
+    between the scroller and the actual height of the footer. */
+ #home{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);row-gap:24px;padding-block:3vh max(17px,3.2vh)}
  .home-content{
-   inset:3vh var(--margin) max(83px,10.5vh);gap:2vh;justify-content:safe center;
+   position:relative;inset:auto;margin-inline:var(--margin);gap:2vh;justify-content:safe center;
    overflow:auto;scrollbar-width:thin;scroll-padding:8px;padding:6px 1.6vw
  }
  #brand{margin:0 0 .4vh 0;width:min(var(--logowidth),58vh,100%);flex:none}
@@ -169,7 +172,7 @@ label.setting+.note{margin-top:9px}
  #menu .button{padding-block:.13em;min-height:clamp(29px,4.6vh,65px);font-size:clamp(19px,min(1.9vw,3.7vh),42px)}
  #menu .button.primary{min-height:clamp(34px,5.65vh,79px);font-size:clamp(20px,min(2.2vw,4.1vh),49px)}
  #brand .tag{width:fit-content;max-width:100%;white-space:normal;margin:6px 0 0;letter-spacing:.07em;font-size:clamp(13px,min(1.3vw,1.95vh),24px)}
- #home-footer{bottom:max(17px,3.2vh)}
+ #home-footer{position:relative;inset:auto;margin-inline:var(--margin) 3.3vw}
  #home .version{gap:9px;font-size:clamp(12px,1vw,19px);flex-wrap:wrap}
  #runtimeHint{max-width:calc(40vw / var(--menu-scale))}
  #loading{overflow:auto;justify-content:safe flex-end}
