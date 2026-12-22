@@ -121,6 +121,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Board the canal boat | [Atlas · canals](https://github.com/BarneyChambers/Elsewhere/blob/main/src/canals.js) → [lowlands](src/lowlands.js) → [waterbus](src/waterbus.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · lowlands](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/lowlands.test.js) · [lowlands](tests/lowlands.test.mjs) |
 | Find the cliff stair | [Atlas · abbey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/abbey.js) → [abbey](src/abbey.js) → [levels](src/levels.js) → [inspection](src/inspection.js) → [map](src/map.js) | [abbey](tests/abbey.test.mjs) |
 | Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
+| Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
@@ -410,6 +411,11 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 
 ### Regional architecture
 
+- **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [street visits](src/venues/visits.js)
+- **Tests** [landmark placements](tests/venues.test.mjs)
+- **Tools** [tour survey](tools/venue-survey.mjs)
+- **Docs** [Building atlas](docs/Building-atlas.md)
+
 Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details. For street links, `streetStart` in the architectural studies uses the fitted lot and the same entrance placement as the game. The integration test walks into and back out of every study address.
 
 - **Source** [AAT facade](src/aat-facades.js) · [substructure](src/aat-foundations.js) · [masonry](src/aat-masonry.js) · [roof](src/aat-roofs.js) · [terraces](src/aat-terraces.js) · [round dwellings](src/aat-round.js) · [styles](src/aat-styles.js)
@@ -464,7 +470,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/stair-concepts.js) choose a compatible section, finish and preferred plan. Fit the well to the real floor before assigning installed concepts. Start a walk with `?capture=off&visit=stair-timber` or time the same camera with `?capture=off&benchmark=interior&interior=stair-timber`. Try `Interiors.html?aat=300003316` to inspect the starter, then `?capture=off&visit=stair-aat-300003316` to use it in Explore. Run `node --test tests/stair-construction.test.mjs tests/stair-play.test.mjs tests/stair-inspection.test.mjs tests/field-visits.test.mjs` after changing the fit, mesh, collision, companion path or player gait.
 
 - **Source** [solid and open steps](src/stair-parts.js) · [timber sections](src/stair-timber.js) · [timber winders](src/stair-turn.js) · [spiral](src/stair-wind.js) · [turret steps](src/stair-turret.js) · [handrails](src/stair-rails.js) · [timber posts](src/stair-balustrade.js)
-- **Source** [platforms and lighting](src/stair-landing.js) · [hall and soffit](src/stair-hall.js) · [niches and supports](src/stair-casework.js) · [usable storage](src/stair-storage.js)
+- **Source** [platforms and lighting](src/stair-landing.js) · [hall and soffit](src/stair-hall.js) · [niches and supports](src/stair-casework.js) · [usable storage and public noticeboards](src/stair-storage.js)
 - **Source** [sight lines](src/stair-sections.js) · [surface finishes](src/stair-finishes.js) · [contact shading](src/stair-shade.js) · [camera addresses](src/stair-visits.js)
 - **Tools** [stair selections](tools/stair-selection.js) · [inspection cameras](tools/stair-samples.js) · [shared menu](tools/inspection-terms.mjs)
 - **Tests** [view and mesh checks](tests/stair-inspection.test.mjs) · [built sections](tests/stair-construction.test.mjs) · [player and AI routes](tests/stair-play.test.mjs) · [images](tests/stair-pixels.json) · [fitted concept examples](tests/stair-witnesses.json)

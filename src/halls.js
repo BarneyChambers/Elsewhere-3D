@@ -1,3 +1,4 @@
+import {sanctuarySizes,sanctuary,sanctuaryPiece} from './venues/sanctuary.js'
 import {T} from './mesh.js'
 import {add,area,at,dir,normal,sub,dot,clamp,scale,basis,hash,random,TAU} from './geo.js'
 import {insideFloor} from './floor-space.js'
@@ -5,7 +6,7 @@ import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
 import {furniture} from './furnishings.js'
 
-export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
+export const hallSizes={...sanctuarySizes,pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
   alternator:[4.27,4.27,2.19],pump:[4.75,2.26,2.24],fishstall:[3.4,1.53,1.27]}
 
 // Width, depth and height in metres. Imported models use width, height, depth.
@@ -146,10 +147,15 @@ function arrangeHall(room,e,place,shapeOK,along,r){
       place(room.level?'desk':'industrial',q(s*(breadth-4.5),z),u)
       if(room.level)place('console',q(6*s,z),u)
     }
+  }else if(room.venue&&sanctuary(room,place,shapeOK,q,u,breadth,depth)){
+    // Leave the centre of the hall clear for the rows of mats.
   }else if(nave||lecture){
     // The service end faces the entrance. No sitting spot blocks an
     // adjacent seat, the stair or the central strip back to the door.
     if(depth>6.72)place('lectern',q(0,depth-1.34),u)
+    if(nave&&room.venue&&depth>8){
+      for(const x of [3.5,-3.5,6,-6])if(place('organ',q(x,depth-.836),u))break
+    }
     const cols=clamp(Math.floor((breadth-.8)/4.68),1,3)
     for(let i=0;i<cols;i++)for(const s of [-1,1]){
       const x=s*(3.08+i*4.82)
@@ -195,6 +201,7 @@ export function hallPiece(m,f,y){
   const {p,u,w,d,type}=f,pt=basis(p,u)
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
+  if(Object.hasOwn(sanctuarySizes,type))return sanctuaryPiece(m,f,y)
   if(type==='pump'){
     const drum=(a,b,z,r,c,t=T.metal)=>m.beam(at(pt(a,0),y+z),at(pt(b,0),y+z),r,c,t,14,r,true)
     box(0,0,0,4.73,.28,2.25,0x626968,T.slab)
