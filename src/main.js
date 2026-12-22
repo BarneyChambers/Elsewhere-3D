@@ -1260,6 +1260,11 @@ class App{
       }
       panel(this)
       $('panel').querySelector('.sheet').scrollTop=scroll
+      const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
+      if(chosen){
+        chosen.focus({preventScroll:true})
+        chosen.scrollIntoView({block:'nearest'})
+      }
     }
     else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
@@ -1561,6 +1566,8 @@ class App{
       this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true
       if(this.panelId==='saves')updateSaveStep()
       if(this.panelId==='map')this.map.draw()
+      if(this.panelId==='journal'&&this.group==='Skills')
+        document.activeElement?.closest('.personalChoice')?.scrollIntoView({block:'nearest'})
       if(this.panelId==='pack')showPackStage(this)
       if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)
     })

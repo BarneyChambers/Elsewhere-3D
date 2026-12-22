@@ -13,6 +13,24 @@ function press(g,command,html){
   assert(personalAction(g,command),command)
 }
 
+test('a permanent choice leaves a named focus stop before any further selections',()=>{
+  const g=survivor()
+  for(const [kind,key,name] of [['background','cook','Galley cook'],['trait','restless','Restless']]){
+    const id=kind+'/'+key
+    assert(!practicePanel(g).includes('id="chosen-'+kind+'"'))
+    assert(practicePanel(g).includes('data-do="select:'+id+'"'))
+    press(g,id,practicePanel(g,id))
+    const html=practicePanel(g)
+    assert(html.includes('id="chosen-'+kind+'" tabindex="0" role="group" aria-label="'+name+' · Chosen"'))
+    assert(!html.includes('data-do="personal:'+kind+'/'))
+    assert(!html.includes('data-do="select:'+kind+'/'))
+    if(kind==='background'){
+      assert(html.includes('data-do="select:trait/'))
+      assert(!html.includes('data-do="personal:trait/'))
+    }
+  }
+})
+
 test('a journal preview is reversible and permanent choices only affect relevant learning',()=>{
   const g=survivor()
   assert.match(practicePanel(g),/select:background\/keeper/)
