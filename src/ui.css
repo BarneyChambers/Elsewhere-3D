@@ -491,6 +491,8 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 .fieldLog p{margin:8px 0;overflow-wrap:anywhere}
 .savedMarks{max-height:32vh;overflow:auto;margin-bottom:12px}
 .savedMarks article{padding:10px 0;border-top:1px solid var(--line)}
+.markRemoval{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(242px,100%)}
+.markRemoval .button{padding-inline:min(2vw,18px)}
 .airwaves{border:1px solid #ac956c85;background:#142e36;align-self:start;padding:18px}
 .airwaves .split{margin:12px 0 6px;flex-wrap:wrap;gap:9px}
 .outlook{display:flex;flex-wrap:wrap;gap:12px;border-block:1px solid var(--line);padding:12px 0;margin:16px 0}

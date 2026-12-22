@@ -174,7 +174,7 @@ test('removal requires a separate confirmation for the same mark, including on r
   marks.onkeydown({key:'Enter',repeat:true,preventDefault(){stopped++}})
   assert.equal(stopped,2)
   assert(!fieldAction(app,'removeNote',2))
-  assert.match(fieldLog(g,app.selected),/Keep note.*deleteNote:2.*Delete note/)
+  assert.match(fieldLog(g,app.selected),/class="markRemoval"><button [^>]*removeNote:2.*Keep note.*deleteNote:2.*Delete note/)
   assert(!fieldAction(app,'removeNote',2))
   assert.doesNotMatch(fieldLog(g,app.selected),/Delete note/)
   assert(!fieldAction(app,'deleteNote',2))
