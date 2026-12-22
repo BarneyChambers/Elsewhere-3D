@@ -1,3 +1,4 @@
+import {gatheringFor} from './stock/gathering.js'
 import {dist2,tileAt} from './geo.js'
 import {roomFor} from './packing.js'
 import {celestial} from './climate.js'
@@ -118,7 +119,7 @@ export function hasRegrown(g,f){
   return !f.storage&&!f.pickup&&Object.hasOwn(renewal,f.kind)&&g.harvest.regrowth[f.id]<=g.clock&&
     !Object.keys(g.cache[f.id]||{}).length
 }
-export function newGrowth(f){return {...renewal[f.kind]}}
+export function newGrowth(f){return {...(gatheringFor(f)?.regrowth??renewal[f.kind])}}
 
 // Each successful catch adds one interval to the time the square will be
 // fully stocked. Advancing a clock, even across a save, needs no fish ticks.

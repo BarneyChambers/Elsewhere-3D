@@ -126,7 +126,7 @@ function gardenBed(tile,g,x,z,w){
       blossom(n,a,y+.169+h,axis,scale(tint,r(.8,1.13)))
     }
   }
-  tile.loot(g.id+'/plot/'+(x<0?'left':'right'),p,y+.47,'crops','Overgrown vegetable bed')
+  tile.loot(g.id+'/plot/'+(x<0?'left':'right'),p,y+.47,'crops','Overgrown vegetable bed',null,{gathering:'greens'})
 }
 function clothesline(tile,g,p){
   const {u,r,out}=g

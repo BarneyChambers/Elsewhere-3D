@@ -49,6 +49,14 @@ Use the shelf's stable ID and the world seed. A primary draw picks a single unit
 2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/wellbeing.js) to the ingredient. The dish inherits the groups of its base recipe.
 3. Draw a [pantry tile](../src/item-art/pantry.js) and a [held portion](../src/food/serving.js). For a drink, put the glaze and liquid colours in `cups` so the player takes a sip. Test the resulting dish with `pnpm test tests/pantry.test.mjs tests/craft-plan.test.mjs`. The pantry tests check serving geometry, stock, heating, expiry, saving and nutrition.
 
+## Follow the field to the pantry
+
+[Gathering profiles](../src/stock/gathering.js) distinguish the crop planted in a location from the amount a search yields. An agricultural parcel keeps its crop through streaming. Lowland fields respect the atlas crop. The direction code used by the visible plants also distinguishes the ordinary grain fields from the leafy rows. Orchards use the distance from the equator. An allotment can have a different crop in each bed.
+
+1. Assign a profile at generation time using a stable ID. Keep the source ID unchanged to retain saved contents. The same profiles supply the names on the HUD, the inventory preview, and Find items.
+2. Run `pnpm stock:rates --harvest --line wheat` to see chances and the amount a completely harvested patch regrows. `--item grapes --json` filters by item and prints the recipe-independent unit rates. A partial harvest keeps its saved remainder. Regrowth restores the crop without repeating bonus bundles.
+3. Check both actions with `pnpm test tests/field-stock.test.mjs tests/fieldwork.test.mjs tests/harvest.test.mjs`. The [district survey](../tools/stock-audit.mjs) groups observed harvests by profile.
+
 ## Pair crops with their packets
 
 A named seed packet belongs to one crop. [The garden catalogue](../src/food/garden.js) derives its ID and the two-way link from the vegetable. Each packet gets a sowing temperature range. Extra hours modify the plot's local survey, so check both extremes of the 14 to 22 hour base. A ripe plant returns one packet alongside its produce in a single inventory change. Mixed seeds retain their seasonal selection and seed return.
@@ -103,6 +111,6 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/4` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/5` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

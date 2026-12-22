@@ -1,3 +1,4 @@
+import {gatheringFor} from './gathering.js'
 import {packets,cultivars} from '../food/garden.js'
 
 const produce=Object.fromEntries(Object.keys(cultivars).map(id=>[id,2]))
@@ -81,7 +82,7 @@ export const specialties={
     [3,{gloves:1,rag:2}],[1,{soap:1,tape:2}]],'repair'),
   roadside:line('Service station',{fuel:6,water:4,service:2,parts:4,rag:4,roadbook:1},.23,[
     [4,{fuel:1,rag:2}],[1,{jack:1,spare:1}]],'auto'),
-  mill:line('Mill stores',{flour:9,barley:5,cornmeal:5,wood:4,cloth:3,thread:2,gloves:1},.23,[
+  mill:line('Mill stores',{flour:9,barley:5,cornmeal:5,wheat:6,rye:3,oats:3,rawBarley:3,wood:4,cloth:3,thread:2,gloves:1},.23,[
     [5,{flour:2,cloth:1}],[3,{cornmeal:1,barley:1}],[1,{gloves:1,wood:2}]],'farm'),
   timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1},.26,[
     [6,{wood:3}],[1,{gloves:1,wrench:1}]],'farm'),
@@ -97,7 +98,7 @@ export const specialties={
     [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}]]),
   produce:line('Fruit and vegetables',{...produce,apple:6,pear:4,lemon:3,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
     [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[2,{spinach:1,cucumber:1,lemon:1}],[1,{lemon:2,juice:1}]]),
-  orchard:line('Orchard press',{apple:8,pear:6,juice:4,empty:3,marmalade:1},.18,[
+  orchard:line('Orchard press',{apple:8,pear:6,grapes:6,juice:4,empty:3,marmalade:1},.18,[
     [4,{apple:2,juice:1}],[1,{marmalade:1,pear:2}]]),
   dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,butter:6,cream:4,cloth:2,empty:2},.19,[
     [4,{milk:2,cheese:1}],[2,{cream:1,butter:1}],[1,{cheese:2,cloth:1}]]),
@@ -182,6 +183,7 @@ export function specialtyFor(f){
 // without looking at (or generating) the contents of that particular case.
 export function stockName(f){
   if(f.issueName)return f.issueName
+  if(f.gathering)return gatheringFor(f)?.name??f.name
   if(f.fitting!=='shelf')return specialties[specialtyFor(f)]?.name??f.name
   return f.name
 }

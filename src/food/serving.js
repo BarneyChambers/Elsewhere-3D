@@ -24,6 +24,7 @@ const bowls={
   pudding:[0xe6cc9e,navy,berry,paper],pilaf:[0xc99254,leaf,0xf1cb8b,brown]
 }
 const packets={
+  wheat:[bread,paper],rye:[teal,brown],oats:[0x498352,0xf0d79b],rawBarley:[honey,brown],rapeseed:[0xcca639,0x353029],
   pasta:[navy,honey],lentils:[meat,0xff8739],barley:[brown,paper],cornmeal:[teal,0xf2c033],
   splitPeas:[leaf,0xa6b944],blackTea:[navy,0x373233],spices:[0xe48a36,meat],
   salt:[0x648ca9,white],yeast:[scarlet,bread],raisins:[berry,0x4a2236],nuts:[leaf,bread],trailMix:[berry,bread]
@@ -38,11 +39,12 @@ const cans={
   peaches:[scarlet,0xff973b],tuna:[navy,0xca8567]
 }
 const squares={
+  ryeBread:[0x573322,0xb07c42],crispbread:[0x7a4526,0xd2a56b],
   butter:[paper,0xf5d672],stockCube:[0xdda445,brown],oatBar:[0xbe8137,paper],
   cornbread:[0xa35d27,0xffcf62],raisinLoaf:[brown,0xe0ad67],brownie:[0x48281e,0x753921]
 }
 export const cups={
-  teaBrew:[0x3e6b79,0x7b3821],milkTea:[0x8b5142,0xbd7942],hotCocoa:[0xb9362b,0x582d20],
+  barleyTea:[0xa66641,0x795225],teaBrew:[0x3e6b79,0x7b3821],milkTea:[0x8b5142,0xbd7942],hotCocoa:[0xb9362b,0x582d20],
   honeyTea:[0x507842,0xecad3c],broth:[0xe1af63,0xb57529]
 }
 export function drawServing(m,id){
@@ -68,6 +70,17 @@ export function drawServing(m,id){
     }
     if(id==='peaSoup'||id==='pudding'||id==='peachOats')
       m.beam([.033,.056,-.024],[.069,.137,-.032],.005,steel,T.metal,6,.007,true)
+  }else if(id==='grapes'){
+    for(let ring=0;ring<4;ring++)for(let i=0;i<ring+1;i++){
+      const a=Math.PI*2*i/(ring+1),r=ring*11
+      disc(Math.sin(a)*r,ring*27-63,Math.cos(a)*r,21,35,i%2?0x502747:0x864477,14,8)
+    }
+    tube(37,5,36,leaf)
+    m.beam([0,.061,0],[.044,.075,.01],.008,leaf,T.leaf,5,.021,true)
+  }else if(id==='sugarBeet'){
+    tube(-100,4,104,paper,55)
+    tube(4,55,48,white,19)
+    tube(52,9,43,leaf,23)
   }else if(id==='radishToast'){
     box(0,-57,0,83,115,27,bread)
     box(0,-50,0,73,101,31,paper)

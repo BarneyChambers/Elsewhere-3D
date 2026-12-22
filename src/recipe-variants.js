@@ -1,6 +1,7 @@
 // A substitute is chosen explicitly. Its keyed ingredient distinguishes
 // the command, while the preparation retains the original product ID.
 export const alternatives={
+  thread:{flax:{flax:2}},
   orchard:{apple:{apple:2},pear:{pear:2}},
   trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1}},
   driedfish:{lemon:{freshfish:1,lemon:1}},

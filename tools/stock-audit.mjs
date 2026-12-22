@@ -11,12 +11,19 @@ import {ordnance} from '../src/ordnance.js'
 import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
 import {acceptsClothes,uniformStock} from '../src/stock/workwear.js'
 import {specialtyFor,specialties} from '../src/stock/specialties.js'
+import {gatheringFor} from '../src/stock/gathering.js'
 import {stockFor,restricted} from '../src/local-stock.js'
 
 // The assertions deliberately check the finished bag against its physical
 // source. A second supplement introducing a gun would bypass a pool-only test.
 export function checkSource(f,bag,seed=0){
   const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
+  if(f.gathering){
+    const crop=gatheringFor(f)
+    check(crop,'unrecognised gathering site')
+    check(Object.keys(crop.stock).some(id=>bag[id]),'no crop')
+    for(const id of Object.keys(bag))check(crop.stock[id]||crop.extra.choices.some(c=>c.items[id]),id)
+  }
   const armory=f.metro&&f.reserve&&f.stock==='arsenal'
   const sealed=f.metro&&['vaultArms','response','civilDefence'].includes(f.stock)
   const tools=implementsByUse[implementUse(f)]??[]
@@ -48,7 +55,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},harvests:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -60,6 +67,7 @@ export function survey(radius){
       const bag=stockFor(f,key)
       checkSource(f,bag,key)
       const line=specialtyFor(f)
+      if(f.gathering)report.harvests[f.gathering]=(report.harvests[f.gathering]||0)+1
       if(line)report.specialties[line]=(report.specialties[line]||0)+1
       if(f.workwear){
         const fabrics=uniformStock(f,key)

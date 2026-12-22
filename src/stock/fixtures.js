@@ -23,7 +23,7 @@ export const trades=lists({
   pavilion:'cloth soap gloves water trainers jacket',
   florist:'bouquet seed herbs compost thread bouquet greens strawberrySeeds pepperSeeds cucumberSeeds',
   gift:'postcard bouquet perfume watch scarf chocolate camera',
-  farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds',
+  farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds wheat rawBarley rye oats sugarBeet flax rapeseed',
   transit:'ticket ticket postcard compass book water radio cell',
   hotel:'soap cloth perfume postcard soda chocolate bandage',
   bank:'coins watch coins letter diary tape cell'

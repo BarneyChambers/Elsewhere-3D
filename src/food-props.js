@@ -4,7 +4,7 @@ import {cups,drawServing} from './food/serving.js'
 
 // Centres are the point gripped by the palm. The rim height is shared
 // with the hand-to-mouth animation so tall bottles and mugs both line up.
-const drinks=['water','waterjar','dirty','tea','soda','soup','juice','milk','lemonade','brew','latte']
+const drinks=['water','waterjar','dirty','tea','soda','soup','juice','milk','lemonade','brew','latte','grapeJuice']
 const mugs={tea:0x508378,soup:0x8e4a2a,brew:0x52667a,latte:0xac3723}
 for(const [id,[colour]] of Object.entries(cups))mugs[id]=colour
 export const sip=id=>drinks.includes(id)||Object.hasOwn(cups,id)
@@ -14,7 +14,7 @@ const jars={jam:0x953029,marmalade:0xe28229,beans:0xaa5427,fish:0x427275,stew:0x
   skillet:0x7e3725,roast:0x76372b,porridge:0x536453,berries:0x6f3650}
 const slices=['sandwich','toast','bread','cheese','omelette','trailcakes']
 Object.assign(jars,{relish:0xb44325,orchard:0xe2a047,driedfish:0x9f7559})
-const tins={juice:0xdd8a2d,milk:0xf6eae3,lemonade:0xdbc053}
+const tins={grapeJuice:0x6e295b,juice:0xdd8a2d,milk:0xf6eae3,lemonade:0xdbc053}
 const snacks={chocolate:0x65331f,cereal:0xcb6c32,crackers:0x966742,eggs:0xe2d0b6,rice:0xab714b,sugar:0xf1e7c3,
   mushroom:0xb2896b,spoiled:0x677448,sausage:0xa34325,steak:0x852f26,cookedfish:0xb57254,freshfish:0x607d89}
 const cream=0xdec79f,steel=0xb9bbb1,leaf=0x4c772a,wood=0x694731

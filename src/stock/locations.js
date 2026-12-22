@@ -1,4 +1,6 @@
 import {dist2} from '../geo.js'
+import {hasRegrown} from '../fieldwork.js'
+import {gatheringFor} from './gathering.js'
 import {issue,implementUse,implementsByUse} from './equipment.js'
 
 // The index is inverted from the supply lists. One entry can have several
@@ -59,14 +61,15 @@ export function nearbySources(g,identify){
   }
   const fittings=g.space.nearby(g.p,'containers',480)
   for(const f of fittings){
-    if(Object.hasOwn(g.cache,f.id))continue
-    const ids=identify(f)
+    const seen=Object.hasOwn(g.cache,f.id)
+    if(seen&&(!g.harvest?.regrowth||!hasRegrown(g,f)))continue
+    const ids=identify(f,seen)
     if(!ids?.length)continue
     if(f.room&&!doors.has(f.room)){
       const room=g.space.room(f.p)
       if(room?.id===f.room)doors.set(f.room,room)
     }
-    const room=doors.get(f.room),p=room?.door??f.p,name=room?.name||f.name
+    const room=doors.get(f.room),p=room?.door??f.p,name=room?.name||gatheringFor(f)?.name||f.name
     for(const id of ids)mark(id,f.id,p,name)
   }
   return spots
