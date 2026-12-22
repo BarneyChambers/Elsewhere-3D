@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
-import {dot,middle,rect,sub} from '../src/geo.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
+import {add,dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {doorHeight} from '../src/interaction.js'
+import {roofHeight,roofClear} from '../src/roof-height.js'
+import {farms} from '../src/venues/farms.js'
+import {farmLeaf} from '../src/venues/farm-front.js'
 import {industry} from '../src/venues/industry.js'
 import {machineSizes,machinePiece} from '../src/venues/machines.js'
 import {companies} from '../src/companies.js'
@@ -232,4 +236,47 @@ test('industrial additions respect the actual company, authored roof and stock k
   assert.equal(forType({building:'warehouse'})?.model.id,'cycle-depot')
   assert.equal(forType({'roof:shape':'sawtooth'}),undefined)
   assert.equal(venueSite(site,roofPlan(site),'bicycle',null),undefined)
+})
+
+test('farm roof support interpolates each visible slope, including the gambrel shoulders',()=>{
+  const forms=new Set()
+  for(const model of farms){
+    const w=17,d=model.house?11:23,p=rect(centre,axis,w,d)
+    forms.add(geometry(model,w,d,0))
+    const site={...rectangle({p}),model,rise:0},room={top:11,p}
+    const tile={base:new Batch(centre),near:new Batch(centre)}
+    buildVenue(tile,site,room.top,()=>{},room)
+    assert.equal(room.roof.shape,'farm')
+    const {u,v,bays}=room.roof
+    for(const {x,profile} of bays)for(let i=1;i<profile.length;i++){
+      const [a,h]=profile[i-1],[b,k]=profile[i]
+      for(const t of [.1,.49,.89]){
+        const p=add(add(centre,u,x+a+(b-a)*t),v,1.34)
+        const expected=room.top+h+(k-h)*t
+        assert.ok(Math.abs(roofHeight(room,p)-expected)<.001,model.id)
+        assert.equal(roofClear(room,p,0),true)
+      }
+    }
+  }
+  assert.equal(forms.size,farms.length)
+})
+
+test('farm doors follow the two-sided grip, threshold and hinge dimensions',()=>{
+  for(const {id} of farms){
+    const {data,indices}=farmLeaf(id)
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(indices.every(i=>i>=0&&i<data.length/STRIDE))
+    let sides=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      assert.ok(data[i]>=-.001&&data[i]<=1.421)
+      assert.ok(data[i+1]>=-.001&&data[i+1]<=doorHeight+.001)
+      assert.ok(Math.abs(data[i+2])<.16)
+      if(data[i+8]===T.brass&&Math.abs(data[i+2])>.099)sides|=data[i+2]>0?1:2
+    }
+    assert.equal(sides,3)
+  }
+  const {room,door}=inspectVisit('mill')
+  assert.equal(door.farmLeaf,'mill')
+  assert.ok(room.fittings.some(f=>f.machine==='mill'))
+  assert.equal(room.roof.shape,'farm')
 })

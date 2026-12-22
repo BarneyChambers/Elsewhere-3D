@@ -1,3 +1,4 @@
+import {farms,farmModel} from './farms.js'
 import {industry,factoryModel} from './industry.js'
 import {sports} from './sport.js'
 import {tenant,serviceTenant} from '../companies.js'
@@ -8,7 +9,7 @@ import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education,...community,...sports,...industry]
+export const venues=[...worship,...education,...community,...sports,...industry,...farms]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -31,7 +32,10 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
   const facility=publicSites.has(type)
   const works=type==='industrial'||type==='warehouse'
-  if(works){
+  const rural=type==='barn'||type==='farm'
+  if(rural){
+    if(!/\/farm\d+\/(house|barn)$/.test(f.id)||f.tags.name||f.tags['roof:shape']||role||company!=null)return
+  }else if(works){
     if(company==null||f.tags['elsewhere:fabric']||f.tags['roof:shape']!=='flat')return
   }else if(!facility){
     if(type!=='retail'&&type!=='commercial')return
@@ -46,7 +50,8 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
     if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
   }
   let model
-  if(works)model=factoryModel(type,frame,company)
+  if(rural)model=farmModel(type,frame,code)
+  else if(works)model=factoryModel(type,frame,company)
   else if(!facility&&!role)model=leaseModel(frame,code)
   else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
   else model=educationModel(type,frame,code,role)

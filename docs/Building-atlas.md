@@ -54,3 +54,13 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Produce cold store | 790 улица Озерино | Salt-1XQQGTC | 3968897.7, -1348033.1 | `?capture=off&visit=building-cold-store` |
 | Radio component works | 550 Rua da Escola | Salt-1XQQGTC | -5464580.2, 837133.8 | `?capture=off&visit=building-coil-shop` |
 | Communications warehouse | 580 Calle de La Vega de Abajo | Ash-3RZBLT | 4175275.9, 7537312.5 | `?capture=off&visit=building-signal-depot` |
+| Hayloft barn | Hayloft barn | Elsewhere | 21674.1, -13394.2 | `?capture=off&visit=building-gambrel` |
+| Hop kiln | Hop kiln | Halcyon | -23385.0, -7745.4 | `?capture=off&visit=building-oast` |
+| Milking parlour | Milking parlour | Halcyon | -22684.6, -2979.2 | `?capture=off&visit=building-dairy` |
+| Grain elevator | Grain elevator | Elsewhere | 21463.1, -13732.6 | `?capture=off&visit=building-elevator` |
+| Stable block | Stable block | barney | 16452.3, 18146.0 | `?capture=off&visit=building-stable` |
+| Orchard press | Orchard press | Survey-ae7c4dfd | -32901.4, -25598.3 | `?capture=off&visit=building-press` |
+| Windmill | Windmill | Halcyon | -23364.4, -2987.6 | `?capture=off&visit=building-mill` |
+| Honey house | Honey house · 59 پیر ٹاؤن روڈ | Survey-ae7c4dfd | -32711.8, -25538.0 | `?capture=off&visit=building-honey` |
+| Plant nursery | Plant nursery · 387 Coalport Road | Halcyon | -22294.2, -3133.2 | `?capture=off&visit=building-nursery` |
+| Smokehouse | Smokehouse · 465 কৃষ্ণবাড়ি সরণি | barney | 15895.5, 17655.6 | `?capture=off&visit=building-smokehouse` |

@@ -50,7 +50,17 @@ const routes=[
   ['cannery','Hollow-18PWFT0',-3721007.29118,8772520.52781,0.0048,-0.14,'p1/-237/559/b14vugkh~aaa/lot3-0'],
   ['cold-store','Salt-1XQQGTC',3968897.69799,-1348033.11553,0.3684,-0.145,'p0/74/-25/budbxa7~abbbbbaa/lot1-1'],
   ['coil-shop','Salt-1XQQGTC',-5464580.17063,837133.77034,-0.962,-0.1733,'p0/-102/16/b5h5dzf~abbab/lot3-0'],
-  ['signal-depot','Ash-3RZBLT',4175275.85876,7537312.45119,1.9626,-0.2553,'p0/78/141/b1xq4xs8~aabababb/lot0-0']
+  ['signal-depot','Ash-3RZBLT',4175275.85876,7537312.45119,1.9626,-0.2553,'p0/78/141/b1xq4xs8~aabababb/lot0-0'],
+  ['gambrel','Elsewhere',21674.11034,-13394.18631,0.5563,-0.14,'p1/1/-1~p1/2/0/farm37/barn'],
+  ['oast','Halcyon',-23385.03651,-7745.41197,2.492,-0.1473,'p2/-5/-2~p2/-6/-2/farm22/barn'],
+  ['dairy','Halcyon',-22684.55832,-2979.18863,-0.4407,-0.14,'p0/0/0/river/0/1/bank1/farm35/barn'],
+  ['elevator','Elsewhere',21463.05991,-13732.57894,0.7919,-0.14,'p1/1/-1~p1/2/0/farm34/barn'],
+  ['stable','barney',16452.33304,18146.03093,-3.0093,-0.14,'p0/0/0/river/0/1/bank1/farm46/barn'],
+  ['press','Survey-ae7c4dfd',-32901.35564,-25598.30153,-0.2154,-0.1491,'p2/-8/-6~p2/-9/-6/farm7/barn'],
+  ['mill','Halcyon',-23364.43832,-2987.63209,-0.3862,-0.14,'p0/0/0/river/0/1/bank1/farm40/barn'],
+  ['honey','Survey-ae7c4dfd',-32711.82575,-25537.97838,-3.0719,-0.2296,'p2/-8/-6~p2/-9/-6/farm5/house'],
+  ['nursery','Halcyon',-22294.20352,-3133.23015,-0.4466,-0.1507,'p0/0/0/river/0/1/bank1/farm33/house'],
+  ['smokehouse','barney',15895.49673,17655.55225,-2.4472,-0.1829,'p0/0/0/river/0/1/bank1/farm41/house']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>

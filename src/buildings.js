@@ -1,3 +1,4 @@
+import {farmFront} from './venues/farm-front.js'
 import {factoryFront} from './venues/factory-front.js'
 import {leaseWall} from './venues/leases.js'
 import {instituteWall} from './venues/campus.js'
@@ -353,7 +354,8 @@ export function building(tile,f){
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
-  const name=business?.tags.name||t.name||campusName||address||shop?.name||t.building.replaceAll('_',' ')
+  const farmName=venue?.model.farm&&venue.model.title+(address?' · '+address:'')
+  const name=business?.tags.name||t.name||campusName||farmName||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
   const college=collegeUse[f.campus?.role]
   const abbey=f.abbey?.kind
@@ -458,6 +460,7 @@ export function building(tile,f){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
+    if(venue?.model.farm)door.farmLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -722,6 +725,7 @@ export function building(tile,f){
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
       else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
+      else if(venue?.model.farm&&ring===ps)farmFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
       else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
@@ -738,7 +742,7 @@ export function building(tile,f){
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
-  if(venue)buildVenue(tile,venue,top,reserve)
+  if(venue)buildVenue(tile,venue,top,reserve,room)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)

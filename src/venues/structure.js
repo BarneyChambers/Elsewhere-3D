@@ -21,7 +21,7 @@ export function rectangle(f){
 // Heights are relative to the eaves. Rectangular bands specify full width
 // and depth, circular ones specify a radius. Each band carries the finish
 // of the surface below it. Small details use the ordinary tile batches.
-function builder(site,top,tile,reserve,far){
+function builder(site,top,tile,reserve,far,room){
   const {w,d,p,u,v,rise}=site
   const q=(x,z)=>add(add(p,u,x),v,z)
   const pt=(x,z,h)=>at(q(x,z),top+h)
@@ -59,7 +59,7 @@ function builder(site,top,tile,reserve,far){
   }
   // Sweep a clockwise convex profile across the depth. The section
   // can be asymmetric, so opposing pitches can meet at a valley.
-  function section(x,z,depth,profile,c,t=T.slab){
+  function section(x,z,depth,profile,c,t=T.slab,wall=c,face=t){
     const ring=sign=>profile.map(([dx,h])=>{
       const p=pt(x+dx,z+sign*depth*.5,h)
       return far?far.put(p,c,t):p
@@ -72,9 +72,19 @@ function builder(site,top,tile,reserve,far){
       if(i<2)continue
       if(far)far.indices.push(a[0],a[i-1],a[i],b[0],b[i],b[i-1])
       else{
-        m.tri(a[0],a[i-1],a[i],c,t)
-        m.tri(b[0],b[i],b[i-1],c,t)
+        m.tri(a[0],a[i-1],a[i],wall,face)
+        m.tri(b[0],b[i],b[i-1],wall,face)
       }
+    }
+  }
+  // A full roof, unlike a vent or a spire, can support the player.
+  // Store exactly the same eave/ridge stations as the visible section.
+  function cover(x,z,depth,profile,c,t,wall,face){
+    const left=profile[0][0],right=profile.at(-1)[0]
+    section(x,z,depth,[[left,0],...profile,[right,0]],c,t,wall,face)
+    if(room){
+      const roof=room.roof??={shape:'farm',p,u,v,bays:[]}
+      roof.bays.push({x,z,depth,profile})
     }
   }
   const tiers=(x,z,bands)=>shell(x,z,bands,0)
@@ -83,11 +93,11 @@ function builder(site,top,tile,reserve,far){
     if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
     else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
   }
-  return {w,d,rise,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section}
+  return {w,d,rise,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover}
 }
 
-export function buildVenue(tile,site,top,reserve){
-  site.model.draw(builder(site,top,tile,reserve))
+export function buildVenue(tile,site,top,reserve,room){
+  site.model.draw(builder(site,top,tile,reserve,null,room))
 }
 
 export function venueSkyline(site,top,origin,vertex,indices){

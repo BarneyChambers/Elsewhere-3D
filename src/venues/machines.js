@@ -1,8 +1,9 @@
+import {farmToolSizes,farmPiece} from './farm-tools.js'
 import {T} from '../mesh.js'
 import {TAU} from '../geo.js'
 import {fixtureFrame} from './community-rooms.js'
 
-export const machineSizes={
+export const machineSizes={...farmToolSizes,
   'paint-works':[3.76,2.126,2.231],spares:[2.679,.977,2.267],
   'frame-shop':[2.274,1.041,1.935],'cycle-depot':[2.51,.892,1.516],
   sorting:[3.243,1.193,1.623],freight:[2.342,1.347,2.093],
@@ -182,6 +183,7 @@ function receiver({box,bar}){
 
 export function machinePiece(m,f,y){
   const g=fixtureFrame(m,f,y)
+  if(Object.hasOwn(farmToolSizes,f.machine))return farmPiece(g,f.machine)
   switch(f.machine){
   case 'paint-works':return paint(g)
   case 'spares':return tyres(g)
