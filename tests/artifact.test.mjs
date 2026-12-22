@@ -98,7 +98,7 @@ test('unreviewed launch options, capture hooks, diagnostic output and executable
   checkEntrypoints(source)
   assert.throws(()=>checkEntrypoints(source+"\nparams.get('new-debug-flag')"),/Unreviewed/)
   assert.throws(()=>checkEntrypoints(source+'\nparams.has(dynamic)'),/Unreviewed/)
-  const names='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster tailor worker atlas'
+  const names='build release art trips formations buildings images rigs townspeople crowd gear animals scenery audio raster tailor worker atlas'
   const prefix=names.split(' ').map(n=>'<script type="application/json" data-payload="'+n+'">{}</script>').join('')
   const html=prefix+'<script>window.__THREE__=1</script>'
   checkBundle(html)

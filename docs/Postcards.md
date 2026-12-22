@@ -1,6 +1,6 @@
 # Postcards and landforms
 
-[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Underground starts](Underworld.md#play)
+[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Buildings](#buildings) · [Underground starts](Underworld.md#play)
 
 The links open **your local game**. [Run the server](../README.md#run-locally), choose a title below, then select **Exploration** or **Survival** and **Start here**. Each visit gets a separate save. In the offline game, find the same titles under **Postcards**.
 
@@ -69,3 +69,9 @@ These 57 surveys form a separate album. Select a site to compare its cross-secti
 | **Mass movement** | [Rotational slide](http://127.0.0.1:4173/?formation=rotational-slide) · [Translational slide](http://127.0.0.1:4173/?formation=translational-slide) · [Rockslide](http://127.0.0.1:4173/?formation=rockslide) · [Slump block](http://127.0.0.1:4173/?formation=slump-block) · [Debris flow](http://127.0.0.1:4173/?formation=debris-flow) · [Earthflow](http://127.0.0.1:4173/?formation=earthflow) · [Rockfall deposit](http://127.0.0.1:4173/?formation=rockfall-deposit) · [Talus cone](http://127.0.0.1:4173/?formation=talus-cone) · [Scree slope](http://127.0.0.1:4173/?formation=scree-slope) · [Colluvial fan](http://127.0.0.1:4173/?formation=colluvial-fan) · [Creep terrace](http://127.0.0.1:4173/?formation=creep-terrace) · [Terracettes](http://127.0.0.1:4173/?formation=terracettes) · [Debris avalanche](http://127.0.0.1:4173/?formation=debris-avalanche) · [Lateral spread](http://127.0.0.1:4173/?formation=lateral-spread) · [Complex landslide](http://127.0.0.1:4173/?formation=complex-landslide) · [Block glide](http://127.0.0.1:4173/?formation=block-glide) · [Mudflow](http://127.0.0.1:4173/?formation=mudflow) · [Topple](http://127.0.0.1:4173/?formation=topple) |
 
 The [Postcard menu](../src/postcards.js) and [survey builder](../tools/formation-guide.mjs) supply these destinations.
+
+## Buildings
+
+Choose **Postcards → Buildings**, then a building type and a photograph. **Look inside** switches the album to interior views. **View approach** brings back the outdoor views. The album remembers each selection until you close it.
+
+Use **Visit building** to start an independent Exploration save. The [building atlas](Building-atlas.md) lists the seed, coordinates and direct link for each visit. These locations also appear during ordinary play. A suitable lot, a nearby landmark or the existing occupant determines which building appears there.

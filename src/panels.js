@@ -22,7 +22,7 @@ import {tradePanel} from './trade-school.js'
 import {trailPanel,bindTrailEditor} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
-import {galleryHTML,postcards,revealFormation} from './postcards.js'
+import {galleryHTML,savedTrip,revealFormation} from './postcards.js'
 import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
@@ -354,7 +354,7 @@ function survey(a,g){
     actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))
 }
 function survivorHeading(e,town=esc){
-  const trip=postcards.find(c=>c.id===e.postcard)
+  const trip=savedTrip(e)
   return (trip?esc(trip.title)+' · ':'')+town(e.town)+' · '+esc(modes[e.mode]?.[0])
 }
 function survivorDetails(e){
@@ -400,7 +400,7 @@ export function panel(app){
       break
     case 'postcards':
       title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
-      body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations)
+      body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations,GAME_FILES.buildings)
       break
     case 'runCopy':{
       const {saved,locked,seed,problem}=app.data
@@ -846,7 +846,7 @@ export function panel(app){
       action.setAttribute('aria-describedby','travelTarget')
   }
   restore()
-  if(id==='postcards'&&app.data.model)revealFormation(panel)
+  if(id==='postcards'&&(app.data.model||app.data.building))revealFormation(panel)
   if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})
   if(focusGroup==='.motorBook'&&!keepFocus){

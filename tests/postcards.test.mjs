@@ -3,7 +3,10 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
-import {postcards,collections,tripState,galleryHTML,browseAlbum,revealFormation} from '../src/postcards.js'
+import {postcards,collections,savedTrip,openAlbum,tripState,galleryHTML,browseAlbum,revealFormation} from '../src/postcards.js'
+import {venueCards} from '../tools/venue-cards.mjs'
+import {positionVisit,visitRun} from '../src/benchmark-camera.js'
+import {buildingVisits} from '../src/venues/visits.js'
 import {sectionArt} from '../src/formation-cards.js'
 import {summary,runId} from '../src/saves.js'
 import {Game,gameFormat} from '../src/game.js'
@@ -397,4 +400,103 @@ test('terrain sections disclose the displayed height scale and explain the dune 
   assert.match(sectionArt({...card,span:594}),/Vertical scale ×5.08/)
   const equal={...card,span:576,rows:[[137,0],[0,0]]}
   assert.match(sectionArt(equal),/Vertical scale ×1.00/)
+})
+
+test('each building has two different photographs and launches at its surveyed point',()=>{
+  const cards=venueCards(),photos=new Set()
+  assert.equal(cards.length,100)
+  assert.equal(cards.length,buildingVisits.size)
+  assert.equal(new Set(cards.map(c=>c.id)).size,cards.length)
+  assert.equal(new Set(cards.map(c=>c.text)).size,cards.length)
+  for(const {id,title,group,text,point,seed,picture,inside} of cards){
+    assert.ok(title&&group&&text&&seed,id)
+    for(const [view,url] of [['approach',picture],['inside',inside]]){
+      assert.ok(url.startsWith('data:image/webp;base64,'),id)
+      const bytes=readFileSync(new URL('../assets/venues/'+id+'-'+view+'.webp',import.meta.url))
+      assert.equal(bytes.toString('ascii',8,12),'WEBP')
+      assert.equal(url.split(',')[1],bytes.toString('base64'),id)
+      assert(!photos.has(url),id+' '+view)
+      photos.add(url)
+    }
+    const visit=visitRun('building-'+id)
+    assert.equal(visit.seed,seed)
+    assert.equal(visit.mode,'explore')
+    assert.deepEqual(visit.point,point)
+    assert.notEqual(visit.point,point)
+    assert.equal(visit.visit,'building-'+id)
+    assert.ok(Number.isInteger(visit.nonce))
+  }
+  assert.equal(visitRun('building-unknown'),undefined)
+})
+
+test('the building picker remembers a visit per type, apart from landforms and ordinary trips',()=>{
+  const data={card:'vesper',survival:true}
+  const formations=[{model:'yardang',family:'wind'}]
+  const cards=venueCards().map(c=>({...c,picture:c.id+'-front',inside:c.id+'-room'}))
+  const go=(cmd,key)=>browseAlbum(data,cmd,key,formations,cards)
+  const html=()=>galleryHTML(data,files,formations,cards)
+  assert.match(html(),/data-do="buildingCard"/)
+  go('surveyCard')
+  go('sectionCard')
+  go('buildingCard')
+  assert.equal(data.building,cards[0].id)
+  assert.equal(data.model,undefined)
+  assert.equal(html().match(/<option value=/g).length,new Set(cards.map(c=>c.group)).size)
+  go('buildingCard','friday')
+  assert.match(html(),/src="friday-front"/)
+  go('buildingView')
+  assert.match(html(),/src="friday-room"/)
+  go('buildingGroup','bunker')
+  go('buildingCard','mall')
+  go('buildingGroup','bell-gable')
+  assert.equal(data.building,'friday')
+  go('buildingGroup','bunker')
+  assert.equal(data.building,'mall')
+  assert.match(html(),/data-do="buildingVisit:mall"/)
+  go('surveyCard')
+  assert.equal(data.model,'yardang')
+  assert.equal(data.profile,true)
+  assert.equal(data.building,undefined)
+  go('volume','0')
+  assert.match(html(),/data-do="visit:vesper"/)
+  assert.equal(data.survival,true)
+  go('buildingCard')
+  assert.equal(data.building,'mall')
+  assert.match(html(),/src="mall-room"/)
+  go('buildingView')
+  for(const id of ['dairy','mill']){
+    go('buildingCard',id)
+    assert.ok(html().includes('data-do="buildingVisit:'+id+'"'))
+  }
+  assert.doesNotMatch(galleryHTML({card:'club'},files,formations),/buildingCard/)
+})
+
+test('a bunker and a mall in Northwick keep different titles through save, load and Continue',()=>{
+  const cards=venueCards(),land=new Land(new World('Halcyon'))
+  const names=[]
+  for(const id of ['bunker','mall']){
+    const key='building-'+id,options=visitRun(key),{seed,point}=options
+    const g=new Game({seed,town:'Northwick',p:point,centre:point,yaw:0},options)
+    g.integrate(land.generate(...point.map(tile),0,'explore'))
+    positionVisit(g,key)
+    const first=g.snapshot()
+    const saved=validateSurvivor(first,seed)
+    const resumed=new Game(saved,{mode:saved.mode,nonce:saved.nonce,saved})
+    const entry=summary(resumed.snapshot())
+    assert.equal(resumed.walkView,true)
+    resumed.walkView=false
+    assert.equal(validateSurvivor(resumed.snapshot(),seed).walkView,false)
+    assert.throws(()=>validateSurvivor({...saved,walkView:'yes'},seed))
+    assert.deepEqual(openAlbum(entry,cards),{card:'club',survival:false,building:id})
+    assert.equal(entry.postcard,key)
+    assert.equal(entry.id,runId(first))
+    assert.equal(entry.town,'Northwick')
+    names.push(savedTrip(entry,cards).title)
+  }
+  assert.deepEqual(names,['Underground bunker','Shopping mall'])
+  assert.equal(savedTrip({postcard:'club'},cards).title,'Motor Club')
+  assert.equal(savedTrip({postcard:'building-unknown'},cards),undefined)
+  assert.equal(savedTrip({}),undefined)
+  assert.deepEqual(openAlbum({postcard:'building-unknown'},cards),openAlbum(null,cards))
+  assert.deepEqual(openAlbum({postcard:'club'},cards),{card:'club',survival:false})
 })

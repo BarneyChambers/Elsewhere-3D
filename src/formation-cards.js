@@ -1,3 +1,4 @@
+import {albumTabs} from './album-tabs.js'
 import {keyText} from './control-labels.js'
 import {esc,button} from './icons.js'
 
@@ -66,7 +67,7 @@ export function sectionArt(card){
   </svg>`
 }
 
-export function landformAlbum(cards,model,profile=false){
+export function landformAlbum(cards,model,profile=false,buildings=false){
   const active=cards.find(t=>t.model===model)??cards[0]
   const id=active.model
   const family=new Map()
@@ -94,8 +95,7 @@ export function landformAlbum(cards,model,profile=false){
     <small>${esc(detail)}</small>
     <small>${esc(active.seed)} &nbsp; ${active.centre.join(', ')} m &nbsp; · &nbsp; ${esc(active.rock)}</small></div></div>
     <div class="tripAlbum">
-      <div class="tripSwitch tripVolumes" role="group" aria-label="Postcard collection">
-       <button data-do="volume:0">Mainland</button><button data-do="volume:13">Outer Isles</button><button data-do="surveyCard" aria-pressed="true">Landforms</button></div>
+      ${albumTabs('surveyCard',true,buildings)}
       <label class="surveySelect">Formation family<span class="surveyPicker">
         <span class="surveyName" aria-hidden="true">${esc(active.heading)}</span>
         <select id="surveyFamily">${familyChoices}</select></span></label>

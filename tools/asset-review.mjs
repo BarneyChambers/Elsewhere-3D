@@ -51,6 +51,7 @@ function authorship(){
     }
     if(path.startsWith('assets/postcards/'))return art('Elsewhere 3D project','src/postcards.js',
       name.endsWith('.json')?'Start state with mode applied by tripState':'In-game postcard capture')
+    if(path.startsWith('assets/venues/'))return art('Elsewhere 3D project','tools/venue-cards.mjs','Building approaches and interiors photographed in the offline game')
     if(path.startsWith('assets/formations/'))return art('Elsewhere 3D project','tools/formation-guide.mjs','Survey location and view plate')
     if(path.startsWith('assets/guide/'))return art('Elsewhere 3D project','tools/field-guide.mjs','Guide illustration',[],'field guide')
     if(material.has(name))return art('Poly Haven',material.get(name),'Convert diffuse map to WebP')

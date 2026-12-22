@@ -36,6 +36,8 @@ The [atlas and the game](docs/Geography.md) use the same coordinates and elevati
 
 Open **Postcards → Landforms** to compare [57 terrain cross-sections](docs/Postcards.md#landforms) with the places they describe. Walk through a lava tube with two skylights, fly over a rift valley or chart a route across the [eight Outer Isles](docs/Geography.md#outer-isles).
 
+Open **Postcards → Buildings** to browse the [building atlas](docs/Building-atlas.md). Compare a wayside chapel with a twin-spired basilica, look inside the gymnasium or start below the railway at the civil defence bunker. Select **Visit building** for a separate Exploration save.
+
 ## Underground railways
 
 A station entrance can take you several levels below the city. Check the line diagram in the ticket hall, follow the platform signs and walk through a stranded carriage. The trains have stopped in Survival. You can walk the tracks all the way to the next station.
