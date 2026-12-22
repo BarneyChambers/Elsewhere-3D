@@ -1,4 +1,5 @@
 import {moveAmount,takeContainer,validAmount} from './transfer-plan.js'
+import {putOnSet} from './wardrobe/dressing.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
 import {actionKeys,bindable,bindAction,useAction,quickAid} from './action-bar.js'
@@ -35,7 +36,7 @@ import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
 import {finishHome} from './unfinished.js'
 import {indicate} from './vehicle-electrics.js'
-import {collectNearby,takeNearby,vicinity,withinReach} from './vicinity.js'
+import {collectNearby,takeNearby,vicinity,wearSet,withinReach} from './vicinity.js'
 import {personalAction} from './wellbeing.js'
 
 const flags='w a s d run slow rise sink jump hit tap primary shove looking focus firstPerson'.split(' ')
@@ -93,10 +94,10 @@ export function readControls(payload){
 
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
-const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
+const menu=new Set(['drop','use','make','batch','take','stow','all','dress','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','bind','selectGun'])
+const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
@@ -216,6 +217,7 @@ function inventory(g,{kind,k,source,one,count,index}){
   if(!pack.has(kind)||count!==undefined&&!validAmount(count))return false
   if(kind==='selectGun')return selectGun(g,k)
   if(kind==='all')return !!collectNearby(g)
+  if(kind==='outfit')return count===undefined&&!one&&!!wearSet(g,source,k)
   if(kind==='bind'){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
     if(source){
@@ -333,10 +335,11 @@ export function action(g,m){
     if(k==='paint'&&(!Number.isInteger(finish)||!coats[finish]||!Number.isInteger(livery)||!liveries[livery]))return false
     return !!serviceBay(g,pump,k,finish,livery)
   }
-  if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='powerFridge'||cmd==='finishHome'||
+  if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='dress'||cmd==='powerFridge'||cmd==='finishHome'||
      cmd==='salvageWheel'||cmd==='service'){
     const f=openSource(g)
     if(!f||f.id!==source)return false
+    if(cmd==='dress')return m.count===undefined&&!!putOnSet(g,f,k)
     if(cmd==='finishHome')return !!finishHome(g,f)
     if(cmd==='powerFridge')return !!powerFridge(g,f)
     if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
