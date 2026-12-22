@@ -1,4 +1,7 @@
 import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
+import {displayFor} from './stock/displays.js'
+import {items} from './items.js'
+import {drawDisplay} from './display-models.js'
 import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
 import {surfaces} from './furnishings.js'
@@ -39,7 +42,7 @@ function surface(m,f,y,r){
       disc(m,at(q,y+b+h),end,c,t,n,north,west,up)
     },
     badge:(x,z,b,r,c,t=T.solid,n=10)=>disc(m,at(p(x,z),y+b),r,c,t,n,at(u,0),up,at(v,0)),
-    rod:(x,z,b,X,Z,B,r,c,t=T.metal,n=5,cap=false)=>m.beam(at(p(x,z),y+b),at(p(X,Z),y+B),r,c,t,n,r,cap),
+    rod:(x,z,b,X,Z,B,r,c,t=T.metal,n=5,cap=false,end=r)=>m.beam(at(p(x,z),y+b),at(p(X,Z),y+B),r,c,t,n,end,cap),
     leaf:(x,z,b,X,Z,B,dx,dz,c)=>m.tri(at(p(x,z),y+b),at(p(X,Z),y+B),at(p(x+dx,z+dz),y+b+.08),c,T.cloth)
   }
 }
@@ -470,20 +473,49 @@ function focusTable(room){
 export function placeFind(tile,room,place){
   room.display=null
   const f=focusTable(room)
-  if(!f||!finds[place])return
-  const [item,name,x,z]=finds[place],id=room.id+'/display'
+  if(!f)return
+  const stand=displayFor(room,place)
+  const pick=stand?[stand.item,items[stand.item].name,...offset]:finds[place]
+  if(!pick)return
+  const [item,name,x,z]=pick,id=room.id+'/display'
   const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
   const {point}=surface(null,f,0,r)
-  const p=place==='meal'&&homeKitchen(room)?surface(null,mealFrames(f)[0],0).point(-.035,0):point(x,z)
-  tile.loot(id,p,room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
-  room.display={id,item}
+  const p=!stand&&place==='meal'&&homeKitchen(room)?surface(null,mealFrames(f)[0],0).point(-.035,0):point(x,z)
+  tile.loot(id,p,room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item,...stand&&{displayLine:stand.line}})
+  room.display={id,item,...stand&&{line:stand.line}}
 }
 // A flat above a shop has its own home layout. Staff kitchens and
 // cold storage keep their existing workplace fixtures.
 export function homeKitchen(room){
   return room.type==='home'&&!room.store&&!room.hall&&!room.workplace&&!room.office
 }
-export function dressFurniture(m,room,style,empty=false){
+const offset=[-.207,.042]
+function workplaceDisplay(s,style,r,empty,shown,line){
+  // Leave props to the right in place when the object on the left goes.
+  const {scene,ink,spot}=style
+  if(['terminal','marine','alpine','roadside','radar'].includes(line))travel(s,.376,-.018,ink,true)
+  else if(['pool','sports','dance','boxing'].includes(line))linens(s,.326,-.045,spot)
+  else if(line==='billiards'){
+    for(const sign of [-1,1]){
+      s.box(.336,.045*sign,0,.57,.022,.021,0x9e6c3e,T.cloth,sign*.072)
+      s.box(.059,.025*sign,0,.034,.023,.022,cream,T.cloth,sign*.072)
+    }
+    s.box(.38,.139,0,.052,.051,.052,0x498592,T.slab)
+    s.pole(.38,.139,.051,.002,.014,dark,T.slab)
+  }
+  else if(scene==='salon')firstTable(s,style,r,true)
+  else if(scene==='medical'||scene==='office')correspondence(s,.362,.026,ink)
+  else if(['civic','books','school','laboratory'].includes(scene))hardbacks(s,.402,-.053,ink,r)
+  else if(['auto','hardware','electronics','farm'].includes(scene)){
+    s.flat(.382,.012,.003,.389,.289,paper,T.paper,-.082)
+    s.flat(.391,.092,.005,.324,.012,spot,T.cloth,-.082)
+    s.box(.404,-.023,.006,.16,.014,.014,ink,T.slab,.24)
+  }else if(['clothes','hotel','pavilion'].includes(scene))linens(s,.348,-.039,ink)
+  else mug(s,.425,-.029,spot)
+  if(!empty)drawDisplay(s,shown,...offset)
+}
+
+export function dressFurniture(m,room,style,empty=false,shown=room.display?.item){
   const {scene,ink,spot}=style
   const focus=focusTable(room)
   let others=0
@@ -533,7 +565,8 @@ export function dressFurniture(m,room,style,empty=false){
       else hardbacks(s,-.57,-.067,ink,r)
       if(r()<.65)mug(s,.674,.093,spot)
     }else if(type==='bench'||type==='table'||type==='dining'){
-      if(f===focus&&scene==='meal'&&homeKitchen(room))homeMeal(m,f,room.y+height,style,empty)
+      if(f===focus&&room.display?.line&&(empty||shown===room.display.item||shown==='spoiled'))workplaceDisplay(s,style,r,empty,shown,room.display.line)
+      else if(f===focus&&scene==='meal'&&homeKitchen(room))homeMeal(m,f,room.y+height,style,empty)
       else if(f===focus)firstTable(s,style,r,empty)
       else if(others++<6&&r()>(style.sparse?.65:.29)){
         if(scene==='hardware'||scene==='auto')workbench(s,scene,spot,r)

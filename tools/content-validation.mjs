@@ -1,4 +1,6 @@
 import {areas,dressingOrder} from '../src/care.js'
+import {displays} from '../src/stock/displays.js'
+import {hasDisplayModel} from '../src/display-models.js'
 import {harvests} from '../src/stock/gathering.js'
 import {compatible} from '../src/message-format.js'
 import {glyphs} from '../src/icons.js'
@@ -17,7 +19,7 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/6'
+export const contentFormat='elsewhere3d.content/7'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -172,7 +174,7 @@ function checkClothes(table,items){
 
 function checkDepartments(d,civilian){
   const home='supply.departments'
-  fields(d,home,['specialties','venueLines','businessLines','freightLines','salesFittings','fittingsByLine'])
+  fields(d,home,['specialties','displays','venueLines','businessLines','freightLines','salesFittings','fittingsByLine'])
   fields(d.specialties,home+'.specialties',Object.keys(specialties))
   const lines=new Set()
   for(const [key,allowed] of Object.entries({venueLines,businessLines,freightLines})){
@@ -205,6 +207,20 @@ function checkDepartments(d,civilian){
     need(row.tools===specialties[id].tools&&(row.tools===null||own(implementsByUse,row.tools)),
       path+'.tools','unexpected implements')
     checkAssortment(row,path,civilian)
+  }
+  fields(d.displays,home+'.displays',Object.keys(displays))
+  for(const [line,display] of Object.entries(d.displays)){
+    const path=home+'.displays.'+line
+    fields(display,path,['label','ids'])
+    text(display.label,path+'.label')
+    civilian(display.ids,path+'.ids')
+    const ids=new Set()
+    for(const id of display.ids){
+      unique(ids,id,path+'.ids')
+      const pool=d.specialties[line]?.stock
+      need(pool?own(pool,id):displays[line].ids.includes(id),path+'.ids','out of place '+id)
+      need(hasDisplayModel(id),path+'.ids','missing tabletop model for '+id)
+    }
   }
 }
 

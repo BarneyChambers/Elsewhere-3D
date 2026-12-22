@@ -169,6 +169,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
 | Stock work clothes | [Floor plan](src/interior.js) → [wardrobes and uniforms](src/stock/workwear.js) → [fabric](src/wardrobe/recovery.js) → [shared storage](src/coop-world.js) · [checkpoint](src/coop-save.js) | [workplaces and clothing shops](tests/workwear.test.mjs) · [shared drawers](tests/coop-world.test.mjs) |
+| Place a visible item on a worktop | [table assortments](src/stock/displays.js) → [surface frames](src/interior-props.js) · [models](src/display-models.js) → [pickup](src/survival.js) · [saved stock](src/renderer.js) | [worktop displays](tests/table-displays.test.mjs) · [interiors](tests/interior.test.mjs) |
 | Set weights, bundles and specialist shelves | [departments](src/stock/specialties.js) → [weighted draws](src/stock/drop-table.js) → [local stock](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) · [district checks](tools/stock-audit.mjs) | [drop tables](tests/drop-tables.test.mjs) |
 | Trace a find to its source | [Places](src/places.js) → [fixtures](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [equipment and reserves](src/stock/equipment.js) → [local stock](src/local-stock.js) → [first search](src/survival.js) | [source contracts](tests/stock-sources.test.mjs) · [world audit](tools/stock-audit.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
@@ -519,7 +520,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
 
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
-- **Source** [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
+- **Source** [tabletop models](src/display-models.js) · [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
 - **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)
 
 ### Stairs inside buildings
@@ -728,9 +729,9 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Source** [staff uniforms and clothing suppliers](src/stock/workwear.js)
 - **Tests** [staff and personal wardrobes](tests/workwear.test.mjs)
 - **Source** [physical fittings](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [specialist equipment and sealed manifests](src/stock/equipment.js)
-- **Source** [specialist shelves](src/stock/specialties.js) · [weighted assortments and rates](src/stock/drop-table.js)
+- **Source** [visible items](src/stock/displays.js) · [specialist shelves](src/stock/specialties.js) · [weighted assortments and rates](src/stock/drop-table.js)
 - **Tools** [working shelf odds](tools/drop-tables.mjs)
-- **Tests** [weighted stock](tests/drop-tables.test.mjs)
+- **Tests** [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
 - **Tools** [district stock audit](tools/stock-audit.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)

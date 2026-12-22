@@ -94,6 +94,7 @@ import {Raids} from './raids.js'
 import {canCarjack,carjack} from './getaway.js'
 import {getawayPursuit} from './getaway-chase.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
+import {visiblePickup} from './stock/displays.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
@@ -677,7 +678,10 @@ export class Game extends Survival{
       }
       if(f.counter)push(f,'search','Search or trade  ·  '+(stockName(f)),2.73)
       else if(cleared)push(f,'search','Store  ·  '+f.name,2.73)
-      else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73)
+      else if(f.pickup){
+        const shown=visiblePickup(f.pickup,this.cache[f.id])
+        push(f,'search','Take  ·  '+(shown===f.pickup?f.name:items[shown]?.name??f.name),2.73)
+      }
       else if(f.kind==='raider'){
         const weapon=Object.keys(this.cache[f.id]||{}).find(k=>items[k]?.slot==='gun')
         push(f,'search','Search  ·  '+f.name+(weapon?'  ·  '+items[weapon].name:''),2.75)
