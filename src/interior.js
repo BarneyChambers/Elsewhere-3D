@@ -1,3 +1,4 @@
+import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
 import {fitPockets} from './pocket-doors.js'
 import {doorTrack,pocketLeaf} from './pocket-panels.js'
@@ -521,7 +522,13 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   if(room.luminaires)interiorLights(m,room,style,power)
   if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)
   else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
+  const sacred=room.venue&&(room.hall==='nave'||room.hall==='hall')
+  if(sacred)sanctuaryFloor(m,room)
   for(const [i,p] of room.lamps.entries()){
+    if(sacred){
+      sanctuaryLamp(m,room,p,y,2.92+excess)
+      continue
+    }
     const u=room.u,pt=basis(p,u)
     m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
     for(const side of [-1,1]){

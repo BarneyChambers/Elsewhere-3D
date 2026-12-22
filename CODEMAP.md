@@ -123,6 +123,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Board the canal boat | [Atlas · canals](https://github.com/BarneyChambers/Elsewhere/blob/main/src/canals.js) → [lowlands](src/lowlands.js) → [waterbus](src/waterbus.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · lowlands](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/lowlands.test.js) · [lowlands](tests/lowlands.test.mjs) |
 | Find the cliff stair | [Atlas · abbey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/abbey.js) → [abbey](src/abbey.js) → [levels](src/levels.js) → [inspection](src/inspection.js) → [map](src/map.js) | [abbey](tests/abbey.test.mjs) |
 | Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
+| Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
@@ -411,6 +412,11 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Tests** [plots](tests/plots.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 
 ### Regional architecture
+
+- **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [street visits](src/venues/visits.js)
+- **Tests** [landmark placements](tests/venues.test.mjs)
+- **Tools** [tour survey](tools/venue-survey.mjs)
+- **Docs** [Building atlas](docs/Building-atlas.md)
 
 Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details. For street links, `streetStart` in the architectural studies uses the fitted lot and the same entrance placement as the game. The integration test walks into and back out of every study address.
 
