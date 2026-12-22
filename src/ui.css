@@ -264,6 +264,10 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #objective{padding:0 0 2px 14px;border-left:2px solid var(--warm);max-width:29vw;line-height:1.18}
 #objective b{display:block;font-size:clamp(17px,1.4vw,26px);font-weight:600}
 #objective small{display:block;margin-top:6px;color:#e8e2d6;letter-spacing:.08em;font-size:clamp(10px,.76vw,14px)}
+#objective small svg{color:#ffb370;vertical-align:middle}
+#objective bdi[dir=ltr]{white-space:nowrap}
+#objective .firstWalk{margin-top:7px;line-height:1.7}
+#objective .firstWalk kbd{font-size:12px;padding:2px 5px}
 #compass{position:absolute;left:50%;top:-5px;width:min(34vw,540px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 2px 3px #050605)}
 #minimap{
   width:clamp(124px,min(19vh,15vw),222px);height:auto;aspect-ratio:1;
@@ -343,7 +347,7 @@ bdi[translate=no],[translate=no]:is(input,textarea){text-transform:none;letter-s
 #prompts .action{display:flex;align-items:center;gap:9px;border-bottom:1px solid #f2ba8577;background:linear-gradient(90deg,#0b141100,#0b1411d6 18%,#0b1411cb 82%,#0b141100);padding:8px 31px 10px}
 #prompts kbd{color:#121715;background:var(--paper);font-size:14px;text-shadow:none;min-width:25px}
 #markers{position:absolute;inset:0}
-.target{position:absolute;display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);font:var(--mono);font-size:12px;letter-spacing:.03em;color:#ffb370;text-shadow:0 1px 4px #000,0 0 3px #000}
+.target{white-space:nowrap;position:absolute;display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);font:var(--mono);font-size:12px;letter-spacing:.03em;color:#ffb370;text-shadow:0 1px 4px #000,0 0 3px #000}
 .target svg{filter:drop-shadow(0 0 3px #111)}
 .target.waypoint{color:#afdadd}
 .target.selectedTarget{color:#ffcf68;background:#081a20cf;padding:3px 8px;outline:1px solid #ffcf6870}

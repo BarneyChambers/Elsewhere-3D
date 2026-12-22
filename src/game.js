@@ -38,7 +38,7 @@ import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
-import {checkSupplies,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
+import {checkSupplies,holdingSignal,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cleanOptics} from './weapon-design.js'
@@ -552,7 +552,6 @@ export class Game extends Survival{
     }
     const m=this.mission,goal=relayGoal(this)
     if(goal)return goal
-    if(m.phase===relayStages.defend)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>relayDefence.radius?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
     if(m.phase===relayStages.answer)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
@@ -575,7 +574,7 @@ export class Game extends Survival{
       this.message('Signal established · the line is open',5);this.sound('radio')
       relayReward(this)
       this.mood=100;this.onPanel('success')
-    }else this.message(this.objective().hint)
+    }else if(m.phase!==relayStages.defend)this.message(this.objective().hint)
   }
   updateContext(){
     const pin=this.pinnedChoice,choices=this.interactionChoices=[]
@@ -698,7 +697,8 @@ export class Game extends Survival{
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
-    if(this.mission)push({id:'relay',p:this.mission.tower,y:this.mission.y+1},'relay',relayPrompt(this),3.47)
+    const radio=this.mission&&relayPrompt(this)
+    if(radio)push({id:'relay',p:this.mission.tower,y:this.mission.y+1},'relay',radio,3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
     if(!this.room||inGarage(this.room,this.p))for(const car of Object.values(this.vehicles)){
@@ -1238,7 +1238,7 @@ export class Game extends Survival{
     this.wildlife.update(this,dt)
     if(this.board)tickBoard(this,input,dt)
     const m=this.mission
-    if(m?.phase===relayStages.defend&&dist2(this.p,m.tower)<relayDefence.radius**2){
+    if(m?.phase===relayStages.defend&&holdingSignal(this)){
       m.timer-=dt
       if(!m.half&&m.timer<relayDefence.secondWaveAt){m.half=true;this.relayWave();this.sound('radio')}
       if(m.timer<=0){m.phase=relayStages.answer;this.message('Incoming broadcast');this.sound('radio')}
