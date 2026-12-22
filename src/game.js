@@ -545,7 +545,9 @@ export class Game extends Survival{
     if(this.flight)return flightObjective(this)
     if(this.benchmark)return {title:this.interiorTest?this.interiorTest.label+' test':'Horde test',
       hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
-    if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
+    if(this.mode==='horde')return this.round.cleared?
+      {title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:
+      {title:'Defeat all infected',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)
       if(this.partner&&!this.partner.joined)

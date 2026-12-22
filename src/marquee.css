@@ -126,7 +126,7 @@ option{background:var(--ink)}
 .nowPlaying{display:inline-flex;align-items:center;gap:8px;margin:7px 0 0 auto;padding:5px 8px 5px 16px;background:linear-gradient(95deg,transparent,#061822cb 15%);font:600 clamp(13px,1vw,18px)/1 Barlow;letter-spacing:.04em}
 .nowPlaying span,.nowPlaying b{color:var(--warm)}
 .nowPlaying b{font:var(--mono)}
-#hud:has(.nowPlaying) #telemetry{top:calc(4vh + 99px)}
+#hud:has(.nowPlaying) .hudReports{top:calc(4vh + 99px)}
 @media(min-aspect-ratio:14/10) and (max-aspect-ratio:19/10) and (min-width:1100px){
  #hud:has(.dash.inCab) .nowPlaying{display:none}
 }
@@ -214,7 +214,7 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
   .skyForm .primary{padding-block:6px}
   .skyForm .sunPresets button{padding:4px 3px;gap:2px}
   .photoFocus{top:auto;bottom:26%}
-  .photoTitle span:not(#shotTime){display:none}
+  .photoTitle span:not(#shotTime){font-size:14px;line-height:1.35;text-wrap:pretty}
   #photo:has(#skyForm:not([hidden])) .photoFocus{visibility:hidden}
 }
 @media(max-width:480px){

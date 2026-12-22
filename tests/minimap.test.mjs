@@ -214,6 +214,20 @@ test('a private co-op peer has its own local marker and shares the wide passenge
   assert(map.labels.includes('50 m'))
 })
 
+test('enlarging the HUD repaints the scale legend even when the player stays still',()=>{
+  const map=chart(world())
+  const dataset={hud:'100'}
+  map.el.ownerDocument.documentElement={dataset}
+  map.paint()
+  const font=()=>Number.parseInt(map.el.getContext().font.split(' ')[1])
+  const before=font(),sheets=map.sheets.length
+  dataset.hud='150'
+  map.paint()
+  assert.ok(font()>before)
+  assert.equal(map.sheets.length,sheets)
+  assert.deepEqual(map.labels.slice(-2),['N','25 m'])
+})
+
 test('the helm minimap carries both solid breakwaters and the light at their surveyed positions',()=>{
   const w=new World('Halcyon'),d=flat(2609,259),box=centerBox(d.origin,64)
   d.features=mapRecords(w.query(box,19),box).filter(f=>['breakwater','lighthouse'].includes(f.tags.man_made))

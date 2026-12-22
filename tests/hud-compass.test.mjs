@@ -119,6 +119,18 @@ test('markers cast only on screen, keep their nodes during motion and restore af
   assert.deepEqual(directions,[''])
 })
 
+test('flight labels show horizontal and vertical controls using the active keyboard layout',t=>{
+  const {g,layers}=hud(t)
+  t.after(()=>bindings.load())
+  g.flight={y:40,level:true,scale:1}
+  for(const [layout,keys] of [['us','W A S D'],['fr','Z Q S D']]){
+    bindings.layout=layout
+    drawHud(g,{project:()=>null},{minimap:false,hints:true},{})
+    const text=layers.hotbar.innerHTML.replace(/<[^>]+>/g,'').replace(/&nbsp;/g,'').replace(/ +/g,' ')
+    assert.ok(text.startsWith(keys+' Move Space Up C Down'),text)
+  }
+})
+
 test('the first walk uses current keys, clears after movement and pairs the objective with its signal',t=>{
   const {g,layers}=hud(t)
   t.after(()=>bindings.load())
@@ -178,4 +190,23 @@ test('relay projection stays on its bearing above frame and nearby vehicles clea
   paint()
   assert.match(layers.prompts.innerHTML,/Install parts/)
   assert.doesNotMatch(layers.markers.html,/2 m/)
+})
+
+test('a shorter ribbon redraws fewer bearings and keeps the offscreen cue at its visible edge',()=>{
+  const {g,draws,paint,canvas}=ribbon()
+  let resize
+  canvas.ownerDocument.defaultView={ResizeObserver:class{
+    constructor(fn){resize=width=>fn([{contentRect:{width}}])}
+    observe(node){assert.equal(node,canvas)}
+  }}
+  g.marker=[10,0];paint()
+  resize(112);paint();paint()
+  assert.equal(canvas.width,224)
+  assert.equal(draws.length,2)
+  assert.ok(draws[1].ticks<draws[0].ticks)
+  assert.equal(draws[1].mark[0],206)
+  resize(0);paint()
+  assert.equal(draws.length,2)
+  resize(490);paint()
+  assert.equal(draws.at(-1).mark[0],942)
 })

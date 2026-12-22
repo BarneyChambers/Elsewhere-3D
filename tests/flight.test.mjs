@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,world,flat} from './fixture.mjs'
-import {toggleFlight,changeFlightSpeed,speedFor,eye,recall} from '../src/flight.js'
+import {toggleFlight,changeFlightSpeed,speedFor,eye,recall,beginFlightView} from '../src/flight.js'
 import {dist,tile} from '../src/geo.js'
 
 function start(sector=flat()){
@@ -55,6 +55,28 @@ test('level mode preserves altitude while looking down and Home restores takeoff
   recall(g)
   assert.deepEqual(g.p,[0,0]);close(g.pitch,0);close(g.flight.y,eye)
   assert.ok(g.flight.level)
+})
+
+test('Home restores the angled postcard view after movement and a save, even while flying level',()=>{
+  for(const [yaw,pitch,alt] of [[-148,-48,393],[30,-15,286]]){
+    const g=world({mode:'explore'})
+    g.readyAtSpawn()
+    const origin=[3,-4]
+    assert.ok(beginFlightView(g,origin,{yaw,pitch,alt,level:true}))
+    advance(g,.5,{w:true,rise:true})
+    g.pitch=-.14;g.camYaw=1.7
+    const restored=world({saved:structuredClone(g.snapshot())})
+    restored.readyAtSpawn(true)
+    for(const game of [g,restored]){
+      assert.notDeepEqual(game.p,origin)
+      recall(game)
+      assert.deepEqual(game.p,origin)
+      close(game.flight.y,alt)
+      close(game.camYaw,yaw*Math.PI/180)
+      close(game.pitch,-pitch*Math.PI/180)
+      assert.ok(game.flight.level)
+    }
+  }
 })
 
 test('landing waits for the sector, supports cancellation and avoids solids',()=>{

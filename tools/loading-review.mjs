@@ -25,6 +25,20 @@ export async function reviewLoading({page,action,key,click,option,ready,pause,do
     await click('resume')
     await ready()
   }
+  // Hold the generator reply so even fast hardware exposes the first
+  // message. A targeted flight already has a destination.
+  for(const id of ['barchan-dune','yardang']){
+    await click('postcards')
+    await click('surveyCard')
+    await click('surveyCard:'+id)
+    const destination=await page.locator('.tripCopy h3').textContent()
+    await hold('start',()=>click('surveyFly:'+id))
+    assert.equal(await page.locator('#loadDetail').textContent(),'Preparing a flight over '+destination+'…')
+    await click('cancelLoad')
+    await action('new').waitFor()
+    await release()
+  }
+  record('Flights name each landmark before the first world reply')
   await begin()
   const original=await checkpoint('original')
   await home()
@@ -40,6 +54,7 @@ export async function reviewLoading({page,action,key,click,option,ready,pause,do
   await action('new').waitFor()
   await release()
   await click('saves')
+  await page.locator('.save-row').first().waitFor()
   assert.equal(await page.locator('.save-row').count(),1)
   assert.match(await page.locator('.save-row').innerText(),/Halcyon/i)
   await click('close')
