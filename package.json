@@ -20,6 +20,7 @@
     "review:scene": "node tools/scene-smoke.mjs",
     "content": "node tools/content-catalogue.mjs",
     "content:check": "node tools/content-catalogue.mjs --check",
+    "stock:check": "node tools/stock-audit.mjs",
     "text": "node tools/text-catalogue.mjs",
     "text:check": "node tools/text-catalogue.mjs --check",
     "text:preview": "node tools/text-catalogue.mjs --preview",

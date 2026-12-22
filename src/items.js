@@ -1,9 +1,7 @@
 import {lampRadius,fireRadius} from './camp-light.js'
 import {prepareVariants} from './recipe-variants.js'
-import {extraDraw} from './skills.js'
-import {yardFinds} from './yard-finds.js'
+export {contents} from './stock/supplies.js'
 import {guns,gunIds,starterIds} from './field-kit.js'
-import {armory} from './armory.js'
 import {blades} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
@@ -12,8 +10,8 @@ import {registerTrades} from './trade-goods.js'
 import {registerTapes} from './recordings.js'
 import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
-import {outfits,rewards,profession,outfitLoot} from './professions.js'
-import {random,hash,clamp} from './geo.js'
+import {outfits,rewards} from './professions.js'
+import {clamp} from './geo.js'
 import {issued,recoverable} from './wardrobe/ratings.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {dress,stats} from './wardrobe/wardrobe.js'
@@ -199,64 +197,3 @@ for(const [id,{name,mass,note,category}] of Object.entries(blades)){
 for(const [id,{name,mass,note,category}] of Object.entries(ordnance)){
   item(id,name,'Supplies',mass,'lure',{throwable:true,note:category+' · '+note})
 }
-const collection=Object.keys(armory),handTools=Object.keys(blades),throwables=Object.keys(ordnance)
-const storageDraw=['satchel','satchel','jacket','cargo','cargo','coat','vest','pack','ruck']
-const pools={
-  woodland:'wood wood wood herbs thread worms seed',
-  crops:'greens greens seed worms',berry:'berries berries herbs seed',
-  home:'cloth rag soap matches radio book water empty beans chocolate bread cell seed cereal bandage wire thread',
-  wash:'soap soap cloth rag wrap bandage soap cloth empty tablets',
-  medical:'bandage bandage kit tablets soap serum tonic salve wrap cell cloth',
-  parts:'wire wire radio fuse cell cell parts parts scrap tape book',
-  tools:'tape wood wood scrap scrap wire gloves fuel matches cell parts boots service',
-  food:'water soda soda fish beans rice chocolate cereal berries crackers bread matches empty',
-  garden:'seed seed herbs seed wood wood thread berries tape empty worms',
-  clothes:'cloth cloth rag gloves coat trainers boots thread pack vest',
-  library:'book book token tape cell cloth book wire',
-  scrap:'empty cloth scrap tape wood rag wire parts spoiled',
-  car:'fuel scrap cell tape fuse parts water bandage lure cloth matches service',
-  bag:'book water berries bandage crackers radio matches cell lure thread',
-  crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio'
-}
-export {pools,storageDraw,collection,handTools,throwables,starterIds}
-export function contents(id,kind,seed,skill=0){
-  if(Object.hasOwn(yardFinds,kind)){
-    const draw=random(hash(id,seed)).pick(yardFinds[kind].stock),bag={}
-    for(const item of draw.split(' '))change(bag,item,1)
-    return bag
-  }
-  if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
-  const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
-  const n=kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<extraDraw(skill)?1:0)
-  for(let i=0;i<n;i++){
-    const k=r.pick(pool)
-    if(k!=='coins')change(bag,k,1)
-  }
-  // Independent stream keeps the rest of a generated stash stable.
-  const supply=random(hash(id,seed+4033))
-  if(kind==='clothes'&&supply()<.76||kind==='bag'&&supply()<.45||kind==='home'&&supply()<.16||kind==='crate'&&supply()<.16){
-    change(bag,supply.pick(storageDraw),1)
-  }
-  if(kind==='woodland')change(bag,'wood',1)
-  if(kind==='parts')change(bag,'parts',1)
-  if(kind==='garden')change(bag,'seed',1)
-  if(kind==='medical'&&r()<.55)change(bag,'serum',1)
-  if(['crate','parts','car','tools'].includes(kind)&&r()<.61){
-    // Preserve every original gun and the next draw for the ammo pouch.
-    // A second stream places district pieces in otherwise unarmed stashes.
-    if(r()<.19)change(bag,starterIds[hash(id,seed+327)%starterIds.length],1)
-    else{
-      const depot=random(hash(id+'/field',seed))
-      if(depot()<.23)change(bag,depot.pick(collection),1)
-    }
-    change(bag,'ammo',r.int(4,13))
-  }
-  const equipment=random(hash(id+'/equipment',seed))
-  if(['tools','crate','home','bag'].includes(kind)&&equipment()<(kind==='tools'?.22:.083))change(bag,equipment.pick(handTools),1)
-  if(['crate','parts','car'].includes(kind)&&equipment()<(kind==='crate'?.17:.065))change(bag,equipment.pick(throwables),equipment.int(1,2))
-  const extra=random(hash(id+'/depot',seed))
-  if(['crate','tools','parts','car'].includes(kind)&&extra()<(kind==='crate'?.22:.083))change(bag,'grenade',extra.int(1,3))
-  if(['tools','crate','home','bag'].includes(kind)&&extra()<(kind==='tools'?.103:.031))change(bag,'sword',1)
-  return bag
-}
-

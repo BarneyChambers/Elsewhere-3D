@@ -8,7 +8,7 @@ import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
-import {addStock} from './local-stock.js'
+import {stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning} from './shelter-care.js'
@@ -27,7 +27,7 @@ import {nightWatch,nightRestWarning} from './night-watch.js'
 import {lightRadius} from './camp-light.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
-import {items,skills,recipeFor,level,weight,change,contents} from './items.js'
+import {items,skills,recipeFor,level,weight,change} from './items.js'
 import {craftPlan} from './craft-plan.js'
 
 import {illnessRecovery,infectionGrowth,sickLimit,feverLimit,healingLimit,recoveryFood,recoveryWater} from './condition-guide.js'
@@ -292,7 +292,7 @@ export class Survival {
         f.name='Super rare · '+costume.name+' · '+row.role
       }
     }
-    const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
+    const loot=bag||stockFor(f,this.seedInt)
     if(kind==='infected'&&isWearable(gear)){
       // A visible bag is additional to the item in its owner's pockets.
       f.gear=gear
@@ -348,8 +348,7 @@ export class Survival {
     // arrive one frame before the bag in a crowded dedicated room.
     if(f.outfit||this.serverReplica&&(f.type==='stash'||f.id.startsWith('drop/')))return {}
     if(f.caravan)return campStock(f)
-    const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
-    const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
+    const bag=includeParcel(this,f,stockFor(f,this.seedInt,this.skill('forage')))
     if(f.id===this.mission?.cache){
       // Collect both essentials first, even with only a couple of slots left.
       const relay=missionRules.relay,first={}

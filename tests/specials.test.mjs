@@ -4,7 +4,7 @@ import {world,flat,advance} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {guns,rack,quickCode,switchGun} from '../src/field-kit.js'
 import {reserve} from '../src/field-state.js'
-import {contents} from '../src/items.js'
+import {stockFor} from '../src/local-stock.js'
 import {packMass} from '../src/packing.js'
 import {Effects} from '../src/effects.js'
 
@@ -33,10 +33,13 @@ test('the playtest rack upgrades once, retains selections and never changes tota
   assert.equal(again.bag.ammo,29)
 })
 
-test('survivors without the playtest kit can find every new item in local supplies',()=>{
+test('survivors without the playtest kit can recover the full kit in marked response and deep reserve cases',()=>{
   const g=restore(world({testKit:false}))
   const found={}
-  for(let i=0;i<720;i++)Object.assign(found,contents('store/'+i,'crate',g.seedInt))
+  for(let i=0;i<720;i++)for(const stock of ['response','vaultRescue','arsenal']){
+    const f={id:'store/'+i,kind:'crate',metro:true,stock,...stock==='arsenal'&&{reserve:'military',depth:40}}
+    Object.assign(found,stockFor(f,g.seedInt))
+  }
   for(const id of Object.keys(rack)){
     assert(!g.bag[id],id)
     assert(found[id],id)

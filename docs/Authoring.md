@@ -5,9 +5,21 @@ Use the tables below when changing the bundled game. Run these commands from a [
 1. Run `pnpm content`. Open **dist/Content catalogue.json** and search for the ID. The file contains the tables assembled by the game, including the final costs and station requirements for every recipe.
 2. Edit the owning source. Keep the ID stable if an existing character, replay or network command could refer to it.
 3. Run `pnpm content:check`. The first error gives the field path and reason. The normal build calls the same validator before packing the game.
-4. Run `node --test tests/content-catalogue.test.mjs` and the relevant gameplay tests, then `pnpm build`. Review changed player text with [the language tools](Language.md).
+4. Run `pnpm test tests/content-catalogue.test.mjs` and the relevant gameplay tests, then `pnpm build`. Review changed player text with [the language tools](Language.md).
 
 To review a proposed table before changing code, copy the exported JSON to another file and run `pnpm content:check "path/to/draft.json"`. Checking reads the draft only. The game always reads the source tables. An exported catalogue can be discarded or regenerated. For a player creating an optional local recipe, use the [trail library](../src/trail-library.js) and its separate import rules.
+
+## Stock a location
+
+Use the fixture's stable ID, purpose and fittings. Display names and address strings can change with the language. They never select a loot table.
+
+1. Give the surface a physical use in [the floor plan](../src/interior.js). A fridge uses the chilled line for that business. Mailboxes, tills, washstands, filing cabinets and wardrobes override the broad shop type. The primary shelf and delivery bay can carry complementary company lines.
+2. Put ordinary goods in [the relevant pool](../src/stock/fixtures.js). Repeat IDs for weight. Each fixture gets one basic source. A better forage roll adds a draw from that source. It cannot unlock new categories.
+3. Route a working implement through its trade and fitting in [equipment](../src/stock/equipment.js). Mark a special issue point at generation time. The ground-floor police locker, sporting arms rack and fire rescue kit each have a distinct purpose. Station luggage, guarded response cases and deep reserves have separate rules.
+4. Use the named armoury manifest for heavy weapons. Launchers require a sealed reserve at 32 m or deeper. The two bottom-tier items require 40 m. New weapons need an explicit source and a reachability test. Content drafts can reweight an approved pool. Moving a weapon across this boundary requires a change to the policy and its tests.
+5. Keep the original seed and ID for every existing source. Use a separate hash suffix for an independent draw. Preserve cached, emptied and player-deposited items. Fixed pickups, stall manifests, infected pockets, quest supplies, player storage and deep reserves each have their own path.
+
+Run `pnpm test tests/stock-sources.test.mjs tests/content-catalogue.test.mjs` and `pnpm stock:check`. The latter generates actual world sectors for the building visits and checks each finished bag. For a release, `pnpm stock:check --districts` includes a ring of neighbouring sectors and checks all visits. Add `--json` for unit counts by item, totals by source and the identities of cases carrying launchers. The survey covers surface rooms, their first upper floor, street fixtures and underground containers. It excludes scripted missions, corpses and previously searched containers.
 
 ## One recipe variation
 
@@ -30,7 +42,7 @@ The [example test](../tests/content-catalogue.test.mjs) adds the row only in its
 | Subject | Edit | Keep in step |
 | --- | --- | --- |
 | Items and recipes | [Items](../src/items.js), [provisions](../src/provisions.js), [trade goods](../src/trade-goods.js), [variants](../src/recipe-variants.js) | Use a unique item ID, existing icon, positive mass and registered return item. Costs and yields count whole items. Choose hand, heat or workbench. A lesson belongs to the named trade. |
-| Loot | [Base pools](../src/items.js), [local stock](../src/local-stock.js), [places](../src/places.js), [household stalls](../src/yard-stock.js), [companies](../src/companies.js) | Preserve list order and repeated IDs. Each repeated entry adds a chance in a seeded draw. Keep one stall per household story, two products per company and a kit for each service branch. |
+| Loot | [Base pools](../src/stock/supplies.js), [fixtures](../src/stock/fixtures.js), [issued equipment](../src/stock/equipment.js), [local stock](../src/local-stock.js), [places](../src/places.js), [household stalls](../src/yard-stock.js), [companies](../src/companies.js) | Preserve list order and repeated IDs. Each repeated entry adds a chance in a seeded draw. Keep one stall per household story, two products per company and a kit for each service branch. |
 | Occupations | [Outfits](Zombie-outfits.json), [businesses and rewards](../src/professions.js) | Keep the three-letter group and two-digit identity. The three loot entries follow the percentage weights in order. An exclusive reward needs a rare occupation and a registered item. |
 | Dialogue | [Profiles](../src/company.js), [lines and replies](../src/mission-rules.js), [conversation](../src/contact.js) | Write plain speech. Keep `{home}`, `{weight}`, `{capacity}` and `{item}` in the lines that use them. Preserve reply IDs. The panel and the transaction read the same costs. |
 | Missions | [Rules](../src/mission-rules.js), [relay](../src/relay.js), [companion](../src/company.js) | Keep the saved relay phases 0 through 4, part IDs and reply commands. Each reward references registered items. Check that the starting contents fit and the unlock points to a prior stage. |
@@ -56,6 +68,6 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/1` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/2` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

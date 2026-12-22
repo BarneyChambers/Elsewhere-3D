@@ -20,7 +20,7 @@ import {walkingGrid} from './floor-space.js'
 import {planFor,upstairsUse} from './floor-plans.js'
 import {drawFitting,bathFloor} from './interior-fixtures.js'
 import {showerFixture} from './shower.js'
-import {identity} from './local-stock.js'
+import {identity,frontStock} from './places.js'
 import {household} from './outbreak.js'
 import {dressFurniture,homeKitchen,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
@@ -126,8 +126,11 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&
     !['police','fire_station'].includes(room.business)&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
-  tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),shelf?.type==='mailboxes'?'library':room.type,
-    shelf?.type==='mailboxes'?'Residents’ mail':room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
+  const context={place:placeType,business:room.business}
+  const post=shelf?.type==='mailboxes'
+  tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),post?'library':room.type,
+    post?'Residents’ mail':room.name,id,{...context,fitting:'shelf',counter:room.counter,
+      company:room.level?undefined:room.company,...post?{post}:frontStock(room)})
   if(!shelf)room.satchel=first
   // A rejected last candidate can leave the search grid stamped with
   // pieces that did not survive. Finalise it once for all live controls.
@@ -177,7 +180,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
       tile.fixtures.push({id:key,p:tap,y:floor+.65,type:'water',name:'Collect water',room:id})
     }else if(piece.outerwear){
       const label={hallStand:'Hall stand',coatTree:'Coat pockets',umbrellaStand:'Rain gear'}
-      tile.loot(key,p,floor+Math.min(h-.09,1.302),'clothes',label[type],id,{place:placeType,fitting:'clothing'})
+      tile.loot(key,p,floor+Math.min(h-.09,1.302),'clothes',label[type],id,{...context,fitting:'clothing'})
     }else if(type==='theatreSeat'){
       tile.fixtures.push({id:key,p,y:floor+.518,floor,type:'seat',name:'Sit in chair',
         front:normal(piece.u),depth:piece.d,span:.734,room:id})
@@ -204,7 +207,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
       tile.loot(key,q,floor+.98,'wash','Washstand',id,{place:'wash',fitting:'washbasin'})
     }else if(type==='trunk'||type==='displayCase'||type==='shelf'){
       const name=type==='trunk'?'Travel trunk':type==='shelf'?'Wall shelves':'Display case'
-      tile.loot(key,p,floor+Math.min(h,1.1),type==='trunk'?'bag':room.type,name,id,{place:placeType,fitting:type==='shelf'?'rack':type})
+      tile.loot(key,p,floor+Math.min(h,1.1),type==='trunk'?'bag':room.type,name,id,{...context,fitting:type==='shelf'?'rack':type})
     }else if(type==='kitchen'||type==='kitchenette'||type==='sinkUnit'){
       const tap=piece.sink==null?p:add(p,piece.u,piece.sink)
       tile.fixtures.push({id:key,p:tap,y:floor+h,type:'water',name:piece.waterJar?'Fill a bottle from the water jar':'Fill a bottle at the sink',room:id})
@@ -215,11 +218,11 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
       const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
       const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]
-      tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id,{place:placeType,fitting:type})
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id,{...context,fitting:type})
     }else if(['cabinet','fridge','pallet','desk','rack','wardrobe','bench'].includes(type)){
       const kind=({wardrobe:'clothes',fridge:'food',desk:'library',pallet:'crate',bench:'tools'})[type]||room.type
       const name=({wardrobe:piece.model?'Wardrobe':'Clothes drawers',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
-      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type,
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{...context,fitting:type,
         ...type==='fridge'&&{storage:true,capacity:24}})
     }
   }

@@ -1,0 +1,100 @@
+import {strict as assert} from 'node:assert'
+import {fileURLToPath} from 'node:url'
+import {World} from '../Elsewhere/src/world.js'
+import {hash,tile} from '../src/geo.js'
+import {buildingVisits} from '../src/venues/visits.js'
+import {upperRoom} from '../src/interior.js'
+import {Land} from '../src/tiles.js'
+import {items} from '../src/items.js'
+import {guns} from '../src/field-kit.js'
+import {ordnance} from '../src/ordnance.js'
+import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
+import {stockFor,restricted} from '../src/local-stock.js'
+
+// The assertions deliberately check the finished bag against its physical
+// source. A second supplement introducing a gun would bypass a pool-only test.
+export function checkSource(f,bag){
+  const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
+  const armory=f.metro&&f.reserve&&f.stock==='arsenal'
+  const sealed=f.metro&&['vaultArms','response','civilDefence'].includes(f.stock)
+  const tools=implementsByUse[implementUse(f)]??[]
+  const issueDesk=f.fitting==='shelf'&&['sporting','police'].includes(f.issue)
+  check(Object.keys(bag).length,'empty')
+  for(const [id,n] of Object.entries(bag)){
+    check(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
+    if(!restricted(id))continue
+    if(guns[id])check(armory||sealed||issueDesk&&issue[f.issue].includes(id),id)
+    if(guns[id]?.family==='launcher'||issue.deep.includes(id))check(armory&&f.depth>=32,id)
+    if(issue.bottom.includes(id))check(armory&&f.depth===40,id)
+    if(ordnance[id])check(armory||f.metro&&f.stock==='vaultArms',id)
+    if(issue.demolition.includes(id))check(armory&&f.depth>=24,id)
+    if(!f.metro&&!issueDesk)check(tools.includes(id)||f.issue==='rescue'&&implementsByUse.rescue.includes(id),id)
+    if(id==='vaultRation'||id==='vaultSerum')check(f.metro&&f.reserve&&f.stock==='relic'&&f.depth>=(id==='vaultSerum'?40:32),id)
+  }
+}
+
+export function survey(radius){
+  const sectors=new Map(),visits=new Map(),reached=new Set()
+  for(const [name,{seed,point,parcel}] of buildingVisits){
+    if(!sectors.has(seed))sectors.set(seed,new Set())
+    const [x,z]=point.map(tile)
+    for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
+    visits.set(seed+'/'+parcel,name)
+  }
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},launchers:[]}
+  for(const [seed,tiles] of sectors){
+    const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
+    const seen=new Set(),rooms=new Set()
+    const inspect=f=>{
+      if(seen.has(f.id))return
+      seen.add(f.id)
+      const site=visits.get(seed+'/'+(f.reserve?f.id.split('/reserve/')[0]+'/shelter':f.room))
+      if(site)reached.add(site)
+      const bag=stockFor(f,key)
+      checkSource(f,bag)
+      report.containers++
+      const group=f.issue||f.stock||f.fitting||f.kind
+      const source=report.sources[group]??={fixtures:0,units:0,guns:0,ammo:0,explosives:0,launchers:0}
+      source.fixtures++
+      for(const [id,n] of Object.entries(bag)){
+        source.units+=n
+        report.items[id]=(report.items[id]||0)+n
+        if(guns[id])source.guns+=n
+        if(id==='ammo')source.ammo+=n
+        if(ordnance[id]||id==='grenade')source.explosives+=n
+        if(guns[id]?.family==='launcher'){
+          source.launchers+=n
+          report.launchers.push({seed,container:f.id,depth:f.depth,id})
+        }
+      }
+    }
+    for(const xy of tiles){
+      const sector=land.generate(...xy.split(',').map(Number),0,'survival')
+      report.sectors++
+      for(const f of sector.containers)inspect(f)
+      for(const r of sector.rooms){
+        if(rooms.has(r.id))continue
+        rooms.add(r.id)
+        if(r.stairs?.levels>1){
+          const upstairs=upperRoom(r,1)
+          if(!upstairs.unsuitable)for(const f of upstairs.containers)inspect(f)
+        }
+      }
+    }
+  }
+  report.visits=reached.size
+  report.distinct=Object.keys(report.items).length
+  if(radius)assert.deepEqual([...buildingVisits.keys()].filter(k=>!reached.has(k)),[])
+  return report
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const flags=process.argv.slice(2)
+  assert.ok(flags.every(k=>['--districts','--json'].includes(k)),'Use --districts and/or --json')
+  const s=survey(flags.includes('--districts')?1:0)
+  if(flags.includes('--json'))console.log(JSON.stringify(s,null,2))
+  else{
+    console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
+    console.table(s.sources)
+    console.log(`${s.launchers.length} launchers · all in reserve armouries at 32 m or deeper`)
+  }
+}

@@ -1,12 +1,14 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {items,preparations,skills,pools,storageDraw,collection,handTools,throwables,starterIds} from '../src/items.js'
+import {items,preparations,skills} from '../src/items.js'
+import {pools,storageDraw} from '../src/stock/supplies.js'
+import {implementsByUse,issue,serviceKits} from '../src/stock/equipment.js'
 import {trades,deposits} from '../src/trade-goods.js'
 import {companies} from '../src/companies.js'
 import {stalls} from '../src/yard-stock.js'
 import {stories,placeTypes} from '../src/places.js'
-import * as local from '../src/local-stock.js'
+import {fittings,chillers,trades as shops,homes,wild,shopChances as chances,motoring,relief} from '../src/stock/fixtures.js'
 import {occupationRoster,rewards,business,regional,travelling,related} from '../src/professions.js'
 import {people} from '../src/company.js'
 import {lines,replies,missionRules,waveRules} from '../src/mission-rules.js'
@@ -17,14 +19,12 @@ import {contentFormat,validateContent} from './content-validation.mjs'
 // Export the assembled tables used in play. Resolve string pools in order,
 // including deliberate repeats. A review must never mutate a live table.
 export function contentCatalogue(){
-  const {cold,wardrobe,paper,pantry,till,responseGear,homes,wild,stationIssue,serviceKits,relief}=local
   return structuredClone({
     format:contentFormat,items,skills,trades,recipes:preparations,
     supply:{
-      pools:Object.fromEntries(Object.entries(pools).map(([k,p])=>[k,p.split(' ')])),
-      draws:{storageDraw,collection,handTools,throwables,starterIds,deposits,cold,wardrobe,paper,pantry,till,responseGear},
-      shops:local.trades,homes,wild,stories,placeTypes,food:[...local.food],chances:local.shopChances,
-      companies,stalls,stationIssue,serviceKits,relief
+      pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
+      shops,homes,wild,stories,placeTypes,chances,companies,stalls,
+      implementsByUse,issue,serviceKits,relief
     },
     occupations:{...occupationRoster,rewards,business:Object.fromEntries(business),regional,travelling,related},
     dialogue:{profiles:people,lines,replies},missions:missionRules,

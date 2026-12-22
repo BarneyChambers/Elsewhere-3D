@@ -6,7 +6,12 @@ import {outfits} from '../src/survivor.js'
 import {works} from '../src/underworld-branch.js'
 import {storySigns,roomNames} from '../src/underworld-hall.js'
 
-export const contentFormat='elsewhere3d.content/1'
+import {restricted} from '../src/local-stock.js'
+import {implementsByUse,issue} from '../src/stock/equipment.js'
+import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
+import {weapons,starterIds} from '../src/field-kit.js'
+
+export const contentFormat='elsewhere3d.content/2'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -94,15 +99,27 @@ function checkRecipes({items,skills,trades,recipes}){
 }
 
 function checkSupply({items,supply:s}){
-  fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','food','chances',
-    'companies','stalls','stationIssue','serviceKits','relief'])
-  fields(s.draws,'supply.draws',['storageDraw','collection','handTools','throwables','starterIds','deposits',
-    'cold','wardrobe','paper','pantry','till','responseGear'])
-  for(const table of ['pools','draws','shops','homes','wild','relief']){
+  fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
+    'companies','stalls','implementsByUse','issue','motoring','serviceKits','relief'])
+  fields(s.draws,'supply.draws',['storageDraw','deposits'])
+  const civilian=(pool,path,n)=>{
+    refs(items,pool,path,n)
+    for(const k of pool)need(!restricted(k)&&!items[k].exclusive&&!items[k].costume,path,'restricted item '+k)
+  }
+  fields(s.fittings,'supply.fittings',Object.keys(fittings))
+  fields(s.motoring,'supply.motoring',Object.keys(motoring))
+  fields(s.chillers,'supply.chillers',Object.keys(chillers))
+  for(const [shop,key] of Object.entries(s.chillers)){
+    const path='supply.chillers.'+shop
+    ref(s.shops,shop,'supply.shops.'+shop)
+    ref(s.fittings,key,path)
+    need(key===chillers[shop],path,'wrong refrigeration line')
+  }
+  for(const table of ['pools','draws','shops','homes','wild','relief','fittings','motoring']){
     const path='supply.'+table
     for(const [id,pool] of record(s[table],path)){
       if(table==='relief'||table==='wild')ref(s.pools,id,path)
-      refs(items,pool,path+'.'+id)
+      civilian(pool,path+'.'+id)
     }
   }
   ref(s.pools,'home','supply.pools')
@@ -113,7 +130,6 @@ function checkSupply({items,supply:s}){
     for(const tag of words.split(' '))unique(tags,tag,path)
   }
   fields(s.shops,'supply.shops',Object.keys(s.placeTypes))
-  refs(s.shops,s.food,'supply.food')
   list(s.stories,'supply.stories')
   need(new Set(s.stories).size===s.stories.length,'supply.stories','duplicate story')
   fields(s.homes,'supply.homes',s.stories)
@@ -125,8 +141,8 @@ function checkSupply({items,supply:s}){
     text(c.name,path+'.name')
     need(c.index===i,path+'.index','company number must match its position')
     ref(s.pools,c.type,path+'.type')
-    refs(items,c.stock,path+'.stock')
-    refs(items,c.products,path+'.products',2)
+    civilian(c.stock,path+'.stock')
+    civilian(c.products,path+'.products',2)
   }
   const assigned=new Set()
   for(const [id,stall] of record(s.stalls,'supply.stalls')){
@@ -138,17 +154,32 @@ function checkSupply({items,supply:s}){
     for(const story of stall.stories)unique(assigned,story,path+'.stories')
     for(const words of list(stall.stock,path+'.stock')){
       text(words,path+'.stock')
-      refs(items,words.split(' '),path+'.stock')
+      civilian(words.split(' '),path+'.stock')
     }
   }
   need(assigned.size===s.stories.length,'supply.stalls','missing household story')
-  for(const [id,replacement] of record(s.stationIssue,'supply.stationIssue')){
-    ref(items,id,'supply.stationIssue')
-    ref(items,replacement,'supply.stationIssue.'+id)
-    need(!own(s.stationIssue,replacement),'supply.stationIssue.'+id,'replacement must be available')
+  // Draft weights may change. Crossing a storage boundary is a code and
+  // balance review, including proof that every piece still has a source.
+  const sources=new Set()
+  for(const [name,policy] of Object.entries({implementsByUse,issue})){
+    const root='supply.'+name
+    fields(s[name],root,Object.keys(policy))
+    for(const [id,pool] of Object.entries(s[name])){
+      const path=root+'.'+id
+      refs(items,pool,path)
+      for(const k of pool){
+        need(policy[id].includes(k),path,'unapproved equipment '+k)
+        sources.add(k)
+      }
+    }
   }
+  for(const k of [...Object.keys(weapons),...starterIds])need(sources.has(k),'supply.issue','missing source for '+k)
   fields(s.serviceKits,'supply.serviceKits',Object.keys(works))
-  for(const [id,stock] of Object.entries(s.serviceKits))bag(items,stock,'supply.serviceKits.'+id)
+  for(const [id,stock] of Object.entries(s.serviceKits)){
+    const path='supply.serviceKits.'+id
+    bag(items,stock,path)
+    civilian(Object.keys(stock).filter(k=>!(k==='grenade'&&id==='military')),path)
+  }
 }
 
 function checkOccupations({items,occupations:o}){
