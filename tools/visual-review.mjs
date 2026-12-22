@@ -36,6 +36,44 @@ async function rgb(file){
   return {data,width:info.width,height:info.height}
 }
 
+// The same active ridge should remain warm against the snowy apron at
+// both lens settings. Average over patches in the saved JPEG to avoid
+// false alarms from snowflakes passing in front of the camera.
+async function snowShots(page,dir){
+  await page.keyboard.press('k')
+  await page.locator('#skyToggle').click()
+  await page.locator('[data-sky="Snow"]').click()
+  const shots=[]
+  const lens=page.locator('#photo-fov')
+  const span=async()=>Math.tan(Number(await lens.inputValue())*Math.PI/360)
+  const initial=await span()
+  for(const wide of [false,true]){
+    if(wide)await lens.press('End')
+    const button=page.locator('#photoDownload[href^="blob:"]')
+    const [photo]=await Promise.all([page.waitForEvent('download'),button.click()])
+    const file=join(dir,'barchan-snow'+(wide?'-wide':'')+'.jpg')
+    await photo.saveAs(file)
+    const {data,width,height}=await rgb(file)
+    // Offsets from the optical centre, in fractions of image height.
+    const scale=height*initial/await span()
+    function warmth(y){
+      let total=0,count=0
+      for(let j=-.064;j<.064;j+=.004)for(let i=-.092;i<.092;i+=.004){
+        const k=(Math.round(height*.5+scale*(y+j))*width+Math.round(width*.5+scale*(.11+i)))*3
+        total+=data[k]-data[k+2]
+        count++
+      }
+      return total/count
+    }
+    const ridge=warmth(-.145),apron=warmth(.144)
+    shots.push({wide,ridge,apron,passed:ridge>10&&apron< -8})
+  }
+  await page.locator('[aria-label="Leave photo mode"]').click()
+  if(await page.locator('#hud').isVisible())await page.keyboard.press('h')
+  await page.locator('#hud[hidden]').waitFor({state:'attached'})
+  return shots
+}
+
 const root=resolve('dist')
 const dir=resolve(process.env.ELSEWHERE_REVIEW||join(root,'review','visual-'+Date.now()))
 const release=JSON.parse(await readFile(join(root,'game-manifest.json'),'utf8'))
@@ -77,8 +115,12 @@ try{
       const results=compareRegions(reference,await rgb(shot),scenes[id])
       const failed=results.filter(t=>t.failures.length)
       const frame={id,seed,formation,camera,viewport,device,results,passed:!failed.length}
+      if(id==='barchan-dune'){
+        frame.snow=await snowShots(page,dir)
+        frame.passed&&=frame.snow.every(shot=>shot.passed)
+      }
       report.frames.push(frame)
-      console.log(id,failed.length?JSON.stringify(failed):'passed',device.name)
+      console.log(id,frame.passed?'passed':JSON.stringify({failed,snow:frame.snow}),device.name)
       // A short series of original frames for a human motion review.
       // Sample the same rightward strafe without hiding missing frames.
       await page.keyboard.down('d')
