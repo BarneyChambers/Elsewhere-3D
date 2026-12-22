@@ -57,11 +57,11 @@ function stock(g,peer,reserved){
     const bag=checkedBag(pending?.bag??(hasRegrown(g,f)?g.peekLoot(f):g.cache[f.id]))
     if(!bag||groundDrop(g,f)&&!Object.keys(bag).length)continue
     const row=[f.id,bag]
+    const fabrics=pending?pending.fabrics:g.storedFabrics[f.id]
     if(groundDrop(g,f)){
       row.push(quantize(f.p[0]),quantize(f.y),quantize(f.p[1]))
-      const fabrics=pending?pending.fabrics:g.storedFabrics[f.id]
       if(fabrics)row.push(fabrics)
-    }
+    }else if(fabrics)row.push(null,null,null,fabrics)
     size+=JSON.stringify(row).length
     if(size>2800||result.length>=16)break
     result.push(row)
@@ -491,8 +491,8 @@ export class CoopWorld{
     if(this.outbox.length>=24||this.pending.size>=24){this.g.message('Waiting for supplies');return true}
     const ticket=++this.ticket
     n=Math.min(10000,n)
-    // A ground pile cannot accept deposits. Hold its host-supplied dye
-    // across a delayed receipt, even if the mirror leaves streaming range.
+    // Hold the source dye across a delayed receipt, even if a ground
+    // pile or a staff drawer leaves streaming range.
     this.pending.set(ticket,{f,id,n,mode,fabric:this.g.storedFabrics[f.id]?.[id]})
     this.outbox.push(['take',remote||f.id,id,n,ticket])
     return true
@@ -549,6 +549,11 @@ export class CoopWorld{
       if(accepted<amount){
         // The player may have filled the remaining slots while waiting.
         change(bag,id,accepted-amount)
+        if(!bag[id]&&g.storedFabrics[f.id]?.[id]){
+          const remaining=withoutFabric(g.storedFabrics[f.id],id)
+          if(remaining)g.storedFabrics[f.id]=remaining
+          else delete g.storedFabrics[f.id]
+        }
         const overflow=g.addDrop(g.p,'dropped',null,{[id]:amount-accepted})
         if(fabric)g.storedFabrics[overflow.id]={[id]:fabric}
         if(expiry!==null)g.storeUntil(overflow.id,id,expiry)
@@ -585,10 +590,9 @@ export class CoopWorld{
     for(const row of rows){
       if(!list(row,6)||!key(row[0]))continue
       const [source,raw,x,y,z,fabrics]=row,bag=checkedBag(raw)
-      if(!bag)continue
+      if(!bag||fabrics!==undefined&&!validFabrics(fabrics,bag))continue
       let id=source
       if(source.startsWith('drop/')){
-        if(fabrics!==undefined&&!validFabrics(fabrics,bag))continue
         if(source.length===5||source.startsWith('drop/party/')||!Object.keys(bag).length||
           !integer(x,-5e9,5e9)||!integer(z,-5e9,5e9)||!integer(y,-2e6,2e6)||dist2(g.p,[x/100,z/100])>100)continue
         // A blocked confirmation can arrive after the leader's stock row.
@@ -602,13 +606,16 @@ export class CoopWorld{
           this.drops.set(id,{source,f})
           g.drops.push(f)
         }
-        if(fabrics)g.storedFabrics[id]={...fabrics}
-        else delete g.storedFabrics[id]
       }else{
-        if(!local.has(id))continue
+        if(!local.has(id)||fabrics&&(x!==null||y!==null||z!==null))continue
         g.coopLive.stock.add(id)
         g.coopDirty.stock.delete(id)
         if(Object.keys(bag).length)delete g.harvest.regrowth[id]
+      }
+      if(JSON.stringify(g.storedFabrics[id])!==JSON.stringify(fabrics)){
+        if(fabrics)g.storedFabrics[id]={...fabrics}
+        else delete g.storedFabrics[id]
+        changed=true
       }
       if(JSON.stringify(g.cache[id])!==JSON.stringify(bag)){
         g.cache[id]=bag

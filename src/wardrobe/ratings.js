@@ -182,6 +182,17 @@ for(const piece of Object.values(garments)){
   inventoryGear[id]=piece.id
   recoverable.set(piece.id,{id,slot,name:piece.name,existing:!!existing})
 }
+// Stocked uniforms and worn equipment use the same physical inventory IDs.
+export function clothingManifest(state,gear){
+  const fabrics={}
+  for(const {id,side,color,pattern} of state.items){
+    const piece=recoverable.get(id)
+    if(!piece||side!=='both'||piece.id===gear)continue
+    fabrics[piece.id]={color,pattern}
+  }
+  return fabrics
+}
+
 export const issued=Object.fromEntries(Object.entries(inventoryGear).map(([key,id])=>[key,
   properties({...garments[id],side:'both',quality:1,condition:{}})]))
 

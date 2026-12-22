@@ -1203,3 +1203,32 @@ test('the busiest co-op camp stays inside a separate world frame and leaves the 
   exploration.step()
   assert(!exploration.snapshots.some(p=>p.lights))
 })
+
+test('a host-opened uniform drawer shares remaining colours and survives handoff without a second set',()=>{
+  const {a,b,step,guest}=pair()
+  const f=b.space.nearby(b.p,'containers',4)[0],id='found_workPants'
+  const dye={color:0x272729,pattern:'check'}
+  a.cache[f.id]={[id]:1,found_toque:1}
+  a.storedFabrics[f.id]={[id]:dye,found_toque:{color:0xfefedd,pattern:'plain'}}
+  step()
+  assert.deepEqual(b.storedFabrics[f.id],a.storedFabrics[f.id])
+  const {shared,personal}=checkpoint(a,true)
+  assert(!personal.storedFabrics?.[f.id])
+  assert.deepEqual(restoreCheckpoint(a,personal,shared).storedFabrics[f.id],a.storedFabrics[f.id])
+  const previous=wire(shared)
+  delete previous.storedFabrics
+  assert(!restoreCheckpoint(a,personal,previous).storedFabrics?.[f.id])
+  const bad=wire(shared)
+  bad.storedFabrics[f.id].water=dye
+  assert.throws(()=>restoreCheckpoint(a,personal,bad),/multiplayer checkpoint/)
+  guest.applyStock([[f.id,{[id]:1},null,null,null,{[id]:{...dye,color:-1}}]])
+  assert.equal(b.cache[f.id].found_toque,1)
+  takeNearby(b,f.id,id)
+  step()
+  assert.equal(b.equip.legs,id)
+  assert.deepEqual(b.fabrics[id],dye)
+  assert.deepEqual(a.cache[f.id],{found_toque:1})
+  assert.deepEqual(b.storedFabrics[f.id],a.storedFabrics[f.id])
+  assert(!a.storedFabrics[f.id][id])
+  assert(!takeNearby(a,f.id,id))
+})

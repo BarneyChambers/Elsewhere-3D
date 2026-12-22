@@ -107,10 +107,14 @@ export const uniforms={
 const homeRoles={music:11,reading:9,graphics:5,gaming:2,garden:6,repair:6,study:5,travel:14}
 const uniformFor=role=>role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
 
-// Keep new emergency personnel's visible uniform and pocket table together.
+// Keep newly issued work uniforms and occupational pockets together.
 // Existing saves and travelling pursuers retain their original job IDs.
-const duties={29:'CIV-07',31:'CIV-01',32:'CIV-02',33:'CIV-01',34:'CIV-03',35:'CIV-01',
-  36:'CIV-04',37:'MED-03',38:'MED-04',40:'CIV-09',101:'MED-02',102:'MED-01',107:'CIV-07',118:'RNG-06'}
+const duties={
+  16:'BLD-04',17:'GAR-01',18:'AGR-02',19:'KIT-01',20:'KIT-10',21:'PST-01',22:'PST-02',
+  23:'AIR-01',24:'AIR-02',25:'EDU-05',26:'UTL-01',27:'SEA-03',29:'CIV-07',31:'CIV-01',32:'CIV-02',33:'CIV-01',34:'CIV-03',35:'CIV-01',
+  36:'CIV-04',37:'MED-03',38:'MED-04',40:'CIV-09',76:'REC-01',79:'REC-05',82:'RNG-05',84:'SEA-08',
+  101:'MED-02',102:'MED-01',104:'AIR-03',105:'BLD-10',106:'BLD-06',107:'CIV-07',108:'KIT-08',
+  109:'REC-04',112:'MFG-02',115:'STG-01',116:'AGR-01',118:'RNG-06'}
 const offDuty={1:'NBR-01',2:'NBR-07',4:'OFC-01',6:'NBR-03',7:'NBR-01',13:'NBR-09'}
 export function dutyRole(role,attire){
   const id=attire&1023

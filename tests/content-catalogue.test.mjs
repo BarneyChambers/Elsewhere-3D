@@ -59,6 +59,9 @@ test('rejects version drift, damaged items, ambiguous recipe commands and broken
 
 test('rejects empty draws, damaged household, company, occupational and underground supplies',()=>{
   rejects(
+    [/supply.workwear.byBusiness/,d=>d.supply.workwear.byBusiness.restaurant='patrol'],
+    [/supply.workwear.ranges/,d=>d.supply.workwear.ranges.turnout.presets=[121]],
+    [/supply.workwear.ranges/,d=>d.supply.workwear.ranges.rail.limit=-1],
     [/supply.pools.parts/,d=>d.supply.pools.parts=[]],
     [/supply.shops/,d=>delete d.supply.shops.medical],
     [/supply.homes/,d=>delete d.supply.homes.medic],

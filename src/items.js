@@ -22,7 +22,7 @@ export const items={}
 export function autoWear(g,id,source){
   const item=items[id]
   return !!item?.slot&&!g.equip?.[item.slot]&&!obstructingGear(g.equip??{},id,item.slot)&&(item.recovered||id==='cargo'||
-    (!source||!!source.outfit||source.kind==='dropped')&&!!item.fieldWear)
+    (!source||!!source.outfit||!!source.workwear||source.kind==='dropped')&&!!item.fieldWear)
 }
 function item(id,name,group,weight,icon,properties={}){
   if(Object.hasOwn(items,id))throw Error('Duplicate item '+id)

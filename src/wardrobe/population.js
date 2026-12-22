@@ -1,4 +1,4 @@
-import {inventoryGear,recoverable} from './ratings.js'
+import {inventoryGear,clothingManifest} from './ratings.js'
 import {garments as gearLayers,bags} from '../infected-gear.js'
 import {clamp,pick,roll,scale} from '../geo.js'
 import {conflicts,dress,equip,garmentFabric,infect,remove} from './wardrobe.js'
@@ -219,16 +219,6 @@ export function uniformWithGear(state,gear){
   if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
   const id=gearCut(state,gear)
   return id?equip(state,id):state
-}
-
-export function clothingManifest(state,gear){
-  const fabrics={}
-  for(const {id,side,color,pattern} of state.items){
-    const piece=recoverable.get(id)
-    if(!piece||side!=='both'||piece.id===gear)continue
-    fabrics[piece.id]={color,pattern}
-  }
-  return fabrics
 }
 
 // Recover complete garments from the actual actor, including the print of
