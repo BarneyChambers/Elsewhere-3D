@@ -1,3 +1,5 @@
+import {waystationPlots} from '../src/venues/waystation-sites.js'
+import {buildingVisits} from '../src/venues/visits.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
@@ -5,7 +7,7 @@ import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {layer} from '../src/ground.js'
 import {streetFeatures} from '../src/street-lots.js'
-import {add,area,bounds,centerBox,contains,dist,intersection,line,point,polygon,segDist2,sub,tile,unit,width} from '../src/geo.js'
+import {add,area,bounds,centerBox,contains,dist,intersection,line,overlaps,point,polygon,segDist2,sub,tile,unit,width} from '../src/geo.js'
 
 function clearance(ps,road){
   let d=Infinity
@@ -132,4 +134,48 @@ test('paving-stone approaches and garage entrances paint under the through lane'
   assert(layer(through)>layer(approach))
   assert(layer(approach)>layer(drive))
   assert(layer({tags:{...through.tags,bridge:'yes'}})>layer(through))
+})
+
+test('summit, station and landing buildings match on both sides of a streaming seam',()=>{
+  for(const id of ['ferry','tickets','refuge']){
+    const {seed,point:p,parcel}=buildingVisits.get('building-'+id)
+    const world=new World(seed),box=centerBox(p,128),raw=world.query(box,19)
+    const anchor=raw.find(f=>f.id===parcel.split('/buildings/')[0])
+    assert.ok(anchor)
+    const lots=fs=>fs.filter(f=>f.waystation&&f.tags.building)
+    assert.equal(lots(raw).length,0)
+    const near=lots(streetFeatures(world,box,19,raw))
+    assert.equal(near.length,id==='ferry'?2:1)
+    assert.ok(near.some(f=>f.id===parcel))
+    for(const zoom of [14,16,19]){
+      const offset=centerBox(add(anchor.p[0],[1,0],48),118)
+      assert.deepEqual(lots(streetFeatures(world,offset,zoom)),near)
+    }
+    for(const lot of near){
+      for(const p of lot.p)assert.ok(world.groundAt(...p)>0)
+      for(const f of raw){
+        if(f.tags.building&&f.kind==='area')assert.ok(!overlaps(lot.p,f.p))
+        if(f.kind==='line'&&f.tags.highway)assert.ok(clearance(lot.p,f)>1.5)
+      }
+    }
+    if(id==='ferry'){
+      assert.ok(raw.some(f=>f.tags.amenity==='ferry_terminal'&&f.tags.ferry==='yes'))
+      assert.ok(world.query(centerBox(p,800),14).some(f=>f.tags.man_made==='lighthouse'))
+      assert.ok(!overlaps(near[0].p,near[1].p))
+    }
+    assert.equal(lots(raw).length,0)
+  }
+})
+
+test('a wet, steep or occupied summit gets no refuge, nor does a low hill',()=>{
+  const p=[0,0],box=centerBox(p,110)
+  const peak=point('peak/3/5',p,{natural:'peak',ele:'1575'})
+  const blocked=polygon('other',[[-90,-90],[90,-90],[90,90],[-90,90]],{building:'hut'})
+  const trySite=(groundAt,source=[peak])=>waystationPlots({query:()=>source,groundAt,s:9},source,box,19)
+  assert.deepEqual(trySite(()=>0),[peak])
+  assert.deepEqual(trySite((x,z)=>1032+.74*x+.26*z),[peak])
+  assert.deepEqual(trySite(()=>1571,[peak,blocked]),[peak,blocked])
+  const low=point('peak/3/4',p,{natural:'peak',ele:'317'})
+  assert.deepEqual(trySite(()=>317,[low]),[low])
+  assert.equal(trySite(()=>1573).filter(f=>f.waystation).length,3)
 })

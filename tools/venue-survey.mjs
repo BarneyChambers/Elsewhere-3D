@@ -7,6 +7,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {add,area,centerBox,centroid,dist,lerp,tile} from '../src/geo.js'
+import {streetFeatures} from '../src/street-lots.js'
 import {branchFrame} from '../src/underworld-branch.js'
 import {roomBatch} from '../src/interior.js'
 import {buildingVisits} from '../src/venues/visits.js'
@@ -20,7 +21,8 @@ export function inspectVisit(id,land){
   const {seed,point}=visit,{parcel}=buildingVisits.get(key)
   land??=new Land(new World(seed))
   assert.equal(land.w.seed,seed)
-  const fs=land.w.query(centerBox(point,96),19)
+  const bounds=centerBox(point,128)
+  const fs=parcel.startsWith('highway/')||parcel.includes('/buildings/')?streetFeatures(land.w,bounds,19):land.w.query(bounds,19)
   const space=new Space()
   function sample(p){
     if(!space.get(p))space.add(land.generate(...p.map(tile),0,'explore'))

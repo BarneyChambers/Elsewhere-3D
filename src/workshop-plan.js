@@ -1,3 +1,4 @@
+import {fieldSizes} from './venues/field-fittings.js'
 import {farmFinishes} from './room-palette.js'
 import {basis} from './geo.js'
 import {item} from './interior-space.js'
@@ -35,6 +36,14 @@ export function workshopPlan(s){
   if(farm&&farmFinishes.get(room.venue)?.cold===false)trade.warm=true
   trade.industrial=!electric&&!lab&&!trade.warm
   const entry=s.receive(electric?'displayCase':'counter',lab?'samples':farm?'receiving':'service')
+  // Give a specialist station its single machine before filling the
+  // remaining bays. The original receiving counter always takes priority.
+  const machine=room.venue
+  if(!room.level&&Object.hasOwn(fieldSizes,machine)){
+    const target=point(.526,.591),size=fieldSizes[machine]
+    s.near('table',target,s.front,'workshop',{machine},size)||
+      s.fit('table',target,'workshop',{machine},size)
+  }
   if(!farm)workshop(s,point(side,.829))
   else s.fit('bench',point(side,.781),'packing')
   if(auto){

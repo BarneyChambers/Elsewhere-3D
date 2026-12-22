@@ -70,7 +70,19 @@ const routes=[
   ['chalet','barney',-1096.96949,275.22211,1.112,-0.2545,'p0/0/0/ward/56~bbbbbbba/lot6-1'],
   ['cottage','Salt-1XQQGTC',13674421.38897,1433026.17725,-0.0897,-0.1792,'p1/871/91/b1gswe7v~bba/lot3-0'],
   ['villa','Salt-1XQQGTC',-5463785.60319,835673.72157,2.8283,-0.334,'p0/-102/16/b1nt86vc~bbaaa/lot1-0'],
-  ['townhouse','Halcyon',-1555.57579,-189.43807,-1.0444,-0.334,'p0/0/0/ward/2k~bbbababba/lot5-2']
+  ['townhouse','Halcyon',-1555.57579,-189.43807,-1.0444,-0.334,'p0/0/0/ward/2k~bbbababba/lot5-2'],
+  ['seed-bank','barney',29104.13108,19108.0157,-2.2349,-0.1868,'p1/2/1~p1/2/2/farm36/shed'],
+  ['wind-power','Survey-ae7c4dfd',-33032.1369,-25573.09664,-2.6074,-0.1898,'p2/-8/-6~p2/-9/-6/farm8/shed'],
+  ['solar-power','Survey-ae7c4dfd',-24804.67941,-26932.77022,1.2118,-0.1477,'p2/-6/-6~p2/-6/-7/farm2/shed'],
+  ['weather-station','barney',20005.99383,22339.24239,1.0659,-0.14,'p1/1/1~p1/2/2/farm15/shed'],
+  ['sawmill','barney',20311.49319,22676.7476,-2.0966,-0.2195,'p1/1/1~p1/2/2/farm16/shed'],
+  ['air-cargo','Halcyon',20435.40621,-1521.66561,2.7092,-0.14,'p0/0/0/cargo/warehouse4'],
+  ['motel','Survey-8d8afa50',-11034.56266,-18399.22669,-0.358,-0.1699,'highway/p0/-1/0~p0/0/0:45/stop/0/room/01'],
+  ['service-station','Survey-8d8afa50',-11061.97125,-18398.49939,-0.358,-0.1725,'highway/p0/-1/0~p0/0/0:45/stop/0/kiosk'],
+  ['refuge','Survey-76b9edeb',-455112.18199,157095.38921,-2.3606,-0.1444,'peak/-422/145/buildings/refuge'],
+  ['tickets','Halcyon',5411.94506,-96618.43576,1.2449,-0.1529,'p0/0/-2/station/buildings/tickets'],
+  ['ferry','Ash-JHQNUG',-10684094.57746,909817.45774,-1.2706,-0.14,'p0/-200/17/waterfront/landing0/buildings/ferry'],
+  ['keeper','Ash-JHQNUG',-10684080.66456,909823.91078,1.5228,-0.1417,'p0/-200/17/waterfront/landing0/buildings/keeper']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

@@ -70,6 +70,19 @@ function survey(world,near,road,segment,anchor,id,axis){
         point(room+'/door',q(x,27),{entrance:'main'},extra),
         point(room+'/business',q(x,31),tags,extra))
     }
+    // The sales counter uses a spare corner within the surveyed lot.
+    // Keep both slip lanes, the pump island and the motel doors clear.
+    const floor=world.groundAt(...p)
+    const level=[q(15,26),q(28,26),q(15,35),q(28,35),q(21.5,24)].every(c=>{
+      const h=world.groundAt(...c)
+      return h>1&&Math.abs(h-floor)<1.41
+    })
+    if(level){
+      const unit=id+'/kiosk',tags={shop:'convenience',name:names[(n>>>8)%names.length]+' Services'}
+      fs.push(polygon(unit+'/walk',rect(q(22,24),u,13,7.6),{'area:highway':'footway',surface:'paving_stones'},extra),
+        polygon(unit,rect(q(21.5,30.5),u,13,9),{...tags,building:'retail','building:levels':'1'},extra),
+        point(unit+'/door',q(21.5,26),{entrance:'main'},extra),point(unit+'/business',q(21.5,30.5),tags,extra))
+    }
     return fs
   }
   return []

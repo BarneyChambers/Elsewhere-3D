@@ -2,6 +2,7 @@ import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {add,area,bounds,centroid,contains,dist2,dot,hits,inShape,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,water,width} from './geo.js'
 import {roadEdge} from './road-edge.js'
 import {surfaceRoads} from './road-profile.js'
+import {waystationPlots} from './venues/waystation-sites.js'
 import {highwayStops} from './highway-stops.js'
 
 // The atlas reserves 2 m from the centre of some local links. A two-lane
@@ -179,7 +180,8 @@ function groundCrossings(fs){
 export function streetFeatures(world,box,zoom=19,source=world.query(box,zoom)){
   if(onIslandShelf(world,box))return source
   const roads=groundCrossings(surfaceRoads(source,world.s))
-  const fs=highwayStops(world,roads,box,zoom),conflicts=corridors(fs,box)
+  const stops=highwayStops(world,roads,box,zoom)
+  const fs=waystationPlots(world,stops,box,zoom),conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){

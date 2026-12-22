@@ -340,7 +340,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92,homeKitchen(room)?room.salt:undefined))return
     if(sittingRoom(frame,f,style,rng,visited))return
     if(partitions(frame,f,style,rng))return
-    if(type==='desk'){workstation(frame,f,style,rng);return}
+    if(type==='desk'){workstation(frame,f,style,rng,room.venue);return}
   }
   if(hallSizes[type]){hallPiece(m,f,y);return}
   if(drawFitting(m,f,y,style,timber,visited,room.brief))return
