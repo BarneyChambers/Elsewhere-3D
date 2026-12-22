@@ -151,6 +151,8 @@ function recruit(g,kerbId){
   const reward=g.drops.at(-1).id
   for(const id of ['kit','water','serum'])assert.equal(takeNearby(g,reward,id),1)
   walk(g,at(-7.5,-99),.79)
+  // Treat a critical hit on Hill Lane before sprinting across the street.
+  if(g.health<45)assert(g.use('kit'))
   walk(g,at(2.5,-92),.85)
   walk(g,friend.p,2)
   advance(g,.16)
@@ -167,7 +169,7 @@ function recruit(g,kerbId){
   // Clear pavements also give the crowd a shorter approach. In a
   // critical state use the first aid kit we earned at the relay.
   // The companion's own kit is still waiting at Ashmouth Way.
-  if(g.health<35)assert(g.use('kit'))
+  if(g.health<35&&g.bag.kit)assert(g.use('kit'))
   else if(g.bleed||g.health<50)assert(g.use('bandage'))
   walk(g,car.p,2.94)
   advance(g,.09)
@@ -234,6 +236,7 @@ test('First broadcast · walk, hold the relay, recruit, drive, recover the pack,
   const {w,launch,reopen,visit}=journey()
   const saved=tripState({broadcast:{start}},'broadcast',true,1)
   let g=launch(saved)
+  assert.equal(g.bag.lantern,1)
   const kerb=Object.values(g.vehicles).find(v=>dist(v.p,at(6,-95))<3)
   assert(kerb?.generated,'missing original kerbside car')
   restoreRelay(g)
@@ -285,6 +288,7 @@ test('First broadcast · walk, hold the relay, recruit, drive, recover the pack,
   g=await reopen(g,0)
   visit(g,door)
   assert.equal(g.town,'Wrenwall')
+  assert.equal(g.bag.lantern,1)
   assert(g.partner.settled&&together(g))
   assert.deepEqual(g.cache[g.partner.id],pack)
   const back=g.vehicles[car.id]
