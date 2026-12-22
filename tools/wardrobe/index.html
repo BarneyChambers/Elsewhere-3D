@@ -82,10 +82,11 @@
   <button type="button" id="show-notices" onclick="document.getElementById('studio-notices').showModal()">Credits and licences</button><p id="hint">Drag to turn, scroll to zoom. Right-drag to pan. Double-click a gallery or crowd figure to inspect it.</p>
  </aside>
 </main>
-<dialog id="transfer">
+<dialog id="transfer" aria-labelledby="transferTitle" aria-describedby="transferSubject transferHelp">
  <h2 id="transferTitle"></h2>
- <p>Paste the saved look into Journal → Condition → Wardrobe in the game.</p>
- <textarea id="text" aria-label="Outfit JSON" spellcheck="false"></textarea>
+ <p id="transferSubject" hidden></p>
+ <p id="transferHelp"></p>
+ <textarea id="text" aria-label="Outfit JSON" aria-describedby="transferHelp notice" spellcheck="false"></textarea>
  <p id="notice" role="status"></p>
  <div class="pair"><button class="primary" id="confirm"></button><button id="close">Close</button></div>
 </dialog>
