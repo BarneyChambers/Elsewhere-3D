@@ -47,7 +47,8 @@ export function fieldEquipment({box,post,bar,loop,m,pt},id,stored){
         const x=j*.256
         post(x,.147,h+.081,.091,.216,j%2?0x8db57b:0xc5af76,T.frosted,.097,8)
         post(x,.147,h+.297,.108,.054,white,T.enamel,.106,7)
-        box(x,.243,h+.136,.137,.021,.108,white,T.paper)
+        box(x,.243,h+.136,.137,.021,.108,white,T.solid)
+        box(x,.255,h+.19,.107,.01,.027,[blue,red,green,amber][i],T.enamel)
       }
     }
   }else if(id==='wind-power'){
@@ -89,7 +90,7 @@ export function fieldEquipment({box,post,bar,loop,m,pt},id,stored){
       loop(x,-.039,1.363,.26,.26,.029,amber,T.brass)
       bar(x,-.023,1.363,x+.127,-.023,1.455+x*.084,.017,iron)
     }
-    post(-.583,.18,.713,.23,.376,white,T.paper,.233,16)
+    post(-.583,.18,.713,.23,.376,white,T.solid,.233,16)
     post(-.583,.18,1.094,.244,.031,steel)
     box(.417,.18,.714,.866,.427,.346,green,T.enamel)
     box(.417,.399,.825,.632,.041,.151,glass,T.screen)

@@ -59,7 +59,7 @@ function porter({box,bar,post,loop}){
   for(let i=0;i<5;i++)for(let j=0;j<4;j++){
     const X=x+(i-2)*.196,h=1.013+j*.241
     box(X,-.288,h,.166,.025,.184,black,T.dark)
-    box(X,-.273,h+.143,.089,.022,.032,cream,T.paper)
+    box(X,-.273,h+.143,.089,.022,.032,cream,T.solid)
     if((i+2*j)%4)post(X,-.251,h+.026,.017,.092,brass,T.brass)
   }
   post(x,.125,.944,.119,.041,iron)
@@ -146,7 +146,8 @@ function buffet({box,post,bar,m,pt}){
       post(x,0,1.106,.289,.148,steel,T.metal,.091,14)
       post(x,0,1.247,.051,.079,brass,T.brass)
     }
-    box(x,.443,.946,.211,.043,.116,white,T.paper)
+    box(x,.443,.946,.211,.043,.116,white,T.solid)
+    for(let i=0;i<2;i++)box(x,.466,.979+i*.036,.121+i*.038,.011,.013,iron,T.solid)
   }
   for(const s of [-1,1])bar(1.121*s,-.476,.939,1.121*s,-.476,1.669,.033,brass,T.brass)
   m.beam(pt(-1.14,-.477,1.684),pt(1.14,-.477,1.684),.037,brass,T.brass,7)

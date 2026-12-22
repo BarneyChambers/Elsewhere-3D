@@ -8,7 +8,7 @@ const fabrics=[0x754339,0x42596b,0xd3ac89,0x568067,0xc2b4aa,0xd47746,0x334253,0x
 // Each shop bay has a single gameplay container. Space groups of the
 // same product together and thin only this bay after it has been opened.
 function grocery(g,f,s,r,state){
-  const {w,d,h}=f,{box,pole,face}=g
+  const {w,d,h}=f,{box,pole,face,rod}=g
   const top=f.produce?h*.72:h,z=d/2
   box(0,-.028,.026,w-.051,.183,d-.08,metal,T.metal)
   box(0,0,.193,w-.052,top-.253,.065,scale(s.ink,.68),T.metal)
@@ -24,7 +24,7 @@ function grocery(g,f,s,r,state){
       for(let j=0;j<cols;j++){
         const x=(w-.09)*((j+.5)/cols-.5),b=hand*(depth/2+.018)
         const color=goods[(Math.floor(j/3)+i*2+s.scheme)%goods.length]
-        if(j%3===1)box(x,fz,y-.04,.113,.038,.049,ivory,T.paper)
+        if(j%3===1)face(x,fz+hand*.023,y-.04,.113,.038,ivory,T.solid,hand<0?Math.PI:0)
         const missing=state===2||r()<(state?.41:.082)
         if(f.produce){
           box(x,b,y,.616,.089,depth-.038,s.wood,T.wood)
@@ -32,25 +32,27 @@ function grocery(g,f,s,r,state){
           const fruit=goods[[0,1,4,6][(i+j)%4]]
           for(let k=0;k<4;k++){
             const dx=x+(k-1.5)*.137
-            pole(dx,b,y+.087,.105,.064,fruit,T.solid,6,.055)
-            pole(dx,b,y+.19,.024,.053,fruit,T.solid,6,.019)
+            // The tray hides the base. Close only the crown of each
+            // fruit, leaving no duplicate caps at the shoulder.
+            pole(dx,b,y+.087,.105,.064,fruit,T.solid,5,.055,false)
+            rod(dx,b,y+.214,dx,b,y+.192,.019,fruit,T.solid,5,.055,'base')
           }
         }else if(!missing){
           const height=.149+.031*((Math.floor(j/3)+i)%3)
           if(i===2){
-            pole(x,b,y,height,.079,color,T.enamel,7)
-            pole(x,b,y+height,.016,.079,steel,T.metal,7)
+            pole(x,b,y,height,.079,color,T.enamel,7,.079,false)
+            rod(x,b,y+height+.016,x,b,y+height,.079,steel,T.metal,7,.079,'base')
           }else{
             const width=Math.min(.194,(w-.09)/cols-.012)
-            box(x,b,y,width,height,depth*.68,color,T.paper)
-            box(x,b,y+height*.16,width+.002,.057,depth*.695,ivory,T.paper)
+            box(x,b,y,width,height,depth*.68,color,T.cloth)
+            face(x,b+hand*(depth*.34+.002),y+height*.16,width,.057,ivory,T.solid,hand<0?Math.PI:0)
           }
         }
       }
     }
   }
   box(0,0,top-.086,w,.089,.163,s.ink,T.enamel)
-  face(0,.083,top-.067,w*.73,.039,s.spot,T.paper)
+  face(0,.083,top-.067,w*.73,.039,s.spot,T.solid)
 }
 
 function clothes(g,f,s,r,state){
@@ -75,7 +77,7 @@ function clothes(g,f,s,r,state){
     box(x,0,y-length,.096,.041,.422,scale(color,.73),T.knit,yaw)
     for(const sign of [-1,1])
       box(x,sign*.225,y-length*.721,.108,length*.693,.116,scale(color,.92),T.cloth,yaw)
-    if(i%3===2)box(x,.285,y-.267,.075,.111,.01,ivory,T.paper,yaw)
+    if(i%3===2)box(x,.285,y-.267,.075,.111,.01,ivory,T.solid,yaw)
   }
 }
 

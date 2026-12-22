@@ -139,7 +139,7 @@ export function transportFront(tile,model,wall,door,name,number){
 
 export const transportSizes={'air-cargo':[2.993,1.781,2.141],'service-station':[1.557,.82,1.623]}
 
-export function serviceEquipment({box,bar,post},id){
+export function serviceEquipment({m,box,bar,post},id){
   if(id==='air-cargo'){
     // A contoured unit load device with metal corners, tie-downs and manifest.
     box(0,0,.011,2.975,1.762,.146,iron,T.treadPlate)
@@ -151,12 +151,13 @@ export function serviceEquipment({box,bar,post},id){
       bar(-1.386,z,.767,-.83,z,.165,.063,iron)
       bar(-.83,z,.165,-.83,z,2.068,.056,amber)
       bar(.841,z,.164,.841,z,2.068,.056,amber)
+      if(m.coarse)continue
       for(let i=0;i<4;i++){
         const x=-.756+i*.371
         bar(x,z,.777,x+.368,z,1.935,.017,iron)
         bar(x+.368,z,.777,x,z,1.935,.017,iron)
       }
-      box(1.165,.831*s,1.327,.347,.055,.353,white,T.paper)
+      box(1.165,.831*s,1.327,.347,.055,.353,white,T.solid)
       for(let j=0;j<8;j++)box(1.056+j*.031,.864*s,1.443,j%2?.019:.008,.018,.136,iron,T.enamel)
       box(-.551,.831*s,1.486,.286,.053,.456,blue,T.enamel)
     }
@@ -166,7 +167,8 @@ export function serviceEquipment({box,bar,post},id){
     box(0,-.211,.927,1.441,.283,.646,steel,T.enamel)
     for(const x of [-.536,0,.536]){
       post(x,.114,.936,.148,.067,iron)
-      post(x,.114,1.016,.109,.214,white,T.paper,.13)
+      post(x,.114,1.016,.109,.214,white,T.solid,.13)
+      post(x,.114,1.101,.12,.058,x===0?red:blue,T.enamel,.128)
       box(x,.057,1.311,.109,.174,.109,iron,T.metal)
       box(x,-.038,1.44,.231,.084,.109,x===0?red:blue,T.screen)
     }
