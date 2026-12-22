@@ -6,7 +6,10 @@
 :root[data-hud="125"]{--hud-scale:1.25}
 :root[data-hud="150"]{--hud-scale:1.5}
 .sheet .settingTitle{font-size:23px;color:var(--warm);margin-top:23px}
-.sheet header+.settingTitle{margin-top:0}
+.sheet header+.settingTitle,#settingsStatus:empty+.settingTitle{margin-top:0}
+.sheet.settingsReset header{flex-wrap:wrap}
+#panel .settingsReset header .button:focus{outline:3px solid var(--warm);outline-offset:2px}
+#panel :is(#settingsStatus,#scoreState){color:var(--warm)}
 label.setting{cursor:pointer;gap:8px;padding-block:4px}
 label.setting:focus-within{background:#ffffff0a}
 label.setting+.note{margin-top:9px}
@@ -198,6 +201,13 @@ label.setting+.note{margin-top:9px}
  .sheet .save-row .choice{flex:1 0 100%}
  .sheet .actions .button{width:100%;min-width:0}
  .sheet .choice>svg{display:none}
+}
+@container sheet (max-width:250px){
+ #panel[data-panel-kind=settings] .sheet>header{display:grid;grid-template-columns:1fr auto;gap:6px}
+ #panel[data-panel-kind=settings] .sheet>header>div{display:contents}
+ #panel[data-panel-kind=settings] .sheet>header h2{grid-column:1/-1;grid-row:2;margin:0}
+ #panel[data-panel-kind=settings] .sheet>header .eyebrow{letter-spacing:.06em}
+ #panel[data-panel-kind=settings] .sheet>header .eyebrow:before{display:none}
 }
 @container pack (max-width:965px){
  .locker .invColumns{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);grid-template-rows:minmax(170px,1fr) auto}

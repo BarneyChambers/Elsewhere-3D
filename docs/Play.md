@@ -46,7 +46,9 @@ Up to three cues appear below the compass. **!** marks an urgent cue. Repeated a
 
 ## Motion and flash settings
 
-Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately. **Reset** returns both to the automatic settings.
+Open **Settings** from the title or pause menu. **Camera movement** follows the system’s reduced-motion preference, including changes during play. Choose **Reduced** or **Full** to override it on this device. **Flash effects** follows the camera choice until you set it separately.
+
+**Settings → Reset** asks before restoring all device preferences, including graphics, text size, captions, audio and keyboard shortcuts. Choose **Cancel** or press **Escape** to keep your settings. **Reset settings** restores the defaults and leaves saved games intact.
 
 Reduced motion stops menu animations, camera bob, speed zoom and impact shake. The flight camera keeps a level horizon and reports the bank angle in words. Reduced flashes remove lightning flashes, muzzle flashes, explosive glare and the sudden red damage overlay. Indicators and emergency lights stay steady while active. The weather, smoke, damage text, health and low-resource warnings remain visible. Aiming still follows the survivor’s breathing. The world can still move or change in brightness, especially while turning, travelling or changing time of day.
 
