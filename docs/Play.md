@@ -91,7 +91,7 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 
 | Default US input | Action |
 | --- | --- |
-| WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |
+| WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. When you close your backpack with **Escape** or **I**, mouse look resumes if it was active before. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Z while crouched to creep more quietly. Hold Shift while crouched to sprint low at a cost of stamina and noise. |
 | Space | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high. Dodge while guarding. |
 | Backquote, double-tap a direction | Dodge |
