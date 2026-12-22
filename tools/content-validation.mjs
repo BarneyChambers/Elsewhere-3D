@@ -9,12 +9,13 @@ import {storySigns,roomNames} from '../src/underworld-hall.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 import {recoverable} from '../src/wardrobe/ratings.js'
 import {byBusiness,byVenue,ranges} from '../src/stock/workwear.js'
+import {specialties,venueLines,businessLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
 import {restricted} from '../src/local-stock.js'
 import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/3'
+export const contentFormat='elsewhere3d.content/4'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -140,9 +141,69 @@ function checkClothes(table,items){
   }
 }
 
+function checkDepartments(d,civilian){
+  const home='supply.departments'
+  fields(d,home,['specialties','venueLines','businessLines','salesFittings','fittingsByLine'])
+  fields(d.specialties,home+'.specialties',Object.keys(specialties))
+  const lines=new Set()
+  for(const [key,allowed] of Object.entries({venueLines,businessLines})){
+    const path=home+'.'+key
+    fields(d[key],path,Object.keys(allowed))
+    for(const [id,target] of Object.entries(d[key])){
+      ref(d.specialties,target,path+'.'+id)
+      need(allowed[id]===target,path+'.'+id,'wrong department')
+      lines.add(target)
+    }
+  }
+  fields(d.fittingsByLine,home+'.fittingsByLine',Object.keys(fittingsByLine))
+  for(const [key,detail] of Object.entries(d.fittingsByLine)){
+    const path=home+'.fittingsByLine.'+key
+    ref(d.specialties,key,path)
+    fields(detail,path,Object.keys(fittingsByLine[key]))
+    for(const [part,target] of Object.entries(detail)){
+      ref(d.specialties,target,path+'.'+part)
+      need(fittingsByLine[key][part]===target,path+'.'+part,'wrong department')
+      lines.add(target)
+    }
+  }
+  need(list(d.salesFittings,home+'.salesFittings').join(' ')===salesFittings.join(' '),
+    home+'.salesFittings','invalid sales fittings')
+  function positive(n,path,bound){
+    units(n,path)
+    need(n<=bound,path,'expected at most '+bound)
+  }
+  for(const [id,row] of Object.entries(d.specialties)){
+    const path=home+'.specialties.'+id
+    need(lines.has(id),path,'unassigned specialty')
+    fields(row,path,['name','stock','draws','tools','extra'])
+    text(row.name,path+'.name')
+    need(row.tools===specialties[id].tools&&(row.tools===null||own(implementsByUse,row.tools)),
+      path+'.tools','unexpected implements')
+    const draws=list(row.draws,path+'.draws',2)
+    for(const n of draws)positive(n,path+'.draws',4)
+    need(draws[0]<=draws[1],path+'.draws','invalid draw range')
+    const goods=(entries,k,cap)=>{
+      const rows=record(entries,k)
+      civilian(rows.map(([item])=>item),k)
+      for(const [item,n] of rows)positive(n,k+'.'+item,cap)
+    }
+    goods(row.stock,path+'.stock',1000)
+    fields(row.extra,path+'.extra',['chance','choices'])
+    number(row.extra.chance,path+'.extra.chance')
+    need(row.extra.chance<=1,path+'.extra.chance','expected a probability')
+    for(const [i,offer] of list(row.extra.choices,path+'.extra.choices').entries()){
+      const root=path+'.extra.choices['+i+']'
+      fields(offer,root,['weight','items'])
+      positive(offer.weight,root+'.weight',1000)
+      goods(offer.items,root+'.items',12)
+      need(Object.values(offer.items).reduce((sum,n)=>sum+n,0)<=12,root+'.items','too many units')
+    }
+  }
+}
+
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -158,6 +219,7 @@ function checkSupply({items,supply:s}){
     ref(s.fittings,key,path)
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
+  checkDepartments(s.departments,civilian)
   for(const table of ['pools','draws','shops','homes','wild','relief','fittings','motoring']){
     const path='supply.'+table
     for(const [id,pool] of record(s[table],path)){

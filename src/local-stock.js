@@ -6,6 +6,8 @@ import {deliveryStock} from './delivery.js'
 import {guns,weapons} from './field-kit.js'
 import {contents,handful,storageBonus} from './stock/supplies.js'
 import {fixtureStock,homes,wild,shopChances,relief,motoring} from './stock/fixtures.js'
+import {specialtyFor,specialties,salesFittings} from './stock/specialties.js'
+import {drawTable} from './stock/drop-table.js'
 import {uniformStock} from './stock/workwear.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
 
@@ -16,7 +18,7 @@ export const restricted=id=>Object.hasOwn(guns,id)||Object.hasOwn(weapons,id)||
   id==='ammo'||id==='sword'||id==='grenade'||id==='vaultRation'||id==='vaultSerum'
 
 const delivery={clothes:1,office:5,coffee:3,auto:0,electronics:7,hardware:2,gift:4,grocery:6}
-const shelves=new Set(['shelf','dispatch','market','rack','bench','industrial','pallet','displayCase'])
+const shelves=new Set(salesFittings)
 const mementos=['watch','binoculars','camera','compass']
 const keepsakes=['slides','shortbread','bell','orange','roadbook','parcel']
 
@@ -48,16 +50,26 @@ export function addStock(f,base,seed,skill=0){
     }
     return bag
   }
-  const pool=fixtureStock(f),id=f.stockId??f.id
+  const specialty=specialtyFor(f),id=f.stockId??f.id
+  const result={}
+  const put=(k,n=1)=>result[k]=(result[k]||0)+n
+  const stock=(k,n)=>{if(!restricted(k))put(k,n)}
+  if(specialty){
+    // A specific trade supplies the entire base here. The car repair,
+    // medical or civic fallback would otherwise leak onto these shelves.
+    if(!base)drawTable(specialties[specialty],id,seed,skill,stock)
+    else for(const [k,n] of Object.entries(base))stock(k,n)
+    if(clothes)for(const k of Object.keys(clothes))result[k]??=1
+    equipmentStock(f,put,seed)
+    return result
+  }
+  const pool=fixtureStock(f)
   base??=pool?handful(id,seed,skill,pool,1,2):contents(id,f.kind,seed,skill)
   const {place,fitting}=f
   const main=fitting==='shelf'||fitting==='dispatch'
   const goods=shelves.has(fitting)&&!f.post&&!f.issue
   const company=goods&&main&&companies[f.company]
   const house=Object.hasOwn(homes,place)
-  const result={}
-  const put=(k,n=1)=>result[k]=(result[k]||0)+n
-  const stock=(k,n)=>{if(!restricted(k))put(k,n)}
   const r=random(hash(f.id+'/stock',seed))
   if(pool){
     if(r()<(shopChances[fitting]??.52)){
