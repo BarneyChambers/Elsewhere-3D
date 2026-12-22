@@ -940,6 +940,7 @@ class App{
     this.trace=null
     this.clock.reset()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
+    update('messages','')
     // Loading can finish in the background. Never focus a canvas or
     // restart a survival run while the player is in another window.
     if(!this.clock.ready(this)){

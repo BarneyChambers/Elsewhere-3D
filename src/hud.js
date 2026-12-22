@@ -83,33 +83,44 @@ const ribbons=new WeakMap()
 export function compass(g,canvas=$('compass')){
   const degrees=(g.camYaw*180/Math.PI%360+360)%360
   const destination=g.directions?.next||g.marker||g.objective().p
-  const x=destination?clamp(turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15,-462,462):null
+  const half=(canvas.width||960)/2,edge=half-18
+  const x=destination?clamp(turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15,-edge,edge):null
   const tint=g.marker?'#b3eeee':'#ffb575'
   let previous=ribbons.get(canvas)
   if(!previous){
     previous={}
     ribbons.set(canvas,previous)
     canvas.addEventListener('contextrestored',()=>{previous.ready=false})
+    // Crop the bearing range instead of squeezing every label into a
+    // short ribbon. Observe layout changes without measuring each frame.
+    const Observer=canvas.ownerDocument.defaultView?.ResizeObserver
+    if(Observer)new Observer(([entry])=>{
+      const width=entry.contentRect.width
+      if(!width)return
+      const next=clamp(Math.round(width)*2,184,960)
+      if(canvas.width!==next){canvas.width=next;previous.ready=false}
+    }).observe(canvas)
   }
   if(previous.ready&&previous.degrees===degrees&&previous.x===x&&previous.tint===tint)return
   const c=canvas.getContext('2d')
-  c.clearRect(0,0,960,125)
+  c.clearRect(0,0,half*2,84)
   c.textAlign='center'
   for(let k=Math.floor(degrees/5)*5-65;k<=degrees+65;k+=5){
-    const d=(k+360)%360,x=480+(k-degrees)*7.15
-    c.globalAlpha=clamp(1-Math.abs(x-480)/490)*.89+.11
+    const d=(k+360)%360,x=half+(k-degrees)*7.15
+    if(x< -34||x>2*half+34)continue
+    c.globalAlpha=clamp((half-Math.abs(x-half))/Math.min(half*.58,192))*.84+.16
     c.fillStyle='#ffeece';c.shadowBlur=5;c.shadowColor='#09121b';c.shadowOffsetY=3
     c.fillRect(x,4,2,k%15===0?18:9)
     if(d%15!==0)continue
     if(d%45===0){
       c.font='39px Bill';c.fillText(['N','NE','E','SE','S','SW','W','NW'][d/45],x,58)
-    }else{c.font='500 19px Mono';c.fillText(d,x,51)}
+    }else{c.font='500 24px Mono';c.fillText(d,x,51)}
   }
   c.globalAlpha=1;c.fillStyle='#ffb732'
-  c.beginPath();c.moveTo(473,75);c.lineTo(480,65);c.lineTo(487,75);c.fill()
+  c.beginPath();c.moveTo(half-7,75);c.lineTo(half,65);c.lineTo(half+7,75);c.fill()
   if(x!==null){
     c.fillStyle=tint
-    c.save();c.translate(480+x,14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
+    c.save();c.translate(half+x,14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
   }
   previous.degrees=degrees;previous.x=x;previous.tint=tint
   previous.ready=canvas.ownerDocument.fonts?.status!=='loading'
@@ -292,7 +303,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     const next=waiting?'Loading route':state.stopped?state.from.name:'Next · '+state.to.name
     compass(g)
     minimap(g,$('minimap'),chart)
-    for(const id of ['needs','condition','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
+    for(const id of ['needs','condition','prompts','directions','markers','ammoHud','loadNotice','playMessages','wheelLoad'])update(id,'')
     update('objective','<b>'+esc(ticket.ref)+'   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
     update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?g.trainTrip.boat?'Bow view':'Cab view':'Chase view')+'</div>')
     update('hotbar','<div class="action">'+cap('tripView')+' Camera &nbsp; '+cap('tripRate')+' Speed &nbsp; '+cap('finish')+' Finish journey</div>')
@@ -394,7 +405,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
       update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / '+cap('attack')+'</div>':reaching||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
     }
   }
-  update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
+  update('playMessages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''
   if(settings.fps&&metrics.p95!=null){
     timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
