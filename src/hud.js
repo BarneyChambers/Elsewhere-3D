@@ -352,7 +352,9 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     update('hints',settings.hints?cockpit.hints:'')
   }else if(g.flight){
     update('needs','');update('condition','');update('prompts','')
-    update('hotbar','<div class="action">'+cap('rise')+' Up &nbsp; '+cap('sink')+' Down &nbsp; '+cap('fast')+' Fast &nbsp; '+cap('slow')+' Slow &nbsp; '+cap('flight')+' Land</div>')
+    const move=['flyForward','flyLeft','flyBack','flyRight'].map(cap).join(' ')
+    const controls=[[move,'Move'],[cap('rise'),'Up'],[cap('sink'),'Down'],[cap('fast'),'Fast'],[cap('slow'),'Slow'],[cap('flight'),'Land']]
+    update('hotbar','<div class="action">'+controls.map(([keys,label])=>'<span>'+keys+' '+label+'</span>').join(' &nbsp; ')+'</div>')
     $('reticle').className=''
     update('hints',settings.hints?'<div>Speed '+cap('faster')+' '+cap('slower')+'</div>'+hint('Level flight','level')+hint('Return','return')+hint('Share view','share')+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Map','map')+hint('Pause','back'):'')
   }else{
