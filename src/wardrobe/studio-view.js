@@ -174,15 +174,24 @@ function palette(i,values,list,label){
   </div>`
 }
 function picker(i,value,list,label,seed){
+  if(i===23){
+    // Imported styles can use any of 64 values. Keep the original byte
+    // until the player actually chooses a different style.
+    const at=beardStyle((value+.5)/64)
+    return `<span id="facialLabel">${label}</span>
+      <div class="facialStyles" role="radiogroup" aria-labelledby="facialLabel">
+        ${list.map((name,j)=>`<button type="button" data-edit="style" data-trait="${i}" value="${at===j?value:[44,18,5][j]}"
+          role="radio" tabindex="${at===j?0:-1}" aria-checked="${at===j}">${name}</button>`).join('')}
+      </div>`
+  }
   // Keep the standard clothing choices on their released byte values.
   const starter=i===37&&hasStarterOutfit(seed)
-  const at=i===23?beardStyle((value+.5)/64):starter&&value===0?-1:pickIndex(value,list.length)
-  const code=j=>i===23?[44,18,5][j]:middle(j,list.length)
+  const at=starter&&value===0?-1:pickIndex(value,list.length)
   const first=starter?`<option value="0" ${at===-1?'selected':''}>Starter outfit</option>`:''
   return `<label for="trait${i}">${label}</label>
     <div class="traitChoice">${step(i,label,-1)}
       <select id="trait${i}" aria-label="${label}" data-trait="${i}">${first}${list.map((name,j)=>
-    `<option value="${code(j)}" ${at===j?'selected':''}>${esc(name)}</option>`).join('')}</select>
+    `<option value="${middle(j,list.length)}" ${at===j?'selected':''}>${esc(name)}</option>`).join('')}</select>
     ${step(i,label,1)}</div>`
 }
 function slider(i,value,label){

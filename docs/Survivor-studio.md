@@ -10,13 +10,13 @@ Drag horizontally to rotate or vertically to pan. Use the mouse wheel, pinch, or
 
 In **Nose & lips**, zoom past the Face view to bring the nose tip and smile to the centre of the preview. Choose **Face** to return to the portrait.
 
-Open **Preview** to try Idle, Walk, Sprint or Talk, adjust the lighting or check six infection stages. The survivor starts healthy. The preview settings do not affect the survivor code.
+Open **Preview** to try Idle, Walk, Sprint or Talk, adjust the lighting or check six infection stages. **Back to editing** restores the previous camera angle, framing and pose. Lighting and infection remain available for comparison. The survivor starts healthy. The preview settings do not affect the survivor code.
 
 Choose **Bra + G-string** to remove the cosmetic outfit and open **Build**. The fitted bra and G-string stay opaque. **Outfit** puts the same clothes back on. You can switch between them without losing your edits. Selecting a different clothing style in **Look** shows that outfit. Both the survivor code and the game save remember the choice. Equipment you put on during play still appears.
 
 In **Look**, use the colour swatches for complexion, hair and eyes. The selected colour has a check mark and a name. Select a style by name or step through it with the arrows. Age displays the 64 appearance settings as adult years from 18 to 81. You can drag a slider or type the exact number into its value box.
 
-**Base hair colour** keeps your choice as the survivor ages. The small swatch below shows the shade at the current age, including any greying. For Hiker and Fisherman, **Hair → Facial hair** offers Clean shaven, Stubble and Beard. Only Beard has a length control. Existing survivor codes keep their appearance.
+**Base hair colour** keeps your choice as the survivor ages. The small swatch below shows the shade at the current age, including any greying. For Hiker and Fisherman, **Hair → Facial hair** shows **Clean shaven**, **Stubble** and **Beard** side by side. Click a style or use the arrow keys to switch. Only Beard has a length control. Existing survivor codes keep their appearance.
 
 The first three sliders in **Build** are **Breast**, **Waist** and **Hip**. Each reads from 0 to 63. Breast adjusts projection separately from **Chest width**, with 32 keeping the current physique’s natural contour.
 

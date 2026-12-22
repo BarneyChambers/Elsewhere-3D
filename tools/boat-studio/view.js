@@ -3,7 +3,7 @@ import {boatPlan} from '../../src/boats/plan.js'
 import {boatColours} from '../../src/boats/finish.js'
 import {icon,printIcons} from '../motor-pool/icons.js'
 import {BoatStudio} from './render.js'
-import {Gallery} from './cards.js'
+import {Gallery,bookmark} from './cards.js'
 import {bySeed,drives,hex,hullNames,knots,linkedOrder,trialLink,metres,outfits,readSaved,sampleFor,samples,savedKey,
   savedLimit,selectOrders,strip,title,writeSaved} from './library.js'
 import {download,glb,png,poster} from './exports.js'
@@ -31,8 +31,8 @@ function remember(){
 }
 function refreshSaved(){
   write('count',saved.size)
-  pressed(el('pin'),saved.has(boatCode(order)))
-  each('.bookmark',button=>pressed(button,saved.has(button.dataset.code)))
+  bookmark(el('pin'),boatIndex.get(order.key).name,saved.has(boatCode(order)),true)
+  each('.bookmark',button=>bookmark(button,button.dataset.name,saved.has(button.dataset.code)))
   el('saveFile').disabled=!saved.size
   el('lineup').disabled=!saved.size||!studio
 }

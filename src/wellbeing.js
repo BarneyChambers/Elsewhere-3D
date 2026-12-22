@@ -127,8 +127,10 @@ export function personalAction(g,command){
     if(!g.advance(15,'exercise'))return false
     g.energy-=8;g.stamina-=25
     w.strain=Math.min(100,w.strain+(w.trait==='studious'?48:35))
+    const before=g.skills.fitness||0
     g.train('fitness',balanced(g)?12:8)
-    g.message('Finished a circuit · '+Math.ceil(w.strain)+' strain')
+    const gain=Number((g.skills.fitness-before).toFixed(2))
+    g.message('Fitness level '+g.skill('fitness')+' · +'+gain+' XP · '+Math.ceil(w.strain)+'% strain')
     return true
   }
   const choices=kind==='background'?backgrounds:kind==='trait'?traits:null

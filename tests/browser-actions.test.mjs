@@ -183,3 +183,17 @@ test('backup notices remain distinct from checkpoint receipts and cancellation c
     }
   }
 })
+
+test('solo pause keeps the visible action order through the export and exit choices',t=>{
+  const host={querySelectorAll:()=>[]}
+  documentFor(t,{getElementById:()=>host})
+  for(const mode of ['survival','explore']){
+    const game=world({mode})
+    panel({panelId:'pause',game})
+    assert.match(host.innerHTML,/class="sheet soloPause"/)
+    const order=Array.from(host.innerHTML.matchAll(/data-do="([^"]+)"/g),m=>m[1])
+    assert.deepEqual(order,['close','resume','flight','photo',...(mode==='explore'?['photo:sky']:[]),
+      'atlas','guide','settings','recovery','export','home'])
+    assert.match(host.innerHTML,/Save and quit.*Save files include/)
+  }
+})

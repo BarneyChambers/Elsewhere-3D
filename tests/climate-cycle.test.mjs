@@ -88,7 +88,7 @@ test('weather controls isolate photographs, reject survival edits and persist ex
 
 test('time scrubbing moves the clouds repeatably and applies the same sky as the preview',()=>{
   const g=world({mode:'explore'})
-  const scene=Object.create(g),live=g.weatherFlow.slice()
+  const scene=Object.create(g),live=g.weatherFlow.slice(),tide=g.space.waterClock
   scene.photo={game:g}
   setWeather(scene,{minute:390,sky:'Clear'})
   const dawn=scene.weatherFlow.slice()
@@ -101,7 +101,9 @@ test('time scrubbing moves the clouds repeatably and applies the same sky as the
   setWeather(scene,{minute:1060})
   assert.deepEqual(scene.weatherFlow,sunset)
   assert.deepEqual(g.weatherFlow,live)
+  assert.equal(g.space.waterClock,tide)
   setWeather(g,{minute:1060,sky:'Clear'})
+  assert.equal(g.space.waterClock,1060)
   assert.deepEqual(g.weatherFlow,sunset)
 })
 

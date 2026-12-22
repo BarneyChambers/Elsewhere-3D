@@ -84,3 +84,11 @@ test('exploration never claims passive damage or healing',()=>{
   assert.doesNotMatch(conditionAdvice(g).join(' '),/draining|is recovering/)
   assert.match(consumptionWarning(g,items.dirty),/damage is off/)
 })
+
+test('fever predictions use the game clock and carry rounded hours into days',()=>{
+  const g=world({mode:'horde',testKit:false})
+  for(const [infection,expected] of [[9,'2 in-game days and 1 hour'],[55.3,'1 in-game day'],[98,'1 in-game hour'],[99,'30 in-game minutes'],[99.89,'1 in-game minute']]){
+    g.infection=infection
+    assert.ok(conditionAdvice(g).includes('Infection grows. Fever begins in about '+expected+'.'),infection)
+  }
+})

@@ -3,7 +3,7 @@ import {campIntegrity,healing} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
-import {freshCondition,nourish,dress,recover,learning,study} from './wellbeing.js'
+import {freshCondition,nourish,dress,recover,learning,study,areas} from './wellbeing.js'
 import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
@@ -93,9 +93,14 @@ export class Survival {
   get capacity(){return kgLimit(this)}
   get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
-  message(text,duration=3.35){
+  clearMessage(group){
+    const i=this.messages.findIndex(m=>m.group===group)
+    if(i>=0)this.messages.splice(i,1)
+  }
+  message(text,duration=3.35,group){
+    if(group)this.clearMessage(group)
     if(this.messages.at(-1)?.text===text)this.messages.pop()
-    this.messages.push({text,until:this.time+duration})
+    this.messages.push({text,until:this.time+duration,group})
     if(this.messages.length>4)this.messages.shift()
   }
   log(text){
@@ -243,7 +248,8 @@ export class Survival {
       this.addDrop(this.p,'dropped',null,{[it.returns]:1})
       this.message(items[it.returns].name+' left at your feet')
     }
-    if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
+    if(it.bleed&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left')
+    else if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
     this.checkMission()
     return true
   }

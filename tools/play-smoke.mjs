@@ -232,13 +232,47 @@ try{
   await snap('sighted-warning')
   record('the scout left the house and the warning cleared the gun sights',{range,seconds})
   await p.keyboard.press('Escape')
-  for(const name of ['Elsewhere','Motor Pool','Wardrobe']){
+  for(const name of ['Elsewhere','Motor Pool','Boat Yard','Wardrobe']){
     const study=await context.newPage()
     study.setDefaultTimeout(30000)
     study.on('pageerror',e=>evidence.errors.push(name+': '+e.message))
     const atlas=name==='Elsewhere'
     const path=atlas?resolve('Elsewhere/Elsewhere.html'):join(dist,name+'.html')
     await study.goto(pathToFileURL(path).href+'?capture=off')
+    if(name==='Motor Pool'||name==='Boat Yard'){
+      const pool=name==='Motor Pool'
+      const saved=study.locator('nav [data-page=saved]'),pin=study.locator('#pin')
+      if(!pool)assert.equal(await pin.getAttribute('title'),'Save Blue Watch (S)')
+      await study.keyboard.press('s')
+      assert.equal(await pin.getAttribute('aria-pressed'),'true')
+      if(!pool)assert.equal(await pin.getAttribute('title'),'Remove Blue Watch from Saved (S)')
+      await saved.click()
+      const remove=study.locator(pool?'#grid .fav':'#cards .bookmark')
+      if(pool){
+        await study.fill('#find','no such vehicle')
+        assert.equal(await remove.count(),0)
+        assert.ok(await study.locator('#noMatches').isVisible())
+        await study.fill('#find','')
+      }else{
+        assert.equal(await remove.getAttribute('title'),'Remove Blue Watch from Saved')
+        assert.equal(await remove.getAttribute('aria-label'),await remove.getAttribute('title'))
+      }
+      await remove.press('Enter')
+      assert.ok(await study.locator('#import:focus').isVisible())
+      await study.keyboard.press('Tab')
+      assert.ok(await study.locator('#empty [data-page=catalogue]:focus').isVisible())
+      if(pool){
+        assert.equal(await study.locator('#find').isVisible(),false)
+        await study.keyboard.press('Enter')
+        const cards=study.locator('#grid .fav')
+        for(let i=0;i<3;i++)await cards.nth(i).click()
+        await saved.click()
+        const next=await remove.nth(2).getAttribute('data-code')
+        await remove.nth(1).press('Enter')
+        assert.equal(await study.locator('#grid .open:focus + .fav').getAttribute('data-code'),next)
+      }else assert.equal(await pin.getAttribute('title'),'Save Blue Watch (S)')
+      record(name+' bookmarks and keyboard focus')
+    }
     if(atlas){
       await study.locator('[data-panel="help"]').click()
       await study.locator('#help .licence-list > summary').click()

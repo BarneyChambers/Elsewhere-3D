@@ -59,6 +59,12 @@
 #menu .button:hover,#menu .button:focus-visible{transform:translateX(.21em);color:white;outline:none;filter:brightness(1.16)}
 :root[data-motion=reduced] #menu .button:is(:hover,:focus-visible){transform:none}
 #menu .button:not(.primary):hover:before,#menu .button:not(.primary):focus-visible:before{background:linear-gradient(90deg,#9a2e21da,#d83d220c);border:0;box-shadow:inset 3px 0 #ffb747}
+#home #menu button:focus-visible{outline:3px solid #fff2c4;outline-offset:-3px;box-shadow:inset 0 0 0 5px #071d27}
+#home button:active:is(:hover,:focus-visible){filter:brightness(.73) saturate(1.5)}
+#home[data-more] #home-footer::before{
+  content:'More choices ↓';position:absolute;left:1.6vw;bottom:100%;color:var(--warm);
+  background:#031a2df5;border-top:1px solid;padding:1px 8px;font:600 16px/1.25 Barlow;pointer-events:none
+}
 #home-footer{bottom:max(22px,4.1vh);right:3.3vw;align-items:end}
 #home .version{font:400 clamp(14px,1.11vw,22px) var(--credit);color:#f1d9b5c9;letter-spacing:.134em}
 #home .version b{font-weight:400;color:#ffe9c5;text-shadow:0 1px 3px #160d07,0 0 7px #160d07;user-select:text}
@@ -76,6 +82,11 @@
 #panel{background:linear-gradient(110deg,#031a2de8,#04162083);backdrop-filter:blur(4px)}
 .sheet,#panel .talk{background:radial-gradient(ellipse at top left,#163b49f9,#071e2afa 66%,#071623fc),#061e28;border:1px solid #ebbd7e;box-shadow:inset 0 0 0 4px #071923,inset 0 0 0 5px #c78d4b7a,0 21px 74px #0009;scrollbar-color:#d99648 #0b2330}
 .sheet header .eyebrow,#loading .eyebrow{font:400 18px/1.12 var(--credit);letter-spacing:.106em}
+.soloPause .stack{grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr))}
+.soloPause .stack .button{gap:10px;padding-inline:12px}
+.soloPause .stack .button:last-child:nth-child(odd){grid-column:1/-1}
+.soloPause .stack+.note{margin-top:10px}
+#panel[data-more] .soloPause .eyebrow::after{content:'More below ↓';color:var(--paper)}
 .sheet header .eyebrow.mapSeed{font:500 clamp(11px,1.04vw,15px)/1.4 Mono,monospace;text-transform:none;overflow-wrap:anywhere;letter-spacing:.025em;user-select:text}
 .mapTools{flex-wrap:wrap;margin-bottom:14px}
 .mapTools .tools{flex-wrap:wrap}
@@ -167,7 +178,9 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .skyTools{position:absolute;right:4%;top:calc(5% + 79px);display:grid;justify-items:end;gap:6px;z-index:1;cursor:auto}
 #skyToggle{font:20px var(--credit);letter-spacing:.05em;min-height:39px;background:#061e2be8;padding:6px 13px;border:1px solid #f6b65080}
 #skyToggle:hover,#skyToggle[aria-expanded="true"]{color:#fff1ca;background:#93291e}
-.skyForm{width:min(333px,92vw);padding:15px;background:linear-gradient(155deg,#0e3347f2,#041420f5 87%);border:1px solid #f6b65096;display:grid;gap:12px;max-height:calc(90vh - 218px);overflow:auto;box-shadow:0 4px 18px #0003}
+.skyForm{width:min(333px,92vw);padding:15px;background:linear-gradient(155deg,#0e3347f2,#041420f5 87%);border:1px solid #f6b65096;display:grid;grid-template-rows:auto minmax(66px,1fr) auto;gap:12px;max-height:calc(90vh - 218px);overflow:auto;box-shadow:0 4px 18px #0003}
+.skyOptions{display:grid;gap:inherit;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--warm) var(--ink);touch-action:pan-y}
+.skyOptions :focus-visible{outline-offset:-2px}
 .skyForm output{font:400 24px/1 var(--credit);color:#ffe2a4;letter-spacing:.052em}
 .skyForm .square{height:29px;width:29px}
 .skyForm .split{align-items:center}
@@ -183,8 +196,10 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .skyForm .primary{justify-content:center;font-size:21px;min-height:39px}
 #photo:has(.photoFocus[hidden]) .skyTools{top:5%}
 @media(max-width:760px),(max-height:622px){
-  .skyTools{top:3%;right:2%}
-  .skyForm{max-height:calc(92vh - 120px);gap:7px}
+  .skyTools,#photo:has(.photoFocus[hidden]) .skyTools{top:3%;right:2%}
+  .skyForm{max-height:calc(92vh - 120px);padding:9px;gap:6px}
+  .skyForm .primary{padding-block:6px}
+  .skyForm .sunPresets button{padding:4px 3px;gap:2px}
   .photoFocus{top:auto;bottom:26%}
   .photoTitle span:not(#shotTime){display:none}
   #photo:has(#skyForm:not([hidden])) .photoFocus{visibility:hidden}
