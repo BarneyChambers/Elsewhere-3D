@@ -91,12 +91,18 @@ export function playGlossary(settings={},keys=bindings){
 
 // Keep interactive help out of the wiki's action/setting catalogue. Render
 // the shared instructions only when their result page is visible.
-const topics=helpTopics.map(topic=>({kind:'Help',name:topic.title,id:topic.id,topic}))
+const topics=helpTopics.map(topic=>({
+  kind:'Help',id:topic.id,topic,
+  name:topic.id==='launch'?'Start, save or continue an offline game':topic.title
+}))
 const aliases={
   Help:{
-    backup:['save','save game','save and quit','export save','backup'],
-    restore:['load','load file','load game','import save','restore save','save','save game'],
-    missing:['missing save','lost save','save']
+    launch:['save and quit','saved games','saved game','continue','how to save','saving'],
+    backup:['save','save game','export','export save','export latest save','backup'],
+    restore:['load','load file','load game','load save','save file','import','import save','import survivor',
+      'open as a copy','explore world only','restore save','save','save game'],
+    missing:['missing save','lost save','save'],
+    problems:['progress not saved','retry save','leave without saving']
   },
   Action:{pack:['inventory'],quickPack:['inventory'],sprint:['run','running']}
 }

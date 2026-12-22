@@ -167,6 +167,29 @@ test('save and load queries expose the guide instructions in one disclosure with
   assert.equal(searchGlossary(rows,'camera').length,7)
 })
 
+test('save menu labels lead to the help topic that explains the selected action',()=>{
+  const rows=playGlossary()
+  const labels={
+    launch:['Saved games','Save and quit','Continue'],
+    backup:['Export','Export save'],
+    restore:['Load file','Import','Import survivor','Open as a copy','Explore world only'],
+    problems:['Progress not saved','Retry save','Leave without saving']
+  }
+  for(const [id,queries] of Object.entries(labels)){
+    for(const query of queries){
+      const [first]=searchGlossary(rows,query)
+      assert.equal(first?.id,id,query)
+      assert(termHTML(first).includes(query),query)
+      assert.equal(searchGlossary(rows,query,'Help')[0]?.id,id,query)
+    }
+  }
+  for(const q of ['  SAVE   AND QUIT ','saved game','how to save','saving']){
+    assert.match(termHTML(searchGlossary(rows,q)[0]),/<summary>[^<]*save[^<]*<\/summary>.*Save and quit.*Continue.*Saved games/)
+  }
+  for(const q of ['load save','save file'])assert.equal(searchGlossary(rows,q)[0]?.id,'restore')
+  assert.equal(searchGlossary(rows,'export latest save')[0]?.id,'backup')
+})
+
 test('common action names rank the matching shortcut first and follow assigned keys',()=>{
   const keys=new KeyBindings()
   assert(keys.assign('pack',0,'Numpad4').ok)
