@@ -18,11 +18,13 @@ export function experimentHTML(game){
     <button class="button" id="skyToggle" aria-controls="skyForm" aria-expanded="false">${icon('clear',19)}<span>Time &amp; weather</span></button>
     <section id="skyForm" class="skyForm" aria-label="Time and weather" hidden>
       <div class="split"><output id="lightReading" for="sunClock"></output><button class="square" id="skyReset" aria-label="Restore live lighting" title="Restore live lighting">${icon('back',18)}</button></div>
-      <label class="clockDial"><input type="range" id="sunClock" aria-label="Time of day" min="0" max="1439" step="1"></label>
-      <div class="sunPresets">${times.map(([key,t])=>`<button data-time="${t}" title="${hhmm(t)}">${key}</button>`).join('')}</div>
-      <div class="sunPresets skyList">${options.map(name=>`<button data-sky="${name}" aria-pressed="false">${name!=='Auto'?icon(name.toLowerCase(),16):icon('globe',16)}<span>${name}</span></button>`).join('')}</div>
-      ${game.mode==='explore'?`<label class="rateSelect">Clock speed<select aria-label="Clock speed" id="skyRate">${rates.map(rate=>`<option value="${rate}">${rate===0?'Freeze clock':rate===1?'Normal':rate+'× time'}</option>`).join('')}</select></label>
-      <button type="button" class="button primary" data-do="use-sky">${icon('play',17)} Apply and play</button>`:
+      <div class="skyOptions">
+        <label class="clockDial"><input type="range" id="sunClock" aria-label="Time of day" min="0" max="1439" step="1"></label>
+        <div class="sunPresets">${times.map(([key,t])=>`<button data-time="${t}" title="${hhmm(t)}">${key}</button>`).join('')}</div>
+        <div class="sunPresets skyList">${options.map(name=>`<button data-sky="${name}" aria-pressed="false">${name!=='Auto'?icon(name.toLowerCase(),16):icon('globe',16)}<span>${name}</span></button>`).join('')}</div>
+        ${game.mode==='explore'?`<label class="rateSelect">Clock speed<select aria-label="Clock speed" id="skyRate">${rates.map(rate=>`<option value="${rate}">${rate===0?'Freeze clock':rate===1?'Normal':rate+'× time'}</option>`).join('')}</select></label>`:''}
+      </div>
+      ${game.mode==='explore'?`<button type="button" class="button primary" data-do="use-sky">${icon('play',17)} Apply and play</button>`:
       '<p class="note">These settings only affect your photo.</p>'}
     </section>
   </div>`
@@ -55,6 +57,12 @@ export class SkyControls{
   show(on){
     this.panel.hidden=!on
     this.toggle.setAttribute('aria-expanded',String(on))
+  }
+  dismiss(){
+    if(this.panel.hidden)return false
+    this.show(false)
+    this.toggle.focus()
+    return true
   }
   change(edit){
     setWeather(this.photo.scene,edit)

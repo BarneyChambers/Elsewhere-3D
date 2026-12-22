@@ -14,7 +14,9 @@ function choices(g,selected,kind,table){
     const id=kind+'/'+key
     const label=choice.note||choice.skills.map(s=>skills[s]).join(' and ')+' earn 25% more XP.'
     const preview=selected===id
-    return '<div class="setting"><div><strong>'+esc(choice.name)+'</strong>'+note(label)+'</div>'+
+    // The chosen row is a safe focus stop after the other choices vanish.
+    const summary=current?' id="chosen-'+kind+'" tabindex="0" role="group" aria-label="'+esc(choice.name+' · Chosen')+'"':''
+    return '<div class="setting personalChoice"'+summary+'><div><strong>'+esc(choice.name)+'</strong>'+note(label)+'</div>'+
       (current?'<b>Chosen</b>':preview?action(id,'Confirm','check'):button('select:'+id,'Select','arrow'))+'</div>'
   }).join('')
 }

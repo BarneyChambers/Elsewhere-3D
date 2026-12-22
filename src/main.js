@@ -49,7 +49,7 @@ import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,quickAid,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
+import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {controlActions} from './control-actions.js'
@@ -162,6 +162,7 @@ class App{
     this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
     this.events();this.home()
+    watchOverflow($('menu').parentElement,{watchChildren:true})
     requestAnimationFrame(t=>this.loop(t))
     const linked=()=>{
       const room=inviteRoom(location.hash)
@@ -1287,6 +1288,11 @@ class App{
       }
       panel(this)
       $('panel').querySelector('.sheet').scrollTop=scroll
+      const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
+      if(chosen){
+        chosen.focus({preventScroll:true})
+        chosen.scrollIntoView({block:'nearest'})
+      }
       if(k==='exercise'&&this.circuitResult){
         $('panel').querySelector('.trainingResult')?.scrollIntoView({block:'nearest'})
         return
@@ -1607,6 +1613,8 @@ class App{
       this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true
       if(this.panelId==='saves')updateSaveStep()
       if(this.panelId==='map')this.map.draw()
+      if(this.panelId==='journal'&&this.group==='Skills')
+        document.activeElement?.closest('.personalChoice')?.scrollIntoView({block:'nearest'})
       if(this.panelId==='pack')showPackStage(this)
       if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)
     })
@@ -1681,7 +1689,11 @@ class App{
           if(key==='Escape'){e.preventDefault();$('panel').querySelector('[data-back]').click()}
           return
         }
-        if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
+        if(key==='Escape'&&this.panelId){
+          e.preventDefault()
+          if(!e.repeat&&!this.photo?.sky.dismiss())this.close()
+          return
+        }
         if(this.photo){
           if(key==='KeyK'&&!e.repeat)this.close()
           else if(key==='KeyH'||!e.target.matches('input,select'))this.photo.key(key)
