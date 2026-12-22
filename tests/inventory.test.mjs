@@ -390,6 +390,20 @@ test('the single-column Backpack keeps Close and Vicinity above the fold when it
   assert.match(locker,/align-self:(?:safe center|start)/)
 })
 
+test('Vicinity passes vertical scrolling to the Backpack when empty or too short to scroll',t=>{
+  const {click,html}=openPack(t,{water:2})
+  const empty=/<div class="invScroll" id="nearList"><div class="noVic">.*?Nothing in reach/s
+  assert.match(html(),empty)
+  click('drop:water')
+  assert.doesNotMatch(html(),empty)
+  assert.match(html(),/<div class="invScroll" id="nearList"><section class="vicSource".*?data-inv="take:0:water"/s)
+  click('take:0:water',1,650)
+  assert.match(html(),empty)
+  const css=readFileSync(new URL('../src/inventory.css',import.meta.url),'utf8')
+  assert.match(css,/\.invScroll\{[^}]*overflow-y:auto[^}]*overscroll-behavior:contain/)
+  assert.match(css,/#nearList\{[^}]*overscroll-behavior-y:auto/)
+})
+
 test('base clothes explain a visible slot without granting a droppable item or pockets',t=>{
   const {g,click,html}=openPack(t,{},g=>{
     g.outfit='hiker'

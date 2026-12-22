@@ -66,6 +66,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invButton.gold:hover{background:#ffdd8c}
 .invButton.smallGold{font-size:15px;color:var(--warm);padding:6px 8px;margin-right:6px}
 .invScroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#bf9d69 #0a2332;min-height:0;flex:1;overscroll-behavior:contain}
+/* Scroll nearby items first, then let the Backpack reach the pockets below. */
+#nearList{overscroll-behavior-y:auto}
 .invScroll>*+*{margin-top:12px}
 .invSub{padding:10px 0 8px;border-top:1px solid var(--hair);color:#edbd74}
 .invSub strong{font:400 clamp(17px,1.45vw,24px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.073em}
