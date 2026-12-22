@@ -6,8 +6,8 @@ import {startAgain} from '../src/load-control.js'
 import {SurvivorDraft,studioIdentity} from '../src/wardrobe/studio-draft.js'
 import {decodeDNA,generateDNA,fields,groups} from '../src/wardrobe/dna.js'
 import {underwearField,breastField} from '../src/wardrobe/physique.js'
-import {features} from '../src/wardrobe/portrait.js'
-import {studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
+import {features,hairTones} from '../src/wardrobe/portrait.js'
+import {hairPreview,studioHTML,traitRows} from '../src/wardrobe/studio-view.js'
 
 const rigs={hiker:'Hiker','female-mechanic':'Mechanic',fisherman:'Fisherman'}
 const start={dna:generateDNA(55),outfit:'female-mechanic'}
@@ -214,6 +214,8 @@ test('studio exposes labelled navigation, accessible colour choices and matching
   assert.match(html,/aria-label="Reset look"/)
   assert.match(html,/aria-label="Zoom out"/)
   assert.match(html,/aria-label="Zoom in"/)
+  assert.match(html,/drag up or down to pan/i)
+  assert.match(html,/Drag ↕ to pan/)
   const rows=traitRows(d,'Build')
   for(const i of groups.Build){
     assert(rows.includes('aria-label="'+fields[i]+'"'))
@@ -236,6 +238,30 @@ test('close-up inspection clears hats and glasses without changing clothing or t
     assert.deepEqual(clear.traits,original.traits)
     assert.deepEqual(clear.state.items,original.state.items.filter(g=>!slots.has(garments[g.id].slot)))
     assert.deepEqual(studioIdentity(dna,3,false).state,original.state)
+  }
+})
+
+test('the age preview follows the rendered hair shade without recolouring a selected swatch',()=>{
+  const d=draft()
+  for(const [i,base] of hairTones.entries()){
+    d.trait(1,i*8)
+    for(let age=0;age<64;age++){
+      d.trait(0,age)
+      const {state,traits}=identity(d.code),{hair}=features(state,true,traits)
+      const preview=hairPreview(traits)
+      assert(preview.includes('--tone:#'+hair.toString(16)))
+      assert(preview.includes((hair===base?'No greying':'Greying')+' at '+(18+age)))
+    }
+  }
+  d.trait(1,15)
+  const code=d.code
+  for(const section of ['Look','Hair']){
+    const rows=traitRows(d,section)
+    assert.match(rows,/Base hair colour<\/span><span>Black/)
+    assert.match(rows,/aria-label="Base hair colour" aria-describedby="hairShade"/)
+    assert.match(rows,/aria-label="Black"[^>]+aria-checked="true"[^>]+--tone:#221d1b/)
+    assert.match(rows,/id="hairShade"[^<]*><span[^>]+>Greying at 81/)
+    assert.equal(d.code,code)
   }
 })
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {Object3D,PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
+import {Matrix4,Object3D,PerspectiveCamera,Scene,Vector3,Vector4} from 'three'
 import {applyDisplay,displayDefaults,flashesAllowed,loadDisplay} from '../src/display-options.js'
 import {panel,settingsContent} from '../src/panels.js'
 import {LampPool} from '../src/local-lights.js'
@@ -206,6 +206,36 @@ test('zooming out after a vertical drag and using Full body both frame wide and 
     fitting.setView(false)
     fitting.draw(300,false)
     visible()
+  }
+})
+
+test('Nose & lips keeps the nose tip and smile in frame throughout six zoom steps',()=>{
+  for(const [width,height] of [[778,636],[320,155],[295,495]]){
+    const fitting=survivorPreview(width,height)
+    const {head}=fitting.rig
+    fitting.draft={}
+    fitting.section='Profile'
+    fitting.trackHead(head,new Matrix4())
+    fitting.setView(true)
+    fitting.dirty=false // Project the landmarks without generating a dressed mesh.
+    const project=(x,y,z)=>head.localToWorld(new Vector3(x,y,z)).project(fitting.cam)
+    for(let i=0;i<=6;i++){
+      if(i)fitting.zoomBy(1.36)
+      for(const yaw of [-.46,0,.46]){
+        head.rotation.set(.06,yaw,.04)
+        fitting.force=true
+        fitting.draw(100,false)
+        // Cover short and long faces, the nose tip, and both lip corners.
+        for(const [x,y,z] of [[0,.07,.175],[0,.058,.16],[-.027,.041,.146],[.027,.041,.146],[0,.02,.154]]){
+          const p=project(x,y,z)
+          assert(Math.abs(p.x)<.95&&Math.abs(p.y)<.95&&Math.abs(p.z)<1,JSON.stringify({i,width,yaw,p}))
+        }
+      }
+    }
+    fitting.section='Eyes'
+    fitting.force=true
+    fitting.draw(100,false)
+    assert(Math.abs(project(0,.104,.066).y)<.01)
   }
 })
 

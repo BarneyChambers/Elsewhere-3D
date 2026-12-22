@@ -164,6 +164,14 @@ export class Fitting{
     }
     this.force=true
   }
+  trackHead(head,inverse){
+    // Both targets follow the animated head. Tailor places the eyes 101 mm
+    // above the joint, with the nose tip and lips 35–65 mm below the eyes.
+    const basis=new THREE.Matrix3().setFromMatrix4(inverse)
+    this.rig.head=head
+    this.rig.focus=new THREE.Vector3(0,.104,.066).applyMatrix3(basis)
+    this.rig.profileFocus=new THREE.Vector3(0,.05,.137).applyMatrix3(basis)
+  }
   async load(name){
     if(this.rig?.name===name&&this.pending===name){this.refresh();return}
     const ticket=++this.ticket
@@ -178,9 +186,7 @@ export class Fitting{
       const {root,mesh,animations}=rig
       const head=mesh.skeleton.getBoneByName('Head')
       const inverse=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
-      // Follow the centre of the skull, including animation and yaw.
-      this.rig.head=head
-      this.rig.focus=new THREE.Vector3(0,.104,.066).applyMatrix3(new THREE.Matrix3().setFromMatrix4(inverse))
+      this.trackHead(head,inverse)
       this.face=new Expression(name)
       this.dirty=true
       this.scene.add(root)
@@ -311,8 +317,11 @@ export class Fitting{
     const follow=1-THREE.MathUtils.smoothstep(1/this.zoom,1/faceZoom,1)
     const target=(this.target??=new THREE.Vector3()).set(0,.94,0)
     if(follow){
-      const head=this.rig.head.localToWorld((this.headPoint??=new THREE.Vector3()).copy(this.rig.focus))
-      target.lerp(head,follow)
+      const point=(this.headPoint??=new THREE.Vector3()).copy(this.rig.focus)
+      if(this.draft&&this.section==='Profile'&&this.zoom>faceZoom){
+        point.lerp(this.rig.profileFocus,THREE.MathUtils.smoothstep(this.zoom,faceZoom,faceZoom*2))
+      }
+      target.lerp(this.rig.head.localToWorld(point),follow)
     }
     target.y+=this.pan
     const distance=Math.max(.66*faceZoom,2.95/this.cam.aspect)/this.zoom

@@ -3,7 +3,7 @@ import {fields,groups,profiles,cuts,pickIndex} from './dna.js'
 import {bodyTypes,physique,underwearField} from './physique.js'
 import {presets} from './catalogue.js'
 import {hasStarterOutfit} from './identity.js'
-import {beardStyle,haircuts,hairTones,irisTones,skinTones} from './portrait.js'
+import {beardStyle,haircuts,hairShade,hairTones,irisTones,skinTones} from './portrait.js'
 
 const paths={
   Look:'M4 21v-2c0-3 3-5 8-5s8 2 8 5v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M20 3v5m-2.5-2.5h5',
@@ -60,7 +60,7 @@ function stage(app,rigs){
       </div>
       ${button('preview','Preview','camera','stagePreview','aria-expanded="false" aria-controls="studioPreview"')}
     </div>
-    <div id="stand" tabindex="0" role="group" aria-label="3D survivor. Drag sideways or use left and right arrows to turn. Use plus and minus to zoom or Home for full body.">
+    <div id="stand" tabindex="0" role="group" aria-label="3D survivor. Drag sideways or use left and right arrows to turn. In the studio, drag up or down to pan. Use plus and minus to zoom or Home for full body.">
       <span id="stageStatus" role="status"></span>
       <button id="restoreFrame" type="button" hidden>${symbol('reset')} Full body</button>
     </div>
@@ -73,7 +73,7 @@ function stage(app,rigs){
         <button type="button" id="faceView">${symbol('Face')} Face</button>
       </div>
       ${button('headgear','Show headgear','Eyes','headgearPreview','hidden')}
-      <span class="turnHint">${symbol('rotate',16)} Drag to turn</span>
+      <span class="turnHint"><span>Drag ↔ to turn</span><span>Drag ↕ to pan</span></span>
       <div class="zoomSteps" role="group" aria-label="Zoom">
         ${button('zoomOut','Zoom out','minus','iconOnly')}${button('zoomIn','Zoom in','plus','iconOnly')}
       </div>
@@ -149,21 +149,28 @@ const names={
   37:cuts.map(n=>presets[n-1].name)
 }
 const tones={1:hairTones,2:irisTones,36:skinTones}
-const words={2:'Eye colour',37:'Clothing style'}
+const words={1:'Base hair colour',2:'Eye colour',37:'Clothing style'}
 function choices(index,styles){
   if(index!==21)return names[index]
   return styles.map((name,i)=>name[0].toUpperCase()+name.slice(1)+(styles.indexOf(name)!==i?' II':''))
 }
 const middle=(i,count)=>Math.floor((i+.5)*64/count)
-function palette(i,value,list,label){
-  const at=pickIndex(value,list.length)
+const hex=colour=>'#'+colour.toString(16).padStart(6,'0')
+export function hairPreview(values){
+  const base=hairTones[pickIndex(values[1],hairTones.length)]
+  const shade=hairShade(base,((values[0]+.5)/64)**2)
+  return `<span style="--tone:${hex(shade)}">${shade===base?'No greying':'Greying'} at ${values[0]+18}</span>`
+}
+function palette(i,values,list,label){
+  const at=pickIndex(values[i],list.length)
   return `<div class="palette">
     <div class="swatchLabel"><span>${label}</span><span>${list[at]}</span></div>
-    <div class="swatches" role="radiogroup" aria-label="${label}">
+    <div class="swatches" role="radiogroup" aria-label="${label}"${i===1?' aria-describedby="hairShade"':''}>
       ${list.map((name,j)=>`<button type="button" data-edit="tone" data-trait="${i}" value="${middle(j,list.length)}"
         role="radio" aria-label="${name}" title="${name}" tabindex="${at===j?0:-1}" aria-checked="${at===j}"
-        style="--tone:#${tones[i][j].toString(16).padStart(6,'0')}">${at===j?symbol('check',17):''}</button>`).join('')}
+        style="--tone:${hex(tones[i][j])}">${at===j?symbol('check',17):''}</button>`).join('')}
     </div>
+    ${i===1?`<div id="hairShade">${hairPreview(values)}</div>`:''}
   </div>`
 }
 function picker(i,value,list,label,seed){
@@ -181,7 +188,7 @@ function picker(i,value,list,label,seed){
 function slider(i,value,label){
   // Age uses the same 64 stored steps as other fields, shown in adult years.
   const min=i===0?18:0
-  const bounds='min="'+min+'" max="'+(min+63)+'" value="'+(value+min)+'"'
+  const bounds='min="'+min+'" max="'+(min+63)+'" value="'+(value+min)+'"'+(i===0?' aria-describedby="hairShade"':'')
   return `<label for="trait${i}">${label}</label>
     <input id="trait${i}" aria-label="${label}" data-trait="${i}" type="range" ${bounds} style="--progress:${100*value/63}%">
     <input type="number" aria-label="${label} value" data-number="${i}" ${bounds} inputmode="numeric">`
@@ -201,7 +208,7 @@ export function traitRows(draft,group){
     if(i===32&&!['bob','lob','waves','fringe','coils','ponytail','braid','plaits'].includes(style))return ''
     if(i===37&&values[underwearField])return ''
     const list=choices(i,styles),label=words[i]||fields[i],locked=draft.locks.has(i)
-    const control=tones[i]?palette(i,values[i],list,label):list?picker(i,values[i],list,label,seed):slider(i,values[i],label)
+    const control=tones[i]?palette(i,values,list,label):list?picker(i,values[i],list,label,seed):slider(i,values[i],label)
     const title=subheads[group]?.[i]
     return `${title?`<h4>${title}</h4>`:''}<div class="trait" data-row="${i}">
       <div class="dnaRow ${tones[i]?'toneRow':list?'choiceRow':'rangeRow'}">
