@@ -159,9 +159,9 @@ function journal(app,g){
   let html
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
-    html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
-    html+=conditionPanel(g)+closetPanel(g)+garmentPanel(g)
-  }else if(group==='Skills')html=skillPanel(g)+practicePanel(g,app.selected)
+    const meters='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
+    html=conditionPanel(g,meters,app.treated)+closetPanel(g)+garmentPanel(g)
+  }else if(group==='Skills')html=skillPanel(g)+practicePanel(g,app.selected,app.circuitResult)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,
