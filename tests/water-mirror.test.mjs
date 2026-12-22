@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {mirrorCamera,reusableMirror} from '../src/water-mirror.js'
+import {readFileSync} from 'node:fs'
+import {World} from '../Elsewhere/src/world.js'
+import {canyonSample} from '../Elsewhere/src/canyons.js'
+import {Land} from '../src/tiles.js'
+import {Space} from '../src/space.js'
+import {add,centerBox,facing,right,SIZE,tile} from '../src/geo.js'
+import {flat} from './fixture.mjs'
+import {mirrorCamera,mirrorDatum,reusableMirror} from '../src/water-mirror.js'
 
 function lens(level=0,yaw=.28,pitch=.26,roll=0){
   const c=new PerspectiveCamera(68,1.72,.065,8200)
@@ -87,4 +94,49 @@ test('steep, skyward and barely emerged views retain invertible finite projectio
       close(projected.distanceTo(ray),0)
     }
   }
+})
+
+test('the reflected eye follows the Oxbow and canyon water from the dry approach to the edge',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  for(const id of ['oxbow','riverbank']){
+    const {p,yaw}=JSON.parse(readFileSync(new URL('../assets/postcards/'+id+'.json',import.meta.url)))
+    const bend=id==='oxbow',u=bend?facing(yaw):right(yaw)
+    const space=new Space(),start=add(p,u,bend?46:0)
+    space.add(land.generate(...start.map(tile),0))
+    const water=bend?w.waterscapesIn(centerBox(p,1))[0].features.find(f=>f.waterscape.part==='oxbow'):w.canyon('gorge')
+    for(const distance of bend?[46,49,54,60,65,69]:[0,-4,-8,-11]){
+      const q=add(p,u,distance),level=bend?water.level:canyonSample(water,...q).level
+      const cam=lens(),mirror=cam.clone()
+      cam.position.y=space.height(q)+1.02
+      mirrorCamera(mirror,cam,mirrorDatum(space,q),false)
+      // Vertical scale of a short reflection at grazing incidence. An
+      // eye on the surface collapses the whole channel onto a single row.
+      const scale=(cam.position.y-level)/(level-mirror.position.y)
+      assert.ok(scale>.8&&scale<1.25,id+' at '+distance+' m: '+scale)
+    }
+  }
+})
+
+test('the bank mirror crosses sectors but skips isolated, tidal and unrelated wet cells',()=>{
+  const bank=flat(),lake=flat(1),p=[SIZE/2-4,0]
+  const space=new Space()
+  bank.heights.fill(8)
+  lake.heights.fill(7)
+  lake.shore=new Uint8Array(SIZE*SIZE)
+  lake.bands=new Uint8Array(SIZE*SIZE)
+  space.add(bank);space.add(lake)
+  lake.shore[SIZE*SIZE/2+2]=1
+  assert.equal(mirrorDatum(space,p),8)
+  lake.shore.fill(1);lake.bands.fill(110)
+  assert.equal(mirrorDatum(space,p),8)
+  lake.bands.fill(2)
+  assert.equal(mirrorDatum(space,p),7)
+  bank.roads.push({})
+  assert.equal(mirrorDatum(space,p,.7),8)
+  bank.roads.pop()
+  lake.heights.fill(1)
+  assert.equal(mirrorDatum(space,p),8)
+  lake.heights.fill(7)
+  bank.riverDepth=new Float32Array(bank.heights.length).fill(-.4)
+  close(mirrorDatum(space,p),7.6)
 })

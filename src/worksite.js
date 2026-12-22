@@ -184,6 +184,9 @@ export function districtWall(tile,f,wall,design){
       const middle=j&&j!==cols
       if(middle&&len/cols<2.59)continue
       const w=middle?.316:.405
+      // Camera trim lives with its wall, separate from navigation and
+      // the window openings. Include the wider foot and capital.
+      if(wall.glazing)(wall.glazing.piers??=[]).push({x:xx,half:w*.5+.059,low:stop-.061,high:top-.317})
       m.box(q(xx,.057),stop,w,top-stop-.317,.244,family===1?scale(ink,1.12):course,family===2?T.metal:T.concrete,u)
       n.box(q(xx,.094),stop-.061,w+.09,.493,.348,scale(course,.735),T.slab,u)
       n.box(q(xx,.121),top-.631,w+.118,.194,.327,rim,T.slab,u)

@@ -12,8 +12,7 @@ import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
 import {inWell,stairCamera} from './stairs.js'
 import {riverCamera} from './river-bridges.js'
-import {riverDatum} from './riverbed.js'
-import {mirrorCamera,reusableMirror} from './water-mirror.js'
+import {mirrorCamera,mirrorDatum,reusableMirror} from './water-mirror.js'
 import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
@@ -54,7 +53,7 @@ import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {raidDoors,signBatch,syncWarningSign} from './raider-sign.js'
-import {doorLeaf,porchCamera} from './door-leaf.js'
+import {doorLeaf,porchCamera,shopCamera} from './door-leaf.js'
 import {entranceLeaf} from './aat-entrance.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
@@ -1467,7 +1466,8 @@ export class View {
     }else{
       // The focus can cross the bike's own changing collision footprint.
       const ignore=vehicleId||transfer?.id||(follow?dropping.id:undefined)
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id)
+      const trim=driving||room||front?1:shopCamera(g.space,center,smoothY,desired,high)
+      let bound=Math.min(trim,g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id))
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
@@ -1581,7 +1581,7 @@ export class View {
     // Refresh immediately on re-entry, resize or a coordinate rebase.
     // Photograph every frame, then discard the still camera's view.
     const c=this.refCam,stats=gl.info.render
-    const level=g.helm?.waterY??riverDatum(g.space,g.p),sailing=!!g.helm
+    const level=g.helm?.waterY??mirrorDatum(g.space,g.p,u.wet.value),sailing=!!g.helm
     if(!g.photo&&u.mirrorOn.value&&this.lastMirror===this.count-1&&
       this.mirrorX===origin[0]&&this.mirrorZ===origin[1]&&
       this.mirrorSailing===sailing&&reusableMirror(c,cam,level)){

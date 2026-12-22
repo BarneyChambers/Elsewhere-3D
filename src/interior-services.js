@@ -1,5 +1,6 @@
 import {add,at,basis,clamp,contains,dist2,dot,hash,normal,random,sub} from './geo.js'
-import {shaftEntry} from './stair-frame.js'
+import {insideFloor} from './floor-space.js'
+import {inWell,shaftEntry} from './stair-frame.js'
 import {T} from './mesh.js'
 import {counterSpace} from './worktop.js'
 import {unitAt} from './room-power.js'
@@ -163,6 +164,26 @@ function equipmentLight(room,out){
   else light(0,.199,1.004,activity==='records'?0xff9951:0x8c6dff)
 }
 
+// Tables in the dining room are climbable. Move the pendant and its
+// light together to an aisle clear of the entire table and nearby fittings.
+// A tight bay keeps its existing ceiling lights.
+function diningLight(room,f,lights){
+  const axes=[[f.u,f.w],[normal(f.u),f.d]]
+  for(const offset of [0,-.68,.68])for(const [axis,span] of axes)for(const side of [-1,1]){
+    const p=add(add(f.p,axis,side*(span*.5+1.03)),normal(axis),offset)
+    if(!insideFloor(room,p,f.u,.88,.88)||room.stairs&&inWell(room.stairs,p,.58))continue
+    if(room.workplace.fan&&dist2(room.workplace.fan,p)<1.36**2)continue
+    if(lights.some(light=>dist2(p,light.p)<1.07**2))continue
+    const near=(g,pad)=>{
+      const d=sub(p,g.p)
+      return Math.abs(dot(d,g.u))<g.w*.5+pad&&Math.abs(dot(d,normal(g.u)))<g.d*.5+pad
+    }
+    // Leave room for the overhanging foot support, torso and shade.
+    if(room.fittings.some(g=>near(g,.99))||room.zones.some(z=>z.door&&near(z,.44)))continue
+    return p
+  }
+}
+
 // A compact list doubles as the electrical plan for meshing and the pool
 // list consumed by the renderer. Heights are relative to this storey.
 export function lightingPlan(room,grid){
@@ -211,8 +232,12 @@ export function lightingPlan(room,grid){
     if(f.type==='nightstand')out.push({p:f.p,h:.839,kind:'table',group:'sleep'})
     if(f.type==='lamp')out.push({p:f.p,h:1.43,kind:'standard',group:'living'})
     if(f.type==='desk'&&f.activity&&!building)out.push({p:add(f.p,f.u,-f.w*.312),h:1.25,kind:'task',group:'work'})
-    if((f.type==='table'||f.type==='dining')&&f.group==='dining'&&f.chairs)
-      out.push({p:f.p,h:2.099,kind:'pendant',group:'dining'})
+    if((f.type==='table'||f.type==='dining')&&f.group==='dining'&&f.chairs){
+      // Allow a standing jump under the relocated bulb in the aisle.
+      if(room.workplace&&top<2.84)continue
+      const p=room.workplace?diningLight(room,f,out):f.p
+      if(p)out.push({p,h:room.workplace?top-.262:2.099,kind:'pendant',group:'dining'})
+    }
   }
   if(!b.radial){
     for(const z of room.zones)if(z.door){

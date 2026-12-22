@@ -24,6 +24,49 @@ export function porchCamera(f,p,y,q,dy,limit){
   return limit-(limit-t)*ramp*ramp*(3-2*ramp)
 }
 
+// At a shallow angle the lens can cross a projecting column before
+// reaching its wall. Slide a grazing view out to the pavement. At steeper
+// angles shorten the boom, always leaving the door and the player fixed.
+export function shopCamera(space,p,y,q,dy){
+  let limit=1,last
+  const pad=.66
+  space.each(p,4.2,s=>{
+    const wall=s.glazing
+    if(!wall?.piers||wall===last)return
+    last=wall
+    const {a,u,out}=wall
+    const z=(p[0]-a[0])*out[0]+(p[1]-a[1])*out[1]
+    const end=(q[0]-a[0])*out[0]+(q[1]-a[1])*out[1]
+    if(z<=.18||end>=.36||end>=z)return
+    const along=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1]
+    const dx=(q[0]-p[0])*u[0]+(q[1]-p[1])*u[1]
+    let weight=0
+    for(const {x,half,low,high} of wall.piers){
+      if(Math.min(y,y+dy)>high+.09||Math.max(y,y+dy)<low-.09)continue
+      // Ramp up before the trailing edge crosses the trim, so that a
+      // one-degree turn past its side doesn't snap back against the wall.
+      const h=half+.29
+      const edge=Math.min(x+h-along-Math.min(0,dx),along+Math.max(0,dx)-x+h)
+      if(edge<=0)continue
+      const t=Math.abs(dx)<1e-5?1:clamp((x+Math.sign(dx)*h-along)/dx)
+      weight=Math.max(weight,clamp(edge/.2)*clamp((.51-z+(z-end)*t)/.15))
+    }
+    if(!weight)return
+    // Reserve 36 cm for the 28.5 cm capital and near plane. Ease
+    // between full reach along the wall and a straight pull-in.
+    const depth=z-end,pull=Math.max(0,(z-.36)/depth)
+    const slide=clamp((1.81-depth)/.7)
+    const reach=pull+(1-pull)*slide*slide*(3-2*slide)
+    if(reach>pull){
+      const shift=depth*(1-pull/reach)*weight
+      q[0]+=out[0]*shift
+      q[1]+=out[1]*shift
+    }
+    limit=Math.min(limit,1-(1-reach)*weight)
+  },[Math.min(p[0],q[0])-pad,Math.min(p[1],q[1])-pad,Math.max(p[0],q[0])+pad,Math.max(p[1],q[1])+pad])
+  return limit
+}
+
 const shopPaint={salon:0x52736a,jeweller:0x213735,dining:0x85412d}
 
 // Hinge-local coordinates. Both the handle and the character hand follow

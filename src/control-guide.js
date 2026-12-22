@@ -59,6 +59,22 @@ export function bindControlSearch(host){
   if(!input)return
   const groups=Array.from(host.querySelectorAll('.controlGroup'))
   const status=host.querySelector('#controlCount')
+  const jump=host.querySelector('#movementJump')
+  if(jump){
+    const go=movement=>{
+      if(input.value){input.value='';input.oninput()}
+      let target=input
+      if(movement){
+        const group=host.querySelector('[data-action="forward"]').closest('details')
+        group.open=true
+        target=group.querySelector('summary')
+      }
+      target.focus({preventScroll:true})
+      target.scrollIntoView({block:'start'})
+    }
+    jump.onclick=()=>go(true)
+    host.querySelector('#controlsJump').onclick=()=>go(false)
+  }
   let prior
   input.oninput=()=>{
     const query=input.value.trim().toLowerCase()
