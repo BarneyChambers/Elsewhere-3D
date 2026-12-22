@@ -41,7 +41,8 @@ export function checkContent(data=contentCatalogue()){
   validateContent(data)
   const count=o=>Object.keys(o).length
   return [
-    count(data.items)+' items',data.recipes.length+' recipes',count(data.supply.pools)+' pools',
+    count(data.items)+' items',Object.values(data.items).filter(it=>it.souvenir).length+' keepsakes',
+    data.recipes.length+' recipes',count(data.supply.pools)+' pools',
     count(data.supply.shops)+' shops',count(data.supply.departments.specialties)+' specialties',
     count(data.supply.departments.displays)+' table displays',count(data.supply.harvests)+' harvests',count(data.supply.homes)+' households',
     data.occupations.groups.reduce((n,g)=>n+g.outfits.length,0)+' occupations',

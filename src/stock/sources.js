@@ -1,3 +1,5 @@
+import {souvenirs,souvenirAt} from '../souvenirs.js'
+import {venues} from '../venues/sites.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
 import {displays} from './displays.js'
@@ -90,6 +92,10 @@ export function sourceIndex(){
   }
   for(const [key,ids] of Object.entries(harvestItems))add(ids,'Gather',harvests[key].name)
   for(const [key,ids] of Object.entries(uniforms))add(ids,'Clean clothing',workplaces[key])
+  for(const {id,title} of venues){
+    const piece=souvenirs[id]
+    if(piece)add([piece.id],'Keepsakes',title+(id==='bunker'?' · expedition reserve':' · main shelf'))
+  }
   for(const {label,ids} of Object.values(displays))add(ids,'On tables',label)
   for(const [key,ids] of Object.entries(specialtyItems))add(ids,'Specialists',specialties[key].name)
   for(const c of companies){
@@ -168,12 +174,14 @@ export function surfaceGoods(f,regrown=false){
     return extraLuggage(f)?clothes.concat(storageDraw):clothes
   const tools=surfaceEquipment(f)
   const line=specialtyFor(f)
-  if(line)return specialtyItems[line].concat(clothes??[],tools??[])
+  const souvenir=souvenirAt(f)
+  if(line)return specialtyItems[line].concat(clothes??[],tools??[],souvenir??[])
   const pool=fixtureStock(f)
   const ids=[...(pool??own(yardItems,f.kind)??own(pools,f.kind)??[])]
   if(clothes)ids.push(...clothes)
   if(tools)ids.push(...tools)
   possibleExtras(extrasFor(f,pool),ids)
+  if(souvenir)ids.push(souvenir)
   return ids
 }
 

@@ -14,6 +14,7 @@ import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
 import {registerTapes} from './recordings.js'
 import {registerMotoring} from './motor-goods.js'
+import {registerSouvenirs} from './souvenirs.js'
 import {registerGoods} from './goods.js'
 import {outfits,rewards} from './professions.js'
 import {clamp} from './geo.js'
@@ -145,6 +146,7 @@ make('jam',{berries:3},1,true,'cook')
 make('cookedfish',{freshfish:1},1,true,'cook')
 registerFood(provision,make)
 registerGoods(item,make)
+registerSouvenirs(item)
 registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
