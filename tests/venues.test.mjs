@@ -598,8 +598,8 @@ test('industrial stock drops small parts at street distance and packages never c
   }
 })
 
-test('the two produce factories keep a stocked trading floor within the workplace drawing budgets',()=>{
-  for(const id of ['cold-store','cannery']){
+test('large food and cargo halls keep stocked trading floors within the workplace drawing budgets',()=>{
+  for(const id of ['cold-store','cannery','air-cargo']){
     const {room}=inspectVisit(id)
     assert.ok(room.fittings.some(f=>f.machine===id))
     assert.ok(room.fittings.some(f=>f.type==='market'&&f.produce))
