@@ -27,9 +27,19 @@ export function remoteSignal(g,plan){
   return {p,retune:!m||m.phase<relayStages.defend}
 }
 
+export const holdingSignal=g=>dist2(g.p,g.mission.tower)<relayDefence.radius**2
+
 export function relayGoal(g){
   const m=g.mission,plan=m?.phase<relayStages.defend&&supplies(g)
   const remote=remoteSignal(g,plan)
+  if(m?.phase===relayStages.defend){
+    // The simulation admits all distances strictly below 41 m. Show
+    // completed metres here so the last metre inside never reads as out.
+    const metres=Math.floor(dist(g.p,m.tower)),limit=relayDefence.radius-1
+    const range=holdingSignal(g)?'Stay within '+limit+' m':'Paused · Return within '+limit+' m'
+    const locate=remote?' · '+keyName('journal')+' to locate':''
+    return {title:'Hold the signal',hint:Math.ceil(m.timer)+' s left · '+range+locate,...(!remote&&{p:m.tower,metres})}
+  }
   if(remote)return {title:m?'Relay out of range':'Find a signal',
     hint:keyName('journal')+(remote.retune?'  ·  Tune a local relay':'  ·  Locate the active relay')}
   if(!plan)return
@@ -101,13 +111,15 @@ export function checkSupplies(g){
     }
   }else if(!missing.length){
     m.phase=relayStages.ready
-    g.message('Relay supplies secured')
+    g.message('Relay supplies secured · Fuse and battery',3.35,'relay')
     if(!m.secured)g.log('Restore the relay at the red beacon.')
     m.secured=true
   }
 }
 
 export function relayPrompt(g){
+  if(g.mode==='survival'&&g.mission.phase===relayStages.defend)return null
+  if(g.mode==='survival'&&g.mission.phase===relayStages.answer)return 'Answer the broadcast'
   if(g.mode==='survival'&&g.mission.phase<relayStages.defend){
     const {missing,cached}=supplies(g)
     if(!missing.length)return 'Install parts and start broadcast'

@@ -190,7 +190,7 @@ function driveStatus(g,plan){
     metres+=m
     seconds+=m*3.6/(s.speed||30)
   }
-  const cue=nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
+  const cue=nav?.missedTurn||nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
   const message=['Drive',readableDistance(metres),'~'+Math.max(1,Math.round(seconds/60))+' min',cue].filter(Boolean).join('  ·  ')
   const {lines,steps,wait}=roadInstructions(book,readableDistance)
   const details=journeyDetails(lines,steps,wait+'. After loading, recalculate the route to this pin.')
@@ -199,6 +199,7 @@ function driveStatus(g,plan){
 export class FieldMap{
   constructor(app){
     this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
+    this.pinName=this.source?.shop?.name
     const {driving,vehicles,routePlan,route}=this.g
     const plan=currentJourney(this.g),stepFree=plan?.access==='wheelchair'
     if(driving&&!isPedal(vehicles?.[driving]))this.mode='drive'
@@ -350,7 +351,9 @@ export class FieldMap{
     this.searching=null
     this.routeTicket++
     this.routeMessage=this.pinName=''
-    if(this.source?.motor||this.source?.ad){
+    const choices=$('mapPlace')
+    if(choices)choices.value=''
+    if(this.source?.motor||this.source?.ad||this.source?.shop){
       $('panelTitle').textContent=this.g.street||this.g.town
       document.querySelector('.mapSeed').innerHTML=mapReference(this.g.town,this.g.seed,this.g.p)
     }
@@ -388,9 +391,14 @@ export class FieldMap{
   }
   async navigate(){
     const {app,g}=this,world=app.world
+    const place=this.controls.selectedPlace()
+    if(place&&(!g.marker||dist(place.p,g.marker)>.01)){
+      this.center=place.p.slice()
+      this.pin(place.p,place.name)
+    }
     if(!g.marker){
       const goal=g.objective().p
-      if(!goal){this.routeFeedback('Select a place or pin the centre first.');return}
+      if(!goal){this.routeFeedback('Select a place under Nearby and saved places or choose Pin centre.');return}
       this.pin(goal)
     }
     const destination=g.marker,ticket=++this.routeTicket,mode=this.mode
@@ -646,10 +654,10 @@ export class FieldMap{
       c.stroke(shape(f.p))
     }
     const labels=[]
-    const label=(p,text,color='#eee8d8',priority=0)=>{
+    const label=(p,text,color='#eee8d8',priority=0,listOnly=false)=>{
       if(!text)return
       const [x,y]=point(p)
-      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({p,x,y,text,color,priority})
+      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({p,x,y,text,color,priority,listOnly})
     }
     let stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
     for(const road of sheet.roads){
@@ -884,18 +892,37 @@ export class FieldMap{
       }
     }
     mapAirfield(c,sheet.airport,shape,k,label)
+    // Keep the scale, heading, position and each visible route leg free of
+    // label ink. Check the axes of the box and the normal of the segment.
+    const metres=50*k<=w*.45?50:25*k<=w*.6?25:10
+    const bar=Math.max(34,metres*k),segments=[]
+    const routeLine=(points,color,size)=>{
+      const line=shape(points)
+      c.strokeStyle='#122d34';c.lineWidth=size+3;c.stroke(line)
+      c.strokeStyle=color;c.lineWidth=size;c.stroke(line)
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i]
+        if(a[0]<left&&b[0]<left||a[0]>right&&b[0]>right||a[1]<up&&b[1]<up||a[1]>down&&b[1]>down)continue
+        const [x,y]=point(a),[u,v]=point(b)
+        segments.push({x:(x+u)/2,y:(y+v)/2,dx:(u-x)/2,dy:(v-y)/2})
+      }
+    }
     const drawLabels=()=>{
-      const boxes=[]
+      const boxes=[[25,21,20,15],[18+bar/2,h-26,bar/2+7,16],[...point(g.p),15,15],[w/2,h/2,14,14]]
+      if(g.marker)boxes.push([...point(g.marker),9,9])
       c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.strokeStyle='#152020';c.lineWidth=3
-      for(const {x,y,text,color,priority} of labels.sort((a,b)=>b.priority-a.priority)){
+      for(const {x,y,text,color,priority,listOnly} of labels.sort((a,b)=>b.priority-a.priority)){
+        if(listOnly)continue
         const half=c.measureText(text).width*.5+7
         if(2*half>w)continue
-        const left=clamp(x,half,w-half)
+        const mid=clamp(x,half,w-half)
         for(const offset of priority?[-11,22,-32,43,-53]:[-9]){
-          const top=y+offset
-          if(top<16||top>h-5||boxes.some(q=>Math.abs(left-q[0])<half+q[2]&&Math.abs(top-q[1])<20))continue
-          boxes.push([left,top,half]);c.fillStyle=color
-          c.strokeText(text,left,top);c.fillText(text,left,top);break
+          const top=y+offset,cy=top-5
+          if(top<16||top>h-5||boxes.some(q=>Math.abs(mid-q[0])<half+q[2]&&Math.abs(cy-q[1])<10+q[3]))continue
+          if(segments.some(s=>Math.abs(mid-s.x)<Math.abs(s.dx)+half&&Math.abs(cy-s.y)<Math.abs(s.dy)+15&&
+            Math.abs((mid-s.x)*s.dy-(cy-s.y)*s.dx)<Math.abs(s.dy)*half+Math.abs(s.dx)*15))continue
+          boxes.push([mid,cy,half,10]);c.fillStyle=color
+          c.strokeText(text,mid,top);c.fillText(text,mid,top);break
         }
       }
     }
@@ -979,14 +1006,16 @@ export class FieldMap{
       }
       if(k>1.32)for(const v of g.traffic.people.values())dot(v.p,'#f8edc6',2)
     }
+    // Parked cars stay selectable at walking scale. Zoom in for names.
+    const walking=g.marker&&(this.mode==='walk'||this.mode==='wheelchair')&&this.zoom<1.65
     for(const b of Object.values(g.vehicles)){
       if(b.incident){
         dot(b.p,'#fa8651',5)
         label(b.p,carName(b)+' · '+({collision:'Crashed',breakdown:'Broken down',abandoned:'Out of fuel'})[b.incident],'#ffc07d',3)
         continue
       }
-      dot(b.p,'#a4c7d5',b.parked?5:3)
-      if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',3)
+      dot(b.p,walking?'#87a4ad':'#a4c7d5',b.parked&&!walking?5:3)
+      if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',2,walking)
     }
     for(const t of Object.values(g.caravans)){
       dot(t.p,'#f1bb6b',4)
@@ -1015,7 +1044,7 @@ export class FieldMap{
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){
       dot(objective.p,'#f29756',6)
-      label(objective.p,objective.title+(atGoal?' · '+readableDistance(dist(g.p,g.marker)):''),'#ffae72',3)
+      label(objective.p,objective.title+(atGoal?' · '+readableDistance(dist(g.p,g.marker)):''),'#ffae72',4)
     }
     if(g.marker){
       const plan=currentJourney(g)
@@ -1023,8 +1052,8 @@ export class FieldMap{
         for(const leg of plan.legs.slice(plan.cursor)){
           const riding=leg.role==='ride',cycling=leg.role==='park'
           c.setLineDash(riding||cycling?[]:[4,4])
-          c.strokeStyle=riding?'#f3b954':cycling?'#ff97c6':'#b1e1de';c.lineWidth=riding?3.5:2.5
-          c.stroke(shape(leg.p));c.setLineDash([])
+          routeLine(leg.p,riding?'#f3b954':cycling?'#ff97c6':'#b1e1de',riding?3.5:2.5)
+          c.setLineDash([])
           if(cycling){
             dot(leg.parking.p,'#ff97c6',5)
             label(leg.parking.p,'Bicycle parking'+(leg.parking.name?' · '+leg.parking.name:''),'#ffbbda',3)
@@ -1040,20 +1069,25 @@ export class FieldMap{
           }
         }
       }else{
-        c.setLineDash(g.route?[]:[4,4]);c.strokeStyle='#b1e1de';c.lineWidth=2.5
-        c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
+        c.setLineDash(g.route?[]:[4,4])
+        routeLine(g.route||[g.p,g.marker],'#b1e1de',3)
+        c.setLineDash([])
       }
       dot(g.marker,'#d3fffb',6)
       const car=this.source?.ad||this.source?.motor
-      if(!atGoal)label(g.marker,(this.source?.airfield?this.source.airfield.plane+' · ':test?'Start · ':car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
+      if(!atGoal){
+        const name=this.source?.airfield?.plane||(test?'Start':car?registration(car):this.pinName)
+        label(g.marker,(name?name+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',5)
+      }
     }
     drawLabels()
     const [x,y]=point(g.p)
     c.save();c.translate(x,y);c.rotate(g.camYaw)
     c.beginPath();c.moveTo(0,-12);c.lineTo(8,9);c.lineTo(0,5);c.lineTo(-8,9);c.closePath()
     c.fillStyle='#f3f1e4';c.strokeStyle='#122824';c.lineWidth=2;c.stroke();c.fill();c.restore()
-    c.fillStyle='#d9dacb';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
-    c.fillRect(18,h-18,50*k,2);c.fillText('50 m',18,h-27)
+    c.fillStyle='#0b242be6';c.fillRect(10,10,33,23);c.fillRect(11,h-42,bar+14,32)
+    c.fillStyle='#eef0db';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
+    c.fillRect(18,h-18,metres*k,2);c.fillText(metres+' m',18,h-27)
     c.restore()
     this.stage=stage?stage.name+' '+stage.percent+'% · '+stage.trend:''
     this.controls.refresh(objective,labels)

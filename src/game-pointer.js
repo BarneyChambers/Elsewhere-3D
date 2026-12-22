@@ -1,5 +1,36 @@
 import {releaseFocus} from './field-state.js'
 
+// HUD overlays pass mouse drags through to the world. On touchscreens,
+// cancel the compatibility mouse event before it can become a world tap.
+export function bindHudTaps(canvas,targets,activate){
+  let tap
+  const hit=(e,el)=>{
+    const r=el.getBoundingClientRect()
+    return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom&&
+      getComputedStyle(el).visibility==='visible'
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    tap=null
+    if(e.pointerType!=='touch')return
+    for(const [id,el] of Object.entries(targets)){
+      if(!hit(e,el))continue
+      e.preventDefault()
+      if(e.isPrimary)tap={id,el,pointer:e.pointerId,x:e.clientX,y:e.clientY}
+      return
+    }
+  })
+  canvas.addEventListener('pointermove',e=>{
+    if(tap?.pointer===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=null
+  })
+  canvas.addEventListener('pointercancel',()=>{tap=null})
+  canvas.addEventListener('pointerup',e=>{
+    if(tap?.pointer!==e.pointerId)return
+    const {id,el}=tap
+    tap=null
+    if(hit(e,el))activate(id)
+  })
+}
+
 // A mouse can be released outside the window without a corresponding mouseup.
 // Use the browser's current button mask to cancel the missing edges. Only a
 // real release can count as a tap, place an object or toggle a weapon sight.

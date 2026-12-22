@@ -29,7 +29,7 @@ import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {PlayClock,input,discardControls} from './play-clock.js'
-import {GamePointer,reconcileMouse} from './game-pointer.js'
+import {GamePointer,reconcileMouse,bindHudTaps} from './game-pointer.js'
 import {CoopSession,inviteRoom} from './coop-session.js'
 import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
@@ -52,6 +52,7 @@ import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel,watchOverflow} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
+import {controlActions} from './control-actions.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
@@ -108,6 +109,7 @@ import {panelRequest,backupBody,exportProblem,stopRun,saveLocal,retryRun,claimRu
 import {importName,localStamp,worldTime} from './save-status.js'
 const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
+const walkKey='elsewhere-3d.walkShown'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 
@@ -625,6 +627,8 @@ class App{
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true
+    if(initial&&!this.online&&!g.benchmark&&g.mode==='survival'&&this.settings.hints&&!this.walkShown&&!read(walkKey,false))
+      g.firstWalk={p:g.p.slice(),until:g.time+12}
     if(landing){
       g.arrivalPending=true
       this.show('landing',{message:landing})
@@ -926,6 +930,9 @@ class App{
     if(!this.clock.ready(this)){
       if(!this.game.benchmark)this.show('pause')
       return
+    }
+    if(this.game.firstWalk&&!this.walkShown){
+      this.walkShown=true;write(walkKey,true)
     }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
@@ -1397,11 +1404,12 @@ class App{
     }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
       const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
-      const request={p}
+      const shop=this.panelId==='map'&&this.map.source?.shop
+      const request={p,shop:shop&&dist(shop.p,p)<.01?shop:undefined}
       this.show('inspect',request)
       try{
         const result=await this.world.ask('details',{p})
-        if(this.panelId==='inspect'&&this.data===request){this.data=result;panel(this)}
+        if(this.panelId==='inspect'&&this.data===request){this.data={...result,shop:request.shop};panel(this)}
       }catch(e){
         if(this.panelId==='inspect'&&this.data===request){request.error=e.message;panel(this)}
       }
@@ -1452,6 +1460,9 @@ class App{
     if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
       clearTimeout(this.menuNotice)
       update('messages','<span>'+esc(last.text)+'</span>')
+      // The panel clock runs while simulation time is frozen. Don't
+      // replay a delivered quest receipt when the player resumes.
+      if(last.group==='relay')g.messages.pop()
       this.menuNotice=setTimeout(()=>{if(!this.playing)update('messages','')},2350)
     }
   }
@@ -1920,6 +1931,7 @@ class App{
       if(key==='Space')this.input.jump=true
       const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]
       if(id)this.show(id)
+      if(id==='map')$('fieldmap')?.focus()
     })
     addEventListener('keyup',e=>{
       const code=this.keys.release(e.code)
@@ -1951,6 +1963,12 @@ class App{
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
     },{passive:false})
+    bindHudTaps(canvas,{map:$('minimap'),journal:$('objective')},id=>{
+      const g=this.game
+      if(!this.playing||this.loading||this.graphicsLost||!g||g.dead)return
+      if(!controlActions.get(id).contexts.includes(playContext(g)))return
+      this.show(id,id==='journal'?{group:g.objective().journal}:undefined)
+    })
     canvas.onmousedown=e=>{
       if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')
