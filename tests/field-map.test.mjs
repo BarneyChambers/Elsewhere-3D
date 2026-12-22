@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Atlas,FieldMap,coordinates,mapReference} from '../src/map.js'
+import {Atlas,FieldMap,coordinates,atlasPosition,mapReference} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
 import {World} from '../Elsewhere/src/world.js'
 import {mapRecords} from '../src/tiles.js'
@@ -65,13 +65,49 @@ test('the embedded atlas requires a matching generator before enabling travel or
   }
   view(GENERATOR_ID)
   assert.equal(atlas.view.seed,'Field')
-  assert(nodes.where3d.innerHTML.includes('<bdi translate="no">Field</bdi><small dir="ltr" translate="no">1.0 m E  /  2.0 m S'))
-  assert.match(nodes.atlasActions.innerHTML,/Travel here/)
+  assert.doesNotMatch(nodes.where3d.innerHTML,/Field/)
+  assert.match(nodes.where3d.innerHTML,/Destination.*X 1.0 m.*Y 2.0 m/)
+  assert.match(nodes.atlasActions.innerHTML,/Travel to centre/)
   assert.equal(sent.length,1)
   assert.equal(sent[0].generator,GENERATOR_ID)
   view('different')
   assert.equal(atlas.view,null)
   assert.equal(nodes.atlasActions.innerHTML,'')
+})
+
+
+test('all quadrants share the signed, grouped start readout without negative zero',()=>{
+  for(const x of [-2457442.7,2457442.7])for(const y of [-645090.4,645090.4]){
+    const label=atlasPosition(x,y)
+    assert(label.includes('X '+(x<0?'-':'')+'2,457,442.7 m'))
+    assert(label.includes('Y '+(y<0?'-':'')+'645,090.4 m'))
+    assert.doesNotMatch(label,/ m [EWNS]/)
+  }
+  assert.doesNotMatch(atlasPosition(-.0001,-0),/-0/)
+})
+
+test('activation samples the last pan, previews pending edits and remembers only the confirmed menu view',t=>{
+  const nodes={atlas:{}},sent=[]
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  globalThis.document={getElementById:id=>nodes[id]}
+  const atlas=Object.create(Atlas.prototype)
+  atlas.app={}
+  const original={seed:'Leaf',x:0,y:0,z:16.5,generator:GENERATOR_ID}
+  const latest={...original,x:124.084,y:-98.555,z:14.87}
+  atlas.view=original
+  atlas.frame={contentWindow:{atlasView:()=>latest,postMessage:q=>sent.push(q)},remove(){}}
+  assert.deepEqual(atlas.destination(),latest)
+  latest.pending=true
+  assert.equal(atlas.destination(),null)
+  assert.equal(sent[0].action,'applySeed')
+  atlas.hide()
+  assert.deepEqual(atlas.menuCamera,{seed:'Leaf',x:124.084,y:-98.555,z:14.87})
+  assert.equal(atlas.current(),null)
+  atlas.view=original
+  atlas.app.game={seed:'Other'}
+  atlas.hide()
+  assert.equal(atlas.menuCamera.z,14.87)
 })
 
 function field(t,controls=false){
