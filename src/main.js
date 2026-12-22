@@ -1522,6 +1522,7 @@ class App{
       if(k==='music'){
         const score=$('panel').querySelector('[data-option="score"]')
         $('scoreState').hidden=el.checked
+        $('scoreOff').hidden=el.checked
         if(el.checked)score.removeAttribute('aria-describedby')
         else score.setAttribute('aria-describedby','scoreState')
       }

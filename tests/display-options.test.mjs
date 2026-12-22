@@ -101,6 +101,9 @@ test('music level preserves its value and describes the inactive Ambient score s
     assert.doesNotMatch(slider,/disabled/)
     assert.equal(slider.includes('aria-describedby="scoreState"'),!music)
     assert.equal(content.includes('id="scoreState" class="note" role="status" hidden'),music)
+    const state=content.match(/data-option="score"[^>]*><b id="scoreOff" aria-hidden="true"( hidden)?>Off<\/b>/)
+    assert.ok(state)
+    assert.equal(!!state[1],music)
     assert.match(content,/Ambient score is off.*under Sound/)
   }
 })
