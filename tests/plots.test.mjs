@@ -344,3 +344,34 @@ test('hedge foliage follows a sloping fence, leaves the path open and replays bo
     }
   }
 })
+
+test('surrounding homes vary their hedge crowns without altering the gate or solid height',()=>{
+  const heights=[],tints=new Set()
+  for(let i=0;i<24;i++){
+    const plot={base:new Batch(),near:new Batch(),seed:47,solids:[],shadows:[],blocks:[],h:()=>0,
+      solid(a,b,y,h,owner,r){this.solids.push({a,b,y,h,r})}}
+    boundary(plot,{id:'home/'+i,clear:()=>true},[0,0],[2.3,0],{kind:'hedge',color:0x455b2a,h:1.104},true)
+    if(!plot.solids.length)continue
+    const [fence]=plot.solids
+    assert.equal(fence.fence,1.104)
+    assert.equal(fence.r,.266)
+    const {data,indices}=plot.near.bake()
+    const [,,,,offset,count]=fence.span
+    const tips=[]
+    const tint=data[indices[offset]*STRIDE+9]
+    const red=tint>>16,blue=tint&255
+    tints.add(red>blue*1.6?'bronze':blue>red*1.15?'yew':'laurel')
+    assert.equal(fence.span[1],0x455b2a)
+    for(const index of new Set(indices.subarray(offset,offset+count))){
+      const k=index*STRIDE
+      if(data[k+8]!==T.leaf)continue
+      assert(data[k]>-.09&&Math.abs(data[k+2])<=.32)
+      if(data[k+1]>.6)tips.push(data[k+1])
+    }
+    assert.ok(Math.max(...tips)-Math.min(...tips)>.14)
+    heights.push(Math.max(...tips))
+  }
+  assert.ok(heights.length>=20)
+  assert.ok(Math.max(...heights)-Math.min(...heights)>.23)
+  assert.equal(tints.size,3)
+})
