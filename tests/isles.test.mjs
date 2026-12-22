@@ -6,6 +6,8 @@ import {islandsIn} from '../Elsewhere/src/isles.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {Space} from '../src/space.js'
 import {STRIDE} from '../src/mesh.js'
+import {seaStack} from '../src/sea-stacks.js'
+import {islandSkyline} from '../src/isle-skyline.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {switchGun} from '../src/field-kit.js'
@@ -93,6 +95,44 @@ test('streamed island detail restores identical shore, surfaces and meshes at a 
     const restored=new Land(new World(seed)).generate(i,j,0,'near')
     assert.deepEqual(restored,mesh)
   }
+})
+
+test('the Sentinels keep distinct outlines at sea level and across the skyline handoff',()=>{
+  const s=byKey('windward')
+  const stacks=s.features.filter(f=>f.isle?.role==='stack')
+  const span=list=>Math.max(...list)-Math.min(...list)
+  const profiles=stacks.map(f=>{
+    const {rings,summit}=seaStack(f,world.s)
+    const {radius,height}=f.isle
+    const vertices=[],indices=[]
+    islandSkyline([{features:[f]}],s.o,(x,y,z)=>vertices.push([x+s.o[0],y,z+s.o[1]])-1,indices,world.s)
+    assert(indices.every(i=>i>=0&&i<vertices.length))
+    assert.deepEqual(vertices.slice(-f.p.length),rings.at(-1))
+    assert.deepEqual(vertices[0],summit)
+    for(let i=0;i<f.p.length;i++){
+      assert(dist(f.p[i],[rings[1][i][0],rings[1][i][2]])<.2)
+      for(let j=1;j<rings.length;j++)assert(rings[j][i][1]>rings[j-1][i][1])
+    }
+    return {width:span(rings.at(-1).map(p=>p[2]))/radius,
+      fall:span(rings.at(-1).map(p=>p[1]))/height,centre:summit[1]/height}
+  })
+  const [shelf,needle,split]=profiles
+  assert(shelf.width>1&&shelf.fall>.18&&shelf.centre>.87)
+  assert(needle.width<.7&&needle.centre>.95)
+  assert(split.width>.95&&split.fall>.18&&split.centre<.76)
+})
+
+test('the rock face by Needle Bridge shares its pigment across the wet and dry survey cells',()=>{
+  const s=byKey('windward'),p=s.at([63,-216])
+  const landform=land.generate(tile(p[0]),tile(p[1]),256,'explore')
+  const {mask}=landform
+  let high=0,low=0
+  for(let i=0;i<mask.length;i+=4){
+    if(mask[i+2]!==129)continue
+    if(mask[i]>>3===6&&mask[i+3]===255)high++
+    if(mask[i]>>3===5&&mask[i+3]>=211&&mask[i+3]<255)low++
+  }
+  assert(high>0&&low>0)
 })
 
 test('the tidal road closes and reopens, with a dry detour and water under the high crossings',()=>{

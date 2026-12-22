@@ -308,7 +308,7 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 
 Compare the walkable floors, road decks, skyline and one-metre water mask to the same atlas survey. Check the island station and the selected platform level when a passenger changes lines or resumes a save.
 
-- **Source** [isles](src/isles.js) · [spans](src/isle-craft.js) · [roads](src/isle-roads.js) · [landforms](src/isle-landforms.js) · [skyline](src/isle-skyline.js)
+- **Source** [isles](src/isles.js) · [spans](src/isle-craft.js) · [roads](src/isle-roads.js) · [landforms](src/isle-landforms.js) · [sea stack profiles](src/sea-stacks.js) · [skyline](src/isle-skyline.js)
 - **Source** [halls](src/isle-buildings.js) · [plazas](src/isle-squares.js) · [industry](src/isle-industry.js) · [stadium](src/isle-stadium.js) · [transit](src/isle-transit.js) · [carriages](src/isle-carriages.js)
 - **Tests** [sectors and movement](tests/isles.test.mjs) · [services and arrivals](tests/island-transit.test.mjs)
 
