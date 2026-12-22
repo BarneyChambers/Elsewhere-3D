@@ -7,6 +7,8 @@ import {homes} from '../src/venues/homes.js'
 import {venueDoor} from '../src/venues/doors.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Scene} from 'three'
+import {View} from '../src/renderer.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {Space} from '../src/space.js'
 import {sit} from '../src/seating.js'
@@ -273,6 +275,46 @@ test('the gymnasium keeps a clear practice court and solid rim supports',()=>{
   assert.ok(room.fittings.some(f=>f.type==='hoopStand'))
   assert.ok(room.fittings.some(f=>f.type==='ballRack'))
   assert.ok(sector.solids.some(f=>f.entity?.includes('hoopStand')))
+})
+
+test('street views simplify hall equipment and restore it at the entrance, on balconies and in photos',()=>{
+  for(const id of ['gymnasium','mall','studio','cinema','planetarium','theatre','courthouse',
+    'climbing','billiards','arcade','bell-gable','friday']){
+    const {room,sector,door,seed,point,space}=inspectVisit(id)
+    const g=new Game({seed,p:point,centre:point,yaw:0},{mode:'explore'})
+    g.space=space
+    const view=Object.assign(Object.create(View.prototype),{
+      origin:sector.origin,quality:2,count:0,scene:new Scene(),interiors:new Map(),
+      tiles:new Map([[sector.key,{d:{rooms:[room]},group:{visible:true}}]])
+    })
+    const draw=(p,active=null,lights=[])=>{
+      g.p=p;g.room=active
+      view.count++
+      view.roomDetails(g,lights)
+      return view.interiors.get(room)
+    }
+    const [x,z,,end]=room.box,outside=d=>[x-d,(z+end)/2]
+    const street=draw(outside(11)),approach=[],depart=[]
+    assert.ok(street.coarse,id+' street detail')
+    assert.ok(street.mesh.geometry.index.count<=10500*3,id+' street budget')
+    assert.equal(draw(outside(8),null,approach),street,id+' hysteresis approaching')
+    const near=draw(add(door.p,door.out,1))
+    assert.equal(near.coarse,false,id+' entrance')
+    assert.ok(near.mesh.geometry.index.count>street.mesh.geometry.index.count,id+' close detail')
+    assert.equal(draw(add(door.p,door.out,-1),room),near,id+' occupied floor')
+    assert.equal(draw(outside(8),null,depart),near,id+' hysteresis leaving')
+    assert.ok(approach.length,id+' indoor lights')
+    assert.deepEqual(approach,depart,id+' lighting at the same distance')
+    assert.ok(draw(outside(11)).coarse,id+' leaving')
+    g.photo=true
+    assert.equal(draw(outside(11)).coarse,false,id+' photo detail')
+    g.photo=false
+    if(room.gallery){
+      const deck=space.level(room,1)
+      assert.equal(draw(deck.door,deck).coarse,false,id+' view down from balcony')
+      assert.equal(view.interiors.get(deck).coarse,false,id+' balcony')
+    }
+  }
 })
 
 test('factory and depot machinery, small roofs and large roofs keep distinct fitted profiles',()=>{

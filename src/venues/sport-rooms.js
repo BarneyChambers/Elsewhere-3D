@@ -64,13 +64,13 @@ export function sportFloor(m,room){
   if(room.parquet)m.flat(room.parquet.p,room.parquet.u,room.y+.016,5.64,4.83,wood,T.parquet)
 }
 
-function climbing({box,bar}){
+function climbing({m,box,bar}){
   box(0,-.356,.043,2.391,.221,2.489,0xb19672,T.boards)
   box(0,0,0,2.424,1.102,.183,blue,T.cloth)
   for(let i=0;i<7;i++)for(let j=0;j<5;j++){
     const x=(j-2)*.421+.112*Math.sin(i*2.73+j)
     const h=.417+i*.311+.064*Math.sin(j*1.964)
-    bar(x-.068,-.211,h-.029,x+.068,-.189,h+.037,.081,hues[(j+i*2)%6],T.enamel)
+    bar(x-.068,-.211,h-.029,x+.068,-.189,h+.037,.081,hues[(j+i*2)%6],T.enamel,m.coarse?4:6)
   }
   for(const s of [-1,1])bar(s*.754,-.178,2.449,s*.762,.083,.211,.018,cream,T.cloth)
 }
@@ -127,16 +127,18 @@ function mirror({box,bar}){
   box(0,-.013,2.203,2.254,.116,.058,cream,T.light)
 }
 
-function cabinet({box,bar,post},variant=0){
+function cabinet({m,box,bar,post},variant=0){
   const c=hues[variant%hues.length]
   box(0,-.071,.021,.902,.872,1.828,c,T.enamel)
   box(0,.369,.048,.833,.045,1.78,coal,T.metal)
   box(0,.401,.965,.697,.038,.593,navy,T.display)
   box(0,.402,1.64,.781,.056,.143,gold,T.light)
   box(0,.393,.786,.883,.316,.112,iron,T.enamel)
-  post(-.23,.509,.888,.016,.113,iron)
-  post(-.23,.509,1.002,.051,.037,cherry,T.enamel)
-  for(let j=0;j<3;j++)post(.071+.092*j,.469,.897,.038,.034,hues[(j+1)%6],T.enamel)
+  if(!m.coarse){
+    post(-.23,.509,.888,.016,.113,iron)
+    post(-.23,.509,1.002,.051,.037,cherry,T.enamel)
+    for(let j=0;j<3;j++)post(.071+.092*j,.469,.897,.038,.034,hues[(j+1)%6],T.enamel)
+  }
   for(let j=0;j<5;j++){
     const x=.131*(j-2)
     box(x,.424,1.119+Math.sin(j+variant)*.089,.081,.027,.103,hues[(j+variant)%6],T.light)
@@ -178,18 +180,19 @@ function pool({box,bar}){
   box(0,-2.281,.788,.911,.062,.167,iron,T.louver)
 }
 
-function billiards({box,post,bar}){
+function billiards({m,box,post,bar}){
+  const sides=m.coarse?4:9
   for(const s of [-1,1])for(const t of [-1,1])post(s*1.086,t*.544,.016,.111,.668,dark,T.wood,.143)
   box(0,0,.62,2.771,1.607,.18,dark,T.wood)
   box(0,0,.799,2.649,1.445,.036,green,T.cloth)
   for(const s of [-1,1]){
     box(s*1.349,0,.786,.091,1.578,.082,wood,T.wood)
     box(0,s*.752,.789,2.77,.099,.082,wood,T.wood)
-    for(let j=-1;j<=1;j++)post(1.271*j,s*.714,.841,.069,.034,coal,T.dark)
+    for(let j=-1;j<=1;j++)post(1.271*j,s*.714,.841,.069,.034,coal,T.dark,.069,sides)
   }
   for(let j=0;j<3;j++)for(let i=0;i<=j;i++)
-    post(.351+j*.098,(i-.5*j)*.115,.834,.041,.078,hues[(i+j*2)%6],T.enamel)
-  post(-.674,-.141,.839,.042,.078,cream,T.enamel)
+    post(.351+j*.098,(i-.5*j)*.115,.834,.041,.078,hues[(i+j*2)%6],T.enamel,.041,sides)
+  post(-.674,-.141,.839,.042,.078,cream,T.enamel,.042,sides)
   bar(-1.121,.637,.849,.537,.361,.852,.019,cream,T.wood)
 }
 

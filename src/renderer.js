@@ -1000,7 +1000,8 @@ export class View {
       let t=near.get(room)
       // Hysteresis avoids rebuilding a whole room every time the camera
       // bobs across the street threshold. Occupied floors stay detailed.
-      const coarse=!!room.zones&&!g.photo&&distance2>(t?.coarse===false?100:49)
+      const venueHall=!!room.venue&&(room.hall==='community'||room.hall==='nave'||room.hall==='hall')
+      const coarse=(!!room.zones||venueHall)&&!g.photo&&distance2>(t?.coarse===false?100:49)
       const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)

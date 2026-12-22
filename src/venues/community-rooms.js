@@ -70,17 +70,19 @@ export function fixtureFrame(m,f,y){
   const {p,u}=f,q=basis(p,u),pt=(x,z,h)=>at(q(x,z),y+h)
   const box=(x,z,h,w,d,H,c,t=T.wood)=>m.box(q(x,z),y+h,w,H,d,c,t,u,true)
   const post=(x,z,h,r,H,c,t=T.metal,r2=r,sides=9)=>m.pole(q(x,z),y+h,H,r,c,t,sides,r2)
-  const bar=(x,z,h,X,Z,H,r,c,t=T.metal)=>m.beam(pt(x,z,h),pt(X,Z,H),r,c,t,6)
+  const bar=(x,z,h,X,Z,H,r,c,t=T.metal,sides=6)=>m.beam(pt(x,z,h),pt(X,Z,H),r,c,t,sides)
   const loop=(x,z,h,w,d,r,c,t=T.metal)=>ring(m,q,x,z,y+h,w,d,r,c,t)
   return {m,q,u,pt,box,post,bar,loop}
 }
 
-function audience({box},colour=red){
+function audience({m,box},colour=red){
+  // Keep three separate backs and cushions, sharing a plinth at street distance.
+  if(m.coarse)box(0,0,.082,1.912,.517,.334,graphite,T.metal)
   for(const x of [-.727,0,.727]){
-    box(x,0,.082,.458,.517,.334,graphite,T.metal)
+    if(!m.coarse)box(x,0,.082,.458,.517,.334,graphite,T.metal)
     box(x,0,.382,.657,.726,.149,colour,T.cloth)
     box(x,-.311,.472,.666,.172,.644,colour,T.cloth)
-    for(const side of [-1,1])box(x+side*.328,.023,.504,.066,.613,.153,walnut)
+    if(!m.coarse)for(const side of [-1,1])box(x+side*.328,.023,.504,.066,.613,.153,walnut)
   }
 }
 
@@ -162,7 +164,7 @@ function tank({box,bar,pt,m}){
   }
 }
 
-function mixer({box,post,bar}){
+function mixer({m,box,post,bar}){
   for(const s of [-1,1]){
     box(s*1.059,0,0,.263,1.074,.716,iron,T.metal)
     box(s*.901,-.441,.858,.522,.216,.519,coal,T.clothDark)
@@ -171,9 +173,9 @@ function mixer({box,post,bar}){
   box(0,0,.674,2.604,1.159,.191,graphite,T.enamel)
   for(let j=-6;j<=6;j++){
     const x=.153*j
-    box(x,.192,.866,.044,.419,.02,coal,T.metal)
-    box(x,.127+.139*Math.sin(j*8),.886,.082,.094,.036,j%3?cream:red,T.enamel)
-    post(x,-.198,.865,.042,.073,brass,T.brass)
+    if(!m.coarse)box(x,.192,.866,.044,.419,.02,coal,T.metal)
+    box(x,.127+.139*Math.sin(j*8),m.coarse?.865:.886,.082,.094,.036,j%3?cream:red,T.enamel)
+    if(!m.coarse)post(x,-.198,.865,.042,.073,brass,T.brass)
   }
   box(0,-.437,.876,1.163,.117,.357,coal,T.metal)
   for(let i=-5;i<=5;i++)box(i*.097,-.374,.893,.053,.031,.169+.098*Math.cos(i),green,T.light)

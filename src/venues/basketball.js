@@ -41,7 +41,8 @@ export function hoop({box,m,pt,bar},height){
 // Smooth shared latitude rings for the rubber surface. Narrow curved
 // strips follow four channels, rotated independently on each ball.
 function basketball({m,pt,u},x,y,index){
-  const radius=.121,steps=18,layers=10,angle=index*1.27,tilt=index*.71
+  const steps=m.coarse?8:18,layers=m.coarse?5:10
+  const radius=.121,angle=index*1.27,tilt=index*.71
   const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt)
   const color=[0xd95f25,0xb84519,0xea7725][index%3]
   function vertex(X,Y,Z,r,c){
@@ -59,6 +60,7 @@ function basketball({m,pt,u},x,y,index){
     if(j===layers-1)m.indices.push(a,bottom+1+(layers-1)*steps,b)
   }
   vertex(0,1,0,radius,color)
+  if(m.coarse)return
   // A channel is a narrow band of latitude about its own pole, so the
   // stripe never disappears where a line of longitude would converge.
   for(let seam=0;seam<4;seam++)for(let i=0;i<=32;i++){
