@@ -42,6 +42,7 @@ function trialBoat(g,order,p,yaw){
   b.depth=q.depth;b.waterY=b.y=q.level;b.kind=q.kind
   b.modified=true;b.crew=!!previous?.crew;b.lights=!!previous?.lights
   if(!previous)g.serial++
+  else if(previous.contact)g.clearMessage('boat-contact')
   g.boats.set(b.id,b)
   g.helm=b
   floatBoat(g,b,0,true)

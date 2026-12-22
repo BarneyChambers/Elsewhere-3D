@@ -2,7 +2,7 @@ import {esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
 import {powerBar} from '../motor-dash.js'
 import {currentAt} from '../water-current.js'
-import {exitBoat} from './gameplay.js'
+import {exitBoat,recoveryTip} from './gameplay.js'
 
 const electric=b=>b.plan.drive==='electric'
 const units=b=>electric(b)?' kWh':' L'
@@ -90,27 +90,27 @@ export function helmHud(g){
   const speed=Math.hypot(b.v,b.drift)*3600/1852
   const margin=b.depth-p.draft
   const alert=b.grounded||margin<.44||b.hp<31||b.fuel<p.fuel*.1
-  const warning=b.waiting?'Charting water ahead':b.grounded?'Blocked · Back clear':
+  const warning=b.waiting?'Charting water ahead':b.grounded?'Blocked · '+recoveryTip(b):
     crew?'Passenger  ·  Leave at a stop':!b.hp?keyName('marineRepair')+' to repair the engine':
     !b.fuel?keyName('marineFuel')+(electric(b)?' to fit a battery':' to add fuel'):
     margin<.44?'Shallows · Slow ahead':null
   const hint=warning||waterLabel(g,b)+
     '  ·  '+(margin>=100?'100+':Math.max(0,margin).toFixed(1))+' m under keel'+(b.lights?'  ·  Lights on':'')
   const state=b.waiting?'Waiting':b.v<-.19?'Astern':b.v>.19?'Ahead':'Stopped'
-  const gauge='<div class="dash aircraftDash"><strong>'+speed.toFixed(speed<10?1:0)+'</strong><small>kn</small>'+
+  const gauge='<div class="dash aircraftDash"><strong>'+speed.toFixed(speed<10?1:0)+'</strong><small>kn'+(!crew&&b.harbour?'<br>Harbour':'')+'</small>'+
     '<section><label class="'+(alert?'alert':'')+'">'+state+'</label>'+
     powerBar(Math.abs(b.throttle))+'</section>'+
     '<div class="dashHealth"><span class="gauge">'+level(b)+'</span>'+
     '<span class="gauge">Hull '+Math.ceil(b.hp)+'%</span></div></div>'
-  const keys=g.padHints?[...(crew?[]:[['Throttle','RT / LT'],['Steer','LS'],['Brake','A'],['Harbour','B'],
+  const keys=g.padHints?[...(crew?[]:[['Throttle','RT / LT'],['Steer','LS'],['Brake','A'],['Hold','B',' for harbour speed'],
     ['Lights','D-pad ↑'],['Horn','LS press'],[electric(b)?'Battery':'Fuel','LB'],['Repair','RB']]),
     ['Look','RS'],['View','Y'],['Leave','X']]:
     [...(crew?[]:[['Ahead / astern',keyName('ahead')+' / '+keyName('astern')],
       ['Port / starboard',keyName('port')+' / '+keyName('starboard')],['Brake',keyName('boatBrake')],
-      ['Harbour speed',keyName('harbour')],['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
+      ['Hold',keyName('harbour'),' for harbour speed'],['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
       [electric(b)?'Battery':'Fuel',keyName('marineFuel')],['Repair',keyName('marineRepair')]]),
     [first?'Chase view':'Helm view',keyName('helmView')],['Boat Yard',keyName('motors')],['Leave',keyName('leaveHelm')]]
   const leave=speed<.8&&!warning?'  ·  '+(g.padHints?'X':keyName('leaveHelm'))+' Leave boat':''
-  const hints=keys.map(([name,key])=>'<div>'+name+' <kbd>'+esc(key)+'</kbd></div>').join('')
+  const hints=keys.map(([name,key,suffix=''])=>'<div>'+name+' <kbd>'+esc(key)+'</kbd>'+suffix+'</div>').join('')
   return {title:p.name+'  ·  '+p.tier,hint:hint+leave,gauge,hints,guide:''}
 }

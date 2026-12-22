@@ -7,6 +7,7 @@ import {boatCode,boatOrder,boatTypes} from '../src/boats/catalogue.js'
 import {seaTrial,startTrial,launchNearby} from '../src/boats/launch.js'
 import {passage} from '../src/boats/berths.js'
 import {exitBoat} from '../src/boats/gameplay.js'
+import {helmHud} from '../src/boats/controls.js'
 import {validFleet} from '../src/boats/records.js'
 import {add,dist} from '../src/geo.js'
 import {advance} from './fixture.mjs'
@@ -98,4 +99,25 @@ test('Claymoor trial swaps explain only the blocking condition and preserve the 
   g.helm.crew=true
   assert.match(launchNearby(g,solo).error,/two seats/)
   assert.equal(g.helm,result.boat)
+})
+
+test('the contact notice and helm direct the pilot away from both ends of Claymoor harbour',()=>{
+  for(const [towards,away,advice] of [['s','w','Move ahead to clear'],['w','s','Reverse to clear']]){
+    const g=slip()
+    assert.ok(startTrial(g,boatOrder(7040,{key:'record'})))
+    const notice=()=>g.messages.filter(m=>m.group==='boat-contact')
+    for(let i=0;i<100&&!g.helm.grounded;i++)advance(g,.1,{[towards]:true})
+    assert.ok(g.helm.grounded)
+    for(let i=0;i<36;i++){
+      advance(g,.1,{[towards]:true})
+      assert.equal(notice().length,1)
+      assert.ok(notice()[0].text.endsWith(advice))
+      assert.ok(helmHud(g).hint.endsWith(advice))
+    }
+    g.message('Navigation lights on')
+    advance(g,.25,{[away]:true})
+    assert.equal(notice().length,0)
+    assert.ok(g.messages.some(m=>m.text==='Navigation lights on'))
+    assert.doesNotMatch(helmHud(g).hint,/Blocked|to clear/)
+  }
 })
