@@ -119,3 +119,17 @@ test('moorings have one line-of-sight prompt and stay hidden behind walls or on 
   g.helm=null;g.p=[4,12]
   assert.equal(visibleBoat(g),undefined,'the actual boarding prompt takes priority up close')
 })
+
+test('a rejected swap shows advice at the launch button, separate from code feedback',async()=>{
+  const app=make(),g=app.game
+  g.helm={order:boatOrder(7,{key:'record'}),site:'launch',v:6,drift:0,p:[0,0],yaw:0}
+  const paint=()=>boatBook(app,g)
+  paint()
+  await boatAction(app,'pick-trimaran',paint)
+  await boatAction(app,'launch',paint)
+  assert.match(paint(),/Swap at rest<\/span><\/button><p class="note" role="alert">Stop before changing boats\./)
+  assert.match(paint(),/boatFeedback" role="status"><\/div>/)
+  assert.match(paint(),/boats:pick-trimaran" aria-pressed="true"/)
+  await boatAction(app,'pick-record',paint)
+  assert.doesNotMatch(paint(),/Stop before changing boats/)
+})

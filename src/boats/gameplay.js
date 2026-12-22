@@ -7,8 +7,13 @@ import {advanceHull,hullVelocity,stopBoat,floatBoat} from './motion.js'
 import {boatApproach,leavePoint,passage,releaseHelm} from './berths.js'
 
 const notes={
-  dry:'Land ahead',shallow:'Not enough water under the keel',drop:'Unsafe drop in water level',
+  dry:'Shore contact',shallow:'Not enough water under the keel',drop:'Unsafe drop in water level',
   obstacle:'Hull contact',boat:'Another boat is in the way',bridge:'Insufficient bridge clearance'
+}
+
+export function recoveryTip(b){
+  const direction=b.contact?.approach
+  return direction<0?'Move ahead to clear':direction>0?'Reverse to clear':'Steer clear'
 }
 
 export function syncHelm(g,b){
@@ -136,10 +141,9 @@ export function helmStep(g,input,dt){
   const b=g.helm
   if(g.helmSeat>0){syncHelm(g,b);return}
   if(b.checkWater&&!departure(g,b))return
-  const yaw=b.yaw
+  const yaw=b.yaw,previous=b.contact
   const hit=advanceHull(b,input,dt,(p,a)=>passage(g,b,p,a),g.mode!=='explore',g.space)
-  b.waiting=hit?.reason==='unloaded'
-  b.grounded=!!hit&&!b.waiting
+  if(previous&&!b.contact)g.clearMessage('boat-contact')
   if(b.waiting)g.waitingTerrain=hit.missing
   else if(hit){
     if(hit.impact>1.7){
@@ -147,8 +151,8 @@ export function helmStep(g,input,dt){
       if(g.mode!=='explore')b.hp=Math.max(0,b.hp-loss)
       g.damage=Math.min(1,loss*.026);g.sound('crash')
     }
-    if(!(b.warnUntil>g.time)){
-      g.message(notes[hit.reason]+'  ·  Back clear')
+    if(!previous||previous.reason!==hit.reason||previous.approach!==hit.approach||!(b.warnUntil>g.time)){
+      g.message(notes[hit.reason]+'  ·  '+recoveryTip(b),3.35,'boat-contact')
       b.warnUntil=g.time+2.4
     }
   }

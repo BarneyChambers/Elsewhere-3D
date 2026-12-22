@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {settingsContent} from '../src/panels.js'
+import {World} from '../Elsewhere/src/world.js'
+import {mapRecords} from '../src/tiles.js'
+import {centerBox,sub} from '../src/geo.js'
 import {minimap} from '../src/minimap.js'
 import {flat,world} from './fixture.mjs'
 
@@ -14,9 +17,9 @@ test('the minimap is available on older settings and can be switched off indepen
 function chart(g){
   const frames=[],listeners={},sheets=[]
   function canvas(offscreen=false){
-    const record={tiles:[],angles:[],labels:[],points:[],lines:[],wet:[],fills:[],starts:[]}
+    const record={tiles:[],angles:[],labels:[],points:[],lines:[],wet:[],fills:[],starts:[],arcs:[]}
     const c={
-      save(){},restore(){},setTransform(){},beginPath(){},closePath(){},lineTo(){},arc(){},setLineDash(){},
+      save(){},restore(){},setTransform(){},beginPath(){},closePath(){},lineTo(){},arc(x,y){record.arcs.push([x,y])},setLineDash(){},
       fillRect(){record.base=this.fillStyle},
       moveTo(...p){record.starts.push(p)},
       fill(rule){record.fills.push(rule)},
@@ -209,4 +212,19 @@ test('a private co-op peer has its own local marker and shares the wide passenge
   map.paint()
   assert.deepEqual(map.points,[[160,160]])
   assert(map.labels.includes('50 m'))
+})
+
+test('the helm minimap carries both solid breakwaters and the light at their surveyed positions',()=>{
+  const w=new World('Halcyon'),d=flat(2609,259),box=centerBox(d.origin,64)
+  d.features=mapRecords(w.query(box,19),box).filter(f=>['breakwater','lighthouse'].includes(f.tags.man_made))
+  const walls=d.features.filter(f=>f.kind==='line')
+  const light=d.features.find(f=>f.kind==='point')
+  assert.equal(walls.length,2)
+  const g=world({},d),map=chart(g)
+  g.p=[333857,33181];g.helm={}
+  map.paint()
+  const {lines,starts,arcs}=map.sheets[0].record
+  for(const wall of walls)assert.deepEqual(starts.shift(),sub(wall.p[0],d.origin))
+  assert.equal(lines.filter(([w,c])=>w===3&&c==='#cec5b0').length,2)
+  assert.deepEqual(arcs,[sub(light.p[0],d.origin)])
 })

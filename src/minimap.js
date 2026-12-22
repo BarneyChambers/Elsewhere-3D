@@ -1,3 +1,4 @@
+import {harbourMark,drawHarbourMark} from './harbour-chart.js'
 import {raidBeacon} from './raid-alert.js'
 import {keyName} from './key-bindings.js'
 import {isBike} from './cycles/catalogue.js'
@@ -117,6 +118,10 @@ function print(card,d){
   if(d.shore)shore(c,d.shore)
   for(const f of features){
     const t=f.tags
+    if(harbourMark(f)){
+      drawHarbourMark(c,f,p=>sub(p,o))
+      continue
+    }
     if(f.kind==='area'&&t.building){
       fill(c,f,o,t.shop||t.building==='retail'?'#b98255':t.ruins?'#715f53':roof)
       c.lineWidth=.57;c.strokeStyle='#443d33';c.stroke()
