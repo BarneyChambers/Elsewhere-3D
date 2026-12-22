@@ -28,6 +28,14 @@ Run `pnpm review:play` after building to test the packaged game in an isolated, 
 
 Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](Geography.md#shared-world-data) before changing the pin.
 
+### How the atlas checks run in CI
+
+Every run checks the game’s current atlas pin and save compatibility. For the four standalone atlas test shards, the [workflow](../.github/workflows/atlas-parity.yml) can cite one complete set of passing JUnit reports on `main`. The [lookup](../tools/atlas-results.mjs) reads GitHub Actions metadata only. It compares the pinned atlas commit, the entire workflow and lookup program, shard count, Node version and executable, Git version, runner image and architecture, locale and Node options.
+
+Only the first attempt of a successful push to this repository’s `main` can supply all four reports. They expire after 14 days. Partial, mismatched, missing or inaccessible reports trigger fresh tests. A reuse links to the source run in the job summary and leaves its expiry unchanged. Pull request reports cannot seed later runs. The game suite, survey, production parity checks and package comparisons run as usual.
+
+To run the standalone suite again, rerun the jobs or dispatch **Atlas parity** with **Run the standalone atlas tests even with a matching result** checked. Clear that option to exercise the normal lookup on a manual run. See GitHub’s [artifacts API](https://docs.github.com/en/rest/actions/artifacts) and [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs) for the metadata checked.
+
 ## Studios and reference guides
 
 Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
