@@ -1,3 +1,4 @@
+import {shops} from '../src/venues/high-street.js'
 import {waystations} from '../src/venues/waystations.js'
 import {transport} from '../src/venues/transport.js'
 import {dressFurniture,placeFind} from '../src/interior-props.js'
@@ -403,7 +404,7 @@ test('public services keep their occupant, original counter and a working floor 
 })
 
 test('opening service doors and both handles fit the whole doorway',()=>{
-  for(const {id,home,field,waystation} of [...services,...homes,...stations,...transport,...waystations]){
+  for(const {id,home,field,waystation} of [...services,...homes,...stations,...transport,...waystations,...shops]){
     const w=home||field||waystation||id==='air-cargo'?1.42:1.83,{data}=venueDoor(id,w)
     assert.ok(data.every(Number.isFinite))
     let grips=0
@@ -523,4 +524,50 @@ test('dry shelters have working domestic facilities and station buildings keep p
     assert.equal(venueSite(f,roofPlan(f)),undefined)
   }
   assert.equal(roofs.size,4)
+})
+
+test('high street designs keep each mapped business, its stock counter, name and opening',()=>{
+  const shapes=new Set()
+  for(const model of shops){
+    const {role,id}=model
+    const large=id==='supermarket'
+    geometry(model,large?20:8.5,large?17:11.312,0)
+    shapes.add(geometry(model,26,18,4.21))
+    const {room,door,sector}=inspectVisit(id)
+    assert.equal(room.business,role)
+    const t=door.tags
+    assert.equal(t.shop||t.amenity||t.tourism,role)
+    assert.equal(room.name,t.name)
+    assert.equal(door.venueLeaf,id)
+    assert.ok(sector.labels.some(l=>l.text===t.name))
+    assert.ok(room.counter)
+    assert.ok(room.fittings.some(f=>f.machine===id))
+  }
+  assert.equal(shapes.size,shops.length)
+})
+
+test('a vacant site, a chain or a traditional frontage never receives the local retailer’s model',()=>{
+  const f={id:'high-street/7',p:rect(centre,axis,15,12),tags:{building:'retail','roof:shape':'gabled','building:levels':'2'}}
+  assert.equal(venueSite(f,roofPlan(f)),undefined)
+  assert.equal(venueSite(f,roofPlan(f),'florist',2),undefined)
+  assert.equal(venueSite(f,roofPlan(f),'bakery',undefined,{medina:true}),undefined)
+  assert.equal(venueSite({...f,tags:{...f.tags,'elsewhere:fabric':'manor'}},roofPlan(f),'bakery'),undefined)
+  assert.equal(venueSite(f,roofPlan(f),'supermarket'),undefined)
+})
+
+test('the hotel has a sheltered entrance and usable beds on every floor of its named address',()=>{
+  const {room,sector,space,door}=inspectVisit('hotel')
+  assert.ok(door.awning.depth>2&&door.shopLamp)
+  assert.ok(room.stairs.levels>=3)
+  for(let i=0;i<room.stairs.levels;i++){
+    const floor=space.level(room,i)
+    assert.equal(floor.workplace.kind,'hotel')
+    const rooms=floor.zones.filter(z=>z.role==='bedroom'&&z.door)
+    const beds=floor.fittings.filter(f=>f.type==='bed')
+    const fixtures=i?floor.fixtures:sector.fixtures.filter(f=>f.room===room.id)
+    assert.equal(rooms.length,floor.workplace.suites)
+    assert.ok(rooms.length>=2&&beds.length>=rooms.length)
+    assert.equal(fixtures.filter(f=>f.type==='bed').length,beds.length)
+    assert.ok(roomBatch(floor).data.every(Number.isFinite))
+  }
 })

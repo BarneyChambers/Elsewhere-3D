@@ -86,3 +86,21 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Ticket office | Ticket office | Halcyon | 5411.9, -96618.4 | `?capture=off&visit=building-tickets` |
 | Ferry hall | Ferry hall | Ash-JHQNUG | -10684094.6, 909817.5 | `?capture=off&visit=building-ferry` |
 | Keeper’s cottage | Keeper’s cottage | Ash-JHQNUG | -10684080.7, 909823.9 | `?capture=off&visit=building-keeper` |
+| Brick bakehouse | Dartcombe Bakery | Halcyon | 160.9, 462.4 | `?capture=off&visit=building-bakery` |
+| Butcher’s shop | Malille Centre | Ash-3RZBLT | -27.6, 1893.1 | `?capture=off&visit=building-butcher` |
+| Flower shop & winter garden | Fleetworth Market | Halcyon | 25.1, 27.6 | `?capture=off&visit=building-florist` |
+| Produce market | متجر بئر النسيم | Salt-1XQQGTC | -121094.0, -6638158.0 | `?capture=off&visit=building-greengrocer` |
+| Supermarket | نیا باغ مارکیٹ | Survey-ae7c4dfd | -797.8, -1145.4 | `?capture=off&visit=building-supermarket` |
+| Gelato parlour | নবগড় স্টোর | barney | -802.0, 1388.5 | `?capture=off&visit=building-gelato` |
+| Bookshop & reading room | সুবর্ণনগর বইঘর | barney | 1413.1, -70.2 | `?capture=off&visit=building-bookshop` |
+| Tailor’s atelier | Lunesc Centre | Ash-3RZBLT | 630.2, 838.3 | `?capture=off&visit=building-tailor` |
+| Barber shop | Rochesc Centre | Salt-1XQQGTC | -2087.4, -480.8 | `?capture=off&visit=building-barber` |
+| Jeweller’s gallery | गोविंदखेड़ा स्टोर | Hollow-18PWFT0 | 207.4, -1855.3 | `?capture=off&visit=building-jeweller` |
+| Electronics showroom | Beckland Corner | Halcyon | 1381.2, 253.7 | `?capture=off&visit=building-electronics` |
+| Steam laundrette | لطیف درہ اسٹور | Survey-ae7c4dfd | -1419.8, -808.9 | `?capture=off&visit=building-laundrette` |
+| Cycle showroom | 平山田商店 | Elsewhere 3D | -293.2, 1765.1 | `?capture=off&visit=building-cycle-shop` |
+| Grand hotel | হোটেল চন্দ্রডাঙা | barney | -134.1, 2058.0 | `?capture=off&visit=building-hotel` |
+| Public house | The Northbridge Arms | Halcyon | -1644.6, -421.8 | `?capture=off&visit=building-pub` |
+| Coffee house | Café Säveland | Salt-1XQQGTC | 2240371.7, 446612.3 | `?capture=off&visit=building-coffeehouse` |
+| Terrace restaurant | Osteria Rosier | Ash-3RZBLT | -1022.5, 789.9 | `?capture=off&visit=building-restaurant` |
+| Jazz bar | रामधाम बार | Hollow-18PWFT0 | -1486.5, 734.8 | `?capture=off&visit=building-jazz-bar` |

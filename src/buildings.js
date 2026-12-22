@@ -1,3 +1,5 @@
+import {hotelCanopy} from './venues/hospitality.js'
+import {shopWall} from './venues/high-street.js'
 import {waystationFront} from './venues/waystations.js'
 import {transportFront} from './venues/transport.js'
 import {fieldFront} from './venues/field-stations.js'
@@ -100,7 +102,8 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
   if(kind)door.shopfront=kind
   const salon=kind==='salon',dining=kind==='dining',jeweller=kind==='jeweller'
   const canopy=kind?dining||salon&&cloth&&family!==3:cloth
-  const marquee=shop&&[1,4,7].includes(shop.index)
+  const hotel=door.venueLeaf==='hotel'
+  const marquee=hotel||shop&&[1,4,7].includes(shop.index)
   const width=Math.min(len-.26,salon?Math.max(3.8,Math.min(6.2,name?.length*.32||4)):name?Math.max(4.4,Math.min(10,name.length*.46+1.6)):number?rr(3.2,5.8):3.8)
   const x=clamp(mid,width*.5+.08,len-width*.5-.08)
   const title=name||(number&&family!==1?number:address)
@@ -118,7 +121,7 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
   // Keep both shades on the same circuit. A lamp over a marquee
   // projects beyond its leading edge and has no awning under its beam.
   function lamps(cx,span,back,height){
-    if(width<=4.3||family===3)return
+    if(!hotel&&(width<=4.3||family===3))return
     const depth=back+.37
     door.shopLamp={kind:'fascia',p:q(cx,depth),y:y+height+.103,out:door.out,gap:span*.33}
     for(const a of [-.33,.33]){
@@ -135,17 +138,18 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
     door.awning={p:q(mid,depth),y:y+h,depth,span,left:tile.h(a),right:tile.h(b)}
     if(door.shopLamp&&!marquee)door.shopLamp.depth=depth
   }
-  if(shop&&![3,6].includes(shop.index)){
+  if(hotel||shop&&![3,6].includes(shop.index)){
     const centre=start+w*.5
-    const depth=streetCanopy(tile,shop,q,u,centre,w,y)
+    const depth=hotel?hotelCanopy(tile,q,u,y,centre,w):streetCanopy(tile,shop,q,u,centre,w,y)
     if(marquee&&title){
+      const trim=shop?.trim??0xbd8a4d
       // Move the lettering out to the canopy lip. At arm's length the
       // sightline to the wall passes through the underside of the roof.
       m.box(q(centre,depth+.026),y+2.21,w+.077,.602,.096,color,T.metal,u,true)
       tile.label(q(centre,depth+.081),u,y+2.244,w-.105,.525,title,color,flip,lettering)
       lamps(centre,w,depth+.053,2.781)
-      approachName(tile,q,u,flip,y,mid,dw,centre,w,title,color,shop.trim)
-      for(const h of [2.218,2.777])n.box(q(centre,depth+.066),y+h,w+.083,.031,.077,shop.trim,T.metal,u)
+      approachName(tile,q,u,flip,y,mid,dw,centre,w,title,color,trim)
+      for(const h of [2.218,2.777])n.box(q(centre,depth+.066),y+h,w+.083,.031,.077,trim,T.metal,u)
     }
     edge(centre,depth,2.19,w)
   }else if(canopy){
@@ -428,6 +432,7 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(venue)room.venue=venue.model.id
+  if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
   if(regional)room.architecture=regional.family
   if(fabric)room.fabricPlan=fabric.plan
@@ -476,7 +481,7 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
-    if(venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
+    if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)door.venueLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -575,7 +580,7 @@ export function building(tile,f){
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
           if(venue?.model.service||venue?.model.transport)r() // consume the ordinary shop shade draw
-          else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
+          else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||(venue?.model.highStreet?venue.model.trim:storeColor),shop,regional,door)
         }else{
           if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -742,6 +747,7 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.highStreet&&ring===ps)shopWall(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,levels,dy})
       else if(venue?.model.waystation&&ring===ps)waystationFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door)
       else if(venue?.model.transport&&ring===ps)transportFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door,name,t['addr:housenumber'])
       else if(venue?.model.field&&ring===ps)fieldFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)

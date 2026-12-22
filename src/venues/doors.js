@@ -1,3 +1,4 @@
+import {shops,shopLeaf} from './high-street.js'
 import {Batch,T} from '../mesh.js'
 import {doorHandle,doorHeight} from '../interaction.js'
 
@@ -10,7 +11,7 @@ const paint={refuge:0xb63f2d,keeper:0x285469,tickets:0x305741,ferry:0x287488,pol
 // Width belongs to the interactive opening, including both hand poses.
 // Cache these leaves by design and width so a door can open from either side.
 export function venueDoor(id,w){
-  const m=new Batch(),u=[1,0],q=(x,z)=>[x,z],c=w*.5,d=paint[id]
+  const m=new Batch(),u=[1,0],q=(x,z)=>[x,z],c=w*.5,d=paint[id]??shops.find(v=>v.id===id)?.trim
   const f={a:[0,0],u,out:[0,1],w,y:0}
   function box(x,z,y,width,h,b,col,t=T.metal){
     m.box(q(x,z),y,width,h,b,col,t,u,true)
@@ -22,7 +23,8 @@ export function venueDoor(id,w){
       m.beam([x,h,z*1.35],[X,H,z*1.35],r,col,T.brass,5)
     }
     for(const a of [.069,w-.069])box(a,z,.012,.091,2.31,.032,iron)
-    if(id==='keeper'||id==='refuge'){
+    if(!paint[id])shopLeaf(id,box,c,z,w,m)
+    else if(id==='keeper'||id==='refuge'){
       const red=id==='refuge'
       for(let j=0;j<6;j++)box(c+(j-2.5)*.185,z,.119,.171,1.112,.035,red?0x994629:d,T.woodwork)
       for(const y of [.196,1.148])box(c,z*1.29,y,w-.27,.081,.02,iron,T.metal)

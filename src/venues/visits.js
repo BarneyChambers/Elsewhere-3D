@@ -82,7 +82,25 @@ const routes=[
   ['refuge','Survey-76b9edeb',-455112.18199,157095.38921,-2.3606,-0.1444,'peak/-422/145/buildings/refuge'],
   ['tickets','Halcyon',5411.94506,-96618.43576,1.2449,-0.1529,'p0/0/-2/station/buildings/tickets'],
   ['ferry','Ash-JHQNUG',-10684094.57746,909817.45774,-1.2706,-0.14,'p0/-200/17/waterfront/landing0/buildings/ferry'],
-  ['keeper','Ash-JHQNUG',-10684080.66456,909823.91078,1.5228,-0.1417,'p0/-200/17/waterfront/landing0/buildings/keeper']
+  ['keeper','Ash-JHQNUG',-10684080.66456,909823.91078,1.5228,-0.1417,'p0/-200/17/waterfront/landing0/buildings/keeper'],
+  ['bakery','Halcyon',160.86236,462.42084,-1.6877,-0.334,'p0/0/0/ward/2l~aababb/lot1-2'],
+  ['butcher','Ash-3RZBLT',-27.59427,1893.05077,1.6374,-0.334,'p0/0/0/ward/4f~abaabba/lot1-2'],
+  ['florist','Halcyon',25.07697,27.60342,-1.7467,-0.334,'p0/0/0/ward/2l~ababa/lot1-2'],
+  ['greengrocer','Salt-1XQQGTC',-121094.0184,-6638157.96731,-0.1178,-0.334,'p0/-2/-124/bclnyer~babbb/lot2-5'],
+  ['supermarket','Survey-ae7c4dfd',-797.82193,-1145.4061,0.0944,-0.334,'p0/0/0/ward/2u~aaabbb/lot0-1'],
+  ['gelato','barney',-802.03644,1388.50868,0.0561,-0.334,'p0/0/0/ward/5v~abba/lot2-3'],
+  ['bookshop','barney',1413.11527,-70.22358,3.1123,-0.2812,'p0/0/0/ward/3w~bbbbbbaabaa/lot2-8'],
+  ['tailor','Ash-3RZBLT',630.17228,838.27344,-2.4292,-0.334,'p0/0/0/ward/3x~babbbbb/lot1-0'],
+  ['barber','Salt-1XQQGTC',-2087.3534,-480.83694,-0.1762,-0.334,'p0/0/0/ward/2s~bbbbabaaab/lot3-1'],
+  ['jeweller','Hollow-18PWFT0',207.35582,-1855.33139,-0.8529,-0.334,'p0/0/0/ward/3i~ababbbbaaaab/lot0-3'],
+  ['electronics','Halcyon',1381.24414,253.7478,2.3373,-0.334,'p0/0/0/ward/40~abaaaaa/lot7-3'],
+  ['laundrette','Survey-ae7c4dfd',-1419.78088,-808.86716,-2.6776,-0.2608,'p0/0/0/ward/2m~babbbababab/lot7-5'],
+  ['cycle-shop','Elsewhere 3D',-293.21946,1765.07051,0.2427,-0.334,'p0/0/0/ward/1z~bbabbababa/lot4-0'],
+  ['hotel','barney',-134.05918,2057.98441,0.1363,-0.334,'p0/0/0/ward/5y~bbab/lot3-1'],
+  ['pub','Halcyon',-1644.55918,-421.76991,-1.5442,-0.334,'p0/0/0/ward/2k~bbbaabbba/lot1-3'],
+  ['coffeehouse','Salt-1XQQGTC',2240371.65986,446612.34532,-1.5755,-0.334,'p0/42/8/biupyqw~babbb/lot5-1'],
+  ['restaurant','Ash-3RZBLT',-1022.51489,789.92619,-0.6356,-0.334,'p0/0/0/ward/3d~babaabaabbba/lot2-0'],
+  ['jazz-bar','Hollow-18PWFT0',-1486.51548,734.82961,2.3407,-0.2574,'p0/0/0/ward/2s~abaababa/lot2-1']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>
