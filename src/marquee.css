@@ -21,8 +21,21 @@
 .crewDetails span,#crewPing{margin-left:auto;color:var(--paper);font:13px Mono,monospace;overflow-wrap:anywhere}
 .crewLink{grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px}
 .crewMenu #saveStatus{margin:14px 0}
-.crewMenu #crewProblem{color:#ffbd72}
-#crewProblem:empty,#crewHud:empty{display:none}
+.crewMenu #crewProblem,.crewMenu #crewCodeError{color:#ffbd72}
+.crewMenu #crewCodeError{margin:7px 0 0}
+#crewProblem:empty,#crewCodeError:empty,#crewHud:empty{display:none}
+.crewSetup pre{background:#04172299;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:14px/1.55 Mono,monospace;padding:12px}
+.crewSetup summary:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
+#panel .crewMenu:has(.crewSetup){width:min(780px,92vw)}
+.crewMenu:has(.crewSetup)>p{margin-bottom:10px}
+@media(max-height:780px){
+ #panel .crewMenu{padding-block:20px;width:min(700px,92vw)}
+ .crewMenu header{margin-bottom:16px}
+ .crewMenu .actions{margin-top:14px}
+ .crewForm{gap:12px}
+ .crewModes label{padding-block:11px}
+ .crewSetup pre{font-size:13px}
+}
 #crewHud{font:600 16px Barlow,sans-serif;max-width:28vw;overflow-wrap:anywhere;color:#a9f5de;background:linear-gradient(90deg,#041c29e6,transparent);padding:6px 14px;border-left:3px solid currentColor;margin-top:5px}
 #crewHud[data-wait]{color:#ffcf77}
 @media(max-width:550px){

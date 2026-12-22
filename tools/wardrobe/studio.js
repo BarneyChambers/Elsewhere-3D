@@ -1,7 +1,8 @@
+import {bindLookTransfer} from './transfer.js'
 import {bodyTypes,buildFor} from '../../src/wardrobe/physique.js'
 import {names,Preview} from './preview.js'
 import {presets,slots,paired,materials,patterns,garments,conditions,zones} from '../../src/wardrobe/catalogue.js'
-import {dress,edit,equip,remove,infect,conflicts,stats,serialize,deserialize} from '../../src/wardrobe/wardrobe.js'
+import {dress,edit,equip,remove,infect,conflicts,stats,deserialize} from '../../src/wardrobe/wardrobe.js'
 import {generateOutfit,environments,regions} from '../../src/wardrobe/population.js'
 import {infectedLocal,infectedRarity} from '../../src/wardrobe/distributions.js'
 import {infectedBuilds,infectedFemale,infectedRig,rollInfectedBody} from '../../src/infected-identity.js'
@@ -348,28 +349,7 @@ solve('pause',()=>{
   $('phase').value=Math.floor(view.time/view.cycle%1*36)
 })
 $('phase').oninput=()=>{view.time=+value('phase')/36*view.cycle}
-function transfer(save){
-  $('transferTitle').textContent=save?'Save look':'Import a look'
-  $('notice').textContent=''
-  $('text').value=save?serialize(state):''
-  $('confirm').textContent=save?'Copy JSON':'Apply look'
-  $('transfer').showModal()
-  $('text').select()
-  solve('confirm',async()=>{
-    try{
-      if(save){
-        await navigator.clipboard.writeText($('text').value)
-        $('notice').textContent='Copied'
-      }else{
-        restore(deserialize($('text').value))
-        $('transfer').close()
-      }
-    }catch(e){$('notice').textContent=save?'Select the text and copy it manually.':e.message}
-  })
-}
-solve('save',()=>transfer(true))
-solve('load',()=>transfer(false))
-solve('close',()=>$('transfer').close())
+bindLookTransfer($,()=>state,restore)
 function hover(e){
   const a=view.hit(e.offsetX/canvas.clientWidth,e.offsetY/canvas.clientHeight)
   const el=$('hover')

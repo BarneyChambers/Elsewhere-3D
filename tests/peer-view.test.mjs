@@ -407,3 +407,13 @@ test('vehicle display limits count deferred assemblies separately and keep the c
   assert.equal(fleet.deferred,235)
   assert.equal(fleet.omitted,0)
 })
+
+test('matching-name roles stay visible outside the marker’s truncated name',()=>{
+  const g=world(),v={project:()=>null}
+  g.peer={...peer(),name:'A very long shared name'}
+  assert.doesNotMatch(peerMarker(g,v),/\(Host\)|\(Guest\)/)
+  for(const role of ['Host','Guest']){
+    g.peerRole=role
+    assert.ok(peerMarker(g,v).includes('A very long shared name</b>('+role+')'))
+  }
+})

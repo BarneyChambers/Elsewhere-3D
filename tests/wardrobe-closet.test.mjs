@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
+import {bindLookTransfer} from '../tools/wardrobe/transfer.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {closetPanel,changeOutfit,closetInput} from '../src/wardrobe/closet.js'
 import {visibleWardrobe,readAppearance} from '../src/wardrobe/gameplay.js'
@@ -87,4 +88,41 @@ test('the journal uses carried names and explains gear hidden under a dress',t=>
   g.wardrobe=dress(91,0,-1)
   assert.match(note('trousers'),/Equipped · Jeans · Hidden by/)
   assert.equal(g.equip.legs,'found_jeans')
+})
+
+test('the transfer dialog names the fitting-room look and keeps import guidance through an invalid paste',async()=>{
+  const nodes={transfer:{showModal(){this.open=true},close(){this.open=false}},text:{
+    select(){},focus(){this.focused=true},removeAttribute(key){delete this[key]},setAttribute(key,value){this[key]=value}
+  }}
+  const first=dress(36,15),second=dress(1,22)
+  let current=first
+  bindLookTransfer(id=>nodes[id]??={},()=>current,next=>{current=next})
+  nodes.save.onclick()
+  assert.equal(nodes.transferSubject.textContent,'One look · 036 Firefighter')
+  assert.match(nodes.transferHelp.textContent,/Journal → Condition → Wardrobe/)
+  assert.ok(nodes.text.readOnly)
+  const saved=nodes.text.value
+  assert.deepEqual(deserialize(saved),first)
+  nodes.close.onclick()
+  current=second
+  nodes.load.onclick()
+  const guide=nodes.transferHelp.textContent
+  assert.match(guide,/Save look → Copy JSON.*Paste.*box below.*Apply look/)
+  assert.doesNotMatch(guide,/Journal/)
+  assert.ok(!nodes.text.readOnly&&nodes.transferSubject.hidden)
+  nodes.text.value='{}'
+  await nodes.confirm.onclick()
+  assert.ok(nodes.transfer.open&&nodes.text.focused)
+  assert.equal(nodes.text['aria-invalid'],'true')
+  assert.match(nodes.notice.textContent,/unsupported save version/)
+  assert.equal(nodes.transferHelp.textContent,guide)
+  assert.equal(current,second)
+  nodes.text.value=saved;nodes.text.oninput()
+  assert.equal(nodes.notice.textContent,'')
+  assert.equal(nodes.text['aria-invalid'],undefined)
+  await nodes.confirm.onclick()
+  assert.ok(!nodes.transfer.open)
+  assert.deepEqual(current,first)
+  nodes.save.onclick()
+  assert.equal(nodes.text.value,saved)
 })

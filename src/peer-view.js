@@ -28,7 +28,7 @@ export function peerMarker(g,view){
   const arrowRight=off&&!left
   return '<span class="target peer" style="'+place+';color:#a9f5de;background:#041c29e6;border-bottom:2px solid #79d9b2;padding:4px 8px;white-space:nowrap">'+
     (arrowRight?'':icon(glyph,16))+'<b style="max-width:min(25vw,14ch);overflow:hidden;text-overflow:ellipsis">'+esc(a.name)+'</b>'+
-    (a.paused?'Paused · ':'')+distance+(arrowRight?icon(glyph,16):'')+'</span>'
+    (g.peerRole?'('+esc(g.peerRole)+') ':'')+(a.paused?'Paused · ':'')+distance+(arrowRight?icon(glyph,16):'')+'</span>'
 }
 
 const distanceLimit=[17**2,27**2,38**2]
