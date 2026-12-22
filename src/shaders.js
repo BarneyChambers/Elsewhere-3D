@@ -1959,7 +1959,7 @@ void main(){
        // The outward branch normal applies to both faces of a spray.
        // Flipping it with the camera swaps the lit side halfway through a turn.
        n=normalize(vec3(vn.x,abs(vn.y)+.119,vn.z));
-       if(st.x>7.5){
+       if(powder>.023&&st.x>7.5){
          // Fresh snow sits in clusters on the upper leaves. Sample in
          // world space across overlapping sprays and cut ends.
          float tuft=noise2(worldXZ*13.+vp.y*2.7);
