@@ -2,6 +2,7 @@ import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
 import {validRaidState} from './raid-state.js'
+import {validKeepsakes} from './souvenirs.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
@@ -388,6 +389,7 @@ function validate(state,seed,cache){
     'sightings','livestock','shopVisits','trades','garages','caravans','wreckage','deck','salvaged'])
     if(state[k]!==undefined)check(record(state[k]),k)
   const stats=state.stats
+  if(state.keepsakes!==undefined)check(validKeepsakes(state.keepsakes,point),'keepsakes')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&

@@ -283,6 +283,8 @@ Press **Tab → Find items** to search by name, use, outfit or workplace. Try **
 
 Look in **Find items → Keepsakes** for 100 personal objects, one for each of the buildings in the postcard collection. A playhouse has a painted mask on its main shelf. A weightlifting gym has a miniature kettlebell. In an underground bunker look for the expedition reserve. All can be sold at a trade counter. An old save keeps the contents of places you’ve already searched.
 
+Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
+
 Search for a company name to see what it ships in its vans. For a classic car, try **Mistral GT** to see what its owner might keep in the boot. Matching places can carry those items even when a particular shelf or vehicle turns out to be empty.
 
 Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.

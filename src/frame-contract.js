@@ -1,4 +1,5 @@
 import {validSeat} from './shared-state.js'
+import {validKeepsakes} from './souvenirs.js'
 import {validBar} from './action-bar.js'
 import {airframes,liveries} from './airframes.js'
 import {cars} from './car-models.js'
@@ -121,6 +122,7 @@ export function validateFrame(f,g){
   const health=f.actor.health
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
+  if(f.keepsakes!=null)check(validKeepsakes(f.keepsakes,point))
   if(f.call!==undefined)check(validCall(f.call))
   if(f.lures!==undefined)check(Array.isArray(f.lures)&&f.lures.length<=8&&f.lures.every((row,i)=>
     Array.isArray(row)&&row.length===3&&point(row[0])&&finite(row[1])&&row[1]>=-12000&&row[1]<=32000&&

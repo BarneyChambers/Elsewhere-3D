@@ -21,7 +21,7 @@ import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} fr
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
-const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
+const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes']
 const encode=new TextEncoder()
 const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
 const occupancy=new WeakSet()

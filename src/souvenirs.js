@@ -142,3 +142,32 @@ export function souvenirAt(f){
   if(f.fitting!=='shelf'||!f.room||f.id!==f.room+'/shelf'||f.venue==='bunker')return null
   return Object.hasOwn(souvenirs,f.venue)?souvenirs[f.venue].id:null
 }
+
+// A first find belongs to the survivor. An older pack can establish
+// ownership, but it cannot tell us where or when the piece was acquired.
+export function recoverKeepsakes(g){
+  for(const id of Object.keys(g.bag))if(souvenirIds.has(id)&&g.bag[id]){
+    const book=g.keepsakes??={}
+    if(!Object.hasOwn(book,id))book[id]=true
+  }
+}
+
+export function recordKeepsake(g,id){
+  if(!souvenirIds.has(id)||Object.hasOwn(g.keepsakes??{},id))return
+  const book=g.keepsakes??={}
+  const label=g.room?.name||g.street||g.town||''
+  const where=Array.from(String(label).replace(/[\s\p{Cc}]+/gu,' ').trim()).slice(0,44).join('')
+  book[id]={p:g.p.slice(),minute:Math.floor(g.clock),where}
+  const set=collections.find(c=>c.pieces.some(p=>p.id===id))
+  const count=set.pieces.filter(p=>Object.hasOwn(book,p.id)).length
+  const complete=count===set.pieces.length
+  g.log((complete?'Completed ':'')+set.title+' · '+count+' / '+set.pieces.length+' · '+set.pieces.find(p=>p.id===id).name)
+}
+
+export function validKeepsakes(book,point){
+  if(!book||typeof book!=='object'||Array.isArray(book))return false
+  const rows=Object.entries(book)
+  return rows.length<=souvenirIds.size&&rows.every(([id,v])=>souvenirIds.has(id)&&(
+    v===true||v&&Object.keys(v).length===3&&point(v.p)&&Number.isSafeInteger(v.minute)&&v.minute>=0&&
+    typeof v.where==='string'&&v.where.length<=88&&Array.from(v.where).length<=44&&!/\p{Cc}/u.test(v.where)))
+}

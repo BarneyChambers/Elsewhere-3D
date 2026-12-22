@@ -154,6 +154,7 @@ function detail(g,id,valueOf,outfit){
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
     </div><div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
+    ${i.souvenir?`<button data-do="keepsake:${id}" class="invButton gold">View collection</button>`:''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable(g.loan===id?'Return':'Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>

@@ -61,6 +61,7 @@ import {dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
+import {souvenirIds} from './souvenirs.js'
 import {alarmSetting,journalPoint} from './finds.js'
 import {dressingChoice,personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
@@ -1184,11 +1185,22 @@ class App{
       const scene=this.panelId==='results'&&interiorRun(g.interiorTest?.key)
       await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
     }
-    else if(cmd==='findGoods'&&['pack','craft'].includes(this.panelId)){
+    else if((cmd==='keepsake'||cmd==='keepSet')&&souvenirIds.has(k)){
+      if(this.panelId==='supplies')this.close()
+      if(this.panelId==='pack'||this.panelId==='craft')this.show('journal',{group:'Keepsakes',keepsake:k})
+      else if(this.panelId==='journal'&&this.group==='Keepsakes'){
+        this.selected=k
+        panel(this)
+        const selected=$('panel').querySelector(cmd==='keepSet'?'.keepTab[aria-pressed=true]':'.keepTile[aria-pressed=true]')
+        selected?.focus({preventScroll:true})
+        selected?.scrollIntoView({block:'nearest',inline:'nearest'})
+      }
+    }
+    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='journal'&&this.group==='Keepsakes'&&souvenirIds.has(k))){
       // This is a reference page inside the current menu. Preserve the
       // selected recipe, search, history, focus and inventory return path.
-      this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:'',query:'',scope:'',
-        id:k||this.selected}
+      this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:this.panelId==='journal'?'Keepsakes':'',
+        query:'',scope:'',id:k||this.selected}
       this.panelId='supplies'
       panel(this)
     }
