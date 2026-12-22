@@ -41,6 +41,8 @@ At the siding, pass through either service aisle to the large machinery hall. Th
 
 The sites include civil defence bunkers, power plants, research facilities, freight depots, pumping stations and military communications centres. They share a circulation plan, with different side bays, internal links, machinery, guards and numbers of flights. The rescue and armoury cases in station annexes remain valuable. Only 32 and 40 metre branch reserves carry thermal field rations, and trauma capsules are exclusive to 40 metre reserves. Normal Survival cache and door state applies to solo games and shared sessions.
 
+Inside a civil defence bunker, press **M** or tap the minimap to see the current floor. The arrow marks you and points in the direction you face. Select a numbered room or its name to zoom in, **You** to centre on your position, or **Fit floor** to see the whole level. The shelter and secure store appear only through an open door or from inside. **Surface map** switches to street waypoints and routes. Switching back preserves the route.
+
 Use `node tools/underworld-expedition.mjs` to replay a static round trip in the laboratory and bunker with live sector geometry, doors, occupancies and inventory. Add `--city` to visit the entire Halcyon network. Combat time is frozen for this geometry check.
 
 ## World to worker to player
