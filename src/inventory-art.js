@@ -3,6 +3,7 @@ import {recordings} from './recordings.js'
 import {icon} from './icons.js'
 import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
+import {headArt} from './wardrobe/head-art.js'
 import {garments} from './wardrobe/catalogue.js'
 import {camo,recoverable,inventoryGear} from './wardrobe/ratings.js'
 import {survivorIdentity} from './wardrobe/gameplay.js'
@@ -43,7 +44,7 @@ export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
 function workshopStamp(id,...art){
   illustrations.set(id,workshopArt(...art))
 }
-function workshopArt(light,dark,shape,detail,accent='',pattern){
+function workshopArt(light,dark,shape,detail,accent='',pattern,shadow=''){
   const check=pattern==='check'||pattern==='tartan'
   const repeat=camo.includes(pattern)?
     '<pattern id="p" patternUnits="userSpaceOnUse" width="19" height="16">'+
@@ -55,7 +56,10 @@ function workshopArt(light,dark,shape,detail,accent='',pattern){
   const print=repeat?repeat+'<path d="'+shape+'" fill="url(#p)"/>':''
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
     '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
-    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+print+
+    '<g stroke-linejoin="round" stroke-linecap="round">'+
+    '<path d="'+shape+'" stroke="#f3e6c6" opacity=".64" stroke-width="4.6" fill="none"/>'+
+    '<path d="'+shape+'" stroke="#302621" stroke-width="2.2" fill="url(#g)"/>'+print+
+    (shadow?'<path d="'+shadow+'" fill="#28282b" opacity=".83"/>':'')+
     '<path d="'+detail+'" stroke="#35281f" stroke-width="1.7" opacity=".72" fill="none"/>'+
     '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
   // Escape the gradient's parentheses inside the unquoted CSS url().
@@ -142,6 +146,7 @@ const laces='M29 28L33 25M33 32L37 29M37 36L41 33'
 const tread='M8 46L22 46 34 49 57 47M12 29Q22 30 23 45M34 48Q37 37 44 36'
 const bootLaces='M28 16L34 15M28 22L34 21M29 28L35 27M32 34L38 32'
 const cuts={
+  ...headArt,
   // Older supplies keep their painted shop art. Inside a pack give
   // each the same dyed fabric and details as its wearable counterpart.
   scarf:['M11 12Q25 3 45 7L54 15 49 27 53 50 39 55 34 32 26 58 12 54 20 29 9 21Z',
@@ -273,8 +278,8 @@ const cuts={
 }
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
 function fabricArt(cut,{color,pattern}){
-  const [shape,detail,accent]=cuts[cut]
-  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern)
+  const [shape,detail,accent,shadow]=cuts[cut]
+  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern,shadow)
 }
 for(const [key,{id,existing}] of recoverable){
   if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key]))

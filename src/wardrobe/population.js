@@ -1,7 +1,8 @@
 import {inventoryGear,recoverable} from './ratings.js'
-import {garments as gearLayers} from '../infected-gear.js'
-import {clamp,hash,pick,roll,scale} from '../geo.js'
+import {garments as gearLayers,bags} from '../infected-gear.js'
+import {clamp,pick,roll,scale} from '../geo.js'
 import {conflicts,dress,equip,garmentFabric,infect,remove} from './wardrobe.js'
+import {costumeFor} from './costume-loot.js'
 import {garments} from './catalogue.js'
 import {clothingKey,everyday} from './distributions.js'
 import {attireCode,infectionStage,spawnAttire,unpackAttire,validAttire} from './encounters.js'
@@ -210,25 +211,32 @@ export function gearFabric(game,actor){
   if(cut)return garmentFabric(state,cut)
 }
 
-// One independent roll per ordinary set of belongings. Inspect the actual
-// outfit only on a hit. A missing glove or shoe is not a wearable pair.
-const layers=['shirt','midlayer','jacket','coat','chestArmour']
-export function recoveredGarment(game,actor){
-  const key=hash(actor.id+'/clothing',game.seedInt)
-  if(!actor.attire||roll(key)>=.25)return
-  const pieces=actorOutfit(game,actor,true).items
-  const options=new Map()
-  for(const item of pieces){
-    const {id,side}=item
+// Use exactly the same layers for the live mesh and for the inventory.
+// InfectedPacks draws an extra bag separately. It replaces the decorative
+// backpack, and dropBelongings accounts for it independently.
+export function uniformWithGear(state,gear){
+  if(!gear||costumeFor(state.preset))return state
+  if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
+  const id=gearCut(state,gear)
+  return id?equip(state,id):state
+}
+
+export function clothingManifest(state,gear){
+  const fabrics={}
+  for(const {id,side,color,pattern} of state.items){
     const piece=recoverable.get(id)
-    if(!piece||side!=='both')continue
-    if(piece.slot==='body'&&Object.hasOwn(gearLayers,actor.gear))continue
-    // The catalogue layers a shirt underneath a jacket and armour.
-    const prior=options.get(piece.slot)
-    if(!prior||layers.indexOf(garments[prior.id].slot)<layers.indexOf(garments[id].slot))options.set(piece.slot,item)
+    if(!piece||side!=='both'||piece.id===gear)continue
+    fabrics[piece.id]={color,pattern}
   }
-  if(!options.size)return
-  // Keep just the dry dye and print. Fit and condition belong to the wearer.
-  const {id,color,pattern}=pick([...options.values()],key,1)
-  return {id:recoverable.get(id).id,fabric:{color,pattern}}
+  return fabrics
+}
+
+// Recover complete garments from the actual actor, including the print of
+// each layer. A lone glove cannot be converted into a fresh pair. A folded
+// stage costume stays one reward and cannot also mint the individual cuts.
+export function recoveredGarments(game,actor){
+  if(!actor.attire)return
+  const state=actorOutfit(game,actor,true)
+  if(costumeFor(state.preset))return
+  return clothingManifest(uniformWithGear(state,actor.gear),actor.gear)
 }

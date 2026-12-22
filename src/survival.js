@@ -276,7 +276,7 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume,garment){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume,fabrics){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
@@ -286,7 +286,10 @@ export class Survival {
       const row=outfits[f.outfit]
       f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
       bag=outfitLoot(ref,this.seedInt,f.outfit)
-      if(garment)change(bag,garment,1)
+      if(fabrics&&Object.keys(fabrics).length){
+        for(const key in fabrics)change(bag,key,1)
+        this.storedFabrics[id]=fabrics
+      }
       if(costume){
         change(bag,costume.id,1)
         f.name='Super rare · '+costume.name+' · '+row.role

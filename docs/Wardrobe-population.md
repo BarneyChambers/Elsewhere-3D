@@ -8,6 +8,12 @@ Choose a slot under **Change one piece**. For paired items, choose a side or bot
 
 **Exchange outfits with the showcase** accepts a complete outfit export via **Wear pasted outfit**. **Show current JSON** selects the character's base outfit for copying. The game validates imports before applying them. Changes use the existing save path and online command channel. Actual equipped inventory takes priority where it fits and supplies gameplay benefits. Dressing up as a medic does not give the player medical supplies or equipment bonuses. See [wardrobe data](Wardrobe-data.md) for the garment and equipment APIs.
 
+## Field clothing
+
+Search an infected with a saved attire code for the complete recoverable layers they were wearing. One actor yields its original occupational contents, separately carried gear and each eligible cut once. A torn pair missing a side stays incomplete. Dyes and prints follow the inventory stack. Blood, body proportions and infection stay with the actor. Existing opened containers retain their contents.
+
+See [ratings](../src/wardrobe/ratings.js) for stable inventory IDs and [loadout](../src/wardrobe/loadout.js) for the physical slots. [Population](../src/wardrobe/population.js) applies independently issued gear to both the rendered outfit and its clothing manifest. [Headwear drawings](../src/wardrobe/head-art.js) use the same fabric colours in the pack. Extra equipment travels to peers as a fitted appearance while the original six pose fields keep their wire order.
+
 ## Finding and wearing fancy dress
 
 Twenty additional collectible sets use preset IDs 121–140. Each newly generated infected with an ordinary occupation has a **1 in 10,000** chance of wearing fancy dress. The draw gives each set equal weight, or about **1 in 200,000** for one specific set among eligible infected. The eight existing rare occupations retain their uniforms. Pedestrians never draw these twenty sets. Ordinary novelty outfits such as the banana and cardboard robot keep their separate venue weights.

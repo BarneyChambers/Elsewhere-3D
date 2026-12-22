@@ -7,6 +7,7 @@ import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
+import {accessorySlots,obstructingGear} from './wardrobe/loadout.js'
 import {validFabrics} from './wardrobe/recovery.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
@@ -122,6 +123,8 @@ function checkInventory(s){
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
   }
   check(!(s.equip.gun&&s.equip.blade),'equipped items')
+  for(const slot of accessorySlots)if(s.equip[slot])
+    check(!obstructingGear(s.equip,s.equip[slot],slot),'incompatible equipment')
   // packing() builds one cell per stack. Allow old overfull bags, while
   // bounding the work even when a tiny file claims billions of items.
   check(usedSlots(s.bag,s.equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')

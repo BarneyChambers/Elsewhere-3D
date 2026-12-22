@@ -4,8 +4,8 @@ import {garments,materials,paired,slots} from './catalogue.js'
 import {inventoryGear} from './ratings.js'
 import {costumeCare,ownsOutfit} from './costume-loot.js'
 import {conflicts,damage,dress,equip,validate} from './wardrobe.js'
+import {wornSlots as worn} from './loadout.js'
 
-const worn=['body','back','hands','feet','legs','neck']
 const visible=new WeakMap(),encoded=new WeakMap()
 const profiles=new WeakMap()
 const outer=['shirt','midlayer','jacket','coat','chestArmour']

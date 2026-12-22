@@ -14,6 +14,7 @@ import {bicycleParking,bikePrompt,dismount,integrateCycles,luggageName} from './
 import {isLooseRoad,roadWidth} from './road-profile.js'
 import {biteOutfit} from './wardrobe/gameplay.js'
 import {issued} from './wardrobe/ratings.js'
+import {protection} from './wardrobe/loadout.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {standardRules,legacyRules} from './world-rules.js'
 import {injury,staminaRecovery} from './wellbeing.js'
@@ -1137,7 +1138,7 @@ export class Game extends Survival{
     if(this.benchmark||this.mode==='explore'||this.evading&&this.evading.progress>.13&&this.evading.progress<.8)return
     const r=random(hash(z.id,++this.serial))
     const armored=this.equip.body==='vest'
-    const mitigation=issued[this.equip.body]?.mitigation??0
+    const mitigation=protection(this.equip)
     this.health=Math.max(0,this.health-r(6.2,11.5)*(1-mitigation))
     biteOutfit(this)
     if(!this.health&&!this.deathCause)this.deathCause='Infected attack'

@@ -3,6 +3,7 @@ import {updateBoard} from './boarding.js'
 import {turn,dist2,mix,clamp} from './geo.js'
 import {isBike} from './cycles/catalogue.js'
 import {factoryOrder} from './coach/catalogue.js'
+import {poseSlots as visibleGear,accessorySlots} from './wardrobe/loadout.js'
 import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 import {peerAction,sampleAction,visualBoard} from './peer-actions.js'
 import {validPeerHelm} from './peer-wire.js'
@@ -12,7 +13,7 @@ const round=n=>Math.round(n*1000)/1000
 const history=new WeakMap()
 const stamp=g=>Math.round(g.time*1000)
 const point=a=>a&&[round(a.p[0]),round(a.y),round(a.p[1])]
-export const visibleGear=['body','back','hands','feet','legs','neck']
+export {visibleGear}
 
 // Capture short edges at simulation frequency, including actions completed
 // between two sends. One history per character, never one per observer.
@@ -106,7 +107,7 @@ export function pose(g,paused,dedicated=false){
   const v=g.vehicles[g.driving||board?.id]
   // Worn IDs alone suffice for starter looks until a recovered dye is
   // visible. Never apply those IDs a second time over a fitted appearance.
-  const fitted=!dedicated||g.wardrobe||g.fabrics&&visibleGear.some(key=>g.fabrics[g.equip[key]])
+  const fitted=!dedicated||g.wardrobe||accessorySlots.some(key=>g.equip?.[key])||g.fabrics&&visibleGear.some(key=>g.fabrics[g.equip[key]])
   const kit=held(g),appearance=fitted?peerAppearance(g):''
   return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
     ...dedicated?{...movement(g,paused,v,appearance),...peerAction(g),appearance:appearance||null}:appearance&&{appearance},

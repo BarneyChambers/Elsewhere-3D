@@ -23,15 +23,17 @@ import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 import {benefitLine,ingredientIn} from './recipe-panel.js'
 import {garmentNote} from './garment-care.js'
+import {gearLabels as titleOf,accessorySlots} from './wardrobe/loadout.js'
 
-const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand',neck:'Neck'}
 const equipSlots=['body','back','legs','hands','feet','gun']
 const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection,outfit){
-  return (g.equip.neck||Object.keys(g.bag).some(id=>items[id]?.slot==='neck')?[...equipSlots,'neck']:equipSlots).map(slot=>{
+  const inPack=new Set(Object.keys(g.bag).map(id=>items[id]?.slot))
+  const extra=['neck',...accessorySlots].filter(key=>g.equip[key]||inPack.has(key))
+  return [...equipSlots,...extra].map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     // The visible base layer reserves no space. Keep its drop target

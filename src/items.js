@@ -12,6 +12,7 @@ import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
 import {outfits,rewards} from './professions.js'
 import {clamp} from './geo.js'
+import {obstructingGear} from './wardrobe/loadout.js'
 import {issued,recoverable} from './wardrobe/ratings.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {dress,stats} from './wardrobe/wardrobe.js'
@@ -20,7 +21,7 @@ export const items={}
 // Direct pickup is allowed to fill an empty slot, never to swap gear.
 export function autoWear(g,id,source){
   const item=items[id]
-  return !!item?.slot&&!g.equip?.[item.slot]&&(item.recovered||id==='cargo'||
+  return !!item?.slot&&!g.equip?.[item.slot]&&!obstructingGear(g.equip??{},id,item.slot)&&(item.recovered||id==='cargo'||
     (!source||!!source.outfit||source.kind==='dropped')&&!!item.fieldWear)
 }
 function item(id,name,group,weight,icon,properties={}){
@@ -183,8 +184,12 @@ for(const {id,name,slot,existing} of recoverable.values()){
     continue
   }
   const {weight,storage:slots}=issued[id]
+  const gear=issued[id],notes=[]
+  if(gear.mitigation)notes.push('Reduces incoming damage by '+Math.round(gear.mitigation*100)+'%.')
+  if(gear.insulation)notes.push('Adds '+gear.insulation+'° of insulation.')
+  if(slots)notes.push('Adds '+slots+' pockets while worn.')
   item(id,name,'Equipment',weight,'pack',{slot,slots,recovered:true,
-    note:issued[id].mitigation?'Recovered armour. Reduces incoming damage.':'Recovered clothing. Wear it or keep it in your backpack.'})
+    note:notes.join(' ')||'Wear this piece or keep it in your pack. The fabric retains its colour and print.'})
 }
 for(const {id,preset,name} of costumes){
   const mass=Math.round(stats(dress(preset)).weight*100)/100

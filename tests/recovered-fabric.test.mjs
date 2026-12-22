@@ -12,7 +12,10 @@ import {moveAmount} from '../src/transfer-plan.js'
 import {takeNearby} from '../src/vicinity.js'
 import {visibleWardrobe,wearOutfit} from '../src/wardrobe/gameplay.js'
 import {actorOutfit} from '../src/wardrobe/population.js'
-import {inventoryGear} from '../src/wardrobe/ratings.js'
+import {garments} from '../src/wardrobe/catalogue.js'
+import {headArt} from '../src/wardrobe/head-art.js'
+import {protection} from '../src/wardrobe/loadout.js'
+import {inventoryGear,issued,recoverable} from '../src/wardrobe/ratings.js'
 import {dress,equip} from '../src/wardrobe/wardrobe.js'
 
 const fabric=({color,pattern})=>({color,pattern})
@@ -184,4 +187,87 @@ test('dedicated stock shares the source dye and keeps carried fabric private and
   const latest=state.checkpointGroup()
   validateGroup(g,latest.personal,latest.shared)
   assert.deepEqual(restoreState(g,latest.personal.host,latest.shared).storedFabrics,g.storedFabrics)
+})
+
+test('a naturally spawned chef yields the toque, jacket, checked trousers and clogs worn in the field',()=>{
+  const tile=flat(),key='chef/233'
+  tile.spawns=[{id:key,p:[0,37]}]
+  const g=world({testKit:false},tile)
+  g.readyAtSpawn()
+  g.p=[0,36]
+  const z=g.enemies[0],before=actorOutfit(g,z,true)
+  assert.equal(before.preset,19)
+  const parts={toque:'head',chefJacket:'body',workPants:'legs',clogs:'feet'}
+  assert.deepEqual(before.items.map(i=>i.id),Object.keys(parts))
+  assert.equal(before.items[2].pattern,'check')
+  g.horde.hurt(z,400)
+  g.horde.prune(true)
+  const drop=g.drops.find(f=>f.id==='drop/'+key)
+  for(const piece of before.items){
+    const id='found_'+piece.id,look=fabric(piece)
+    assert.equal(g.cache[drop.id][id],1)
+    assert.deepEqual(g.storedFabrics[drop.id][id],look)
+    const art=packStamp(g,id,undefined,drop)
+    assert.equal(takeNearby(g,drop.id,id),1)
+    assert.equal(takeNearby(g,drop.id,id),0)
+    assert.equal(g.equip[parts[piece.id]],id)
+    assert.equal(packStamp(g,id),art)
+    assert.deepEqual(fabric(worn(g,piece.id)),look)
+  }
+  const h=resume(g)
+  for(const piece of before.items)assert.deepEqual(fabric(worn(h,piece.id)),fabric(piece))
+  for(const dedicated of [false,true]){
+    const peer=new PeerMotion()
+    peer.add({...pose(h,false,dedicated),seq:1},0)
+    assert.deepEqual(peer.sample(0).wardrobe,visibleWardrobe(h))
+  }
+})
+
+test('sealed helmets cannot stack with masks or glasses, even via transfers or a forged save',()=>{
+  const g=world({testKit:false}),helm='found_motoHelmet',eyes='found_spectacles',face='found_gasMask'
+  g.readyAtSpawn()
+  const f=g.addDrop(g.p,'dropped',null,{[helm]:1,[eyes]:1,[face]:1})
+  assert.equal(g.wearFrom(f,eyes),1)
+  assert.equal(g.wearFrom(f,helm),0)
+  assert.equal(g.wearFrom(f,face),0)
+  assert.equal(g.cache[f.id][helm],1)
+  assert.equal(takeNearby(g,f.id,helm),1)
+  assert.equal(g.bag[helm],1)
+  assert.equal(g.equip.eyes,eyes)
+  assert(!g.equip.head)
+  assert(!g.use(helm))
+  const bad=structuredClone(g.snapshot())
+  bad.equip.head=helm
+  assert.throws(()=>validateSurvivor(bad),/incompatible equipment/)
+  assert(g.use(eyes)&&g.use(helm))
+  assert.equal(g.equip.head,helm)
+  assert.equal(g.wearFrom(f,face),0)
+  assert(worn(resume(g),'motoHelmet'))
+})
+
+test('every regular hat, helmet, pair of glasses and mask has a distinct drawing and a working slot',()=>{
+  const slots={headwear:'head',helmet:'head',eyewear:'eyes',faceCovering:'face',respirator:'face'}
+  const drawings=new Set()
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  for(const {id:cut,slot,stagewear} of Object.values(garments)){
+    if(!slots[slot]||stagewear)continue
+    const piece=recoverable.get(cut)
+    assert.equal(piece.slot,slots[slot],cut)
+    const id=piece.id,art=stamp(id)
+    assert(art.includes('image/svg+xml'),id)
+    assert(!drawings.has(art),id)
+    drawings.add(art)
+    assert(g.give(id,1)&&g.use(id),id)
+    assert.equal(g.equip[slots[slot]],id)
+    assert(worn(g,cut),id)
+    assert(g.use(id)&&g.give(id,-1),id)
+  }
+  assert.equal(drawings.size,Object.keys(headArt).length)
+  assert(drawings.size>=89)
+  const helmet='found_combatHelmet',torso=issued.vest.mitigation
+  assert(issued.found_beanie.insulation>0)
+  assert.equal(protection({head:'found_toque'}),0)
+  assert.equal(protection({head:helmet,body:'vest'}),torso+(1-torso)*issued[helmet].mitigation)
+  assert(protection({head:helmet,body:'vest'})>torso)
 })

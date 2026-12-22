@@ -313,6 +313,8 @@ amend('scrapPlate scrapShoulder scrapHelmet',{condition:{rusted:.64,cracked:.18}
 amend('scrapShoulder',{side:'left'})
 amend('headphones',{name:'Over-ear headphones'})
 amend('tee',{name:'T-shirt'})
+amend('toque',{name:'Chef’s toque'})
+amend('chefJacket',{name:'Chef’s jacket'})
 amend('eodSuit',{name:'Bomb disposal suit'})
 amend('eodHelmet',{name:'Bomb disposal helmet'})
 amend('scbaMask',{name:'Breathing apparatus mask'})
