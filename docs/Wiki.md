@@ -146,6 +146,8 @@ If a container is visible but missing from **Vicinity**, check which floor you a
 
 Press **Tab** or **I**. In **Vicinity**, click a stack to take it, Shift-click to take one or press **F** to collect what fits. If your pockets are full, try **Equip** on a nearby bag. Pocket space and carrying weight are separate limits.
 
+Use **E** to search the named container. The stack count includes supplies below the visible rows. Check how many slots remain beside your carried weight. Select **Qty** for an exact amount. If one unit remains and still fits, press **Enter** again to take it.
+
 Use **Per kg** to compare returns when weight is tight. **Value** sorts by the price of one item. A dash means there is no buyer. At a counter, check the current offer and the money left in the till.
 
 Use **J** and open **Shops** to find a branch. Mark an entrance, then use **M** to plan the journey. A large delivery shutter may be solid even when the shop is open.

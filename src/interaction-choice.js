@@ -1,5 +1,6 @@
 import {doorTarget,objectTarget} from './targeting.js'
 import {doorHandle,openAmount} from './interaction.js'
+import {dist2,turn} from './geo.js'
 
 // An intent identifies a live offer, not an array slot. A door that is
 // now open, a looted bag or a newly lit fire needs a fresh decision.
@@ -9,13 +10,28 @@ export function choiceKey(prompt){
   return JSON.stringify([action,item?.id??(action==='water'?'shore':item?.p),label])
 }
 
+// Keep a deliberate side selection distinct from a reticle hit. The HUD
+// and the command must agree even when there is only one side candidate.
+export function offeredChoice(g){
+  return g.prompt||(g.interactionChoices?.length===1?g.interactionChoices[0]:null)
+}
 export function choiceIntent(g){
-  return g.prompt?(g.pinnedChoice?'pick/':'aim/')+choiceKey(g.prompt):''
+  const offer=offeredChoice(g)
+  return offer?(g.pinnedChoice||offer!==g.prompt||offer.repeat?'pick/':'aim/')+choiceKey(offer):''
 }
 
-// Only an explicit cycle can choose an off-axis target. Point a second
-// ray at its actual handle, fitting or body, retaining all reach and
-// obstruction checks. Limit the cone from both the camera and actor.
+// At hand contact the automatic approach can put a low lid below the
+// reticle. Only keep that exact search from the same standing position.
+export function repeatSearch(g){
+  const last=g.lastSearch
+  if(!last)return
+  g.lastSearch=null
+  if(dist2(g.p,last.p)>.15**2||Math.abs(turn(g.camYaw,last.yaw))>.14||Math.abs(g.pitch-last.pitch)>.14)return
+  if(Object.keys(g.cache[last.id]||{}).length)return last
+}
+
+// Point a second ray at the actual handle, fitting or body, retaining
+// all reach and obstruction checks from both the camera and actor.
 export function sideTarget(g,view,item,action,range){
   if(!['door','search','exchange','workbench','fixture','build','partner'].includes(action))return
   const door=action==='door'
@@ -44,24 +60,28 @@ export function resolveChoices(g,choices,pin){
   // Centre-ray ties retain their original priority. The stable key keeps
   // the selected object throughout changes in camera distance or ordering.
   choices.sort((a,b)=>a.tier-b.tier||a.score-b.score)
-  const selected=pin&&choices.find(f=>choiceKey(f)===pin)
+  const selected=choices.length>1&&pin&&choices.find(f=>choiceKey(f)===pin)
   if(selected)g.pinnedChoice=pin
-  return selected||choices.find(f=>f.tier<4)||null
+  return selected||(g.lastSearch&&choices.find(f=>f.repeat))||choices.find(f=>f.tier<4)||null
 }
 export function choiceCaption(g){
-  const choices=g.interactionChoices
-  if(!g.prompt)return 'Choose nearby'
-  const index=choices.indexOf(g.prompt)
-  const p=g.prompt.item?.p
+  const choices=g.interactionChoices,offer=offeredChoice(g)
+  if(!offer)return 'Choose nearby'
+  const index=choices.indexOf(offer)
+  const position=(index+1)+' / '+choices.length
+  if(choices.length>1&&!g.pinnedChoice)return position
+  const p=offer.item?.p
   const side=p?(p[0]-g.p[0])*Math.cos(g.camYaw)+(p[1]-g.p[1])*Math.sin(g.camYaw):0
   const direction=Math.abs(side)<.24?'ahead':side<0?'left':'right'
-  return (index+1)+' / '+choices.length+(g.pinnedChoice?' · '+direction+' · '+g.prompt.d.toFixed(1)+' m':'')
+  const location=direction+' · '+offer.d.toFixed(1)+' m'
+  if(choices.length===1)return location
+  return position+' · '+location
 }
 export function cycleChoice(g,delta=1){
   if(g.driving||g.pilot||g.helm||g.board||g.flight||g.interaction||g.dead||g.placement||g.passenger)return false
   g.updateContext()
   const choices=g.interactionChoices
-  if(!choices.length||choices.length===1&&g.prompt&&!g.pinnedChoice)return false
+  if(choices.length<2)return false
   const index=choices.indexOf(g.prompt)
   const next=index<0?(delta<0?choices.length-1:0):(index+delta+choices.length)%choices.length
   g.prompt=choices[next]
