@@ -189,7 +189,7 @@ function driveStatus(g,plan){
     metres+=m
     seconds+=m*3.6/(s.speed||30)
   }
-  const cue=nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
+  const cue=nav?.missedTurn||nav?.lastDistance>28?'Rejoin route':roadCue(book,along,readableDistance)
   const message=['Drive',readableDistance(metres),'~'+Math.max(1,Math.round(seconds/60))+' min',cue].filter(Boolean).join('  ·  ')
   const {lines,steps,wait}=roadInstructions(book,readableDistance)
   const details=journeyDetails(lines,steps,wait+'. After loading, recalculate the route to this pin.')
