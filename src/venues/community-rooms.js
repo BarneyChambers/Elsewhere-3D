@@ -182,17 +182,34 @@ function mixer({box,post,bar}){
   bar(-.822,.468,1.342,-.679,.494,1.299,.058,coal)
 }
 
-function display({box,bar},index){
+function display({m,box,pt},index){
   for(const side of [-1,1]){
     box(side*.683,0,.021,.096,.512,.059,iron,T.metal)
     box(side*.683,0,.043,.062,.067,.621,iron,T.metal)
   }
   box(0,0,.513,1.87,.137,1.639,walnut)
-  box(0,.078,.611,1.683,.041,1.448,cream,T.paper)
+  // A blank mount around a shallow print. The paper material carries
+  // the evacuation poster, so keep the artwork on unprinted surfaces.
+  box(0,.078,.611,1.683,.041,1.448,cream,T.solid)
+  const disc=(x,h,r,c)=>m.beam(pt(x,.139,h),pt(x,.158,h),r,c,T.solid,20,r,true)
   const colour=i=>palette[(i+index)%palette.length]
-  box(-.296,.108,1.047,.792,.031,.945,colour(1),T.enamel)
-  box(.319,.129,.728,.734,.021,.643,colour(3),T.enamel)
-  bar(.329,.144,1.662,.329,.163,1.662,.293,colour(6))
+  if(index%2){
+    box(-.296,.108,1.047,.792,.031,.945,colour(1),T.solid)
+    box(.319,.129,.728,.734,.021,.643,colour(3),T.solid)
+    disc(.329,1.662,.293,colour(6))
+    return
+  }
+  // A sun setting behind two headlands, reflected in the bay.
+  box(0,.111,.702,1.49,.022,1.27,0xeb9a6d,T.solid)
+  disc(.277,1.587,.248,0xffdb79)
+  box(0,.169,.702,1.49,.014,.434,0x356676,T.solid)
+  const hill=(z,l,r,x,h,c)=>m.tri(pt(l,z,1.137),pt(r,z,1.137),pt(x,z,h),c,T.solid)
+  hill(.165,-.41,.745,.67,1.588,0x845165)
+  hill(.172,-.745,.42,-.431,1.724,0x64405e)
+  hill(.178,-.745,.08,-.745,1.476,0x282942)
+  hill(.184,.06,.745,.745,1.337,0x282942)
+  for(let j=0;j<5;j++)
+    box(.276+.056*Math.sin(j*8),.182,1.067-j*.072,.313-j*.044,.012,.027,0xfaca7d,T.solid)
 }
 
 function crafts({post,box}){
