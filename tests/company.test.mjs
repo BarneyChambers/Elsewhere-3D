@@ -10,7 +10,11 @@ import assert from 'node:assert/strict'
 import {people,partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {wound} from '../src/partner.js'
-import {dist,add,line} from '../src/geo.js'
+import {dist,add,line,segDist2} from '../src/geo.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {startingSectors} from '../src/travel-load.js'
+import {buildingVisits} from '../src/venues/visits.js'
 import {house} from './raid-house.mjs'
 import {infected} from '../src/horde.js'
 import {advance,world,flat} from './fixture.mjs'
@@ -51,6 +55,26 @@ test('a radio contact uses a surface address away from both the road and any occ
   assert.ok(h.partner)
   assert.ok(dist(group.p,h.partner.p)>12)
   assert.ok(dist(group.p,h.partner.home.p)>12)
+})
+
+test('a fresh building visit leaves the walk to its door free of Talk prompts',()=>{
+  for(const name of ['gymnasium','parish']){
+    const key='building-'+name,{seed,point,parcel}=buildingVisits.get(key)
+    const land=new Land(new World(seed))
+    const g=new Game({seed,p:point,centre:point,town:'Town',yaw:0},{mode:'explore',nonce:5})
+    g.firstVisit=key
+    for(const [i,j] of startingSectors(point))g.integrate(land.generate(i,j,0,'explore'))
+    g.readyAtSpawn()
+    const door=g.space.nearby(point,'doors',100).find(d=>d.id===parcel)
+    const partner=g.partner
+    assert.ok(door&&partner,name)
+    assert.notEqual(partner.post.id,parcel)
+    assert.ok(segDist2(partner.p,point,door.p)>3.27**2,name)
+    // The meeting point persists after the initial visit.
+    g.firstVisit=null
+    findCompany(g)
+    assert.equal(g.partner,partner)
+  }
 })
 
 test('a road-only rendezvous leaves the running lanes clear',()=>{

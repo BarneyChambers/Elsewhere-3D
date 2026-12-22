@@ -1,8 +1,9 @@
+import {buildingVisits} from './venues/visits.js'
 import {atRendezvous} from './raider-sites.js'
 import {recall,roundAction,roundGoal} from './last-round.js'
 import {separation} from './reunion.js'
 import {missionRules,replies} from './mission-rules.js'
-import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,sub,unit,width} from './geo.js'
+import {add,clamp,dist,dist2,dot,facing,hash,heading,readableDistance,roll,segDist2,sub,unit,width} from './geo.js'
 import {change,items,weight} from './items.js'
 
 const task=missionRules.lostPack
@@ -31,14 +32,14 @@ function quietPost(g,p,y,door){
 
 // A safe spot for an arriving player can still be an unsafe place to
 // wait. Try the surrounding verges only if the original spot is exposed.
-function waitingSpot(g,centre,radius,range){
+function waitingSpot(g,centre,radius,range,clear=()=>true){
   const a=g.space,p=a.safeSpot(centre,radius,true,range)
-  if(!p||quietPost(g,p,a.ground(p)))return p
+  if(!p||clear(p)&&quietPost(g,p,a.ground(p)))return p
   for(let i=1;i<=48;i++){
     const q=add(centre,facing(i*2.39996),range*Math.sqrt(i/48))
     if(!a.get(q)||a.room(q)||a.water(q))continue
     const y=a.ground(q)
-    if(quietPost(g,q,y)&&!a.solid(q,y,radius,1.84))return q
+    if(clear(q)&&quietPost(g,q,y)&&!a.solid(q,y,radius,1.84))return q
   }
 }
 
@@ -87,11 +88,18 @@ function checkPost(g,t){
   g.partner={...t,post:next,p:next.p.slice(),y:next.y,yaw:heading(sub(g.p,next.p))}
 }
 
+const talkRange=3.27
 export function findCompany(g){
   if(g.partner)return checkPost(g,g.partner)
   const after=task.unlock
   if(!task.modes.includes(g.mode)||g.mode==='survival'&&g.mission?.phase!==missionRules[after.mission].stages[after.stage])return
-  const a=g.space,list=posts(g)
+  // A building visit starts facing its own door. Choose the contact before
+  // the first walk, outside talking range of that approach. Never move an
+  // existing meeting point when resuming the visit or travelling onwards.
+  const a=g.space,visit=buildingVisits.get(g.firstVisit)
+  const door=visit&&a.nearby(visit.point,'doors',100).find(d=>d.id===visit.parcel)
+  const clear=p=>!door||segDist2(p,visit.point,door.p)>talkRange**2
+  const list=posts(g).filter(d=>clear(d.p))
   let post=list[0]
   // Exploration also works out of town. Give the hiker a rendezvous on
   // open ground when there is a nearby road, leave remote wilderness empty.
@@ -100,13 +108,13 @@ export function findCompany(g){
     for(let i=0;i<15;i++){
       const p=add(g.p,facing(g.camYaw+(i%2?1:-1)*(.123+i*.223)),g.mode==='explore'?10:28)
       const at=a.safeSpot(p,.52,true,4)
-      if(at&&quietPost(g,at,a.ground(at))&&a.cast(g.p,g.y+1.2,at,a.ground(at)+1.21,.31)>.995){
+      if(at&&clear(at)&&quietPost(g,at,a.ground(at))&&a.cast(g.p,g.y+1.2,at,a.ground(at)+1.21,.31)>.995){
         post=site(g,at,g.town);break
       }
     }
   }
   if(!post){
-    const p=waitingSpot(g,add(g.p,facing(g.camYaw),6),.42,18)
+    const p=waitingSpot(g,add(g.p,facing(g.camYaw),6),.42,18,clear)
     if(!p)return
     post=site(g,p,g.town)
   }
@@ -209,7 +217,7 @@ export function speak(g,option){
 }
 
 export function canTalk(g,a){
-  if(!a||g.driving||a.ride||g.swimming||a.immersion>.34||Math.abs(a.y-g.y)>1.26||dist2(a.p,g.p)>3.27**2)return false
+  if(!a||g.driving||a.ride||g.swimming||a.immersion>.34||Math.abs(a.y-g.y)>1.26||dist2(a.p,g.p)>talkRange**2)return false
   return g.space.cast(g.p,g.y+1.23,a.p,a.y+1.2,.04)>.991
 }
 export function settle(g){
