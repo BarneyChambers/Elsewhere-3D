@@ -38,8 +38,6 @@ export function replayHelm(g,f,steps,ack,held,reset){
       // Re-evaluate contact after the new geography and nearby boats are
       // installed. Damage, fuel, notices and sounds belong to the server.
       const hit=advanceHull(b,input,dt,clear,false,g.space)
-      b.waiting=hit?.reason==='unloaded'
-      b.grounded=!!hit&&!b.waiting
       if(b.waiting){g.waitingTerrain=hit.missing;break}
       waves.time+=dt
       floatBoat(waves,b,dt)

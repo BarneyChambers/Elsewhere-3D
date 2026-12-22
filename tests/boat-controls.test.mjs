@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {makeBoat} from '../src/boats/motion.js'
+import {makeBoat,advanceHull} from '../src/boats/motion.js'
 import {boatTypes,boatOrder} from '../src/boats/catalogue.js'
 import {helmKey,helmHud,padHelm} from '../src/boats/controls.js'
 import {playContext} from '../src/input-keys.js'
@@ -96,4 +96,23 @@ test('shoulders request service and X leaves once, even in a passenger seat',()=
   padHelm(g,{view:true,lights:true,horn:true,shift:-1},emit)
   padHelm(g,{auto:true,view:true,shift:-1},emit)
   assert.deepEqual(calls,[['KeyV',false],['KeyE',false]])
+})
+
+test('harbour speed shows its hold binding and active state at rest and under power',()=>{
+  const g=ready('skiff'),b=g.helm
+  const step=input=>advanceHull(b,input,1/30,()=>({ok:true,depth:10,level:0,kind:'sea'}))
+  for(const pad of [false,true]){
+    g.padHints=pad
+    const slow=pad?{pad:{slow:true}}:{slow:true}
+    assert.ok(helmHud(g).hints.includes('Hold <kbd>'+(pad?'B':'Z')+'</kbd> for harbour speed'))
+    b.v=0
+    step(slow)
+    assert.match(helmHud(g).gauge,/kn<br>Harbour.*Stopped/)
+    for(let i=0;i<120;i++)step({...slow,w:true})
+    assert.match(helmHud(g).gauge,/kn<br>Harbour.*Ahead/)
+    assert.ok(b.v>0&&b.v<=1.85)
+    step({w:true})
+    assert.doesNotMatch(helmHud(g).gauge,/Harbour/)
+    b.throttle=0
+  }
 })

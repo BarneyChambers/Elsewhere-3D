@@ -54,7 +54,10 @@ export function unloadBoats(g,key){
 export function releaseHelm(g){
   const b=g.helm
   if(!b)return
-  if(!(g.helmSeat>0)){stopBoat(b);b.crew=false}
+  if(!(g.helmSeat>0)){
+    if(b.contact)g.clearMessage('boat-contact')
+    stopBoat(b);b.crew=false
+  }
   g.helm=null
   g.helmSeat=g.helmView=undefined
 }

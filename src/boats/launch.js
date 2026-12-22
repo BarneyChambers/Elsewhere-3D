@@ -20,30 +20,41 @@ function eligible(g,order){
     !g.passenger&&!g.flight&&!g.driving&&!g.pilot&&!g.board&&!g.seat&&!g.vault&&!g.trainTrip
 }
 
+const clearanceAdvice={
+  unloaded:'Wait for the surrounding water to load, then try again.',
+  dry:'Move away from the shore, then try again.',
+  shallow:'This hull needs deeper water. Move offshore and try again.',
+  drop:'Move to level water before changing boats.',
+  bridge:'Move clear of the bridge before changing boats.',
+  obstacle:'Move clear of rocks or other obstacles, then try again.'
+}
+
 function trialBoat(g,order,p,yaw){
   const previous=g.helm
-  if(previous&&(previous.site!=='launch'||Math.hypot(previous.v,previous.drift)>.12))return
+  if(previous&&previous.site!=='launch')return {error:'Leave this boat first or start a separate sea trial.'}
+  if(previous&&Math.hypot(previous.v,previous.drift)>.12)return {error:'Stop before changing boats.'}
   const b=makeBoat({id:previous?.id??'boat/launch/'+(g.serial+1),p,yaw,site:'launch',order})
-  if(previous?.crew&&b.plan.seats.length<2)return
-  if(berthBlocked(g,p,yaw,b.plan,previous))return
+  if(previous?.crew&&b.plan.seats.length<2)return {error:'Choose a boat with at least two seats for your crew.'}
+  if(!previous&&g.boats.has(b.id))return {error:'Launch berth already in use.'}
+  if(berthBlocked(g,p,yaw,b.plan,previous))return {error:'Move clear of the other boat, then try again.'}
   const q=boatClearance(g.space,p,yaw,b.plan)
-  if(!q.ok||!previous&&g.boats.has(b.id))return
+  if(!q.ok)return {error:clearanceAdvice[q.reason]??'Move to a clearer berth, then try again.'}
   b.depth=q.depth;b.waterY=b.y=q.level;b.kind=q.kind
   b.modified=true;b.crew=!!previous?.crew;b.lights=!!previous?.lights
   if(!previous)g.serial++
+  else if(previous.contact)g.clearMessage('boat-contact')
   g.boats.set(b.id,b)
   g.helm=b
   floatBoat(g,b,0,true)
   g.camYaw=b.yaw;g.pitch=.25;g.rearView=false
   g.torch=false;g.glasses=0;g.focus=false
   syncHelm(g,b);g.reindex()
-  return b
+  return {boat:b}
 }
 
 export function startTrial(g,order){
   if(!eligible(g,order)||g.seed!=='Halcyon')return false
-  const b=trialBoat(g,order,start,heading)
-  if(!b)return false
+  if(!trialBoat(g,order,start,heading).boat)return false
   g.town='Claymoor';g.street='Outer harbour'
   return true
 }
@@ -53,12 +64,7 @@ export function startTrial(g,order){
 // A failed proposal must preserve the current boat, serial and prompt.
 export function launchNearby(g,order){
   if(!eligible(g,order))return {error:'Use Boats in a solo Explore game.'}
-  if(g.helm){
-    if(g.helm.site!=='launch')return {error:'Leave this boat first or start a separate sea trial.'}
-    if(Math.hypot(g.helm.v,g.helm.drift)>.12)return {error:'Stop before changing boats.'}
-    const boat=trialBoat(g,order,g.helm.p,g.helm.yaw)
-    return boat?{boat}:{error:'This hull needs a clearer berth or more seats.'}
-  }
+  if(g.helm)return trialBoat(g,order,g.helm.p,g.helm.yaw)
   if(g.air||g.room||g.interaction||g.support||g.descent||g.evading)return {error:'Face open water from the shore or swim clear.'}
   const id='boat/launch/'+(g.serial+1)
   if(g.boats.has(id))return {error:'Launch berth already in use.'}
