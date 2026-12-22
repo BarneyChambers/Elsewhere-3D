@@ -36,7 +36,7 @@ function project(mesh,number){
   for(let i=0;i<p.length;i+=3){
     l=Math.min(l,p[i]);r=Math.max(r,p[i]);t=Math.min(t,p[i+1]);bottom=Math.max(bottom,p[i+1])
   }
-  const zoom=.9*pixels/Math.max(r-l,bottom-t)
+  const zoom=.86*pixels/Math.max(r-l,bottom-t)
   if(!Number.isFinite(zoom)||zoom<=0)throw Error('Empty model '+number)
   for(let i=0;i<p.length;i+=3){
     p[i]=(p[i]-(l+r)*.5)*zoom+pixels*.5
@@ -73,8 +73,8 @@ function rasterize(mesh,number){
       const spec=Math.max(0,flip*(.866*nz-.439*ny-.24*nx))**28
       const bounce=Math.max(0,flip*(.83*ny+.48*nx+.25*nz))
       const grain=type===finish.wood?.08*Math.sin((y+.71*x)*.37+Math.sin(x*.04)):0
-      const diffuse=.69+.88*key+.18*bounce+grain
-      const light=8+gloss*(98*spec+22*bounce+38*rim+30*(1-Math.abs(nz))**2)
+      const diffuse=.69+.94*key+.18*bounce+grain
+      const light=8+gloss*(102*spec+22*bounce+38*rim+30*(1-Math.abs(nz))**2+21*key)
       image[at*4]=colors[a]*diffuse*1.04+light
       image[at*4+1]=colors[a+1]*diffuse+light
       image[at*4+2]=colors[a+2]*diffuse*.96+light*(1+.4*bounce)
@@ -87,11 +87,43 @@ function rasterize(mesh,number){
     const z=depth[i]
     if(z===-Infinity)continue
     const high=depth[i-2*pixels],low=depth[i+2*pixels],left=depth[i-2],right=depth[i+2]
-    const shadow=high>z+3||left>z+3?.73:1
+    const shadow=high>z+3||left>z+3?.64:1
     const rim=high===-Infinity||left===-Infinity?113:low===-Infinity||right===-Infinity?58:0
     image[4*i]=image[4*i]*shadow+rim
     image[4*i+1]=image[4*i+1]*shadow+rim*.93
     image[4*i+2]=image[4*i+2]*shadow+rim*.78
+  }
+}
+
+// Paint the same dark ink and warm paper edge as the inventory drawings.
+// Trace only silhouette pixels. Working at 3× keeps the edge round around
+// curved grips, muzzles and narrow tools without growing the whole model.
+const reach=17
+const distances=new Uint16Array(depth.length)
+const offsets=[]
+for(let v=-reach;v<=reach;v++)for(let u=-reach;u<=reach;u++){
+  const square=u*u+v*v
+  if(square<=reach*reach)offsets.push([u+pixels*v,square])
+}
+function outline(){
+  distances.fill(65535)
+  for(let i=pixels*reach;i<depth.length-pixels*reach;i++){
+    if(depth[i]===-Infinity)continue
+    if(depth[i+1]!==-Infinity&&depth[i-1]!==-Infinity&&depth[i+pixels]!==-Infinity&&depth[i-pixels]!==-Infinity)continue
+    for(const [offset,square] of offsets){
+      if(square<distances[i+offset])distances[i+offset]=square
+    }
+  }
+  for(let i=0;i<depth.length;i++){
+    if(depth[i]!==-Infinity)continue
+    const d=distances[i],at=4*i
+    if(d<=49){
+      image[at]=44;image[at+1]=36;image[at+2]=31;image[at+3]=255
+    }else if(d<=225){
+      image[at]=255;image[at+1]=234;image[at+2]=193;image[at+3]=187
+    }else if(distances[i-4-7*pixels]<=256){
+      image[at]=16;image[at+1]=19;image[at+2]=25;image[at+3]=127
+    }
   }
 }
 
@@ -101,6 +133,7 @@ for(const id of Object.keys(weapons)){
   const geometry=propMesh(id)
   if(!geometry.attributes.alloy)throw Error('Missing finish '+id)
   rasterize(geometry,number)
+  outline()
   geometry.dispose()
   const buffer=await sharp(image,{raw:{width:pixels,height:pixels,channels:4}}).resize(tile,tile).raw().toBuffer()
   const offset=(Math.floor(slot/side)*side*tile+slot%side)*tile*4
@@ -108,5 +141,5 @@ for(const id of Object.keys(weapons)){
 }
 const file=fileURLToPath(new URL('../assets/armory.webp',import.meta.url))
 const {size}=await sharp(sheet,{raw:{width:side*tile,height:side*tile,channels:4}})
-  .webp({quality:91,alphaQuality:95,smartSubsample:true}).toFile(file)
+  .webp({quality:82,alphaQuality:88,effort:6,smartSubsample:true}).toFile(file)
 console.log('Painted '+Object.keys(weapons).length+' inventory icons · '+Math.round(size/1024)+' KiB')

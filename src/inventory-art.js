@@ -1,72 +1,37 @@
+import {essentialArt} from './item-art/essentials.js'
+import {findArt} from './item-art/finds.js'
+import {foodArt} from './item-art/provisions.js'
+import {illustration,garmentStamp as workshopArt} from './item-art/ink.js'
 import {fabricAt} from './stock/workwear.js'
 import {weapons} from './field-kit.js'
-import {recordings} from './recordings.js'
 import {icon} from './icons.js'
-import {rewards} from './professions.js'
 import {costumes} from './wardrobe/costume-loot.js'
 import {gearArt} from './wardrobe/kit-art.js'
 import {headArt} from './wardrobe/head-art.js'
 import {garments} from './wardrobe/catalogue.js'
-import {camo,recoverable,inventoryGear} from './wardrobe/ratings.js'
+import {inventoryGear} from './wardrobe/ratings.js'
 import {survivorIdentity} from './wardrobe/gameplay.js'
 import {garmentFabric} from './wardrobe/wardrobe.js'
 import {scale} from './geo.js'
 
-const sheets={
-  sleeves:recordings.map(t=>t.id).join(' '),
-  motoring:'spare jack chains wax airhorn handbook dice pine eightball',
-  parcels:'roadbook toolbox flightbag silk bell toolroll flask shortbread slides lens parcel postbag citrus orange valve dynamo',
-  keepsakes:'camera binoculars diary postcard letter watch ticket perfume bouquet sewing scarf coins firstbox wrench compass cassette',
-  market:'apple pear lemon tomato onion potato carrot mushroom eggs cheese sausage steak flour sugar coffee milk',
-  kitchen:'juice lemonade brew latte toast omelette pie tart sandwich skillet roast soup curry skewers pastry marmalade',
-  storage:'satchel ruck cargo jacket',
-  field:'courier warden grouse ammo',
-  kit:'water beans bandage lure torch spark soda pack key',
-  pantry:'dirty fish cereal crackers chocolate berries greens bread rice tea stew jam porridge freshfish cookedfish spoiled',
-  aid:'wrap kit tablets salve serum tonic cloth cell seed herbs thread soap book rag token empty',
-  supply:'wood scrap wire tape fuse radio fuel service parts worms line compost matches gloves trainers boots',
-  camp:'vest coat wall board fire bedroll stash collector plot snare pulse story map car timetable clock'
-}
-// Each object is a position in a painted sheet. They load once
-// per document and the HUD only changes when the actual inventory changes.
+// Resolve on first use so a new run never builds hundreds of offscreen
+// drawings. No URLs or DOM nodes are retained across dye changes.
 const illustrations=new Map()
-for(const [name,items] of Object.entries(sheets)){
-  const list=items.split(' '),n=Math.sqrt(list.length)
-  for(const [i,id] of list.entries()){
-    // Three cuts between illustrations on the parcel sheet sit just
-    // left of a quarter grid. Follow the clear gap, even on a large card.
-    const shift=name==='parcels'?({4:5,5:5,10:5,11:5,14:10,15:10})[i]||0:0
-    const x=((i%n)-shift*n/1254)*100/(n-1),y=Math.floor(i/n)*100/(n-1)
-    illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--${name});background-size:${n*100}%;background-position:${x}% ${y}%"></i>`)
-  }
+function draw(id,make){
+  if(illustrations.has(id))throw Error('Two drawings for '+id)
+  illustrations.set(id,make)
 }
-export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
+export function stamp(id,fallback='pack'){
+  const entry=illustrations.get(id)
+  if(typeof entry!=='function')return entry||icon(fallback)
+  const art=entry()
+  illustrations.set(id,art)
+  return art
+}
 // Compact linework for workshop goods stays legible at both sizes of the
 // pack. Encode a complete SVG for each background so gradients stay local.
 function workshopStamp(id,...art){
-  illustrations.set(id,workshopArt(...art))
-}
-function workshopArt(light,dark,shape,detail,accent='',pattern,shadow=''){
-  const check=pattern==='check'||pattern==='tartan'
-  const repeat=camo.includes(pattern)?
-    '<pattern id="p" patternUnits="userSpaceOnUse" width="19" height="16">'+
-    '<path d="M1 3Q5 1 7 4T15 4L13 8Q8 10 6 7T1 3M15 11L19 10V15H13Z" fill="#1c2118" opacity=".58"/>'+
-    '<path d="M1 12Q4 9 10 11L8 14H1Z" fill="#fff3c1" opacity=".46"/></pattern>':
-    check||pattern==='stripe'?
-    '<pattern id="p" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M0 4H8'+(check?'M4 0V8':'')+
-    '" stroke="#241d1b" stroke-width="2.4" opacity=".38"/></pattern>':''
-  const print=repeat?repeat+'<path d="'+shape+'" fill="url(#p)"/>':''
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
-    '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
-    '<g stroke-linejoin="round" stroke-linecap="round">'+
-    '<path d="'+shape+'" stroke="#f3e6c6" opacity=".64" stroke-width="4.6" fill="none"/>'+
-    '<path d="'+shape+'" stroke="#302621" stroke-width="2.2" fill="url(#g)"/>'+print+
-    (shadow?'<path d="'+shadow+'" fill="#28282b" opacity=".83"/>':'')+
-    '<path d="'+detail+'" stroke="#35281f" stroke-width="1.7" opacity=".72" fill="none"/>'+
-    '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
-  // Escape the gradient's parentheses inside the unquoted CSS url().
-  const data=encodeURIComponent(svg).replaceAll('(','%28').replaceAll(')','%29')
-  return '<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+data+');background-size:contain"></i>'
+  draw(id,()=>workshopArt(...art))
 }
 workshopStamp('lantern','#fff6bc','#db782c',
   'M18 20V13Q18 3 32 3T46 13V20H42V13Q42 7 32 7T22 13V20ZM13 22L22 15H42L51 22V26H47V47L51 50V58Q32 63 13 58V50L17 47V26H13Z',
@@ -81,18 +46,14 @@ workshopStamp('pane','#d8fdff','#4e959b','M16 9L55 15 49 55 9 49Z','M12 45l34 6 
 workshopStamp('braid','#f5cc76','#965c2a','M6 44Q3 36 14 35Q10 26 21 25Q19 18 31 18Q28 9 47 7L57 20Q54 30 44 28Q48 37 37 39Q40 47 26 47Q21 59 10 55Z','M12 35l14 12M21 25l16 14M31 18l13 10M7 44l7 9M14 39l21-18M29 34l21-18','M10 42l7 5M16 32l9 6M25 23l9 7M35 15l8 6')
 workshopStamp('linen','#f9e9bd','#ad9678','M7 24L41 12 57 25 54 35 58 42 22 55 6 42 11 35Z','M7 24l17 14 33-13M24 38l-2 16M10 35l12 11 32-11M22 18l16 14','M12 25l26-9M29 40l21-8')
 workshopStamp('batterycase','#e9d595','#476663','M9 22L14 15 22 16 25 10 34 12 32 16 43 18 45 13 52 15 51 20 56 23 51 53 6 47Z','M9 22l40 7 7-6M49 29l-5 23M15 18l34 6M12 30l29 5-2 10-28-5Z','M16 25l26 4M16 34l14 3')
-for(const [id,light,dark] of [['unfired','#d9bba7','#754930'],['crock','#fcb578','#96422e'],['waterjar','#9edcd7','#286161']]){
+for(const [id,light,dark] of [['unfired','#d9bba7','#754930'],['crock','#fcb578','#96422e']]){
   workshopStamp(id,light,dark,'M19 10Q32 5 45 10L43 20Q59 30 47 53Q31 61 17 53Q5 30 21 20Z',
-    'M19 10Q32 17 45 10M20 20Q33 25 43 20M15 32Q32 40 49 32M17 47Q32 54 47 47','M24 11h15M21 27l-3 6M19 39l1 5'+(id==='waterjar'?'M26 42q4-4 7 0t7 0':''))
+    'M19 10Q32 17 45 10M20 20Q33 25 43 20M15 32Q32 40 49 32M17 47Q32 54 47 47','M24 11h15M21 27l-3 6M19 39l1 5')
 }
 // The tear strip and the brass seal echo the markings on deep reserve cases.
-workshopStamp('vaultRation','#ffcf5e','#b34727','M13 6H51L48 14 55 54 50 58H14L9 54 16 14Z',
-  'M13 10H51M16 14H48M11 49H53M14 54H50M19 34Q32 55 45 34ZM19 45H45',
-  'M25 30Q28 27 25 23T25 17M32 30Q35 27 32 23T32 17M39 30Q42 27 39 23T39 17')
 workshopStamp('vaultSerum','#63ede0','#125262','M20 5H44V15L49 22V51Q49 58 43 58H21Q15 58 15 51V22L20 15Z',
   'M20 11H44M20 15H44M16 24H48V48H16ZM20 19H32M19 52H27',
   'M29 28H35V33H40V39H35V44H29V39H24V33H29ZM23 8H41M33 53H44')
-for(const {id,art} of Object.values(rewards))illustrations.set(id,illustrations.get(art))
 // Embroidered badges on folded costume cases. The same silhouette is
 // used for the bag and action bar, with a different motif for every set.
 const embroidery={
@@ -279,12 +240,19 @@ const cuts={
   sabatons:[boot,tread+'M11 20H35M11 28H35M27 30V46M33 33V47M46 36V47','M15 14L30 12M16 24H31']
 }
 const hex=c=>'#'+c.toString(16).padStart(6,'0')
-function fabricArt(cut,{color,pattern}){
-  const [shape,detail,accent,shadow]=cuts[cut]
-  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern,shadow)
+// Woven emblems stay attached to named reward bags through every dye.
+const patches={
+  routezero:[['navy','M20 25L45 26L43 41L20 40Z'],['gold','M21 26L33 32L44 27V33L33 39L21 32Z']],
+  skylark:[['sea','M16 33L31 23L42 39L27 49Z'],['ivory','M23 33L27 30L30 34L34 31L37 35L33 38L36 42L32 45L29 41L25 44L22 40L26 37Z']],
+  flightbag:[['cream','M17 25L28 27L33 33L37 28L49 26L41 34L34 36L31 42L28 35L23 34Z','M25 30L30 34M36 33L40 31']]
 }
-for(const [key,{id,existing}] of recoverable){
-  if(!existing&&cuts[key])illustrations.set(id,fabricArt(key,garments[key]))
+function fabricArt(cut,{color,pattern},id){
+  const [shape,detail,accent,shadow]=cuts[cut]
+  return workshopArt(hex(scale(color,.72)+0x474747),hex(scale(color,.78)),shape,detail,accent,pattern,shadow,patches[id])
+}
+for(const [id,cut] of Object.entries(inventoryGear)){
+  if(!cuts[cut])throw Error('Missing clothing drawing for '+cut)
+  draw(id,()=>fabricArt(cut,garments[cut],id))
 }
 
 // Keep at most one personalised drawing per cut, even across new games.
@@ -298,23 +266,17 @@ export function packStamp(g,id,fallback,source){
   const cached=dyed.get(id)
   if(cached&&cached.color===fabric?.color&&cached.pattern===fabric?.pattern&&
     cached.seed===base?.seed&&cached.preset===base?.preset)return cached.art
-  const art=fabricArt(cut,fabric??garmentFabric(base,cut))
+  const art=fabricArt(cut,fabric??garmentFabric(base,cut),id)
   dyed.set(id,{color:fabric?.color,pattern:fabric?.pattern,seed:base?.seed,preset:base?.preset,art})
   return art
 }
 
-// A paper band identifies the shelf-stable version of a familiar ration.
-for(const [id,art] of Object.entries({orchard:'pear',trailcakes:'crackers',driedfish:'cookedfish',relish:'marmalade'})){
-  illustrations.set(id,illustrations.get(art).replace('class="painted"','class="painted preserved"'))
-}
-
-for(const [i,id] of ['burst','falcon','comet','sword','grenade','book'].entries()){
-  illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--depot);background-size:300% 200%;background-position:${i%3*50}% ${i>=3?100:0}%"></i>`)
-}
+for(const table of [foodArt,essentialArt,findArt])for(const [id,art] of Object.entries(table))
+  draw(id,()=>illustration(...art))
 
 // The 14 × 14 sheet is packed in save-number order by tools/armory-art.mjs.
 for(const id of Object.keys(weapons)){
   const i=Number(id.slice(2))-1
   const x=(i%14)*100/13,y=Math.floor(i/14)*100/13
-  illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--armory);background-size:1400%;background-position:${x}% ${y}%"></i>`)
+  draw(id,`<i aria-hidden="true" class="painted" style="background-image:var(--armory);background-size:1400%;background-position:${x}% ${y}%"></i>`)
 }

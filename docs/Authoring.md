@@ -9,6 +9,15 @@ Use the tables below when changing the bundled game. Run these commands from a [
 
 To review a proposed table before changing code, copy the exported JSON to another file and run `pnpm content:check "path/to/draft.json"`. Checking reads the draft only. The game always reads the source tables. An exported catalogue can be discarded or regenerated. For a player creating an optional local recipe, use the [trail library](../src/trail-library.js) and its separate import rules.
 
+## Illustrate an item
+
+Give every inventory ID its own legible silhouette, marking or finish in [the pack](../src/inventory-art.js). A higher selling price alone should never be the only way to distinguish a rare find from ordinary stock.
+
+1. Choose [provisions](../src/item-art/provisions.js), [essentials](../src/item-art/essentials.js) or [personal effects](../src/item-art/finds.js). Draw in a 64 unit square with ink at the edge and highlights on the top left. Keep the lower right clear of essential details so quantities stay legible. Use named colours from [the shared palette](../src/item-art/ink.js).
+2. Draw the outer contour, seams and highlights. Add smaller coloured fields in paint order. Wearable cuts use the survivor's fabric. A special bag can sew a small badge on that fabric. Keep permanent IDs separate from display names and translated text.
+3. Run `pnpm test tests/item-art.test.mjs tests/inventory.test.mjs` and `pnpm item:check --gallery`. The second command rasterises every item, checks occupied pixels and duplicate drawings, and writes **dist/Item art.html**. Filter by ID and inspect the real belt and pocket sizes on both backgrounds. `pnpm item:check --json` also lists any drawings that touch a cell edge.
+4. For a model in the field kit, rebuild [the inventory sheet](../tools/armory-art.mjs) from the game meshes. Review it in the same gallery before updating its digest in `tools/runtime-assets.json`.
+
 ## Stock a location
 
 Use the fixture's stable ID, purpose and fittings. Display names and address strings can change with the language. They never select a loot table.

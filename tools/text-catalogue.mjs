@@ -20,9 +20,7 @@ const record=value=>value&&typeof value==='object'&&!Array.isArray(value)
 const printed={
   'assets/word.webp':'Product wordmark',
   'assets/poster.webp':'Fictional films, drink and railway titles',
-  'assets/murals.webp':'Local company advertising',
-  'assets/parcels.webp':'Local company packaging',
-  'assets/sleeves.webp':'Record sleeve illustrations'
+  'assets/murals.webp':'Local company advertising'
 }
 const requiredSigns=[
   ['src/textures.js','notice',3],['src/underworld-branch.js','works',18],

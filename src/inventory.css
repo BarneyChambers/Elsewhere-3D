@@ -210,8 +210,6 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .invActions{order:2;flex:none;gap:5px}
 }
 .recipes .item.ready>svg{color:#acdeb8}
-.painted.preserved{position:relative}
-.painted.preserved::after{content:"";position:absolute;left:8%;right:8%;bottom:15%;height:11%;background:#d8ae68;border-block:1px solid #582e1a;transform:rotate(-9deg)}
 .recipes .item>b{color:#c7aa82;letter-spacing:.01em;font-weight:500}
 .recipes .itemInfo{padding:clamp(13px,2.1vh,24px)}
 .craftHeading,.needItem{display:flex;align-items:center;gap:12px}
