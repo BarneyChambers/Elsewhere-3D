@@ -1226,6 +1226,10 @@ uniform sampler2D signs;
    vec4 ink=texelFetch(splat,clamp(p,ivec2(0),size-1),0);
    if(ink.a!=1.)return vec3(0.);
    int code=int(ink.r*255.+.5),m=code>>3,k=code&7;
+   if(m==27){
+     float offset=k<3?float(k):k>=5?float(k-2):6.;
+     return vec3(0.,0.,1.-offset/6.);
+   }
    if(m==3){
      float road=float(max(0,3-k))/6.,soil=float(max(0,k-4))/6.;
      return vec3(1.-road-soil,road,1.-soil);
@@ -1380,10 +1384,13 @@ void main(){
  float paved=m==3?1.:0.;
  int subcell=groundRed&7;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
-    (m<=4||m==19)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
+    (m<=4||m==19||m==27)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    vec3 blend=walkBlend(st,size);
    float close=1.-smoothstep(29.,42.,d);
-   swept=mix(swept,smoothstep(.09,.91,blend.z),close);
+   // The loose shoulder is swept by tyres and ploughs. Let the strip
+   // fade into snow over its full width where there is no raised curb.
+   float cleared=blend.x>.0?smoothstep(.09,.91,blend.z):blend.z;
+   swept=mix(swept,cleared,close);
    // Keep the edge crisp. Reconstruct the fraction before deciding
    // which side needs the asphalt underneath the local paving bond.
    float stone=m==3?1.-blend.y:blend.x;
@@ -2830,7 +2837,7 @@ void main(){
  #ifdef TERRAIN
   bool canSettle=m!=5;
   float icy=m==8&&!rockTint?1.:powder;
-  float gritCleared=snowCleared(m)?.42:0.;
+  float gritCleared=swept>=1.?.42:0.;
  #else
   bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;

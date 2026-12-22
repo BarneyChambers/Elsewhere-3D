@@ -2,6 +2,7 @@
 // either asphalt edge. The extra reserves cover a wall face, planting
 // canopy or free-standing furniture outside that strip.
 import {add,bounds,clamp,dot,hits,lane,lerp,linedRoute,noise,pad,segDist2,segments,SIZE,vergeWalk,width} from './geo.js'
+import {touchesJunction} from './junctions.js'
 import {roadMaterials,roadSurface} from './road-profile.js'
 
 function profile(margin,walk=false,gravel=false){
@@ -99,6 +100,9 @@ export function gravelPixels(tile,res,visit){
   const z=p=>clamp((p-box[1])*scale,0,res)
   for(const f of roads)gravelStrips(f,box,(a,b,c,d)=>{
     const rect=bounds([a,b,c,d]),active=near.filter(e=>hits(e.box,rect))
+    // The junction surface takes priority over loose gravel, as it does
+    // for tyre contact. Include the painted half-width of the return.
+    const corners=tile.junctions?.filter(j=>hits(pad(rect,.165),j.box))
     const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
     if(len<1e-6)return
     const u=dx/len,v=dz/len
@@ -111,7 +115,8 @@ export function gravelPixels(tile,res,visit){
       const along=px*u+pz*v,across=side*(pz*u-px*v)
       if(along<0||along>len||across<0||across>=side*(start+(end-start)*along/len))continue
       if(active.some(e=>segDist2(p,e.a,e.b)<e.r2))continue
-      visit((j*res+i)*4)
+      if(corners?.length&&touchesJunction(corners,p,.165))continue
+      visit((j*res+i)*4,across)
     }
   })
 }

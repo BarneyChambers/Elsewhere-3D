@@ -648,6 +648,29 @@ function pineShade(){
   return canvas
 }
 
+// A prop belongs to one sector even if its shadow stretches into the
+// next. Only the clipped stamps need an edge fade. Multiply the green
+// channel of the existing mask, leaving the shared street, building,
+// water and paint channels intact. The radial stops match the canvas.
+export function edgeShade(mask,res,x,z,w,d,angle){
+  const px=res/SIZE,c=Math.cos(angle),s=Math.sin(angle)
+  const rx=Math.hypot(w*c,d*s),rz=Math.hypot(w*s,d*c)
+  const left=Math.max(0,Math.floor((x+HALF-rx)*px)),top=Math.max(0,Math.floor((z+HALF-rz)*px))
+  const right=Math.min(res,Math.ceil((x+HALF+rx)*px)),bottom=Math.min(res,Math.ceil((z+HALF+rz)*px))
+  const falloff=Math.max(.72,Math.min(1.64,Math.min(w,d)*1.32))
+  for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
+    const a=(i+.5)/px-HALF-x,b=(j+.5)/px-HALF-z
+    const u=(a*c+b*s)/w,v=(b*c-a*s)/d,r2=u*u+v*v
+    if(r2>=1)continue
+    const distance=Math.min(i,j,res-i-1,res-j-1)/px
+    const t=Math.min(1,distance/falloff),fade=t*t*(3-2*t)
+    const r=Math.max(0,(Math.sqrt(r2)-.1)/.9)
+    const shade=r<.64?186-r*85/.64:101*(1-r)/.36
+    const k=(j*res+i)*4+1
+    mask[k]=Math.round(mask[k]*(1-shade*fade/255))
+  }
+}
+
 // Keep a single backing surface per worker. getImageData returns a fresh
 // transfer buffer, and the next sector fully repaints this canvas.
 let brush
@@ -798,9 +821,17 @@ export function paint(tile,res=1024) {
     }
     ctx.fillStyle='rgb(255,120,255)';ctx.fill(p,'evenodd')
   }
+  const clipped=[]
   for(const [pt,w,d,angle,kind] of tile.shadows){
     const r=Math.abs(w)+Math.abs(d)+1
     if(Math.abs(pt[0]-o[0])>HALF+r||Math.abs(pt[1]-o[1])>HALF+r)continue
+    if(kind!=='pine'&&w>0&&d>0){
+      const x=pt[0]-o[0],z=pt[1]-o[1],reach=Math.max(w,d)
+      if(Math.max(Math.abs(x),Math.abs(z))+reach>HALF){
+        clipped.push([x,z,w,d,angle])
+        continue
+      }
+    }
     ctx.save();ctx.translate(...sub(pt,o));ctx.rotate(angle);ctx.scale(w,d)
     if(kind==='pine'){
       ctx.drawImage(pineShade(),-1,-1,2,2)
@@ -815,11 +846,15 @@ export function paint(tile,res=1024) {
   if(!ctx.isContextLost?.())brush=ctx
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile,
     dryRoadEdges(tile,res,baseMaterial,roads,sorted),roads.some(([f])=>roadEdge(f).walk))
-  gravelPixels(tile,res,k=>{
+  for(const stamp of clipped)edgeShade(mask,res,...stamp)
+  gravelPixels(tile,res,(k,across)=>{
     const m=mask[k]>>3,b=mask[k+2]
     if(m===sea||b!==128&&!(m===field&&mask[k+3]===255&&b>=112&&b<128))return
     mask[k+2]=128
-    mask[k]=groundInk(roadMaterials.gravel)
+    // Encode distance from the actual carriageway in the three spare
+    // low bits of the verge ink. Leave 3 and 4 for unmarked gravel.
+    const fringe=Math.min(6,Math.floor(across*16))
+    mask[k]=groundInk(roadMaterials.gravel)+(fringe<3?fringe-4:fringe<6?fringe-2:0)
     mask[k+1]=Math.min(mask[k+1],177)
     tile.terrainMaterials|=1<<roadMaterials.gravel
   })
