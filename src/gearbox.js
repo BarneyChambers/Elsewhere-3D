@@ -44,7 +44,7 @@ export function shiftGear(g,dir=0){
   if(isBike(v))return bikeShift(g,v,dir)
   if(v.manual&&!dir){
     v.manual=0;resetShift(v)
-    g.message('Automatic transmission',1.55)
+    g.message('Automatic transmission',1.55,'gearbox')
     return true
   }
   if(v.nextGear||v.throwAge<.261&&dir)return false
@@ -52,7 +52,7 @@ export function shiftGear(g,dir=0){
   if(!v.manual){
     v.manual=gearFor(v.v,v.speedLimit||handling(v).max,v.gear||1)
     v.modified=true
-    g.message('Manual · Shift with the gear keys or scroll',2.51)
+    g.message('Manual · Shift with the gear keys or scroll',2.51,'gearbox')
     if(!dir)return true
   }
   const desired=v.manual+Math.sign(dir)

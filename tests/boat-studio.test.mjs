@@ -6,6 +6,7 @@ import {boatPlan} from '../src/boats/plan.js'
 import {buildBoat,disposeBoat} from '../src/boats/build.js'
 import {distributionNotices,studioNotices} from '../tools/distribution.mjs'
 import {verifyNotices} from '../Elsewhere/tools/notices.mjs'
+import {bookmark} from '../tools/boat-studio/cards.js'
 import {envelope,orbit,positionCamera,preset,zoom} from '../tools/boat-studio/camera.js'
 import {bySeed,drives,hullNames,linkedOrder,trialLink,outfits,readSaved,samples,savedLimit,selectOrders,strip,
   writeSaved} from '../tools/boat-studio/library.js'
@@ -42,6 +43,16 @@ test('the catalogue and shelf each cover every model and the four outfits are pl
   for(const bad of ['',' ','.','-1','1e5','12345678901','4294967296','0x1','0.5'])assert.equal(bySeed(samples[0],bad),undefined)
   for(const sample of samples)assert.deepEqual(linkedOrder('#boat='+boatCode(sample)),sample)
   for(const bad of ['','#boat=garbage','#boat=EW1-skiff-00003039-00&boat=x','#boat=%25'])assert.equal(linkedOrder(bad),undefined)
+})
+
+test('Studio and gallery bookmarks announce the next action as the saved state changes',()=>{
+  const button={setAttribute(key,value){this[key]=value}}
+  for(const shortcut of [true,false])for(const held of [false,true,false]){
+    bookmark(button,'Blue Watch',held,shortcut)
+    assert.equal(button['aria-pressed'],String(held))
+    assert.equal(button.title,(held?'Remove Blue Watch from Saved':'Save Blue Watch')+(shortcut?' (S)':''))
+    assert.equal(button['aria-label'],button.title)
+  }
 })
 
 test('fleet search, filters and sorting are local to the displayed collection',()=>{

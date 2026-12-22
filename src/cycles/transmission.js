@@ -19,12 +19,12 @@ export function bikeShift(g,v,dir){
     return false
   }
   if(!dir&&v.manual){
-    v.manual=0;g.message('Automatic gears',1.55)
+    v.manual=0;g.message('Automatic gears',1.55,'gearbox')
     return true
   }
   if(!v.manual){
     v.manual=v.gear||1
-    g.message('Manual · Shift with the gear keys or scroll',2.51)
+    g.message('Manual · Shift with the gear keys or scroll',2.51,'gearbox')
     if(!dir)return true
   }
   const desired=v.manual+Math.sign(dir)

@@ -7,7 +7,10 @@ import {dist,line,tileAt} from '../src/geo.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from '../src/motor-record.js'
 import {adverts,advertAt,hasListings,readClassifieds} from '../src/classifieds.js'
 import {lookUpCars} from '../src/classifieds-world.js'
-import {range} from '../src/range.js'
+import {range,carFamilies} from '../src/range.js'
+import {bindings} from '../src/key-bindings.js'
+import {buildOrder,orderCode,orderVehicle} from '../src/coach/catalogue.js'
+import {coachPlan} from '../src/coach/plan.js'
 import {measureStock} from '../src/handling-run.js'
 import {roadRatings} from '../src/road-ratings.js'
 import {motorPanel,motorAction} from '../src/motor-panel.js'
@@ -56,6 +59,66 @@ test('log and instruments keep the same identity, trip and speed through a save'
   assert.deepEqual(h.marker,saved.p)
   nameCar(saved,'')
   assert.notEqual(carName(saved),carName(v))
+})
+test('all ten family counts lead to their models, even with no matching drives',()=>{
+  const g=world(),car={...saloon(),model:6,variant:126}
+  g.vehicles[car.id]=car;g.driving=car.id
+  const app={game:g,panelId:'journal',group:'Cars'}
+  const render=()=>motorPanel(app,g)
+  const record=render()
+  assert.match(record,/Chassis driven by family/)
+  for(const [i,name] of carFamilies.entries()){
+    assert(record.includes('data-do="motors:family/'+i+'"'))
+    assert(record.includes('aria-label="'+name+' · '+(i===6?1:0)+' driven · Browse models"'))
+    motorAction(app,'family/'+i,render)
+    assert.equal(app.motors.family,i)
+    assert.equal(range[app.motors.model].model,i)
+    assert.equal(app.motors.catalog,true)
+    if(i===6)assert.match(render(),/Mesa Crossing/)
+    motorAction(app,'mine',render)
+  }
+})
+
+test('road tests explain the handbook, current wheel shortcut and always-available bike readings',t=>{
+  t.after(()=>bindings.load())
+  const g=world(),car=saloon()
+  g.vehicles[car.id]=car;g.driving=car.id
+  const app={game:g,panelId:'journal',group:'Cars',motors:{catalog:false,runs:true}}
+  const render=()=>motorPanel(app,g)
+  assert.equal((render().match(/data-do="motors:trace[0-3]" disabled/g)||[]).length,4)
+  assert.match(render(),/Cross the west portal in Meridian/)
+  assert.match(render(),/Read a driver’s handbook to unlock live wheel loads/)
+  assert(bindings.assign('loads',0,'Numpad1').ok)
+  g.bag.handbook=1
+  assert.match(render(),/Press Num 1 while driving to read your driver’s handbook/)
+  g.telemetryKnown=true
+  assert.match(render(),/Num 1 shows live wheel loads/)
+  g.telemetryKnown=false;g.mode='explore'
+  assert.match(render(),/Num 1 shows live wheel loads/)
+  g.mode='survival'
+  const bike=orderVehicle(buildOrder('trial','superbike'),'bike')
+  g.vehicles[bike.id]=bike;g.driving=bike.id
+  assert.match(render(),/Num 1 opens the ride computer/)
+})
+
+test('the bike guide distinguishes base ratings from the actual build and empty filters can be cleared',()=>{
+  const g=world()
+  for(const key of ['superbike','citybike']){
+    const order=buildOrder('trial',key),v=orderVehicle(order,'bike')
+    const app={game:g,panelId:'journal',group:'Cars',motors:{catalog:true,model:order.variant,code:orderCode(order)}}
+    const render=()=>motorPanel(app,g)
+    const html=render(),p=coachPlan(v)
+    assert(html.includes('Base '+p.type.max+' km/h'))
+    assert(html.includes('<small>'+(p.pedal?'Build sprint':'Build top speed')+'</small>'+p.max+' km/h'))
+    const before=app.motors.code
+    app.motors.query='zzzzzz';app.motors.family=p.type.group
+    assert.match(render(),/class="noModels" role="status">No matching models/)
+    motorAction(app,'clear',render)
+    assert.doesNotMatch(render(),/class="noModels"/)
+    assert.equal(app.motors.code,before)
+    assert.equal(app.motors.family,undefined)
+    assert.equal(app.motors.query,undefined)
+  }
 })
 test('boot records stay private until opened and damaged parked cars are recoverable from the log',()=>{
   const g=world(),v=saloon(),key='boot/'+v.id

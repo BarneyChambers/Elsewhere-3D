@@ -17,6 +17,20 @@ function road(model=0,speed=0){
   return {g,v,sounds,go}
 }
 
+test('changing transmission replaces only its own notice, even with other messages in between',()=>{
+  const {g}=road()
+  g.message('Read the handbook')
+  assert(shiftGear(g))
+  g.time++
+  g.message('Turn right')
+  assert(shiftGear(g))
+  assert.deepEqual(g.messages.map(m=>m.text),['Read the handbook','Turn right','Automatic transmission'])
+  assert(shiftGear(g))
+  assert.deepEqual(g.messages.map(m=>m.text),['Read the handbook','Turn right','Manual · Shift with the gear keys or scroll'])
+  g.clearMessage('gearbox')
+  assert.deepEqual(g.messages.map(m=>m.text),['Read the handbook','Turn right'])
+})
+
 test('economy hatchbacks still have gears in reserve at 107 km/h and reach highway speed on worn asphalt',()=>{
   for(const [i,variant] of [59,69,79,89,99].entries()){
     const {model,name}=range[variant]

@@ -263,7 +263,9 @@ footer i svg{width:22px}
 #grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,263px),1fr));gap:19px}
 #grid .card strong{font-size:22px}
 #grid .card small{font-size:11px}
-#empty{padding:15vh 1em;text-align:center;color:var(--quiet);font-size:22px}
+#empty{display:grid;justify-items:center;gap:16px;text-align:center;padding:60px 0}
+#empty p{font-size:20px}
+#noMatches{padding:15vh 1em;text-align:center;color:var(--quiet);font-size:22px}
 dialog{width:min(480px,92vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:29px;box-shadow:0 20px 90px #0004}
 dialog::backdrop{background:#092125a8}
 dialog:has(#compare){width:min(1160px,94vw);padding:clamp(16px,2.2vw,32px)}

@@ -12,6 +12,15 @@
 .sheet:has(.tabs [data-do="group:Cars"]) .tabs button{flex:auto;justify-content:center;padding:9px 6px;font-size:clamp(15px,1.47vw,19px)}
 .motorBook{display:grid;grid-template-columns:minmax(228px,.5fr) minmax(0,1fr);gap:clamp(16px,2.2vw,32px)}
 .motorIndex{min-width:0}
+/* Keep the canvas sized while filtering, so a restored result needs no WebGL redraw. */
+.emptyMotorPreview{display:none}
+.motorBook:has(.noModels) .motorPage{visibility:hidden;grid-area:1/2}
+.motorBook:has(.noModels) .emptyMotorPreview{grid-area:1/2;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:22px;background:#15364386;border:1px dashed var(--line)}
+.emptyMotorPreview b{font:26px/1.1 var(--credit);color:#ffd799;text-transform:uppercase}
+@media(max-width:760px){
+ .motorBook:has(.noModels) :is(.motorPage,.emptyMotorPreview){grid-area:2/1}
+ .motorBook:has(.noModels) .motorPage{height:0;overflow:hidden}
+}
 .rangeTools,.rangeActions,.rangePaint,.rangeNav,.rangeNote,.rangeNav button,.rangePaint button{display:flex;align-items:center;gap:8px}
 .rangeTools>*,.rangePaint select{box-sizing:border-box;min-width:0;flex:1;width:0;padding:6px 7px;font:500 16px/1.15 Barlow,sans-serif;color:var(--paper);background:#0e2632;border:1px solid #e6c28d61}
 .rangeTools input{flex:1.05}
@@ -69,17 +78,24 @@
 .carPrint:before{content:"";position:absolute;inset:-1%;background:var(--touring) 50% calc(var(--landscape) * 100% / 3)/100% 400% no-repeat}
 .carPrint:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #5e271b9e,inset 0 0 36px #ac54243b;background:repeating-linear-gradient(45deg,#47170c08 0 1px,transparent 1px 3px);pointer-events:none}
 .carPrint #bayCar{top:12.5%;height:92%}
+@media(min-width:761px) and (max-height:840px){
+ .motorBook:has(.modelKinds) .carPrint{height:clamp(185px,calc(92vh - 488px),33.4vh)}
+}
 .motorStudio{position:absolute;left:2.5%;bottom:4.5%;padding:4px 8px;background:#ffebbcf5;color:#742519;font:var(--mono);text-decoration:none;text-transform:uppercase;z-index:1}
 .motorStudio:hover,.motorStudio:focus-visible{background:#872c1d;color:white}
 .motorStudio.personal{left:auto;right:2.8%}
 .logSlip{margin-top:18px;padding:15px 13px;border-block:1px dashed #bd985d77;font:var(--mono);line-height:1.6;text-transform:uppercase;letter-spacing:.025em;color:#d7dcc7}
 .logSlip b,.logSlip button{display:flex;gap:8px;align-items:center;color:#f6c47a;font:18px/1 var(--credit);text-transform:uppercase;letter-spacing:.05em}
-.logSlip div{display:flex;gap:3px;margin:10px 0}
-.logSlip span{flex:1;text-align:center;border:1px solid #859ea658;color:#829b9f;font:15px/1.6 var(--credit)}
-.logSlip .on{background:#af4020;color:#ffe4ac;border-color:#e79049;transform:rotate(-5deg)}
+.logSlip b{margin-bottom:7px}
+.familyCounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:8px 0 11px}
+.logSlip .familyCounts button{margin:0;justify-content:space-between;font:500 16px/1.1 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#d7dcc7;padding:4px 6px;background:#153643;border:1px solid #859ea658;overflow-wrap:anywhere}
+.logSlip .familyCounts .on{background:#873521;color:#ffe4ac;border-color:#e79049}
+.familyCounts span{font:17px/1 var(--credit);color:#fff1d7}
+.logSlip .familyCounts button:is(:hover,:focus-visible){background:#ffcc73;color:#251818;text-decoration:none}
+.logSlip .familyCounts button:is(:hover,:focus-visible) span{color:inherit}
 .logSlip button{margin-top:12px;padding:5px 0;font-size:16px}
 .logSlip button:hover{color:#fff2d3;text-decoration:underline}
-@media(max-width:760px),(max-height:680px){.logSlip{display:none}}
+@media(max-width:760px),(max-height:680px){.logSlip{padding:8px 0;margin-top:8px}}
 .carPrint #bayCar:focus-visible{outline:2px dashed #8a3421;outline-offset:-8px}
 .motorHeading{position:absolute;top:6%;left:0;max-width:65%;padding:6px 17px 7px 3%;background:#ffebbcf5;box-shadow:1px 3px #4b231679;pointer-events:none;z-index:1}
 .motorHeading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;color:#882718;text-shadow:1px 1px #fffae3;font:400 clamp(18px,2vw,31px)/1.1 var(--display)}
@@ -214,7 +230,8 @@
 .runList button:not(:disabled):hover,.runList button:focus-visible{background:#ffdf9b16}
 .runList b,.runList strong{font:20px/1 var(--credit);text-transform:uppercase;letter-spacing:.04em}
 .runList strong,.runList button:not(:disabled) svg{color:var(--warm)}
-.runList button:disabled svg{opacity:.41}
+.runList button:disabled{opacity:1}
+.runList button:disabled svg:last-child{opacity:.41}
 .runList span{font:500 16px/1.1 Barlow,sans-serif;color:#c9d2c8;overflow-wrap:anywhere}
 .runList+.note{margin-top:10px;line-height:1.1;font-size:15px}
 @media(max-width:780px){

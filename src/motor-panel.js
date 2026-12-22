@@ -85,8 +85,8 @@ function guideList(book,seen){
     '<span>'+total+(guides[book.kind]?' styles':' chassis')+' &nbsp; · &nbsp; '+(current+1)+' / '+pages+'</span>'+
     nav(pages-1-current,'newer','Next models','arrow')+'</div>'
   const list=slice.map(m=>entry(m.kind?'body/'+m.key:'spec'+m.number,m.name,seen.has(m.key??m.number)?icon('check'):number(m.number+1),
-    m.kind?m.group+' · '+m.max+' km/h':m.number<10?descriptions[m.model]:m.label,(m.key??m.number)===currentKey(book)))
-  return pager+'<div class="motorList list">'+(list.join('')||'<p>No match. Try a different model or category.</p>')+'</div>'
+    m.kind?m.group+' · Base '+m.max+' km/h':m.number<10?descriptions[m.model]:m.label,(m.key??m.number)===currentKey(book)))
+  return pager+'<div class="motorList list">'+(list.join('')||'<p class="noModels" role="status">No matching models.</p>')+'</div>'
 }
 function guideTools(book){
   const bike=guides[book.kind]
@@ -152,17 +152,22 @@ function entry(action,title,extra,detail,active){
 function metrics(...options){
   return '<div class="motorFacts">'+options.map(([name,value])=>'<div><small>'+name+'</small>'+esc(value)+'</div>').join('')+'</div>'
 }
-function recordsPage(v){
+function recordsPage(g,v){
   const {events,names,target,distance}=roadTests(v)
   const tips=['Start from rest and accelerate to '+target+'.','Brake from above '+target+' to a standstill.',
     distance?'Ride '+distance+' m from a standing start.':'Slide sideways and straighten up on the move.',
     'Cross the west portal in Meridian, then complete the S1 loop in either direction.']
+  const key=keyText('loads')
+  const readings=distance?key+' opens the ride computer.':
+    g.telemetryKnown||g.mode==='explore'?key+' shows live wheel loads.':
+    g.bag.handbook?'Press '+key+' while driving to read your driver’s handbook and unlock wheel loads.':
+    'Read a driver’s handbook to unlock live wheel loads.'
   return '<div class="runList">'+events.map((key,i)=>{
     const r=v.runs?.[key],tag=names[i]
     const title=r?'Day '+r.day+' · '+r.time+' · '+(distance?'':setupName(r)+' · ')+r.surface+' · '+r.place:tips[i]
     return '<button data-do="motors:trace'+i+'" '+(r?'':'disabled')+'>'+icon('clock',18)+
       '<b>'+tag+'</b><span>'+esc(title)+'</span><strong>'+(r?runValue(key,r.value):'—')+'</strong>'+icon('map',19)+'</button>'
-  }).join('')+'</div><p class="note">Best runs for this '+(distance?'bike':'car')+'. Select a result to map the start. '+keyText('loads')+' shows live readings.</p>'
+  }).join('')+'</div><p class="note">Best runs for this '+(distance?'bike':'car')+'. Select a result to map the start. '+readings+'</p>'
 }
 function personal(g,v){
   const here=g.driving===v.id
@@ -223,7 +228,7 @@ function standard(model,known,book,g){
       [['mixed','Random position'],['stand','Upright'],['side','On its side']].map(([key,label])=>
         '<option value="'+key+'" '+(book.stance===key?'selected':'')+'>'+label+'</option>').join('')+'</select>'
     const ride=g.mode==='explore'?stance+button('motors:spawn','Spawn bike',p.type.kind,'primary'):''
-    return metrics([p.pedal?'Sprint':'Top speed',p.max+' km/h'],['Drive',drivetrain(p)],['Weight',p.kg+' kg'],['Luggage',p.capacity+' kg'])+
+    return metrics([p.pedal?'Build sprint':'Build top speed',p.max+' km/h'],['Drive',drivetrain(p)],['Weight',p.kg+' kg'],['Luggage',p.capacity+' kg'])+
       workshop(book)+'<div class="rangeActions">'+palette(book)+ride+'</div>'+msg+bikeNote(g,p,known)
   }
   return metrics(['Dry road',peak+' km/h'],
@@ -247,9 +252,11 @@ function logSlip(records,seen){
   const stamps=carFamilies.map((name,i)=>{
     let n=0
     for(const k of seen)if(range[k].model===i)n++
-    return '<span title="'+esc(name)+' · '+n+' driven" class="'+(n?'on':'')+'">'+n+'</span>'
+    const label=esc(name)+' · '+n+' driven · Browse models'
+    return '<button data-do="motors:family/'+i+'" title="'+label+'" aria-label="'+label+'" class="'+(n?'on':'')+'">'+
+      esc(name)+' <span>'+n+'</span></button>'
   })
-  return '<div class="logSlip"><b>'+icon('car',18)+' Driver’s record</b><div>'+stamps.join('')+
+  return '<div class="logSlip"><b>'+icon('car',18)+' Driver’s record</b>Chassis driven by family<div class="familyCounts">'+stamps.join('')+
     '</div>Distance &nbsp; '+readableDistance(km)+'<br>Best speed &nbsp; '+Math.round(peak*3.6)+' km/h'+
     '<button data-do="motors:browse">Look up a car '+icon('arrow',15)+'</button></div>'
 }
@@ -299,6 +306,7 @@ export function motorPanel(app,g){
       <button data-do="motors:guide" aria-pressed="${catalog}">Model guide</button>
     </div>
     ${catalog?guideTools(book)+'<div id="motorOptions">'+guideList(book,seen)+'</div>':'<div class="motorList list">'+list.join('')+'</div>'+logSlip(records,seen)}</div>
+    ${catalog?'<div class="emptyMotorPreview"><b>No model to preview</b><p>Try another name, number or category.</p>'+button('motors:clear','Clear search and category','back')+'</div>':''}
     <div class="motorPage">
       <div class="carPrint" style="--landscape:${[2,2,3,3,0,1,0,3,1,2][k]}">
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
@@ -308,7 +316,7 @@ export function motorPanel(app,g){
         ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?bike?.kind||'car':'clock',16)+(book.runs?bike?'Bike details':'Car details':'Road tests')+'</button>'}
         ${catalog?'<span>Drag to rotate</span>':''}
       </div>
-      ${catalog?standard(model,known,book,g):book.runs?recordsPage(v):personal(g,v)}
+      ${catalog?standard(model,known,book,g):book.runs?recordsPage(g,v):personal(g,v)}
     </div></div>`
 }
 
@@ -325,6 +333,23 @@ export function motorAction(app,key,render){
   const select=a=>{b.chosen=a.id;b.model=series(a).number;b.catalog=false;delete b.offset}
   let reset=false
   delete b.error
+  if(key==='clear'&&b.catalog){
+    delete b.query;delete b.family;delete b.offset
+    render(app)
+    globalThis.document?.getElementById('motorSearch')?.focus()
+    centreSelection()
+    return
+  }
+  if(!b.catalog&&key.startsWith('family/')){
+    const family=Number(key.slice(7))
+    const model=records.map(series).find(m=>m.model===family)??guide.find(m=>m.model===family)
+    if(!model)return
+    b.catalog=true;b.family=family;b.model=model.number
+    delete b.pending;delete b.code;delete b.query;delete b.offset;delete b.scheme
+    render(app)
+    centreSelection()
+    return
+  }
   if(key==='nearest'&&b.catalog){
     const ride=nearBike(g,b.kind)
     if(ride){g.marker=ride.p.slice();g.route=null;app.show('map',{motor:ride,motors:b})}

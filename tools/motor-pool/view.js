@@ -86,7 +86,14 @@ function pin(value){
   if(!remove)saved.set(code,value)
   const ok=persist()
   marks()
-  if(workspace==='saved')library()
+  if(workspace==='saved'){
+    const index=currentList.findIndex(entry=>entry.code===code)
+    library()
+    // Focus a neighbour's preview, never the next removal button.
+    const cards=el('grid').querySelectorAll('.open')
+    const next=cards[Math.min(index,cards.length-1)]||(saved.size?el('find'):el('import'))
+    next.focus()
+  }
   toast(ok?(remove?'Removed from saved builds':'Saved on this device'):'Available in this tab only. Export saved builds to keep them.')
 }
 function selectKind(next){
@@ -526,13 +533,16 @@ function library(){
   el('import').hidden=!shelf;el('remix').hidden=el('batch').hidden=shelf
   el('edition').value=edition
   const all=shelf?[...saved.values()].reverse():bodies.map(b=>catalogueBuild(edition,b.key))
-  const list=all.map(galleryEntry).filter(entry=>matches(entry,group,el('find').value))
+  const find=el('find')
+  find.parentElement.hidden=!all.length
+  if(!all.length)find.value=''
+  const list=all.map(galleryEntry).filter(entry=>matches(entry,group,find.value))
   el('collection').textContent=(shelf?'Saved':'Catalogue')+' / '+list.length
   each('[data-group]',b=>pressed(b,b.dataset.group===group))
   el('ranges').hidden=shelf
   el('groups').hidden=!all.length||shelf
-  el('empty').hidden=!!list.length
-  el('empty').textContent=all.length?'No matching styles. Try another name, year or category.':'Use the bookmark on a vehicle to save a build on this device.'
+  el('empty').hidden=!!all.length
+  el('noMatches').hidden=!all.length||!!list.length
   cards(el('grid'),list,shelf)
 }
 function page(name,replace=false){
@@ -691,7 +701,10 @@ function bind(){
     const r=e.target.getBoundingClientRect()
     if(e.target===el('info')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el('info').close()
   }
-  each('[data-page]',b=>b.onclick=()=>page(b.dataset.page))
+  each('[data-page]',b=>b.onclick=()=>{
+    page(b.dataset.page)
+    if(b.closest('#empty'))el('find').focus()
+  })
   el('variety').onclick=()=>{related=false;leaf=0;showStrip()}
   el('related').onclick=()=>{related=true;leaf=0;showStrip()}
   el('prev').onclick=()=>{leaf--;showStrip()}

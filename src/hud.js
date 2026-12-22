@@ -12,6 +12,7 @@ import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
+import {withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {flashesAllowed,qualityNames} from './display-options.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
@@ -230,15 +231,19 @@ export function helpKeys(g,s={}){
     if(v?.tumble)return hint('Map','map')+hint('Horn','horn')
     const unhitch=v?.tow?hint('Detach trailer','detach'):''
     const manual=v?.manual
-    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+hint('Get out','exit')
+    const leave=v&&withinExitSpeed(v)&&!v.airborne?hint('Get out','exit'):''
+    if(g.padHints)return '<div>Accelerate <kbd>RT</kbd></div><div>Steer <kbd>LS</kbd></div><div>Brake / reverse <kbd>LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+leave
+    const drive=hint('Accelerate','gas')+'<div>Steer '+cap('steerLeft')+' '+cap('steerRight')+'</div>'+hint('Brake / reverse','reverse')
     const mode=manual?'<div>Shift '+cap('downshift')+' '+cap('upshift')+'</div>'+hint('Auto','gearbox'):g.speed<2?hint('Manual','gearbox'):''
-    const keys=g.cockpit?hint('Chase camera','cockpit'):hint('Horn','horn')+hint('Lights','lights')+hint('Boot','boot')+
-      hint('Brake / reverse','reverse')+hint('Handbrake','handbrake')+hint('Driver view','cockpit')
+    const boot=v&&withinBootSpeed(v)&&!v.rolling&&!g.cockpit?hint('Boot','boot'):''
+    const keys=g.cockpit?hint('Chase camera','cockpit'):hint('Handbrake','handbrake')+
+      '<div>Horn '+cap('horn')+' &nbsp; Lights '+cap('lights')+'</div>'+hint('Driver view','cockpit')
+    const parked=leave&&boot?'<div>Get out '+cap('exit')+' &nbsp; Boot '+cap('boot')+'</div>':leave+boot
     const log=g.speed<.35?hint('Motor book','motors'):''
     const rest=g.carRestWarning?'':hint('Sleep 2 h','sleep')
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?hint('Wheel loads','loads'):''
     const burn=g.speed<2.8&&!g.cockpit?hint('Burnout','burnout'):''
-    return rest+keys+burn+mode+log+load+hint('Tapes','tapes')+hint('Look back','rear')+unhitch+hint('Get out','exit')
+    return drive+keys+parked+mode+burn+hint('Look back','rear')+unhitch+log+load+hint('Tapes','tapes')+rest
   }
   if(g.equip.gun){
     const eye=g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person'
