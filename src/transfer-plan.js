@@ -1,6 +1,7 @@
 import {needsRelayPart} from './mission-rules.js'
 import {autoWear,items,weight} from './items.js'
 import {fits,roomFor} from './packing.js'
+import {wornSlots} from './wardrobe/loadout.js'
 
 export const transferLimit=10000
 export const validAmount=n=>Number.isSafeInteger(n)&&n>=1&&n<=transferLimit
@@ -52,26 +53,45 @@ export function moveAmount(g,f,id,n,deposit=false){
   return moved
 }
 
+const isClothing=id=>!!items[id].costume||wornSlots.includes(items[id].slot)
+export const validScope=scope=>scope==null||scope==='supplies'||scope==='clothing'
+export function inScope(id,scope){
+  if(!Object.hasOwn(items,id))return false
+  return scope==null||scope==='clothing'&&isClothing(id)||scope==='supplies'&&!isClothing(id)
+}
+export function lootCounts(sources){
+  let supplies=0,clothing=0
+  for(const {bag} of sources)for(const id in bag){
+    if(!Object.hasOwn(items,id))continue
+    if(isClothing(id))clothing++
+    else supplies++
+  }
+  return {supplies,clothing}
+}
+
 // Take one of each green relay item first, even when the two parts are in
 // different containers. Extra copies must not fill the last pocket or use
-// up the weight allowance before the other part. Preserve all other order.
-export function pickupOrder(g,sources){
-  const first=[],rest=[],picked=new Set()
+// up the weight allowance before the other part. Pack ordinary layers last
+// so a row of clothes cannot bury food, medicine or a worker's rare find.
+export function pickupOrder(g,sources,scope){
+  const first=[],rest=[],clothing=[],picked=new Set()
   for(const f of sources)for(const [id,n] of Object.entries(g.cache[f.id]||{})){
-    if(!Object.hasOwn(items,id))continue
+    if(!inScope(id,scope))continue
     if(!picked.has(id)&&needsRelayPart(g,id)&&Number.isSafeInteger(n)&&n>0){
       picked.add(id)
       first.push([f,id,1])
       if(n>1)rest.push([f,id,n-1])
-    }else rest.push([f,id,n])
+    }else if(isClothing(id)&&!items[id].exclusive&&!items[id].costume)clothing.push([f,id,n])
+    else rest.push([f,id,n])
   }
-  return first.concat(rest)
+  return first.concat(rest,clothing)
 }
 
-export function takeContainer(g,f){
+export function takeContainer(g,f,scope){
+  if(!validScope(scope))return 0
   g.checkStorage(f.id)
   let moved=0,left=0
-  for(const [,id,n] of pickupOrder(g,[f])){
+  for(const [,id,n] of pickupOrder(g,[f],scope)){
     const accepted=g.transfer(f,id,n)
     moved+=accepted
     left+=n-accepted

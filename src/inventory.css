@@ -499,3 +499,22 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .wearSet:hover:not(:disabled),.wearSet:focus-visible{border-color:var(--warm);background:#744327}
 .wearSet:disabled{background:#162936;color:#ffc7ad;border-color:#bb84636b;cursor:default}
 .wearSet:disabled strong{color:#e7ceb3}
+
+.takeScope{display:flex;gap:4px;margin:0 0 7px}
+.takeScope button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;
+  padding:5px 3px;min-height:30px;border:1px solid #55788785;color:#d9e1db;
+  background:#061924a8;font:600 clamp(14px,1.04vw,18px)/1 Barlow,sans-serif}
+.takeScope b{color:#b7c8c6;font:var(--mono);font-size:12px}
+.takeScope button:hover,.takeScope button:focus-visible{background-color:#465c63}
+.takeScope button[aria-pressed=true]{border-color:#c99553;color:var(--warm);background:#7257324f}
+.takeScope [aria-pressed=true] b{color:var(--warm)}
+.noVic.filtered{padding:16px 0}
+.wearSet.takeSupplies{border-color:#81b29f93;background:linear-gradient(100deg,#274e49,#162e35);color:#d5e5e2}
+.wearSet.takeSupplies strong{color:#a6e0bb}
+.wearSet.takeSupplies:hover,.wearSet.takeSupplies:focus-visible{border-color:#aff5d1;background:#33544c}
+@media(max-height:640px) and (min-width:686px){
+ .takeScope{margin-bottom:3px}.takeScope button{min-height:25px}
+ .vicinity:has(.takeScope) .floorTarget{min-height:29px;padding:5px}
+}
+:root[data-contrast=high] #panel :is(.takeScope button,.wearSet){border-color:#c9dce4}
+:root[data-contrast=high] #panel .takeScope [aria-pressed=true]{border-color:#ffd079;text-decoration:underline}

@@ -1,5 +1,5 @@
 import {chooseAmount} from './quantity.js'
-import {moveAmount,transferPlan} from './transfer-plan.js'
+import {inScope,lootCounts,moveAmount,transferPlan} from './transfer-plan.js'
 import {preparePanel,watchOverflow} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
@@ -67,10 +67,16 @@ export function dressButton(g,f,bag,index){
   return `<button class="wearSet" ${command} title="${esc(names)}" ${reason?'disabled':''}
     aria-label="${esc('Wear set · '+names+' · '+note)}"><strong>Wear set</strong><span>${esc(note)}</span></button>`
 }
-function nearby(g,sources,valueOf,sort,selected){
+function takeScope({supplies,clothing},scope){
+  if(!scope&&!(supplies&&clothing))return ''
+  const filters=[['all','All',supplies+clothing],['supplies','Supplies',supplies],['clothing','Clothing',clothing]]
+  return `<div class="takeScope" role="group" aria-label="Filter nearby stacks">${filters.map(([key,label,n])=>
+    `<button data-inv="filter:${key}" aria-pressed="${(scope||'all')===key}" aria-label="${label} · ${n} stack${n===1?'':'s'}">${label} <b>${n}</b></button>`).join('')}</div>`
+}
+function nearby(g,sources,valueOf,sort,selected,scope){
   const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
-    const {f,bag,distance}=sources[index]
-    const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
+    const {f,bag,distance,full}=sources[index]
+    const storage=f.capacity?weight(full??bag).toFixed(1)+' / '+f.capacity+' kg':null
     const stow=f.storage&&stackNote(g,f,selected,true)
     const rows=ids.map(id=>{
       const i=items[id],count=bag[id],direct=count===1&&autoWear(g,id,f)
@@ -99,6 +105,7 @@ function nearby(g,sources,valueOf,sort,selected){
         ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
     </section>`
   }).join('')
+  if(!sections&&scope)return `<div class="noVic filtered" role="status"><strong>No ${scope} in reach</strong>${clickable('Show all','filter:all','Show all nearby items')}</div>`
   return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
 }
 function slots(g,selection,groups,valueOf){
@@ -150,7 +157,7 @@ function detail(g,id,valueOf,outfit){
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
 }
-function inventoryHTML(g,state,near,selected,sort){
+function inventoryHTML(g,state,near,selected,sort,scope,counts){
   const outfit=visibleWardrobe(g).items
   const context=priceContext(g),prices=new Map()
   const valueOf=id=>{
@@ -161,6 +168,7 @@ function inventoryHTML(g,state,near,selected,sort){
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
   const bulk=takeAllNote(g,near)
+  const take=scope?'Take shown':'Take all'
   const free=limit-used
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
@@ -169,10 +177,11 @@ function inventoryHTML(g,state,near,selected,sort){
       <button data-do="close" aria-label="Close inventory">Close ${cap('back')} ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
-        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all '+cap('takeAll'),'all','Take all nearby'+(bulk?' · '+bulk:''),'gold'):'<small>Within 2.75 m</small>'}</div>
+        <div class="invHead"><h2>Vicinity</h2>${available?clickable(take+' '+cap('takeAll'),'all',take+' nearby '+(scope||'items')+(bulk?' · '+bulk:''),'gold'):'<small>Within 2.75 m</small>'}</div>
         ${bulk?'<small class="stackNote">'+esc(bulk)+'</small>':''}
+        ${takeScope(counts,scope)}
         ${available?priceSort(sort):''}
-        <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort,selected)}</div>
+        <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort,selected,scope)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
       </section>
       <section class="mannequin">
@@ -227,11 +236,16 @@ export function inventory(app,previousClick){
   const restore=preparePanel(host,'pack')
   host.hidden=false
   const old=host.querySelector('.locker')
-  const sources=vicinity(g),layout=packing(g)
+  const all=vicinity(g),scope=app.packScope,layout=packing(g)
+  // Keep displayed indices paired with their original source for quantity,
+  // dragging, sorting, shortcut binding and rechecking a live transfer.
+  const sources=scope?all.map(s=>({...s,full:s.bag,
+    bag:Object.fromEntries(Object.entries(s.bag).filter(([id])=>inScope(id,scope)))
+  })).filter(s=>Object.keys(s.bag).length||s.f.storage):all
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
   const stampKey=JSON.stringify([g.outfit,g.equip,g.torch,Object.values(g.equip).map(id=>g.fabrics?.[id])])
-  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'')
+  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'',scope,lootCounts(all))
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
   else{
@@ -280,6 +294,12 @@ export function inventory(app,previousClick){
       return
     }
     if(cmd==='bind'){editAction(app,Number(k),one?null:selected);return}
+    if(cmd==='filter'){
+      app.packScope=k==='all'?null:k
+      document.getElementById('nearList').scrollTop=0
+      inventory(app)
+      return
+    }
     if(cmd==='sort'){
       app.packSort=k
       document.getElementById('nearList').scrollTop=0
@@ -297,7 +317,7 @@ export function inventory(app,previousClick){
     if(cmd==='use'&&items[k]?.place){app.startPlacement(k);return}
     const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
     if(pickup||['deposit','drop','stack','all','use'].includes(cmd)){
-      const item=cmd==='deposit'?selected:pickup?id:k
+      const item=cmd==='all'?scope:cmd==='deposit'?selected:pickup?id:k
       app.online?.command(packAction(cmd,item,f,one,count))
     }
     if(cmd==='use'){
@@ -308,7 +328,7 @@ export function inventory(app,previousClick){
       if(result&&(items[k].place||items[k].throwable||g.glasses)){app.resume();return}
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
-    if(cmd==='all'&&!collectNearby(g))g.sound('deny')
+    if(cmd==='all'&&!collectNearby(g,undefined,scope))g.sound('deny')
     if(cmd==='outfit'&&f){
       const plan=outfitPlan(g,f,sources[k].bag)
       app.online?.command(packAction('outfit',id,f))

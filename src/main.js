@@ -854,6 +854,7 @@ class App{
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null
+    if(id==='pack'&&this.panelId!=='pack')this.packScope=null
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
     this.recipeSearch='';this.recipeHistory=[]
     $('hud').hidden=true
@@ -1412,7 +1413,7 @@ class App{
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='dress'&&this.panelId==='loot'){
       const c=this.data
-      if(cmd==='all')takeContainer(g,c)
+      if(cmd==='all')takeContainer(g,c,k)
       else if(cmd==='dress')putOnSet(g,c,k)
       else if(!moveAmount(g,c,k,amount??1,cmd==='stow'))g.sound('deny')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}

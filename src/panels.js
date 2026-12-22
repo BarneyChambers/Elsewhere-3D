@@ -45,6 +45,7 @@ import {showBoatStage,hideBoatStage} from './boats/preview.js'
 import {counterPanel} from './trade-panel.js'
 import {relayNote,remoteSignal} from './relay.js'
 import {dressButton,inventory} from './inventory.js'
+import {lootCounts} from './transfer-plan.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {packStamp} from './inventory-art.js'
 import {stackNote} from './wardrobe/recovery.js'
@@ -652,7 +653,7 @@ export function panel(app){
       const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
       const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
       const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
-      const stacks=Object.keys(a).filter(k=>items[k]).length
+      const {supplies,clothing}=lootCounts([{bag:a}]),stacks=supplies+clothing
       title=f.issueName||f.name;tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
@@ -679,6 +680,7 @@ export function panel(app){
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
+          ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
           ${dressButton(g,f,a)}
           <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
