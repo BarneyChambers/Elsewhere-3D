@@ -61,7 +61,10 @@ export const byVenue={
   skate:'athletic',botanical:'lab',observatory:'lab',planetarium:'event'
 }
 const get=(table,key)=>Object.hasOwn(table,key)?table[key]:undefined
-export const departmentFor=room=>get(byVenue,room.venue)??get(byBusiness,room.business)
+// A farm's timber or instrument store is part of the same operation.
+// Preserve its inventory when the second workspace becomes a storage bay.
+export const stockVenue=room=>room.venue||room.storageFor
+export const departmentFor=room=>get(byVenue,stockVenue(room))??get(byBusiness,room.business)
 const cabinets=['wardrobe','cabinet','clothing','rack','industrial']
 const stockPoint=new Set([...cabinets,'shelf'])
 const personal=new Set(['shoes','rail','wardrobe','hall'])

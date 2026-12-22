@@ -20,7 +20,7 @@ import {walkingGrid} from './floor-space.js'
 import {planFor,upstairsUse} from './floor-plans.js'
 import {drawFitting,bathFloor} from './interior-fixtures.js'
 import {showerFixture} from './shower.js'
-import {clothingLabel,staffClothes} from './stock/workwear.js'
+import {clothingLabel,staffClothes,stockVenue} from './stock/workwear.js'
 import {identity,frontStock} from './places.js'
 import {household} from './outbreak.js'
 import {dressFurniture,homeKitchen,placeFind} from './interior-props.js'
@@ -127,7 +127,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&
     !['police','fire_station'].includes(room.business)&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
-  const context={place:placeType,business:room.business,...!room.level&&room.venue&&{venue:room.venue}}
+  const venue=!room.level&&stockVenue(room)
+  const context={place:placeType,business:room.business,...venue&&{venue}}
   const post=shelf?.type==='mailboxes',issue=post?{post}:frontStock(room)
   const staff=staffClothes(room,shelf,issue)
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),post?'library':room.type,
