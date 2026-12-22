@@ -214,7 +214,7 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
   .skyForm .primary{padding-block:6px}
   .skyForm .sunPresets button{padding:4px 3px;gap:2px}
   .photoFocus{top:auto;bottom:26%}
-  .photoTitle span:not(#shotTime){display:none}
+  .photoTitle span:not(#shotTime){font-size:14px;line-height:1.35;text-wrap:pretty}
   #photo:has(#skyForm:not([hidden])) .photoFocus{visibility:hidden}
 }
 @media(max-width:480px){
