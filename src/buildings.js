@@ -1,3 +1,4 @@
+import {leaseWall} from './venues/leases.js'
 import {instituteWall} from './venues/campus.js'
 import {venueSite,businessRole} from './venues/sites.js'
 import {buildVenue} from './venues/structure.js'
@@ -344,8 +345,10 @@ export function building(tile,f){
   const plan=cityRoof(f,center,regional,levels)
   const existing=businessAt(tile,f)
   const shop=tenant(f,tile.seed,existing)
-  const business=existing||tile.serviceLocations?.get(f.id)?.business
-  const venue=venueSite(f,plan,businessRole(business?.tags||t),shop?.index,regional)
+  const occupied=existing||tile.serviceLocations?.get(f.id)?.business
+  const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop)
+  const lease=venue?.model.lease
+  const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
@@ -355,7 +358,7 @@ export function building(tile,f){
   const abbey=f.abbey?.kind
   const relic=f.ghost?.kind
   const kind=(relic==='school'?'library':relic==='store'?'parts':null)||
-    college?.type||(abbey==='library'?'library':abbey==='refectory'?'food':null)||shop?.type||lootType({...t,...business?.tags})
+    college?.type||(abbey==='library'?'library':abbey==='refectory'?'food':null)||shop?.type||lease?.supply||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
   const y=f.wing?.y??tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish,top=y+height
   const m=tile.base,n=tile.near
@@ -407,6 +410,7 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(venue)room.venue=venue.model.id
+  if(lease)room.hall='community'
   if(regional)room.architecture=regional.family
   if(fabric)room.fabricPlan=fabric.plan
   if(f.highwayStop&&t.tourism==='motel')room.business='motel'
@@ -549,7 +553,7 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
+          if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
         }else{
           if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -715,7 +719,8 @@ export function building(tile,f){
       if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
-      if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
+      if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
       else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }

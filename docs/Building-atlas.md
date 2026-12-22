@@ -24,3 +24,13 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Dental surgery | Barnton Dental Practice | Halcyon | 128.0, 440.2 | `?capture=off&visit=building-dental` |
 | Optical dispensary | Kirkworth Opticians | Halcyon | 500.6, -614.5 | `?capture=off&visit=building-optician` |
 | Dispensing pharmacy | Pharmacie Avonaumont | Salt-1XQQGTC | -621.0, -668.4 | `?capture=off&visit=building-chemist` |
+| Reading room | Reading room | Halcyon | 1467.5, 127.2 | `?capture=off&visit=building-reading` |
+| Picture palace | Picture palace | Halcyon | 620.9, 948.7 | `?capture=off&visit=building-cinema` |
+| Municipal courthouse | Municipal courthouse | Halcyon | 1931.8, 242.1 | `?capture=off&visit=building-courthouse` |
+| Planetarium | Planetarium | Halcyon | 736.2, -360.5 | `?capture=off&visit=building-planetarium` |
+| Aquarium | Aquarium | Halcyon | -41.4, 2030.2 | `?capture=off&visit=building-aquarium` |
+| Community radio | Community radio | Salt-1XQQGTC | -327.6, 1059.5 | `?capture=off&visit=building-studio` |
+| Art gallery | Art gallery | Survey-ae7c4dfd | -765.4, -1514.2 | `?capture=off&visit=building-art-house` |
+| Ceramics workshop | Ceramics workshop | Hollow-18PWFT0 | 1719.6, -812.2 | `?capture=off&visit=building-pottery` |
+| Public bathhouse | Public bathhouse | barney | -1098.9, -134.5 | `?capture=off&visit=building-bath` |
+| Playhouse | Playhouse | Elsewhere 3D | -635.3, 579.3 | `?capture=off&visit=building-theatre` |

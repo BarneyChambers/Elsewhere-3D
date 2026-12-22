@@ -5,6 +5,8 @@ import {dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {community} from '../src/venues/community.js'
+import {civicSizes,civicPiece} from '../src/venues/community-rooms.js'
 import {education} from '../src/venues/education.js'
 import {worship} from '../src/venues/worship.js'
 import {buildingVisits} from '../src/venues/visits.js'
@@ -117,4 +119,57 @@ test('school practical tables accompany pupil desks and the pharmacy retains med
   assert.ok(room.fittings.some(f=>f.type==='pupilDesk'))
   assert.equal(chemist.business,'pharmacy')
   assert.equal(chemist.workplace.kind,'medical')
+})
+
+test('community buildings fit their lease and preserve the same profiles in the distant city',()=>{
+  const forms=new Set()
+  for(const model of community){
+    const {w,d}=model.lease
+    geometry(model,w,d,1.97)
+    forms.add(geometry(model,25,15,0))
+  }
+  assert.equal(forms.size,community.length)
+})
+
+test('leased premises leave every named, occupied, purpose-built or multi-parcel site alone',()=>{
+  const {parcel}=buildingVisits.get('building-cinema')
+  const f={p:rect(centre,axis,25,16),id:parcel,tags:{building:'commercial'}}
+  const select=(tags={},changes={})=>venueSite({...f,tags:{...f.tags,...tags},...changes},roofPlan(f),null,null,null,true)
+  assert.ok(select()?.model.lease)
+  assert.equal(venueSite(f,roofPlan(f),null,0,null,true),undefined)
+  assert.equal(venueSite(f,roofPlan(f),null,null,null,false),undefined)
+  for(const tags of [{name:'Florist'},{shop:'florist'},{office:'yes'},{historic:'hotel'},{amenity:'police'},{building:'apartments'},{'elsewhere:fabric':'terrace'}])
+    assert.equal(select(tags),undefined)
+  for(const parcel of [{split:true},{propertyId:'unit'},{wing:{}},{campus:{}},{port:{}},{isle:{}},{airportId:'gate'}])
+    assert.equal(select({},parcel),undefined)
+})
+
+function furnitureSet(sizes,draw){
+  for(const [type,[w,d,h]] of Object.entries(sizes)){
+    const b=new Batch([0,0]),layout=new BatchLayout([0,0]),f={type,p:[0,0],u:[1,0],w,d,h}
+    draw(b,f,0);draw(layout,f,0)
+    assert.ok(b.n>12&&b.n<8000,type+' geometry budget')
+    assert.equal(layout.n,b.n)
+    assert.equal(layout.indices.length,b.indices.length)
+    const {data}=b.bake()
+    assert.ok(data.every(Number.isFinite),type)
+    for(let i=0;i<data.length;i+=STRIDE){
+      assert.ok(Math.abs(data[i])<=w*.5+.067,type+' width')
+      assert.ok(Math.abs(data[i+2])<=d*.5+.067,type+' depth')
+      assert.ok(data[i+1]>=-.068&&data[i+1]<=h+.067,type+' height')
+    }
+  }
+}
+
+test('purpose-built civic fittings use their actual collision envelopes',()=>{
+  furnitureSet(civicSizes,civicPiece)
+})
+
+test('the picture palace has a working entrance, screen and usable seating',()=>{
+  const {room,sector}=inspectVisit('cinema')
+  assert.equal(room.business,'cinema')
+  assert.equal(room.hall,'community')
+  assert.ok(room.fittings.some(f=>f.type==='cinemaScreen'))
+  assert.ok(room.fittings.some(f=>f.type==='theatreSeat'))
+  assert.ok(sector.fixtures.some(f=>f.type==='seat'&&f.room===room.id))
 })

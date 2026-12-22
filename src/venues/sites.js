@@ -1,9 +1,12 @@
+import {tenant,serviceTenant} from '../companies.js'
+import {community} from './community.js'
+import {leaseModel} from './leases.js'
 import {hash} from '../geo.js'
 import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
 
-export const venues=[...worship,...education]
+export const venues=[...worship,...education,...community]
 const publicSites=new Set(['church','mosque','temple','school','hospital'])
 
 // The atlas points are authoritative. An overview without business tags
@@ -22,18 +25,22 @@ export function tenantIndex(fs){
 
 // A section is added only to an ordinary mapped building. Special sites
 // have their own doors, roof access, bridge decks or stacked walkways.
-export function venueSite(f,plan,role,company,regional){
+export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
   const facility=publicSites.has(type)
   if(!facility){
     if(type!=='retail'&&type!=='commercial')return
-    if(!role||company!=null||f.tags['elsewhere:fabric']||regional?.medina||regional?.chinese)return
+    if((!role&&!vacant)||company!=null||f.tags['elsewhere:fabric']||regional?.medina||regional?.chinese)return
   }
   if(f.abbey||f.ghost||f.isle||f.port||f.hydro||f.polder||f.campus||f.wing||f.split||f.propertyId||f.airportId)return
   const frame=rectangle(f)
   if(!frame)return
   const code=hash(f.id+'/venues')
-  const model=facility&&type!=='school'&&type!=='hospital'?worshipModel(f.tags,frame,code):
+  if(!facility&&!role){
+    const t=f.tags
+    if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
+  }
+  const model=!facility&&!role?leaseModel(frame,code):facility&&type!=='school'&&type!=='hospital'?worshipModel(f.tags,frame,code):
     educationModel(type,frame,code,role)
   if(!model)return
   // The ordinary slope remains the supporting deck. The structure
@@ -41,4 +48,11 @@ export function venueSite(f,plan,role,company,regional){
   plan.main=plan.accent=plan.utility=undefined
   if(!f.tags['roof:material'])plan.colour=model.roof
   return {...frame,rise:plan.rise,model}
+}
+
+export function overviewVenue(f,plan,mapped,regional,seed,detail){
+  const role=mapped||businessRole(f.tags)
+  const retail=['commercial','retail'].includes(f.tags.building)
+  const vacant=retail&&!!detail&&!role&&!tenant(f,seed)&&!serviceTenant(f,seed)
+  return venueSite(f,plan,role,null,regional,vacant)
 }
