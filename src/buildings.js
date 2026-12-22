@@ -1,4 +1,5 @@
-import {venueSite} from './venues/sites.js'
+import {instituteWall} from './venues/campus.js'
+import {venueSite,businessRole} from './venues/sites.js'
 import {buildVenue} from './venues/structure.js'
 import {worshipWall,worshipOpening} from './venues/fronts.js'
 import {layFloor} from './room-style.js'
@@ -330,7 +331,7 @@ export function building(tile,f){
   const t=f.tags,church=religious(t)
   // A shared court's walk joins the middle of the wing's front wall.
   // Its entrance vertex is for routing. Keep one wall for the physical opening.
-  if(church||civic(t)||f.id.endsWith('/court/wing'))f={...f,p:straightWalls(f.p)}
+  if(church||civic(t)||t.building==='school'||f.id.endsWith('/court/wing'))f={...f,p:straightWalls(f.p)}
   const ps=f.p
   if(ps.length<3)return
   const center=centroid(ps)
@@ -341,13 +342,14 @@ export function building(tile,f){
   const round=fabric?.plan==='radial'
   const {height,levels,dy}=massing(f)
   const plan=cityRoof(f,center,regional,levels)
-  const venue=venueSite(f,plan)
   const existing=businessAt(tile,f)
   const shop=tenant(f,tile.seed,existing)
   const business=existing||tile.serviceLocations?.get(f.id)?.business
+  const venue=venueSite(f,plan,businessRole(business?.tags||t),shop?.index,regional)
+  const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
-  const name=business?.tags.name||t.name||address||shop?.name||t.building.replaceAll('_',' ')
+  const name=business?.tags.name||t.name||campusName||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
   const college=collegeUse[f.campus?.role]
   const abbey=f.abbey?.kind
@@ -393,7 +395,8 @@ export function building(tile,f){
   }
   if(venue){
     const {wall,material,trim}=venue.model
-    style.c=wall;style.tex=material;style.trim=trim;style.designed=true
+    if(!t['building:material']){style.c=wall;style.tex=material}
+    style.trim=trim;style.designed=true
   }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
@@ -548,7 +551,7 @@ export function building(tile,f){
         if(store){
           storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional,door)
         }else{
-          if(!fabric&&!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
+          if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
         if(r()<.55&&mid>dw*.5+.85){
@@ -712,7 +715,8 @@ export function building(tile,f){
       if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
-      if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
+      if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
+      else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }

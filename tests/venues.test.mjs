@@ -4,7 +4,8 @@ import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
 import {dot,middle,rect,sub} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
-import {venueSite,venues} from '../src/venues/sites.js'
+import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
+import {education} from '../src/venues/education.js'
 import {worship} from '../src/venues/worship.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {inspectVisit} from '../tools/venue-survey.mjs'
@@ -83,4 +84,37 @@ test('a real small chapel and a large mosque share the atlas door and can be ent
   assert.equal(small.room.hall,'nave')
   assert.ok(large.room.mats.length>=4)
   assert.ok(large.room.fittings.some(f=>f.type==='prayerNiche'))
+})
+
+test('campus and clinic structures fit both modest and large sites',()=>{
+  const shapes=new Set()
+  for(const model of education){
+    shapes.add(geometry(model,40,18,0))
+    if(model.campus)geometry(model,26,15,0)
+    else geometry(model,6.4,6.4,1.63)
+  }
+  assert.equal(shapes.size,education.length)
+})
+
+test('a matched business point, never an incompatible tenant, selects the clinic',()=>{
+  const site={id:'lot',p:rect(centre,axis,10,15),tags:{building:'retail'}}
+  const roles=tenantIndex([
+    {id:'lot/business',kind:'point',tags:{amenity:'dentist'}},
+    {id:'lot/public',kind:'point',tags:{shop:'florist'}}
+  ])
+  const role=roles.get(site.id)
+  assert.equal(role,'dentist')
+  assert.equal(venueSite(site,roofPlan(site),role)?.model.id,'dental')
+  assert.equal(venueSite(site,roofPlan(site),role,0),undefined)
+  assert.equal(venueSite(site,roofPlan(site),role,null,{chinese:'avenue'}),undefined)
+  assert.equal(venueSite(site,roofPlan(site),null),undefined)
+})
+
+test('school practical tables accompany pupil desks and the pharmacy retains medical stock',()=>{
+  const {room}=inspectVisit('observatory')
+  const {room:chemist}=inspectVisit('chemist')
+  assert.ok(room.fittings.some(f=>f.practical))
+  assert.ok(room.fittings.some(f=>f.type==='pupilDesk'))
+  assert.equal(chemist.business,'pharmacy')
+  assert.equal(chemist.workplace.kind,'medical')
 })

@@ -14,3 +14,13 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Square-minaret mosque | مسجد بستان الخير | Salt-1XQQGTC | -120060.8, -6637682.9 | `?capture=off&visit=building-square-minaret` |
 | Four-tier temple | 泉岗寺 | Elsewhere | 18626.7, 13226.6 | `?capture=off&visit=building-pagoda` |
 | Stepped stone temple | सूरजग्राम मंदिर | Salt-1XQQGTC | 13669909.5, 1506017.2 | `?capture=off&visit=building-carved-temple` |
+| Astronomy school | École Maiscourt | Salt-1XQQGTC | -706.2, -749.8 | `?capture=off&visit=building-observatory` |
+| School of art and design | Rosedale School | Salt-1XQQGTC | 372236.6, 1155647.8 | `?capture=off&visit=building-ateliers` |
+| Music conservatory | École Clairteuil | Salt-1XQQGTC | 568.4, 481.4 | `?capture=off&visit=building-conservatoire` |
+| Horticultural school | مدرسة دار الشمس | Salt-1XQQGTC | -121363.7, -6638739.4 | `?capture=off&visit=building-botanical` |
+| Emergency hospital | Sandway Hospital | Halcyon | 2168.2, 113906.2 | `?capture=off&visit=building-emergency` |
+| Children’s hospital | Bradchine Hospital | Halcyon | 47504.5, 68417.8 | `?capture=off&visit=building-children` |
+| Family medical practice | Yorkbrook Medical Centre | Halcyon | -96.0, 178.2 | `?capture=off&visit=building-practice` |
+| Dental surgery | Barnton Dental Practice | Halcyon | 128.0, 440.2 | `?capture=off&visit=building-dental` |
+| Optical dispensary | Kirkworth Opticians | Halcyon | 500.6, -614.5 | `?capture=off&visit=building-optician` |
+| Dispensing pharmacy | Pharmacie Avonaumont | Salt-1XQQGTC | -621.0, -668.4 | `?capture=off&visit=building-chemist` |

@@ -1,3 +1,4 @@
+import {schoolBench,teachingKit} from './venues/campus.js'
 import {sanctuaryFloor,sanctuaryLamp} from './venues/sanctuary.js'
 import {installationRecord} from '../Elsewhere/src/installation.js'
 import {fitPockets} from './pocket-doors.js'
@@ -301,6 +302,14 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
+  if(f.practical){
+    schoolBench(m,room.venue,pt,u,y,f.practical)
+    return
+  }
+  if(!coarse&&type==='pupilDesk'&&room.venue){
+    const i=room.fittings.indexOf(f)
+    if(i%3!==1)teachingKit(m,room.venue,pt,u,y,i)
+  }
   if(room.zones){
     const frame=fittingFrame(m,f,y)
     if(coarse&&streetFitting(frame,f,style))return

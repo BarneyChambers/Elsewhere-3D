@@ -10,7 +10,17 @@ const routes=[
   ['friday','Salt-1XQQGTC',-107963.13976,-6644112.02806,1.9585,-0.31,'p1/-7/-423/b1g3qt64~bbaaa/main'],
   ['square-minaret','Salt-1XQQGTC',-120060.75705,-6637682.92958,0.7607,-0.269,'p0/-2/-124/b1btyadx~abaab/main'],
   ['pagoda','Elsewhere',18626.68406,13226.56333,1.1621,-0.271,'p1/1/1/b18z8quh~aaba/main'],
-  ['carved-temple','Salt-1XQQGTC',13669909.51912,1506017.18728,-2.3062,-0.296,'p1/871/96/b1106sm3~ababaa/main']
+  ['carved-temple','Salt-1XQQGTC',13669909.51912,1506017.18728,-2.3062,-0.296,'p1/871/96/b1106sm3~ababaa/main'],
+  ['observatory','Salt-1XQQGTC',-706.23387,-749.7714,0.5239,-0.14,'p0/0/0/ward/2m~baaba/main'],
+  ['ateliers','Salt-1XQQGTC',372236.58606,1155647.82986,-1.3284,-0.14,'p0/7/22/be8rq7d~bbbbabab/main'],
+  ['conservatoire','Salt-1XQQGTC',568.38982,481.39821,1.3079,-0.1618,'p0/0/0/ward/39~ab/main'],
+  ['botanical','Salt-1XQQGTC',-121363.69067,-6638739.41578,2.8813,-0.14,'p0/-2/-124/b13v34ql~bbbb/main'],
+  ['emergency','Halcyon',2168.15395,113906.16869,-0.5638,-0.1915,'p1/0/7/b13hq1pz~bbab/main'],
+  ['children','Halcyon',47504.52704,68417.83063,0.3188,-0.1774,'p1/3/4/b1wdg5vd~abbaa/main'],
+  ['practice','Halcyon',-96.01877,178.22258,2.1491,-0.3495,'p0/0/0/ward/2l~abaabba/lot1-2'],
+  ['dental','Halcyon',128.02613,440.19175,0.7266,-0.3489,'p0/0/0/ward/2l~aabaaa/lot5-2'],
+  ['optician','Halcyon',500.55332,-614.50709,-0.3047,-0.2782,'p0/0/0/ward/3a~abb/lot3-11'],
+  ['chemist','Salt-1XQQGTC',-621.04517,-668.35731,-2.1141,-0.3806,'p0/0/0/ward/2l~bbaab/lot6-9']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel])=>
