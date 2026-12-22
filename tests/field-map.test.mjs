@@ -32,6 +32,15 @@ test('pedal bikes use the cycle graph while the walking planner offers accessibl
   assert.match(car.html(),/Drive route/)
 })
 
+test('the Motor book map shows bicycle condition without a fuel gauge',()=>{
+  const note=v=>new FieldMap({game:{p:[0,0]},data:{motor:{hp:86.4,fuel:100,...v}}})
+    .html().match(/id="mapNote"[^>]*>([^<]+)/)[1]
+  const cycle=note({id:'bike/road~EB1-citybike-0183cdcb6e606f11-38',model:9})
+  assert.match(cycle,/ · 87% condition$/)
+  assert.doesNotMatch(cycle,/fuel/)
+  assert.match(note({id:'taxi',model:2,fuel:31.2}),/ · 31.2% fuel · 87% condition$/)
+})
+
 test('map labels isolate long names and preserve signs without displaying negative zero',()=>{
   const town='أرض '.repeat(40)+'Å & 船'
   const tag=mapReference(town,'MixedCase <script>',[-12.9999,-.004])

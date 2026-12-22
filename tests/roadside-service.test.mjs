@@ -123,6 +123,21 @@ test('motion of the mirror is bounded, turns against acceleration and damps at r
   }
 })
 
+test('studying and toggling wheel loads replaces stale instrument notices only',()=>{
+  const {g}=car()
+  g.mode='survival'
+  g.message('Automatic transmission',1.55,'gearbox')
+  assert.equal(toggleTelemetry(g),false)
+  assert.match(g.messages.at(-1).text,/handbook/)
+  g.bag.handbook=1
+  for(const state of ['on','off','on']){
+    assert(toggleTelemetry(g))
+    const notes=g.messages.map(m=>m.text)
+    assert.deepEqual(notes.filter(s=>/handbook|Wheel instruments/.test(s)),['Wheel instruments '+state])
+    assert(notes.includes('Automatic transmission'))
+  }
+})
+
 test('vehicle fittings, wax, pressures and readouts persist across a rolling save',()=>{
   const {v,g,boot,step,sounds}=car()
   const f=g.bootSource(),heard=[]
