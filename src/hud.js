@@ -12,6 +12,7 @@ import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
+import {withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {flashesAllowed,qualityNames} from './display-options.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
@@ -230,15 +231,19 @@ export function helpKeys(g,s={}){
     if(v?.tumble)return hint('Map','map')+hint('Horn','horn')
     const unhitch=v?.tow?hint('Detach trailer','detach'):''
     const manual=v?.manual
-    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+hint('Get out','exit')
+    const leave=v&&withinExitSpeed(v)&&!v.airborne?hint('Get out','exit'):''
+    if(g.padHints)return '<div>Accelerate <kbd>RT</kbd></div><div>Steer <kbd>LS</kbd></div><div>Brake / reverse <kbd>LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+leave
+    const drive=hint('Accelerate','gas')+'<div>Steer '+cap('steerLeft')+' '+cap('steerRight')+'</div>'+hint('Brake / reverse','reverse')
     const mode=manual?'<div>Shift '+cap('downshift')+' '+cap('upshift')+'</div>'+hint('Auto','gearbox'):g.speed<2?hint('Manual','gearbox'):''
-    const keys=g.cockpit?hint('Chase camera','cockpit'):hint('Horn','horn')+hint('Lights','lights')+hint('Boot','boot')+
-      hint('Brake / reverse','reverse')+hint('Handbrake','handbrake')+hint('Driver view','cockpit')
+    const boot=v&&withinBootSpeed(v)&&!v.rolling&&!g.cockpit?hint('Boot','boot'):''
+    const keys=g.cockpit?hint('Chase camera','cockpit'):hint('Handbrake','handbrake')+
+      '<div>Horn '+cap('horn')+' &nbsp; Lights '+cap('lights')+'</div>'+hint('Driver view','cockpit')
+    const parked=leave&&boot?'<div>Get out '+cap('exit')+' &nbsp; Boot '+cap('boot')+'</div>':leave+boot
     const log=g.speed<.35?hint('Motor book','motors'):''
     const rest=g.carRestWarning?'':hint('Sleep 2 h','sleep')
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?hint('Wheel loads','loads'):''
     const burn=g.speed<2.8&&!g.cockpit?hint('Burnout','burnout'):''
-    return rest+keys+burn+mode+log+load+hint('Tapes','tapes')+hint('Look back','rear')+unhitch+hint('Get out','exit')
+    return drive+keys+parked+mode+burn+hint('Look back','rear')+unhitch+log+load+hint('Tapes','tapes')+rest
   }
   if(g.equip.gun){
     const eye=g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person'
@@ -254,6 +259,17 @@ export function helpKeys(g,s={}){
   const camera=g.mode==='explore'&&(g.room||g.walkView)?hint(g.walkView?'Shoulder view':'Eye level','eye'):''
   return camera+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Backpack','quickPack')+hint('Map','map')+hint('Pause','back')
 }
+function firstSteps(g,settings){
+  const walk=g.firstWalk
+  if(!walk)return ''
+  if(!settings.hints||g.time>=walk.until||dist(walk.p,g.p)>.35||g.interaction||g.driving||g.damage>0){
+    g.firstWalk=null
+    return ''
+  }
+  const move=['forward','left','backward','right'].map(cap).join(' ')
+  return '<small class="firstWalk">Move '+move+' · Look '+cap('lookLeft')+' '+cap('lookRight')+'</small>'
+}
+
 export function drawReticle(g){
   const mark=$('reticle')
   mark.className=g.board?.pickup?'hide':combatSight(g)
@@ -296,7 +312,11 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   minimap(g,$('minimap'),chart,obj.p,peer?.p,meeting,metro)
   compass(g)
   const coords=g.flight?`<div class="flightFix" dir="ltr" translate="no"><span><i>X</i> ${metres(g.p[0])} m</span><span><i>Y</i> ${metres(g.p[1])} m</span><span><i>ALT</i> ${metres(g.flight.y)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${identifier(g.seed)}</span></div>`:''
-  update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
+  const walk=firstSteps(g,settings)
+  const signal=obj.p&&g.mode==='survival'&&!g.marker&&!g.directions&&!metro
+  const marker=signal?(walk?'Follow ':'')+icon('signal',19)+' ':''
+  const distance=obj.p?' · <bdi dir="ltr">'+readableDistance(obj.metres??dist(g.p,obj.p))+(obj.metres!=null?' away':'')+'</bdi>':''
+  update('objective',`<b>${esc(obj.title)}</b><small>${marker}<bdi>${esc(obj.hint)}</bdi>${distance}</small>${walk}${coords}`)
   update('directions',g.glasses||cockpit||g.flight?'':metro?
     `<div style="width:fit-content;max-width:42vw;border-left:3px solid currentColor;padding:4px 16px 8px 11px;background:#10202ad9"><b>Ⓜ</b> ${esc(metro.title)}<small>${metro.label?esc(metro.label)+' · ':''}${metro.depth} m below ground</small></div>`:
     g.directions?`<b>${g.directions.arrow}</b> ${esc(g.directions.text)}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
@@ -388,21 +408,36 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   if(!visible){update('markers','');return}
   let markers=''
   const positions=[]
+  let objectiveIndex
   const offscreen=v=>!v||v.x<.04||v.x>.96||v.y<.16||v.y>.77
   function badge(x,y,d,cls,type,label=''){
+    if(type==='signal')objectiveIndex=positions.length
+    else if(cls==='waypoint'&&objectiveIndex!=null){
+      // Vehicle markers follow the objective. Reserve a label-sized box
+      // in HUD pixels without forcing a layout read on every camera turn.
+      const scale=(settings.hudScale||100)/100
+      const dx=positions[objectiveIndex]-x,goalY=positions[objectiveIndex+1]
+      const gap=27*scale/innerHeight
+      if(Math.abs(dx)*innerWidth<78*scale&&Math.abs(goalY-y)<gap)
+        y=goalY+gap<=.77?goalY+gap:goalY-gap
+    }
     positions.push(x,y)
     markers+=`<span class="target ${cls}">${icon(type,19)}${label}${readableDistance(d)}</span>`
   }
   function mark(p,y,cls,type,showOff=false,label=''){
     const projected=view.project(p,y)
     let x=projected?.x,y0=projected?.y
-    const off=offscreen(projected)
+    // A tall mast can leave the top of the frame while its cabinet
+    // stays dead ahead. Only horizontal exits warrant a side indicator.
+    const goal=type==='signal'
+    if(goal&&projected)y0=clamp(y0,.16,.77)
+    const off=goal?!projected||x<.04||x>.96:offscreen(projected)
     if(off&&!showOff)return
     if(off){
       x=turn(g.camYaw,heading(sub(p,g.p)))<0?.055:.935
       y0=cls==='teammate'?.34:cls==='rally'?.58:.46
     }
-    badge(x,y0,dist(g.p,p),cls,type,label)
+    badge(x,y0,goal&&obj.metres!=null?obj.metres:dist(g.p,p),cls,type,label)
   }
   if(g.pinnedChoice&&g.prompt?.item?.p&&!g.interaction&&!g.placement){
     const item=g.prompt.item
@@ -415,7 +450,14 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   if(!metro){
     if(!g.flight&&!g.pilot&&!g.helm&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
     else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
-    else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
+    else if(obj.p){
+      const tower=obj.p===g.mission?.tower,offer=offeredChoice(g)
+      const reached=tower?offer?.action==='relay':obj.p===g.mission?.cachePos&&offer?.item?.id===g.mission.cache
+      if(!reached){
+        const height=tower?clamp(dist(g.p,obj.p)*.32,1.66,5):2.22
+        mark(obj.p,g.space.height(obj.p)+height,'','signal',true)
+      }
+    }
   }
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,(g.lure.y??g.space.height(g.lure.p))+1.1,'','sound')
   const vessel=!lift&&visibleBoat(g)

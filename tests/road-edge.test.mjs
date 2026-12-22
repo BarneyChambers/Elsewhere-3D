@@ -4,10 +4,10 @@ import {Batch,T} from '../src/mesh.js'
 import {add,basis,centerBox,line,linedRoute,normal,sub,unit,width} from '../src/geo.js'
 import {kerbs} from '../src/roadside.js'
 import {roadContact} from '../src/road-grip.js'
-import {groundInk,paint,resolveSurface} from '../src/ground.js'
+import {edgeShade,groundInk,paint,resolveSurface} from '../src/ground.js'
 import {survey} from '../src/aerial.js'
 import {roadMaterials} from '../src/road-profile.js'
-import {roadEdge,gravelStrips} from '../src/road-edge.js'
+import {roadEdge,gravelPixels,gravelStrips} from '../src/road-edge.js'
 import {mapRecords} from '../src/tiles.js'
 
 const main=line('North Street',[[-120,0],[230,0]],{highway:'residential',surface:'asphalt',maxspeed:'30'})
@@ -206,7 +206,7 @@ test('the map and terrain show a narrow gravel edge and retain the mapped crossi
   const fs=[path,main],sector=contact(main,home)
   for(const res of [256,512,1024]){
     const tile={origin:[0,0],box:home,fs,shadows:[],env:{biome:'grass'}}
-    const mask=paint(tile,res),gravel=groundInk(roadMaterials.gravel)
+    const mask=paint(tile,res),gravel=roadMaterials.gravel
     assert.ok(tile.terrainMaterials&(1<<roadMaterials.gravel))
     let chips=0
     for(let y=0;y<res;y++){
@@ -214,7 +214,7 @@ test('the map and terrain show a narrow gravel edge and retain the mapped crossi
       if(Math.abs(z)>4)continue
       for(let i=0;i<res;i++){
         const x=(i+.5)*128/res-64
-        const sample=mask[(res*y+i)*4]
+        const sample=mask[(res*y+i)*4]>>3
         if(Math.abs(x)<.8)assert.notEqual(sample,gravel)
         else if(Math.abs(x)>1.5)assert.equal(sample===gravel,sector([x,z])==='gravel')
         if(sample===gravel)chips++
@@ -302,5 +302,81 @@ test('a wet sample in the next row cannot confirm an angled bank at the sector e
     for(let i=0;i<16;i++)data.set([row[i%4],195,128,255],4*i)
     resolveSurface(data,4,{},null,true)
     for(let i=0;i<4;i++)assert.notEqual(data[(i*4+(reverse?1:2))*4]>>3,5)
+  }
+})
+
+test('local shadows fall off at sector edges without touching road, water or paint data',()=>{
+  for(const res of [256,512,1024])for(const side of [-1,1])for(const transpose of [true,false]){
+    const mask=new Uint8Array(res*res*4)
+    const border=side*(64-.58)
+    const k=(i,j=res/2)=>(transpose?i*res+j:j*res+i)*4
+    const row=side<0?0:res-1
+    const channels=[groundInk(4),177,96,255]
+    for(let i=0;i<res;i++)mask.set(channels,k(i))
+    edgeShade(mask,res,transpose?0:border,transpose?border:0,1.79,.95,transpose?1.43:.14)
+    assert.deepEqual(Array.from(mask.slice(k(row),k(row)+4)),channels)
+    const ramp=[]
+    for(let tick=0;tick<Math.round(2.6*res/128);tick++){
+      const offset=k(row-side*tick)
+      assert.equal(mask[offset],channels[0])
+      assert.equal(mask[offset+2],channels[2])
+      assert.equal(mask[offset+3],channels[3])
+      ramp.push(mask[offset+1])
+    }
+    assert.ok(Math.min(...ramp)<132,'shade remains inside the garden')
+    // The maximum change per metre is independent of mask resolution.
+    const step=128/res
+    assert.ok(ramp.every((v,i)=>!i||Math.abs(v-ramp[i-1])<=177*.88*step+1),
+      'no abrupt jump on the inner edge')
+  }
+})
+
+test('gravel stops at the rounded junction even where the shoulder cuts inside the turn',()=>{
+  const res=512,box=centerBox([0,0],64)
+  const tile={box,fs:[main]}
+  const plain=new Set()
+  gravelPixels(tile,res,k=>plain.add(k))
+  assert.ok(plain.size>10)
+  const [first]=plain,i=first/4%res,j=Math.floor(first/4/res)
+  const x=(i+.5)*128/res-64,y=(j+.5)*128/res-64
+  tile.junctions=[{box:centerBox([x,y],.3),p:[[x-.3,y-.3],[x+.3,y-.3],[x+.3,y+.3],[x-.3,y+.3]]}]
+  const curved=new Set()
+  gravelPixels(tile,res,k=>curved.add(k))
+  assert.ok(!curved.has(first))
+  assert.ok(curved.size>0&&curved.size<plain.size)
+  for(const k of curved)assert.ok(plain.has(k))
+})
+
+test('the ploughed edge follows both bare and gravel shoulders across diagonal sectors',()=>{
+  const a=[-92,-43],b=[214,47],v=normal(unit(sub(b,a)))
+  for(const box of [home,next])for(const res of [256,512,1024]){
+    const step=128/res
+    const sample=points=>{
+      const f=line('Hill',points,main.tags),strip=new Map()
+      const record=bank=>(k,d)=>strip.set(k,[bank,d])
+      gravelPixels({box,fs:[f]},res,record(true),record(false))
+      return strip
+    }
+    const strip=sample([a,b]),back=sample([b,a])
+    assert.equal(strip.size,back.size)
+    assert.ok([...strip.values()].some(([bank,d])=>bank&&d>.05))
+    assert.ok([...strip.values()].some(([bank,d])=>!bank&&d>.05))
+    assert.ok([...strip.values()].some(([,d])=>d< -step*.8))
+    let count=0
+    for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+      const x=box[0]+(i+.5)*step-a[0],z=box[1]+(j+.5)*step-a[1]
+      const dist=Math.abs(x*v[0]+z*v[1])-width(main.tags)*.5
+      if(dist< -Math.min(.5,step*1.5)||dist>=.5)continue
+      const k=(i+res*j)*4
+      for(const result of [strip,back]){
+        assert.ok(result.has(k),'gap at '+[i,j,res])
+        const [bank,across]=result.get(k)
+        assert.ok(Math.abs(across-dist)<1e-6)
+        if(dist<0)assert.equal(bank,false)
+      }
+      assert.equal(strip.get(k)[0],back.get(k)[0])
+      count++
+    }
+    assert.equal(strip.size,count)
   }
 })

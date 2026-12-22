@@ -269,3 +269,36 @@ test('the reward stays within reach and outside the mast on every side of the re
   }
   assert(answered>=90)
 })
+
+test('a live broadcast has one ticking clock and no usable tuning action until an answer',()=>{
+  const g=start()
+  g.rules.population=0
+  take(g,'fuse');take(g,'cell');atMast(g)
+  assert.match(g.prompt.label,/start broadcast/)
+  g.interact()
+  assert.equal(g.mission.phase,2)
+  assert.ok(!g.interactionChoices.some(choice=>choice.action==='relay'))
+  const messages=g.messages.slice()
+  g.activateRelay()
+  assert.deepEqual(g.messages,messages)
+  const step=(d,inside)=>{
+    g.p=add(g.mission.tower,[1,0],d)
+    const before=g.mission.timer,goal=g.objective()
+    assert.equal(goal.metres,Math.floor(d))
+    assert.match(goal.hint,/40 m/)
+    assert.equal(goal.hint.includes('Paused'),!inside)
+    advance(g,.2)
+    assert.equal(g.mission.timer<before,inside)
+  }
+  step(36,true)
+  step(40.95,true)
+  step(41,false)
+  step(44,false)
+  step(39,true)
+  g.mission.timer=.15
+  advance(g,.2)
+  atMast(g)
+  assert.equal(g.prompt.label,'Answer the broadcast')
+  g.interact()
+  assert.equal(g.mission.phase,4)
+})

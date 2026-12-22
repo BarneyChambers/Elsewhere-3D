@@ -38,7 +38,7 @@ import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
-import {checkSupplies,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
+import {checkSupplies,holdingSignal,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cleanOptics} from './weapon-design.js'
@@ -81,7 +81,7 @@ import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
 import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
-import {driveStep,roadSpeed} from './chassis.js'
+import {driveStep,roadSpeed,withinBootSpeed,withinExitSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
 import {restoreBreaks,settleBreaks} from './breakage.js'
 import {RoadLife} from './road-life.js'
@@ -548,11 +548,12 @@ export class Game extends Survival{
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)
-      return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?keyName('journal')+'  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
+      if(this.partner&&!this.partner.joined)
+        return {title:'Explore the world',hint:keyName('journal')+'  ·  Crew  ·  Signal from '+this.partner.name,journal:'Crew'}
+      return goal||{title:'Explore the world',hint:'Open the atlas to travel'}
     }
     const m=this.mission,goal=relayGoal(this)
     if(goal)return goal
-    if(m.phase===relayStages.defend)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>relayDefence.radius?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
     if(m.phase===relayStages.answer)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
@@ -575,7 +576,7 @@ export class Game extends Survival{
       this.message('Signal established · the line is open',5);this.sound('radio')
       relayReward(this)
       this.mood=100;this.onPanel('success')
-    }else this.message(this.objective().hint)
+    }else if(m.phase!==relayStages.defend)this.message(this.objective().hint)
   }
   updateContext(){
     const pin=this.pinnedChoice,choices=this.interactionChoices=[]
@@ -698,7 +699,8 @@ export class Game extends Survival{
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
-    if(this.mission)push({id:'relay',p:this.mission.tower,y:this.mission.y+1},'relay',relayPrompt(this),3.47)
+    const radio=this.mission&&relayPrompt(this)
+    if(radio)push({id:'relay',p:this.mission.tower,y:this.mission.y+1},'relay',radio,3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
     if(!this.room||inGarage(this.room,this.p))for(const car of Object.values(this.vehicles)){
@@ -820,7 +822,7 @@ export class Game extends Survival{
   }
   bootSource(){
     const car=this.targetCar()
-    if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
+    if(!car||!this.canReachCar(car)||!withinBootSpeed(car))return
     if(isBike(car)){
       const plan=coachPlan(car)
       return {...manifest(car),capacity:plan.capacity,p:car.p,name:carName(car)+' · '+luggageName(plan)}
@@ -831,7 +833,7 @@ export class Game extends Survival{
   boot(){
     const car=this.targetCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
-    if(roadSpeed(car)>.35){this.message(isBike(car)?'Stop to access luggage':'Stop to access the boot');return}
+    if(!withinBootSpeed(car)){this.message(isBike(car)?'Stop to access luggage':'Stop to access the boot');return}
     const f=this.bootSource()
     this.sound(isBike(car)?'pack':'boot');this.openLoot(f)
     return f
@@ -932,9 +934,9 @@ export class Game extends Survival{
     const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
       if(v.id!==this.driving)return
-      if(bike&&roadSpeed(v)>.71){this.message('Brake to a stop before dismounting');return}
+      if(bike&&!withinExitSpeed(v)){this.message('Brake to a stop before dismounting');return}
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
-      if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
+      if(!withinExitSpeed(v)||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
       const stand=bike.pedal&&!recoveryExit&&bicycleParking(this,v)
       const spot=recoveryExit??(bike?dismount(this,v,false,stand):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
@@ -1238,7 +1240,7 @@ export class Game extends Survival{
     this.wildlife.update(this,dt)
     if(this.board)tickBoard(this,input,dt)
     const m=this.mission
-    if(m?.phase===relayStages.defend&&dist2(this.p,m.tower)<relayDefence.radius**2){
+    if(m?.phase===relayStages.defend&&holdingSignal(this)){
       m.timer-=dt
       if(!m.half&&m.timer<relayDefence.secondWaveAt){m.half=true;this.relayWave();this.sound('radio')}
       if(m.timer<=0){m.phase=relayStages.answer;this.message('Incoming broadcast');this.sound('radio')}
@@ -1274,7 +1276,7 @@ export class Game extends Survival{
       const changed=this.navigator?.path!==this.route
       if(changed)this.navigator=new Navigation(this.route,this.routePlan?.p===this.route?this.routePlan.roadbook:null)
       if(changed||this.tick%9===0){
-        this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving))
+        this.directions=boardingGuide(this,this.navigator.guide(this.p,this.driving,this.vehicles?.[this.driving]?.u))
         if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
           this.directions.next=this.room.door;this.directions.arrow='↥'
           this.directions.text='Exit · '+readableDistance(dist(this.p,this.room.door))

@@ -7,6 +7,7 @@ import {recordDwelling} from '../Elsewhere/src/dwellings.js'
 import {stairInspection,stairOutline} from '../tools/stair-selection.js'
 import {stairTrace} from '../src/stair-sections.js'
 import {spiral} from '../src/stair-wind.js'
+import {serviceFront} from '../src/stair-storage.js'
 import {stairLight} from '../src/stair-landing.js'
 import {guardLevel} from '../src/stair-rails.js'
 import {stairFinish} from '../src/aat-stairs.js'
@@ -751,4 +752,37 @@ test('the upper spiral guard and rising grip share exactly one landing post',()=
     if(frames.size===3)break
   }
   assert.deepEqual(frames,new Set(['timber','stone','steel']))
+})
+
+test('public stair notices keep two separate illustrations inside the cork frame',()=>{
+  const c={under:0xbac0b8,metal:0x555555,handle:0x806349}
+  function board(seed,w,detail){
+    const m=new Batch()
+    m.coarse=detail===0
+    m.lightDetail=detail===1
+    serviceFront(m,{p:[0,0],u:[1,0],w},0,2.52,c,{wayfinding:true,seed})
+    const icons=new Set(),titles=new Set()
+    for(let i=0;i<m.n*STRIDE;i+=STRIDE){
+      const x=m.data[i],y=m.data[i+1],z=m.data[i+2],color=m.data[i+9]
+      if(z<.057)continue
+      assert.ok(Math.abs(x)<(w*.742-.058)/2&&y>.993&&y<1.656&&z<=.068)
+      if(color===0x22202a)icons.add(Math.sign(x))
+      if(color===0xe9d2a2)titles.add(Math.sign(x))
+    }
+    assert.ok(m.indices.length/3<=265)
+    assert.deepEqual(icons,detail?new Set([-1,1]):new Set())
+    assert.deepEqual(titles,detail===2?icons:new Set())
+    return m.data.slice(0,m.n*STRIDE)
+  }
+  for(const w of [.62,1.1055,2.08]){
+    for(const quality of [0,1,2]){
+      const built=board(916080813,w,quality)
+      assert.deepEqual(board(916080813,w,quality),built)
+      for(let seed=1;seed<=16;seed++){
+        const other=board(seed,w,quality)
+        if(quality===0)assert.deepEqual(other,built)
+      }
+    }
+  }
+  assert.notDeepEqual(board(1,1.1,2),board(2,1.1,2))
 })

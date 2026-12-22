@@ -167,7 +167,12 @@
       <div id="groups" aria-label="Vehicle categories"></div>
     </div>
     <div id="grid" class="cards"></div>
-    <p id="empty" hidden></p>
+    <p id="noMatches" hidden>No matching styles. Try another name, year or category.</p>
+    <div id="empty" hidden>
+      <h2>No saved vehicles</h2>
+      <p>Bookmark a vehicle to save it here or import a Motor Pool JSON file.</p>
+      <button class="solid" data-page="catalogue">Browse catalogue<i data-icon="arrow"></i></button>
+    </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </section>
   <footer><span>Elsewhere 3D &nbsp; / &nbsp; Motor Pool</span><span id="status"></span><button type="button" id="show-notices" onclick="document.getElementById('studio-notices').showModal()">Credits and licences</button><button id="keys">Keyboard shortcuts <i data-icon="keyboard"></i></button></footer>

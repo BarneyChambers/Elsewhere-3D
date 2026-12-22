@@ -69,7 +69,9 @@ const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
 const range=(key,a,b,step,val,note,status='')=>`<span class="row"><b id="n-${key}" aria-hidden="true">${val}</b><input type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"${note?' aria-describedby="'+note+'"':''}>${status}</span>`
 const check=(k,val,disabled=false)=>`<input type="checkbox" data-option="${k}" ${disabled?'disabled ':''}${val?'checked':''}>`
-const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
+const groupTabs=(group,values,signal)=>'<div class="tabs">'+values.map(n=>
+  `<button class="${n===group?'active':''}" data-do="group:${n}"${n===signal?' aria-description="Companion request"':''}>${n}`+
+  (n===signal?'<span class="crewSignal" aria-hidden="true">●</span>':'')+'</button>').join('')+'</div>'
 const close=button('close','Back','back')
 function displayBag(g,bag,code,context,f){
   const source=code==='take'?f:null
@@ -142,7 +144,7 @@ export function settingsContent(s,warning=''){
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
   const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
-    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'])
+    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
   if(group==='Trades')return tabs+tradePanel(g)
   if(group==='Add-ons')return tabs+trailPanel(g)
   if(group==='Shelter')return tabs+shelterPanel(g)
@@ -227,12 +229,25 @@ function survey(a,g){
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
   const fish=a.fieldwork&&g?.harvest?fishingStock(g,a.fieldwork):null
-  const features=a.features.map((f,i)=>
-    '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
-    '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
-    (f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
-      button('markEntrance:'+i,'Mark '+f.arrival.label.toLowerCase(),'pin'):'')+
-    '<p class="note">'+esc(f.id)+'</p></details>').join('')
+  // The directory marks a tenant's door. Promote its own building when
+  // a neighbouring feature ranks closer, retaining original entrance IDs.
+  const rows=[...a.features.entries()]
+  const match=a.shop?rows.findIndex(([,f])=>f.id===a.shop.id):-1
+  if(match>0)rows.unshift(...rows.splice(match,1))
+  const features=rows.map(([i,f],index)=>{
+    const t=f.tags,shop=a.shop?.id===f.id?a.shop:null
+    const raw='<div class="attrs">'+Object.entries(t).map(([k,v])=>fact(k,v)).join('')+'</div>'+
+      '<p class="note">'+esc(f.id)+'</p>'
+    const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
+    const building=t.building||shop
+    const info=building?fact('Address',!shop&&address!==f.name?address:'')+fact('Town',t['addr:city'])+
+      fact('Floors',t['building:levels'])+fact('Building',String(t.building||'').replaceAll('_',' '))+
+      fact('Walls',t['building:material'])+fact('Roof',[t['roof:shape'],t['roof:material']].filter(Boolean).join(' · ')):''
+    return '<details'+(index===0?' open':'')+'><summary>'+esc(shop?.address||f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
+      info+(f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
+        button('markEntrance:'+i,'Mark '+f.arrival.label.toLowerCase(),'pin'):'')+
+      (building?'<details class="technical"><summary>Technical details</summary>'+raw+'</details>':raw)+'</details>'
+  }).join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number((a.earthwork?.height??a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
@@ -747,12 +762,12 @@ export function panel(app){
       break
     }
     case 'inspect':
-      title=app.data.formation?.name||app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
+      title=app.data.shop?.name||app.data.formation?.name||app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data,g);break
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
-      title=ad?carSpec(ad).name:motor?motor.nick||carSpec(motor).name:g.street||g.town
+      title=ad?carSpec(ad).name:motor?motor.nick||carSpec(motor).name:shop?.name||g.street||g.town
       mapLabel=mapReference(run?.place||ad?.road||motor?.lastTown||g.town,g.seed,at)
       size='wide';app.map=new FieldMap(app);body=app.map.html();break
     }

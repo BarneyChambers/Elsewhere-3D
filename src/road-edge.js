@@ -2,6 +2,7 @@
 // either asphalt edge. The extra reserves cover a wall face, planting
 // canopy or free-standing furniture outside that strip.
 import {add,bounds,clamp,dot,hits,lane,lerp,linedRoute,noise,pad,segDist2,segments,SIZE,vergeWalk,width} from './geo.js'
+import {touchesJunction} from './junctions.js'
 import {roadMaterials,roadSurface} from './road-profile.js'
 
 function profile(margin,walk=false,gravel=false){
@@ -47,6 +48,10 @@ function depth(q,u){
 // Only the visible part of each segment is sampled. The polygons abut
 // on their common integer stations and never extend into the traffic lane.
 export function gravelStrips(f,box,emit){
+  shoulderStrips(f,box,(a,b,c,d)=>emit(a,b,c,d),false)
+}
+
+function shoulderStrips(f,box,emit,includeBare){
   if(!roadEdge(f).gravel)return
   const half=width(f.tags)*.5
   segments(f,pad(box,half+rough.margin+2),(a,b,u,v,s,e,len)=>{
@@ -58,7 +63,7 @@ export function gravelStrips(f,box,emit){
       let p=at(first),start=depth(p,u)
       for(let k=first+1;k<=last;k++){
         const q=at(k),end=k-origin>len?depth(q,u):looseWidth(q)
-        if(start||end)emit(p,q,add(q,v,side*end),add(p,v,side*start))
+        if(start||end||includeBare)emit(p,q,add(q,v,side*end),add(p,v,side*start),side)
         p=q;start=end
       }
     }
@@ -79,7 +84,7 @@ export function onGravel(p,a,b,u,half,distance){
 // interpolate its material number with the ground underneath. Test texel
 // centres against the actual trapezoid instead, with a small local set
 // of intersecting paths, driveways and other carriageways kept clear.
-export function gravelPixels(tile,res,visit){
+export function gravelPixels(tile,res,visit,bare){
   const roads=tile.fs.filter(f=>f.kind==='line'&&lane(f.tags)&&roadEdge(f).gravel)
   if(!roads.length)return
   const box=tile.box,scale=res/SIZE,near=[]
@@ -92,26 +97,37 @@ export function gravelPixels(tile,res,visit){
     if(f.kind!=='line'||t.tunnel||!(t.highway||t.railway||t.waterway||t.aeroway))continue
     const r=width(t)*.5+(t.highway&&roadEdge(f).walk?pavement.margin:0)
     segments(f,pad(box,r+1),(a,b)=>{
-      near.push({a,b,r2:r*r,box:pad(bounds([a,b]),r)})
+      near.push({a,b,f,r2:r*r,box:pad(bounds([a,b]),r)})
     })
   }
   const x=p=>clamp((p-box[0])*scale,0,res)
   const z=p=>clamp((p-box[1])*scale,0,res)
-  for(const f of roads)gravelStrips(f,box,(a,b,c,d)=>{
-    const rect=bounds([a,b,c,d]),active=near.filter(e=>hits(e.box,rect))
+  for(const f of roads)shoulderStrips(f,box,(a,b,c,d,side)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
     if(len<1e-6)return
     const u=dx/len,v=dz/len
+    // Ploughs follow the entire shoulder, including breaks between
+    // gravel banks. Restrict the extra samples to that half-metre.
+    const normal=[-v*side,u*side],inset=bare?Math.min(rough.margin,1.5/scale):0
+    const rect=bare?bounds([add(a,normal,-inset),add(b,normal,-inset),
+      add(a,normal,rough.margin),add(b,normal,rough.margin)]):bounds([a,b,c,d])
+    const active=near.filter(e=>hits(e.box,rect))
+    // The junction surface takes priority over loose gravel, as it does
+    // for tyre contact. Include the painted half-width of the return.
+    const returnBox=pad(rect,.165)
+    const corners=tile.junctions?.filter(j=>hits(returnBox,j.box))
     const start=(d[1]-a[1])*u-(d[0]-a[0])*v,end=(c[1]-b[1])*u-(c[0]-b[0])*v
-    const side=Math.sign(start+end)
     const lo=Math.floor(x(rect[0])),top=Math.floor(z(rect[1]))
     const hi=Math.ceil(x(rect[2])),bottom=Math.ceil(z(rect[3]))
     for(let j=top;j<bottom;j++)for(let i=lo;i<hi;i++){
       const p=[box[0]+(i+.5)/scale,box[1]+(j+.5)/scale],px=p[0]-a[0],pz=p[1]-a[1]
       const along=px*u+pz*v,across=side*(pz*u-px*v)
-      if(along<0||along>len||across<0||across>=side*(start+(end-start)*along/len))continue
-      if(active.some(e=>segDist2(p,e.a,e.b)<e.r2))continue
-      visit((j*res+i)*4)
+      if(along<0||along>len||across< -inset||across>=rough.margin)continue
+      const sample=across>=0&&across<side*(start+(end-start)*along/len)?visit:bare
+      if(!sample)continue
+      if(active.some(e=>(across>=0||e.f!==f)&&segDist2(p,e.a,e.b)<e.r2))continue
+      if(corners?.length&&touchesJunction(corners,p,.165))continue
+      sample((j*res+i)*4,across,f)
     }
-  })
+  },!!bare)
 }

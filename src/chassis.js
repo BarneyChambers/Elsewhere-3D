@@ -21,6 +21,9 @@ import {driveControls} from './drive-input.js'
 import {spendPetrol} from './petrol.js'
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
 export const roadSpeed=v=>Math.hypot(v.v||0,v.lateral||0)
+// The dashboard and the actions share these limits, including lateral slides.
+export const withinBootSpeed=v=>roadSpeed(v)<=.35
+export const withinExitSpeed=v=>roadSpeed(v)<=(isBike(v)?.71:1.48)
 
 // Continuous slip response. Peak force flattens, then drops under a
 // sliding wheel. The handbrake removes rear grip independently of steering.

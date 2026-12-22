@@ -6,6 +6,7 @@ import {validWorldReply,validWorldRequest,validWorldResult} from '../src/worker-
 import {Generator} from '../src/files.js'
 import {FieldMap} from '../src/map.js'
 import {Game} from '../src/game.js'
+import {add,unit,sub} from '../src/geo.js'
 import {applyRoute,atlasRoute} from '../src/itinerary.js'
 
 const query={op:'route',id:1,seed:'Survey-a27172ef',mode:'drive',a:[9274.013,1759.167],b:[9423.211,1588.173]}
@@ -107,4 +108,35 @@ test('a submillimetre snap on either side of a junction cannot invalidate a guid
   const sparse=plan.p.slice()
   delete sparse[0]
   assert.equal(validWorldResult(query,{...plan,p:sparse}),false)
+})
+
+
+test('Marham Road keeps the right turn until the Getaway driver turns onto Crowood Place',()=>{
+  const start=[-19.7,-33],sunray=[-122.75017507623507,41.26857363931827]
+  const plan=route(new World('Halcyon'),start,sunray,{mode:'drive',buffer:500,maxSnap:160,roadbook:true})
+  const [a,b,c]=plan.p,incoming=unit(sub(b,a)),outgoing=unit(sub(c,b))
+  for(const take of [false,true]){
+    const g=player(start),map=new FieldMap({game:g})
+    const drive=(p,u=incoming)=>{g.p=p;g.vehicles.car.u=u;update(g);return g.directions}
+    g.marker=sunray;map.setRoute(plan)
+    assert.match(drive(start).text,/Right · 11 m · 40 km\/h · Marham Road/)
+    for(const distance of [5,8,10,11,13]){
+      const cue=drive(add(start,incoming,distance))
+      assert.match(cue.text,/Right .*40 km\/h/)
+      assert.doesNotMatch(cue.text+map.routeStatus(),/Crowood Place/)
+      assert.deepEqual(cue.next,b)
+    }
+    if(take){
+      assert.match(drive(add(b,outgoing,5),outgoing).text,/Left .*Crowood Place/)
+      assert.match(map.routeStatus(),/Crowood Place/)
+    }else{
+      for(const distance of [18,23,29,43]){
+        const cue=drive(add(start,incoming,distance))
+        assert.match(cue.text,/Rejoin route/)
+        assert.doesNotMatch(cue.text,/Crowood Place/)
+        assert.match(map.routeStatus(),/Rejoin route/)
+      }
+      assert.match(drive(add(b,outgoing,8),outgoing).text,/Left .*Crowood Place/)
+    }
+  }
 })
