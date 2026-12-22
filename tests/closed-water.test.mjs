@@ -7,7 +7,8 @@ import {Land,transferList} from '../src/tiles.js'
 import {GRID,HALF,SIZE,surface,tile} from '../src/geo.js'
 import {Space} from '../src/space.js'
 import {depthAt,immersion} from '../src/swim.js'
-import {formationCover,formationReport,formationTone} from '../src/geomorphology.js'
+import {formationCover,formationReport,formationTone,paintFormations,strataInks} from '../src/geomorphology.js'
+import {groundInk,mats} from '../src/ground.js'
 import {waterProfiles} from '../src/basins.js'
 import {riverDepth,riverDatum} from '../src/riverbed.js'
 import {formationCards} from '../tools/formation-guide.mjs'
@@ -133,3 +134,55 @@ test('the same Viridian playa bed accepts shallow water only at high stage',()=>
   assert.deepEqual(visits[0].heights,visits[1].heights)
   assert.deepEqual(visits[0].heights,visits[2].heights)
 })
+
+
+// The panorama combines a sediment fraction over rock with an exposure
+// over native terrain. Compare that effective cover with the walking mask.
+function sediment(s,p,q){
+  const [ink,kind]=formationTone(s,q,0,...p)
+  assert.equal(kind,251)
+  const stone=(ink>>8)&255
+  assert.ok(stone<=127)
+  return (1-stone/127)*(ink&255)/255
+}
+for(const card of cards.filter(c=>c.model!=='playa')){
+  test(card.model+' exposes steep banks and feathers shallow deposits in both ground passes',()=>{
+    const s=world.formation(card.id)
+    const sections=s.basin.shore.p.map(bank=>{
+      const along=t=>bank.map((x,i)=>x+t*(x-s.p[i]))
+      const cover=t=>{
+        const p=along(t),q=formationSample(s,...p,s.level)
+        assert.equal(q.unit,'littoral-shelf')
+        return sediment(s,p,q)
+      }
+      const distance=Math.hypot(bank[0]-s.p[0],bank[1]-s.p[1])
+      const slope=(formationSample(s,...along(.01),s.level).floor-s.basin.level)/(.01*distance)
+      let width=0
+      for(let i=0;i<25;i++)width+=cover(.005*(i+.5))*.005*distance
+      assert.ok(cover(.124)<.01,'exposure at the last dry row')
+      return {slope,width,bank,edge:cover(.001)}
+    }).sort((a,b)=>a.slope-b.slope)
+    const n=sections.length>>2
+    const total=rows=>rows.reduce((sum,row)=>sum+row.width,0)
+    assert.ok(total(sections.slice(0,n))>2*total(sections.slice(-n)))
+    assert.ok(sections.some(row=>row.edge<.05)&&sections.some(row=>row.edge>.94))
+
+    const origin=sections.find(row=>row.edge>.94).bank
+    const mask=new Uint8Array(4*SIZE*SIZE)
+    for(let k=0;k<mask.length;k+=4)mask.set([groundInk(mats.grass),170,128,255],k)
+    paintFormations(mask,SIZE,{origin,formations:[s],terrainMaterials:0},mats)
+    let partial=0
+    for(let j=0;j<SIZE;j+=3)for(let i=0;i<SIZE;i+=3){
+      const p=[origin[0]-HALF+i+.5,origin[1]-HALF+j+.5]
+      const q=formationSample(s,...p,s.level)
+      if(q?.unit!=='littoral-shelf'||q.water)continue
+      const k=4*(j*SIZE+i)
+      assert.equal(mask[k+3],0)
+      assert.equal(mask[k]>>3,s.model==='maar'?mats.rock:mats.grass)
+      assert.equal(strataInks[mask[k]&7],'sand')
+      near(mask[k+2]/255,sediment(s,p,q),.009)
+      if(mask[k+2]>0&&mask[k+2]<255)partial++
+    }
+    assert.ok(partial>30)
+  })
+}
