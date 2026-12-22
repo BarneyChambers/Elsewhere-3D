@@ -1,3 +1,4 @@
+import {buildingVisits,enterBuildingVisit} from './venues/visits.js'
 import {metroVisit,enterMetro} from './underworld-visits.js'
 import {encounters,enterEncounter} from './encounter-visits.js'
 import {stairVisits,stairDestinations} from './stair-visits.js'
@@ -63,13 +64,13 @@ export function interiorRun(key){
 export function visitRun(key){
   const start=metroVisit(key)||encounters.run(key)
   if(start)return start
-  const ref=interiorRun(key)||field.get(key)
+  const ref=interiorRun(key)||field.get(key)||buildingVisits.get(key)
   if(ref)return {seed:ref.seed,point:ref.point.slice(),mode:'explore',visit:key,
     nonce:crypto.getRandomValues(new Uint32Array(1))[0]}
 }
 
 export function positionVisit(g,key){
-  if(enterMetro(g,key)||enterEncounter(g,key))return
+  if(enterMetro(g,key)||enterEncounter(g,key)||enterBuildingVisit(g,key))return
   if(g.benchmark||g.mode!=='explore'||!Object.hasOwn(scenes,key)&&!field.has(key))throw Error('Expected an Explore visit')
   enterRoom(g,key)
   g.walkView=true

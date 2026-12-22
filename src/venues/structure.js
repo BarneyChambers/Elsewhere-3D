@@ -1,0 +1,76 @@
+import {add,at,dist,dot,middle,normal,sub,TAU,unit} from '../geo.js'
+import {T} from '../mesh.js'
+import {straightWalls} from '../roofline.js'
+
+// Work in metres about the footprint centre. A mapped entry can be a
+// redundant fifth vertex. Keep it on the real wall and in the path graph.
+// Reject sheared plots, courts and wings instead of spanning their voids.
+export function rectangle(f){
+  if(f.holes?.length)return
+  const ps=straightWalls(f.p)
+  if(ps.length!==4)return
+  const [a,b,c,d]=ps,w=dist(a,b),depth=dist(a,d)
+  if(!Number.isFinite(w+depth)||w<3||depth<3||dist(middle(a,c),middle(b,d))>.003)return
+  const u=unit(sub(b,a)),v=normal(u)
+  if(Math.abs(dot(sub(d,a),u))>.003)return
+  if(dot(sub(d,a),v)<0){u[0]*=-1;u[1]*=-1;v[0]*=-1;v[1]*=-1}
+  return {w,d:depth,p:middle(a,c),u,v}
+}
+
+// The same rings describe the silhouette and the full-size structure.
+// Heights are relative to the eaves. Rectangular bands specify full width
+// and depth, circular ones specify a radius. Each band carries the finish
+// of the surface below it. Small details use the ordinary tile batches.
+function builder(site,top,tile,reserve,far){
+  const {w,d,p,u,v,rise}=site
+  const q=(x,z)=>add(add(p,u,x),v,z)
+  const pt=(x,z,h)=>at(q(x,z),top+h)
+  const m=tile?.base,n=tile?.near
+  const footprint=(x,z,width,depth)=>reserve?.(q(x,z),u,width,depth)
+  function shell(x,z,levels,sides){
+    const count=sides?(far?Math.min(sides,8):sides):4
+    let last,colour,skin
+    for(const [h,a,b,c,t] of levels){
+      colour=sides?b:c
+      skin=(sides?c:t)??T.slab
+      const pts=[]
+      for(let i=0;i<count;i++){
+        const angle=(i+.5)*TAU/count
+        const dx=sides?a*Math.cos(angle):(i===0||i===3?-.5:.5)*a
+        const dz=sides?a*Math.sin(angle):(i<2?-.5:.5)*b
+        const point=pt(x+dx,z+dz,h)
+        pts.push(far?far.put(point,colour??0x706f63,skin):point)
+      }
+      if(last)for(let i=0;i<count;i++){
+        const j=(i+1)%count
+        if(far)far.indices.push(last[i],last[j],pts[j],last[i],pts[j],pts[i])
+        else{
+          const a=last[i],b=last[j],c=pts[i]
+          m.quad(a,b,pts[j],c,colour,skin,Math.hypot(b[0]-a[0],b[2]-a[2])/2.5,
+            Math.hypot(c[0]-a[0],c[1]-a[1],c[2]-a[2])/2.5)
+        }
+      }
+      last=pts
+    }
+    for(let i=2;i<count;i++){
+      if(far)far.indices.push(last[0],last[i],last[i-1])
+      else m.tri(last[0],last[i],last[i-1],colour,skin)
+    }
+  }
+  const tiers=(x,z,bands)=>shell(x,z,bands,0)
+  const drum=(x,z,bands,count=12)=>shell(x,z,bands,count)
+  const block=(x,z,h,width,depth,height,c,t=T.slab)=>{
+    if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
+    else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
+  }
+  return {w,d,rise,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block}
+}
+
+export function buildVenue(tile,site,top,reserve){
+  site.model.draw(builder(site,top,tile,reserve))
+}
+
+export function venueSkyline(site,top,origin,vertex,indices){
+  const put=([x,y,z],colour,skin)=>vertex(x-origin[0],y,z-origin[1],colour,skin===T.curtain?5:4)
+  site.model.draw(builder(site,top,null,null,{put,indices}))
+}

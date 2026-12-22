@@ -268,7 +268,7 @@ export function sourcePlan(file,source){
   const rows=[],changes=[]
   // Recorded seeds and addresses, local sign scripts and regional proper
   // names belong to the represented place regardless of interface language.
-  if(/^src\/(?:field-addresses|stair-visits|underworld-visits|regional-signs|souq|chinese-streets|service-wall|message-format)\.js$/.test(file))
+  if(/^src\/(?:field-addresses|stair-visits|venues\/visits|underworld-visits|regional-signs|souq|chinese-streets|service-wall|message-format)\.js$/.test(file))
     return {rows,render:()=>source,protected:true}
   const module=moduleName(file)
   function collect(text,values,scope,line,role,lineAt){
