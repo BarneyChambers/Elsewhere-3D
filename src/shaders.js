@@ -344,10 +344,11 @@ void main(){
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
   }else if(k==251.){
-    float rock=step(.5,tone.b);
-    float coat=mix(1.,max(.001,(tone.b*255.-128.)/127.),rock);
-    lakeSurvey=vec4(vec3(tone.r*16.-8.,tone.g,max(rock,tone.b))*coat,coat);
-    groundColor=vec3(.521,.451,.342);
+    float material=round(tone.g*255.);
+    float rock=material<128.?material/127.:material<255.?.2:0.;
+    float salt=max(.0,(material-128.)/127.);
+    lakeSurvey=vec4(vec3(tone.r*16.-8.,salt,rock)*tone.b,tone.b);
+    groundColor=mix(vec3(.413,.442,.285),vec3(.521,.451,.342),tone.b);
     coverage=vec2(0.);
     k=0.;
   }else if(k>=187.&&k<=250.){
@@ -1375,7 +1376,7 @@ void main(){
  float waterFootprint=length(fwidth(vp.xz));
  float mirrorRipple=0.;
  float bubbles=0.;
- vec3 mask=texture(splat,st).rgb;
+ vec4 mask=texture(splat,st);
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
  vec4 surveyInk=texelFetch(splat,cell,0);
@@ -1841,7 +1842,9 @@ void main(){
    spec=mix(roadSpec,spec,paved);
    reflectivity=mix(roadReflection,reflectivity,paved);
  }
- float marking=(mask.b-128./255.)*2.;
+ // A nearby geological mask stores exposure in blue. Sampling it as
+ // road paint would draw a dotted line around the last dry texel.
+ float marking=((band==255.&&mask.a<.999?inkCell.b:mask.b)-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
  if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
