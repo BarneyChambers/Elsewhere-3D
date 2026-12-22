@@ -1,3 +1,4 @@
+import {sportSizes,sportPiece,sportRoom} from './venues/sport-rooms.js'
 import {civicSizes,civicPiece,communityRoom} from './venues/community-rooms.js'
 import {sanctuarySizes,sanctuary,sanctuaryPiece} from './venues/sanctuary.js'
 import {T} from './mesh.js'
@@ -7,7 +8,7 @@ import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
 import {furniture} from './furnishings.js'
 
-export const hallSizes={...sanctuarySizes,...civicSizes,pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
+export const hallSizes={...sanctuarySizes,...civicSizes,...sportSizes,pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
   alternator:[4.27,4.27,2.19],pump:[4.75,2.26,2.24],fishstall:[3.4,1.53,1.27]}
 
 // Width, depth and height in metres. Imported models use width, height, depth.
@@ -107,7 +108,7 @@ function arrangeHall(room,e,place,shapeOK,along,r){
     return
   }
   if(room.hall==='community'){
-    communityRoom(room,place,along,q,u,breadth,depth)
+    if(!communityRoom(room,place,along,q,u,breadth,depth))sportRoom(room,place,along,shapeOK,q,u,breadth,depth)
   }else if(room.hall==='refectory'){
     // Two long banks of benches, with a central aisle to the stair.
     for(const side of [-1,1])for(const x of [2.64,5.48,8.31]){
@@ -204,6 +205,7 @@ export function hallPiece(m,f,y){
   const {p,u,w,d,type}=f,pt=basis(p,u)
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
+  if(Object.hasOwn(sportSizes,type))return sportPiece(m,f,y)
   if(Object.hasOwn(civicSizes,type))return civicPiece(m,f,y)
   if(Object.hasOwn(sanctuarySizes,type))return sanctuaryPiece(m,f,y)
   if(type==='pump'){

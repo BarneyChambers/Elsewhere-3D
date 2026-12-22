@@ -1,3 +1,4 @@
+import {factoryFront} from './venues/factory-front.js'
 import {leaseWall} from './venues/leases.js'
 import {instituteWall} from './venues/campus.js'
 import {venueSite,businessRole} from './venues/sites.js'
@@ -346,6 +347,9 @@ export function building(tile,f){
   const existing=businessAt(tile,f)
   const shop=tenant(f,tile.seed,existing)
   const occupied=existing||tile.serviceLocations?.get(f.id)?.business
+  // A specialised roof replaces the skyline equipment. Keep the original
+  // wall service so existing taps, lockers, hobs and chargers still work.
+  const service=plan.utility
   const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop)
   const lease=venue?.model.lease
   const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
@@ -720,6 +724,7 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
       else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
       else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
@@ -739,6 +744,6 @@ export function building(tile,f){
   if(venue)buildVenue(tile,venue,top,reserve)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
-  if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
+  if(service)serviceWall(tile,f,room,e,service)
 }
 
