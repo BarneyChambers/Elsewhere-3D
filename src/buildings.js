@@ -1,3 +1,6 @@
+import {venueSite} from './venues/sites.js'
+import {buildVenue} from './venues/structure.js'
+import {worshipWall,worshipOpening} from './venues/fronts.js'
 import {layFloor} from './room-style.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {drawAatRoof,aatRoofSkin} from './aat-roofs.js'
@@ -292,7 +295,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       }
     }
     if(home&&!plan.main&&!local)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
-    else if(!local&&!plan.main&&w>6&&r()<.74){
+    else if(!room.venue&&!local&&!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       reserve(p,u,.98,.82)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
@@ -338,6 +341,7 @@ export function building(tile,f){
   const round=fabric?.plan==='radial'
   const {height,levels,dy}=massing(f)
   const plan=cityRoof(f,center,regional,levels)
+  const venue=venueSite(f,plan)
   const existing=businessAt(tile,f)
   const shop=tenant(f,tile.seed,existing)
   const business=existing||tile.serviceLocations?.get(f.id)?.business
@@ -387,6 +391,10 @@ export function building(tile,f){
     style.trim=0xe4d3b2
     style.roof=church?0x465357:0x845c49
   }
+  if(venue){
+    const {wall,material,trim}=venue.model
+    style.c=wall;style.tex=material;style.trim=trim;style.designed=true
+  }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
   const local=style.chinese||style.medina
@@ -395,6 +403,7 @@ export function building(tile,f){
   if(f.polder)canalFront(tile,f,plan,y,top,style)
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
+  if(venue)room.venue=venue.model.id
   if(regional)room.architecture=regional.family
   if(fabric)room.fabricPlan=fabric.plan
   if(f.highwayStop&&t.tourism==='motel')room.business='motel'
@@ -634,7 +643,8 @@ export function building(tile,f){
               n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
               if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
             }
-            if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
+            if(church&&venue)worshipOpening(tile,venue,{q,u,x,w,base,h,dy})
+            else if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
             if(home&&!local&&!fabric){
               dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade)
               houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
@@ -702,7 +712,8 @@ export function building(tile,f){
       if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
-      if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
+      if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
+      else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }
   if(accessible){
@@ -716,6 +727,7 @@ export function building(tile,f){
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
+  if(venue)buildVenue(tile,venue,top,reserve)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
