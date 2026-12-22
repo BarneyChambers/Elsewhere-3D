@@ -490,7 +490,9 @@ export function dressFurniture(m,room,style,empty=false){
   for(const [i,f] of room.fittings.entries()){
     if(f.machine)continue
     if(room.zones&&['bed','kitchen','desk','wardrobe','counter','files','till'].includes(f.type))continue
-    if(f.station&&f!==focus)continue
+    // A trolley or telescope uses its full height for collision. That
+    // height is not a worktop for a stack of books or medicine bottles.
+    if((f.station||f.practical||f.careCart)&&f!==focus)continue
     const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
     if(base===undefined)continue
     const height=room.workplace&&type!=='fridge'?f.h:base

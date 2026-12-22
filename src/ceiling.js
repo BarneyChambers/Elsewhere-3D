@@ -84,6 +84,14 @@ export function officeCeiling(m,room,coarse=false,style,clock){
       continue
     }
     const fixture=m.n
+    if(m.dense&&scheme.kind==='medical'){
+      // Sealed flush panels over the ward. A large hospital has almost
+      // two hundred of these, without the open office grille or battens.
+      m.flat(p,u,y-.084,1.221,.602,0x777c7a,T.metal)
+      for(const side of [-1,1])m.flat(add(p,v,side*.133),u,y-.087,1.146,.237,0xd9eeff,T.light)
+      m.observe?.(fixture,'fluorescent')
+      continue
+    }
     m.box(p,y-.084,1.221,.057,.602,0x777c7a,T.metal,u,true)
     m.flat(p,u,y-.085,1.152,.533,0xd2d8d2,T.enamel)
     const worn=room.brief.wear>.52&&i%7===6

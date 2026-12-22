@@ -69,7 +69,7 @@ function patientBed(g,f,s){
   cushion(-.693,.014,h,.453,.134,.601,white,T.cloth,.038)
   cushion(.338,0,h-.006,1.117,.051,d-.031,cover,T.cloth)
   for(let j=0;j<3;j++)box(.581+j*.053,0,h+.045,.022,.005,d-.055,blue,T.cloth)
-  for(const k of [-1,1]){
+  if(!child)for(const k of [-1,1]){
     const z=k*(d/2-.024)
     for(let i=0;i<4;i++)pole(-.742+i*.201,z,h-.113,.341,.012,steel,T.metal,5)
     rod(-.779,z,h+.228,-.084,z,h+.228,.023,ivory,T.enamel)
@@ -78,7 +78,7 @@ function patientBed(g,f,s){
   pole(x,z,.339,1.597,.014,steel,T.metal,6)
   rod(x-.138,z,1.93,x+.082,z,1.93,.011,steel)
   box(x-.1,z,1.662,.121,.234,.056,0xc4dcdc,T.frosted)
-  box(x-.1,z+.031,1.719,.085,.105,.008,white,T.paper)
+  box(x-.1,z+.031,1.719,.085,.105,.008,white,f.department?T.solid:T.paper)
   rod(x-.089,z,1.661,x-.069,z,1.1,.005,0xc9d7d9)
   if(child){
     for(const sign of [-1,1]){
@@ -241,6 +241,23 @@ function careCart(g,kind){
   for(let i=0;i<4;i++)box(i*.14-.252,.249,1.011,.112,.031,.258,ivory,T.enamel)
 }
 
+// The large hospital blocks can seat forty people. Through the windows
+// merge each bank of chairs into two padded silhouettes at seat height.
+export function hospitalStreet({box},f,s){
+  if(f.type==='bed'){
+    box(0,0,0,f.w,f.h,f.d,f.department==='children'?0xf0c96a:blue,T.cloth)
+    box(-f.w*.34,0,f.h,f.w*.198,.139,f.d*.83,white,T.cloth)
+  }else if(f.waiting){
+    box(0,0,.184,f.w,f.seat-.184,f.d,s.fabric,T.cloth)
+    box(0,-f.d*.391,f.seat,f.w,f.h-f.seat,f.d*.218,s.ink,T.cloth)
+  }else if(f.careCart){
+    const play=f.careCart==='children'
+    box(0,0,.112,f.w,play?.482:.881,f.d,play?0xe6ae45:0xc34836,T.enamel)
+    box(0,0,play?.594:.993,f.w*.764,.354,f.d*.59,play?blue:white,T.enamel)
+  }else return false
+  return true
+}
+
 export function clinicFitting(g,f,s,r,stock,ceiling){
   const {w,d,h}=f,{box,face,pole}=g
   if(f.type==='counter'&&f.clinical){
@@ -277,13 +294,26 @@ export function clinicFitting(g,f,s,r,stock,ceiling){
   else if(f.dispensary)medicines(g,f,s,r,stock)
   else if(f.curtain){
     box(0,0,ceiling-.084,w,.047,.074,steel,T.metal)
+    if(f.department){
+      // Join the pleats at their edges instead of overlapping two dozen
+      // solid boxes. The track, full drawn width and collision stay put.
+      const n=18,step=w/n
+      for(let i=0;i<n;i++){
+        const x=i*step-w/2,z=i%2?.047:-.047
+        const c=f.department==='children'?[0xe2bb6e,0xd6a071,0x7198b1][Math.floor(i/6)]:0x6394ac
+        const a=g.q(x,z),b=g.q(x+step,-z)
+        if(i%3===1)g.rod(x+step/2,0,h,x+step/2,0,ceiling-.047,.008,metal,T.metal,4)
+        g.m.wall(a,b,g.y+.217,h-.217,scale(c,i%2?.87:1.08),T.cloth)
+        g.m.wall(g.q(x,z+.003),g.q(x+step,-z+.003),g.y+h-.312,.079,white,T.cloth)
+      }
+      return true
+    }
     const n=24,step=w/n
     for(let j=0;j<n;j++){
       const x=(j+.5)*step-w/2
       const z=j%2?.028:-.028
       if(j%3===0)pole(x,0,h,ceiling-h-.031,.008,metal,T.metal,4)
-      const c=f.department==='children'?[0xe2bb6e,0xd6a071,0x7198b1][Math.floor(j/8)]:f.department==='emergency'?0x6394ac:0x83adae
-      box(x,z,.217,step+.001,h-.217,.061,scale(c,j%2?.87:1.08),T.cloth)
+      box(x,z,.217,step+.001,h-.217,.061,scale(0x83adae,j%2?.87:1.08),T.cloth)
       face(x,z+.032,h-.312,step,.079,white,T.cloth)
     }
   }else if(f.waiting){
