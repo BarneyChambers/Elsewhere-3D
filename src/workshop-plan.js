@@ -1,3 +1,4 @@
+import {farmFinishes} from './room-palette.js'
 import {basis} from './geo.js'
 import {item} from './interior-space.js'
 import {reverse} from './workplace-space.js'
@@ -31,7 +32,8 @@ export function workshopPlan(s){
   const {kind}=trade,lab=kind==='laboratory',auto=kind==='auto'
   const farm=kind==='farm',electric=kind==='electronics'
   trade.system=layouts[kind][variant]
-  trade.industrial=!electric&&!lab
+  if(farm&&farmFinishes.get(room.venue)?.cold===false)trade.warm=true
+  trade.industrial=!electric&&!lab&&!trade.warm
   const entry=s.receive(electric?'displayCase':'counter',lab?'samples':farm?'receiving':'service')
   if(!farm)workshop(s,point(side,.829))
   else s.fit('bench',point(side,.781),'packing')

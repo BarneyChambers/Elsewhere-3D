@@ -7,6 +7,7 @@ import {buildVenue,rectangle,venueSkyline} from '../src/venues/structure.js'
 import {tenantIndex,venueSite,venues} from '../src/venues/sites.js'
 import {doorHeight} from '../src/interaction.js'
 import {roofHeight,roofClear} from '../src/roof-height.js'
+import {occupiedFinish} from '../src/room-palette.js'
 import {farms} from '../src/venues/farms.js'
 import {farmLeaf} from '../src/venues/farm-front.js'
 import {industry} from '../src/venues/industry.js'
@@ -259,6 +260,28 @@ test('farm roof support interpolates each visible slope, including the gambrel s
     }
   }
   assert.equal(forms.size,farms.length)
+})
+
+test('farm workshops keep distinct materials and light the matching ceiling fixtures',()=>{
+  const finishes=new Set()
+  for(const {id} of farms){
+    const finish=occupiedFinish({venue:id,workplace:{kind:'farm'},finish:{}})
+    assert.ok(Number.isInteger(finish.tex)&&Number.isInteger(finish.wall))
+    finishes.add([finish.tex,finish.wall,finish.color].join('/'))
+  }
+  assert.equal(finishes.size,farms.length)
+  for(const [id,tex,wall,cold] of [['gambrel',T.fir,T.boards,false],['dairy',T.terrazzo,T.wallTile,true]]){
+    const {room}=inspectVisit(id)
+    assert.equal(room.finish.tex,tex)
+    assert.equal(room.finish.wall,wall)
+    assert.equal(room.workplace.industrial,cold)
+    const lights=room.luminaires.filter(l=>l.kind==='panel')
+    assert.ok(lights.length>0)
+    for(const l of lights){
+      assert.equal(l.cold,cold)
+      assert.ok(Math.abs(l.h-(room.stairs?.ceiling||2.92)+(cold?.224:.084))<.001)
+    }
+  }
 })
 
 test('farm doors follow the two-sided grip, threshold and hinge dimensions',()=>{
