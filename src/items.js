@@ -7,6 +7,7 @@ import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerPantry} from './food/pantry.js'
 import {registerGarden} from './food/garden.js'
+import {registerCare} from './care.js'
 import {registerWild} from './food/wild.js'
 import {registerFields} from './food/milling.js'
 import {registerProducts} from './products.js'
@@ -55,9 +56,9 @@ provision('freshfish','River fish',.46,18,0,'Cook before eating.',{perish:1440,r
 provision('cookedfish','Grilled fish',.35,44,0,'Fresh from the fire.',{perish:2160,mood:8})
 provision('spoiled','Spoiled food',.23,4,-4,'Use as compost or risk illness.',{risk:92})
 const med=(id,name,w,note,fx)=>item(id,name,'Care',w,'cross',{note,...fx})
-med('wrap','Cloth wrap',.06,'Slows bleeding. Restores 6 health.',{heal:6,bleed:1})
-med('bandage','Sterile bandage',.09,'Stops bleeding. Restores 17 health.',{heal:17,bleed:5})
-med('kit','First aid kit',.46,'Stops bleeding and restores 45 health.',{heal:45,bleed:5,pain:42})
+med('wrap','Cloth wrap',.06,'Slows bleeding. Restores 6 health.',{heal:6,bleed:1,injury:24})
+med('bandage','Sterile bandage',.09,'Stops bleeding. Restores 17 health.',{heal:17,bleed:5,injury:48})
+med('kit','First aid kit',.46,'Stops bleeding and restores 45 health.',{heal:45,bleed:5,pain:42,injury:100})
 med('tablets','Pain relief',.05,'Reduces pain and restores 4 health.',{heal:4,pain:60})
 med('salve','Herbal salve',.09,'Eases pain and reduces infection.',{infection:11,pain:18})
 med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
@@ -67,7 +68,7 @@ provision('vaultRation','Thermal field ration',.42,72,48,
   {exclusive:'reserve32',value:20,warmth:40,energy:35,mood:20})
 med('vaultSerum','Trauma capsule',.19,
   'Sealed in the lowest reserve. Restores 75 health, stops bleeding and clears infection.',
-  {exclusive:'reserve40',value:28,heal:75,bleed:100,infection:100,pain:65})
+  {exclusive:'reserve40',value:28,heal:75,bleed:100,infection:100,pain:65,injury:100})
 for(const [id,name,w,note,icon='box'] of [
   ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window up close or build shelter and storage.','tree'],
   ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges a torch or radio. Powers a fridge for 12 hours during an outage.','bolt'],
@@ -152,6 +153,7 @@ registerPantry(provision,make)
 registerGarden(item,provision,make)
 registerFields(item,provision,make)
 registerWild(provision,make)
+registerCare(med,make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

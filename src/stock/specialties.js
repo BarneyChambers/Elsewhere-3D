@@ -26,15 +26,15 @@ export const specialties={
     [5,{cloth:1,found_spectacles:1}],[1,{binoculars:1,cloth:1}]],null,[1,1]),
   jewellery:line('Jewellery case',{found_silverChain:4,found_pearls:2,found_cross:2,found_watch:3,watch:2},.15,[
     [3,{cloth:1}],[1,{coins:3}]],null,[1,1]),
-  dentist:line('Dental supplies',{soap:6,cloth:4,wrap:4,gloves:3,tablets:2,bandage:2},.19,[
+  dentist:line('Dental supplies',{soap:6,cloth:4,wrap:3,gloves:3,tablets:2,bandage:2,gauze:6,coldPack:2},.19,[
     [4,{gloves:1,wrap:2}],[1,{kit:1,soap:1}]],'dispensary'),
-  paediatric:line('Children’s ward',{bandage:5,book:3,soap:4,cloth:4,tablets:2,water:3},.21,[
+  paediatric:line('Children’s ward',{bandage:5,book:3,soap:4,cloth:4,tablets:2,water:3,comfortTin:5,plasters:4},.21,[
     [4,{bandage:2,wrap:1}],[1,{kit:1,firstbox:1}]],'dispensary'),
-  ambulance:line('Ambulance bay',{wrap:5,bandage:5,gloves:3,salve:2,kit:2,tablets:2},.32,[
-    [4,{bandage:2,wrap:1,soap:1}],[1,{kit:1,serum:1}]],'dispensary'),
-  prescriptions:line('Dispensary',{tablets:7,salve:4,bandage:3,tonic:3,soap:2,serum:1,wrap:2},.2,[
+  ambulance:line('Ambulance bay',{wrap:4,bandage:5,gloves:3,fieldPad:5,kit:2,tablets:2,rescueRoll:1,foilSheet:3,ribBrace:2,shinBrace:2},.32,[
+    [4,{bandage:2,wrap:1,soap:1}],[2,{fieldPad:1,wristSplint:1}],[1,{kit:1,serum:1}]],'dispensary'),
+  prescriptions:line('Dispensary',{tablets:7,salve:4,bandage:3,tonic:3,soap:2,serum:1,wrap:2,feverStrip:2,gauze:3,travelDrops:3,ankleWrap:2},.2,[
     [4,{salve:1,wrap:1}],[2,{tablets:2,bandage:1}],[1,{firstbox:1,kit:1}]],'dispensary'),
-  veterinary:line('Veterinary practice',{bandage:6,wrap:4,cloth:3,gloves:3,soap:4,herbs:2},.22,[
+  veterinary:line('Veterinary practice',{bandage:6,wrap:4,cloth:3,gloves:3,soap:4,herbs:2,gauze:4},.22,[
     [3,{salve:1,bandage:1}],[1,{kit:1,gloves:1}]],'dispensary'),
   watches:line('Watchmaker’s case',{parts:7,wire:6,cloth:6,cell:4,watch:1},.16,[
     [4,{parts:2,cell:1}],[1,{watch:1,cloth:1}]]),
@@ -70,15 +70,15 @@ export const specialties={
     [5,{line:1,worms:2}],[1,{radio:1,cell:2}]]),
   aquarium:line('Aquarium stores',{fish:3,water:5,cloth:3,parts:3,wire:4,gloves:2},.2,[
     [5,{fish:1,gloves:1}],[1,{pane:2,parts:1}]]),
-  alpine:line('Trail supplies',{water:6,trailcakes:5,gloves:3,braid:3,matches:3,compass:1},.24,[
+  alpine:line('Trail supplies',{water:6,trailcakes:5,gloves:3,braid:3,matches:3,compass:1,heatPouch:4,fieldTonic:3,foilSheet:2,shinBrace:1},.24,[
     [4,{trailcakes:2,water:1}],[1,{bedroll:1,matches:1}]],'climbing'),
-  sports:line('Sports equipment',{water:6,cloth:4,wrap:3,trainers:2,tape:3,bandage:1},.19,[
+  sports:line('Sports equipment',{water:6,cloth:4,wrap:3,trainers:2,tape:3,bandage:1,coldPack:3,muscleRub:2,boostGel:4,ankleWrap:2},.19,[
     [5,{water:1,wrap:2}],[1,{trainers:1,cloth:1}]],'sport'),
-  dance:line('Dance studio',{water:6,cloth:5,tape:3,thread:2,trainers:2,wrap:2},.17,[
+  dance:line('Dance studio',{water:6,cloth:5,tape:3,thread:2,trainers:2,wrap:2,ankleWrap:4,coldPack:3},.17,[
     [4,{wrap:2,water:1}],[1,{sewing:1,thread:2}]]),
-  boxing:line('Boxing club',{wrap:8,tape:4,water:5,cloth:3,salve:2,gloves:1},.21,[
+  boxing:line('Boxing club',{wrap:6,tape:4,water:5,cloth:3,salve:2,gloves:1,fingerTape:6,wristSplint:1,chestWrap:2,coldPack:3},.21,[
     [5,{wrap:2,tape:1}],[1,{kit:1,salve:1}]]),
-  pool:line('Pool changing room',{soap:6,cloth:6,water:5,empty:3,salve:1,bandage:1},.16,[
+  pool:line('Pool changing room',{soap:6,cloth:6,water:5,empty:3,salve:1,bandage:1,muscleRub:2},.16,[
     [4,{soap:1,cloth:2}],[1,{salve:1,bandage:2}]]),
   games:line('Games room',{coins:4,ticket:5,soda:6,chocolate:3,crackers:3,dice:1},.2,[
     [5,{coins:3,ticket:1}],[1,{dice:1,soda:1}]]),

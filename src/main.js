@@ -1365,7 +1365,7 @@ class App{
       const scroll=$('panel').querySelector('.journalPage').scrollTop
       if(cmd==='select')this.selected=k
       else{
-        const dressing=k.startsWith('dress/')&&nextDressing(g)
+        const dressing=k.startsWith('dress/')&&nextDressing(g,k.slice(6))
         if(personalAction(g,k)){
           if(dressing)(this.treated??=new Map()).set(k.slice(6),dressing)
           if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text

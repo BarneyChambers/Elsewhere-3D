@@ -1,3 +1,4 @@
+import {areas,dressingOrder} from '../src/care.js'
 import {harvests} from '../src/stock/gathering.js'
 import {compatible} from '../src/message-format.js'
 import {glyphs} from '../src/icons.js'
@@ -61,6 +62,19 @@ function bag(items,stock,path){
   for(const [id,n] of record(stock,path)){
     ref(items,id,path)
     units(n,path+'.'+id)
+  }
+}
+
+function checkCare(it,path){
+  const effects=['heal','pain','infection','illness','bleed','injury','stress','strain','energy','warmth','mood']
+  need(effects.some(k=>own(it,k)),path,'no care benefit')
+  for(const key of effects)if(own(it,key)){
+    units(it[key],path+'.'+key)
+    need(it[key]<=100,path+'.'+key,'expected 1 to 100 points')
+  }
+  if(own(it,'site')){
+    ref(areas,it.site,path+'.site')
+    need(it.injury&&!it.bleed,path+'.site','supports require a matching injury and cannot stop bleeding')
   }
 }
 
@@ -532,6 +546,7 @@ export function validateContent(data){
     number(it.weight,path+'.weight')
     ref(glyphs,it.icon,path+'.icon')
     if(it.group==='Provisions')checkProvision(it,path)
+    if(it.group==='Care')checkCare(it,path)
     if(own(it,'packet')){
       ref(data.items,it.packet,path+'.packet')
       need(it.group==='Provisions'&&data.items[it.packet].sows===id,path+'.packet','expected the matching seed packet')
@@ -541,6 +556,10 @@ export function validateContent(data){
       need(it.group==='Supplies'&&data.items[it.sows].packet===id,path+'.sows','expected the matching crop')
     }
     if(own(it,'returns'))ref(data.items,it.returns,path+'.returns')
+  }
+  for(const id of dressingOrder){
+    const supply=data.items[id]
+    need(supply?.group==='Care'&&supply.injury&&supply.bleed&&!supply.exclusive,'items.'+id,'expected an ordinary dressing')
   }
   checkRecipes(data)
   checkSupply(data)

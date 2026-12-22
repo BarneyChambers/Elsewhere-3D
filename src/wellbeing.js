@@ -1,8 +1,11 @@
+import {areas,nextDressing} from './care.js'
 import {mealBonus} from './skills.js'
 import {nutKinds,wildFruit} from './food/wild.js'
 import {cultivars} from './food/garden.js'
 import {skills,recipes} from './items.js'
 import {clamp,dist2} from './geo.js'
+
+export {areas,nextDressing}
 
 // Personal choices are optional, including for survivors created before the journal.
 export const backgrounds={
@@ -16,10 +19,6 @@ export const traits={
   restless:{name:'Restless',note:'Strain clears 50% faster, but pressure adds 50% more stress.'},
   studious:{name:'Bookish',note:'Six hours of focused practice per manual instead of four. Exercise adds more strain.'}
 }
-export const areas={
-  hands:['Hands','slower craft learning'],legs:['Legs','shorter stride'],chest:['Chest','slower stamina recovery']
-}
-export const nextDressing=g=>['bandage','wrap','kit'].find(k=>g.bag[k])
 export const foods={
   protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream '+nutKinds.join(' ')],
   produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes '+[...Object.keys(cultivars),...wildFruit.map(([id])=>id)].join(' ')],
@@ -83,14 +82,6 @@ export function injury(g,roll){
   const affected=[key,...Object.keys(areas).filter(k=>k!==key&&w[k]>0)]
   g.message('Injured · '+affected.map(k=>areas[k][0]).join(', ')+' · Treat in Journal → Condition',3.35,'injury')
 }
-export function dress(g,item,target){
-  const w=g.wellbeing
-  if(target&&!known(areas,target))return false
-  const area=target||Object.keys(areas).sort((a,b)=>w[b]-w[a])[0]
-  if(target&&!w[area])return false
-  w[area]=Math.max(0,w[area]-(item==='kit'?100:item==='bandage'?48:24))
-  return true
-}
 const pressure=w=>w.trait==='steady'?.5:w.trait==='restless'?1.5:1
 export function recover(g,minutes,activity){
   const w=g.wellbeing,sleep=activity==='sleep'
@@ -123,7 +114,7 @@ export function personalAction(g,command){
   const [kind,key]=command.split('/'),w=g.wellbeing
   if(kind==='study')return known(skills,key)&&g.use('book',{skill:key})
   if(kind==='dress'){
-    const id=nextDressing(g)
+    const id=nextDressing(g,key)
     return !!id&&known(areas,key)&&g.use(id,{area:key})
   }
   if(kind==='exercise'){

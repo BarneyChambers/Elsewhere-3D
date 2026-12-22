@@ -65,11 +65,13 @@ function dressingInfo(g,aid,used){
   return (used===aid?'Applied':item+' used')+' · '+(g.bag[used]||0)+' left'
 }
 function injuries(g,treated){
-  const aid=nextDressing(g)
+  let uncovered=g.bleed&&!nextDressing(g)
   const rows=Object.entries(areas).map(([key,[name,effect]])=>{
     const severity=Math.ceil(g.wellbeing[key])
     if(!severity&&!treated?.has(key))return ''
     // Keep the same control (and its keyboard focus) until the tab closes.
+    const aid=nextDressing(g,key)
+    if(severity&&!aid)uncovered=true
     const enabled=severity&&aid
     const label=!severity?'Treated':aid?items[aid].name:'Needs dressing'
     const result=dressingInfo(g,enabled,treated?.get(key))
@@ -80,7 +82,7 @@ function injuries(g,treated){
     return '<div class="injuryRow"><div><strong>'+name+'</strong> <span id="injury-'+key+'">'+severity+'% severity</span>'+
       '<div class="note">'+(severity?effect:'Recovered')+'</div></div>'+control+'</div>'
   }).join('')
-  const hint=!aid&&(g.bleed||Object.keys(areas).some(key=>g.wellbeing[key]>0))&&wrapHint(g)
+  const hint=uncovered&&wrapHint(g)
   if(!rows)return hint?note(hint):''
   return '<section class="injuries"><h3>Injury severity</h3>'+note(hint||'Higher percentages mean worse injuries. Treatment lowers them.')+rows+'</section>'
 }

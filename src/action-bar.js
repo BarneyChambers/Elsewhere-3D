@@ -1,5 +1,5 @@
 import {items} from './items.js'
-import {areas} from './wellbeing.js'
+import {carePlan,dressingOrder} from './care.js'
 import {slotCodes} from './control-actions.js'
 import {quickCode} from './field-kit.js'
 import {keyLabel} from './key-bindings.js'
@@ -68,15 +68,15 @@ export function useAction(g,index){
   return useShortcut(g,id)
 }
 
-const dressings=['bandage','wrap','kit']
 export function quickAid(g){
-  const id=dressings.find(k=>g.bag[k])
+  const carried=dressingOrder.filter(k=>g.bag[k])
+  const id=carried.find(k=>carePlan(g,items[k])?.useful)??carried[0]
   return !!id&&useShortcut(g,id)
 }
 function useShortcut(g,id){
-  if(dressings.includes(id)&&g.health>=100&&!g.bleed&&!(items[id].pain&&g.pain)&&
-    !Object.keys(areas).some(key=>g.wellbeing[key]>0)){
-    g.message('No injuries or bleeding · '+actionName(id)+' kept',1.8)
+  if(items[id].group==='Care'&&!carePlan(g,items[id])?.useful){
+    const reason=dressingOrder.includes(id)?'No injuries or bleeding':'No benefit'
+    g.message(reason+' · '+actionName(id)+' kept',1.8)
     return false
   }
   // A clock tick after a drink leaves a fractional deficit while the
