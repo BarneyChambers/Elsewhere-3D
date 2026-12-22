@@ -177,3 +177,23 @@ test('non-US punctuation stays legible and escaped in small captions, labels and
   assert.match(mapControls(),/&lt; to pin/)
   assert(!mapControls().includes('< to pin'))
 })
+
+test('movement and all-controls jumps reveal their targets after a filtered search',()=>{
+  let focus,scroll
+  const target=()=>({focus(){focus=this},scrollIntoView(){scroll=this}})
+  const summary={...target(),textContent:'Movement and view'},input=target(),forward={textContent:'Move forward W'}
+  const group={querySelector:()=>summary,querySelectorAll:()=>[forward],open:false}
+  const move={},all={},nodes={'#movementJump':move,'#controlsJump':all,'#controlSearch':input,'#controlCount':{},
+    '[data-action="forward"]':{closest:()=>group}}
+  bindControlSearch({querySelector:s=>nodes[s],querySelectorAll:()=>[group]})
+  input.value='map'
+  input.oninput()
+  assert(group.hidden)
+  move.onclick()
+  assert(group.open&&!group.hidden&&!forward.hidden)
+  assert.equal(input.value,'')
+  assert.equal(focus,summary)
+  assert.equal(scroll,summary)
+  all.onclick()
+  assert.equal(focus,input)
+})

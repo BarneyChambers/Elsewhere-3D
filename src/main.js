@@ -49,7 +49,7 @@ import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
-import {rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
+import {rememberGuide,rememberPanel,rememberSettings,restorePanel,cyclePanel} from './panel-focus.js'
 import {bindings} from './key-bindings.js'
 import {editKeys} from './key-editor.js'
 import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from './input-keys.js'
@@ -791,6 +791,8 @@ class App{
     if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.game?.placement)delete this.game.placement
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
+    if(id==='credits'&&this.panelId==='guide')data={restoreGuide:rememberGuide($('panel'))}
+    const restoreGuide=id==='guide'&&this.panelId==='credits'&&this.data?.restoreGuide
     if(!this.game&&!this.panelId)this.homeFocus=rememberPanel($('home'))
     if(this.panelId==='pack'&&['craft','journal'].includes(id)){
       this.packReturn={selected:this.selected,focus:rememberPanel($('panel'))}
@@ -838,7 +840,8 @@ class App{
     clearTimeout(this.menuNotice)
     update('messages','')
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
-    panel(this)
+    if(restoreGuide)restoreGuide()
+    else panel(this)
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
     if(id==='shareView'){$('viewLink').focus();$('viewLink').select()}
   }
@@ -852,6 +855,7 @@ class App{
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
     if(this.panelId==='new'&&this.fitting.back?.())return
+    if(this.panelId==='credits'){this.show('guide');return}
     if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='travelFailed'&&this.game?.trainTrip){this.show('pause');return}
     if(['runCopy','importFailed','exportReview'].includes(this.panelId)&&this.data?.fileOrigin){
