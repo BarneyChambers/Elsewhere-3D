@@ -49,9 +49,9 @@ for(const {id,name,group} of Object.values(items)){
   counts[group]=(counts[group]??0)+1
   cards.push(`<figure data-group="${escape(group)}">${art}<figcaption>${escape(name)}<small>${escape(id)}</small></figcaption></figure>`)
 }
-const summary={items:seen.size,vectors,models:seen.size-vectors,counts,smallest:{id:finest,pixels:smallest},touchingEdge:edge}
+const summary={items:seen.size,vectors,packed:seen.size-vectors,counts,smallest:{id:finest,pixels:smallest},touchingEdge:edge}
 if(process.argv.includes('--json'))console.log(JSON.stringify(summary))
-else console.log(`${seen.size} distinct drawings at 32px · ${vectors} ink · ${summary.models} model renders · narrowest is ${finest} at ${smallest} pixels · ${edge.length} touch the edge`)
+else console.log(`${seen.size} distinct drawings at 32px · ${vectors} inline · ${summary.packed} on the field kit sheet · narrowest is ${finest} at ${smallest} pixels · ${edge.length} touch the edge`)
 
 if(process.argv.includes('--gallery')){
   const dir=new URL('../dist/',import.meta.url)
