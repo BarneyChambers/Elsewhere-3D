@@ -347,6 +347,9 @@ export function building(tile,f){
   const existing=businessAt(tile,f)
   const shop=tenant(f,tile.seed,existing)
   const occupied=existing||tile.serviceLocations?.get(f.id)?.business
+  // A specialised roof replaces the skyline equipment. Keep the original
+  // wall service so existing taps, lockers, hobs and chargers still work.
+  const service=plan.utility
   const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop)
   const lease=venue?.model.lease
   const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
@@ -741,6 +744,6 @@ export function building(tile,f){
   if(venue)buildVenue(tile,venue,top,reserve)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
-  if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
+  if(service)serviceWall(tile,f,room,e,service)
 }
 
