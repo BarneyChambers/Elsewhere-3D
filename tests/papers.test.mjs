@@ -93,7 +93,7 @@ test('passengers and travellers get tickets for the right service, including at 
 test('a printed note survives sale, reload and a second visit without spending or renewing the parcel',()=>{
   for(const id of paperIds){
     const t=flat(),f={id:'front/'+id,p:[0,-1],kind:'display',fitting:'table',pickup:id,y:.9,room:'front'}
-    const next={...shelf('shop'),room:'next',p:[34,-2],y:1,name:'The next shop'}
+    const next={...shelf('post_office'),room:'next',p:[34,-2],y:1,name:'The post office'}
     t.containers.push(f,next)
     const g=world({testKit:false},t)
     g.bag={}

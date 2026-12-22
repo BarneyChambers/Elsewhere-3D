@@ -1,8 +1,9 @@
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
+import {addressNote,parcelContents} from './stock/parcels.js'
 import {paperStories} from './papers.js'
 import {souvenirIds} from './souvenirs.js'
-import {hash,random,dist,dist2,lerp,pad2} from './geo.js'
+import {hash,dist,lerp,pad2} from './geo.js'
 import {factory,fitSetup,setupName,validSetup} from './tuning.js'
 import {celestial} from './climate.js'
 import {nearbyBed,harvestTime} from './fieldwork.js'
@@ -25,22 +26,8 @@ export function transcribe(g,f,id){
   }
   const seen=g.finds
   if(seen.some(n=>n.source===f.id&&n.item===id))return
-  const options=paperStories[id],r=random(hash(f.id+'/memo/'+id,g.seedInt))
-  const unused=options.filter(([title])=>!seen.some(n=>n.title===title))
-  const [title,text,first,second]=r.pick(unused.length?unused:options)
-  const note={...stamp(g,f.p),source:f.id,item:id,title,text}
-  const nearby=g.space.nearby(f.p,'containers',182)
-    .filter(s=>s.fitting==='shelf'&&s.room!==f.room&&!g.cache[s.id]&&!seen.some(n=>n.target?.id===s.id))
-    .sort((a,b)=>dist2(a.p,f.p)-dist2(b.p,f.p)||a.id.localeCompare(b.id))
-  const optionsFar=nearby.filter(s=>dist2(s.p,f.p)>28**2)
-  const shelf=r.pick((optionsFar.length?optionsFar:nearby).slice(0,12))
-  if(shelf){
-    const room=g.space.room(shelf.p)
-    // The pin is on the street entrance. Contents are claimed from the
-    // shelf, never awarded remotely or by previewing the journal.
-    note.target={p:(room?.id===shelf.room?room.door:shelf.p).slice(),id:shelf.id,name:shelf.name,
-      goods:{[first]:first==='coins'?10:1,[second]:second==='coins'?4:1}}
-  }
+  const note={...stamp(g,f.p),source:f.id,item:id,...addressNote(g,f,id)}
+  const {title,target:shelf}=note
   seen.push(note)
   if(seen.length>48)seen.splice(Math.max(0,seen.findIndex(n=>!n.target||n.found)),1)
   g.log(title+(shelf?' · '+shelf.name:''))
@@ -50,15 +37,16 @@ export function includeParcel(g,f,bag){
   if(f.fitting!=='shelf'||!g.finds.length)return bag
   const note=g.finds.find(n=>!n.found&&n.target?.id===f.id)
   if(!note)return bag
-  const result={}
-  for(const [id,n] of Object.entries(note.target.goods))if(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0&&n<=10)result[id]=n
+  const goods=parcelContents(note)
+  if(!goods)return bag
+  const result={...goods}
   for(const [id,n] of Object.entries(bag))change(result,id,n)
   return result
 }
 export function markSearched(g,f){
   if(f.fitting!=='shelf'||!g.finds.length)return
   const note=g.finds.find(n=>!n.found&&n.target?.id===f.id)
-  if(note){
+  if(note&&parcelContents(note)){
     note.found=true
     g.log('Located the parcel · '+note.title)
     g.message('Parcel found  ·  '+note.title,6)
@@ -279,6 +267,7 @@ export function keepPrint(g,jpeg,scene=g,seen=null,onSaved){
 export function journalPoint(g,key){
   const i=Number(key.slice(1))
   const souvenir=key.startsWith('k')&&souvenirIds.has(key.slice(1))?g.keepsakes?.[key.slice(1)]:null
-  const e=souvenir??(key==='home'?g.homePin:key[0]==='p'?g.prints[i]:key[0]==='n'?g.finds[i]?.target:null)
+  const note=key[0]==='n'?g.finds[i]:null
+  const e=souvenir??(key==='home'?g.homePin:key[0]==='p'?g.prints[i]:parcelContents(note)?note.target:null)
   return Array.isArray(e?.p)&&e.p.length===2&&e.p.every(Number.isFinite)?e.p.slice():null
 }

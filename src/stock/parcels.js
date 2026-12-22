@@ -1,0 +1,79 @@
+import {dist2,hash,random} from '../geo.js'
+import {paperStories} from '../papers.js'
+import {homes} from './fixtures.js'
+import {surfaceGoods} from './sources.js'
+
+const pack=(a,b)=>({[a]:a==='coins'?10:1,[b]:b==='coins'?4:1})
+const parcels=new Map()
+for(const [id,stories] of Object.entries(paperStories)){
+  for(const [title,,a,b] of stories)parcels.set(title,{id,goods:Object.freeze(pack(a,b))})
+}
+
+// A journal records where the sender put the parcel. Only the authored
+// supplies for this note can be added to an unopened shelf. Already found
+// objects, player deposits and ordinary stock use their own paths.
+export function parcelContents(note){
+  const original=parcels.get(note?.title),saved=note?.target?.goods
+  if(!original||note.item!==original.id||!saved||Object.keys(saved).length!==2)return
+  for(const [id,n] of Object.entries(original.goods)){
+    if(!Object.hasOwn(saved,id)||saved[id]!==n)return
+  }
+  return original.goods
+}
+
+function handoff(f){
+  if(f.post||f.business==='post_office'||['post-office','sorting','freight'].includes(f.venue)||f.company===5)return 'mail'
+  if(Object.hasOwn(homes,f.place)||f.kind==='home'&&!f.business)return 'home'
+}
+const openShelf=s=>s.fitting==='shelf'&&!s.issue&&!s.reserve&&!s.metro&&!s.storage&&!s.pickup&&
+  !s.stall&&s.type!=='stash'&&s.kind!=='infected'
+
+function addresses(g,f){
+  const taken=new Set(g.finds.map(n=>n.target?.id))
+  const all=[]
+  for(const s of g.space.nearby(f.p,'containers',182)){
+    if(!openShelf(s)||s.room===f.room||s.id===f.id||s.id===g.mission?.cache||
+       Object.hasOwn(g.cache,s.id)||taken.has(s.id))continue
+    const distance=dist2(s.p,f.p)
+    if(!(distance<=182**2))continue
+    all.push({s,distance,delivery:handoff(s),stock:new Set(surfaceGoods(s))})
+    taken.add(s.id)
+  }
+  // Keep the selection stable if two streamed sectors arrive in reverse.
+  return all.sort((a,b)=>a.distance-b.distance||a.s.id.localeCompare(b.s.id))
+}
+
+// Prefer a shop with both goods. If the area lacks a matching trade,
+// a real post desk or household can receive a package for the recipient.
+// The information here is public. No search, preview or restock occurs.
+function destination(row,sites){
+  const [,,a,b]=row
+  let best=0,choices=[]
+  for(const site of sites){
+    const first=site.stock.has(a),second=site.stock.has(b)
+    const score=first&&second?5:first?4:second?3:site.delivery==='mail'?2:site.delivery==='home'?1:0
+    if(!score||score<best)continue
+    if(score>best){best=score;choices=[]}
+    choices.push(site)
+  }
+  return {row,best,choices}
+}
+
+export function addressNote(g,f,id){
+  const seeded=random(hash(f.id+'/memo/'+id,g.seedInt))
+  const stories=paperStories[id]
+  const fresh=stories.filter(([title])=>!g.finds.some(n=>n.title===title))
+  const sites=addresses(g,f)
+  const options=(fresh.length?fresh:stories).map(row=>destination(row,sites))
+  const quality=Math.max(...options.map(t=>t.best))
+  const {row,choices}=seeded.pick(options.filter(t=>t.best===quality))
+  const [title,text,a,b]=row
+  if(!choices.length)return {title,text}
+  const farther=choices.filter(t=>t.distance>28**2)
+  const {s,delivery}=seeded.pick((farther.length?farther:choices).slice(0,12))
+  const room=g.space.room(s.p)
+  const door=room?.id===s.room?room.door:null
+  const name=door&&room.name||s.name
+  const via=quality>2?'stock':delivery
+  return {title,text,target:{id:s.id,p:(door??s.p).slice(),name,via,goods:pack(a,b)}}
+}

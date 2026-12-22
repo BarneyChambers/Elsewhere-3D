@@ -1,3 +1,4 @@
+import {parcelContents} from './stock/parcels.js'
 import {phrase} from './message-format.js'
 import {keyText} from './control-labels.js'
 import {species} from './habitats.js'
@@ -16,14 +17,15 @@ function byline(note){
   return '<small>'+esc(text)+'</small>'
 }
 function sheet(g,n,i){
-  const q=n.target
+  const goods=parcelContents(n),q=goods?n.target:null
   const header=q?(n.found?'Collected':'A parcel at'):'No address'
-  const summary=q?Object.entries(q.goods).filter(([k])=>Object.hasOwn(items,k))
+  const summary=q?Object.entries(goods).filter(([k])=>Object.hasOwn(items,k))
     .map(([k,v])=>esc(items[k].name)+(v>1?' × '+esc(v):'')).join(' · '):'The rest of the address has faded.'
+  const hint=q?.via==='mail'?'Held with the mail':q?.via==='home'?'Left with the residents':''
   return `<article class="foundSheet">
     <div class="foundHeading">${stamp(n.item,'book')}<div>${byline(n)}<h3>${esc(n.title)}</h3></div></div>
     <p>${esc(n.text)}</p>
-    <footer><div><b>${n.found?'✓ ':''}${header} ${esc(q?.name)}</b><small>${summary}</small></div>${pin(g,'n'+i)}</footer>
+    <footer><div><b>${n.found?'✓ ':''}${header} ${esc(q?.name)}</b><small>${summary}</small>${hint?'<small>'+hint+'</small>':''}</div>${q?pin(g,'n'+i):''}</footer>
   </article>`
 }
 export function findsPanel(g,data){
