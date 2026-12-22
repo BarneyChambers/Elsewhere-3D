@@ -297,6 +297,8 @@ Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef
 
 Hats and helmets share one position. Glasses and masks have their own. Take off glasses before fitting a sealed helmet. Watch the item details for warmth, protection and pocket space. A lone boot or glove cannot give you a pair. Identical items stack using the colour and print already in that stack.
 
+Scroll through **Equipped** to see smaller pieces such as a wristwatch, pouches, socks and elbow pads. Belts and shoulder bags can add pockets. If a sealed suit blocks a fitting, the pack tells you which piece to remove. A bomb disposal rig is heavy. Start with the suit, then add its matching backpack and helmet. You may need to put supplies down first.
+
 ## Shopping and making a home
 
 Walk past the front gardens. Where there’s space by the gate, residents have left a book exchange, farm stand, potting bench, pair of trunks, tape table or clothes rail. Check the shelves with **Tab** or use **E** at the counter. You can leave things in them and collect them later. A house with a tape table has a different sort of clutter inside than a house with a potting bench. Roof windows, chimney pots, aerials, shallow balconies, trusses and awnings vary with the home and its street. Dormers are exterior details above the mapped storeys.

@@ -22,6 +22,8 @@ Use the fixture's stable ID, purpose and fittings. Display names and address str
 
 Run `pnpm test tests/stock-sources.test.mjs tests/workwear.test.mjs tests/content-catalogue.test.mjs` and `pnpm stock:check`. The latter generates actual world sectors for the building visits and checks each finished bag. For a release, `pnpm stock:check --districts` includes a ring of neighbouring sectors and checks all visits. Add `--json` for unit counts by item, totals by source and the identities of cases carrying launchers. The survey covers surface rooms, their first upper floor, street fixtures and underground containers. It excludes scripted missions, corpses and previously searched containers.
 
+Run [the wardrobe coverage test](../tests/worn-layers.test.mjs) when adding garments. It visits seeded encounters in different climates, checks physical stores, fits every new specialist item, and exercises full crew equipment through saving and shared games. Add a spare to an appropriate department for a cut without a source. Spares have a 32% chance per eligible drawer and never displace required uniform pieces.
+
 ## One recipe variation
 
 Try making oatcakes with jam and cereal. The normal version spends berries and cereal. In [recipe-variants.js](../src/recipe-variants.js) extend the existing `trailcakes` row.

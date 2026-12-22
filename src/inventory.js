@@ -166,7 +166,7 @@ function inventoryHTML(g,state,near,selected,sort){
         <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use ${keyText('modelLeft')} and ${keyText('modelRight')} to rotate."></canvas>
         <small>↔ &nbsp; Drag to rotate</small></div>
         <section class="wornGrid invPane" data-zone="wear"><div class="invSub"><strong>Equipped</strong></div>
-          <div class="wearGrid">${gear(g,selected,outfit)}</div></section>
+          <div class="wearGrid" role="group" aria-label="Worn equipment">${gear(g,selected,outfit)}</div></section>
       </section>
       <section class="invPane carried" data-zone="pack">
         <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
@@ -227,6 +227,7 @@ export function inventory(app,previousClick){
   }
   restore()
   watchOverflow(root.querySelector('.invFacts'))
+  watchOverflow(root.querySelector('.wearGrid'))
   const notify=message=>{document.getElementById('packNote').textContent=message}
   root.addEventListener('focusin',e=>{
     const slot=e.target.closest('[data-inv^="bind:"]')

@@ -114,7 +114,15 @@ function checkClothes(table,items){
   }
   for(const [line,row] of Object.entries(table.ranges)){
     const path=root+'.ranges.'+line
-    fields(row,path,['name','presets','chance','limit','slots'])
+    const required=['name','presets','chance','limit','slots']
+    if(ranges[line].spares)required.push('spares')
+    fields(row,path,required)
+    if(required.includes('spares'))for(const id of list(row.spares,path+'.spares')){
+      const piece=recoverable.get(id)
+      need(piece&&ranges[line].spares.includes(id),path+'.spares','wrong spare garment')
+      ref(items,piece.id,path+'.spares')
+      need(items[piece.id].slot===piece.slot&&!items[piece.id].exclusive,path+'.spares','invalid wearable')
+    }
     text(row.name,path+'.name')
     need(Number.isFinite(row.chance)&&row.chance>0&&row.chance<=1,path+'.chance','expected a probability')
     need(Number.isSafeInteger(row.limit)&&row.limit>=0&&row.limit<=12,path+'.limit','invalid stock limit')

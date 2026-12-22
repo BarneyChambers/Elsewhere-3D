@@ -19,7 +19,7 @@ export function stackSize(id){
   return stacks[id]??(i?.slot||i?.place||i?.weight>=1||id==='radio'?1:4)
 }
 export const slotBonus=id=>items[id]?.slots||0
-export const kgLimit=(g,equip=g.equip)=>17+(items[equip.back]?.carry||0)+carryBonus(g.skill('fitness'))
+export const kgLimit=(g,equip=g.equip)=>17+(items[equip.back]?.carry||0)+(items[equip.suit]?.carry||0)+carryBonus(g.skill('fitness'))
 export const slotLimit=equip=>clothing.reduce((total,key)=>total+slotBonus(equip[key]),pockets)
 // The optional test rack can only hold the newly issued props. It grants
 // no general storage and no bonus capacity after you put its contents down.
