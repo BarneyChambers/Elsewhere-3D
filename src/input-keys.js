@@ -83,14 +83,14 @@ export function cancelClickGuard(){
   }
 }
 
-const permanentChoice=/^(select|personal):(background|trait)\//
+const protectedChoice=/^(?:(select|personal):(background|trait)|personal:dress)\//
 
 // Rebuilding the journal can reset the browser's click count even though
-// Confirm appeared under the pointer. Keep only the last activation point.
+// Confirm or another supply appeared under the pointer.
 export function journalClickGuard(){
   let last
   return (command,e)=>{
-    if(!e.detail||!permanentChoice.test(command)){
+    if(!e.detail||!protectedChoice.test(command)){
       last=null
       return false
     }
@@ -112,9 +112,9 @@ export function navigateMenu(host,action,event){
   if(action.id!=='confirm'||event.code==='Space')return false
   const el=event.target
   if(event.code==='Enter'||event.code==='NumpadEnter'){
-    // The journal replaces Select with a focused Confirm. A held Enter
-    // would otherwise trigger another native click on the new button.
-    if(!event.repeat||!permanentChoice.test(el.dataset?.do))return false
+    // The journal focuses Confirm or the next dressing after rebuilding.
+    // A held Enter must not activate that new button.
+    if(!event.repeat||!protectedChoice.test(el.dataset?.do))return false
     event.preventDefault()
     return true
   }

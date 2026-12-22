@@ -2,7 +2,7 @@ import {areas,nextDressing} from './care.js'
 import {mealBonus} from './skills.js'
 import {nutKinds,wildFruit} from './food/wild.js'
 import {cultivars} from './food/garden.js'
-import {skills,recipes} from './items.js'
+import {items,skills,recipes} from './items.js'
 import {clamp,dist2} from './geo.js'
 
 export {areas,nextDressing}
@@ -109,13 +109,23 @@ export function exerciseWarning(g){
   if(g.skill('fitness')>=10)return 'Fitness mastered'
   return ''
 }
+export function dressingChoice(g,command){
+  const [kind,key,pick,...extra]=command.split('/')
+  if(kind!=='dress'||extra.length||!known(areas,key)||!(g.wellbeing[key]>0))return
+  const id=pick??nextDressing(g,key)
+  if(!id||!Object.hasOwn(items,id)||!(g.bag[id]>0))return
+  const it=items[id]
+  if(it.group!=='Care'||!it.injury||it.site&&it.site!==key)return
+  return {id,key}
+}
+
 export function personalAction(g,command){
   if(g.dead||g.health<=0||g.benchmark||g.trainTrip)return false
   const [kind,key]=command.split('/'),w=g.wellbeing
   if(kind==='study')return known(skills,key)&&g.use('book',{skill:key})
   if(kind==='dress'){
-    const id=nextDressing(g,key)
-    return !!id&&known(areas,key)&&g.use(id,{area:key})
+    const choice=dressingChoice(g,command)
+    return !!choice&&g.use(choice.id,{area:key})
   }
   if(kind==='exercise'){
     const warning=exerciseWarning(g)

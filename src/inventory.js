@@ -23,6 +23,7 @@ import {cap,keyText} from './control-labels.js'
 import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity,wearSet} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
+import {packCare} from './recovery-panel.js'
 import {benefitLine,ingredientIn} from './recipe-panel.js'
 import {garmentNote} from './garment-care.js'
 import {gearLabels as titleOf,accessorySlots} from './wardrobe/loadout.js'
@@ -150,7 +151,7 @@ function detail(g,id,valueOf,outfit){
     <div class="invIdentity">${packStamp(g,id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
+    <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
     </div><div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}

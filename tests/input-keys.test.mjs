@@ -140,6 +140,18 @@ test('a double-click on Select leaves the permanent journal choice waiting for C
   }
 })
 
+test('a collapsing list of supplies cannot spend a second dressing on the next injury',()=>{
+  const repeat=journalClickGuard()
+  const click=(timeStamp,clientY=210,detail=1)=>({timeStamp,detail,clientX:72,clientY})
+  assert.ok(!repeat('personal:dress/hands/kit',click(190)))
+  assert.ok(repeat('personal:dress/legs',click(280)))
+  assert.ok(!repeat('personal:dress/legs',click(350,350)))
+  assert.ok(!repeat('personal:dress/legs',click(390,350,0)))
+  assert.ok(!repeat('personal:dress/legs',click(980,350)))
+  const key={code:'Enter',repeat:true,target:{dataset:{do:'personal:dress/legs'}},preventDefault(){this.blocked=true}}
+  assert.ok(navigateMenu(null,{id:'confirm'},key)&&key.blocked)
+})
+
 test('custom focus movement follows visible controls and wraps both ways',t=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
   t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})

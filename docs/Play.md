@@ -253,6 +253,8 @@ For guns, look for a **Sporting arms rack** in a gun shop or a **Police equipmen
 
 Open **J → Condition** to see which injuries affect your stride, crafting or stamina. Each injured area offers a supply from your pack. If you’re bleeding, the journal favours a dressing. Once bleeding stops, it offers a matching support first. Applying a wrist splint only affects the hands, even if your legs are worse. Using a general dressing straight from the pack treats your most serious injury.
 
+Select an item in your pack for **If used now**. The preview shows the limits of your current injuries and your first aid skill. Open **Compare** beneath an injury to spend a specific supply there. Search **Tab → Find items** for a problem such as *bleeding*, *leg injury* or *stress* to see supplies that can help.
+
 Check a **boxing club** for finger tape, a **dance studio** for ankle wraps and an **ambulance bay** for pressure dressings, rescue rolls and splints. A sports hall can have snap ice packs for pain and strain. Try a mountain refuge for pocket warmers and rescue blankets. Choose **Tab → Crafting → Care** to make supports from supplies.
 
 Quick aid tries an ordinary dressing that can help. It leaves shaped supports, inhibitors and deep reserve capsules for you to choose. The bars and numbers describe your survivor’s in-game condition.

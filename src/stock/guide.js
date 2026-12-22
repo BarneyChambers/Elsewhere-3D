@@ -18,6 +18,17 @@ export function shelfGroup(item){
   return item.group
 }
 
+const recovery={
+  heal:'health healing',injury:'injury injuries wound treatment',bleed:'bleeding blood dressing',pain:'pain relief',
+  infection:'infection fever',illness:'illness sickness',strain:'strain exercise',stress:'stress nerves',
+  warmth:'warmth cold',energy:'energy fatigue',mood:'mood spirits'
+}
+function careTerms(it){
+  if(it.group!=='Care')return ''
+  const effects=Object.entries(recovery).filter(([key])=>it[key]).map(([,words])=>words)
+  return ['first aid',it.site,...effects].join(' ')
+}
+
 let records
 export function guideItems(){
   if(records)return records
@@ -27,7 +38,7 @@ export function guideItems(){
     const sources=index.get(id)??new Map()
     const tags=[...sources.values()].flatMap(values=>[...values])
     const garment=inventoryGear[id]?'outfit uniform '+(slots[item.slot]??item.slot):''
-    return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,...tags].join(' '))}
+    return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,careTerms(item),...tags].join(' '))}
   })
   return records
 }
