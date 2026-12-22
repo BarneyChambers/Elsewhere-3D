@@ -95,9 +95,21 @@ export function sanctuaryPiece(m,f,y){
     box(0,.132,.24,2.34,.53,.76,walnut,T.woodwork)
     box(0,0,1,2.31,.63,.12,brass,T.brass)
     for(const x of [-1.09,1.09])box(x,.018,1.09,.164,.571,1.43,walnut)
+    const timber=f.design==='stave',stone=f.design==='basilica'
+    if(timber||stone){
+      const top=timber?2.393:2.19
+      box(0,.189,1.12,2.04,.129,top-1.12,timber?0x32574b:0x443b43)
+      box(0,.062,top,2.376,.54,.092,timber?walnut:brass,timber?T.wood:T.brass)
+      for(const s of [-1,1]){
+        box(s*.477,-.036,1.106,.051,.159,top-1.038,brass,T.brass)
+        box(s*1.079,-.328,.223,.046,.043,.702,brass,T.brass)
+        if(stone)box(s*.893,.042,2.262,.567,.553,.248,brass,T.brass)
+      }
+    }
     for(let i=-9;i<=9;i++){
-      const h=.63+Math.abs(i)*.076
-      m.pole(q(i*.104,.02),y+1.12,h,.049,0xb2aca2,T.metal,7)
+      const h=timber?1.124-Math.abs(i)*.049:stone?.926-Math.abs(i)*.039+(Math.abs(i)>6?.271:0):.63+Math.abs(i)*.076
+      m.pole(q(i*.104,.02),y+1.12,h,.049,timber?0xc39e5e:stone?0xc3ccd4:0xb2aca2,T.metal,7)
+      if(!m.coarse&&(timber||stone))box(i*.104,-.029,1.206,.057,.023,.045,0x35272c,T.solid)
       if(!m.coarse)m.pole(q(i*.104,.02),y+1.113+h,.06,.052,brass,T.brass,7)
     }
     box(0,-.274,.794,1.56,.238,.078,cream,T.porcelain)

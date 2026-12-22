@@ -425,7 +425,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 
 ### Regional architecture
 
-- **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [street visits](src/venues/visits.js)
+- **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [nave fittings](src/venues/naves.js) · [choir vaults](src/venues/choirs.js) · [street visits](src/venues/visits.js)
 - **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
 - **Source** [sport and recreation](src/venues/sport.js) · [sports equipment](src/venues/sport-rooms.js) · [gymnasium court and spectator deck](src/venues/gymnasium.js) · [basketball fixtures](src/venues/basketball.js) · [gymnasium checks](tests/gymnasium.test.mjs)
@@ -441,7 +441,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [shopping mall and atrium](src/venues/mall.js) · [mall shop counters](src/venues/mall-shops.js)
 - **Source** [civil defence bunker and refuge fixtures](src/venues/bunker.js)
 - **Source** [farmyard buildings and roof profiles](src/venues/farms.js) · [farm doors and porches](src/venues/farm-front.js) · [farm tools](src/venues/farm-tools.js)
-- **Tests** [landmark placements](tests/venues.test.mjs)
+- **Tests** [landmark placements](tests/venues.test.mjs) · [church aisles and choir walks](tests/naves.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)
 - **Docs** [Building atlas](docs/Building-atlas.md)
 
