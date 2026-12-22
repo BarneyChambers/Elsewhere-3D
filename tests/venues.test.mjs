@@ -1,3 +1,4 @@
+import {homes} from '../src/venues/homes.js'
 import {venueDoor} from '../src/venues/doors.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -384,8 +385,8 @@ test('public services keep their occupant, original counter and a working floor 
 })
 
 test('opening service doors and both handles fit the whole doorway',()=>{
-  for(const {id} of services){
-    const w=1.83,{data}=venueDoor(id,w)
+  for(const {id,home} of [...services,...homes]){
+    const w=home?1.42:1.83,{data}=venueDoor(id,w)
     assert.ok(data.every(Number.isFinite))
     let grips=0
     for(let i=0;i<data.length;i+=STRIDE){
@@ -395,4 +396,36 @@ test('opening service doors and both handles fit the whole doorway',()=>{
     }
     assert.equal(grips,3)
   }
+})
+
+test('new homes retain the mapped address, residential access and domestic interiors',()=>{
+  const shapes=new Set()
+  for(const model of homes){
+    geometry(model,7.65,8.7,model.id==='villa'?0:1.93)
+    shapes.add(geometry(model,15,18,model.id==='villa'?0:3.55))
+    const {room,door,sector}=inspectVisit(model.id)
+    assert.equal(door.venueLeaf,model.id)
+    assert.equal(door.store,false)
+    assert.equal(door.w,1.42)
+    assert.equal(room.business,'detached')
+    assert.notEqual(door.name,model.title)
+    assert.ok(room.fittings.some(f=>f.type==='bed'))
+    assert.ok(sector.fixtures.some(f=>f.room===room.id&&f.type==='bed'))
+    assert.ok(sector.fixtures.some(f=>f.room===room.id&&f.type==='water'))
+  }
+  assert.equal(shapes.size,homes.length)
+})
+
+test('a home upgrade requires the existing material and roof, without tenants or a special lot',()=>{
+  const {parcel}=buildingVisits.get('building-townhouse')
+  const f={id:parcel,p:rect(centre,axis,10,16),tags:{building:'detached','building:levels':'3',
+    'building:material':'brick','roof:shape':'gabled'}}
+  const select=(tags={},features={})=>venueSite({...f,tags:{...f.tags,...tags},...features},roofPlan(f))
+  assert.equal(select()?.model.id,'townhouse')
+  assert.equal(select({'roof:shape':'hipped'}),undefined)
+  assert.equal(select({name:'House of the Seven Springs'}),undefined)
+  assert.equal(select({building:'apartments'}),undefined)
+  assert.equal(select({shop:'books'}),undefined)
+  assert.equal(select({'elsewhere:fabric':'terrace'}),undefined)
+  assert.equal(select({},{wing:{}}),undefined)
 })

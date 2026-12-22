@@ -70,3 +70,7 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Fire station | Fire station | Salt-1XQQGTC | 1044.7, 204.3 | `?capture=off&visit=building-firehouse` |
 | Post office | فیصل چک ڈاک خانہ | Survey-ae7c4dfd | 181.3, -803.4 | `?capture=off&visit=building-post-office` |
 | Bank | চাঁদগড় ব্যাংক | barney | 867.5, 578.8 | `?capture=off&visit=building-bank` |
+| Timber chalet | 153 কৃষ্ণবন সড়ক | barney | -1097.0, 275.2 | `?capture=off&visit=building-chalet` |
+| Stone cottage | 29 विजयखेड़ा मार्ग | Salt-1XQQGTC | 13674421.4, 1433026.2 | `?capture=off&visit=building-cottage` |
+| Roof garden villa | 245 Estrada de Paraíso do Mar | Salt-1XQQGTC | -5463785.6, 835673.7 | `?capture=off&visit=building-villa` |
+| Stepped brick townhouse | 13 Thornstead Road | Halcyon | -1555.6, -189.4 | `?capture=off&visit=building-townhouse` |

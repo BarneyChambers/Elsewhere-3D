@@ -1,3 +1,4 @@
+import {homeFront} from './venues/homes.js'
 import {serviceFront} from './venues/services.js'
 import {mallAtrium} from './venues/mall.js'
 import {ceilingHoles} from './gallery.js'
@@ -301,7 +302,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         }
       }
     }
-    if(home&&!plan.main&&!local)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
+    if(home&&!plan.main&&!local&&!room.venue)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
     else if(!room.venue&&!local&&!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       reserve(p,u,.98,.82)
@@ -409,6 +410,10 @@ export function building(tile,f){
     const {wall,material,trim}=venue.model
     if(!t['building:material']){style.c=wall;style.tex=material}
     style.trim=trim;style.designed=true
+    if(venue.model.home&&join){
+      join.kind=venue.model.join
+      join.trim=trim
+    }
   }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
@@ -467,7 +472,7 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
-    if(venue?.model.service)door.venueLeaf=venue.model.id
+    if(venue?.model.service||venue?.model.home)door.venueLeaf=venue.model.id
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
     if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
@@ -733,6 +738,7 @@ export function building(tile,f){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      else if(venue?.model.home&&ring===ps)homeFront(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,dy})
       else if(venue?.model.service&&ring===ps)serviceFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door,address)
       else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
       else if(venue?.model.farm&&ring===ps)farmFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)

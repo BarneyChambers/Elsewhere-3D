@@ -3,6 +3,7 @@ import {T} from './mesh.js'
 
 // Keep adjoining fittings in the same finish family. Weather and repairs
 // change individual panels, without giving every drawer an unrelated hue.
+const houseDye={chalet:'log',cottage:'garden',villa:'zellij',townhouse:'deco'}
 const upholstery={
   felt:[0x80352d,0xe69328,0xe9dbc0,0xae542f,0x315c64],
   reed:[0x864236,0xe1ab51,0xdbc29a,0x77492e,0x436454],
@@ -52,8 +53,8 @@ export const farmFinishes=new Map([
 export function roomPalette(room,base){
   const b=room.brief,r=random(hash('dye',b.seed))
   const office=room.office
-  const chosen=office?'office':upholstery[b.craft]?b.craft:upholstery[b.activity]?b.activity:
-    r.pick(['garden','textiles','ceramics','photography','study','deco'])
+  const chosen=office?'office':houseDye[room.venue]||(upholstery[b.craft]?b.craft:upholstery[b.activity]?b.activity:
+    r.pick(['garden','textiles','ceramics','photography','study','deco']))
   const [ink,spot,wall,wood,fabric]=upholstery[chosen]
   const light=r(.91,1.09)*(room.tier===-1?.91:1)
   const modern=b.fittingsYear>=1996||b.conversion
@@ -106,6 +107,10 @@ export function occupiedFinish(room){
       t.warm?b.conversion?T.brick:t.modern?T.limewash:T.wainscot:T.limewash
     return {...f,wall,cold:!t.warm,shade:t.warm?'drum':'panel'}
   }
+  if(room.venue==='chalet')return {...f,tex:T.fir,wall:T.wood,color:0x946440}
+  if(room.venue==='cottage')return {...f,tex:T.fir,wall:T.limewash,color:0x8f765c}
+  if(room.venue==='villa')return {...f,tex:T.ceramic,wall:T.limewash,color:0xaf9e87}
+  if(room.venue==='townhouse')return {...f,tex:T.parquet,wall:T.wainscot}
   if(b.radial)return {...f,wall:b.craft==='felt'?T.cloth:T.limewash,
     tex:b.craft==='felt'?T.carpet:T.clay,color:b.craft==='felt'?0x9d6b4a:0xad855c}
   if(b.conversion)return {...f,wall:T.brick,tex:b.renovated?T.fir:T.slab}

@@ -2,7 +2,8 @@ import {Batch,T} from '../mesh.js'
 import {doorHandle,doorHeight} from '../interaction.js'
 
 const brass=0xd4ae5f,iron=0x313b3e,white=0xeae2ce
-const paint={police:0x244570,firehouse:0x9f332d,'post-office':0x813c32,bank:0x27574a}
+const paint={police:0x244570,firehouse:0x9f332d,'post-office':0x813c32,bank:0x27574a,
+  chalet:0x86512f,cottage:0x34664a,villa:0x2b7575,townhouse:0x793936}
 
 // Width belongs to the interactive opening, including both hand poses.
 // Cache these leaves by design and width so a door can open from either side.
@@ -19,7 +20,29 @@ export function venueDoor(id,w){
       m.beam([x,h,z*1.35],[X,H,z*1.35],r,col,T.brass,5)
     }
     for(const a of [.069,w-.069])box(a,z,.012,.091,2.31,.032,iron)
-    if(id==='bank'){
+    if(id==='chalet'||id==='cottage'){
+      for(let j=0;j<7;j++)box(w*(j+.5)/7,z,.02,w/7-.012,2.311,.021,d,T.woodwork)
+      for(const h of [.147,.935,2.165])box(c,z*1.21,h,w-.12,.089,.022,iron)
+      if(id==='chalet'){
+        for(const side of [-1,1]){
+          rail(c,.197,c+side*.527,.923,.038,white)
+          rail(c+side*.527,1.067,c,1.925,.038,white)
+        }
+      }else{
+        box(c,z*1.216,1.341,.718,.693,.029,0x95afa3,T.frosted)
+        box(c,z*1.406,1.323,.047,.741,.018,white,T.woodwork)
+        box(c,z*1.406,1.658,.764,.052,.018,white,T.woodwork)
+      }
+    }else if(id==='townhouse'||id==='villa'){
+      for(const a of [-1,1]){
+        const x=c+a*w*.174
+        box(x,z,.166,.393,.633,.031,id==='villa'?0xb2d0bf:0x5e2822,T.woodwork)
+        box(x,z,1.347,.411,.697,.031,id==='villa'?0xb0d8d0:0xb9b395,T.frosted)
+        if(id==='villa')for(const h of [1.474,1.714,1.877])box(x,z*1.35,h,.416,.038,.018,white,T.woodwork)
+      }
+      if(id==='townhouse')box(c,z*1.25,1.043,.537,.111,.019,brass,T.brass)
+      else for(let j=0;j<7;j++)box(c+(j-3)*.149,z*1.146,.958,.094,.096,.019,brass,T.brass)
+    }else if(id==='bank'){
       box(c,z,.382,w-.421,1.634,.019,iron,T.frosted)
       for(let i=0;i<7;i++){
         const a=c+(i-3)*.207
