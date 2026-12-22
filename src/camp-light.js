@@ -12,12 +12,24 @@ export function activeRadius(b,clock,y){
   return lightRadius(b.type)
 }
 
-export function coveringLight(g,p=g.p,y=g.y){
-  if(g.mode!=='survival')return
-  for(const b of g.structures){
-    const radius=activeRadius(b,g.clock,y)
+// Project a teammate's camp onto the map, scene and placement preview
+// without putting their objects into local saves or pickup prompts.
+export function visibleCamp(g){
+  const lights=g.coopWorld?.lights
+  return lights?.length?g.structures.concat(lights):g.structures
+}
+
+function litBy(objects,clock,p,y){
+  if(!objects?.length)return
+  for(const b of objects){
+    const radius=activeRadius(b,clock,y)
     if(radius&&dist2(p,b.p)<=radius*radius)return b
   }
+}
+
+export function coveringLight(g,p=g.p,y=g.y){
+  if(g.mode!=='survival')return
+  return litBy(g.structures,g.clock,p,y)??litBy(g.coopWorld?.lights,g.clock,p,y)
 }
 
 // Amber shows the footprint under consideration. Mint is already covered.

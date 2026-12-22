@@ -210,7 +210,7 @@ At night, infected react to sounds from 2.5 times as far away, keep searching fo
 
 New survivors carry a **watch lantern** on a belt hook. On foot, press **Shift+F** or open **Tab → Belt hook → Watch lantern → Place**. Move to line up the preview, then press **E** to set it down. Face it and press **E** to pack it again. With no lantern in your pack, **Shift+F** opens its recipe. Craft another with one battery, one wire and one scrap metal under **B → Camp**. Save a separate battery for the radio mast.
 
-The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows.
+The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows. In [co-op](Multiplayer.md#build-and-drive-together), your teammate’s lights can protect you too.
 
 When infected are near, get indoors to sleep through the night. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
 

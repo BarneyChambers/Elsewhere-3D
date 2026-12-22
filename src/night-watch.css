@@ -55,21 +55,25 @@
  top:var(--captionsTop,calc(4% + 56px + clamp(113px,8.5vw,159px)))
 }
 @container hud (max-height:580px){
- #soundCaptions{--captionsTop:calc(3% + 133px)}
+ #soundCaptions{--captionsTop:calc(3% + 151px)}
 }
 @container hud (max-height:440px){
- #soundCaptions{--captionsTop:calc(3% + 76px)}
+ #soundCaptions{--captionsTop:calc(3% + 82px)}
 }
 @container hud (max-width:490px) and (orientation:portrait){
  #soundCaptions{--captionsTop:auto}
 }
 @container hud (max-width:860px) or (max-height:580px){
- #hud #nightWatch{top:39px;width:202px;font-size:14px;max-width:34%}
+ #hud #nightWatch{top:46px;width:202px;font-size:14px;max-width:34%}
  #hud #watchTitle{font-size:2em;padding-left:18%}
  #hud #watchHint{font-size:13px;padding:3px 6px}
  #hud #watchLabel{letter-spacing:.065em}
 }
-@container hud (min-width:491px) and (max-width:620px){
+/* Follow the offset compass between the wider objective and weather. */
+@container hud (min-width:491px) and (max-width:790px){
+ #hud #nightWatch{top:40px;left:57%;max-width:26%}
+}
+@container hud (min-width:491px) and (max-width:660px){
  #hud #watchTitle{font-size:1.8em}
  #hud .watchSky{width:46%}
  #hud .watchReading{padding-left:42%;padding-right:4%}
@@ -86,5 +90,11 @@
  #hud .watchReading{display:flex;align-items:center;justify-content:center;gap:7px;padding:.4em .25em .5em}
  #hud #watchTime{font-size:1.5em}
  #hud #watchTitle{font-size:1.6em;padding:.36em}
- #hud #nightWatch{font-size:13px;top:35px}
+ #hud #nightWatch{font-size:13px}
+}
+@container hud (max-height:350px) and (orientation:landscape){
+ #hud #nightWatch{
+  position:static;grid-area:1/2;align-self:start;justify-self:center;transform:none;
+  width:100%;max-width:202px;margin-top:36px
+ }
 }

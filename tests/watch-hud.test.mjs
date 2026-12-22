@@ -136,3 +136,35 @@ test('the last minute honours control remapping and checks real, same-floor cove
   paint(1063)
   assert.equal(el.dataset.lit,'false')
 })
+
+test('layout changes reserve the measured timer and captions without measuring every camera turn',()=>{
+  const {el,paint}=screen()
+  let resize,reads=0
+  let caption={left:337,right:568,bottom:233,height:26}
+  const observed=[]
+  class Observer{
+    constructor(fn){resize=fn}
+    observe(target){observed.push(target)}
+  }
+  const captions={getBoundingClientRect(){reads++;return caption}},hud={}
+  el.parentElement={}
+  el.ownerDocument={defaultView:{ResizeObserver:Observer},getElementById:id=>id==='soundCaptions'?captions:hud}
+  el.getBoundingClientRect=()=>{reads++;return {left:334,right:530,bottom:186,height:84}}
+  paint(1060)
+  const clear=x=>watchClearance(el,x,1.5,760,540)
+  clear(.5)
+  assert.deepEqual(observed,[el,captions,el.parentElement,hud])
+  resize()
+  for(let i=0;i<60;i++){
+    assert.equal(clear(.5),(233+27*1.5)/540)
+    assert.equal(clear(.82),(233+27*1.5)/540)
+    assert.equal(clear(.2),0)
+  }
+  assert.equal(reads,2)
+  caption={height:0}
+  resize()
+  assert.equal(clear(.5),(186+27*1.5)/540)
+  assert.equal(clear(.82),0)
+  paint(1061,false)
+  assert.equal(clear(.5),0)
+})

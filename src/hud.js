@@ -424,7 +424,12 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><span><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${view.quality<settings.quality?' (auto)':''}${timing}</span>`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
-  $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'
+  // A faded place name must not reclaim a row on a narrow display when
+  // a sound caption disappears. Let the existing fade finish first.
+  const intro=$('intro'),age=g.time-(g.introAt||0)
+  intro.style.opacity=!metro&&age<3.5?'1':'0'
+  const gone=!!metro||age>=4.25
+  if(intro.hidden!==gone)intro.hidden=gone
 
   // A scope hides this entire layer. Keep the reticle, messages and sound
   // cues above independent of marker visibility and interaction choice.
@@ -435,7 +440,13 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   const offscreen=v=>!v||v.x<.04||v.x>.96||v.y<.16||v.y>.77
   const watch=$('nightWatch'),scale=(settings.hudScale||100)/100
   function badge(x,y,d,cls,type,label=''){
-    if(type==='signal'||cls==='waypoint')y=Math.max(y,watchClearance(watch,x,scale,globalThis.innerWidth,globalThis.innerHeight))
+    if(type==='signal'||cls==='waypoint'){
+      const below=watchClearance(watch,x,scale,globalThis.innerWidth,globalThis.innerHeight)
+      // On the shortest displays the compass already points to the
+      // objective. Leave the reticle clear until the badge fits again.
+      if(y<below&&below>.44)return
+      y=Math.max(y,below)
+    }
     if(type==='signal'||type==='path'||type==='pin'&&cls==='waypoint')objectiveIndex=positions.length
     else if(cls==='waypoint'&&objectiveIndex!=null){
       // Vehicle markers follow the objective. Reserve a label-sized box

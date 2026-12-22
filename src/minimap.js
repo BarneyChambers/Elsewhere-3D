@@ -1,4 +1,4 @@
-import {activeRadius,lightRadius,drawCoverage} from './camp-light.js'
+import {visibleCamp,activeRadius,lightRadius,drawCoverage} from './camp-light.js'
 import {harbourMark,drawHarbourMark} from './harbour-chart.js'
 import {raidBeacon} from './raid-alert.js'
 import {keyName} from './key-bindings.js'
@@ -445,7 +445,7 @@ function campLights(chart,g,px,x,z){
     dots[size++]=dx;dots[size++]=dy;dots[size++]=radius
   }
   if(g.mode==='survival'){
-    for(const b of g.structures)mark(b,activeRadius(b,g.clock,g.y))
+    for(const b of visibleCamp(g))mark(b,activeRadius(b,g.clock,g.y))
     const plan=g.placement?.plan
     if(plan&&!plan.reason)mark(plan,-lightRadius(plan.type))
   }

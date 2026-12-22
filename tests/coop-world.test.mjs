@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CoopWorld} from '../src/coop-world.js'
+import {coveringLight} from '../src/camp-light.js'
+import {planCamp} from '../src/camp-plan.js'
 import {checkpoint,restoreCheckpoint} from '../src/coop-save.js'
 import {rightArm} from '../src/injury.js'
 import {infected} from '../src/horde.js'
@@ -1090,4 +1092,114 @@ test('invalid roles, IDs, amounts, nonlocal actions and malformed records are ig
   host.receive({kind:'intent',seq:3,commands:[['take',f.id,'wood',1,3],['door','hall/door',true]]})
   assert.equal(a.space.open.size,0)
   assert.equal(a.cache[f.id].wood,1)
+})
+
+test('a guest lantern protects the leader’s street without copying inventory or allowing a second pickup',()=>{
+  const {a,b,step,intents}=pair()
+  a.camYaw=b.camYaw=Math.PI/2
+  step()
+  assert(b.use('lantern'))
+  const lamp=b.structures[0]
+  step()
+  const other=coveringLight(a)
+  assert.equal(other.type,'lantern')
+  assert.deepEqual(other.p,lamp.p)
+  assert.notEqual(other.id,lamp.id)
+  assert(a.renderObjects().includes(other))
+  assert.match(planCamp(a,'lantern').reason,/beside your camp/)
+  assert.equal(a.useBuild(other),false)
+  assert.equal(a.bag.lantern,1)
+  assert.equal(a.structures.length,0)
+  assert.equal(a.snapshot().structures.length,0)
+  assert(!coveringLight(a,lamp.p,lamp.y+3))
+  // Both cameras are out of the way. Only the guest light prevents entry.
+  const d=a.space.get(lamp.p)
+  d.spawns.push({id:'lit-lane',p:lamp.p.slice()})
+  a.p=[2,72];b.p=[2,71]
+  step()
+  a.horde.seedArea()
+  assert(!a.enemies.length)
+  assert(!d.spawned.has('lit-lane'))
+  assert.equal(intents.filter(p=>p.lights).length,1)
+  b.p=[0,0]
+  assert(b.useBuild(lamp))
+  b.p=[2,71]
+  step()
+  assert(!coveringLight(a,lamp.p,lamp.y))
+  assert(!a.renderObjects().includes(other))
+  assert.deepEqual(intents.filter(p=>p.lights).at(-1).lights,[])
+  a.horde.seedArea()
+  assert(a.enemies.some(z=>z.id==='lit-lane'))
+})
+
+test('a leader shares an active campfire until expiry and a late seat receives the current lamps',()=>{
+  const {a,b,step,guest,snapshots}=pair()
+  a.camYaw=Math.PI/2
+  a.bag.fire=1
+  assert(a.use('fire'))
+  step()
+  const fire=coveringLight(b)
+  assert.equal(fire.type,'fire')
+  assert(!coveringLight(b,[fire.p[0]+8.01,fire.p[1]],fire.y))
+  b.clock=fire.until
+  assert(!coveringLight(b))
+  a.clock=b.clock
+  step()
+  assert.deepEqual(guest.lights,[])
+  a.camYaw=-Math.PI/2
+  assert(a.use('lantern'))
+  step()
+  assert.equal(coveringLight(b).type,'lantern')
+  guest.stale()
+  assert(!coveringLight(b))
+  step(1.1)
+  assert.equal(coveringLight(b).type,'lantern')
+  assert(snapshots.filter(p=>p.lights?.length).length>=3)
+  guest.dispose()
+  assert(!coveringLight(b))
+})
+
+test('sharing camp light retries a congested send and ignores malformed or out-of-order updates',()=>{
+  const {a,b,step,host,guest,intents}=pair()
+  step()
+  const send=guest.send
+  guest.send=()=>false
+  b.camYaw=Math.PI/2
+  assert(b.use('lantern'))
+  step()
+  assert(!coveringLight(a))
+  guest.send=send
+  step()
+  const lamp=coveringLight(a),first=intents.find(p=>p.lights)
+  assert(lamp&&first)
+  const seq=host.seen
+  for(const lights of [null,{},[[0]],[[0,0,0,0,0],[0,0,NaN,0,0]],[[0,0,0,4,0]],
+    [[0,0,0,0,-1]],Array(97).fill([0,0,0,0,0])]){
+    host.receive({...first,seq:seq+1,lights})
+    assert.equal(host.seen,seq)
+    assert.equal(coveringLight(a),lamp)
+  }
+  assert(b.useBuild(b.structures[0]))
+  step()
+  host.receive(first)
+  assert(!coveringLight(a))
+})
+
+test('the busiest co-op camp stays inside a separate world frame and leaves the nearest lights visible',()=>{
+  const {a,b,step,snapshots}=pair()
+  for(let i=110;i>=0;i--)a.structures.push({type:'lantern',id:'camp/'+i,p:[i,1/7],u:[0,-1],y:0})
+  step()
+  const packet=snapshots.find(p=>p.lights)
+  assert.equal(packet.lights.length,96)
+  assert(packet.lights.every(row=>row[0]<96))
+  assert(Buffer.byteLength(JSON.stringify({type:'world',data:packet}))<16384)
+  assert(coveringLight(b))
+  assert(snapshots.some(p=>p.actors))
+  b.p=[1000,0]
+  step()
+  assert(!b.coopWorld.lights.length)
+  const exploration=pair('explore')
+  exploration.a.structures=a.structures
+  exploration.step()
+  assert(!exploration.snapshots.some(p=>p.lights))
 })
