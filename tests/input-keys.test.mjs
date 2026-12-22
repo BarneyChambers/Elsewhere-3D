@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindings} from '../src/key-bindings.js'
-import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,commandEvent} from '../src/input-keys.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,journalClickGuard,cancelClickGuard,launchRepeat,commandEvent} from '../src/input-keys.js'
 import {Effort} from '../src/effort.js'
 import {MapControls} from '../src/map-controls.js'
 
@@ -187,4 +187,36 @@ test('map panning uses the active shortcut, leaving native and unrelated command
     assert.equal(!!e.stopped,!!e.defaultPrevented)
   }
   assert.deepEqual(calls,['north','in','pin','clear'])
+})
+
+test('only a fresh Enter can undo a transition through setup, loading or cancellation',()=>{
+  for(const code of ['Enter','NumpadEnter']){
+    for(const [panel,cmd] of [['new','close'],['','cancelLoad'],['','new'],['','continue'],['travelFailed','close']]){
+      const press=event(code,false,{dataset:{do:cmd}})
+      assert(!launchRepeat(press,panel))
+      assert(launchRepeat({...press,repeat:true},panel))
+      assert(!launchRepeat({...press,repeat:true,code:'Escape'},panel))
+    }
+    assert(!launchRepeat({...event(code,false,{dataset:{do:'close'}}),repeat:true},'settings'))
+    assert(!launchRepeat({...event(code,false,{tagName:'INPUT'}),repeat:true},'new'))
+  }
+})
+
+test('cancellation consumes a second press and click even when the browser resets its count',()=>{
+  const click=(timeStamp,detail=1,clientX=136,type='click')=>({timeStamp,detail,clientX,clientY:666,type})
+  for(const detail of [1,2]){
+    const guard=cancelClickGuard()
+    assert(!guard('cancelLoad',click(100)))
+    assert(guard(null,click(118,detail,137,'mousedown')))
+    assert(guard('settings',click(145,detail)))
+    assert(!guard('settings',click(170)))
+    assert(!guard('cancelLoad',click(210)))
+    assert(!guard('settings',click(600)))
+    assert(!guard('cancelLoad',click(700)))
+    assert(!guard('new',click(725,0)))
+    assert(!guard('cancelLoad',click(900)))
+    assert(!guard('settings',click(965,1,150)))
+    assert(!guard('cancelLoad',click(1010,0)))
+    assert(!guard('settings',click(1100)))
+  }
 })

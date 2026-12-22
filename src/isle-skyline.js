@@ -1,4 +1,5 @@
 import {add,centerBox,dir,dist,hits,lerp,normal,rect,scale,sub,TAU,unit} from './geo.js'
+import {seaStack} from './sea-stacks.js'
 import {skylineShapes} from './skyline-shapes.js'
 
 const pigments={glacier:0xcadfea,sinter:0xe2cb94,basalt:0x413835,tundra:0x9e8356,snow:0xf1f4f4,
@@ -15,7 +16,7 @@ export function isleColour(t){
 // The same survey drives the low-poly silhouette. Project the deck from
 // end to end rather than averaging heights across the span. A distant arch
 // keeps an opening and a house on piles keeps its daylight gap.
-export function islandSkyline(sites,origin,vertex,indices){
+export function islandSkyline(sites,origin,vertex,indices,seed){
   const {block,put,quad}=skylineShapes(origin,vertex,indices)
   const bound=centerBox(origin,2460)
   let count=0
@@ -64,9 +65,18 @@ export function islandSkyline(sites,origin,vertex,indices){
     if(role==='bore'){bore(f,h);continue}
     if(f.tags.tunnel)continue
     if(role==='stack'){
-      const mid=f.p.map(q=>lerp(k.centre,q,.88)),tip=f.p.map(q=>lerp(k.centre,q,.51))
-      stump(f.p,mid,-1,k.height*.67,0x756557)
-      stump(mid,tip,k.height*.67,k.height,0x918675)
+      const {rings,summit}=seaStack(f,seed)
+      const point=([x,y,z])=>put([x,z],y,0x817568)
+      const cap=point(summit)
+      let last=rings[0].map(point)
+      for(const j of [4,6]){
+        const next=rings[j].map(point)
+        for(let i=0;i<last.length;i++){
+          quad(last.at(i-1),last[i],next[i],next.at(i-1))
+          if(j===6)indices.push(next.at(i-1),next[i],cap)
+        }
+        last=next
+      }
     }else if(role==='hall'){
       const y=h+k.height,c=facade[k.style]||0x996947
       const roof=k.style==='vine'||k.style==='alpine'?0x91402b:0x545956

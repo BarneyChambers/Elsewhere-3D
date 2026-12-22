@@ -35,19 +35,27 @@ label.setting+.note{margin-top:9px}
 #playerHelp dt,#playerHelp strong,#playerHelp li::marker{color:var(--warm);font-weight:700}
 #playerHelp dt{margin:.65em 0 .15em}
 #playerHelp dd{margin:0}
-#playerHelp>summary,.fieldGlossary summary{font-weight:600;font-size:21px;padding:7px 0}
-#playerHelp summary:focus-visible,.fieldGlossary summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+[data-panel-kind=guide] .sheet>.dataGuide>summary{font-weight:600;font-size:21px;padding:7px 0}
+[data-panel-kind=guide] .dataGuide summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
 .fieldGlossary .termQuery{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
 .fieldGlossary .termQuery label:first-child{flex:1 1 235px}
 .fieldGlossary .termQuery label:last-child{flex:1 0 135px}
 .fieldGlossary .termQuery :is(input,select){display:block;margin-top:4px;width:100%;min-width:0;user-select:text}
 #termList{list-style:none;padding:0;margin:8px 0;user-select:text}
-#termList li{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:3px 15px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
-#termList li>div{flex:1 1 195px}
-#termList li:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+#termList>li{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:3px 15px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+#termList>li>div{flex:1 1 195px}
+#termList>li:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
 #termList li span{color:var(--warm);font-size:16px;display:block}
-#termList li p{flex-basis:100%;margin:0;font-size:17px}
+#termList>li>p{flex-basis:100%;margin:0;font-size:17px}
 #termList li kbd{white-space:normal;max-width:100%}
+
+#termList .termHelp{width:100%;min-width:0}
+.termHelp summary{font-weight:600}
+.termHelp ol{margin-block:.6em;padding-left:1.5em}
+.guideJumps{display:flex;gap:8px 20px;flex-wrap:wrap}
+.guideJumps button{color:var(--warm);padding-block:8px;text-decoration:underline;text-underline-offset:4px}
+.guideJumps button:hover{color:var(--paper)}
+.guideHeading{margin:20px 0 8px}
 
 /* Search across the same control names in the field guide and settings. */
 .controlGuide h3{margin-block:20px 12px}

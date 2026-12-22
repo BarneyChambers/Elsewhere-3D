@@ -17,13 +17,21 @@ export function consumptionWarning(g,item){
   return 'Illness will rise to '+Math.ceil(projected)+' / 100. '+effect+' '+advice
 }
 
+function feverTime(minutes){
+  if(minutes<60)return minutes+' in-game minute'+(minutes===1?'':'s')
+  const total=Math.round(minutes/60),days=Math.floor(total/24),hours=total%24
+  const day=days+' in-game day'+(days===1?'':'s')
+  const hour=hours+(days?' ':' in-game ')+'hour'+(hours===1?'':'s')
+  return days?day+(hours?' and '+hour:''):hour
+}
+
 export function conditionAdvice(g){
   const advice=[]
   if(!active(g))advice.push('Passive survival damage and natural healing are off in this mode.')
   if(g.bleed)advice.push('Bleeding prevents sleep. Use a bandage, a cloth wrap or a first aid kit.')
   if(g.infection){
     if(g.infection>=feverLimit)advice.push(active(g)?'Fever is draining health. Treat it immediately.':'Severe infection.')
-    else advice.push('Infection grows. Fever begins in about '+Math.ceil((feverLimit-g.infection)/infectionGrowth)+' min.')
+    else advice.push('Infection grows. Fever begins in about '+feverTime(Math.ceil((feverLimit-g.infection)/infectionGrowth))+'.')
     advice.push('Herbal salve removes 11 infection. An inhibitor removes 65. Reach zero to stop it growing.')
   }
   if(g.illness){

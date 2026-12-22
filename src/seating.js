@@ -53,7 +53,9 @@ export function sit(g,f){
   g.seat={phase:'approach',time:0,seat:f,from:g.p.slice(),to:spot,yaw,step,heading:g.yaw,
     duration:Math.max(.12,distance/1.74,Math.abs(turn(g.yaw,yaw))*.128),depth,across,weight:0}
   g.velocity=[0,0];g.crouch=g.focus=g.sprint=false;g.gesture=null
-  g.seat.view=seatView(g,spot,yaw)
+  // The orbit shows the seated survivor from the front. At eye
+  // level the player's gaze should stay on what they chose to face.
+  if(!g.walkView)g.seat.view=seatView(g,spot,yaw)
   return true
 }
 
@@ -81,7 +83,7 @@ export function restStep(g,input,dt){
   const v=s.view
   if(v){
     // A manual orbit immediately takes over, including keyboard look.
-    if(Math.abs(g.camYaw-v.previous)>.009||Math.abs(g.pitch-v.tilt)>.009)s.view=null
+    if(g.walkView||Math.abs(g.camYaw-v.previous)>.009||Math.abs(g.pitch-v.tilt)>.009)s.view=null
     else{
       v.time+=dt
       const t=ease(v.time/(s.duration+.46))

@@ -1,6 +1,6 @@
 import {conditionAdvice} from './condition-guide.js'
 import {skillProgress} from './skills.js'
-import {button,esc} from './icons.js'
+import {button,esc,icon} from './icons.js'
 import {items,skills} from './items.js'
 import {backgrounds,traits,areas,foods,balanced,exerciseWarning,staminaRecovery} from './wellbeing.js'
 
@@ -33,7 +33,7 @@ export function skillPanel(g){
   return '<div class="statGrid skillGrid">'+cards.join('')+'</div>'
 }
 
-export function practicePanel(g,selected){
+export function practicePanel(g,selected,result){
   const w=g.wellbeing,warning=exerciseWarning(g)
   const study=Object.entries(skills).filter(([key])=>g.skill(key)<10)
   const focus=w.until>g.clock?line('Focused practice · '+skills[w.focus],'<b>'+Math.ceil(w.until-g.clock)+' min left</b>'):''
@@ -44,15 +44,30 @@ export function practicePanel(g,selected){
     'Look for a field manual at a bookshop. Bring it here to choose a skill.'
   return rule+'<h3>Training</h3>'+line('Field manuals · '+(g.bag.book||0),'<b>Study</b>')+focus+note(hint)+studyList+
     line('Circuit · 15 min · 8 energy · 25 stamina',warning?'<b>'+esc(warning)+'</b>':action('exercise','Exercise','energy'))+
-    note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'%. Rest to recover.')+
+    (result?'<p class="trainingResult" role="status">Last circuit · '+esc(result)+'</p>':
+      note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'%. Rest to recover.'))+
     rule+'<h3>Background</h3>'+note('Your background and trait are optional. Each choice is permanent for this survivor.')+
     choices(g,selected,'background',backgrounds)+rule+'<h3>Trait</h3>'+choices(g,selected,'trait',traits)
 }
 
-export function conditionPanel(g){
-  const w=g.wellbeing,aid=['bandage','wrap','kit'].find(k=>g.bag[k])
-  const hurt=Object.entries(areas).filter(([key])=>w[key]>0).map(([key,[name,effect]])=>
-    line(name+' · '+Math.ceil(w[key])+'% · '+effect,aid?action('dress/'+key,items[aid].name,'cross'):'<b>Needs dressing</b>')).join('')
+function injuries(g,treated){
+  const aid=['bandage','wrap','kit'].find(k=>g.bag[k])
+  const rows=Object.entries(areas).map(([key,[name,effect]])=>{
+    const severity=Math.ceil(g.wellbeing[key])
+    if(!severity&&!treated?.has(key))return ''
+    // Keep the same control (and its keyboard focus) until the tab closes.
+    const label=severity?items[aid]?.name:'Treated'
+    const control=label?'<button type="button" class="button" data-do="personal:dress/'+key+
+      '" aria-label="'+esc(label+' for '+name)+'" aria-describedby="injury-'+key+'"'+
+      (severity?'':' aria-disabled="true"')+'>'+icon(severity?'cross':'check')+'<span>'+esc(label)+'</span></button>':
+      '<b>Needs dressing</b>'
+    return '<div class="injuryRow"><div><strong>'+name+'</strong> <span id="injury-'+key+'">'+severity+'% severity</span>'+
+      '<div class="note">'+(severity?effect:'Recovered')+'</div></div>'+control+'</div>'
+  }).join('')
+  return rows?'<section class="injuries"><h3>Injury severity</h3>'+note('Higher percentages mean worse injuries. Treatment lowers them.')+rows+'</section>':''
+}
+export function conditionPanel(g,meters='',treated){
+  const w=g.wellbeing
   const meals=Object.entries(foods).map(([key,[name]])=>
     line(name,'<b>'+(w[key]>g.clock?Math.ceil(w[key]-g.clock)+' min left':'Missing')+'</b>')).join('')
   const guide='<details class="conditionGuide"><summary>Health, infection and exposure</summary>'+
@@ -60,7 +75,7 @@ export function conditionPanel(g){
     note('Bites can spread infection. At 55 it stops natural healing and at 99.9 fever damages health. Unsafe food or water can cause illness. Above 45 it drains health.')+
     note('Cold, rain, wind and swimming can reduce warmth. Wear dry insulating clothes. A room, fire or vehicle warms you.')+
     note('Mood records your spirits. Bites and nights outdoors lower it. Shelter and good meals lift it. Mood has no effect on movement, damage or skill progress.')+'</details>'
-  return conditionAdvice(g).map(note).join('')+guide+hurt+line('Stress · '+Math.ceil(w.stress)+'%   /   Strain · '+Math.ceil(w.strain)+'%',
+  return injuries(g,treated)+meters+conditionAdvice(g).map(note).join('')+guide+line('Stress · '+Math.ceil(w.stress)+'%   /   Strain · '+Math.ceil(w.strain)+'%',
     '<b>Stamina recovery '+Math.round(staminaRecovery(g)*100)+'%</b>')+
     note('Nearby infected raise stress. Shelter settles nerves. Sleep relieves strain and speeds recovery.')+
     rule+'<h3>'+(balanced(g)?'Balanced diet':'Meals in the last 12 hours')+'</h3>'+meals+

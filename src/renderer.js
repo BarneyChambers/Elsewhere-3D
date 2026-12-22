@@ -12,8 +12,7 @@ import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
 import {inWell,stairCamera} from './stairs.js'
 import {riverCamera} from './river-bridges.js'
-import {riverDatum} from './riverbed.js'
-import {mirrorCamera,reusableMirror} from './water-mirror.js'
+import {mirrorCamera,mirrorDatum,reusableMirror} from './water-mirror.js'
 import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
@@ -1581,7 +1580,7 @@ export class View {
     // Refresh immediately on re-entry, resize or a coordinate rebase.
     // Photograph every frame, then discard the still camera's view.
     const c=this.refCam,stats=gl.info.render
-    const level=g.helm?.waterY??riverDatum(g.space,g.p),sailing=!!g.helm
+    const level=g.helm?.waterY??mirrorDatum(g.space,g.p,u.wet.value),sailing=!!g.helm
     if(!g.photo&&u.mirrorOn.value&&this.lastMirror===this.count-1&&
       this.mirrorX===origin[0]&&this.mirrorZ===origin[1]&&
       this.mirrorSailing===sailing&&reusableMirror(c,cam,level)){

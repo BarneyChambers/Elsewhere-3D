@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
-import {actionKeys,keyCaps,binding,bindAction,validBar,useAction} from '../src/action-bar.js'
+import {actionKeys,keyCaps,binding,bindAction,validBar,useAction,quickAid} from '../src/action-bar.js'
 import {actionSlots,quietControls,wakeControls} from '../src/hud.js'
 import {bindNearby} from '../src/inventory.js'
 import {ammoReadout} from '../src/vitals.js'
@@ -188,4 +188,80 @@ test('only learned controls fade while on foot and a new choice, danger or input
   settings.fadeControls=true
   g.time=0
   assert(!quiet())
+})
+
+test('repeat taps keep a full survivor’s bandage and water, even after a fractional clock tick',()=>{
+  const g=world({mode:'survival',testKit:false})
+  for(let i=0;i<2;i++)assert.equal(press(g,'Digit3'),false)
+  assert.match(g.messages.at(-1).text,/Sterile bandage kept/)
+  assert.equal(g.bag.bandage,2)
+  assert.equal(g.skills.care,undefined)
+  assert.equal(press(g,'Digit1'),true)
+  assert.equal(g.water,100)
+  assert.equal(press(g,'Digit1'),false)
+  g.advance(.5)
+  assert.ok(g.water<100&&Math.round(g.water)===100)
+  assert.equal(press(g,'Digit1'),false)
+  assert.match(g.messages.at(-1).text,/Already hydrated/)
+  assert.equal(g.bag.water,1)
+  assert.equal(g.bag.empty,1)
+  g.water=99
+  assert.ok(press(g,'Digit1'))
+  assert.equal(g.water,100)
+  assert.equal(g.bag.empty,2)
+})
+
+test('a health deficit, bleeding or any injured area alone permits immediate first aid',()=>{
+  for(const reason of ['health','bleed','hands','legs','chest']){
+    const g=world({mode:'survival',testKit:false})
+    if(reason==='health')g.health=95
+    else if(reason==='bleed')g.bleed=2
+    else g.wellbeing[reason]=32
+    assert.ok(press(g,'Digit3'),reason)
+    assert.equal(g.health,100)
+    assert.equal(g.bleed,0)
+    assert.equal(g.wellbeing.hands+g.wellbeing.legs+g.wellbeing.chest,0)
+    assert.equal(press(g,'Digit3'),false)
+    assert.equal(g.bag.bandage,1)
+    assert.equal(g.skills.care,2)
+  }
+})
+
+test('quick aid never drains a fallback dressing after the previous one healed the survivor',()=>{
+  const g=world({mode:'survival',testKit:false})
+  Object.assign(g.bag,{bandage:1,wrap:1,kit:1})
+  Object.assign(g,{health:92,bleed:1,pain:0})
+  assert(quickAid(g))
+  assert.equal(g.health,100)
+  assert.equal(g.bleed,0)
+  assert(!g.bag.bandage)
+  for(let i=0;i<3;i++)assert(!quickAid(g))
+  assert.equal(g.bag.wrap,1)
+  assert.equal(g.bag.kit,1)
+  assert.match(g.messages.at(-1).text,/Cloth wrap kept/)
+  assert(g.use('wrap'),'explicit backpack use')
+  assert(!quickAid(g))
+  assert.match(g.messages.at(-1).text,/First aid kit kept/)
+  g.pain=8
+  assert(quickAid(g))
+  assert.equal(g.pain,0)
+  assert(!quickAid(g))
+  assert(!g.bag.kit)
+})
+
+test('rebound dressings remain available for each real injury and kits can relieve pain',()=>{
+  for(const id of ['bandage','wrap','kit'])for(const reason of ['health','bleed','hands','legs','chest','pain']){
+    const g=world({mode:'survival',testKit:false})
+    g.bag[id]=2
+    assert(bindAction(g,0,id))
+    assert(!press(g,'Digit1'))
+    if(reason==='health')g.health=97
+    else if(reason==='bleed'||reason==='pain')g[reason]=1
+    else g.wellbeing[reason]=.1
+    const useful=reason!=='pain'||id==='kit'
+    assert.equal(press(g,'Digit1'),useful,id+' / '+reason)
+    assert(!press(g,'Digit1'))
+    assert.equal(g.bag[id],useful?1:2)
+    assert(g.use(id),'explicit backpack use')
+  }
 })

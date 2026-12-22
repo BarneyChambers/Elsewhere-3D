@@ -10,13 +10,13 @@ export function localStamp(at){
   return day+' '+time+' local'
 }
 
-export function saveReference(record){
+export function saveReference(record,short=false){
   // Older catalogue rows store the copy identifier only in the key.
   let slot=record.slot
   if(!slot&&typeof record.id==='string'){
     try{slot=JSON.parse(record.id)?.[3]}catch{}
   }
-  if(typeof slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(slot))return 'Copy '+slot
+  if(typeof slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(slot))return 'Copy '+(short?slot.slice(0,8):slot)
   return Number.isSafeInteger(record.nonce)?'Run '+record.nonce:''
 }
 

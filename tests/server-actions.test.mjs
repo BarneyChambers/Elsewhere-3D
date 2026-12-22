@@ -416,3 +416,28 @@ test('authoritative packs reconcile predicted loans, rerouted keys and an empty 
   assert(!client.testKit&&!client.loan&&!client.loanCount&&!client.lastGun)
   assert.deepEqual(client.bag,plain.bag)
 })
+
+test('Shift+R and bound dressing slots share the same no-effect guard on the host',()=>{
+  const g=start('survival')
+  Object.assign(g.bag,{bandage:1,wrap:1,kit:1})
+  Object.assign(g,{health:92,bleed:1,pain:0})
+  g.actionBar.splice(0,3,'kit','wrap','bandage')
+  const heal=()=>action(g,keyAction('KeyR',true))
+  heal();heal();heal()
+  assert.equal(g.health,100)
+  assert.equal(g.bleed,0)
+  assert(!g.bag.bandage)
+  assert(!action(g,keyAction('Digit2')))
+  assert(!action(g,keyAction('Digit1')))
+  assert.equal(g.bag.wrap,1)
+  assert.equal(g.bag.kit,1)
+  g.wellbeing.legs=12
+  heal();heal()
+  assert.equal(g.wellbeing.legs,0)
+  assert(!g.bag.wrap)
+  assert.equal(g.bag.kit,1)
+  g.pain=3
+  heal();heal()
+  assert.equal(g.pain,0)
+  assert(!g.bag.kit)
+})
