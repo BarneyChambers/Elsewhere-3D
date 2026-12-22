@@ -118,9 +118,12 @@ export function searchGlossary(rows,query,kind=''){
     const alias=aliases[entry.kind]?.[entry.id]?.includes(q)
     if(!alias&&!parts.every(part=>text.includes(part)))continue
     const priority=name===q||alias?0:name.startsWith(q)?1:name.includes(q)?2:3
-    results.push({entry,priority,name})
+    // Prefer a full word, then the shortest completion of a partial
+    // prefix. Leave the empty browser and description hits alphabetical.
+    const completion=q&&priority===1&&!name.startsWith(q+' ')?name.length:0
+    results.push({entry,priority,name,completion})
   }
-  return results.sort((a,b)=>a.priority-b.priority||a.name.localeCompare(b.name,'en')).map(r=>r.entry)
+  return results.sort((a,b)=>a.priority-b.priority||a.completion-b.completion||a.name.localeCompare(b.name,'en')).map(r=>r.entry)
 }
 
 export function glossaryPanel(){
