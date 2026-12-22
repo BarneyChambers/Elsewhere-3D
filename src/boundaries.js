@@ -251,7 +251,7 @@ function returnGate(tile,plan,a,style,y){
   const hinge=add(p,u,.245*v)
   tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
   tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
-  if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox')
+  if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox',null,{post:true})
 }
 export function obstructed(tile,p,r){
   // Garden props add their own colliders as we go. Index just the new

@@ -35,7 +35,7 @@ function rejects(...cases){
 test('rejects version drift, damaged items, ambiguous recipe commands and broken references',()=>{
   const sub=d=>d.recipes.find(r=>r.variant)
   rejects(
-    [/format/,d=>d.format='elsewhere3d.content/2'],
+    [/format/,d=>d.format='elsewhere3d.content/1'],
     [/unknown field/,d=>d.encounter={}],
     [/items.cell.id/,d=>d.items.cell.id='scrap'],
     [/items.cell.icon/,d=>d.items.cell.icon='typo'],
@@ -67,7 +67,15 @@ test('rejects empty draws, damaged household, company, occupational and undergro
     [/supply.companies/,d=>d.supply.companies[0].products.pop()],
     [/supply.stalls/,d=>d.supply.stalls.pantry.stories.push('ghost')],
     [/supply.stalls/,d=>d.supply.stalls.pantry.stock.push('ghost')],
-    [/supply.stationIssue/,d=>d.supply.stationIssue.fw100='fw100'],
+    [/supply.issue/,d=>d.supply.issue.police.push('comet')],
+    [/supply.issue/,d=>d.supply.issue.deep.pop()],
+    [/supply.implementsByUse/,d=>d.supply.implementsByUse.salon.push('fw109')],
+    [/supply.chillers/,d=>d.supply.chillers.coffee='books'],
+    [/supply.fittings/,d=>d.supply.fittings.paper.push('comet')],
+    [/supply.shops/,d=>d.supply.shops.grocery.push('grenade')],
+    [/supply.pools.home/,d=>d.supply.pools.home.push('fw177')],
+    [/supply.companies/,d=>d.supply.companies[7].products[1]='fw187'],
+    [/supply.serviceKits/,d=>d.supply.serviceKits.power.comet=1],
     [/supply.serviceKits/,d=>d.supply.serviceKits.lab.serum=-1],
     [/occupations.weights/,d=>d.occupations.weights[0]++],
     [/occupations.rareEvery/,d=>d.occupations.rareEvery=0],

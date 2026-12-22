@@ -22,6 +22,11 @@ export const missionRules={
   }
 }
 
+// The authored Prince Road letterbox accepts two small components. Only a
+// proper roadside shipment can also carry the rifle, including old saves.
+export const relayShipment=f=>!f.room&&!f.pickup&&!f.fitting&&!f.storage&&!f.metro&&!f.post&&
+  ['crate','car','bag','clothes'].includes(f.kind)
+
 export const lines={
   meet:'I left a pack at {home}. I’d go back for it if I had someone to watch the street. Can you spare some water?',
   down:'Please, I need a bandage. I can’t stand up.',

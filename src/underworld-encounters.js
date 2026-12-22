@@ -44,7 +44,7 @@ function luggage(tile,slot,stock='metro'){
     if(cache)m.box(add(p,u,.12),y+.2,.06,.01,.31,0xe4b854,T.enamel,u)
     if(kind==='vault')m.box(add(p,u,-.12),y+.2,.06,.01,.31,0xe4b854,T.enamel,u)
   }
-  tile.loot(id+'/bag',p,y+.14,cache?'crate':pool,cache?.[0]??name,null,{place,metro:true,stock})
+  tile.loot(id+'/bag',p,y+.14,cache?'crate':pool,cache?.[0]??name,null,{place,metro:true,stock,...kind==='checkpoint'&&{guard:true}})
 }
 
 export function populateUnderground(tile){

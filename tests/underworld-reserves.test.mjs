@@ -80,7 +80,8 @@ test('shallow metro rolls cannot bypass the reserve even with a lucky base crate
       assert.ok([...deep,...bottom,'vaultRation','vaultSerum'].every(id=>!bag[id]))
     }
   }
-  for(const id of Object.keys(base))assert.equal(addStock({id:'surface',kind:'crate'},base,7)[id],1)
+  const above=addStock({id:'surface',kind:'crate'},base,7)
+  for(const id of Object.keys(base))assert.ok(!above[id],id)
 })
 
 test('two survivors share the deep cache once, keep the rewards and can use both after a restore',()=>{

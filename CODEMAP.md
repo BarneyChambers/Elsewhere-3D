@@ -159,6 +159,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Review the gameplay catalogue | [authoring](docs/Authoring.md) → [variants](src/recipe-variants.js) · [missions and speech](src/mission-rules.js) · [loot](src/local-stock.js) → [catalogue](tools/content-catalogue.mjs) → [validation](tools/content-validation.mjs) | [contracts and crafting](tests/content-catalogue.test.mjs) |
+| Trace a find to its source | [Places](src/places.js) → [fixtures](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [equipment and reserves](src/stock/equipment.js) → [local stock](src/local-stock.js) → [first search](src/survival.js) | [source contracts](tests/stock-sources.test.mjs) · [world audit](tools/stock-audit.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
 | Fit and light infected bodies | [infected-identity](src/infected-identity.js) → [infected-form](src/infected-form.js) → [infected-head](src/infected-head.js) → [infected-body](src/infected-body.js) → [infected-fabric](src/infected-fabric.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) | [infected-tailoring](tests/infected-tailoring.test.mjs) · [animation](tests/animation.test.mjs) |
 | Copy and apply a fitting-room look | [Wardrobe](tools/wardrobe/studio.js) → [transfer dialog](tools/wardrobe/transfer.js) · [markup](tools/wardrobe/index.html) · [styles](tools/wardrobe/styles.css) → [saved outfits](src/wardrobe/wardrobe.js) | [outfit transfer](tests/wardrobe-closet.test.mjs) |
@@ -694,6 +695,9 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 Choose tenants and stock. Connect household items, deliveries, shop and yard displays, local directories, appraisals and trade panels.
 
 - **Source** [companies](src/companies.js) · [delivery](src/delivery.js) · [directory-panel](src/directory-panel.js) · [directory-world](src/directory-world.js) · [households](src/households.js) · [shopbook](src/shopbook.js) · [trade](src/trade.js) · [trade-panel](src/trade-panel.js)
+- **Source** [physical fittings](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [specialist equipment and sealed manifests](src/stock/equipment.js)
+- **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
+- **Tools** [district stock audit](tools/stock-audit.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
 - **Tests** [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 

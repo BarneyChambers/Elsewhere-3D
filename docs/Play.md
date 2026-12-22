@@ -243,6 +243,12 @@ Choose **New game → Horde → Start inside at a window** or try [the shop on K
 
 The survivor still uses doors. You can fire through a clear opening. Walls, sills and your boards give cover.
 
+## Where to look
+
+Search according to the job a place did before the outbreak. A bakery's cases carry bread and pastries. Its fridge holds eggs and milk. A pharmacy stocks first aid and inhibitors. Try a workshop for repair tools, a butcher for a cleaver or a fire station for a rescue axe. Desks hold papers and small supplies, and notes can lead to parcels elsewhere in town.
+
+For guns, look for a **Sporting arms rack** in a gun shop or a **Police equipment locker** at the station. Check the marked relay supplies early in Survival. Guarded underground response cases carry service weapons. The deepest **Armoury** cases can hold launchers from 32 m down. The lowest tier is at 40 m. Items you leave in a container stay there.
+
 ## Armoury
 
 Press **Tab → Armoury** on foot. Search by name or category, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.

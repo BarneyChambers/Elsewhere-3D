@@ -1,0 +1,125 @@
+import {companies} from '../companies.js'
+import {lists,pools} from './supplies.js'
+
+// Deliberate repeats give stock a weight without changing item IDs.
+export const trades=lists({
+  coffee:'coffee coffee sugar milk pastry latte brew chocolate',
+  pub:'juice soda crackers juice cheese fish sandwich sausage lemonade',
+  restaurant:'rice onion soup skillet tomato carrot mushroom greens curry',
+  grocery:'apple pear tomato potato onion lemon milk eggs cheese carrot sugar flour water beans rice bread cereal fish',
+  bakery:'bread pastry flour sugar eggs bread pie tart marmalade',
+  butcher:'steak sausage sausage fish eggs freshfish steak',
+  medical:'firstbox soap tablets tonic bandage wrap salve kit serum serum',
+  clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel',
+  salon:'perfume soap cloth perfume sewing soap tonic salve',
+  electronics:'cassette wire cell radio parts fuse camera',
+  auto:'wrench scrap fuel service parts fuel wire tape gloves',
+  hardware:'scrap gloves wood wood wire matches wrench tape thread parts',
+  office:'letter diary postcard tape cell token book watch',
+  civic:'book diary postcard watch compass bandage letter token',
+  books:'book book diary letter postcard token tape compass',
+  school:'book diary apple diary crackers postcard letter',
+  laboratory:'book diary soap wire cell gloves water parts',
+  pavilion:'cloth soap gloves water trainers jacket',
+  florist:'bouquet seed herbs compost thread bouquet greens',
+  gift:'postcard bouquet perfume watch scarf chocolate camera',
+  farm:'carrot eggs milk potato seed apple compost worms thread onion',
+  transit:'ticket ticket postcard compass book water radio cell',
+  hotel:'soap cloth perfume postcard soda chocolate bandage',
+  bank:'coins watch coins letter diary tape cell'
+})
+export const homes=lists({
+  meal:'flour rice bread sugar beans soup apple cereal coffee matches water',
+  traveller:'compass ticket camera postcard water chocolate binoculars',
+  letters:'postcard book diary thread letter watch',
+  radio:'cassette parts wire fuse radio cell book',
+  garden:'seed herbs compost onion greens carrot bouquet',
+  medic:'bandage firstbox tablets wrap bandage soap tonic serum',
+  birdwatch:'book apple berries water boots tea binoculars compass',
+  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel',
+  clocks:'watch parts wire wire coins cell parts',
+  cards:'coins juice crackers chocolate letter coins',
+  lateShow:'cassette parts cassette radio cell soda tape',
+  bottling:'marmalade apple pear carrot sugar lemon sugar',
+  pieDay:'flour apple eggs pear flour milk sugar tart',
+  departure:'ticket postcard coins soap pack letter satchel',
+  painter:'postcard rag postcard apple diary letter',
+  seedlings:'seed seed water compost tomato potato onion mushroom'
+})
+
+export const fittings=lists({
+  kitchen:'matches matches cloth rag soap sugar flour rice thread',larder:'beans beans cereal rice matches bread crackers fish water',
+  kitchenPrep:'cloth milk flour sugar apple carrot eggs water rice',
+  cold:'milk milk eggs cheese tomato steak juice sausage onion carrot mushroom pear greens apple',
+  pantry:'milk eggs cheese apple sausage pear greens juice water water',
+  dairy:'milk eggs eggs milk cheese milk juice',
+  chilledMeat:'steak sausage sausage steak freshfish',
+  drinks:'soda juice soda lemonade juice cheese water',
+  dispensary:'serum tonic serum salve',paper:'diary book token tape letter postcard cell',
+  mail:'letter letter postcard postcard ticket',books:'book book book diary token',
+  till:'coins coins coins ticket letter',drawers:'sewing rag scarf cloth thread gloves soap matches cell tape',
+  counter:'ticket letter tape cell coins coins',rescue:'kit water bandage gloves radio cell boots',
+  uniform:'vest gloves radio cell bandage boots',outdoors:'matches gloves boots compass binoculars',
+  cargo:'scrap wire tape cloth parts gloves',
+  garage:'fuel service parts tape rag gloves wrench scrap',luggage:'water crackers ticket soap sewing scarf cloth'
+})
+export const wild=lists({
+  woodland:'mushroom herbs mushroom apple worms bouquet',
+  berry:'berries berries apple pear',
+  crops:'carrot potato onion tomato carrot potato',
+  garden:'seed herbs bouquet compost tomato carrot',
+  car:'wrench coins fuel cassette tape apple',
+  library:'diary book token tape letter postcard cell',bag:'diary letter apple sandwich postcard scarf watch',
+  scrap:'wire coins cassette wrench'
+})
+export const shopChances={shelf:1,dispatch:1,market:.9,rack:.8,bench:.76,fridge:1,files:.74,desk:.73,bookcase:.62,
+  till:1,industrial:.65,clothing:.86,counter:.74,pallet:.41,cabinet:.72,wardrobe:.69}
+export const relief=lists({
+  medical:'kit serum',food:'tonic juice cell water',clothes:'boots vest ruck trainers',
+  tools:'service wrench gloves tape',parts:'cell radio fuse wire',crate:'vest radio bandage',
+  bag:'book book kit ruck vest'
+})
+export const motoring=lists({
+  motor:'wax airhorn handbook chains spare jack chains spare dice',
+  car:'dice pine eightball jack spare handbook wax airhorn chains',hardware:'jack chains'
+})
+export const chillers={
+  coffee:'dairy',bakery:'dairy',pub:'drinks',butcher:'chilledMeat',medical:'dispensary',
+  laboratory:'dispensary',grocery:'cold',restaurant:'cold',farm:'cold'
+}
+const specialty={police:'uniform',rescue:'rescue',sporting:'outdoors'}
+const written={desk:'paper',files:'paper',bookcase:'books',till:'till',counter:'counter'}
+const drawerTrades=new Set(['hardware','electronics','auto','clothes','medical','salon','gift','florist','laboratory','bank'])
+const kitchens=new Set(['coffee','bakery','butcher','pub','restaurant','grocery'])
+const workTrades=new Set(['auto','electronics','hardware','medical','laboratory','farm','florist','clothes'])
+const homeDrawer=new Set(['letters','medic','sewingRoom','clocks','cards','painter','radio'])
+const lookup=(table,key)=>Object.hasOwn(table,key)?table[key]:undefined
+
+// Exactly one primary stock source, in physical order. A fridge in a
+// hardware store is still a fridge. A working upper floor or subtenant
+// gets its own place. Company goods stay on sales and freight fittings.
+export function fixtureStock(f){
+  const {fitting:part,place}=f
+  const main=part==='shelf'||part==='dispatch'
+  const home=lookup(homes,place),shop=lookup(trades,place)
+  const company=main&&lookup(companies,f.company)
+  const line=company?.stock||home||shop
+  if(f.post)return fittings.mail
+  if(part==='fridge')return fittings[lookup(chillers,place)||(home?'pantry':'cold')]
+  if(part==='washbasin')return pools.wash
+  if(part==='wardrobe'||part==='clothing')return place==='clothes'?shop:pools.clothes
+  if(part==='trunk')return fittings.luggage
+  if(part==='locker')return f.kind==='medical'?pools.medical:fittings.luggage
+  if(Object.hasOwn(written,part))return fittings[written[part]]
+  if(part==='shelf'&&Object.hasOwn(specialty,f.issue))return fittings[specialty[f.issue]]
+  if(main)return line
+  if(kitchens.has(place)){
+    if(part==='cabinet')return place==='grocery'?fittings.larder:fittings.kitchen
+    if(part==='bench')return place==='butcher'||place==='coffee'?shop:fittings.kitchenPrep
+  }
+  if(part==='bench')return workTrades.has(place)?shop:place==='workshop'?fittings.garage:pools.tools
+  if(part==='cabinet')return homeDrawer.has(place)?home:drawerTrades.has(place)?shop:fittings.drawers
+  if(part==='pallet'||part==='industrial')return shop||fittings.cargo
+  if(part==='rack'&&home)return fittings.larder
+  if(part==='market'||part==='displayCase'||part==='rack')return line
+}

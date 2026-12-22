@@ -42,3 +42,20 @@ const stories=['meal','traveller','letters','garden','radio','medic','birdwatch'
   'clocks','cards','lateShow','bottling','pieDay','departure','painter','seedlings']
 export {placeTypes,stories}
 export const homeStory=room=>stories[hash(room.id+'/home',room.salt||0)%stories.length]
+
+export function identity(room){
+  const place=placeKind(room)
+  return place==='home'?homeStory(room):place
+}
+
+// Called at generation time, before any search. Only the ground-floor
+// counter is issued this tag. Upstairs tenants and desks cannot inherit it.
+const frontages={
+  police:['police','Police equipment locker'],weapons:['sporting','Sporting arms rack'],
+  fire_station:['rescue','Fire rescue kit']
+}
+export function frontStock(room){
+  if(room.level||room.hall||room.ghost||!Object.hasOwn(frontages,room.business))return
+  const [issue,issueName]=frontages[room.business]
+  return {issue,issueName}
+}
