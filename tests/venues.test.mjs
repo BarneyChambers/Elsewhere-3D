@@ -1,3 +1,4 @@
+import {transport} from '../src/venues/transport.js'
 import {dressFurniture,placeFind} from '../src/interior-props.js'
 import {stations} from '../src/venues/field-stations.js'
 import {homes} from '../src/venues/homes.js'
@@ -387,8 +388,8 @@ test('public services keep their occupant, original counter and a working floor 
 })
 
 test('opening service doors and both handles fit the whole doorway',()=>{
-  for(const {id,home,field} of [...services,...homes,...stations]){
-    const w=home||field?1.42:1.83,{data}=venueDoor(id,w)
+  for(const {id,home,field} of [...services,...homes,...stations,...transport]){
+    const w=home||field||id==='air-cargo'?1.42:1.83,{data}=venueDoor(id,w)
     assert.ok(data.every(Number.isFinite))
     let grips=0
     for(let i=0;i<data.length;i+=STRIDE){
@@ -458,4 +459,29 @@ test('toolboxes and pickups stay on tables and never balance above machine housi
   dressFurniture(mesh,room,{scene:'hardware'})
   assert.equal(mesh.n,0)
   placeFind({loot:()=>assert.fail('unsupported pickup')},room,'hardware')
+})
+
+test('the airport freight hall retains its employer, central door and curved supporting spans',()=>{
+  geometry(transport[0],81,75,0)
+  const {room,door,sector}=inspectVisit('air-cargo')
+  assert.equal(room.p.length,4)
+  assert.equal(door.venueLeaf,'air-cargo')
+  assert.equal(room.roof.bays.length,2)
+  assert.ok(room.fittings.some(f=>f.machine==='air-cargo'))
+  assert.equal(companies[room.company].name,room.name)
+  assert.ok(sector.containers.some(c=>c.id===room.id+'/shelf'&&c.company===room.company))
+})
+
+test('day and night services use separate shop and motel doors at the same highway stop',()=>{
+  geometry(transport[1],10,8,0)
+  geometry(transport[2],13,9,0)
+  const {room:motel}=inspectVisit('motel')
+  const {room:shop}=inspectVisit('service-station')
+  assert.equal(motel.id.split('/room/')[0],shop.id.split('/kiosk')[0])
+  assert.equal(motel.layout,'motel')
+  assert.ok(motel.fittings.some(f=>f.type==='bed'))
+  assert.ok(motel.zones.some(z=>z.role==='bathroom'&&z.door))
+  assert.equal(shop.business,'convenience')
+  assert.ok(shop.fittings.some(f=>f.machine==='service-station'))
+  assert.ok(shop.counter)
 })

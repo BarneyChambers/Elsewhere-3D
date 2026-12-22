@@ -75,7 +75,10 @@ const routes=[
   ['wind-power','Survey-ae7c4dfd',-33032.1369,-25573.09664,-2.6074,-0.1898,'p2/-8/-6~p2/-9/-6/farm8/shed'],
   ['solar-power','Survey-ae7c4dfd',-24804.67941,-26932.77022,1.2118,-0.1477,'p2/-6/-6~p2/-6/-7/farm2/shed'],
   ['weather-station','barney',20005.99383,22339.24239,1.0659,-0.14,'p1/1/1~p1/2/2/farm15/shed'],
-  ['sawmill','barney',20311.49319,22676.7476,-2.0966,-0.2195,'p1/1/1~p1/2/2/farm16/shed']
+  ['sawmill','barney',20311.49319,22676.7476,-2.0966,-0.2195,'p1/1/1~p1/2/2/farm16/shed'],
+  ['air-cargo','Halcyon',20435.40621,-1521.66561,2.7092,-0.14,'p0/0/0/cargo/warehouse4'],
+  ['motel','Survey-8d8afa50',-11034.56266,-18399.22669,-0.358,-0.1699,'highway/p0/-1/0~p0/0/0:45/stop/0/room/01'],
+  ['service-station','Survey-8d8afa50',-11061.97125,-18398.49939,-0.358,-0.1725,'highway/p0/-1/0~p0/0/0:45/stop/0/kiosk']
 ]
 
 export const buildingVisits=new Map(routes.map(([id,seed,x,z,yaw,pitch,parcel,floor])=>

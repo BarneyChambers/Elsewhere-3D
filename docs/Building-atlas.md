@@ -79,3 +79,6 @@ Add a query from the last column to the game URL. Each visit starts a fresh Expl
 | Solar power house | Solar power house | Survey-ae7c4dfd | -24804.7, -26932.8 | `?capture=off&visit=building-solar-power` |
 | Weather station | Weather station | barney | 20006.0, 22339.2 | `?capture=off&visit=building-weather-station` |
 | Sawmill | Sawmill | barney | 20311.5, 22676.7 | `?capture=off&visit=building-sawmill` |
+| Air freight terminal | Daybreak Fruit Co. | Halcyon | 20435.4, -1521.7 | `?capture=off&visit=building-air-cargo` |
+| Roadside motel | Daybreak Motel 01 | Survey-8d8afa50 | -11034.6, -18399.2 | `?capture=off&visit=building-motel` |
+| Highway service station | Daybreak Services | Survey-8d8afa50 | -11062.0, -18398.5 | `?capture=off&visit=building-service-station` |
