@@ -428,7 +428,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [street visits](src/venues/visits.js)
 - **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
 - **Source** [public leases](src/venues/leases.js) · [community buildings](src/venues/community.js) · [community rooms](src/venues/community-rooms.js)
-- **Source** [sport and recreation](src/venues/sport.js) · [sports equipment and court lines](src/venues/sport-rooms.js)
+- **Source** [sport and recreation](src/venues/sport.js) · [sports equipment](src/venues/sport-rooms.js) · [gymnasium court and spectator deck](src/venues/gymnasium.js) · [basketball fixtures](src/venues/basketball.js) · [gymnasium checks](tests/gymnasium.test.mjs)
 - **Source** [works and depots](src/venues/industry.js) · [factory entrances](src/venues/factory-front.js) · [industrial machinery](src/venues/machines.js)
 - **Source** [hospitality and the cycle showroom](src/venues/hospitality.js) · [hospitality and cycling fixtures](src/venues/guest-fixtures.js)
 - **Source** [specialist shops](src/venues/specialty.js) · [shop displays and equipment](src/venues/specialty-fixtures.js)

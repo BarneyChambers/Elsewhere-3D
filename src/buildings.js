@@ -5,6 +5,7 @@ import {transportFront} from './venues/transport.js'
 import {fieldFront} from './venues/field-stations.js'
 import {homeFront} from './venues/homes.js'
 import {serviceFront} from './venues/services.js'
+import {gymOpening} from './venues/gymnasium.js'
 import {mallAtrium} from './venues/mall.js'
 import {ceilingHoles} from './gallery.js'
 import {farmFront} from './venues/farm-front.js'
@@ -505,6 +506,7 @@ export function building(tile,f){
 
 
     if(venue?.model.id==='mall')room.gallery=mallAtrium(venue,s)
+    if(venue?.model.id==='gymnasium')room.gallery=gymOpening(venue,s)
     m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)
     room.walls=roomWalls(f)
   }
