@@ -39,7 +39,7 @@ export class Soundscape{
   }
 }
 
-export function listen(g,z,ground,sounds,step){
+export function listen(g,z,ground,sounds,step,hearing=1){
   let best=0,heard
   const probe={}
   // The last equally strong cue wins. Start there so a sound that cannot
@@ -51,13 +51,14 @@ export function listen(g,z,ground,sounds,step){
     const priority=e.decoy?10:0,age=1+(g.time-e.at)*.37
     if(priority+8/age<=best)continue
     const dy=ground-e.y,d2=dist2(z.p,e.p)+dy*dy*2.25
-    if(d2>=e.radius**2)continue
+    const radius=e.radius*hearing
+    if(d2>=radius**2)continue
     const falloff=4+Math.sqrt(d2)
-    let score=priority+Math.min(8,e.radius/falloff)/age
+    let score=priority+Math.min(8,radius/falloff)/age
     if(score<=best)continue
     // A wall cuts the range, particularly for light footfalls. A siren
     // or a blast still carries up a stairwell or through a closed door.
-    const reach=e.radius*(e.motion?.48:.64)
+    const reach=radius*(e.motion?.48:.64)
     if(reach<8*falloff&&g.space.cast(z.p,ground+1.2,e.p,e.y+.91,.035,g.driving,true,false,null,null,probe)<.999){
       if(d2>=reach*reach)continue
       score=priority+Math.min(8,reach/falloff)/age

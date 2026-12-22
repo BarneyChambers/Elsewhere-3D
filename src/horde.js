@@ -26,6 +26,7 @@ import {gearFabric,recoveredGarment} from './wardrobe/population.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
+import {nightWatch,NIGHT_AGGRESSION,pursuitLimit} from './night-watch.js'
 import {recoilDistance} from './combat.js'
 import {VehicleContacts,infectedWear} from './vehicle-contact.js'
 import {Climbers,clearClimb} from './pursuit-climb.js'
@@ -979,11 +980,11 @@ export class Horde{
     }
     return [x,y]
   }
-  sense(z,d,g,ground=z.floorY??g.space.height(z.p)){
+  sense(z,d,g,ground=z.floorY??g.space.height(z.p),aggression=nightWatch(g)?.night?NIGHT_AGGRESSION:1){
     let check=d<6||z.force&&d<32
     const lit=g.torch||g.vehicles[g.driving]?.headlights
     if(!check){
-      const visibleRange=(lit?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
+      const visibleRange=(lit?43:aggression>1?15*aggression:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
       check=d<visibleRange&&dot(unit(sub(g.p,z.p)),facing(z.yaw))>-.23
     }
     const toward=check?g.space.cast(z.p,ground+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
@@ -991,7 +992,7 @@ export class Horde{
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&!z.metro&&this.flow.crossesWater(z.p,g.p)
     const shared=this.hearing
-    const cue=listen(g,z,ground,shared||this.sounds.events,!shared&&this.sounds.step)
+    const cue=listen(g,z,ground,shared||this.sounds.events,!shared&&this.sounds.step,aggression)
     if(!z.see)z.seenVelocity=undefined
     if(cue?.decoy&&d>3.6){
       if(!z.decoy&&d<=24)signalPursuit(this,z,'investigate',ground)
@@ -1253,6 +1254,12 @@ export class Horde{
     }
     if(g.coopWorld?.following)return
     const underground=!!g.space.metro?.(g.p,g.y)
+    const watch=nightWatch(g),night=!!watch?.night,aggression=night?NIGHT_AGGRESSION:1
+    if(night!==this.night||watch?.evening!==this.evening){
+      this.night=night
+      this.evening=watch?.evening
+      this.cooldown=0
+    }
     if(underground!==this.underground){
       this.underground=underground
       if(!underground)this.stationFields=null
@@ -1355,10 +1362,13 @@ export class Horde{
       // A wave starts with one rally point, even outside sight range.
       // Losing the player behind cover must not move that point with them.
       if(z.force&&!z.rally){z.rally=g.p.slice();z.rallyY=g.y}
-      z.sight-=dt
+      // Reaction, hearing, pursuit memory and attack recovery respond to
+      // night. Contact, impact damage and the dodge window stay physical.
+      const pressureDt=dt*aggression,alertDt=dt/aggression
+      z.sight-=pressureDt
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
-        this.sense(z,distance,g,ground)
+        this.sense(z,distance,g,ground,aggression)
         // Once a wave has swept an upper storey, backtrack through its
         // entrance. The survivor could be hiding on either side of it.
         if(z.force&&!z.see&&!z.decoy&&!z.flight&&base?.stairs&&base.door&&z.alert<9&&
@@ -1366,19 +1376,19 @@ export class Horde{
           const exit=g.space.nearby(base.door,'doors',.15).find(d=>d.id===base.id)
           if(exit)remember(z,add(exit.p,exit.out,1.4),base.y,6)
         }
-        if(visitor)g.coopWorld.sense(z,ground,distance)
+        if(visitor)g.coopWorld.sense(z,ground,distance,aggression)
         if(!z.metro&&g.raids?.actors.size)spotRaider(g,z,ground,distance,openReach)
         const looking=!z.metro&&!low&&windowSense(g,z,distance)
         const opening=!z.metro&&seekWindow(g,z,distance)
         if(looking&&!z.see&&!z.decoy&&!g.effects.obscured(z.p,g.p,g.y))remember(z,g.p,g.y,3.8)
         else if(opening&&(z.alert>0||z.force)&&!z.decoy)z.alert=Math.max(3.8,z.alert)
       }
-      if(z.alert>0&&z.alert<=dt&&!z.force&&!z.flight){
+      if(z.alert>0&&z.alert<=alertDt&&!z.force&&!z.flight){
         z.search=z.searchUntil=z.memoryY=undefined
         z.wander=0
       }
-      z.alert=Math.max(0,z.alert-dt)
-      z.wait-=dt;z.wander-=dt
+      z.alert=Math.max(0,z.alert-alertDt)
+      z.wait-=pressureDt;z.wander-=dt
       if(z.reaction){
         const r=z.reaction
         if(g.time<r.at+r.pause)continue
@@ -1393,6 +1403,7 @@ export class Horde{
         z.speed=0
         continue
       }
+      const pursuit=pursuitLimit(z,night)
       const tracking=chase&&z.see&&!z.decoy
       if(z.notice&&(!chase||z.force||z.flight||z.attack>0||z.stagger>0||z.missing||tracking&&distance<2.6))z.notice=undefined
       if(!chase&&z.wander<=0){
@@ -1408,7 +1419,7 @@ export class Horde{
       const entry=chase&&!listening&&!z.metro&&approachWindow(g,z)
       if(z.ingress){z.notice=undefined;continue}
       if(!chase){
-        if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
+        if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47*aggression
       }else if(!listening){
         const indoor=entry||(base?floorDestination(g,z,base,building,aim,aimY):null)
         // Use the open entrance directly when a higher floor is hiding
@@ -1431,12 +1442,12 @@ export class Horde{
         else if(tracking&&!close&&!elevated&&!base&&!z.flight&&Math.abs(dz)<1){
           u=steerPursuit(g,z,u,distance,ground,this.shared?.bins||this.bins,key)
         }
-        // Investigation can slow down the chase. Darkness, searching and
-        // pressure from neighbours cannot exceed this actor's own pace.
+        // Search a smaller area at a walk. Only direct pursuit calls for
+        // the full sprint, including the swift night runners.
         if(tracking||Math.abs(ground-aimY)>.66||dist2(z.p,aim)>(z.decoy?.9:.21)){
-          speed=z.search?Math.min(1.45,z.pursuit):tracking||z.force&&!z.decoy?z.pursuit:Math.min(z.pursuit,z.pace*(g.dark?1.14:1))
+          speed=z.search?Math.min(1.45,pursuit):tracking||z.force&&!z.decoy?pursuit:Math.min(pursuit,z.pace*(g.dark?1.14:1))
         }
-        if(entry)speed=Math.min(z.pursuit,dist(z.p,entry)*3.8)
+        if(entry)speed=Math.min(pursuit,dist(z.p,entry)*3.8)
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
         if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
       }
@@ -1453,7 +1464,7 @@ export class Horde{
       if(nearer){
         u=unit(sub(friend.p,z.p))
         if(range<(close?.865:1.08)**2)speed=0
-        else if(friend===victim)speed=z.pursuit
+        else if(friend===victim)speed=pursuit
       }
       if(z.attack>0){
         const swing=z.attack
@@ -1494,7 +1505,7 @@ export class Horde{
       if(z.notice&&(z.attack>0||z.flight||brace||entry||other))z.notice=undefined
       // Hold an idle bearing. At home the direction vector is zero and
       // atan2(0,-0) would turn every quiet street towards due south.
-      if(z.notice)speed=orient(z,heading(u),speed,dt)
+      if(z.notice)speed=orient(z,heading(u),speed,pressureDt)
       else if(chase||speed||other){
         // Most pursuit steps adjust the bearing by just a few degrees.
         const target=brace?heading(brace.out)+Math.PI:heading(u)
@@ -1544,7 +1555,7 @@ export class Horde{
       }
       // Resolve crowd steering inside the speed budget. Otherwise the
       // separation vector can launch the front row past a running player.
-      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=dt*(speed<0?PURSUIT_SPEED:z.pursuit*factor)
+      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=dt*(speed<0?PURSUIT_SPEED:pursuit*factor)
       if(travel2>limit*limit){
         const ratio=limit/Math.sqrt(travel2)
         delta[0]*=ratio;delta[1]*=ratio
@@ -1568,7 +1579,7 @@ export class Horde{
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       const metres=dist(p,z.p)
-      const actual=Math.min(z.pursuit,Math.abs(speed)+.56,metres/dt)
+      const actual=Math.min(pursuit,Math.abs(speed)+.56,metres/dt)
       z.speed=mix(z.speed,actual,dt===tickDt?response:decay(0,1,9,dt))
       advanceStride(z,Math.min(metres,actual*dt),low)
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){

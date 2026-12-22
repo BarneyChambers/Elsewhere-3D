@@ -605,9 +605,9 @@ export class CoopWorld{
   }
   // A guest in view can draw pursuit. Reuse the horde's staggered vision
   // schedule instead of doing another visibility pass over every actor.
-  sense(z,ground,distance){
+  sense(z,ground,distance,aggression=1){
     const p=this.peer,g=this.g
-    if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,z.decoy?3.6:p.crouch?7:17)**2&&Math.abs(ground-p.y)<1.08&&
+    if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,z.decoy?3.6:(p.crouch?7:17)*aggression)**2&&Math.abs(ground-p.y)<1.08&&
       g.space.cast(z.p,ground+1,p.p,p.y+1,.065)>.99&&!g.effects.obscured(z.p,p.p,p.y)){
       if(!this.pursued.has(z))signalPursuit(g.horde,z,'spotted',ground)
       this.pursued.add(z)

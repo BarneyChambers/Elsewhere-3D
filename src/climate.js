@@ -10,14 +10,27 @@ const smooth=(a,b,v)=>{
 }
 const period=227,dayLength=1440
 const phase=t=>t-Math.floor(t)
+const latitude=south=>clamp(-south/7500000,-1.065,1.065)
+const tiltAt=(seed,date)=>.278*Math.sin(TAU*(roll(seed+1291)+date/96))
+const halfDay=(lat,tilt)=>dayLength*Math.acos(-Math.tan(lat)*Math.tan(tilt))/TAU
+
+// Declination changes while the clock runs. Solve for the actual crossing
+// of the horizon, so tomorrow's dawn doesn't jump at midnight. The latitude
+// bound keeps the fixed point contractive even at the edge of the atlas.
+export function horizon(seed,day,south,sunset){
+  const lat=latitude(south),noon=(day+.5)*dayLength,sign=sunset?1:-1
+  let at=noon+sign*360
+  for(let i=0;i<6;i++)at=noon+sign*halfDay(lat,tiltAt(seed,at/dayLength))
+  return at
+}
 
 // Ground is [east, south] in Elsewhere metres. A bounded latitude keeps a
 // sunrise and sunset at every playable coordinate, even on faraway seeds.
 export function celestial(seed,clock,south=0){
   const date=clock/dayLength,hour=(phase(date)-.5)*TAU
-  const lat=clamp(-south/7500000,-1.065,1.065)
+  const lat=latitude(south)
   const c=Math.cos(lat),s=Math.sin(lat)
-  const declination=.278*Math.sin(TAU*(roll(seed+1291)+date/96))
+  const declination=tiltAt(seed,date)
   const direction=(angle,tilt)=>{
     const meridian=Math.cos(angle)*Math.cos(tilt),pole=Math.sin(tilt)
     return [-Math.sin(angle)*Math.cos(tilt),c*meridian+s*pole,s*meridian-c*pole]
@@ -25,7 +38,7 @@ export function celestial(seed,clock,south=0){
   const sun=direction(hour,declination)
   const cycle=phase(.477+roll(seed,944)*.087+date/29.53)
   const moon=direction(hour-cycle*TAU,Math.cos(cycle*TAU)*declination+.088*Math.sin(date*TAU/27))
-  const half=dayLength*Math.acos(-Math.tan(lat)*Math.tan(declination))/TAU
+  const half=halfDay(lat,declination)
   return {sun,moon,phase:cycle,day:smooth(-.141,.21,sun[1]),sunrise:720-half,sunset:720+half,
     tilt:lat,sidereal:phase(date*1.00273791+roll(seed+482))*TAU}
 }
