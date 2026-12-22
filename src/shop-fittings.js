@@ -1,3 +1,4 @@
+import {wholesaleBins} from './venues/dispatch.js'
 import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,metal,steel,brass,ivory,potPlant} from './fitting-tools.js'
@@ -8,6 +9,7 @@ const fabrics=[0x754339,0x42596b,0xd3ac89,0x568067,0xc2b4aa,0xd47746,0x334253,0x
 // Each shop bay has a single gameplay container. Space groups of the
 // same product together and thin only this bay after it has been opened.
 function grocery(g,f,s,r,state){
+  if(f.wholesale)return wholesaleBins(g,f,state)
   const {w,d,h}=f,{box,pole,face,rod}=g
   const top=f.produce?h*.72:h,z=d/2
   box(0,-.028,.026,w-.051,.183,d-.08,metal,T.metal)

@@ -1,3 +1,4 @@
+import {dispatchRack,loadingBays} from './dispatch.js'
 import {guestSizes,guestEquipment} from './guest-fixtures.js'
 import {specialtySizes,specialtyEquipment} from './specialty-fixtures.js'
 import {marketSizes,marketEquipment} from './market-fixtures.js'
@@ -35,6 +36,7 @@ export function fitMachines(s){
     if(s.place('table',point(x,z),front,'workshop',{machine},dim))i++
   }
   if(!i)s.island('table',point(.53,.448),'workshop',{machine},dim)
+  loadingBays(s)
 }
 
 const white=0xeae3d1,red=0xaa3f31,green=0x437454,steel=0x83898c,iron=0x3b474e
@@ -358,6 +360,7 @@ export function machinePiece(m,f,y){
   if(Object.hasOwn(serviceSizes,f.machine))return serviceDesk(g,f.machine)
   if(Object.hasOwn(farmToolSizes,f.machine))return farmPiece(g,f.machine)
   switch(f.machine){
+  case 'dispatchRack':return dispatchRack(g,f)
   case 'paint-works':return paint(g)
   case 'spares':return tyres(g)
   case 'frame-shop':return bicycle(g,true)
