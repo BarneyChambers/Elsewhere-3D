@@ -19,7 +19,7 @@ import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
 import {closetPanel} from './wardrobe/closet.js'
 import {tradePanel} from './trade-school.js'
-import {trailPanel} from './trail-library.js'
+import {trailPanel,bindTrailEditor} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
@@ -821,6 +821,7 @@ export function panel(app){
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
   if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
+  if(id==='journal'&&app.group==='Add-ons')bindTrailEditor(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='journal'&&app.group==='Boats')showBoatStage(app)

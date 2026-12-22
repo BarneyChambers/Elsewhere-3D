@@ -173,6 +173,9 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 @media(min-width:2560px) and (min-height:1440px){.journalSheet{--journal-scale:1.55}}
 @media(min-width:3200px) and (min-height:1920px){.journalSheet{--journal-scale:2}}
 .packEditor textarea{box-sizing:border-box;display:block;width:100%;min-height:150px;resize:vertical;background:#0f1716;color:#e5eadf;border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0;font:13px/1.5 Mono,monospace}
+.packEditor .tools .button{min-height:36px;padding:7px 12px;gap:6px}
+.packEditor textarea[aria-invalid=true]{border-color:var(--warm)}
+.packEditor textarea[aria-invalid=true]+#trailStatus{color:var(--warm)}
 .packEditor p,.fieldLog article b,.packEditor h3{overflow-wrap:anywhere}
 .choice{display:flex;align-items:center;gap:17px;padding:17px 16px;background:#0002;border:1px solid var(--line)}
 .choice strong{font-size:21px;letter-spacing:.04em;text-transform:uppercase;font-weight:600}

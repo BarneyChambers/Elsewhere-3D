@@ -17,7 +17,7 @@ import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
-import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
+import {previewPack,readPackFile,packAction,downloadPack,showPackResult} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput,openStudioBuild} from './motor-panel.js'
@@ -1209,6 +1209,7 @@ class App{
         if(k==='mark'){this.show('map',{fieldMark:true});return}
       }
       panel(this)
+      if(k==='preview'||k==='sample')showPackResult($('panel'))
     }
     else if(cmd==='closet'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'){
       if(closetAction(g,k))this.save()
@@ -1539,8 +1540,11 @@ class App{
       }
       if(e.target.id==='trailFile'&&this.panelId==='journal'&&this.group==='Add-ons'){
         const g=this.game,file=e.target.files[0]
-        if(file)readPackFile(g,file).then(()=>{
-          if(this.game===g&&this.panelId==='journal'&&this.group==='Add-ons')panel(this)
+        if(file)readPackFile(g,file).then(changed=>{
+          if(changed&&this.game===g&&this.panelId==='journal'&&this.group==='Add-ons'){
+            panel(this)
+            showPackResult($('panel'))
+          }
         })
         return
       }
