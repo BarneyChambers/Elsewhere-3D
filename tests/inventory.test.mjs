@@ -529,7 +529,7 @@ test('recovered clothing has the same dye before and after pickup for each survi
   assert.notEqual(swatches[0],swatches[1])
 })
 
-test('original supplies show their wearable dye in the pack and keep their painted shop art',()=>{
+test('original supplies use the same pattern and cut in the pack and on the survivor',()=>{
   const g=world({mode:'explore'})
   for(const rig of ['hiker','female-mechanic','fisherman']){
     g.outfit=rig
@@ -538,7 +538,9 @@ test('original supplies show their wearable dye in the pack and keep their paint
       const art=packStamp(g,id),worn=visibleWardrobe(g).items.find(i=>i.id===inventoryGear[id])
       const dark=scale(worn.color,.78).toString(16).padStart(6,'0')
       assert(decodeURIComponent(art).includes('#'+dark),rig+' '+id)
-      assert.notEqual(art,stamp(id))
+      g.fabrics={[id]:{color:worn.color^0xffffff,pattern:worn.pattern}}
+      assert.notEqual(art,packStamp(g,id))
+      g.fabrics={}
     }
   }
 })

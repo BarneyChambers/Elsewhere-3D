@@ -129,7 +129,8 @@ test('rolled outerwear uses its fitted dye and print alongside any independent g
       assert.equal(original.pattern,'woodland')
       assert(decodeURIComponent(art).includes('patternUnits'))
     }
-    assert.match(stamp(id),/background-image:var\(--/)
+    assert.match(stamp(id),/background-image:url\(data:image\/svg\+xml,/)
+    assert.equal(art,packStamp({fabrics:{[id]:original}},id))
     assert.equal(g.wearFrom(drop,id),1)
     const h=resume(g)
     assert.deepEqual(fabric(worn(h,cut)),original)

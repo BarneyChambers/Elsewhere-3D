@@ -53,9 +53,11 @@ export async function compile({lightingCheck=false,textPreview}={}){
   if(!original.includes('const url = shareViewLink('))throw Error('Check the Elsewhere view link integration')
   const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
-  const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
-    camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}
-  const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
+  const art={picture:'epic',title:'word',armory:'armory',touring:'touring',wildlife:'wildlife'}
+  // The old pack sheets remain in the source art archive. Exclude them
+  // from both CSS and the generic texture loader in the offline game.
+  const archive=['kit','field','depot','storage','pantry','camp','aid','supply','market','kitchen','keepsakes','parcels','sleeves','motoring']
+  const uiImages=new Set(['dusk','sky',...archive,...Object.values(art)].map(n=>n+'.webp'))
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).sort().filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
