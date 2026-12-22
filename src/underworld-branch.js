@@ -35,10 +35,10 @@ export function buildBranch(tile,f){
   const ink=clean?0xbdecff:wet?0xbaf8e4:0xffdda3
   const box=(x,z,y,w,h,d,c,t=T.metal,batch=m)=>batch.box(q(x,z),y,w,h,d,c,t,u,true)
   let serial=0
-  function floor(p,structure,clearance){
+  function floor(p,structure,clearance,detail){
     const box=bounds(p),id=b.id+'/floor'+serial++
     if(hits(tile.box,box))tile.underground.push({id,box,p,kind:'metro',stacked:true,
-      structure,clearance,branch:b.id,code:b.code,datum:top,site:name})
+      structure,clearance,branch:b.id,code:b.code,datum:top,site:name,...(b.type==='bunker'&&{bunker:true,...detail})})
   }
   // One sector owns each static element. Floor polygons also reach the
   // other side of a sector seam so that a step never snaps up to daylight.
@@ -71,9 +71,9 @@ export function buildBranch(tile,f){
   }
   // Each edge has a sorted list of actual openings in local metres.
   // Where two rooms meet only one of them lays the common wall.
-  function room(a,c,d,e,y,h,edges={}){
+  function room(a,c,d,e,y,h,edges={},detail){
     const x=(a+d)/2,z=(c+e)/2,w=d-a,l=e-c
-    floor(rect(q(x,z),u,w+.014,l+.014),{start:y},h)
+    floor(rect(q(x,z),u,w+.014,l+.014),{start:y},h,detail)
     if(owns(x,z)){
       box(x,z,y-.18,w,.18,l,wet?0x536361:0x716e62,clean?T.ceramic:T.slab)
       box(x,z,y+h,w,.14,l,0x615e54,T.concrete)
@@ -282,7 +282,7 @@ function lowerWorks(k){
   guards('patrol',y,[[-6,49],[-5,55],[1,exit+1],[10,exit+2],[18,exit+3]])
   // The return run passes beneath the live service floor. The intake
   // gallery and the security vestibule have two separate approaches.
-  room(-14,16,4,44,y,5.6,{s:[[-8,-4]],e:[[18,22],[38,42]]})
+  room(-14,16,4,44,y,5.6,{s:[[-8,-4]],e:[[18,22],[38,42]]},{planName:'Intake'})
   for(const z of [20,30,40])lamp(-6,z,y+5.31,z===30)
   panel(-6,16.17,y+2.2,9.13,1.23,store+'   /   '+b.code,'s',colour)
   for(const x of [-11,1])machine(x,30,y,'plant',x===1?5:4)
@@ -306,9 +306,10 @@ function lowerWorks(k){
     stripe(q(4,z+.97),q(36,z+.97),y)
   }
   room(36,16,47,44,y,5.2,{w:[[18,22],[38,42]],e:[[29.16,30.84,2.35]],
-    s:b.type==='bunker'?[[40.66,42.34,2.35]]:[]})
-  room(47,21,63,39,y,5.2,{w:true})
+    s:b.type==='bunker'?[[40.66,42.34,2.35]]:[]},{planName:'Security hall'})
   const p=q(47,30),a=q(47,29.16),c=q(47,30.84),id=b.id+'/security'
+  const first=tile.solids?.length
+  room(47,21,63,39,y,5.2,{w:true},{planName:'Secure store',refuge:id})
   if(tile.owns(p)){
     const doors=tile.metroDoors??=[]
     doors.push({id,p,a,b:c,u:v,out:[-u[0],-u[1]],w:1.68,y,name:b.code+'   SECURITY',kind:'metro',metro:true,store:false})
@@ -331,6 +332,7 @@ function lowerWorks(k){
     for(const t of [-1,1])stripe(q(58,z+t),q(61.5,z+t),y,.19)
     if(owns(62.3,z))box(62.3,z,y,.77,2.1,2.4,slate,T.louver)
   }
+  if(b.type==='bunker'&&tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].refuge=id
   guards('watch',y,[[39,18],[40,23],[43,26],[38,28],[41,33],[43,37],[39,41],[44,42]])
   guards('detail',y,[[49,28],[50,32],[54,30],[55,27],[56,34],[58,32],[60,30]])
   if(b.depth>=32)guards('red',y,[[49,26],[50,34],[52,28],[53,32],[57,28],[58,30]])

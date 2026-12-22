@@ -13,11 +13,12 @@ export function buildShelter(k){
   const {tile,branch:b,q,u,v,room,box,stripe,panel,lamp,owns,low:y}=k
   const {base:m,near:n}=tile
   const id=b.id+'/shelter',a=q(40.66,44),c=q(42.34,44)
-  room(37,44,46,50,y,3.48,{n:true,s:[[39.6,43.4]]})
-  room(35,50,48,72,y,4.35,{n:[[37,46,3.48]],e:[[54,56],[68,70]],s:[[39.6,43.4]]})
-  room(48,50,63,65,y,4.35,{w:true,s:[[53.4,57.6]]})
-  room(48,65,63,72,y,4.35,{w:true,n:true,s:[[54,57]]})
-  room(35,72,63,81,y,4.35,{n:true})
+  const first=tile.solids?.length
+  room(37,44,46,50,y,3.48,{n:true,s:[[39.6,43.4]]},{refuge:id})
+  room(35,50,48,72,y,4.35,{n:[[37,46,3.48]],e:[[54,56],[68,70]],s:[[39.6,43.4]]},{refuge:id,planName:'Dormitory'})
+  room(48,50,63,65,y,4.35,{w:true,s:[[53.4,57.6]]},{refuge:id,planName:'Mess'})
+  room(48,65,63,72,y,4.35,{w:true,n:true,s:[[54,57]]},{refuge:id,planName:'Radio'})
+  room(35,72,63,81,y,4.35,{n:true},{refuge:id,planName:'Water and air'})
   if(owns(41.5,44)){
     const doors=tile.metroDoors??=[]
     doors.push({id,p:q(41.5,44),a,b:c,u,out:v.map(t=>-t),w:1.68,y,
@@ -134,4 +135,6 @@ export function buildShelter(k){
   }
   for(const x of [37,41.5,46,51,56,61])lamp(x,75,y+3.93)
   panel(41.5,80.817,y+2.26,2.771,.583,'WATER','n',blue)
+  // Conceal outlines of bunks, machinery and walls together with the floor.
+  if(tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].refuge=id
 }

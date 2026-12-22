@@ -46,10 +46,12 @@ export function mapPlaces(g,center,objective,labels,pinName){
 
 const arrow=(action,text,name)=>`<button type="button" class="square" data-map="${action}" aria-label="${name}" title="${name}">${text}</button>`
 export const mapHint='Choose a place or pin a point on the map. Drag to pan or scroll to zoom.'
-export function mapControls(){
+export function mapControls(floorKey){
   const keys=phrase('map.keyboard','On the map, move with {move}. Use {closer} / {further} to zoom, {pin} to pin, {home} to centre on you and {clear} to clear.',{
     move:['west','north','south','east'].map(keyName).join(' '),closer:keyName('zoomIn'),further:keyName('zoomOut'),
     pin:keyName('pin'),home:keyName('home'),clear:keyName('unpin')})
+  const navigation=['north','west','south','east','home','zoomIn','zoomOut']
+  const floorKeys=floorKey?`<div id="floorKeys" class="note" data-keys="${ariaKeys(navigation)}">Move with ${esc(navigation.slice(0,4).map(keyName).join(' '))}. Use ${esc(keyName('zoomIn'))} / ${esc(keyName('zoomOut'))} to zoom and ${esc(keyName('home'))} to centre on you.</div>`:''
   return `<div class="mapGrid">
     <div class="mapFrame">
       <canvas id="fieldmap" tabindex="0" role="group" aria-label="Local street map, north up" aria-describedby="mapKeys mapPosition routestatus" aria-keyshortcuts="${ariaKeys(['north','west','south','east','pin','home','unpin','zoomIn','zoomOut'])}">Use the map controls to choose a destination.</canvas>
@@ -64,7 +66,9 @@ export function mapControls(){
       <div class="mapNudge">
         ${arrow('out','−','Zoom out')}${arrow('in','+','Zoom in')}
         <button type="button" data-map="pin" class="button">Pin centre</button>
+        ${floorKey?'<button type="button" data-map="home" class="button" aria-label="Centre on you">You</button><button type="button" data-map="fit" class="button">Fit floor</button>':''}
       </div>
+      ${floorKey?floorKey+floorKeys:''}
       <div class="note" id="mapKeys">${esc(keys)}</div>
       <label>Nearby and saved places<select id="mapPlace"></select></label>
       <button type="button" class="button" id="mapPinPlace" data-map="place">Pin selected place</button>
@@ -158,6 +162,14 @@ export class MapControls{
   }
   act(action){
     const m=this.map
+    if(m.onFloor){
+      if(action==='pin'||action==='clear'||action==='place')return
+      if(action==='fit'){
+        m.center=m.bunker.centre.slice();m.zoom=1
+        m.draw();this.announce('Whole floor. '+this.position())
+        return
+      }
+    }
     if(Object.hasOwn(moves,action)){
       const step=Number($('mapStep')?.value)||25
       m.center=m.center.map((x,i)=>x+moves[action][i]*step)

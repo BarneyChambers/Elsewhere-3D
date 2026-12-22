@@ -843,7 +843,12 @@ class App{
     if(fromPause)this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
-    if(id==='map')this.map?.dispose()
+    if(id==='map'){
+      // A journal pin or a return from Inspect needs the street view.
+      // Only direct openings from play follow an underground floor.
+      if(this.panelId&&!data)data={surface:true}
+      this.map?.dispose()
+    }
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.treated=this.circuitResult=null

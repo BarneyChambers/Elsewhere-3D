@@ -477,6 +477,41 @@ label.setting+.note{margin-top:9px}
  .sheet .mapRoute .button,.sheet .mapTools .button{padding-inline:9px}
 }
 
+/* The underground sheet uses the same keyboard and touch controls as
+   the field map. Pinning and directions belong to the surface only. */
+.floorTools,.floorTools [role=group]{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.floorTools{justify-content:space-between}
+.floorTools [aria-pressed=true]{background:var(--fill);color:#171a14;border-color:var(--warm)}
+.floorTools [aria-pressed=true]:hover{background:#ffa765;color:#171a14}
+.mapGrid:not(.floorView) :is([data-map=fit],[data-map=home],#floorKey,#floorKeys),
+.floorView :is([data-map=pin],#mapKeys,#mapPinPlace,.mapCursor),
+.floorView #mapControls>label{display:none}
+#panel .floorView #fieldmap{cursor:grab}
+#panel .floorView #fieldmap:active{cursor:grabbing}
+#floorHere{font-size:16px;line-height:1.2;margin-right:auto;margin-left:8px}
+#floorHere b{color:var(--warm)}
+#floorPlaces{display:grid;gap:3px;margin:5px 0 8px}
+#floorPlaces button{
+ display:flex;align-items:center;gap:7px;min-width:0;padding:4px 6px;min-height:33px;
+ background:#173644;border:1px solid #c9e3d522;color:var(--paper);font:500 16px Barlow,sans-serif;text-align:left
+}
+#floorPlaces button:hover{background:#285366}
+#floorPlaces [aria-current]{border-color:var(--warm)}
+#floorPlaces b{
+ flex:none;border:1px solid #a0f6ed;border-radius:50%;width:21px;text-align:center;font:600 13px/19px Mono,monospace
+}
+#floorPlaces small{margin-left:auto;text-align:right;color:#a0f6ed;font-size:15px;text-transform:none;letter-spacing:0}
+#floorKeys{line-height:1.17}
+@container sheet (max-width:650px){
+ .sheet .floorView .mapFrame{min-height:clamp(222px,min(43dvh,100cqw),400px)}
+ .sheet .floorTools .button{padding-inline:6px;font-size:16px;min-height:39px;letter-spacing:.035em}
+ #floorHere{margin:3px 0 0;order:3;width:100%}
+ #floorPlaces button{min-height:42px}
+}
+@container sheet (max-width:335px){
+ .floorTools .button svg{display:none}
+}
+
 /* The visible list can turn with the camera. Assistive readers get each
    new sound once, in a separate status region. */
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -197,20 +197,24 @@ export function metroLocation(g){
   if(!floor)return null
   const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
   const sector=g.space.get(g.p),surface=sector?.underground?.find(s=>s.id===id),refuge=surface?.refuge
+  // A branch can contain its own protected rooms. Passing either
+  // threshold only reveals that room, even if its door closes again.
+  let inside
+  if(refuge){
+    let door
+    for(const d of g.space.metroSectors)door??=d.doors.find(f=>f.id===refuge)
+    if(!door?.out||dot(sub(g.p,door.p),door.out)<0)inside=refuge
+  }
   if(surface?.branch){
     const below=Math.round(surface.datum-y)
-    return {y,depth,title:surface.site,branch:surface.branch,
+    return {y,depth,title:surface.site,branch:surface.branch,...(inside&&{refuge:inside}),
+      ...(surface.bunker&&{bunker:surface.code,room:surface.planName||(surface.structure.a?'Stairs':'Passage')}),
       label:surface.code+' · '+(below>0?below+' m below rail':'Rail access')}
   }
-  if(refuge){
-    // The first strip of shelter floor starts just outside the locked
-    // door. Keep the plan secret until the player actually passes it.
-    let door,title='Underground'
-    for(const d of g.space.metroSectors){
-      door??=d.doors.find(f=>f.id===refuge)
-      for(const s of d.metroStops||[])if(refuge===s.id+'/refuge')title=s.name
-    }
-    if(!door?.out||dot(sub(g.p,door.p),door.out)<0)return {y,depth,title,label:'Refuge',refuge}
+  if(inside){
+    let title='Underground'
+    for(const d of g.space.metroSectors)for(const s of d.metroStops||[])if(refuge===s.id+'/refuge')title=s.name
+    return {y,depth,title,label:'Refuge',refuge}
   }
   for(const d of g.space.metroSectors)for(const s of d.metroStops||[]){
     if(!id.startsWith(s.id+'/floor'))continue
@@ -237,27 +241,38 @@ const metroPx=5,planSide=480
 function revealed(space,metro,id){
   return metro.branch===id||metro.refuge===id||space.open.has(id)&&!space.blocked.has(id)
 }
-function printPlan(card,sectors,x,z,y,space,metro){
-  const {c}=card,o=[x/metroPx,z/metroPx],lines=new Map(),stairs=[]
-  const refuges=card.refuges=new Map()
-  function hidden(id){
+// The field map and the cached HUD sheet share the same surveyed floors,
+// current height and door visibility. Never infer a room from a street lot.
+export function metroPlan(sectors,space,metro,y=metro.y){
+  const lines=new Map(),refuges=new Map(),floors=[],walls=[],stairs=[],platforms=[]
+  function visible(id){
+    if(!id)return true
     if(!refuges.has(id))refuges.set(id,revealed(space,metro,id))
-    return !refuges.get(id)
+    return refuges.get(id)
   }
-  c.setTransform(1,0,0,1,0,0)
-  c.fillStyle='#0c1922';c.fillRect(0,0,planSide,planSide)
-  c.setTransform(metroPx,0,0,metroPx,planSide/2,planSide/2)
-  c.lineCap='round';c.lineJoin='round'
   for(const d of sectors)for(const f of d.features)if(f.underworld)lines.set(f.id,f.underworld)
-  for(const d of sectors)for(const s of d.underground){
-    const {a,b,start,end=start}=s.structure
-    if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
-    if((s.refuge||s.branch)&&hidden(s.refuge||s.branch))continue
-    const line=lines.get(s.id)
-    if(!line&&a&&Math.abs(start-end)>.24*dist(a,b)){
-      stairs.push(s)
-      continue
+  for(const d of sectors){
+    for(const s of d.underground){
+      const {a,b,start,end=start}=s.structure
+      if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
+      if(!visible(s.branch)||!visible(s.refuge))continue
+      if(!lines.has(s.id)&&a&&Math.abs(start-end)>.24*dist(a,b))stairs.push(s)
+      else floors.push(s)
     }
+    for(const wall of d.solids){
+      if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
+      if(visible(wall.branch)&&visible(wall.refuge))walls.push(wall)
+    }
+    for(const s of d.metroStops||[])for(const deck of s.platforms)
+      if(Math.abs(deck.y+.3-y)<=1.6)platforms.push({s,deck})
+  }
+  return {floors,stairs,walls,platforms,lines,refuges}
+}
+
+export function drawMetroPlan(c,{floors,stairs,walls,platforms,lines},o){
+  c.lineCap='round';c.lineJoin='round'
+  for(const s of floors){
+    const {a,b}=s.structure,line=lines.get(s.id)
     // The raised island, carriage floors and the lower track bed occupy
     // complementary polygons. Honour cut-outs for trains and stairwells.
     fill(c,s,o,line||s.holes?.length>1?'#365462':'#78989d')
@@ -274,14 +289,9 @@ function printPlan(card,sectors,x,z,y,space,metro){
     for(const x of [-1.3,.4,2.1])chevron(c,q,x,.75,paper)
   }
   c.beginPath()
-  for(const d of sectors)for(const wall of d.solids){
-    if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
-    if((wall.refuge||wall.branch)&&hidden(wall.refuge||wall.branch))continue
-    path(c,[wall.a,wall.b],o)
-  }
+  for(const wall of walls)path(c,[wall.a,wall.b],o)
   c.lineWidth=.61;c.strokeStyle='#e4eddc';c.stroke()
-  for(const d of sectors)for(const s of d.metroStops||[])for(const deck of s.platforms){
-    if(Math.abs(deck.y+.3-y)>1.6)continue
+  for(const {s,deck} of platforms){
     for(const sign of [-1,1])if(deck.open[sign<0?0:1]){
       const q=basis(sub(s.centre,o),[sign*deck.u[0],sign*deck.u[1]])
       c.beginPath();c.moveTo(...q(28,0));c.lineTo(...q(32,0))
@@ -312,7 +322,12 @@ function gatherPlan(chart,canvas,g,metro,x,z){
     const sectors=[],extent=HALF+planSide/(2*metroPx)+36
     for(const d of g.space.metroSectors)
       if(Math.abs(d.origin[0]-x/metroPx)<extent&&Math.abs(d.origin[1]-z/metroPx)<extent)sectors.push(d)
-    printPlan(card,sectors,x,z,y,g.space,metro)
+    const plan=metroPlan(sectors,g.space,metro,y),{c}=card
+    card.refuges=plan.refuges
+    c.setTransform(1,0,0,1,0,0)
+    c.fillStyle='#0c1922';c.fillRect(0,0,planSide,planSide)
+    c.setTransform(metroPx,0,0,metroPx,planSide/2,planSide/2)
+    drawMetroPlan(c,plan,[x/metroPx,z/metroPx])
     card.sectors=new WeakSet(g.space.metroSectors)
     card.count=g.space.metroSectors.size
     card.x=x;card.z=z;card.y=y;card.stamp=++chart.stamp
@@ -381,8 +396,8 @@ function course(c,path,index,x,z,px,next,mx,my){
   c.restore()
 }
 
-function survivor(c,yaw){
-  c.save();c.translate(centre,centre);c.rotate(yaw)
+export function survivor(c,yaw,x=centre,y=centre){
+  c.save();c.translate(x,y);c.rotate(yaw)
   c.beginPath();c.moveTo(0,0);c.arc(0,0,55,-1.571-.47,-1.571+.47);c.closePath()
   c.fillStyle='#ffc45c42';c.fill()
   c.beginPath();c.moveTo(0,-22);c.lineTo(15,17);c.lineTo(0,10);c.lineTo(-15,17);c.closePath()

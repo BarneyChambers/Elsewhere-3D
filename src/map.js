@@ -1,6 +1,7 @@
 import {noteColours} from './field-log.js'
 import {bindings} from './key-bindings.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
+import {bindFloor,bunkerPlan,drawFloor,floorKey,floorTools} from './bunker-plan.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {isPedal} from './cycles/catalogue.js'
@@ -251,10 +252,13 @@ export class FieldMap{
     if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
     this.center=(app.data?.fieldMark&&this.g.marker||line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
+    if(!this.source&&!app.data?.fieldMark&&!app.data?.surface)this.bunker=bunkerPlan(this.g)
+    this.onFloor=!!this.bunker
     this.controls=new MapControls(this)
     this.routeTicket=0
   }
   get title(){
+    if(this.onFloor)return this.bunker.here.bunker+' bunker'
     const vehicle=this.source?.ad||this.source?.motor
     return vehicle?carName(vehicle):this.source?.shop?.name||this.g.street||this.g.town
   }
@@ -297,10 +301,10 @@ export class FieldMap{
   html(){
     const v=this.source?.motor,ad=this.source?.ad
     const fuel=v&&!isPedal(v)?esc(fuelPercent(v))+'% fuel · ':''
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+fuel+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
-      ${mapControls()}
-      <div class="split mapRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
+    return `${this.bunker?floorTools(this.bunker):''}<div class="split mapTools" id="surfaceTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+fuel+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':mapHint}</div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findBoat','boat','Find a boat nearby')+square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${this.bunker?'':button('atlas','World atlas','map')}</div></div>
+      ${mapControls(this.bunker&&floorKey(this.bunker,this.g.p))}
+      <div class="split mapRoute" id="surfaceRoute"><div id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.routeControl()}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -332,6 +336,7 @@ export class FieldMap{
       })
     }
     this.controls.bind(canvas,schedule)
+    if(this.bunker)this.floorView=bindFloor(this,canvas)
     canvas.onpointerdown=e=>{
       drag={x:e.offsetX,y:e.offsetY,p:this.center};canvas.setPointerCapture(e.pointerId)
     }
@@ -342,7 +347,8 @@ export class FieldMap{
     canvas.onpointerup=e=>{
       if(!drag)return
       if(Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5){
-        this.pin([this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k])
+        if(this.onFloor)this.floorView.tap([e.offsetX,e.offsetY])
+        else this.pin([this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k])
       }else this.controls.announce(this.controls.position(),240)
       drag=null
     }
@@ -359,6 +365,7 @@ export class FieldMap{
   // never let the last field view keep a released game and its sectors alive.
   dispose(){
     this.controls.dispose()
+    this.floorView?.dispose();this.floorView=null
     if(this.frame!=null)cancelAnimationFrame(this.frame)
     if(this.app.map===this){
       this.app.map=null
@@ -367,7 +374,7 @@ export class FieldMap{
       if(choice)choice.onchange=null
       if(el)el.onkeydown=el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
     }
-    this.frame=this.g=this.source=this.extent=this.sheet=this.path=null
+    this.frame=this.g=this.source=this.extent=this.sheet=this.path=this.bunker=null
   }
   pin(point,name){
     this.clearAddress()
@@ -591,7 +598,10 @@ export class FieldMap{
     if(fs===this.extent)this.sheet=sheet
     return sheet
   }
-  scale(w,h){return Math.max(w/1800,h/900,h/294*this.zoom)}
+  scale(w,h){
+    if(this.onFloor)return this.zoom*Math.min((w-44)/this.bunker.width,(h-50)/this.bunker.height)
+    return Math.max(w/1800,h/900,h/294*this.zoom)
+  }
   draw(){
     if(this.frame!=null){cancelAnimationFrame(this.frame);this.frame=null}
     const el=$('fieldmap')
@@ -599,11 +609,16 @@ export class FieldMap{
     const w=this.w=el.clientWidth,h=this.h=el.clientHeight,g=this.g
     if(!w||!h)return
     const c=el.getContext('2d'),k=this.k=this.scale(w,h)
-    this.requestMap(w,h,k)
+    if(!this.onFloor)this.requestMap(w,h,k)
     if(el.width!==w*2)el.width=w*2
     if(el.height!==h*2)el.height=h*2
     c.save()
     c.scale(2,2)
+    if(this.onFloor){
+      drawFloor(this,c)
+      c.restore()
+      return
+    }
     const [cx,cy]=this.center
     const point=p=>[(p[0]-cx)*k+w/2,(p[1]-cy)*k+h/2]
     const shape=(p,closed=false,path=new Path2D())=>{
