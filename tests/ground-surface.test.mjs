@@ -71,6 +71,15 @@ test('long river and forest edges preserve both detailed plants and distant crow
   assert.deepEqual(subdivided,plain)
   // Lock clearance, forage, shadows and the aerial canopy independently
   // of the revised leaf fans and lighter branch tips.
-  assert.equal(plain.placement,'813991294e8fdd7a2b91b2070f49f2377bc1480a0ebf1d7b56d065e86570f0e2')
-  assert.equal(plain.hash,'2fca87e224e8b581271f4ff1c751ab6e79b2e56c766b6fede53b268324aacadd')
+  // The raw doubles in the placement and mesh hash differ on Apple
+  // silicon. Replayed the original e9322c7 fixture and e64784a with
+  // their respective atlas pins. Both produce the same 119 crowns.
+  const appleSilicon=process.platform==='darwin'&&process.arch==='arm64'
+  if(appleSilicon)assert.equal(plain.crowns.length,119)
+  assert.equal(plain.placement,appleSilicon?
+    'ce93df2b42de1fefefdde1897911d51f996128e65642b20b9d46936a57a4a5b1':
+    '813991294e8fdd7a2b91b2070f49f2377bc1480a0ebf1d7b56d065e86570f0e2')
+  assert.equal(plain.hash,appleSilicon?
+    'c12c706717c99b9cc46102be8bd20d6304106cff45d4a1099630d370a22eb9ee':
+    '2fca87e224e8b581271f4ff1c751ab6e79b2e56c766b6fede53b268324aacadd')
 })

@@ -1,3 +1,4 @@
+import {lettering} from './interior-art.js'
 import {add,normal,random,roll,scale} from './geo.js'
 import {T} from './mesh.js'
 import {flightList,onStair} from './stair-frame.js'
@@ -116,6 +117,54 @@ export function stairChest(m,s,y,c,storage,state){
   }
 }
 
+// Paper and ink share the existing stair batch. Use the board's narrow
+// dimension for the illustrations so a broad landing keeps round eyes.
+function notices(g,width,seed){
+  const {m,face,disc,q,pt,u,y}=g,r=random(seed)
+  const side=r()<.5?1:-1,w=Math.min(.354,(width-.095)*.48)
+  if(w<.086)return
+  const x=side*w*.54,b=1.05+r()*.107,a=1.116+r()*.078
+  const ink=0x22202a,cream=0xffedc2
+  const navy=r.pick([0x193959,0x214941,0x532044]),sun=r.pick([0xffb735,0xff8341])
+  const size=Math.min(w,.304),h=size*.229
+  const lost=r()>.42,show=r.pick(['GIG','JAZZ','LIVE'])
+  // A cat with a row of tear-off tabs. Leave a few already taken.
+  face(x,.058,b,w,.453,cream)
+  face(x,.060,b+.343,w,.11,lost?0xb13d27:0x236053)
+  const cy=b+.213
+  disc(x,.061,cy,size*.273,ink,T.solid,10)
+  for(const k of [-1,1]){
+    const ear=(dx,dy)=>pt(x+k*dx*size,.062,cy+dy*size)
+    const tip=ear(.253,.393),inner=ear(.04,.142),outer=ear(.27,.052)
+    m.tri(k>0?inner:outer,k>0?outer:inner,tip,ink)
+    disc(x+k*size*.108,.064,cy,size*.038,sun,T.solid,7)
+  }
+  const tabs=[-3,-2,0,1,2]
+  for(const i of tabs)face(x+w*i/7,.058,b-.047,w*.125,.047,cream)
+  // A gig poster with a pair of beamed notes against the evening sun.
+  face(-x,.058,a-.057,w*.94,.445,navy)
+  const gy=a+.161
+  disc(-x,.06,gy,size*.375,sun,T.solid,14)
+  for(const k of [-1,1]){
+    const dx=-x+k*.164*size,dy=gy+size*(-.139+k*.042)
+    disc(dx-.058*size,.062,dy,.086*size,ink,T.solid,8)
+    face(dx,.063,dy,size*.055,size*(.362-k*.042),ink)
+  }
+  face(-x,.063,gy+.167*size,size*.376,size*.061,ink)
+  for(const [cx,top] of [[x,b+.453],[-x,a+.388]])disc(cx,.067,top-.014,.009,0xb99d64,T.metal,6)
+  if(m.lightDetail)return
+  lettering(m,q(x,.064),u,y+b+.362,w*.78,h,lost?'LOST':'FOUND')
+  lettering(m,q(-x,.064),u,y+a+.284,w*.73,h,show)
+  lettering(m,q(-x,.064),u,y+a-.034,w*.48,.047,r.pick(['7PM','8PM','9PM']))
+  m.tri(pt(x,.065,cy-.038),pt(x+.015,.065,cy-.021),pt(x-.015,.065,cy-.021),cream)
+  for(const k of [-1,1]){
+    face(x+k*size*.108,.066,cy-.007,size*.018,.014,ink)
+    face(x+k*size*.288,.064,cy-.036,size*.164,.006,ink)
+  }
+  for(const i of tabs)face(x+w*i/7,.061,b-.037,w*.027,.061,ink)
+  for(const dy of [0,.021])face(x,.062,b+.049+dy,w*(dy?.72:.51),.009,ink)
+}
+
 // Ordinary public stairs have a wall beneath the descending headroom.
 // A clinic can put a shallow first-aid box on it. Keep the height of
 // the handle independent of storey height, with no full-height wardrobe.
@@ -123,7 +172,7 @@ export function serviceFront(m,f,y,h,c,d,selected,state){
   const mode=caseUse(d)
   if(mode==='alcove'||mode==='shelves'||mode==='stores')
     return returnShelves(m,f,y,h,c,d,mode,selected?state:0)
-  const {box,face,rod,disc}=fittingFrame(m,f,y)
+  const g=fittingFrame(m,f,y),{box,face,rod,disc}=g
   const w=f.w,metal=mode==='locker'
   const paint=d.clinic?0xd5dfdb:c.under
   box(0,-.063,0,w+.083,h,.143,paint,d.clinic?T.wallTile:T.limewash)
@@ -131,18 +180,10 @@ export function serviceFront(m,f,y,h,c,d,selected,state){
   if(!metal&&!d.clinic){
     if(!d.wayfinding)return
     // Notice board in a shared hallway. Paper cuttings vary per house.
-    const r=random(d.seed),width=w*.742
+    const width=w*.742
     box(0,.019,.964,width,.723,.066,c.handle,T.banister)
     face(0,.054,.993,width-.058,.663,0x976b4a,T.cloth)
-    if(m.coarse)return
-    for(const k of [-1,0,1]){
-      const x=k*width*.267,b=1.059+r()*.123
-      const sheet=r.pick([0xefe8d4,0xe1e5db,0xc8d4bd,0xc4d1d5])
-      face(x,.058,b,width*.233,.379,sheet,T.solid)
-      face(x,.059,b+.302,width*.167,.043,c.accent)
-      for(let i=0;i<6;i++)face(x,.061,b+.056+i*.036,width*(.089+r()*.096),.009,c.metal)
-      disc(x,.066,b+.363,.012,0x963629)
-    }
+    if(!m.coarse)notices(g,width,d.seed)
     return
   }
   const width=Math.min(metal?.775:.516,w-.193),b=metal?.138:.927,H=metal?1.682:.642
