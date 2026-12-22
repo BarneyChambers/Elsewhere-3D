@@ -572,7 +572,7 @@ export function building(tile,f){
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
-      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,chinese:style.chinese,medina:style.medina},design)
+      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
       const facade=regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:room.business,address,number:t['addr:housenumber'],title:business?.tags.name||t.name||localTenant(regional,shop)||shop?.name,
