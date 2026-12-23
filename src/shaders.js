@@ -13,6 +13,7 @@ import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
 import {towerSky,towerVertex,towerDistance} from './tower-glass.js'
+import {windowVertex,windowDistance} from './horizon-windows.js'
 import {cityFinish,officeReflection,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
 import {wakeShader,causticLight} from './wake.js'
 import {belowSurface,underwaterColour,underwaterLight} from './underwater.js'
@@ -412,6 +413,7 @@ void main(){
     treeUV=vec4(uv,float(species),asin(clamp(toward.y,0.,1.))*1.9098593);
     coverage=vec2(0.,2.);
   }
+  ${windowVertex}
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   if(detailFade>.0&&k<1.5&&gl_Position.w>0.){
     // Keep the horizon beneath the fine mesh while their slopes diverge.
@@ -503,7 +505,9 @@ void main(){
    if(powder>.023)base=mix(base,vec3(.8,.83,.85),settled(powder,snowDrift(p),0.)*.93);
  }else if(built){
    if(abs(n.y)>.66)base*=vec3(.61,.547,.435);
-   else{
+   else if(hillside.w< -1.){
+     ${windowDistance}
+   }else{
      // Keep the skyline legible as individual buildings while the detailed
      // meshes stream. The material channel comes from the same city plan.
      bool office=coverage.y>3.5&&coverage.y<4.5;

@@ -97,6 +97,40 @@ export function courtyardCrown(tile,accent,base){
   }
 }
 
+// Preserve the breeze path at distance. The open room has two screened
+// ends. A shaft has two crossing baffles. Both use the corners of the
+// actual four uprights to carry the projecting lid.
+export function distantCrown(accent,base,origin,vertex,indices){
+  const {p,u,bands,aspect,feature}=accent,q=basis(p,u)
+  const [[,r],[,,,c],[sill,,,trim],[beam,,,ink],[height,,,cap]]=bands
+  const radius=r/Math.SQRT2
+  const ring=(width,y,colour)=>{
+    const point=(i,j)=>{
+      const v=q(aspect*width*i,width*j)
+      return vertex(v[0]-origin[0],base+y,v[1]-origin[1],colour,4)
+    }
+    return [point(-1,-1),point(1,-1),point(1,1),point(-1,1)]
+  }
+  const foot=ring(radius,0,c),ledge=ring(radius+.094,sill,trim)
+  const posts=ring(radius+.094,beam,ink),lid=ring(radius+.129,height,cap)
+  const face=(a,b,c,d)=>indices.push(a,b,c,c,d,a)
+  const side=(bottom,top,i,j)=>face(bottom[i],bottom[j],top[j],top[i])
+  for(let i=0;i<4;i++){
+    side(foot,ledge,i,(i+1)%4)
+    side(posts,lid,i,(i+1)%4)
+  }
+  if(feature==='summerRoom'){
+    side(ledge,posts,0,3)
+    side(ledge,posts,1,2)
+  }else{
+    side(ledge,posts,0,2)
+    side(ledge,posts,1,3)
+  }
+  face(...ledge)
+  face(...posts)
+  face(...lid)
+}
+
 // A stepped screen shelters one end of a flat court roof. Leave the
 // drainage mouth below it and the entire deck behind it unobstructed.
 export function terraceScreen(f,a,fabric){
@@ -147,8 +181,8 @@ export function distantScreen(screen,top,origin,vertex,indices){
   const {q,steps,trim}=screen
   for(const [a,b,h] of steps){
     const point=(x,height)=>{
-      const p=q(x,.19)
-      return vertex(p[0]-origin[0],top+height,p[1]-origin[1],trim,78)
+      const p=q(x,height?.19:.1565)
+      return vertex(p[0]-origin[0],top+(height||screen.offset),p[1]-origin[1],trim,78)
     }
     const i=point(a,0),j=point(b,0),k=point(b,h),l=point(a,h)
     indices.push(i,j,k,k,l,i)

@@ -36,8 +36,10 @@ import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {towerSkyline} from './commercial-towers.js'
+import {shareRoofVertices} from './horizon-indices.js'
 import {distantGables} from './chinese-gables.js'
-import {districtOutline} from './neighbourhood-view.js'
+import {districtOutline,housingStyle} from './neighbourhood-view.js'
+import {wallGrid,windowCode,applyWindows} from './horizon-windows.js'
 import {halfSpan,canopy,addCrowns,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
@@ -206,7 +208,9 @@ export function panorama(land,origin,res=0,moved){
   const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges,formations,grades)
   const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges,formations,grades),stride=xs.row.length
   const coarse=new Array(size*size)
-  function vertex(x,y,z,c,kind){
+  const windows=[]
+  function vertex(x,y,z,c,kind,code){
+    if(code)windows.push(pos.length/3,code)
     colour.push(c>>16,(c>>8)&255,c&255,kind)
     pos.push(x,y,z)
     return pos.length/3-1
@@ -342,7 +346,9 @@ export function panorama(land,origin,res=0,moved){
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
-  const tenants=tenantIndex(fs)
+  const tenants=tenantIndex(fs),roofVertex=shareRoofVertices(pos,colour,vertex),drives=new Set()
+  if(res)for(const g of fs)if(g.kind==='line'&&g.tags.service==='driveway'&&g.id.endsWith('/access'))
+    drives.add(g.id.slice(0,-7))
   let buildings=regions.length?islandSkyline(regions,origin,vertex,indices,land.w.s):0
   for(const f of fs){
     if(f.isle)continue
@@ -360,39 +366,50 @@ export function panorama(land,origin,res=0,moved){
     const hall=civicBuilding(land.w,f,regional,plan,venue)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
-      towerSkyline(f,regional,base,height,levels,origin,vertex,indices,fs)
+      towerSkyline(f,regional,base,height,levels,origin,roofVertex,indices,fs)
       distantRoof(plan.accent,h,origin,vertex,indices)
       buildings++
       continue
     }
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
-    const points=[],holes=[]
-    const start=pos.length/3
+    const housing=housingStyle(regional,hall||venue)
+    const points=[],holes=[],tops=!res&&!plan.rise?[]:null
     for(const ring of [f.p,...(f.holes||[])]){
       if(ring.length<3)continue
       if(points.length)holes.push(points.length/2)
-      const first=pos.length/3
-      for(let i=0;i<ring.length;i++){
-        const x=ring[i][0]-x0,z=ring[i][1]-z0
+      const first=pos.length/3,grid=housing&&wallGrid(ring)
+      const count=grid?.length??ring.length
+      const front=grid&&ring===f.p?grid[1]*(drives.has(f.id)&&grid[1]>=4?-1:1):0
+      for(let i=0;i<count;i++){
+        const p=ring[i]||ring[0],x=p[0]-x0,z=p[1]-z0
+        // Match the earth at each corner. The terrain depth bias would
+        // expose a full storey of basement in the street-to-map fade.
+        const foot=grid?clamp(elevation(p)-base-.54,-4,-.54):-4
+        const gate=i<2?front:0
+        const k=vertex(x,h,z,c,wall,grid&&windowCode(housing,regional.seed,levels,grid[i],levels,gate))
+        vertex(x,base+foot,z,scale(c,.53+.47*(4+foot)/(height+4)),wall,
+          grid&&windowCode(housing,regional.seed,levels,grid[i],foot*levels/height,gate))
+        if(i===ring.length)break // duplicate corner on an uneven grid
+        const next=i+1===count?first:k+2
         points.push(x,z)
-        const k=vertex(x,h,z,c,wall),next=i+1===ring.length?first:k+2
-        vertex(x,base-4,z,scale(c,.53),wall)
+        if(tops)tops.push(k)
         indices.push(k,k+1,next,next,k+1,next+1)
       }
     }
     if(!plan.rise){
       const roof=pos.length/3
       if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
-      for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
+      for(const i of earcut(points,holes))indices.push(res?roof+i:tops[i])
     }
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
-    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan)
-    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
+    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)
+    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,plan.shell||plan.parts?roofVertex:vertex,indices)
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     if(hall||venue)venueSkyline(hall||venue,h,origin,vertex,indices)
     buildings++
   }
   const slope=reliefLight(pos,xs.row,zs.row)
+  applyWindows(slope,windows)
   // Billboard corners share the same fade distance in 9 m units.
   for(let i=0;i<trees.length;i++){
     const k=4*treeStart+16*i

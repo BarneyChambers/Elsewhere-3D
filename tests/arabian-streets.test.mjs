@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {site} from '../Elsewhere/src/network.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {drawTerrace} from '../src/aat-terraces.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {architecture,massing} from '../src/regions.js'
 import {courtyardWall} from '../src/arabian-houses.js'
@@ -156,6 +158,8 @@ test('a souk and the facing courtyard block share roofs with the skyline and ret
     const screen=terraceScreen(f,a)
     assert.equal(!!screen,stepped)
     if(screen)screenWall(tile,screen,height)
+    const fabric=fabricFor(f.tags)
+    if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,height)
     districtOutline(g,b,0,height,levels,p,vertex,indices,distant)
     assert(indices.length&&indices.every(i=>i>=0&&i<points.length))
     const {data}=tile.base.bake()

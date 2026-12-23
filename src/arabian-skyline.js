@@ -1,0 +1,81 @@
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {roofLife} from '../Elsewhere/src/roof-life.js'
+import {scale} from './geo.js'
+import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
+import {marketEave} from './arabian-souk.js'
+import {distantScreen,terraceScreen} from './arabian-roofs.js'
+
+// At street distance a projecting room has individually framed windows.
+// Merge the lights across a continuous frontage and keep the principal
+// stack on a narrow house. Pin every corner to the corresponding board.
+function rooms(a,w,finish,point,face){
+  const line=bayLine(a,w,finish)
+  if(!line?.last)return
+  const {step,phase,group,open,d,last}=line
+  const {y,dy,cols}=w
+  const {half,spread}=baySides(line)
+  const h=Math.min(dy-.87,1.7)
+  const {low}=bayHeight(open,y+dy+.81,h,y+dy*2)
+  const {high}=bayHeight(open,y+last*dy+.81,h,y+dy*(last+1))
+  const l=(group?.5:phase+.5)*step-half,r=(group?cols-.5:phase+.5)*step+half
+  const {wood,stone}=finish
+  // A single open loggia reads as the edge of its stone seat. Let the
+  // wall behind supply the window, keeping its unbroken view over the rail.
+  if(open&&last===1){
+    const i=point(l,d,low,stone),j=point(r,d,low,stone)
+    face(point(l,0,low,stone),point(r,0,low,stone),j,i)
+    face(i,j,point(r,d-.024,low+.543,wood),point(l,d-.024,low+.543,wood))
+    return
+  }
+  const top=open?high:high-.109
+  const foot=scale(wood,.858),rim=open?scale(stone,.824):scale(wood,1.448)
+  const wing=(x,s)=>{
+    const tip=x+s*(open?0:.055),edge=tip+s*(open?0:spread)
+    const front=open?d:d+.045,back=open?0:.018
+    const i=point(tip,front,low,foot,2),j=point(tip,front,top,rim,2)
+    const k=point(edge,back,top,rim,2)
+    if(open)face(i,j,k)
+    else face(i,j,k,point(edge,back,low,foot,2))
+    return [i,j,k]
+  }
+  const [i,j,k]=wing(l,-1),[p,q,m]=wing(r,1)
+  face(i,p,q,j)
+  face(j,q,m,k)
+}
+
+export function courtOutline(f,a,w,origin,vertex,indices,roof){
+  const {len,q,top,gap}=w
+  if(gap<=.213)return
+  w.fabric=fabricFor(f.tags)
+  if(w.fabric?.plan==='radial')return
+  const pitched=roof?roof.rise:f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
+  const screen=!pitched&&terraceScreen(f,a,w.fabric)
+  if(screen)distantScreen(screen,top,origin,vertex,indices)
+  if(gap<.311)return
+  const point=(x,z,y,c,material=78)=>{
+    const p=q(x,z)
+    return vertex(p[0]-origin[0],y,p[1]-origin[1],c,material)
+  }
+  const face=(i,j,k,l)=>{
+    indices.push(i,j,k)
+    if(l!==undefined)indices.push(k,l,i)
+  }
+  const finish=courtFinish(a,w.fabric)
+  const store=f.tags.building==='retail'||f.tags.building==='commercial'
+  if(store&&gap>=.84){
+    const {cold,arcade,d,eave,front,cloth}=marketEave(a,w)
+    const z=arcade?.015:0,c=cold||arcade?finish.wood:cloth
+    face(point(.074,z,eave,c),point(len-.074,z,eave,c),
+      point(len-.074,d,front,c),point(.074,d,front,c))
+  }
+  if(!store&&!screen&&!pitched){
+    const terrace=roofLife(w.fabric).length
+    if(terrace||!w.fabric||w.fabric.plan==='ring'){
+      const l=terrace?-.06:0,z=terrace?.103:.1595,b=terrace?.072:.097
+      const h=top+(terrace?(w.fabric.cover==='earth'&&len>2?.76:.548):.535+.082*a.variant)
+      face(point(0,b,top,a.c),point(len,b,top,a.c),
+        point(len-l,z,h,finish.stone),point(l,z,h,finish.stone))
+    }
+  }
+  rooms(a,w,finish,point,face)
+}

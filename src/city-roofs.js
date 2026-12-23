@@ -1,5 +1,5 @@
 import {courtyardQuarter} from './arabian-houses.js'
-import {courtyardCrown,courtyardRoof} from './arabian-roofs.js'
+import {courtyardCrown,courtyardRoof,distantCrown} from './arabian-roofs.js'
 import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
 import {officeHood} from './arabian-towers.js'
@@ -246,11 +246,13 @@ export function cityRoof(f,p,a,levels){
   return plan
 }
 
-function rings(accent,put){
+function rings(accent,put,outline){
   const {p,u,sides,bands,aspect=1,width=1}=accent,point=basis(p,u)
-  for(const [h,r,material,c,cut=0,offset=0] of bands){
+  const step=outline&&sides>=12?2:1
+  for(let j=0;j<(outline||bands).length;j++){
+    const [h,r,material,c,cut=0,offset=0]=bands[outline?outline[j]:j]
     const ring=[]
-    for(let i=0;i<sides;i++){
+    for(let i=0;i<sides;i+=step){
       const t=-(i+.5)*TAU/sides
       ring.push(at(point((r*Math.cos(t)+offset)*aspect,r*Math.sin(t)*width),h+cut*(.5+.5*Math.cos(t))))
     }
@@ -258,6 +260,7 @@ function rings(accent,put){
   }
 }
 export function distantRoof(accent,y,origin,vertex,indices){
+  if(accent.feature==='barjeel'||accent.feature==='summerRoom')return distantCrown(accent,y,origin,vertex,indices)
   if(accent.spires)for(const s of accent.spires)distantRoof(s,y,origin,vertex,indices)
   let prev,last
   const glow=[]
@@ -270,7 +273,7 @@ export function distantRoof(accent,y,origin,vertex,indices){
       indices.push(prev[i],prev[j],next[j],prev[i],next[j],next[i])
     }
     prev=next
-  })
+  },accent.outline)
   for(let i=2;i<prev.length;i++)indices.push(prev[0],prev[i-1],prev[i])
   // Separate the light strips from their unlit neighbours. The ridge can
   // be only a fraction of a pixel across on the far side of the district.
