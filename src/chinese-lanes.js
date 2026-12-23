@@ -1,5 +1,6 @@
 import {stoneGate} from './chinese-lane-portals.js'
 import {laneGable} from './chinese-lane-gables.js'
+import {hipReturn} from './chinese-hip-returns.js'
 import {laneEnds} from './chinese-lane-ends.js'
 import {at,scale,clamp} from './geo.js'
 import {T} from './surfaces.js'
@@ -161,6 +162,7 @@ function cornice(tile,a,w,old,stonePortal){
     sweptEave(tile,{...w,stonePortal,flare:0,cover:T.greyTile},len*.5,len,top-.029,canopy.depth,canopy.lift,roof,ink)
     return
   }
+  if(hipReturn(a,w,w.roof,tile))return
   const stone=old?ink:scale(trim,.84)
   const d=w.open?.283:.147
   m.panel(q(len*.5,d),u,top-.167,len,.182,stone,old?T.wood:T.slab)

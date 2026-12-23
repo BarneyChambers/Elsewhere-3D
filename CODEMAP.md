@@ -620,6 +620,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Shutter, address and brace clearance](tests/chinese-lane-portals.test.mjs)
 - **Source** [Shikumen street gables](src/chinese-lane-gables.js) · [stepped rear and side returns](src/chinese-lane-ends.js)
 - **Tests** [Lane roof clearance and distant gable profiles](tests/chinese-lane-gables.test.mjs) · [folded wings and attic vents](tests/chinese-lane-ends.test.mjs)
+- **Source** [Lilong hipped ends and upper-storey rain ledges](src/chinese-hip-returns.js)
+- **Tests** [Hip support, glazing clearance and distant profiles](tests/chinese-hip-returns.test.mjs)
 - **Source** [Chinese village ridges and gables](src/chinese-village-roofs.js) · [loft windows and stove flues](src/chinese-lofts.js)
 - **Tests** [Chinese village arrivals and roof clearance](tests/chinese-villages.test.mjs)
 - **Source** [Chinese homestead side eaves and reed awnings](src/chinese-village-shades.js)
