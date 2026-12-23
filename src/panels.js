@@ -57,6 +57,7 @@ import {icon,button,esc,identifier} from './icons.js'
 import {$,square} from './hud.js'
 import {autoWear,items,weight} from './items.js'
 import {supplyGuide} from './supply-guide.js'
+import {showItemStudy,studyButton} from './item-study.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
@@ -89,9 +90,10 @@ function displayBag(g,bag,code,context,f){
     const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
     const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
-    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${packStamp(g,k,undefined,source)}
+    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${source?'':packStamp(g,k)}
       <span>${esc(items[k].name)}<small>${esc(note)}</small>${source&&tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
       ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
+      ${source?studyButton(g,k,source):''}
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
@@ -701,6 +703,7 @@ export function panel(app){
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
     }
+    case 'itemStudy':return showItemStudy(app)
     case 'supplies':return supplyGuide(app)
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break

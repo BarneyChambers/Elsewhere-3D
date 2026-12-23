@@ -26,6 +26,7 @@ import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput,openStudioBuild} from './motor-panel.js'
 import {boatAction,boatInput} from './boats/book.js'
 import {hideBoatStage} from './boats/preview.js'
+import {itemStudyState,endItemStudy} from './item-study.js'
 import {studioFragment} from './studio-links.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
@@ -284,6 +285,7 @@ class App{
   }
   home(){
     const stopped=this.panelId==='error'
+    endItemStudy(this)
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     this.leaveRoom()
@@ -809,6 +811,7 @@ class App{
   }
   show(id,data){
     this.supplyPage=this.letterView=null
+    endItemStudy(this)
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
@@ -890,6 +893,14 @@ class App{
   close(){
     if(this.opening||this.panelId==='saving')return
     this.panelTicket=null
+    if(this.panelId==='itemStudy'&&this.itemStudy){
+      const {from,focus}=this.itemStudy
+      endItemStudy(this)
+      this.panelId=from
+      panel(this)
+      restorePanel($('panel'),focus,false)
+      return
+    }
     if(this.panelId==='supplies'&&this.supplyPage){
       const {from,focus}=this.supplyPage
       this.panelId=from
@@ -945,6 +956,7 @@ class App{
     this.homeFocus=null
   }
   resume(lock=true){
+    endItemStudy(this)
     hideBoatStage(this);this.boatBook=null
     if(!this.game||this.failedRun===this.game)return
     this.panelTicket=null
@@ -1025,6 +1037,17 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='studyItem'){
+      const gallery=itemStudyState(this,k)
+      if(gallery){
+        const host=$('panel')
+        host.querySelector('[data-do="studyItem:'+k+'"]')?.focus({preventScroll:true})
+        this.itemStudy={...gallery,focus:rememberPanel(host)}
+        this.panelId='itemStudy'
+        panel(this)
+      }
+      return
+    }
     if(this.panelId==='error'){
       if(cmd==='copyCode')await copyText($('failureCode'),$('codeStatus'),'Diagnostic code copied.')
       else if(cmd==='recoverSaves'&&!this.data.room){this.home();await this.showSaves()}

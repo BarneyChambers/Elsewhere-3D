@@ -7,7 +7,7 @@ export const contextNames={
   menu:'Menus',pack:'Backpack',model:'Backpack model',loot:'Supplies',garage:'Workshop',
   garageModel:'Workshop model',craft:'Crafting',journal:'Journal',cars:'Motor book',carModel:'Motor book model',
   tapes:'Road tapes',map:'Local map',mapFocus:'Map canvas',atlas:'Atlas',inspect:'Inspect',
-  armoury:'Armoury',weaponModel:'Armoury model',optics:'Optics',photo:'Photo mode'
+  armoury:'Armoury',weaponModel:'Inspect 3D models',optics:'Optics',photo:'Photo mode'
 }
 const foot='foot armed aim',ground=foot+' car',ordinary=ground+' flight'
 const free=ordinary+' plane boat',play=free+' glass train passenger place'
@@ -37,8 +37,8 @@ group('Menus and navigation',menus,[
   ['confirm','Activate focused control','Enter',menus.replace('mapFocus ','')],
   ['modelLeft','Turn model left','ArrowLeft','model garageModel carModel weaponModel'],
   ['modelRight','Turn model right','ArrowRight','model garageModel carModel weaponModel'],
-  ['modelUp','Tilt weapon up','ArrowUp','weaponModel'],['modelDown','Tilt weapon down','ArrowDown','weaponModel'],
-  ['modelNear','Zoom in on weapon','Equal','weaponModel','NumpadAdd'],['modelFar','Zoom out from weapon','Minus','weaponModel','NumpadSubtract'],
+  ['modelUp','Tilt model up','ArrowUp','weaponModel'],['modelDown','Tilt model down','ArrowDown','weaponModel'],
+  ['modelNear','Zoom in on model','Equal','weaponModel','NumpadAdd'],['modelFar','Zoom out from model','Minus','weaponModel','NumpadSubtract'],
   ['opticLeft','Previous optic','ArrowLeft','optics'],['opticRight','Next optic','ArrowRight','optics'],
   ['previousGun','Previous weapon','ArrowUp','armoury optics'],['nextGun','Next weapon','ArrowDown','armoury optics']
 ])
