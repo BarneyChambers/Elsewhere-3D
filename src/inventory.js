@@ -10,6 +10,7 @@ import {sowingPlan} from './fieldwork.js'
 import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
 import {stamp,packStamp} from './inventory-art.js'
+import {studyButton} from './item-study.js'
 import {visibleWardrobe} from './wardrobe/gameplay.js'
 import {outfitPlan} from './wardrobe/dressing.js'
 import {garments} from './wardrobe/catalogue.js'
@@ -151,7 +152,7 @@ function detail(g,id,valueOf,outfit){
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect"><div class="invFacts" role="group" aria-label="Item details">
-    <div class="invIdentity">${packStamp(g,id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
+    <div class="invIdentity">${studyButton(g,id)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}

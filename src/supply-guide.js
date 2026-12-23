@@ -3,7 +3,8 @@ import {readableDistance} from './geo.js'
 import {esc,icon} from './icons.js'
 import {cap} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
-import {stamp,packStamp} from './inventory-art.js'
+import {stamp} from './inventory-art.js'
+import {studyButton} from './item-study.js'
 import {shoppingPlan} from './shopping.js'
 import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
 import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
@@ -76,7 +77,7 @@ function detail(g,row,leads,state,parcels){
     ${item.souvenir&&state.from!=='journal'?`<button class="invButton" data-do="keepsake:${id}">View collection</button>`:''}
     ${held?`<button class="invButton" data-do="supplyInspect:${id}">View in pack</button>`:''}
     </div>`
-  return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
+  return `<div class="supplyHero">${studyButton(g,id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
     <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${local}${actions}${carried}
     <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
@@ -187,6 +188,7 @@ export function supplyGuide(app){
     leads=find(state.query)
     parcels=parcelLeads(g)
     matches=matchingGoods({...state,bag:g.bag,leads,parcels})
+    state.inspectIds=matches.map(row=>row.id)
     if(!keep)state.id=null
     showPage(Math.floor(Math.max(0,matches.findIndex(row=>row.id===state.id))/size))
   }
