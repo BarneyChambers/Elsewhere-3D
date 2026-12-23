@@ -344,7 +344,7 @@ function nearbyRooms(t,x,z){
 }
 function makeDoorMesh(view,t,leaf){
   const {f}=leaf
-  const local=districtLeaf(f)
+  const local=districtLeaf(f,t.d.rooms)
   const model=local?(view.entranceGeo['gate-'+local]??=geometry(gateLeaf(local))):
     f.metro?(view.bulkheads[f.w]??=makeBulkhead(f.w)):
     f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
