@@ -2,6 +2,7 @@ import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline} from './russian-panels.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
+import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {projection} from './neighbourhood-walls.js'
 
 // Use the same outward wall frame in metres as the walkable building.
@@ -54,6 +55,8 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
+  const screen=terraceScreen(f,a)
+  if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
   const estate=estateApartment(a?.quarter)
   if(estate?levels<4:levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{

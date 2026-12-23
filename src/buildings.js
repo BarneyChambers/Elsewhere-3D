@@ -266,13 +266,14 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       else if(type==='plant')reserve(p,u,s*3.61,s*2.31)
       else reserve(p,u,2.4*r,2.4*r)
       worksRoof(tile,plan.utility,y,reserve)
-    }else if(plan.accent){
+    }
+    if(plan.accent){
       const {p,u,sides,bands,aspect=1,width=1}=plan.accent
       const span=2*Math.cos(Math.PI/sides)*Math.max(...bands.map(b=>b[1]+Math.abs(b[5]||0)))
       reserve(p,u,span*aspect,span*width)
       raisedRoof(tile,plan.accent,y)
     }
-    else if(!style.designed&&!plan.main&&w>6&&r()<.65&&inShape(center,f)){
+    else if(!plan.utility&&!style.designed&&!plan.main&&w>6&&r()<.65&&inShape(center,f)){
       reserve(center,u,2.35,1.7)
       m.box(center,y,2.2,.8,1.65,0x757973,T.rust,u)
       m.box(center,y+.71,2.35,.16,1.7,0x494c48,T.metal,u)
@@ -436,7 +437,8 @@ export function building(tile,f){
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
   const glazed=regional?.glazed&&fabric&&levels>=3
-  const districtFace=!round&&!glazed&&exterior(regional)
+  const districtFace=!round&&!glazed&&exterior(regional,venue)
+  const souk=districtFace&&regional.quarter?.district==='souk'&&e.w>=2.62
   const towerLobby=glazed&&regional.quarter.form==='tower'&&!venue
   const publicLease=regional?.quarter&&!existing&&occupied?.tags.amenity
   const tenantTitle=publicLease?storeType(regional.city.lang,publicLease):
@@ -604,9 +606,9 @@ export function building(tile,f){
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
-        if(towerLobby){
+        if(towerLobby||souk){
           if(store)r() // preserve the ordinary storefront's awning draw
-          const kind=!shop&&shopFront(door.tags)
+          const kind=!shop&&(towerLobby||len>dw+1.4)&&shopFront(door.tags)
           if(kind)door.shopfront=kind
         }else if(store){
           if(venue?.model.service||venue?.model.transport)r() // consume the ordinary shop shade draw
@@ -651,7 +653,7 @@ export function building(tile,f){
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:towerLobby&&room.business==='commercial'?'office':room.business,
         address,number:t['addr:housenumber'],title:tenantTitle,
-        chain:local&&!(business?.tags.name||t.name)?shop?.name:null
+        chain:(local||souk)&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
       if(custom){
         facade.gap=projection(f,facade,tile.blocks)
@@ -774,8 +776,9 @@ export function building(tile,f){
         if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
-        const display=localFace&&(regional.medina||regional.chinese)&&
-          (regional.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
+        const arabic=localFace&&regional.city.lang==='ar'
+        const display=localFace&&(arabic||regional.chinese)&&
+          (arabic?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
           if(spot){
@@ -820,7 +823,7 @@ export function building(tile,f){
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
   if(venue)buildVenue(tile,venue,top,reserve,room)
-  if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
+  if(fabric&&!plan.accent?.outlet)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(service)serviceWall(tile,f,room,e,service)
 }
