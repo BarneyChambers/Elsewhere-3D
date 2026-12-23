@@ -67,11 +67,14 @@ export function bicycleStand(tile,f){
   const p=add(add(centre,v,side*1.39),u,1.5),y=tile.h(p)
   const m=tile.base
   m.pole(p,y,2.46,.047,0x68747b,T.metal)
-  m.box(p,y+2.02,.65,.85,.076,0x1e5997,T.metal,v,true)
+  m.box(p,y+2.02,.65,.85,.098,0x1e5997,T.metal,v,true)
+  const lang=tile.district?.lang
+  const name=lang==='ar'?'دراجات':lang==='ru'?'ВЕЛО':lang==='zh'?'自行车':'BIKES'
+  // Both inscriptions belong within the enamel plate above the loops.
   for(const sign of [-1,1]){
-    const q=add(p,u,-sign*.05)
-    tile.label(q,v,y+2.2,.48,.39,'P',0x1e5997,sign)
-    tile.label(q,v,y+1.83,.56,.16,'BIKES',0x1e5997,sign)
+    const q=add(p,u,-sign*.054)
+    tile.label(q,v,y+2.344,.48,.437,'P',0x1e5997,sign)
+    tile.label(q,v,y+2.069,.585,.223,name,0x1e5997,sign,lang==='ar'?{rtl:true,ink:0xf6f6f0}:null)
   }
   tile.solid(p,p,y,2.46,null,.052)
   tile.solids.at(-1).stand=stand

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {geometry} from '../src/actors.js'
 import {arabianQuarter} from '../src/arabian-street-fittings.js'
@@ -172,5 +173,5 @@ test('a real shaded bench remains accessible after a late detail load and its st
   assert(!tile.omittedDirections)
   const start=add(seat.p,seat.front,1.742),end=add(seat.p,seat.front,.873)
   assert(dist(space.move(start,sub(end,start),space.height(end)),end)<.02)
-  assert.deepEqual(land.generate(-95088,26027,0,'explore','near'),tile.near)
+  assertNearReplay(land,-95088,26027,tile.near)
 })

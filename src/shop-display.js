@@ -1,3 +1,4 @@
+import {parcelUV} from './parcel-print.js'
 import {add,at,basis,normal,scale} from './geo.js'
 import {T} from './mesh.js'
 import {mural} from './frontage.js'
@@ -53,7 +54,7 @@ function tyres({m,n,q,h,u,shop}){
   for(const s of [-1,1])n.box(q(s*.62,.343),h-.03,.062,.633,.064,steel,T.metal,u)
   mural(n,q(0,.435),u,h+.169,.582,shop.index)
 }
-function luggage({n,q,u,h,shop}){
+function luggage({tile,n,q,u,h,shop}){
   for(const side of [-1,1]){
     let y=h
     for(let i=0;i<(side>0?2:3);i++){
@@ -66,7 +67,7 @@ function luggage({n,q,u,h,shop}){
         n.box(q(x+a*w*.36,z+.289),y+.142,.047,.077,.018,brass,T.metal,u)
       }
       n.box(q(x,z+.306),y+.143,.164,.036,.06,ink,T.metal,u)
-      n.panel(q(x+.137,z+.286),u,y+.069,.107,.131,chalk,T.paper)
+      n.panel(q(x+.137,z+.286),u,y+.069,.107,.131,chalk,T.paper,...parcelUV(tile))
       y+=.27
     }
   }
@@ -162,7 +163,7 @@ export function display(tile,f,wall,shop,corridor){
       tile.fixtures.push({id,p,y:h+.492,floor:h,type:'seat',name:'Sit on café bench',front:normal(axis),depth:.653,span:.49})
     }else{
       const draw=[tyres,luggage,bicycle,null,travelBoard,crates,crates,radio][shop.index]
-      draw({n:tile.near,m:tile.base,q:point,u:axis,h,shop})
+      draw({tile,n:tile.near,m:tile.base,q:point,u:axis,h,shop})
       if(![2,4].includes(shop.index))tile.loot(id,p,h+height-.09,shop.type,
         ['Tyre stand','Flight luggage','','','','Mail stack','Fruit stand','Radio cabinet'][shop.index],
         null,{company:shop.index,place:shop.business,fitting:'counter'})

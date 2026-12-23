@@ -1,3 +1,5 @@
+import {municipalNotice} from './municipal-notices.js'
+import {chineseHouseSigns} from './chinese-notices.js'
 import {at,hash,random,scale} from './geo.js'
 import {T} from './mesh.js'
 import {houseNumber} from './russian-signs.js'
@@ -125,7 +127,7 @@ export function houseWindow(tile,o,q,u,x,dx,w,h,base,level,dy,street,apartment){
 
 // All attachments fit on an unbroken pier. In particular a plate or
 // notice must not stay in space after the adjacent glass breaks.
-export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
+export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style,panels){
   const n=tile.near,seed=hash(f.id+'/threshold',tile.seed)
   const clear=(x,half)=>x>half&&x+half<wall.len&&
     wall.holes.every(h=>Math.abs(x-h.x)>=h.w*.5+half+.025)
@@ -158,13 +160,17 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
     const a=mid+side*.789
     n.wall(q(a-.078,.211),q(a+.078,.211),y+.299,.075,mill,T.slab)
   }
-  if(notice&&clear(mid-1.339,.246)){
-    const left=mid-1.339
-    tab(left,.085,.819,.43,.583,0x504237,T.woodwork)
-    tab(left,.093,.839,.398,.55,0xece2c7,T.paper)
-    for(const k of [-1,1])tab(left+k*.163,.096,1.345,.018,.018,brass,T.brass)
+  if(panels)chineseHouseSigns(tile,{q,u,flip,y},wall,panels,mid,badge,notice&&clear(mid-1.339,.246))
+  else if(notice&&clear(mid-1.339,.246)){
+    const left=mid-1.339,sheet=municipalNotice(tile,room.district?.region)
+    if(sheet)sheet(tile,q,u,flip,left,y+.839)
+    else{
+      tab(left,.085,.819,.43,.583,0x504237,T.woodwork)
+      tab(left,.093,.839,.398,.55,0xece2c7,T.paper)
+      for(const k of [-1,1])tab(left+k*.163,.096,1.345,.018,.018,brass,T.brass)
+    }
   }
-  if(badge){
+  if(badge&&!panels){
     if(good&&room.district?.region==='ru')houseNumber(tile,{q,u,flip,y},x,badge)
     else if(good){
       strip(x,.071,1.548,.517,.312,.064,metal,T.solid)

@@ -1,3 +1,4 @@
+import {parcelUV} from './parcel-print.js'
 import {at,add,basis,normal,unit,sub,scale,hash,random,dist,dist2,segDist2,rect,
   area,centerBox,hits,inShape,street,width} from './geo.js'
 import {T} from './mesh.js'
@@ -99,7 +100,7 @@ function container(tile,a,q,y,shop,c){
       n.pole(atDoor(.088,r),y+.108,t-.218,.027,steel,T.metal,5)
       n.box(atDoor(.121,r),y+.944,.227,.045,.064,steel,T.metal,face)
     }
-    n.panel(atDoor(.064,z*.47),face,y+1.563,.307,.219,pale,T.paper)
+    n.panel(atDoor(.064,z*.47),face,y+1.563,.307,.219,pale,T.paper,...parcelUV(tile))
     if(open)wall(q(x,s*z),q(x+z,s*z))
   }
   const label=shop.name+' · '+shop.crate
@@ -125,7 +126,7 @@ function pallet(tile,a,q,y,c){
       m.pole(foot,y+.124,.913,.312,color,T.rust,9)
       n.pole(foot,y+1.039,.029,.319,steel,T.metal,9)
       for(const z of [.299,.736])n.pole(foot,y+z,.036,.326,scale(color,.66),T.metal,9,.326,false)
-      n.panel(q(i*.731,k*.648),u,y+.437,.219,.183,pale,T.paper)
+      n.panel(q(i*.731,k*.648),u,y+.437,.219,.183,pale,T.paper,...parcelUV(tile))
     }
   }else if(type==='reels'){
     name='Cable reels';h=1.59
@@ -146,7 +147,7 @@ function pallet(tile,a,q,y,c){
       const pile=q(k*.846,0),top=k===-1?h:1.12
       m.box(pile,y+.12,1.607,top-.126,1.434,k===1?c:oak,k===1?T.rust:T.wood,u)
       for(const z of [-.551,.551])n.box(q(k*.846+z,0),y+.07,.085,top-.039,1.461,dark,T.metal,u)
-      for(const j of [-1,1])n.panel(q(k*.846,.731*j),u,y+.361,.438,.376,pale,T.paper)
+      for(const j of [-1,1])n.panel(q(k*.846,.731*j),u,y+.361,.438,.376,pale,T.paper,...parcelUV(tile))
     }
   }
   tile.obstacle(p,u,w,d,y-.068,h+.063,id)

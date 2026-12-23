@@ -106,8 +106,9 @@ function junction(tile,p,q,v,y,old){
 function head(tile,p,q,v,y,pins,old,open){
   const m=tile.base,n=tile.near,paint=old?0x484640:steel
   const ceramic=old?0xb8c3ab:0x478689
-  m.box(p,y+7.705,1.634,.083,.11,paint,T.metal,v,true)
-  n.box(p,y+7.766,1.646,.031,.149,steel,T.metal,v)
+  const shift=Math.max(0,pins[3])-.72,centre=add(p,v,shift*.5)
+  m.box(centre,y+7.705,1.634+shift,.083,.11,paint,T.metal,v,true)
+  n.box(centre,y+7.766,1.646+shift,.031,.149,steel,T.metal,v)
   m.pole(p,y+7.665,.144,.123,paint,T.metal,6,.123,false)
   for(const x of pins){
     const a=add(p,v,x)
@@ -117,7 +118,8 @@ function head(tile,p,q,v,y,pins,old,open){
     n.pole(a,y+7.868,.08,.073,ceramic,T.ceramic,5,.032,'base')
     n.pole(a,y+7.994,.05,.052,ceramic,T.ceramic,5,.032,'base')
   }
-  if(!open)return
+  // A shortened crossarm can no longer carry the full-width braces.
+  if(!open||shift<0)return
   if(old)m.box(p,y+7.223,1.257,.091,.093,paint,T.metal,v,true)
   for(const s of sides){
     m.beam(at(q(.054*s,0),y+6.882),at(q(.659*s,0),y+7.737),.036,paint,T.metal,4)

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {gardenProps} from '../src/garden-props.js'
 import {add,basis,dist,dot,normal,polygon,rect,sub} from '../src/geo.js'
@@ -141,7 +142,7 @@ test('a courtyard tool room keeps its roof unit and independent garden searches 
   const land=new Land(world),space=new Space(),id=stores[0][0]
   const t=land.generate(-153082,137662,0,'explore')
   space.add(t)
-  assert.deepEqual(land.generate(-153082,137662,0,'explore','near'),t.near)
+  assertNearReplay(land,-153082,137662,t.near)
   assert.deepEqual(enter(t,space,id).roofObstacles[0].slice(2),[1.175,.85])
   assert(t.labels.some(l=>l.text==='مخزن الأدوات'&&l.style.rtl))
   const tools=t.containers.find(c=>c.id===id.slice(0,-5)+'/lot0-1/shed')

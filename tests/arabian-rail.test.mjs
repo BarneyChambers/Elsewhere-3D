@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {Ray,Vector3} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {add,at,basis,dir,dist,dot,normal} from '../src/geo.js'
@@ -112,5 +113,5 @@ test('five lines and their locker stay available on the mixed support interchang
   space.add(block)
   assert(!space.solid(stop.p,stop.y-1.21,.27))
   assert.equal(block.solids.filter(s=>s.r===.115&&dist(s.a,stop.p)<6.6&&s.h===3.08).length,4)
-  assert.deepEqual(block.near,land.generate(154073,-77746,0,'explore','near'))
+  assertNearReplay(land,154073,-77746,block.near)
 })

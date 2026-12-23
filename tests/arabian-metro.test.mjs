@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {Box3,Ray,Triangle,Vector3} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {at,basis,centerBox,dir,dot,normal,sub} from '../src/geo.js'
-import {Batch,BatchLayout,STRIDE} from '../src/mesh.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
 import {buildEntrance} from '../src/underworld-entrance.js'
@@ -81,6 +82,26 @@ test('the open lane and illuminated station names remain visible through rotated
   }
 })
 
+test('historic portals fit whole ceramic tiles and rise clear of the arch shoulders',()=>{
+  for(const style of ['brick','tile','deco','palace']){
+    const u=dir(-1.385),v=normal(u),tile=entrance(style,u)
+    let count=0
+    for(const batch of [tile.base,tile.near]){
+      const {data}=batch.bake()
+      for(let i=0;i<data.length;i+=STRIDE){
+        if(data[i+8]===T.azulejo){
+          assert(Number.isInteger(data[i+6])&&Number.isInteger(data[i+7]),style)
+          count++
+        }
+        if(style!=='brick'&&style!=='tile')continue
+        const p=sub([data[i],data[i+2]],origin)
+        if(dot(p,u)<.1&&data[i+1]>y+4.03)assert(Math.abs(dot(p,v)-1)<1.231,style)
+      }
+    }
+    assert(count>=16,style)
+  }
+})
+
 test('the double-line station in رأس الورد keeps its street map and stair approach',()=>{
   const land=new Land(new World('Elsewhere',{cacheScale:.078})),space=new Space()
   const data=land.generate(146449,-87306,0,'explore')
@@ -95,5 +116,5 @@ test('the double-line station in رأس الورد keeps its street map and stai
   const q=basis(fixture.p,data.cutouts[0].u)
   assert(!space.solid(q(.11,0),fixture.y-1.28,.24))
   assert(space.solid(q(.11,1),fixture.y-1.28,.24))
-  assert.deepEqual(data.near,land.generate(146449,-87306,0,'explore','near'))
+  assertNearReplay(land,146449,-87306,data.near)
 })

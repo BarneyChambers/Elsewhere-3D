@@ -1,3 +1,4 @@
+import {printedSheet} from './chinese-notices.js'
 import {at,clamp,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {streetSigns} from './regional-signs.js'
@@ -204,15 +205,14 @@ function community(tile,w,scheme){
   for(const side of sides){
     const x=mid+side*2.35
     if(!free(x-.608,x+.608))continue
+    w.posts?.push([x-.612,x+.612])
     const c=scheme.older?0x186457:0x1a525e
-    const n=tile.near
-    n.box(q(x,.153),y+.873,1.223,1.183,.133,c,T.metal,u,true)
-    n.panel(q(x,.224),u,y+.938,1.123,.838,0xaeb6a7,T.enamel)
+    const m=tile.base
+    m.box(q(x,.153),y+.873,1.223,1.183,.133,c,T.metal,u,true)
+    m.panel(q(x,.224),u,y+.938,1.123,.838,0xaeb6a7,T.enamel)
     for(let k=0;k<3;k++){
       const p=x+(k-1)*.355
-      n.panel(q(p,.229),u,y+1.055+(k%2)*.053,.321,.623,k===1?0xefaaa1:0xfff3d2,T.paper)
-      n.panel(q(p,.233),u,y+1.472+(k%2)*.05,.233,.065,k===1?0xa5382c:c,T.solid)
-      for(let j=0;j<3;j++)n.panel(q(p,.234),u,y+1.201+j*.07,.26-j*.023,.021,0x706559,T.solid)
+      printedSheet(tile,w,p,.23,y+1.045+(k%2)*.053,.321,.623,k===1?3:k)
     }
     tile.label?.(q(x,.23),u,y+1.828,1.072,.182,'社区公告栏',c,flip,{ink:0xf4efce})
     return

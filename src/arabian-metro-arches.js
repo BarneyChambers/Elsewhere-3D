@@ -32,7 +32,9 @@ function standard(b,side,deco){
   const {m,n,q,y,point,box,iron,bright}=b
   const z=1+side*2,p=q(0,z)
   box(.031,z,0,.239,.229,3.127,iron)
-  box(.015,z,1.169,.258,.24,1.114,blue,T.azulejo,n)
+  box(.015,z,1.169,.258,.24,1.114,blue,T.enamel,n)
+  n.panel(q(-.121,z),b.v,y+1.176,.207,1.095,blue,T.azulejo,1,5)
+  n.panel(q(.015,z+side*.127),b.u,y+1.176,.208,1.095,blue,T.azulejo,1,5)
   box(0,z,3.096,.317,.325,.127,stone,T.dressedStone)
   if(deco){
     box(0,z,3.208,.39,.332,.634,bright,T.light)
@@ -91,7 +93,12 @@ function arcadeRoof(b,tiled,paint){
   const {box,point,m,n}=b
   box(4,1,2.984,8.363,4.393,.149,paint,T.dressedStone)
   box(4,1,3.116,8.461,4.512,.087,stone,T.ashlar)
-  box(4,1,3.204,8.284,4.384,.134,tiled?blue:paint,T.azulejo)
+  const band=tiled?blue:paint
+  box(4,1,3.201,8.284,4.384,.137,band,T.enamel)
+  for(const s of sides){
+    n.panel(b.q(4,1+s*2.198),b.u,b.y+3.205,8.28,.129,band,T.azulejo,64,1)
+    n.panel(b.q(4+s*4.148,1),b.v,b.y+3.205,4.378,.129,band,T.azulejo,34,1)
+  }
   if(tiled){
     // A louvred daylight lantern rises behind the low parapet.
     box(4,1,3.334,8.51,4.486,.084,stone,T.ashlar)
@@ -100,7 +107,7 @@ function arcadeRoof(b,tiled,paint){
     for(const s of sides){
       m.quad(point(1,1+s*.866,4.059),point(7,1+s*.866,4.059),point(7,1,4.398),point(1,1,4.398),blue,T.seam,4,1)
       const x=4+s*3
-      m.tri(point(x,.134,4.059),point(x,1.866,4.059),point(x,1,4.398),blue,T.azulejo)
+      m.tri(point(x,.134,4.059),point(x,1.866,4.059),point(x,1,4.398),ink,T.louver,1.732,.339)
       for(let j=0;j<6;j++)box(1.14+j*1.144,1+s*.768,3.417,.117,.167,.558,stone,T.dressedStone,n)
     }
   }else{
@@ -109,7 +116,7 @@ function arcadeRoof(b,tiled,paint){
         point(8.139,1,4.04),point(-.137,1,4.04),0xa45134,T.tiles,5,1.44)
       const x=s<0?-.137:8.139
       m.tri(point(x,-1.169,3.329),point(x,3.169,3.329),point(x,1,4.04),paint,T.brick,2,1)
-      for(const x of [.119,2.667,5.333,7.881])box(x,s<0?-.993:2.993,3.332,.277,.299,.193,stone,T.ashlar)
+      for(const x of [.021,8/3,16/3,7.979])box(x,1+s*2.181,3.057,.241,.119,.269,stone,T.ashlar)
     }
     box(4,1,3.975,8.337,.156,.121,paint,T.clay)
   }
@@ -124,7 +131,8 @@ export function metroArcade(b,badge){
     for(const x of [.021,8/3,16/3,7.979]){
       box(x,z,.673,.352,.285,2.376,paint,skin)
       for(const h of [.782,1.943,2.884])box(x,z,h,.432,.363,.126,stone,T.dressedStone)
-      box(x,z+side*.148,1.044,.161,.024,.822,blue,T.azulejo,n)
+      box(x,z+side*.148,1.044,.161,.024,.822,blue,T.enamel,n)
+      n.panel(q(x,z+side*.166),b.u,y+1.05,.149,.805,blue,T.azulejo,1,5)
     }
     for(const x of [4/3,4,20/3]){
       // Exactly one windbreak per opening. Subsequent breakable building
@@ -139,9 +147,12 @@ export function metroArcade(b,badge){
   }
   box(8,1,1.129,.222,4,1.886,paint,skin)
   for(const z of [0,2])box(4,z,2.934,8,.209,.081,ink)
-  box(-.065,1,3.197,.295,3.368,.944,paint,skin)
+  // Each masonry course finishes inside the arch stones, following
+  // their curve from the springing to the crown of the tympanum.
+  const courses=[1.542,1.514,1.452,1.351,1.168,.941,.612]
+  for(let i=0;i<courses.length;i++)box(-.067,1,3.21+i*.129,.295,courses[i]*2,.129,paint,skin)
   voussoirs(b,(a,d,h)=>point(-.213-d,1+a,h),1.475,3.21,.896,.147,.081,stone,blue)
-  box(-.101,1,4.114,.294,1.57,.081,stone,T.ashlar)
+  box(-.101,1,4.113,.294,.564,.081,stone,T.ashlar)
   box(-.245,1,3.599,.137,.557,.158,ink)
   badge(-.346,1,3.677,.496)
 }

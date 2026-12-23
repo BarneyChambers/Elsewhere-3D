@@ -1,3 +1,4 @@
+import {parcelUV} from './parcel-print.js'
 import {T} from './mesh.js'
 import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
 import {isLooseRoad} from './road-profile.js'
@@ -277,7 +278,7 @@ export function travellers(tile,f,q,x,side,u,ref){
     tile.loot(ref+'/bag',p,y+.487,'bag','Abandoned luggage')
     for(let j=0;j<4;j++){
       const page=q(r(-.77,.79),r(-.91,-.37))
-      tile.near.drape(tile,page,dir(r()*TAU),.021,.207,.307,0xe8d2ac,T.paper)
+      tile.near.drape(tile,page,dir(r()*TAU),.021,.207,.307,0xe8d2ac,T.paper,...parcelUV(tile))
     }
   }
   tile.shadows.push([p,1.151,.744,phi])

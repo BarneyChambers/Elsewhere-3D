@@ -214,10 +214,10 @@ export class Batch {
   panel(p,u,y,w,h,color,tex=T.solid,uw=1,uh=1,ox=0,oy=0){
     this.wall(add(p,u,-w/2),add(p,u,w/2),y,h,color,tex,uw,uh,ox,oy)
   }
-  drape(tile,p,u,lift,w,d,color,tex=T.solid,uw=1,uh=1){
+  drape(tile,p,u,lift,w,d,color,tex=T.solid,uw=1,uh=1,ox=0,oy=0){
     const [a,b,c,e]=rect(p,u,w,d)
     emitQuad(this,a[0],tile.h(a)+lift,a[1],b[0],tile.h(b)+lift,b[1],
-      c[0],tile.h(c)+lift,c[1],e[0],tile.h(e)+lift,e[1],color,tex,uw,uh,[0,1,0])
+      c[0],tile.h(c)+lift,c[1],e[0],tile.h(e)+lift,e[1],color,tex,uw,uh,[0,1,0],ox,oy)
   }
   flat(p,u,y,w,d,color,tex=T.solid,uw=1,uh=1,ox=0,oy=0){
     const [a,b,c,e]=rect(p,u,w,d)
