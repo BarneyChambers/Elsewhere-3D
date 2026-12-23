@@ -1,7 +1,7 @@
 import {at,TAU} from '../geo.js'
 import {T} from '../mesh.js'
 import {layouts} from './waystation-sites.js'
-import {stationStyle} from '../station-styles.js'
+import {stationDesign,stationStyle} from '../station-styles.js'
 
 const red=0xb63f2d,cream=0xeedeb5,white=0xf1ede1,iron=0x333e40,steel=0x909c99
 const green=0x305741,copper=0x508573,brass=0xd7b35e,navy=0x23526a,wood=0x854f30
@@ -60,25 +60,56 @@ function keeper({w,d,cover,footprint,drum,block,m,n,pt}){
   }
 }
 
-function tickets({w,d,cover,footprint,tiers,m,n,pt,block}){
-  const a=w*.5
-  cover(0,0,d,[[-a,.146],[0,1.79],[a,.146]],green,T.seam,0xb47755,T.brick)
-  // Four faces so passengers and people on the street both see the clock.
-  const z=-d*.243
+// The ticket hall owns a survey, room, clock reservation and real walkable
+// roof. A regional finish can change the clock cap and dress the actual
+// window cuts without moving the ticket desk, door, lamp or sign.
+export function ticketBuilding(venue,city){
+  if(venue?.model.id!=='tickets')return
+  const {hall}=stationDesign(city)
+  if(!hall)return
+  const {finish}=hall
+  const model={...venue.model,trim:finish.trim,draw:k=>tickets(k,hall)}
+  return {...venue,model,finish,front(tile,f,site,wall,name,door){
+    waystationFront(tile,model,wall,door,hall)
+  }}
+}
+
+function tickets(k,hall){
+  const {w,d,cover,footprint,tiers,m,n,pt,block,face}=k
+  const a=w*.5,z=-d*.243
+  const {c,tex,trim,roof}=hall?.finish??{c:0xb57651,tex:T.brick,trim:green,roof:green}
+  if(m||!hall)cover(0,0,d,[[-a,.146],[0,1.79],[a,.146]],roof,T.seam,hall?c:0xb47755,tex)
+  else{
+    // A shared ridge would tint the two masonry gables like sheet metal.
+    for(const s of [-1,1]){
+      const b=d*.5*s
+      face(pt(a*s,b,.146),pt(a*s,-b,.146),pt(0,-b,1.79),pt(0,b,1.79),roof,T.seam)
+      face(pt(a*s,b,0),pt(a*s,b,.146),pt(0,b,1.79),pt(0,b,0),c,tex)
+      face(pt(0,b,0),pt(0,b,1.79),pt(-a*s,b,.146),pt(-a*s,b,0),c,tex)
+    }
+  }
   footprint(0,z,2.942,2.863)
-  tiers(0,z,[[0,2.92,2.82],[4.563,2.92,2.82,0xb57651,T.brick],[4.788,3.067,2.974,cream,T.ashlar],
-    [4.969,3.261,3.181,green],[5.413,2.344,2.271,copper,T.seam],[6.524,.143,.141,copper,T.seam],
-    [7.088,.091,.091,brass,T.brass]])
-  if(!m)return
+  const body=[hall?[0,2.92,2.82,c,tex]:[0,2.92,2.82],[4.563,2.92,2.82,c,tex],[4.788,3.067,2.974,cream,T.ashlar]]
+  if(!hall)body.push([4.969,3.261,3.181,green],[5.413,2.344,2.271,copper,T.seam],
+    [6.524,.143,.141,copper,T.seam],[7.088,.091,.091,brass,T.brass])
+  tiers(0,z,body)
+  if(hall)hall.roof(k,z)
+  if(!m&&!hall)return
+  // Four faces so passengers and people on the street both see the clock.
   for(const s of [-1,1]){
-    for(const i of [-1,1]){
+    if(m)for(const i of [-1,1]){
       block(1.398*i,z+s*1.344,1.33,.175,.159,3.211,cream,T.quoin)
       const b=s*(d*.5+.071)
-      m.beam(pt(i*a,b,.171),pt(0,b,1.845),.101,green,T.metal,5)
+      m.beam(pt(i*a,b,.171),pt(0,b,1.845),.101,roof,T.metal,5)
     }
     for(const axis of [0,1]){
       const p=(x,y,r=.167)=>axis?pt((1.46+r)*s,z+x*s,y+3.229):pt(x*s,z+(1.41+r)*s,y+3.229)
-      m.beam(p(0,0,-.017),p(0,0,.091),1.111,green,T.enamel,20,1.111,true)
+      if(!m){
+        const ring=i=>p(Math.cos((i+.5)*TAU/8)*(axis?-.963:.963),Math.sin((i+.5)*TAU/8)*.963,.139)
+        for(const [a,b,c,d] of [[0,1,2,3],[0,3,4,7],[4,5,6,7]])face(ring(a),ring(b),ring(c),ring(d),cream,T.enamel)
+        continue
+      }
+      m.beam(p(0,0,-.017),p(0,0,.091),1.111,trim,T.enamel,20,1.111,true)
       m.beam(p(0,0,.086),p(0,0,.139),.963,cream,T.enamel,20,.963,true)
       for(let i=0;i<12;i++){
         const tick=r=>p(Math.sin(i*TAU/12)*r,Math.cos(i*TAU/12)*r)
@@ -126,12 +157,13 @@ export const waystations=[
   ['ferry',ferry,0x9ebbb5,T.siding,navy],['keeper',keeper,white,T.limewash,red]
 ].map(([id,draw,wall,material,trim])=>({id,draw,wall,material,trim,roof:iron,waystation:true,...layouts[id]}))
 
-export function waystationFront(tile,model,wall,door){
+export function waystationFront(tile,model,wall,door,hall){
   const {q,u,flip,y,top,len,mid,front,dw}=wall,{trim,id,title}=model,m=tile.base,n=tile.near
   const pt=(x,z,h)=>at(q(x,z),y+h)
   const box=(x,z,h,w,d,H,c,t=T.woodwork)=>m.box(q(x,z),y+h,w,H,d,c,t,u,true)
   const hut=id==='refuge',house=id==='keeper',port=id==='ferry'
   const frame=hut?cream:house?navy:trim,cap=top-y
+  hall?.wall?.(tile,wall)
   box(len*.5,.097,cap-.236,len+.342,.372,.244,frame)
   if(!front||!door)return
   const depth=hut?1.441:house?1.274:2.114,span=hut?4.91:house?4.879:len-.137
@@ -165,7 +197,7 @@ export function waystationFront(tile,model,wall,door){
         n.beam(pt(X-.376*sign,.149,2.131),pt(X-.414*sign,.211,2.316),.086,trim,T.enamel,4)
         box(X-.233*sign,.192,1.076,.119,.083,.237,iron,T.metal)
       }
-    }else{
+    }else if(!hall?.shade){
       for(let j=0;j<4;j++){
         const X=mid+sign*(2.579+j*.968)
         m.beam(pt(X-.388,depth,2.572),pt(X,depth,2.416),.055,cream,T.metal,5)
@@ -173,6 +205,7 @@ export function waystationFront(tile,model,wall,door){
       }
     }
   }
+  hall?.shade?.(tile,wall,span,depth,w)
   door.awning={p:q(mid,depth),y:y+2.562,depth,span,left:tile.h(q(mid-span/2,depth)),right:tile.h(q(mid+span/2,depth))}
   door.shopLamp={kind:'fascia',p:q(mid,depth*.61),y:y+2.567,out:door.out,gap:1.451}
 }

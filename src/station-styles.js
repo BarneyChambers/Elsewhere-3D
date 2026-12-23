@@ -43,10 +43,13 @@ const styles={
   ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard}
 }
 
+export function stationDesign(city){
+  return Object.hasOwn(styles,city?.lang)?styles[city.lang]:standard
+}
+
 // The station owns its identity even if its tracks, stair or second
 // platform cross a sector edge. Geometry callbacks draw in the owner only.
 export function stationStyle(tile,id,p){
   const city=tile.world?.terrainAt&&id?cityAt(tile.world,id,p):null
-  const lang=(city??tile.district)?.lang
-  return Object.hasOwn(styles,lang)?styles[lang]:standard
+  return stationDesign(city??tile.district)
 }
