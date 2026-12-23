@@ -102,6 +102,11 @@ const aliases={
     restore:['load','load file','load game','load save','save file','import','import save','import survivor',
       'open as a copy','explore world only','restore save','save','save game'],
     missing:['missing save','lost save','save'],
+    loot:['loot','loot tables','drop tables','droptables','search chances','pocket odds','chef outfit','uniform','where to look','who carries this'],
+    fitting:['3d','try on','preview clothes','wear set','full set','equipment preview','compare outfits'],
+    sewing:['sew','sewing','sewing machine','dye','dye or print','unpick','fabric','tailoring','printing clothes'],
+    shopping:['shopping list','shop route','night kit','track shortages','supply run','take needed','shop prices'],
+    preserving:['mixed dates','food expiry','spoilage','freshness','cooking','preserve','use first','food storage'],
     problems:['progress not saved','retry save','leave without saving']
   },
   Action:{pack:['inventory'],quickPack:['inventory'],sprint:['run','running']}

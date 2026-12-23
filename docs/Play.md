@@ -295,6 +295,10 @@ Hold **Shift** while aiming through any sight or over your shoulder to stop sway
 
 Press **Tab → Find items** to search by name, use, outfit or workplace. Try **chef outfit** for the toque, jacket, trousers and clogs. Select a piece to see the rest of the set and how many you’re carrying. Search a restaurant kitchen for a clean uniform or take the clothes from a fallen chef.
 
+Select **Search chances** on an item to compare eligible sources. Set **At least** to the amount you want. **Once** means one untouched source. **3 times** means the total from three different places of that type. For example, if you need two chocolate bars, the second column counts finding one at each of two places as well as a pair in one place. The comparison starts with the best chance in three searches. It uses your Forage level for ordinary searches. Clean sets have their own odds.
+
+Choose **3D** on an item in the guide, an open search or the pack. Drag to turn it, use the wheel or **+** and **−** to zoom and try **Light** for a pale backdrop. With the model in focus use the arrow keys to turn, **Home** to reset and **Page Up** or **Page Down** to browse. **Escape** takes you back to the original selection.
+
 You can also search for a vehicle by its name or body, such as **Polar Run**, **Ambulance** or **Baker’s bicycle**. One model can have several bodies. Select **Nearby sources** for parked vehicles with the right body or company livery. Mark one on the map, stand beside it and use **Vehicle storage** (**O** by default). A marker shows where to try. You still have to open the boot or basket to see what’s inside.
 
 Look for printed clues at work. A cinema stub, a ferry ticket and a baggage tag have different stories. Taking one adds a copy to **Journal → Finds**. If someone left a parcel, mark the address on your map and search that shelf. The sender may have left it with a supplier, at a mail desk or with a neighbour. If the address has faded, the entry is a story without a delivery. You can trade the original and keep the directions.
@@ -324,6 +328,8 @@ Open **List** from the guide or the star in **Inventory** to see what’s still 
 Choose **List** under **Vicinity**, then press **F** to **Take needed**. It takes only the missing quantities within reach, leaving extras and unrelated stacks behind. You can also choose **Take needed** when searching one container. Salvage objects stay where they are unless the object itself is on your list.
 
 From **List**, open **Supply run** to plan up to three stops. A stop combines unsearched fittings behind one door, a parked vehicle or a known parcel. It shows which supplies you could find there, including materials recovered from another object. **Wider search** favours places with more chances to find what you need. In Survival with infected, **Short walk** is the default at night and during the final minute before sunset. You can switch between them. Choose **Mark on map** for one stop. Open the list after each search to plan from your new position.
+
+Use **Shop route** when a counter advertises something on your list. A target for coins sets that money aside. The plan uses what you can spend now and shows the stock, unit counts and cost for each stop. Choose **Mark shop** and check **From your shopping list** at the counter. Check the quantities and weight before you choose **Buy for** the displayed price. Stock and prices can change at midnight. The map marks a door and leaves your money in your pocket.
 
 Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.
 
@@ -361,13 +367,28 @@ Use **Wear set** to put on the matching pieces from a single drawer or body. Hol
 
 ### Taking clothes from a fallen infected
 
+Use **E** to search a body and expand **Pocket odds**. A head chef carries a takeaway menu 50% of the time, dried tarragon 35% and ground spices 15%. A pastry chef has a different selection. Select an item to open **Who carries this?** in the guide. These percentages apply once you find someone in that job. Their clothes, equipment and rare rewards are separate.
+
 Try a chef. Open **Tab** beside the body and take the **Chef’s toque**, **Chef’s jacket**, **Work pants** and **Clogs**. You keep the checked print on the trousers. Click a piece to fill an empty position. If you’re already wearing something there, the new piece goes into your pockets. Choose **Equip** to swap when the old piece will fit in the pack.
 
 Wear a shirt under a jumper, a jacket over the jumper and chest armour on top. Removing the armour reveals the jacket. Layers add weight and warmth. The jacket and coat share one outerwear position.
 
-Hats and helmets share one position. Glasses and masks have their own. Take off glasses before fitting a sealed helmet. Watch the item details for warmth, protection and pocket space. A lone boot or glove cannot give you a pair. Identical items stack using the colour and print already in that stack.
+Hats and helmets share one position. Glasses and masks have their own. Take off glasses before fitting a sealed helmet. Watch the item details for warmth, protection and pocket space. A lone boot or glove cannot give you a pair. Two jackets of the same cut can share a stack and keep different colours and prints. Select a fabric in your pack before wearing, dropping, selling or storing one.
 
 Scroll through **Equipped** to see smaller pieces such as a wristwatch, pouches, socks and elbow pads. Belts and shoulder bags can add pockets. If a sealed suit blocks a fitting, the pack tells you which piece to remove. A bomb disposal rig is heavy. Start with the suit, then add its matching backpack and helmet. You may need to put supplies down first.
+
+### Trying on clothes
+
+Choose **3D → Try on**. Compare your current gear with the preview using **Now**. Turn around to see a pack, or zoom towards the selected garment. Check insulation, rain protection, bite damage blocked, weight and pockets. A warning tells you what would need to come off or whether you have room for the swap.
+
+Choose **Full set** on a piece that belongs to a matching outfit. A choice marked **Here** uses what is left in the drawer or on the body. Other sets are examples you can look for. Try **Walking boots** in the guide and switch between a paramedic, an astronaut and a construction worker. Select **Track outfit** to add the pieces to your list. Leave the preview and use **Wear set** on a real find to put the clothes on.
+
+### Making and altering clothes
+
+- **B → Sewing → Hand** shows portable projects. For **Machine**, stand beside a sewing table at home or in a tailor’s shop, or use a workbench. **Ready** checks your supplies and the tools within reach.
+- Check **Materials** for the parts you can prepare. Use **Finishes** for dyes and transfers. In **Tab**, choose **Dye or print** on a suitable garment, select one copy and try **Deep indigo dye** with a **Gingham transfer**. Choose **Try on** for a preview. A missing supply can link to its recipe. **Apply to one** spends the materials and replaces the old finish. **Escape** cancels a preview.
+- Choose **Unpick** on an eligible spare. Check which print you selected and what you will recover. **Unpick one** takes that garment apart permanently and keeps the worn copy.
+- Use **J → Condition** for clothing care. Dirt, moisture and wear weaken clothing bonuses. Wash with soap and clean water, dry indoors or by a fire and mend with twine and cloth or linen. Copies of the same type share their condition.
 
 ## Shopping and making a home
 
@@ -400,6 +421,14 @@ Walk up to a laid table. A camera beside a road map, a loaf by a set of scales o
 - **Field kit**. Right-click a compass to remember home, then mark it in **J → Finds**. With field glasses in the pack use **Shift B**, scroll to zoom, **E** to mark what you can see and **X** to lower them. A camera enables **Keep print** in **K** photo mode. Open **J → Album** to revisit up to twelve locations or remove a print. **Save photo** always exports a full-sized picture.
 - **Comfort**. Carry a pocket watch and set an alarm to finish a rest early. Wear a wool scarf with a coat, use perfume or flowers for a lift, or play a cassette. A sewing tin can become twine or go into a scarf. A clinic tin unpacks into two bandages and pain relief.
 - **Breakdowns**. A workshop wrench and one scrap can recover up to 14 points of condition on a stationary vehicle, up to 65%. The wrench stays in the pack. A repair kit can restore the remaining condition.
+
+### Cooking before food spoils
+
+Select a stack in **Tab** to check the dates. If you have four portions of milk and only one expires tonight, the other three keep their own dates. Eating, cooking, selling and moving part of a stack all use the oldest portions first.
+
+In **B → Cooking**, select **Use first** for recipes using food about to spoil, **One short** to see dishes that need one more ingredient, or **Balance diet** to cover a food group you are missing. Check **Ready** beside a lit campfire or canteen hob.
+
+Select **Preserve** to prepare food that keeps without cooling. Cook two apples with sugar in a **Stoneware jar** for **Apple butter**. Eat the serving to get the jar back. For a lighter pack, cook two plums into **Prunes**. Leave room for water when you travel with dried food.
 
 ## Trades and trail packs
 
@@ -539,5 +568,7 @@ The [map integration](Geography.md) uses the pinned [Elsewhere submodule](https:
 **Export save** suggests a filename starting with **Elsewhere-3D-backup-** followed by the UTC date, time and a short code for the run or copy. The file includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. **New game → Export latest save** shows the saved world and survivor for review before downloading. The seed field only affects a new start.
 
 A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
+
+Export a backup before changing builds. This build accepts the older single dates. Once you combine portions with different dates, use this build or a compatible newer one to open the save. Older builds cannot read mixed dates.
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.
