@@ -668,7 +668,7 @@ export class View {
     }
   }
   async restorePrograms(current,mode){
-    this.ticketSheet.restore()
+    this.ticketSheet?.restore()
     this.programsReady=false
     await this.preparePrograms(current,mode,true)
   }
@@ -977,7 +977,7 @@ export class View {
     this.teamRig=this.teamRequest=null
     for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
-    this.ticketSheet.reset()
+    this.ticketSheet?.reset()
     this.stairShade.reset()
     clearShower(this)
     this.flightFloors=new WeakMap()

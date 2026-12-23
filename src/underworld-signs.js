@@ -1,19 +1,20 @@
 // Only text printed in the station is local. Preserve the canonical room
 // names on doors, route names from the survey and service codes on signs.
+const roomNames={
+  shelter:'NIGHT SHELTER',clinic:'FIRST AID',staff:'STAFF ONLY',checkpoint:'CONTROL',
+  storage:'STORES',workshop:'ENGINEERING',retail:'PROVISIONS',cafe:'COFFEE',archive:'OLD BOOKING OFFICE'
+}
+const storySigns={
+  shelter:'SHELTER   →',evacuation:'LAST TRAIN CANCELLED',checkpoint:'IDENTIFICATION',
+  clinic:'TRIAGE   →',overrun:'KEEP OUT',camp:'COTS   →',barricade:'TURN BACK',
+  disused:'STATION CLOSED',fire:'SMOKE BELOW',flood:'RISING WATER',
+  derailment:'TRACK OBSTRUCTED',horde:'QUIET'
+}
 const english={
   lang:'en',exit:'EXIT',street:'STREET',hall:'HALL',tickets:'TICKETS',closed:'NO STREET ACCESS',
   noEntry:'NO ENTRY',refuge:'REFUGE',defence:'CIVIL DEFENCE',works:'WORKS',idle:'OUT OF SERVICE',
   noService:'NO SERVICE',
-  rooms:{
-    shelter:'NIGHT SHELTER',clinic:'FIRST AID',staff:'STAFF ONLY',checkpoint:'CONTROL',
-    storage:'STORES',workshop:'ENGINEERING',retail:'PROVISIONS',cafe:'COFFEE',archive:'OLD BOOKING OFFICE'
-  },
-  history:{
-    shelter:'SHELTER   →',evacuation:'LAST TRAIN CANCELLED',checkpoint:'IDENTIFICATION',
-    clinic:'TRIAGE   →',overrun:'KEEP OUT',camp:'COTS   →',barricade:'TURN BACK',
-    disused:'STATION CLOSED',fire:'SMOKE BELOW',flood:'RISING WATER',
-    derailment:'TRACK OBSTRUCTED',horde:'QUIET'
-  }
+  rooms:roomNames,history:storySigns
 }
 
 const arabic={
