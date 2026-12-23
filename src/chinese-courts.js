@@ -1,4 +1,4 @@
-import {add,at,scale} from './geo.js'
+import {add,at,normal,scale,TAU} from './geo.js'
 import {T} from './surfaces.js'
 
 // The ring apertures are fixed panels over solid masonry. Dress both
@@ -113,14 +113,41 @@ export function courtPot(tile,s,p,y,k,u){
   pot(.094,.257,.197,.318,glaze)
   pot(.351,.066,.335,.334,s.trim,T.porcelain)
   pot(.417,.013,.286,.286,0x594634,T.gravel)
-  const pt=(x,h)=>at(add(p,u,x*k),y+.015+h*k)
-  n.beam(pt(0,.417),pt(-.099,.853),k*.062,0x58432f,T.bark,5,k*.041)
-  n.beam(pt(-.099,.853),pt(.037,1.196),k*.047,0x604630,T.bark,5,k*.034)
-  for(const [x,h,r,c] of [[.203,.808,.248,0x4d713e],[-.207,.977,.244,0x486739],[.028,1.171,.286,0x647f43]]){
-    n.beam(pt(-.071,h-.159),pt(x,h+.046),.026*k,0x67442c,T.bark,4)
-    const a=add(p,u,x*k)
-    n.pole(a,y+h*k,.099*k,r*.79*k,c,T.leaf,7,r*k)
-    n.pole(a,y+(h+.099)*k,.142*k,r*k,c,T.leaf,7,r*.293*k)
+  const v=normal(u),phase=(s.seed+Math.round(k*68))%7
+  const hand=phase%2?-1:1,flower=!s.work&&phase<3
+  const pt=(x,h,z=0)=>at(add(add(p,u,hand*x*k),v,z*k),y+.015+h*k)
+  const trunk=0x58432f
+  n.beam(pt(0,.417),pt(-.099,.853),k*.055,trunk,T.bark,5,k*.038)
+  n.beam(pt(-.099,.853),pt(.021,1.152),k*.041,trunk,T.bark,5,k*.027)
+  // Solid clipped pads carry smaller cut-out sprays. The leaf texture
+  // on its own disappears when seen edge-on from the entrance.
+  const shoots=[[.181,.747,-.086,.233],[-.195,.921,.068,.245],[.031,1.097,.006,.293]]
+  for(let j=0;j<3;j++){
+    const [x,h,z,r]=shoots[j],c=flower?0x627432:s.work?0x527039:0x45633e
+    const tip=(dx,dy,dz)=>pt(x+dx*r,h+dy*r,z+dz*r*.88)
+    const crown=tip(.098,.802,-.041),low=tip(0,-.149,0)
+    const bend=j===2?pt(-.05,.975):pt(-.062,.702)
+    n.beam(bend,tip(0,.132,0),.023*k,trunk,T.bark,5)
+    const edge=(i,upper)=>{
+      const angle=TAU*i/7+phase
+      const radius=upper?.708+.127*Math.sin(angle*3):.947+.103*Math.cos(angle*2)
+      return tip(radius*Math.cos(angle),upper?.591+.066*Math.sin(angle*2):.092,radius*Math.sin(angle))
+    }
+    for(let i=0;i<7;i++){
+      const a=edge(i,false),b=edge(i+1,false),d=edge(i,true),e=edge(i+1,true)
+      n.tri(low,b,a,scale(c,.683),T.hedge)
+      n.quad(a,b,e,d,c,T.hedge,.38,.324)
+      n.tri(crown,d,e,scale(c,1.172),T.hedge)
+      if(i%2)continue
+      const angle=TAU*(i+.5)/7+phase
+      const leaf=(l,k,d)=>tip(d*Math.cos(angle)-l*Math.sin(angle),k,d*Math.sin(angle)+l*Math.cos(angle))
+      n.quad(leaf(-.52,.078,.793),leaf(.52,.078,.793),leaf(.491,.565,1.096),leaf(-.491,.565,1.096),scale(c,1.37),T.leaf)
+      if(flower){
+        const petals=j===1?0xc75250:0xe29686
+        n.tri(leaf(0,.484,.771),leaf(-.181,.763,.918),leaf(.223,.723,.914),petals,T.cloth)
+        n.tri(leaf(0,.484,.771),leaf(-.143,.776,.691),leaf(.19,.876,.845),scale(petals,1.163),T.cloth)
+      }
+    }
   }
 }
 

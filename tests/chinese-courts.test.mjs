@@ -4,7 +4,8 @@ import {World} from '../Elsewhere/src/world.js'
 import {enclosedCourt} from '../src/aat-courts.js'
 import {courtWall} from '../src/chinese-courts.js'
 import {courtEaves,courtOutline,courtProfile,pavedWell} from '../src/chinese-court-roofs.js'
-import {add,basis,dir,dist,dot,middle,normal,sub,unit} from '../src/geo.js'
+import {weeds} from '../src/flora.js'
+import {add,basis,contains,dir,dist,dot,middle,normal,random,sub,unit} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
@@ -41,6 +42,9 @@ test('the stone floor masks only the paved housing wells and reuses every origin
     assert.deepEqual(enclosedCourt(tile,f,d,y,true,s),before)
     enclosedCourt(layout,f,d,y,true,s)
     assert.deepEqual(tile.solids,original.solids)
+    const pots=points(tile.near)
+    assert.ok(pots.some(p=>p.t===T.hedge&&p.y>y+.612))
+    assert.ok(pots.some(p=>p.t===T.leaf))
     for(const layer of ['base','near']){
       assert.equal(tile[layer].n,layout[layer].n)
       assert.equal(tile[layer].indices.length,layout[layer].indices.length)
@@ -50,6 +54,22 @@ test('the stone floor masks only the paved housing wells and reuses every origin
       }
     }
   }
+})
+
+test('verge tufts and tree-base tufts keep their draws even when a paved well hides them',()=>{
+  const clear={near:new Batch(origin),h:()=>y},paved={...clear,near:new Batch(origin),stoneWells:[ring]}
+  const a=random(571),b=random(571),loose=[],other=[]
+  for(const p of [q(.211,2.35),q(4.966,2.211)]){
+    weeds(clear,p,a)
+    weeds(paved,p,b)
+    weeds(clear,p,a,.467,1.15,3,loose)
+    weeds(paved,p,b,.467,1.15,3,other)
+  }
+  assert.equal(a(),b())
+  assert.equal(clear.near.n,2*paved.near.n)
+  assert.equal(paved.near.n,8)
+  assert.deepEqual(loose.slice(3),other)
+  assert.equal(other.length,3)
 })
 
 test('both faces of the covered entrance leave the full 1.64 m court passage under its lintel',()=>{
@@ -99,6 +119,10 @@ test('the occupied stone-gate house at Longchuan keeps a walkable route from its
   const space=new Space()
   space.add(d)
   const [a,b,c,e]=room.holes[0],center=middle(a,c),pass=middle(c,e)
+  const {data}=d.near
+  for(let i=0;i<data.length;i+=STRIDE){
+    if(data[i+8]===T.weeds)assert.ok(!contains(add(d.origin,[data[i],data[i+2]]),room.holes[0]))
+  }
   const start=add(room.door,unit(sub(room.door,pass)),.861)
   const go=(p,q)=>dist(space.move(p,sub(q,p),room.y),q)
   assert.ok(go(start,center)>1)
