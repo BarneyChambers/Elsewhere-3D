@@ -2,7 +2,8 @@ import {Batch} from './mesh.js'
 import {wildModel} from './food/picking.js'
 import {cropModel} from './food/crop-props.js'
 import {drawServing} from './food/serving.js'
-import {kitchen,marketProduce} from './food/hand-props.js'
+import {pieces} from './item-models/shapes.js'
+import {marketProduce} from './food/hand-props.js'
 import {garnish} from './food/garnish.js'
 import {cupboard} from './food/cupboard.js'
 import {packed} from './food/packed.js'
@@ -17,7 +18,7 @@ const recipes=[marketProduce,packed,dishes,garnish,cupboard]
 export function rationBatch(id){
   const m=new Batch()
   if(cropModel(m,id)||drawServing(m,id)||wildModel(m,id))return m.bake()
-  const k=kitchen(m)
+  const k=pieces(m)
   for(const draw of recipes)if(draw(k,id))break
   return m.bake()
 }

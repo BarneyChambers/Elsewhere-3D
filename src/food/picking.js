@@ -1,5 +1,5 @@
 import {T} from '../mesh.js'
-import {kitchen} from './hand-props.js'
+import {pieces} from '../item-models/shapes.js'
 import {berryTones,nutKinds} from './wild.js'
 
 const branch=0x593e27,shell=0x94502b,cream=0xffefbc,leaf=0x66823b
@@ -23,7 +23,7 @@ const kernels={walnuts:0xab6d43,chestnuts:0x743d25,hazelnuts:0xce8245,pineNuts:0
 // A handful is modelled about the grip. The origin stays fixed through
 // the eating animation. These dimensions are in millimetres.
 export function wildModel(m,id){
-  const {disc:ring,oval,rod}=kitchen(m)
+  const {disc:ring,oval,rod}=pieces(m)
   if(id==='dates'||id==='currant'){
     // A date palm and a currant both yield a full stem. The currants
     // hang from little branches, the dates hang from the crown itself.

@@ -1,3 +1,7 @@
+import {pieces} from './item-models/shapes.js'
+import {firstAid} from './item-models/care.js'
+import {supplies} from './item-models/supplies.js'
+import {campBundle} from './item-models/camp.js'
 import {Batch} from './mesh.js'
 import {geometry} from './actors.js'
 import {dist2} from './geo.js'
@@ -12,6 +16,8 @@ import {floorDisplay} from './interior-props.js'
 import {weaponMaterial} from './weapon-finish.js'
 
 const field=id=>Object.hasOwn(guns,id)||Object.hasOwn(blades,id)||Object.hasOwn(ordnance,id)
+const flat=new Set(['wristSplint','shinBrace','tonic','feverStrip','herbs','rush','flax','batterycase',
+  'carrot','greens','skewers','bacon','sausage','radishToast','toast','oatBar','strawberry','runner','leek','chilli'])
 const equipment=id=>id==='grenade'||id==='sword'||field(id)
 
 // Only a few of the close objects can need the full weapon finish. Use
@@ -33,13 +39,12 @@ export function detailDrops(placed,p){
   }
 }
 
-function ordinary(id){
+export function objectBatch(id){
   if(items[id]?.group==='Provisions')return rationBatch(id)
-  if(hasDisplayModel(id)){
-    const m=new Batch()
-    floorDisplay(m,id)
-    return m.bake()
-  }
+  const m=new Batch(),k=pieces(m)
+  if(hasDisplayModel(id))floorDisplay(m,id)
+  else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id))return
+  return m.bake()
 }
 
 // Each placed object owns its geometry until picked up or streamed out.
@@ -47,10 +52,11 @@ function ordinary(id){
 // so the lowest point sits at the support and the centre stays in reach.
 export function looseGeometry(id){
   const tool=equipment(id)
-  const raw=!tool&&ordinary(id)
+  const raw=!tool&&objectBatch(id)
   if(!tool&&!raw?.indices.length)return
   const mesh=tool?propMesh(id):geometry(raw)
   if(tool)mesh.rotateZ(Math.PI/2).rotateY(Math.PI/2)
+  else if(flat.has(id)||id.endsWith('Seeds'))mesh.rotateX(-Math.PI/2)
   mesh.computeBoundingBox()
   const {min,max}=mesh.boundingBox
   mesh.translate(-(max.x+min.x)/2,.006-min.y,-(max.z+min.z)/2)
