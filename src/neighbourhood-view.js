@@ -1,6 +1,8 @@
-import {add,area,clamp,dist,normal,scale,sub,unit} from './geo.js'
+import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
+import {portOutline} from './arabian-port.js'
+import {hillOutline} from './arabian-hills.js'
 import {projection} from './neighbourhood-walls.js'
 
 // Use the same outward wall frame in metres as the walkable building.
@@ -35,16 +37,38 @@ function housing(w,a,base,top,quad){
   }
 }
 
+// A port panorama can contain thousands of frontages. Index each immutable
+// feature list once, keeping all neighbours within the 2.15 m projection.
+const surroundings=new WeakMap()
+function nearbyFacades(f,blocks){
+  if(!f.box||!blocks||blocks.length<128)return blocks
+  let grid=surroundings.get(blocks)
+  if(!grid){
+    grid=new Grid(32)
+    for(const g of blocks)if(g.kind==='area'&&g.tags.building)grid.add(g.box,g)
+    surroundings.set(blocks,grid)
+  }
+  return grid.query(pad(f.box,2.15))
+}
+
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
   const screen=terraceScreen(f,a)
   if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
-  if(levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
+  const q=a?.quarter
+  const front=q?.region==='ar'&&!a.glazed&&
+    (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
+  if(front?levels<3:levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
     indices.push(i,j,k,k,l,i)
+  }
+  if(front){
+    const w=outsideWall(f,0,levels,nearbyFacades(f,blocks))
+    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad)
+    return
   }
   for(let i=0;i<f.p.length;i++){
     const w=outsideWall(f,i,levels,blocks)
