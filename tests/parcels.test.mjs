@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {addressNote,parcelContents} from '../src/stock/parcels.js'
+import {addressNote,parcelContents,inJournal,parcelLeads} from '../src/stock/parcels.js'
 import {includeParcel,journalPoint,markSearched,transcribe} from '../src/finds.js'
 import {paperStories,storyCount,sendLetter,readLetter} from '../src/papers.js'
 import {world} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {findsPanel} from '../src/journal-panel.js'
+import {findsPanel,matchingLetters,storyProgress} from '../src/journal-panel.js'
 import {surfaceGoods} from '../src/stock/sources.js'
 import {restricted} from '../src/local-stock.js'
 import {businessLines,venueLines} from '../src/stock/specialties.js'
@@ -183,4 +183,66 @@ test('packet text is restored only for a matching story and preserves older word
   const altered={...n,item:'diary'}
   assert.deepEqual(wire(sendLetter(altered)),altered)
   assert.equal(readLetter({item:'letter',title:'An unknown message'}).text,undefined)
+})
+
+test('search the item, quote, location or parcel contents while retaining the right map index',()=>{
+  const g=mock(theatre)
+  transcribe(g,source,'boxStub')
+  const first=g.finds[0]
+  first.where='Café Métro'
+  first.target.name='湖北 影院'
+  g.finds.push({...first,where:'Москва',source:'south',target:{...first.target,p:[25,0],name:'Дом кино',id:'south/shelf'}},
+    {...first,where:'القطار',source:'third',target:undefined},{...first,source:'fourth',found:true})
+  assert.deepEqual(matchingLetters(g,{filter:'open'}).indices,[1,0])
+  assert.deepEqual(matchingLetters(g,{filter:'found'}).indices,[3])
+  assert.deepEqual(matchingLetters(g,{filter:'faded'}).indices,[2])
+  assert.deepEqual(matchingLetters(g,{query:'湖北 chocolate'}).indices,[3,0])
+  assert.deepEqual(matchingLetters(g,{query:'القطار'}).indices,[2])
+  assert.deepEqual(matchingLetters(g,{query:'москва кино'}).indices,[1])
+  assert.deepEqual(matchingLetters(g,{query:'cafe metro projector'}).indices,[3,0])
+  assert.equal(matchingLetters(g,{query:'cinema ticket stub'}).total,4)
+  assert.equal(matchingLetters(g,{query:'orange soda'}).total,3)
+  const html=findsPanel(g,null,{filter:'open',query:'москва'})
+  assert.match(html,/journalMap:n1/)
+  assert.ok(!html.includes('journalMap:n0'))
+  assert.match(html,/findGoods:boxStub/)
+  assert.match(html,/findGoods:chocolate/)
+  assert.ok(!findsPanel(g,null,{query:'"><script>'}).includes('<script>'))
+  assert.equal(storyProgress(g),'1 of '+storyCount+' stories')
+  assert.ok(inJournal(g,'soda')&&inJournal(g,'boxStub')&&!inJournal(g,'comet'))
+})
+
+test('a paged journal lists each lead once and follows the paper selected in the pack',()=>{
+  const g=mock(theatre,home)
+  transcribe(g,source,'boxStub')
+  for(const [i,id] of Object.keys(paperStories).entries())if(id!=='boxStub')transcribe(g,{...source,id:'post/'+i},id)
+  const seen=[]
+  for(let page=0;seen.length<g.finds.length;page++){
+    const found=matchingLetters(g,{page})
+    assert.equal(found.page,page)
+    assert.ok(found.indices.length>0&&found.indices.length<=6)
+    seen.push(...found.indices)
+  }
+  assert.deepEqual(seen,g.finds.map((n,i)=>i).reverse())
+  assert.equal(matchingLetters(g,{page:900,filter:'open'}).page,0)
+  assert.equal(matchingLetters(g,{},'boxStub').indices[0],0)
+  assert.equal(matchingLetters(g,{query:'coconut 7095'}).total,0)
+})
+
+test('nearer open parcels win per supply without touching hidden public stock',()=>{
+  const g=mock(theatre)
+  transcribe(g,source,'boxStub')
+  const n=g.finds[0]
+  g.finds.push({...n,target:{...n.target,id:'by-the-bridge',p:[2,1]}})
+  g.finds.push({...n,target:{...n.target,id:'spoof',p:[0,1],goods:{soda:99,chocolate:1}}})
+  Object.defineProperty(g,'cache',{get(){throw Error('looked inside a container')}})
+  const leads=parcelLeads(g)
+  assert.equal(leads.size,2)
+  assert.equal(leads.get('chocolate').key,'by-the-bridge')
+  assert.equal(leads.get('soda').count,1)
+  assert.notEqual(leads.get('soda').p,g.finds[1].target.p)
+  g.finds[1].found=true
+  assert.equal(parcelLeads(g).get('soda').key,theatre.id)
+  n.found=true
+  assert.equal(parcelLeads(g).size,0)
 })

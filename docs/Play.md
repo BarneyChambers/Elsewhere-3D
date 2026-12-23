@@ -287,6 +287,8 @@ Look for printed clues at work. A cinema stub, a ferry ticket and a baggage tag 
 
 The journal keeps all 101 stories. Copies of the same paper reveal unread stories first. An extra copy can restore a faded address or point to a new delivery once the old one has been opened. It never erases a parcel you can still collect.
 
+Choose **J → Finds → Open** for the remaining addresses, nearest first. Search for a place, a line of the story or a supply such as chocolate. Choose a drawing or an item name on a letter to check other sources in **Find items**. Choose **In my parcels** in the supply guide to see what is waiting. **Mark parcel** points to the closest delivery you know about, even outside your current neighbourhood.
+
 In a browser-led two-player room, press **E** at the marked shelf or choose **Your parcel** in **Tab**. The normal shelf is shared. Your parcel stays separate, even if your friend has already emptied the shelf.
 
 In a dedicated room, your journal stays private. Anyone at the marked shelf can open the parcel, even if you have left the room. Your journal shows **Opened by the group** when someone else gets there first. Check the shelf for any supplies they left behind.

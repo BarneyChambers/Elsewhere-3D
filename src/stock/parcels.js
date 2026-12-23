@@ -145,3 +145,27 @@ export function addressNote(g,f,id){
   const via=quality>2?'stock':delivery
   return {title,text,target:{id:s.id,p:(door??s.p).slice(),name,via,goods:pack(a,b)}}
 }
+
+// Known parcels and possible shop supplies have different meanings.
+// Only inspect addresses this survivor has actually read. A distant
+// delivery remains valid when its neighbourhood leaves the loaded map.
+export function parcelLeads(g){
+  const leads=new Map()
+  for(const note of g.finds||[]){
+    if(note.found)continue
+    const goods=parcelContents(note)
+    if(!goods)continue
+    const {id:key,p,name}=note.target
+    if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))continue
+    const distance=dist2(g.p,p)
+    for(const [id,count] of Object.entries(goods)){
+      if(leads.has(id)&&leads.get(id).distance<=distance)continue
+      leads.set(id,{key,p:p.slice(),name,distance,count,title:note.title})
+    }
+  }
+  return leads
+}
+
+export function inJournal(g,id){
+  return g.finds.some(n=>n.item===id||Object.hasOwn(parcelContents(n)??{},id))
+}

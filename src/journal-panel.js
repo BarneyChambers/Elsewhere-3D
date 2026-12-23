@@ -1,4 +1,5 @@
 import {parcelContents} from './stock/parcels.js'
+import {storyCount,originalText} from './papers.js'
 import {phrase} from './message-format.js'
 import {keyText} from './control-labels.js'
 import {species} from './habitats.js'
@@ -16,26 +17,118 @@ function byline(note){
   const text=phrase('journal.byline','Day {day} / {time} \u00a0 · \u00a0 {place}',{day:note.day,time:note.time,place:note.where})
   return '<small>'+esc(text)+'</small>'
 }
+function reference(id,count,print=false){
+  if(!Object.hasOwn(items,id))return ''
+  const name=esc(items[id].name)
+  return `<button type="button" class="${print?'letterPrint':'letterGood'}" data-do="findGoods:${id}" aria-label="Find ${name}" title="Find ${name}">
+    ${stamp(id,'book')}${print?'':`<span>${name}${count>1?' × '+count:''}</span>`}</button>`
+}
 function sheet(g,n,i){
   const goods=parcelContents(n),q=goods?n.target:null
   const header=q?(n.shared?'Opened by the group at':n.found?'Collected':'A parcel at'):'No address'
-  const summary=q?Object.entries(goods).filter(([k])=>Object.hasOwn(items,k))
-    .map(([k,v])=>esc(items[k].name)+(v>1?' × '+esc(v):'')).join(' · '):'The rest of the address has faded.'
-  const hint=n.personal&&q?'Your parcel · separate from shared supplies':q?.via==='mail'?'Held with the mail':q?.via==='home'?'Left with the residents':''
+  const summary=q?Object.entries(goods).map(([k,v])=>reference(k,v)).join(''):''
+  const hint=!q?'The rest of the address has faded.':n.personal?'Your parcel · separate from shared supplies':
+    q.via==='mail'?'Held with the mail':q.via==='home'?'Left with the residents':''
   return `<article class="foundSheet">
-    <div class="foundHeading">${stamp(n.item,'book')}<div>${byline(n)}<h3>${esc(n.title)}</h3></div></div>
+    <div class="foundHeading">${reference(n.item,1,true)}<div>${byline(n)}<h3>${esc(n.title)}</h3></div></div>
     <p>${esc(n.text)}</p>
-    <footer><div><b>${n.found?'✓ ':''}${header} ${esc(q?.name)}</b><small>${summary}</small>${hint?'<small>'+hint+'</small>':''}</div>${q?pin(g,'n'+i):''}</footer>
+    <footer><div><b>${n.found?'✓ ':''}${header}${q?' '+esc(q.name):''}</b>${hint?'<small>'+hint+'</small>':''}</div>${q?pin(g,'n'+i):''}</footer>
+    ${summary?'<div class="letterGoods">'+summary+'</div>':''}
   </article>`
 }
-export function findsPanel(g,data){
-  const focus=data?.paper
-  const indices=g.finds.map((n,i)=>i).reverse()
-  // Leave older leads visible when the player reads one particular paper.
-  if(focus)indices.sort((a,b)=>Number(g.finds[b].item===focus)-Number(g.finds[a].item===focus))
+
+const filters={all:'All',open:'Open',found:'Collected',faded:'No address'}
+const fold=value=>value.toLowerCase().normalize('NFD').replace(/[\p{M}'’]/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const pageSize=6
+export function storyProgress(g){
+  const read=new Set(g.finds.filter(originalText).map(n=>n.title))
+  return read.size+' of '+storyCount+' stories'
+}
+export function matchingLetters(g,view={},focus){
+  const scope=view.filter||'all',terms=fold(view.query||'').split(' ').filter(Boolean)
+  const counts={all:g.finds.length,open:0,found:0,faded:0}
+  const matches=[]
+  for(const [i,n] of g.finds.entries()){
+    const goods=parcelContents(n)
+    const status=goods?(n.found?'found':'open'):'faded'
+    counts[status]++
+    if(scope!=='all'&&scope!==status)continue
+    if(terms.length){
+      const names=Object.keys(goods||{}).map(id=>items[id]?.name)
+      const field=fold([n.where,n.title,n.text,items[n.item]?.name,goods?n.target.name:'',...names].join(' '))
+      if(!terms.every(w=>field.includes(w)))continue
+    }
+    const distance=scope==='open'?dist(g.p,n.target.p):0
+    matches.push({i,distance,read:scope==='all'&&!terms.length&&focus===n.item})
+  }
+  matches.sort((a,b)=>Number(b.read)-Number(a.read)||a.distance-b.distance||b.i-a.i)
+  const total=matches.length
+  const page=Math.max(0,Math.min(Math.floor((total-1)/pageSize),view.page||0)),start=page*pageSize
+  return {counts,total,page,start,indices:matches.slice(start,start+pageSize).map(row=>row.i)}
+}
+
+function results(g,view,focus){
+  const {indices,total,page,start}=matchingLetters(g,view,focus)
+  if(!total)return '<div class="letterEmpty" role="status">No matching entries. <button type="button" data-letter="reset">Show all</button></div>'
+  const end=start+indices.length
+  const selected=focus&&(!view.filter||view.filter==='all')&&!view.query
+  const order=view.filter==='open'?'Nearest first':selected?'Selected paper first':'Newest first'
+  const status=(start+1)+'–'+end+' of '+total+' · '+order
+  const more=total>pageSize?`<div class="letterPages">
+    <button type="button" data-letter="prev" ${page?'':'disabled'}>${icon('back',16)} Previous</button>
+    <button type="button" data-letter="next" ${end<total?'':'disabled'}>Next ${icon('arrow',16)}</button></div>`:''
+  return `<div class="letterStatus" data-letter-page="${page}"><span role="status">${status}</span>${more}</div>
+    <div class="logbook">${indices.map(i=>sheet(g,g.finds[i],i)).join('')}</div>`
+}
+
+export function findsPanel(g,data,view={}){
   const home=g.homePin?`<div class="split homeMark"><div><b>Home</b> · ${esc(g.homePin.where)}</div>${pin(g,'home')}</div>`:''
-  const copy=indices.length?'Addresses are copied when you pick up a paper. Search the marked shelf for the parcel.':'Take a letter, photograph or printed slip to copy it here. Try a mailbox, a cinema box office or a railway ticket hall.'
-  return home+'<p class="note">'+copy+'</p><div class="logbook">'+indices.map(i=>sheet(g,g.finds[i],i)).join('')+'</div>'
+  if(!g.finds.length)return home+'<p class="note">Take a letter, photograph or printed slip to copy it here. Try a mailbox, a cinema box office or a railway ticket hall.</p>'
+  const {counts}=matchingLetters(g)
+  const tabs=Object.entries(filters).map(([key,label])=>`<button type="button" data-letter-filter="${key}" aria-pressed="${key===(view.filter||'all')}">${label} <b>${counts[key]}</b></button>`).join('')
+  return home+`<section class="letterBook">
+    <div class="letterTools">
+      <input type="search" id="letterSearch" maxlength="64" spellcheck="false" aria-label="Search journal entries" placeholder="Item, place or story" value="${esc(view.query||'')}">
+      <nav aria-label="Filter journal entries">${tabs}</nav>
+    </div>
+    <div class="letterResults">${results(g,view,data?.paper)}</div>
+  </section>`
+}
+
+export function bindFinds(app,panel){
+  const book=panel.querySelector('.letterBook')
+  if(!book)return
+  const view=app.letterView??={},search=book.querySelector('#letterSearch'),list=book.querySelector('.letterResults')
+  const update=()=>{
+    for(const b of book.querySelectorAll('[data-letter-filter]'))b.setAttribute('aria-pressed',String(b.dataset.letterFilter===(view.filter||'all')))
+    list.innerHTML=results(app.game,view,app.data?.paper)
+    panel.querySelector('.journalPage').scrollTop=0
+  }
+  search.oninput=()=>{view.query=search.value;view.page=0;update()}
+  search.onkeydown=e=>{
+    if(e.key!=='Enter')return
+    e.preventDefault()
+    const button=list.querySelector('[data-do^="journalMap:"]')||list.querySelector('button')
+    button?.focus()
+  }
+  book.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b||b.disabled)return
+    const {letter:action,letterFilter:filter}=b.dataset
+    if(filter){view.filter=filter;view.page=0;update()}
+    if(action==='reset'){
+      view.filter='all';view.query=search.value='';view.page=0
+      update();search.focus()
+    }
+    if(action==='prev'||action==='next'){
+      const page=Number(list.querySelector('[data-letter-page]').dataset.letterPage)
+      view.page=page+(action==='next'?1:-1)
+      update()
+      const same=list.querySelector(`[data-letter="${action}"]:enabled`)
+      const button=same||list.querySelector('button:enabled')
+      button?.focus({preventScroll:true})
+    }
+  }
 }
 export function album(g,selected,online=false){
   const top=g.bag.camera?button('photo','Frame photo','camera','primary'):'<small>Look for a camera in a traveller’s home.</small>'

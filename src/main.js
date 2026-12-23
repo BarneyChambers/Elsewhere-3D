@@ -63,6 +63,7 @@ import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {souvenirIds} from './souvenirs.js'
 import {alarmSetting,journalPoint} from './finds.js'
+import {inJournal} from './stock/parcels.js'
 import {dressingChoice,personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
@@ -804,7 +805,7 @@ class App{
     return {id:this.panelId,data:this.data,focus:rememberPanel(host),seed:$('seed')?.value}
   }
   show(id,data){
-    this.supplyPage=null
+    this.supplyPage=this.letterView=null
     hideBoatStage(this);this.boatBook=null
     this.panelTicket=null
     if(id==='new'&&this.runtime.blocks.length)id='runtime'
@@ -1196,10 +1197,11 @@ class App{
         selected?.scrollIntoView({block:'nearest',inline:'nearest'})
       }
     }
-    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='journal'&&this.group==='Keepsakes'&&souvenirIds.has(k))){
+    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='journal'&&
+      (this.group==='Keepsakes'&&souvenirIds.has(k)||this.group==='Finds'&&inJournal(g,k)))){
       // This is a reference page inside the current menu. Preserve the
       // selected recipe, search, history, focus and inventory return path.
-      this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:this.panelId==='journal'?'Keepsakes':'',
+      this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:this.panelId==='journal'&&this.group==='Keepsakes'?'Keepsakes':'',
         query:'',scope:'',id:k||this.selected}
       this.panelId='supplies'
       panel(this)
@@ -1339,7 +1341,7 @@ class App{
     }
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)
-      if(p){g.marker=p;g.route=null;this.show('map')}
+      if(p){g.marker=p;g.route=g.directions=null;this.show('map')}
     }else if(cmd==='discardPrint'&&this.panelId==='journal'&&this.group==='Album'&&k===this.selected){
       g.prints.splice(Number(k),1);this.selected=null;this.save();panel(this)
     }else if(cmd==='setAlarm'&&this.panelId==='alarm'){
