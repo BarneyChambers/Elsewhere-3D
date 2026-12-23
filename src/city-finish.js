@@ -238,3 +238,33 @@ export const clockFace=`
    float detail=mix(min(ticks,numerals),.25,smoothstep(.012,.046,feather));
    float ink=1.-smoothstep(-feather,feather,min(hands,min(rim,detail)));
 `
+
+// The glass pass runs once per real opening. Two panes share a rail and a
+// warm ceiling behind it. The reflection moves across neighbouring rooms
+// continuously. Dirt, blinds and the night shift stay fixed to each room.
+export const officeReflection=`
+   if(!gl_FrontFacing)discard;
+   vec2 uv=st*vec2(2.,1.);
+   vec2 cell=abs(fract(uv)-.5);
+   vec2 width=max(vec2(.003),.63*fwidth(uv));
+   vec2 rail=smoothstep(vec2(.479)-width,vec2(.479)+width,cell);
+   float clear=1.-max(rail.x,rail.y);
+   vec3 r=reflect(ray,n);
+   float seed=hash2(floor(vc.rg*255.+.5)+vec2(floor(uv.x),floor(vc.b*255.+.5)));
+   float facing=sat(-dot(n,ray));
+   float sky=smoothstep(-.34,.04,r.y+.065*noise2(r.xz*14.));
+   float city=noise2(r.xz*vec2(19.,8.));
+   float skim=pow(1.-facing,3.);
+   vec3 blue=mix(vec3(.094,.128,.164)*(.62+city*.71),skyBase(r),sky);
+   vec3 reflection=blue*(.59+vc*.738)*(.79+.21*seed);
+   float recessed=st.y+.096*r.y/max(facing,.36);
+   float ceiling=smoothstep(.875,.895,recessed)*(1.-smoothstep(.934,.964,recessed));
+   float blind=seed>.762?smoothstep(.58,.59,recessed):0.;
+   float laths=blind*(.5+.38*sin(recessed*118.))*(1.-smoothstep(.008,.05,width.y));
+   float lamp=step(.806,seed)*(1.-smoothstep(.08,.73,day));
+   vec3 inside=mix(vec3(.86,.555,.234),vec3(.685,.896,1.),step(.92,seed));
+   reflections=mix(reflection,inside*(.528+.316*ceiling-.178*laths),lamp*.77);
+   reflectivity=clear*(.66+.21*skim-.125*laths);
+   albedo=mix(vec3(.097,.118,.139),vc*(.33+.26*seed+.26*laths+.22*ceiling),clear);
+   spec=.71*clear;shine=.139+.066*skim;
+`

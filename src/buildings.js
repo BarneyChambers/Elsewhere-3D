@@ -43,6 +43,7 @@ import {districtWall} from './worksite.js'
 import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {civic,religious,straightWalls} from './roofline.js'
+import {officeWall} from './commercial-towers.js'
 import {architecture,massing,wallSkin} from './regions.js'
 import {ridge} from './chinese-roofs.js'
 import {chineseDisplay} from './chinese-streets.js'
@@ -427,6 +428,11 @@ export function building(tile,f){
   }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
+  const glazed=regional?.glazed&&fabric&&levels>=3
+  if(regional?.quarter){
+    const {c,tex,trim,roof}=regional
+    Object.assign(style,{c,tex,trim,roof})
+  }
   const local=style.chinese||style.medina
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
@@ -438,6 +444,7 @@ export function building(tile,f){
   if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
   if(regional){room.architecture=regional.family;room.marketRegion=regional.city.lang}
+  if(regional?.quarter)room.district=regional.quarter
   if(business?.tags.cuisine)room.cuisine=business.tags.cuisine
   if(fabric)room.fabricPlan=fabric.plan
   if(f.highwayStop&&t.tourism==='motel')room.business='motel'
@@ -612,14 +619,14 @@ export function building(tile,f){
         continue
       }
       const localFace=local&&ring===ps&&len>=2.62
-      if(!localFace&&!round)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(!glazed&&!localFace&&!round)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
       if(home&&!localFace&&!round){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
-      const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
+      const cols=clamp(Math.floor(len/(style.industrial?4.5:glazed?3.52:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
@@ -638,16 +645,17 @@ export function building(tile,f){
           if(dock&&!level&&k>=dock.first&&k<dock.last)continue
           const dx=len/cols
           const x=(k+.5)*dx
-          const w=Math.min(dx-.5,retail?3.5:style.modern?2.5:style.industrial?2.3:r(1.22,1.68))
-          const h=retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
-          const base=y+level*dy+(retail?.45:.81)
+          const curtain=glazed&&level>0
+          const w=curtain?dx-.32:Math.min(dx-.5,retail?3.5:style.modern?2.5:style.industrial?2.3:r(1.22,1.68))
+          const h=curtain?dy-.94:retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
+          const base=y+level*dy+(curtain?.5:retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
           if(passage&&!level&&Math.abs(x-len/2)<w*.5+1)continue
           if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
           if(round)continue
           if(cuts)cuts.push({x,w,h,base,level,k,retail})
-          const glassColor=localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
+          const glassColor=curtain?scale(c,r(.881,1.137)):localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           const shade=home?shadeCode(household,i,x,tier):0
           const [sx,sy]=retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
@@ -661,8 +669,9 @@ export function building(tile,f){
             glazing.levels[level]=windows[i]??=[]
             windows[i].push(cut)
             // Opaque from the street until occupied. Look out from the inside.
-            tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane,1,1,sx,sy)
-          }else m.panel(q(x,depth),u,base,w,h,glassColor,retail?T.store:T.pane,1,1,sx,sy)
+            tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,curtain?T.officeGlass:T.pane,1,1,sx,sy)
+          }else m.panel(q(x,depth),u,base,w,h,glassColor,curtain?T.curtain:retail?T.store:T.pane,1,1,sx,sy)
+          if(curtain)continue
           if(level===0){
             const casing=retail&&!local?(shop?.ink||storeColor):frame
             for(const s of [-1,1]){
@@ -716,11 +725,14 @@ export function building(tile,f){
       const posts=notice&&fabric?[]:undefined
       if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
-        articulateFacade(tile,f,fabric,style,wall,interior?.holes||[],posts)
-        masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
-        if(front)entranceDetail(tile,f,fabric,style,wall,interior?.holes||[])
-        rainDetail(tile,f,fabric,wall,plan)
-        if(front)districtBays(tile,fabric,style,wall)
+        if(glazed)officeWall(tile,regional,wall)
+        else{
+          articulateFacade(tile,f,fabric,style,wall,interior?.holes||[],posts)
+          masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
+          if(front)entranceDetail(tile,f,fabric,style,wall,interior?.holes||[])
+          rainDetail(tile,f,fabric,wall,plan)
+          if(front)districtBays(tile,fabric,style,wall)
+        }
       }
       if(interior){
         if(stairs)for(let level=1;level<levels;level++){
@@ -750,7 +762,7 @@ export function building(tile,f){
       if(!round&&len>3.4&&r()<.73&&!fabric){
         wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
-      if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
+      if(!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)

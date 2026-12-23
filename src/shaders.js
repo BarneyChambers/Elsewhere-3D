@@ -12,7 +12,7 @@ import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
-import {cityFinish,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
+import {cityFinish,officeReflection,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
 import {wakeShader,causticLight} from './wake.js'
 import {belowSurface,underwaterColour,underwaterLight} from './underwater.js'
 import {waveVertex,moveWater,waterFragment,distantWater} from './water-surface.js'
@@ -515,6 +515,9 @@ void main(){
        float belt=smoothstep(.354,.445,grid.y);
        float frame=max(belt,.7*smoothstep(.399,.496,grid.x))*detail;
        mirror=face*(.536+.776*base)*(.735+.18*seed)*(.71-.58*frame);
+       float lit=step(.806,seed)*(1.-smoothstep(.08,.73,day))*(1.-frame);
+       vec3 room=mix(vec3(.86,.555,.234),vec3(.685,.896,1.),step(.92,seed));
+       mirror+=room*lit*.318;
        base=mix(base,vec3(.080,.116,.152),frame)*.41;
        brightness*=.57;
      }else{
@@ -1132,7 +1135,7 @@ flat varying int matID;
 varying vec2 st;
 void main(){
  if(cutaway>.5)discard;
- if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.stairGlass})discard;
+ if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.officeGlass}||matID==${T.stairGlass})discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,cutoutLayer(matID,st))).a<.44)discard;
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
@@ -2501,6 +2504,9 @@ void main(){
  }
  #endif
  #ifdef WINDOW_PASS
+ if(m==${T.officeGlass}){
+   ${officeReflection}
+ }
  if(m==${T.stairGlass}){
    // Light grazes the polished plane more strongly as it turns away.
    // Reuse the existing room and sky lighting. No extra scene capture.

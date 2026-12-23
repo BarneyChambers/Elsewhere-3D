@@ -1,3 +1,4 @@
+import {officeCrown} from './commercial-towers.js'
 import {roofPlan} from './roofline.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
@@ -200,6 +201,11 @@ export function cityRoof(f,p,a,levels){
     return plan
   }
   if(!a)return plan
+  if(a.quarter?.form==='tower'&&!plan.rise&&!plan.main&&plan.ps.length===4){
+    plan.utility=undefined
+    plan.accent=officeCrown(a,p,plan,levels)
+    return plan
+  }
   if(a.family==='tile'&&a.publicHall&&a.pattern.crown%2===1&&levels>=2&&
       !f.holes?.length&&!f.tags.historic&&!plan.main&&!plan.rise){
     const r=radiusAt(p,f.p)
@@ -264,7 +270,7 @@ export function raisedRoof(tile,accent,base){
       const h=ring[i][1]-a[1]
       m.quad(a,b,ring[j],ring[i],c,mat,w/2.55,Math.max(h/2.55,.052))
       if((feature==='fin'||feature==='mast'&&sides<=8)&&h>2.17){
-        m.beam(a,ring[i],.117,0xcdad72,T.brass,4)
+        m.beam(a,ring[i],.117,accent.light??0xcdad72,T.brass,4)
         if(sides<=6)n.beam(b,ring[j],.079,0x6f7574,T.metal,4)
       }
     }
