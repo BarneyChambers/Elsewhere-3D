@@ -113,16 +113,16 @@ function arcade(tile,a,w,bay,used,finish){
 
 // A coloured fan or paired lights sit in the masonry above the sash.
 // The lower rail continues the jambs so the arch reads as one opening.
-function fanlight(tile,a,w,o,trim){
+function fanlight(tile,a,w,o,trim,recess){
   const {base,h,x,w:width,k,level}=o,{q,u}=w,n=tile.near
-  const bottom=base+h+.117,room=w.y+(level+1)*w.dy-bottom-.117
+  const bottom=base+h+.117,room=w.y+(level+1)*w.dy-bottom-(recess?.248:.117)
   if(room<.257)return
   const span=width+Math.min(.319,(w.len/w.cols-width)*.63)
-  const paired=a.variant===2||a.variant===3&&level===w.levels-1
+  const paired=recess&&a.city.frozen||a.variant===2||a.variant===3&&level===w.levels-1
   const rise=Math.min(room,paired?.451:.674),r=span/(paired?4:2)
   const tint=(a.seed>>>9)%4
   const count=paired?4:6
-  const d=Math.min(w.gap-.067,.283)
+  const d=Math.min(w.gap-.067,.283),m=recess?tile.base:n
   for(const cx of paired?[x-r,x+r]:[x]){
     const point=(i,size,z)=>{
       const t=Math.PI*i/count
@@ -130,12 +130,40 @@ function fanlight(tile,a,w,o,trim){
     }
     for(let i=0;i<count;i++){
       const color=panes[(tint+(k+level)%2+Math.min(i,count-1-i))%4]
-      n.tri(at(q(cx,d),bottom),point(i,.766,0),point(i+1,.766,0),color,T.frosted)
+      m.tri(at(q(cx,d),bottom),point(i,.766,0),point(i+1,.766,0),color,T.frosted)
       if(i)n.tri(at(q(cx,d+.016),bottom),point(i-.107,.801,.016),point(i+.107,.801,.016),trim,T.plaster)
-      n.quad(point(i,.765,.009),point(i+1,.765,.009),point(i+1,1,.009),point(i,1,.009),trim,T.plaster)
+      if(recess)n.quad(point(i,1,.009),point(i,1,-d),point(i+1,1,-d),point(i+1,1,.009),recess,T.ashlar)
+      m.quad(point(i,.765,.009),point(i+1,.765,.009),point(i+1,1,.009),point(i,1,.009),trim,T.plaster)
     }
   }
   n.panel(q(x,d+.014),u,bottom-.016,span,.057,trim,T.plaster)
+}
+
+// One carved surround marks a secondary lane. The return stones sit
+// outside the cut and support the patterned fan on a continuous lintel.
+export function stoneWindow(tile,a,w,o,trim){
+  const {q,u}=w,{x,base,h,level}=o,head=base+h,d=.283
+  const step=w.len/w.cols,half=o.w*.5,span=o.w+.319
+  if(w.cols<3||step-o.w<.643||w.y+(level+1)*w.dy-head<.632)return
+  const m=tile.base,n=tile.near,shade=scale(trim,.718)
+  for(const side of sides){
+    const edge=x+side*half
+    m.panel(q(edge+side*.08,d),u,base,.16,h,trim,T.ashlar)
+    m.wall(q(edge),q(edge,d),base,h,shade,T.ashlar)
+    n.wall(q(edge+side*.16),q(edge+side*.16,d),base,h,shade,T.ashlar)
+    for(let i=1;i<=3;i++)n.panel(q(edge+side*.08,d+.012),u,base+i*h*.25-.08,.16,.16,shade,T.ashlar)
+  }
+  for(const b of [base-.117,head]){
+    m.panel(q(x,d),u,b,span,.117,trim,T.ashlar)
+    m.flat(q(x,d*.5),u,b,span,d,shade,T.ashlar)
+    n.flat(q(x,d*.5),u,b+.117,span,d,trim,T.ashlar)
+    for(const side of sides){
+      const end=x+side*span*.5
+      n.wall(q(end),q(end,d),b,.117,shade,T.ashlar)
+    }
+  }
+  fanlight(tile,a,w,o,trim,shade)
+  return o
 }
 
 export function hillFace(tile,a,w,finish){

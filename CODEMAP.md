@@ -727,7 +727,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Arabic rooftop gardens, water storage and hillside canopies](src/arabian-terraces.js)
 - **Tests** [terrace occupancy, village silhouettes and water storage](tests/arabian-terraces.test.mjs)
 - **Source** [port merchant galleries](src/arabian-port.js) · [hillside arcades and fanlights](src/arabian-hills.js) · [stepped wall ends and quoins](src/arabian-ridges.js)
-- **Tests** [port and hillside streets](tests/arabian-quarters.test.mjs)
+- **Tests** [port and hillside streets](tests/arabian-quarters.test.mjs) · [corner-facing limestone surrounds](tests/arabian-stone-returns.test.mjs)
 - **Source** [painted doors and garage shutters](src/arabian-gates.js) · [garden screens and letterboxes](src/arabian-boundaries.js)
 - **Tests** [working courtyard gates](tests/arabian-gates.test.mjs)
 - **Tests** [Arabic-language streets, access and skyline](tests/arabian-streets.test.mjs) · [ground and flight silhouettes and bay windows](tests/arabian-skyline.test.mjs)
