@@ -1,10 +1,19 @@
 import {add,at,hash,random,rect,scale,segDist2,normal,dot,sub} from './geo.js'
+import {districtFor} from '../Elsewhere/src/districts.js'
 import {T} from './mesh.js'
+import {cityAt} from './regions.js'
 import {stalls,stallKind} from './yard-stock.js'
 
 const amber=0xc1914c,trim=0xefdeba,brass=0xd1a351,steel=0x45494a,dark=0x2c2921
 const spines=[0xab412d,0xe3b148,0x234e5c,0x849781,0xe5caa6,0x844540,0x443842,0x236a6c]
-function painter(tile,g,p,y,r){
+// Only the painted board changes language. The same household still
+// offers its original items under the same storage and journal keys.
+const signs={
+  ru:{pantry:'С ГРЯДКИ',cuttings:'РАССАДА',books:'КНИГИ',records:'ОБМЕН КАССЕТ',clothes:'ОДЕЖДА ДАРОМ'},
+  zh:{pantry:'农家鲜果',cuttings:'花苗',books:'图书交换',records:'磁带互换',clothes:'衣物赠送'},
+  ar:{pantry:'من المزرعة',cuttings:'شتلات',books:'تبادل الكتب',records:'تبادل الأشرطة',clothes:'ملابس مجانية'}
+}
+function painter(tile,g,p,y,r,kind){
   const {u,out,facing}=g
   const m=tile.base,n=tile.near
   const paint=r.pick([0x9b3526,0x1a5d62,0xae661e,0x38566b,0x47715b])
@@ -13,7 +22,12 @@ function painter(tile,g,p,y,r){
   const a=(x,z,b)=>at(q(x,z),y+b)
   const block=mesh=>(x,z,b,w,h,d,c=wood,t=T.wood)=>mesh.box(q(x,z),y+b,w,h,d,c,t,u,true)
   const box=block(m),detail=block(n)
-  const tag=(b,z,w,h,s,c=paint)=>tile.label(q(0,z),facing,y+b,w,h,s,c)
+  const tag=(b,z,w,h,fallback)=>{
+    const lang=districtFor(g.f.tags)?.region||cityAt(tile.world,g.id,g.o)?.lang
+    const title=signs[lang]?.[kind]
+    if(title)tile.label(q(0,z),facing,y+b,w,h,title,paint,-1,{ink:trim,rtl:lang==='ar'})
+    else tile.label(q(0,z),facing,y+b,w,h,fallback,paint)
+  }
   const legs=(ix,iz,b,h,d=.092)=>{
     for(const x of [-ix,ix])for(const z of [-iz,iz]){
       box(x,z,b,d,h-b,d)
@@ -48,11 +62,14 @@ function pantry({m,n,paint,wood,q,a,y,box,detail,tag,legs,r}){
     n.tri(top,at(add(p,[.054,-.024]),y+1.137),at(add(p,[.022,.014]),y+1.123),0x526d26)
   }
   for(let j=0;j<2;j++)for(let i=0;i<3;i++){
-    const p=q(.173+i*.211,j*.244-.114)
-    const h=.157+.079*j
+    const x=.173+i*.211,z=j*.244-.114,p=q(x,z),h=.157+.079*j
     n.pole(p,y+.87,h,.085,j?0xb46323:0x922914,T.metal,7,.079)
     n.pole(p,y+.87+h,.026,.082,trim,T.enamel)
-    n.pole(p,y+.909,h*.446,.086,trim,T.paper,7,.084,false)
+    n.pole(p,y+.909,h*.446,.086,trim,T.enamel,7,.084,false)
+    // A fruit stamp on the cream band sits directly above the counter.
+    const b=.909+h*.205,mark=(dx,lift)=>a(x+dx,z+.087,b+lift)
+    n.quad(mark(-.024,0),mark(0,.021),mark(.024,0),mark(0,-.024),j?0xc57912:0xb42f20)
+    n.tri(mark(0,.021),mark(.016,.032),mark(.017,.021),0x4d7132)
   }
 }
 function cuttings({n,u,q,a,y,paint,r,box,detail,tag,legs}){
@@ -75,7 +92,12 @@ function cuttings({n,u,q,a,y,paint,r,box,detail,tag,legs}){
       const tip=r(.12,.318)+.807+h
       n.tri(a(x-.038,.058,.816+h),a(x+.038,.115,.816+h),a(x+s*.118,.07+t*.127,tip),scale(tint,r(.7,1.33)),T.cloth)
     }
-    n.panel(q(x,-.201),u,y+1.057,.182,.196,scale(trim,r(.67,1.14)),T.paper)
+    n.panel(q(x,-.201),u,y+1.057,.182,.196,scale(trim,r(.67,1.14)),T.cloth)
+    for(const s of [-1,1]){
+      const tip=a(x+s*.068,-.195,1.214)
+      n.tri(a(x,-.195,1.103),a(x+s*.054,-.195,1.155),tip,s<0?0x577336:tint)
+    }
+    n.panel(q(x,-.195),u,y+1.078,.143,.014,paint)
     detail(x,.155,.578,.031,.196,.124,amber)
     detail(x,.221,.606,.189,.023,.044,brass,T.metal)
   }
@@ -128,8 +150,9 @@ function records({n,u,q,y,r,paint,box,detail,tag,legs}){
   box(-.359,0,.769,.894,.207,.637,amber)
   for(let j=-1;j<2;j++)for(let i=0;i<8;i++){
     const b=.979+(i%2)*.018,x=-.36+j*.262,z=-.261+i*.069
-    n.panel(q(x,z),u,y+.974,.242,b-.855,r.pick(spines),T.paper)
-    n.panel(q(x,z+.002),u,y+b+.059,.212,.023,trim,T.paper)
+    n.panel(q(x,z),u,y+.974,.242,b-.855,r.pick(spines),T.cloth)
+    n.panel(q(x,z+.004),u,y+b+.059,.212,.023,trim)
+    if(i===7)for(const s of [-1,1])n.panel(q(x+s*.053,z+.004),u,y+b+.009,.032,.031,dark)
   }
   // Twin speakers flanking a split tape window and tuning scale.
   box(.457,-.031,.769,.703,.389,.236,steel,T.metal)
@@ -200,7 +223,7 @@ export function yardSale(tile,g,roomFor){
     if(obstructsCounter(tile,g,p,w,d))continue
     const y=tile.h(p)
     if([...rect(p,g.u,w,d),standing].some(v=>Math.abs(tile.h(v)-y)>.125))continue
-    build[kind](painter(tile,g,p,y,r))
+    build[kind](painter(tile,g,p,y,r,kind))
     tile.yardSpace.push(g.reserve(add(p,g.out,.723),w+1.08,d+2.548))
     tile.shadows.push([p,w*.704+.162,d*.748+.162,Math.atan2(g.u[1],g.u[0])])
     const id=g.id+'/exchange'
