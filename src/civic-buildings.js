@@ -1,4 +1,5 @@
 import {centroid} from './geo.js'
+import {blockShed} from './local-sheds.js'
 import {cityAt} from './regions.js'
 import {arabicCivic} from './arabian-civic.js'
 import {chineseCivic} from './chinese-civic.js'
@@ -11,6 +12,7 @@ const civicTypes=new Set(['school','hospital','temple','church','chapel','cathed
 // Skip ordinary parcels before resolving a city or allocating a frame.
 export function civicBuilding(world,f,regional,plan,venue){
   const t=f.tags,type=t.building
+  if(type==='shed')return blockShed(world,f,plan,venue)
   if(!civicTypes.has(type))return
   if(f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder||f.isle||f.wing||f.split||f.airportId||
     f.propertyId||t['elsewhere:fabric']||regional?.quarter)return

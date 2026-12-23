@@ -22,6 +22,7 @@ export function districtLeaf(f){
   const q=districtFor(f.tags)
   if(q?.region==='ar'&&f.entrance!=='modern')return courtyardLeaf(f,q)
   if(f.entrance==='grille'||f.entrance==='louver')return
+  if(f.tags.building==='shed'&&f.shedLeaf)return f.shedLeaf
   if(estateApartment(q))return estateLeaves[hash(f.id)%estateLeaves.length]
   if(timberHome(q))return cottageLeaves[hash(f.id)%cottageLeaves.length]
   if(perimeterBlock(q)){

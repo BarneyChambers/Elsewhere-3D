@@ -10,6 +10,7 @@ import {yardSale} from './yard-sale.js'
 import {plot} from './plots.js'
 import {portico} from './frontage.js'
 import {gardenProps} from './garden-props.js'
+import {gardenShed} from './local-sheds.js'
 import {bush,weeds} from './flora.js'
 
 function roomFor(tile,g,p,u,w,d,margin=.21){
@@ -173,6 +174,8 @@ function backGarden(tile,g){
   const y=tile.h(p)
   if(key==='shed'){
     tile.base.box(p,y-.19,2.54,.192,2.27,0x866750,T.wood,u)
+    const model=tile.scenery.at(-1)
+    if(gardenShed(tile,g,p,facing,y))model.baked=true
     prop(tile,g,'hose',add(p,u,1.78),u,['parts','Garden hose'])
   }else if(key==='tent'){
     prop(tile,g,'rucksack',add(p,u,1.7),u,['bag','Hiking pack'])
