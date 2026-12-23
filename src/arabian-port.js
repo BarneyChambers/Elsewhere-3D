@@ -1,5 +1,6 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {windowStyles} from './horizon-windows.js'
 
 // The port's projecting rooms (rawashin) run through several floors.
 // A paired bay is a single timber enclosure, including its side lights,
@@ -116,9 +117,11 @@ export function portFace(tile,a,w){
 }
 
 export function portOutline(a,w,quad){
-  for(const {l,r,d,low,high,wood} of screens(a,w)){
-    const {q}=w
-    quad(q(l,d),q(r,d),low,high,wood,6)
+  const {q,y,dy}=w
+  for(const {l,r,d,low,high,wood,first,end} of screens(a,w)){
+    quad(q(l,d),q(r,d),low,high,wood,6,{
+      style:windowStyles.courtyard,seed:a.seed+first,cols:end-first,start:(low-y)/dy,end:(high-y)/dy
+    })
     for(const x of [l,r])quad(q(x,.039),q(x,d),low,high,wood)
     quad(q(l-.1035,d+.104),q(r+.1035,d+.104),high,high+.153,scale(wood,1.233))
   }

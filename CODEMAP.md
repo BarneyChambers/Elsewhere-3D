@@ -627,7 +627,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [port and hillside streets](tests/arabian-quarters.test.mjs)
 - **Source** [painted doors and garage shutters](src/arabian-gates.js) · [garden screens and letterboxes](src/arabian-boundaries.js)
 - **Tests** [working courtyard gates](tests/arabian-gates.test.mjs)
-- **Tests** [Arabic-language streets, access and skyline](tests/arabian-streets.test.mjs) · [ground and flight silhouettes](tests/arabian-skyline.test.mjs)
+- **Tests** [Arabic-language streets, access and skyline](tests/arabian-streets.test.mjs) · [ground and flight silhouettes and bay windows](tests/arabian-skyline.test.mjs)
 - **Source** [souq](src/souq.js) · [buildings](src/buildings.js) · [city-finish](src/city-finish.js) · [city-roofs](src/city-roofs.js) · [fascia](src/fascia.js) · [house-trim](src/house-trim.js) · [roof-works](src/roof-works.js) · [roofline](src/roofline.js)
 - **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js) · [shopfronts](src/shopfronts.js)
 - **Tests** [regions](tests/regions.test.mjs) · [business districts](tests/business-districts.test.mjs) · [Chinese housing](tests/chinese-housing.test.mjs) · [Chinese lane houses](tests/chinese-lanes.test.mjs) · [district](tests/district.test.mjs) · [local editions](tests/print-editions.test.mjs) · [coastal-town](tests/coastal-town.test.mjs) · [enclaves](tests/enclaves.test.mjs) · [windows](tests/windows.test.mjs)

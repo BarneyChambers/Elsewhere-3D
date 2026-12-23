@@ -9,6 +9,7 @@ import {cityRoof,distantRoof,raisedRoof} from '../src/city-roofs.js'
 import {officeHood} from '../src/arabian-towers.js'
 import {courtyardRoof} from '../src/arabian-roofs.js'
 import {districtOutline} from '../src/neighbourhood-view.js'
+import {applyWindows,windowStyles} from '../src/horizon-windows.js'
 import {overviewVenue,tenantIndex} from '../src/venues/sites.js'
 import {add,centerBox,centroid,polygon} from '../src/geo.js'
 
@@ -17,7 +18,7 @@ function outline(f,a,base,height,levels,origin,blocks,roof,venue){
   districtOutline(f,a,base,height,levels,origin,(...p)=>points.push(p)-1,indices,blocks,roof,venue)
   assert.equal(indices.length%3,0)
   assert(indices.every(i=>i>=0&&i<points.length))
-  assert(points.every(v=>v.every(Number.isFinite)))
+  assert(points.every(v=>v.length>=5&&v.slice(0,5).every(Number.isFinite)&&(v[5]===undefined||Number.isInteger(v[5]))))
   return points
 }
 
@@ -38,6 +39,40 @@ test('low merchant rooms and stepped hillside ends survive beyond the street mes
     for(let i=0;i<low.length;i++){
       const [x,y,z]=low[i],[u,v,w]=high[i]
       assert(Math.abs(u+230-x)+Math.abs(v-1000-y)+Math.abs(w-121-z)<1e-6)
+    }
+  }
+})
+
+test('timber screens and shaded galleries keep the occupied bays on the true floor grid',()=>{
+  const tags={building:'house','roof:shape':'gabled'}
+  const f=polygon('room',[[0,0],[14,0],[14,13],[0,13]],tags)
+  const {courtyard,balcony}=windowStyles
+  for(const [district,form,rail,style,columns,count] of [
+    ['courts','merchant',0,courtyard,[3,4],8],
+    ['souk','merchant',3,courtyard,[0,5],8],
+    ['souk','merchant',1,balcony,[0,5],6],
+    ['coastal','walkup',1,courtyard,[0,2],8]
+  ]){
+    const a={quarter:{region:'ar',district,form},city:{hot:true},seed:210,block:16,variant:3,
+      c:0xd9c492,trim:0xffeac4,ink:0x783e28,pattern:{tier:2,columns:3,windows:2,balcony:rail}}
+    for(const [base,origin] of [[927,[0,0]],[-4,[-251,113]]]){
+      const points=outline(f,a,base,6*3.2,6,origin,[])
+      const panes=points.filter(p=>p[5])
+      assert.equal(panes.length,count)
+      assert.equal(points.filter(p=>p[4]===2||p[4]===6).length,count)
+      const slope=new Int8Array(count*4),cols=new Set()
+      applyWindows(slope,panes.flatMap((v,i)=>[i,v[5]]))
+      for(const [i,p] of panes.entries()){
+        const [col,row,levels,code]=slope.subarray(4*i,4*i+4)
+        cols.add(col)
+        assert.equal(Math.floor(-code/8),style)
+        assert.equal(levels,6)
+        assert.equal(row,Math.round((p[1]-base)*8/3.2))
+        assert(row>=8&&row<=48)
+        // The seaward walk-up starts its second bay a storey higher.
+        if(district==='coastal')assert.equal(row,[8,8,48,48,16,16,48,48][i])
+      }
+      assert.deepEqual([...cols],columns)
     }
   }
 })

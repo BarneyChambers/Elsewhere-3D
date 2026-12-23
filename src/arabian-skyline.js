@@ -1,6 +1,7 @@
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {roofLife} from '../Elsewhere/src/roof-life.js'
 import {scale} from './geo.js'
+import {windowCode,windowStyles} from './horizon-windows.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 import {marketEave} from './arabian-souk.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
@@ -29,16 +30,21 @@ function rooms(a,w,finish,point,face){
   }
   const top=open?high:high-.109
   const foot=scale(wood,.858),rim=open?scale(stone,.824):scale(wood,1.448)
-  const wing=(x,s)=>{
+  // Share integer column edges with the main frontage. A return has the
+  // same column at both ends, leaving the timber cheek free of panes.
+  const style=open?windowStyles.balcony:windowStyles.courtyard
+  const wing=(x,s,col)=>{
     const tip=x+s*(open?0:.055),edge=tip+s*(open?0:spread)
     const front=open?d:d+.045,back=open?0:.018
-    const i=point(tip,front,low,foot,2),j=point(tip,front,top,rim,2)
-    const k=point(edge,back,top,rim,2)
+    const start=windowCode(style,a.seed,w.levels,col,(low-y)/dy)
+    const end=windowCode(style,a.seed,w.levels,col,(top-y)/dy)
+    const i=point(tip,front,low,foot,2,start),j=point(tip,front,top,rim,2,end)
+    const k=point(edge,back,top,rim,2,end)
     if(open)face(i,j,k)
-    else face(i,j,k,point(edge,back,low,foot,2))
+    else face(i,j,k,point(edge,back,low,foot,2,start))
     return [i,j,k]
   }
-  const [i,j,k]=wing(l,-1),[p,q,m]=wing(r,1)
+  const [i,j,k]=wing(l,-1,group?0:phase),[p,q,m]=wing(r,1,group?cols:phase+1)
   face(i,p,q,j)
   face(j,q,m,k)
 }
@@ -52,9 +58,9 @@ export function courtOutline(f,a,w,origin,vertex,indices,roof){
   const screen=!pitched&&terraceScreen(f,a,w.fabric)
   if(screen)distantScreen(screen,top,origin,vertex,indices)
   if(gap<.311)return
-  const point=(x,z,y,c,material=78)=>{
+  const point=(x,z,y,c,material=78,code)=>{
     const p=q(x,z)
-    return vertex(p[0]-origin[0],y,p[1]-origin[1],c,material)
+    return vertex(p[0]-origin[0],y,p[1]-origin[1],c,material,code)
   }
   const face=(i,j,k,l)=>{
     indices.push(i,j,k)
