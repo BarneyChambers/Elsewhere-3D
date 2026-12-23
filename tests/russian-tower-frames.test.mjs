@@ -6,7 +6,7 @@ import {districtFor} from '../Elsewhere/src/districts.js'
 import {architecture,massing} from '../src/regions.js'
 import {cityRoof,distantRoof,raisedRoof} from '../src/city-roofs.js'
 import {exchangeCrown} from '../src/russian-crowns.js'
-import {Batch,BatchLayout,STRIDE,cross3,minus} from '../src/mesh.js'
+import {Batch,BatchLayout,STRIDE,T,cross3,minus} from '../src/mesh.js'
 import {add,centerBox,centroid,inShape} from '../src/geo.js'
 
 const forms=['twist','vault','spire','observatory']
@@ -83,6 +83,20 @@ test('curved end walls, twisted glazing and corner pinnacles close every seam ab
       if(d)triangle(a,c,d)
     },false)
     assert.equal(edges.size,0)
+  }
+})
+
+test('both orientations of the vault keep the glazing rails level across the arch',()=>{
+  for(const plan of [high,{u,span:14,depth:41}]){
+    const cap=frame(1,31,plan)
+    let glazing=0
+    cap.frame(cap,74,(a,b,c,d,colour,mat)=>{
+      if(mat!==T.curtain)return
+      assert.equal(a[1],b[1])
+      if(d)assert.equal(c[1],d[1])
+      glazing++
+    },true)
+    assert(glazing>10)
   }
 })
 

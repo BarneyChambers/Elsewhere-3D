@@ -73,7 +73,7 @@ function projection(cap,base){
 
 function twist(cap,base,face){
   const {turn,h,trim,glass,light}=cap,p=projection(cap,base)
-  const dark=scale(glass,.75),pale=scale(glass,1.27)
+  const dark=scale(glass,.893),pale=scale(glass,1.132)
   // Each chamfer is a metal or illuminated seam. Split the glazing on
   // its actual fold so adjacent facets catch different pieces of sky.
   function deck(y,w,t){
@@ -90,7 +90,7 @@ function twist(cap,base,face){
       const a=lo[i+1],b=lo[j],c=hi[j],d=hi[i+1]
       const w=Math.hypot(a[0]-b[0],a[2]-b[2])/2.84,dy=(d[1]-a[1])/2.81
       face(a,b,c,null,dark,T.curtain,w,dy)
-      face(c,d,a,null,pale,T.curtain,w*width/.84,dy)
+      face(c,d,a,null,pale,T.curtain,Math.hypot(c[0]-d[0],c[2]-d[2])/2.84,dy)
     }
     lo=hi
   }
@@ -107,23 +107,39 @@ function vault(cap,base,face){
   // on deeper plots, keeping the same outward winding on the short ends.
   const p=(x,y,z)=>wide?project(x/aspect,.225+y/h,z/width):project(-z/aspect,.225+y/h,x/width)
   const arc=(i,z,r=0)=>{
-    const t=i*Math.PI/10
-    return p((radius-r)*Math.cos(t),(rise-r)*Math.sin(t),z)
+    const t=Math.min(i,10-i)*Math.PI/10
+    return p((radius-r)*Math.cos(t)*Math.sign(5-i),(rise-r)*Math.sin(t),z)
   }
   for(let i=0;i<10;i++){
     const j=i+1
     face(arc(i,axis),arc(i,-axis),arc(j,-axis),arc(j,axis),
       i===4||i===5?trim:glass,i===4||i===5?T.seam:T.curtain,axis*.68,rise*.103)
     for(const side of [-1,1]){
-      const z=side*axis,l=side<0?i:j,r=side<0?j:i
-      const a=arc(l,z,.42),b=arc(r,z,.42)
-      const lit=i>1&&i<8
-      face(a,b,arc(r,z),arc(l,z),lit?light:trim,lit?T.tube:T.metal)
-      const floor=q=>[q[0],base+.225*h,q[2]]
-      const w=Math.hypot(a[0]-b[0],a[2]-b[2])/2.67,dy=(Math.max(a[1],b[1])-base-.225*h)/2.84
-      if(l===0||l===10)face(a,floor(b),b,null,glass,T.curtain,w,dy)
-      else if(r===0||r===10)face(floor(a),b,a,null,glass,T.curtain,w,dy)
-      else face(floor(a),floor(b),b,a,glass,T.curtain,w,dy)
+      const z=side*axis,l=side<0?i:j,r=side<0?j:i,lit=i>1&&i<8
+      face(arc(l,z,.42),arc(r,z,.42),arc(r,z),arc(l,z),lit?light:trim,lit?T.tube:T.metal)
+    }
+  }
+  for(const side of [-1,1]){
+    // Follow each level across the full width of the arch. Splitting the
+    // glazing vertically would bend the window rails at every joint.
+    const end=i=>arc(i,side*axis,.42)
+    for(let i=0;i<5;i++){
+      const l=side>0?10-i:i,r=10-l
+      const a=end(l),b=end(r),c=end(r+side),d=i===4?null:end(l-side)
+      const w=Math.hypot(a[0]-b[0],a[2]-b[2])/2.67
+      face(a,b,c,d,glass,T.curtain,w,(c[1]-b[1])/2.84)
+    }
+    // Three folded mullions meet the arch from the same collar that
+    // carries the deep blades outside the uppermost occupied floor.
+    for(const k of [-1,0,1]){
+      const x=k*.565*radius
+      const rib=(y,r,d)=>[p(x-r*side,y,side*(axis-.078)),p(x,y,side*(axis+d)),p(x+r*side,y,side*(axis-.078))]
+      const lo=rib(0,.233,.328),hi=rib(rise*(k?.825:.976),.162,.135)
+      for(let i=0;i<3;i++){
+        const j=(i+1)%3
+        face(lo[i],lo[j],hi[j],hi[i],i===1?trim:0x79879b,T.metal)
+      }
+      face(hi[0],hi[1],hi[2],null,trim,T.metal)
     }
   }
 }
