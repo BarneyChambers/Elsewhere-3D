@@ -374,7 +374,7 @@ export function building(tile,f){
   // A specialised roof replaces the skyline equipment. Keep the original
   // wall service so existing taps, lockers, hobs and chargers still work.
   const service=plan.utility
-  const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop)
+  const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop,tile.world)
   const lease=venue?.model.lease
   const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
@@ -507,6 +507,7 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(venue?.model.farm)door.farmLeaf=venue.model.id
+    if(venue?.model.mosque)door.venueLeaf=venue.model.id
     if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)
       door.venueLeaf=room.storageFor||venue.model.id
     if(home)door.tier=tier
@@ -661,7 +662,7 @@ export function building(tile,f){
         facade.open=facade.gap>.73
         facade.plaza=!front&&facade.open&&store&&len>4.28&&facade.facing<-.71
       }else if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
-      const cuts=fabric||custom?[]:null
+      const cuts=fabric||custom||venue?.model.mosque?[]:null
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
@@ -804,7 +805,7 @@ export function building(tile,f){
       else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
       else if(venue?.model.farm&&ring===ps)farmFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
-      else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})
+      else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,out,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts})
       else if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }

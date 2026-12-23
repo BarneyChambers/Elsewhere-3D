@@ -129,6 +129,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
 | Distinguish a farm store from the main workshop | [paired farm sheds](src/street-lots.js) → [site selection](src/venues/sites.js) → [field buildings](src/venues/field-stations.js) → [workshop bays](src/workshop-plan.js) → [storage racks](src/venues/field-fittings.js) | [paired holdings](tests/farm-stores.test.mjs) |
 | Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
+| Visit a mosque in an Arabic-speaking city | [venue and city](src/venues/sites.js) → [minaret profiles](src/venues/arabian-minarets.js) · [domes](src/venues/arabian-mosques.js) → [portal](src/venues/arabian-prayer-fronts.js) → [door](src/venues/arabian-prayer-door.js) → [prayer hall](src/venues/prayer-halls.js) |
 | Follow a commercial boulevard | [district walls](src/neighbourhood-walls.js) → [office podiums](src/arabian-offices.js) · [moving brass doors](src/arabian-lobbies.js) → [tower frames](src/commercial-towers.js) · [folded screens and crowns](src/arabian-towers.js) | [boulevard offices](tests/arabian-boulevard.test.mjs) |
 | Follow a port or hillside street | [district finishes](src/district-palette.js) → [street walls](src/arabian-houses.js) → [merchant galleries](src/arabian-port.js) · [stone arcades](src/arabian-hills.js) · [stepped copings](src/arabian-ridges.js) → [skyline](src/neighbourhood-view.js) | [port and hillside houses](tests/arabian-quarters.test.mjs) |
 | Fit a courtyard gate | [household doors](src/neighbourhood-doors.js) → [painted leaves and shutters](src/arabian-gates.js) · [garage controls](src/garages.js) → [garden plots](src/gardens.js) · [screens and letterboxes](src/arabian-boundaries.js) · [breakable spans](src/boundaries.js) | [courtyard gates](tests/arabian-gates.test.mjs) |
@@ -496,6 +497,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 
 ### Regional architecture
 
+- **Source** [mosque domes](src/venues/arabian-mosques.js) · [minarets and lamps](src/venues/arabian-minarets.js) · [portal and arcades](src/venues/arabian-prayer-fronts.js) · [inlaid doors](src/venues/arabian-prayer-door.js)
 - **Source** [site selection](src/venues/sites.js) · [structure and silhouette](src/venues/structure.js) · [worship](src/venues/worship.js) · [fronts](src/venues/fronts.js) · [sanctuary fittings](src/venues/sanctuary.js) · [nave fittings](src/venues/naves.js) · [choir vaults](src/venues/choirs.js) · [street visits](src/venues/visits.js)
 - **Source** [prayer halls](src/venues/prayer-halls.js) · [fittings](src/venues/prayer-fittings.js) · [domes and arcades](src/venues/prayer-vaults.js) · [temple ceilings](src/venues/temple-vaults.js)
 - **Source** [schools and medicine](src/venues/education.js) · [campus canopies](src/venues/campus.js) · [entrance details](src/venues/porticos.js) · [pavilion geometry](src/venues/pavilions.js)
@@ -517,6 +519,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [shopping mall and atrium](src/venues/mall.js) · [mall shop counters](src/venues/mall-shops.js)
 - **Source** [civil defence bunker and refuge fixtures](src/venues/bunker.js) · [explored level and floor controls](src/bunker-plan.js)
 - **Source** [farmyard buildings and roof profiles](src/venues/farms.js) · [farm doors and porches](src/venues/farm-front.js) · [farm tools](src/venues/farm-tools.js)
+- **Tests** [Arabic-language mosque entrances and skyline](tests/arabian-mosques.test.mjs)
 - **Tests** [landmark placements](tests/venues.test.mjs) · [worship sites and upper galleries](tests/naves.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)
 - **Docs** [Building atlas](docs/Building-atlas.md)

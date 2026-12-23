@@ -355,7 +355,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res)
+    const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res,land.w)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
       towerSkyline(f,regional,base,height,levels,origin,vertex,indices,fs)
