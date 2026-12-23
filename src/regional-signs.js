@@ -78,8 +78,11 @@ const branches=Object.fromEntries(Object.entries({
   zh:'旭日汽车|海燕空中游览|彗星自行车|铜壶茶座|八哥照相馆|北线货运|晨光果品|夜猫电器'
 }).map(([k,v])=>[k,v.split('|')]))
 
+export function branchName(lang,index){
+  return branches[lang]?.[index]
+}
 export function localTenant(a,shop){
-  return shop&&branches[a?.city.lang]?.[shop.index]
+  return shop&&branchName(a?.city.lang,shop.index)
 }
 export function fascia(a,shop){
   const local=localTenant(a,shop)

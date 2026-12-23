@@ -1,5 +1,7 @@
 import {CanvasTexture,DataTexture,FloatType,RGBAFormat,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
 import {random} from '../../Elsewhere/src/math.js'
+import {companies} from '../companies.js'
+import {branchName} from '../regional-signs.js'
 import {schemes} from '../paint-range.js'
 import {plates,plateIndex} from '../motor-record.js'
 import {lampBits,wiperAngle} from '../vehicle-electrics.js'
@@ -9,29 +11,53 @@ import {redline} from '../cycles/transmission.js'
 import {wheelTurns} from '../cycles/rig.js'
 import {vehicleFit,sideHinge} from './mounts.js'
 
-// 512 x 96 legend cells above a 128-entry number-plate sheet. Only these
-// fixed labels are rasterised. No seed can grow the texture cache.
-const legends=[
-  'POLICE','SHERIFF','PARAMEDIC','RESCUE','AMBULANCE','FORESTRY','FIRE & RESCUE','EXPRESS',
-  'TAXI','PLUMBING','STREET EATS','COLD STORAGE','FUEL','SCHOOL BUS','E • 351','RECOVERY',
-  '32  DOWNTOWN','7  HIGH STREET','17  SEAFRONT','2  AIRPORT','11  CENTRAL','47  HARBOUR','3  STATION','8  NIGHT LINE',
-  'NORTHLINE','MOOR & CO.','AURORA','HARBOUR','PENN FREIGHT','BAY EXPRESS','VALLEY','RIVERLAND',
-  'SHUTTLE','RECYCLING','POWER','READY MIX','E • 702','HAULAGE','QUARRY','SPECIAL',
-  '24','17','08','55','37','92','11','63',
-  'Sunray Motors','Petrel Air Tours','Comet Cycle Works','Copper Kettle','Starling Photo','Northline Freight','Daybreak Fruit Co.','Night Owl Radio',
-  'CITY TRANSIT','ELSEWHERE','TOURS','FIRST AID','HOT DOGS','FRESH','DIESEL','ROAD CREW'
+// Each town uses the same body and decal geometry. These are the station
+// numbers on the police doors, destination blinds, lorry sides and bumpers.
+// Rows 40–47 are racing numbers. Rows 48–55 match the local shopfronts.
+function sheet(lang,service,route,freight,plant,small){
+  return [...service.split('|'),...route.split('|'),...freight.split('|'),...plant.split('|'),
+    '24','17','08','55','37','92','11','63',
+    ...companies.map(({name},index)=>branchName(lang,index)??name),...small.split('|')]
+}
+export const coachSheets=[
+  sheet('en','POLICE|SHERIFF|PARAMEDIC|RESCUE|AMBULANCE|FORESTRY|FIRE & RESCUE|EXPRESS|TAXI|PLUMBING|STREET EATS|COLD STORAGE|FUEL|SCHOOL BUS|E • 351|RECOVERY',
+    '32  DOWNTOWN|7  HIGH STREET|17  SEAFRONT|2  AIRPORT|11  CENTRAL|47  HARBOUR|3  STATION|8  NIGHT LINE',
+    'NORTHLINE|MOOR & CO.|AURORA|HARBOUR|PENN FREIGHT|BAY EXPRESS|VALLEY|RIVERLAND',
+    'SHUTTLE|RECYCLING|POWER|READY MIX|E • 702|HAULAGE|QUARRY|SPECIAL',
+    'CITY TRANSIT|ELSEWHERE|TOURS|FIRST AID|HOT DOGS|FRESH|DIESEL|ROAD CREW'),
+  sheet('zh','公安警察|治安巡逻|医疗急救|应急救援|救护车|森林巡护|消防救援|邮政速递|出租汽车|水暖维修|流动餐车|冷链运输|成品油|校车|东 • 351|道路救援',
+    '32路 市中心|7路 商业街|17路 滨海路|2路 机场|11路 中心广场|47路 码头|3路 火车站|夜班8路',
+    '北线物流|远山货运|极光物流|海港运输|鹏程货运|海湾快递|山谷物流|江河运输',
+    '接驳车|再生资源|电力抢修|商品混凝土|东 • 702|长途货运|采石场|特种作业',
+    '城市公交|远方|观光巴士|急救|烤肠|生鲜|柴油|道路养护'),
+  sheet('ru','ПОЛИЦИЯ|ПАТРУЛЬ|МЕДИЦИНА|СПАСАТЕЛИ|СКОРАЯ ПОМОЩЬ|ЛЕСНАЯ ОХРАНА|ПОЖАРНАЯ ОХРАНА|ЭКСПРЕСС|ТАКСИ|САНТЕХНИК|БИСТРО|ХОЛОД|ТОПЛИВО|ШКОЛЬНЫЙ|Е • 351|ЭВАКУАТОР',
+    '32  ЦЕНТР|7  ГЛАВНАЯ|17  НАБЕРЕЖНАЯ|2  АЭРОПОРТ|11  ПЛОЩАДЬ|47  ПОРТ|3  ВОКЗАЛ|8  НОЧНОЙ',
+    'СЕВЕРТРАНС|ЛУГ И КО|АВРОРА|ГАВАНЬ|ГРУЗОВИК|ПОРТ ЭКСПРЕСС|ДОЛИНА|ЗАРЕЧЬЕ',
+    'МАРШРУТКА|ВТОРСЫРЬЁ|ЭЛЕКТРОСЕТИ|БЕТОН|Е • 702|ГРУЗОПЕРЕВОЗКИ|КАРЬЕР|СПЕЦТРАНС',
+    'ГОРТРАНС|ДАЛЬ|ЭКСКУРСИИ|ПЕРВАЯ ПОМОЩЬ|ХОТ-ДОГИ|СВЕЖЕЕ|ДИЗЕЛЬ|ДОРОЖНАЯ СЛУЖБА'),
+  sheet('ar','الشرطة|الدوريات|الإسعاف|الإنقاذ|سيارة إسعاف|حماية الغابات|الدفاع المدني|البريد السريع|أجرة|خدمات السباكة|مأكولات|نقل مبرد|وقود|حافلة مدرسية|ن • ٣٥١|سحب السيارات',
+    '٣٢  وسط المدينة|٧  السوق|١٧  الكورنيش|٢  المطار|١١  الميدان|٤٧  الميناء|٣  المحطة|٨  الخط الليلي',
+    'نقليات الشمال|شركة المروج|الشفق|المرفأ|الريشة للشحن|سريع الخليج|الوادي|بلاد النهر',
+    'نقل داخلي|إعادة التدوير|الكهرباء|خرسانة جاهزة|ن • ٧٠٢|نقل البضائع|المحاجر|خدمات خاصة',
+    'النقل العام|مكان آخر|رحلات|إسعافات أولية|نقانق|طازج|ديزل|صيانة الطرق')
 ]
-export function transfers(){
-  if(typeof document==='undefined')return new DataTexture(new Uint8Array(4),1,1)
-  const c=document.createElement('canvas')
-  c.width=c.height=2048
-  const g=c.getContext('2d')
-  g.textAlign='center';g.textBaseline='middle'
-  for(const [i,label] of legends.entries()){
-    const x=i%4*512,y=(i>>2)*96,route=i>=16&&i<24,police=i===0||i===1,number=i>=40&&i<48
+export function coachSheet(lang){
+  return lang==='zh'?1:lang==='ru'?2:lang==='ar'?3:0
+}
+
+// Four 1024 × 768 panels fit above the original number plate sheet. Measure
+// the ink as a whole so Chinese glyphs and joined Arabic stay in their cell.
+function legendPanel(g,labels,id){
+  const rtl=id===3
+  g.save()
+  g.translate(id%2*1024,(id>>1)*768)
+  g.scale(.5,.5)
+  g.direction=rtl?'rtl':'ltr'
+  for(const [i,label] of labels.entries()){
+    const x=i%4*512,y=(i>>2)*96,route=i>=16&&i<24,police=i<2,number=i>=40&&i<48
     g.fillStyle='#fff'
     if(police){
-      g.save();g.translate(x+51,y+47)
+      g.save();g.translate(x+(rtl?461:51),y+47)
       g.fillStyle='#c59c55'
       g.beginPath();g.moveTo(-38,-28);g.lineTo(0,-42);g.lineTo(38,-28)
       g.quadraticCurveTo(38,29,0,43);g.quadraticCurveTo(-38,29,-38,-28);g.fill()
@@ -40,11 +66,24 @@ export function transfers(){
       g.restore()
     }
     g.save()
-    g.translate(x+(police?299:256),y+53)
-    g.font=(route?'900 103px Arial':number?'italic 900 102px Arial':'900 94px Arial')
-    g.scale((police?389:number?382:472)/g.measureText(label).width,1)
-    g.fillText(label,0,0);g.restore()
+    g.font=number?'italic 900 102px Arial':'900 96px Arial, sans-serif'
+    const {width,actualBoundingBoxAscent:a,actualBoundingBoxDescent:b}=g.measureText(label)
+    const sy=(route?80:74)/Math.max(1,a+b),sx=(police?389:number?382:472)/Math.max(1,width)
+    g.translate(x+256+(police?(rtl?-43:43):0),y+48)
+    g.scale(id===1&&!number?Math.min(sx,1.6*sy):sx,sy)
+    g.fillText(label,0,(a-b)*.5)
+    g.restore()
   }
+  g.restore()
+}
+
+export function transfers(){
+  if(typeof document==='undefined')return new DataTexture(new Uint8Array(4),1,1)
+  const c=document.createElement('canvas')
+  c.width=c.height=2048
+  const g=c.getContext('2d')
+  g.textAlign='center';g.textBaseline='middle'
+  for(const [id,labels] of coachSheets.entries())legendPanel(g,labels,id)
   for(const [i,text] of plates.entries()){
     const x=(i%16)*128,y=1536+(i>>4)*64
     g.fillStyle=i%3?'#d5b165':'#d6d8ce';g.fillRect(x,y,128,64)
@@ -151,14 +190,18 @@ export function writeState(data,i,p,v,options={},plate=plateIndex(v),enamel=colo
   data[base+34]=v.rack?1:0;data[base+35]=options.loaded?1:0
   data[base+36]=running?(v.headlights?2:1):0
   data[base+37]=lampBits(v,options.time||0,running,options.loaded,options.steady)
-  data[base+38]=plate
+  // Keep all 128 registrations in the low bits of the existing float.
+  data[base+38]=plate+128*(options.sheet??0)
   data[base+39]=v.finish!=null?(v.livery||0):v.operator!=null?3+v.operator:0
   data[base+40]=p.sill;data[base+41]=p.top;data[base+42]=p.front;data[base+43]=p.crown
   data[base+44]=p.axles[0];data[base+45]=p.axles.at(-1);data[base+46]=p.hub;data[base+47]=p.w
   data[base+48]=p.wreck?1:0;data[base+49]=v.chains?1:0;data[base+50]=v.wax>0?1:0;data[base+51]=options.still?.061:wiperAngle(v)
-  data[base+52]=p.panel?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
-  data[base+53]=p.panel?(p.sill+p.top)*.5:p.sill-.323
-  data[base+54]=p.panel?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
+  // Postal and plumbing vans already carry a painted trade on the rear
+  // panel. Their operator belongs on the cab door, clear of those letters.
+  const rear=p.panel&&p.key!=='post'&&p.key!=='plumber'&&p.key!=='minibus'
+  data[base+52]=rear?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
+  data[base+53]=rear?(p.sill+p.top)*.5:p.sill-.323
+  data[base+54]=rear?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
   // A negative value carries the base opacity of the fleeing driver's
   // front glass. The same chassis reverts as soon as the seat changes.
   data[base+55]=options.cockpit?2:options.driver?1:v.getaway&&v.driverHP>0&&!p.wreck?-.27:0
