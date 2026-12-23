@@ -579,6 +579,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
 - **Source** [Chinese park sites](src/chinese-park-plans.js) · [park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
 - **Source** [Chinese park and street trees](src/chinese-trees.js)
+- **Source** [Chinese market stalls](src/chinese-market.js) · [market sheds, tiled canopies and lantern strings](src/chinese-market-roofs.js)
+- **Tests** [Chinese market stalls](tests/chinese-market.test.mjs)
 - **Tests** [Chinese park courts](tests/chinese-parks.test.mjs) · [Chinese trees and distant foliage](tests/chinese-trees.test.mjs)
 - **Tests** [Chinese housing grounds](tests/chinese-grounds.test.mjs)
 - **Tests** [Chinese temples](tests/chinese-temples.test.mjs) · [Chinese schools and hospitals](tests/chinese-campuses.test.mjs)

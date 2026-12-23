@@ -1,6 +1,7 @@
 import {arabianMarket} from './arabian-market.js'
 import {merchants} from './souq.js'
 import {russianMarket} from './russian-market.js'
+import {chineseMarket} from './chinese-market.js'
 
 // The seller ID and trade record are shared by all languages. Change
 // only the lettering fixed to the stall, never the name used by loot.
@@ -20,6 +21,7 @@ export function marketTitle(lang,seller,name){
 export function marketStyle(city,medina,theme){
   const lang=city?.lang
   const style={lang,medina,theme}
+  if(lang==='zh')return {...style,...chineseMarket(city,theme)}
   if(lang==='ru')return {...style,...russianMarket(theme)}
   if(lang==='ar')return {...style,...arabianMarket(city,medina,theme)}
   return style
