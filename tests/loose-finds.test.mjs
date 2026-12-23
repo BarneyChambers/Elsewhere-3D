@@ -18,10 +18,10 @@ function shape(id){
   return [...points].sort().join('|')
 }
 
-test('the printed papers, tape editions, keepsakes, garage stock and trading goods have separate floor models',()=>{
+test('printed papers, tape editions, keepsakes, salvage and trading goods have separate floor models',()=>{
   const shown=new Map()
   for(const {id,group} of Object.values(items)){
-    if(group!=='Finds')continue
+    if(group!=='Finds'&&group!=='Salvage')continue
     const key=shape(id)
     assert.ok(!shown.has(key),id+' is indistinguishable from '+shown.get(key))
     shown.set(key,id)
@@ -30,7 +30,7 @@ test('the printed papers, tape editions, keepsakes, garage stock and trading goo
     assert.ok(m.indices.length>0&&m.indices.length<=3000,id)
     for(let i=8;i<m.data.length;i+=STRIDE)assert.notEqual(m.data[i],T.light,id)
   }
-  assert.ok(shown.size>=188)
+  assert.ok(shown.size>=236)
 })
 
 test('every new clue and music sleeve sits face up on the ground',()=>{

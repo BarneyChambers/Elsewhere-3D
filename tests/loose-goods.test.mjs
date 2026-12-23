@@ -5,7 +5,7 @@ import {items} from '../src/items.js'
 import {looseId,groundName} from '../src/stock/loose.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {detailDrops,looseGeometry,looseMaterial,objectBatch} from '../src/drop-models.js'
-import {hasDisplayModel} from '../src/display-models.js'
+import {inventoryGear} from '../src/wardrobe/ratings.js'
 import {weaponMaterial,setMechanism} from '../src/weapon-finish.js'
 import {takeNearby} from '../src/vicinity.js'
 
@@ -90,12 +90,11 @@ test('a second weapon lies still when the held copy cycles, sharing only the fin
   active.dispose()
 })
 
-test('every provision, worktop find and field prop can rest on a roof or floor in one bounded mesh',()=>{
+test('every item outside the wardrobe can rest on a roof or floor in one bounded mesh',()=>{
   let total=0
   for(const [id,it] of Object.entries(items)){
-    const required=['Provisions','Care','Camp','Supplies'].includes(it.group)||hasDisplayModel(id)||['blade','gun'].includes(it.slot)||id==='grenade'||/^fw\d+$/.test(id)
+    if(Object.hasOwn(inventoryGear,id))continue
     const mesh=looseGeometry(id)
-    if(!required&&!mesh)continue
     assert.ok(mesh?.index?.count,id)
     const {min,max}=mesh.boundingBox
     assert.ok(Math.abs(min.y-.006)<.00001&&max.y>.006&&max.y<1,id)
@@ -106,13 +105,14 @@ test('every provision, worktop find and field prop can rest on a roof or floor i
     mesh.dispose()
     total++
   }
-  assert.ok(total>=503)
+  assert.equal(total+Object.keys(inventoryGear).length,Object.keys(items).length)
+  assert.ok(total>=744)
 })
 
-test('dropped camp equipment and first aid keep their own unlit models, including every seed packet',()=>{
+test('dropped camp equipment, salvage and first aid keep their own unlit models, including every seed packet',()=>{
   const seen=new Set()
   for(const [id,it] of Object.entries(items)){
-    if(!['Camp','Supplies','Care'].includes(it.group)||/^fw\d+$/.test(id)||id==='grenade')continue
+    if(!['Camp','Supplies','Care','Salvage'].includes(it.group)||/^fw\d+$/.test(id)||id==='grenade')continue
     const {data,indices}=objectBatch(id)
     assert.ok(indices.length<=3000&&indices.length>0&&data.every(Number.isFinite),id)
     for(let i=8;i<data.length;i+=STRIDE)assert.notEqual(data[i],T.light,id)

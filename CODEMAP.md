@@ -184,6 +184,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Record a keepsake and return to its first find | [collections](src/souvenirs.js) → [progress](src/keepsake-panel.js) · [journal layout](src/keepsakes.css) → [save checks](src/survivor-save.js) · [replication](src/server-frame.js) | [personal records and corrections](tests/keepsakes.test.mjs) |
 | Assign a keepsake to a building | [collections](src/souvenirs.js) · [drawings](src/item-art/souvenirs.js) → [ground floors](src/interior.js) · [sealed stores](src/stock/equipment.js) → [guide](src/stock/sources.js) | [origins and saves](tests/souvenirs.test.mjs) |
 | Keep a garment's cut and dye on the ground | [dropped fabric and folds](src/item-models/folded.js) → [standalone clothing](src/wardrobe/outfit-mesh.js) · [pack details](src/wardrobe/luggage.js) · [costume cases](src/item-models/costumes.js) · [badge drawings](src/item-art/stagewear.js) | [folded gear](tests/folded-gear.test.mjs) · [dyes](tests/recovered-fabric.test.mjs) |
+| Shape a worn household object | [salvage](src/item-models/salvage.js) · [pigments](src/item-models/enamel.js) → [object on the ground](src/drop-models.js) | [ground coverage](tests/loose-goods.test.mjs) |
 | Build a venue collectible | [pigments and fittings](src/item-models/enamel.js) · [landmarks](src/item-models/landmarks.js) · [town and country](src/item-models/souvenirs.js) → [floor models](src/drop-models.js) | [distinct silhouettes](tests/loose-finds.test.mjs) |
 | Lay out a recording or paper trail | [printed goods](src/item-models/papers.js) · [travel goods and sleeves](src/item-models/finds.js) → [floor models](src/drop-models.js) | [finds on the ground](tests/loose-finds.test.mjs) |
 | Drop a stack on the ground | [public stack and label](src/stock/loose.js) → [world placement](src/game.js) · [floor models](src/drop-models.js) · [small parts](src/item-models/shapes.js) · [first aid](src/item-models/care.js) · [materials](src/item-models/supplies.js) · [packed camp](src/item-models/camp.js) → [scene](src/renderer.js) · [vicinity](src/inventory.js) | [loose goods](tests/loose-goods.test.mjs) |
@@ -542,6 +543,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [small geometry](src/item-models/shapes.js) · [first aid models](src/item-models/care.js) · [supplies and seeds](src/item-models/supplies.js) · [camp bundles](src/item-models/camp.js)
 - **Source** [folded clothes](src/item-models/folded.js) · [costume bags](src/item-models/costumes.js) · [case embroidery](src/item-art/stagewear.js)
 - **Tests** [folded gear](tests/folded-gear.test.mjs)
+- **Source** [salvage shapes](src/item-models/salvage.js)
 - **Source** [enamel finishes](src/item-models/enamel.js) · [institutional keepsakes](src/item-models/landmarks.js) · [souvenirs](src/item-models/souvenirs.js)
 - **Source** [maps and printed paper](src/item-models/papers.js) · [motoring, music and travel](src/item-models/finds.js)
 - **Tests** [models for finds](tests/loose-finds.test.mjs)

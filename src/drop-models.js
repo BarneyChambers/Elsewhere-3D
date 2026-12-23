@@ -1,3 +1,4 @@
+import {salvageModel} from './item-models/salvage.js'
 import {souvenir} from './item-models/souvenirs.js'
 import {finds} from './item-models/finds.js'
 import {costumeBag} from './item-models/costumes.js'
@@ -49,6 +50,7 @@ export function objectBatch(id){
   const m=new Batch(),k=pieces(m)
   if(items[id]?.costume)costumeBag(k,items[id].costume)
   else if(items[id]?.souvenir)souvenir(k,id)
+  else if(items[id]?.salvage)salvageModel(k,id)
   else if(hasDisplayModel(id))floorDisplay(m,id)
   else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id)&&!finds(k,id))return
   return m.bake()
