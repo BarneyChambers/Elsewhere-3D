@@ -58,8 +58,8 @@ export function embers(t){
   }
 }
 export function mainMenu(saved,settings){
-  const count=GAME_FILES.buildings?.length
-  const guide=count?'<small id="buildingCount" aria-hidden="true">'+count+' buildings</small>':''
+  const count=GAME_FILES.buildings?.length,walks=GAME_FILES.districts?.length
+  const guide=count?'<small id="buildingCount" aria-hidden="true">'+count+' buildings'+(walks?' · '+walks+' walks':'')+'</small>':''
   update('menu',
     (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+

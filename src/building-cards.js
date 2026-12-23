@@ -8,7 +8,7 @@ function distance(value,positive,negative){
   return Math.abs(Math.round(value)).toLocaleString('en-US')+' m '+(value<0?negative:positive)
 }
 
-export function buildingAlbum(cards,id,inside=false,formations=true){
+export function buildingAlbum(cards,id,inside=false,formations=true,districts=false){
   const active=cards.find(c=>c.id===id)??cards[0]
   const groups=new Map()
   for(const c of cards)if(!groups.has(c.group))groups.set(c.group,c.id)
@@ -30,7 +30,7 @@ export function buildingAlbum(cards,id,inside=false,formations=true){
       </div>
     </div>
     <div class="tripAlbum">
-      ${albumTabs('buildingCard',formations,true)}
+      ${albumTabs('buildingCard',formations,true,districts)}
       <label class="surveySelect">Building type<span class="surveyPicker">
         <span class="surveyName" aria-hidden="true">${esc(active.group)}</span>
         <select id="buildingGroup">${options}</select></span></label>

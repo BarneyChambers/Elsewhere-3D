@@ -411,7 +411,7 @@ export function panel(app){
       break
     case 'postcards':
       title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
-      body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations,GAME_FILES.buildings)
+      body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations,GAME_FILES.buildings,GAME_FILES.districts)
       break
     case 'runCopy':{
       const {saved,locked,seed,problem}=app.data
@@ -886,7 +886,7 @@ export function panel(app){
     const strip=panel.querySelector('.keepSeries'),tab=strip.querySelector('[aria-pressed=true]')
     if(strip.scrollWidth>strip.clientWidth&&tab)strip.scrollLeft=tab.offsetLeft-strip.offsetLeft-(strip.clientWidth-tab.offsetWidth)/2
   }
-  if(id==='postcards'&&(app.data.model||app.data.building))revealFormation(panel)
+  if(id==='postcards'&&(app.data.model||app.data.building||app.data.district))revealFormation(panel)
   if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})
   if(focusGroup==='.motorBook'&&!keepFocus){

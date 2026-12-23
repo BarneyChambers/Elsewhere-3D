@@ -155,14 +155,20 @@
   white-space:nowrap;border:1px solid #e9ad598c;padding:.12em .24em
 }
 
-/* Keep the four collection controls together above the picker. */
+/* Keep the collection controls together above the picker. */
 .tripAlbum .tripVolumes:has([data-do=buildingCard]){
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr))
+}
+.tripAlbum .tripVolumes:has([data-do=districtCard]){
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr))
 }
 .tripAlbum .tripVolumes:has([data-do=buildingCard]) button{
   letter-spacing:.015em;font-size:clamp(15px,1.29vw,18px);min-height:36px
 }
 .buildingSpread .tripPage .tripPrint img{object-position:50% 53%}
+.districtSpread .tripCopy bdi{line-height:1.32}
+.districtSpread .tripPlace{text-transform:uppercase}
+.districtSpread .tripThumb img{object-position:50% 53%}
 .buildingSpread .tripPlace{font-size:17px;letter-spacing:.06em}
 .buildingSpread .tripCopy :is(small,h3){overflow-wrap:anywhere}
 @media(min-width:721px) and (min-height:540px){
@@ -175,6 +181,11 @@
 }
 @container sheet (max-width:940px){
   .tripAlbum .tripVolumes:has([data-do=buildingCard]){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container sheet (min-width:216px) and (max-width:940px){
+  .tripAlbum .tripVolumes:has([data-do=districtCard]){grid-template-columns:repeat(6,minmax(0,1fr))}
+  .tripVolumes:has([data-do=districtCard]) button{grid-column:span 2}
+  .tripVolumes:has([data-do=districtCard]) button:nth-last-child(-n+2){grid-column:span 3}
 }
 @container sheet (max-width:215px){
   .tripAlbum .tripVolumes:has([data-do=buildingCard]){grid-template-columns:minmax(0,1fr)}
