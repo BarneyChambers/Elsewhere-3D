@@ -5,6 +5,7 @@ import {hash,tile} from '../src/geo.js'
 import {marketDay} from '../src/trade.js'
 import {merchantFor} from '../src/stock/merchants.js'
 import {markets} from '../src/food/seasonings.js'
+import {restaurantFor} from '../src/stock/kitchens.js'
 import {regionalGoods} from '../src/stock/regional-food.js'
 import {surfaceGoods} from '../src/stock/sources.js'
 import {souvenirs,souvenirAt} from '../src/souvenirs.js'
@@ -96,7 +97,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},merchants:{},offered:{},requested:{},harvests:{},transport:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},restaurants:{},merchants:{},offered:{},requested:{},harvests:{},transport:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -120,6 +121,14 @@ export function survey(radius){
         const {shelf,wanted}=marketDay({trades:{},seedInt:key,day:1},f)
         assert.equal(Object.keys(shelf).length,6,f.id)
         assert.ok(merchant.wanted.includes(wanted)&&!shelf[wanted],f.id)
+        const menu=restaurantFor(f)
+        if(menu&&merchant===menu.seller){
+          const orders=Object.keys(shelf).filter(k=>menu.plates.includes(k))
+          assert.ok(orders.length>0,f.id+' · missing house dish')
+          const ratings=report.restaurants[f.cuisine]??={counters:0,servings:{}}
+          ratings.counters++
+          for(const id of orders)ratings.servings[id]=(ratings.servings[id]||0)+1
+        }
         report.merchants[merchant.label]=(report.merchants[merchant.label]||0)+1
         report.requested[wanted]=(report.requested[wanted]||0)+1
         for(const id of Object.keys(shelf)){

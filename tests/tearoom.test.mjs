@@ -22,7 +22,7 @@ test('a drink, small plate and main course in each region can turn up in person 
     const [drink,snack]=pair
     assert(sip(drink)&&!sip(snack))
     const kitchen=regionalTables[menuLine('restaurant',region)]
-    assert.deepEqual(kitchen.ids.slice(1),pair)
+    assert.deepEqual(kitchen.ids.slice(-2),pair)
     assert(marketMeals.some(r=>r[0]===kitchen.ids[0]))
     for(const id of kitchen.ids){
       assert(index.get(id).get('On tables').has(kitchen.label))
@@ -65,7 +65,7 @@ test('restaurant signs outrank the address without changing the menu in the flat
   for(let i=0;i<128;i++){
     choices.add(supplyRegion({...room,id:'shop/'+i,cuisine:'asian'},'restaurant'))
     const front=displayFor({...room,salt:i},'restaurant')
-    assert(['diner','dining_hi'].includes(front.line))
+    assert.equal(front.line,'menu_indian')
     const upstairs=displayFor({...room,salt:i,level:1,store:false},'meal')
     assert(!upstairs)
     assert.equal(displayFor({...room,salt:i,business:'ice_cream'},'coffee').line,'gelato')

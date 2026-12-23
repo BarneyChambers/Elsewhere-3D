@@ -6,6 +6,7 @@ import {vehicleStock} from './transport.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
 import {markets} from '../food/seasonings.js'
+import {restaurants} from './kitchens.js'
 import {counters,specialistCounters} from './merchants.js'
 import {possibleRegion,locality,regionalTables,cuisines,cuisineNames} from './regional-food.js'
 import {displays} from './displays.js'
@@ -108,10 +109,13 @@ export function sourceIndex(){
     add(ids,'Shops and services',locality[key]+' region · Local grocery and restaurant counters')
   }
   for(const [cuisine,codes] of Object.entries(cuisines))for(const code of codes){
-    const name=cuisineNames[cuisine],menu=regionalTables['dining_'+code].ids
+    const name=cuisineNames[cuisine]
     add(markets[code],'Regional kitchens',name)
-    add(menu,'On tables',name)
-    add([...markets[code],...menu],'For sale',name)
+    add(markets[code],'For sale',name)
+  }
+  for(const {shelf,chilled,bench,seller} of Object.values(restaurants)){
+    add([...shelf,...chilled,...bench],'Regional kitchens',seller.label)
+    add(seller.wares,'For sale',seller.label)
   }
   for(const {label,ids} of Object.values(regionalTables))add(ids,'For sale',label)
   for(const {label,ids} of Object.values(displays))add(ids,'On tables',label)

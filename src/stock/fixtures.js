@@ -1,4 +1,5 @@
 import {companies} from '../companies.js'
+import {kitchenStock} from './kitchens.js'
 import {lists,pools} from './supplies.js'
 
 // Deliberate repeats give stock a weight without changing item IDs.
@@ -107,6 +108,8 @@ export function fixtureStock(f){
   const company=main&&lookup(companies,f.company)
   const line=company?.stock||home||shop
   if(f.post)return fittings.mail
+  const signed=f.cuisine&&kitchenStock(f)
+  if(signed)return signed
   if(part==='fridge'&&f.business==='optician')return fittings.drinks
   if(part==='fridge')return fittings[lookup(chillers,place)||(home?'pantry':'cold')]
   if(part==='washbasin')return pools.wash

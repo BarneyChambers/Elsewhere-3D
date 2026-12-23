@@ -1,3 +1,4 @@
+import {restaurantFor} from './kitchens.js'
 import {packetNames} from '../food/garden.js'
 import {specialties,specialtyFor} from './specialties.js'
 
@@ -207,6 +208,8 @@ export function merchantFor(f){
   // sealed delivery behind the counter uses its own department.
   const key=specialtyFor(f.company==null?f:{...f,company:null})
   if(key&&Object.hasOwn(specialistCounters,key))return specialistCounters[key]
+  const kitchen=f.cuisine&&restaurantFor(f)
+  if(kitchen)return kitchen.seller
   return Object.hasOwn(counters,f.place)?counters[f.place]:counters.general
 }
 

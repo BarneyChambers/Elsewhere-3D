@@ -96,8 +96,9 @@ export function displayFor(room,place){
   const venue=stockVenue(room)
   const tenant=room.level?null:lookup(venues,venue)??lookup(local,room.business)??
     specialtyFor({venue,business:room.business,fitting:'shelf'})
-  const menu=!tenant&&!room.level&&room.company==null&&menuLine(place,supplyRegion(room,place))
-  const localLine=menu&&random(hash(room.id+'/local-service',room.salt))()<tableChance?menu:null
+  const region=!tenant&&!room.level&&room.company==null&&supplyRegion(room,place)
+  const menu=region&&menuLine(place,region,room.cuisine)
+  const localLine=menu&&(menu.startsWith('menu_')||random(hash(room.id+'/local-service',room.salt))()<tableChance)?menu:null
   const line=tenant??localLine??(Object.hasOwn(activities,place)?place:lookup(services,place))
   const stand=lookup(displays,line)
   if(!stand)return
