@@ -3,6 +3,8 @@ import {entry} from './buildings.js'
 import {reserveCycle} from './cycles/street.js'
 import {pierGate} from './boat-sites.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
+import {benchIron,russianLamp,russianPlaque,russianStreet} from './russian-streets.js'
+import {russianBusPlate,russianShelter} from './russian-transit.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
 import {parkedShell,parkingRoom,roadworthy,streetBays} from './parking.js'
@@ -34,6 +36,7 @@ export function align(tile,p) {
 // The bracket, shade and bulb occupy the same slice of the static mesh as
 // the column. Impacts can still bend it and switch off the light source.
 function lampHead(tile,p,u,y,metal,lit){
+  if(russianStreet(tile))return russianLamp(tile,p,u,y,metal,lit)
   const g=tile.district?.family,m=tile.base,n=tile.near,end=add(p,u,1.21)
   const lens=lit?T.light:T.glass
   const c=lit?0xffce81:0xa9afab
@@ -149,7 +152,9 @@ function telegraph(tile,p,v,next){
 export function bench(tile,p,u,id){
   if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksWalk(f,p,1)))return
   const y=tile.h(p),v=normal(u)
-  tile.prop('bench',p,u,y,0xb6a69e)
+  const local=russianStreet(tile)
+  tile.prop('bench',p,u,y,local?0xdba875:0xb6a69e)
+  if(local)benchIron(tile,p,u,y)
   // The slats rise behind the seated pelvis. Give the seat and the
   // raked back their own heights, preserving the front approach.
   tile.obstacle(p,u,1.84,.653,y,.492)
@@ -157,7 +162,7 @@ export function bench(tile,p,u,id){
   tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
   tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:v.map(n=>-n),depth:.653,span:.49})
 }
-export function stop(tile,pad,u,f){
+export function stop(tile,pad,u,f,paintOnly=false){
   // A bus shelter can stand across a train entrance even when its map
   // marker is clear. Keep the pad itself open and try either side for
   // the bench and bag. On a narrow verge retain just the stop sign.
@@ -168,7 +173,17 @@ export function stop(tile,pad,u,f){
   if(!options.length)return
   const shelter=options.find(s=>clear(s.b,1.72))
   const {p,b,side}=shelter||options[0]
+  const local=russianStreet(tile)
+  if(local&&shelter)(tile.busPads??=[]).push({p:add(pad,u,side*1.295),u,w:5.73,d:1.68})
+  if(paintOnly)return
   const y=tile.h(p),m=tile.base,v=normal(u)
+  if(local){
+    russianBusPlate(tile,p,u,y,f.tags.name)
+    if(!shelter)return
+    bench(tile,b,u,f.id)
+    russianShelter(tile,b,u,y,f)
+    return lostBag(tile,b,u,side,f)
+  }
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
   tile.solid(p,p,y,3.08,null,.05)
   m.box(p,y+2.23,.83,.85,.1,0x99452f,T.metal,u,true)
@@ -192,6 +207,9 @@ export function stop(tile,pad,u,f){
     for(const s of [-1,1])poster(m,add(side,v,s*.029),u,y+.291,1.023,(fare+(sign===1?1:0))%4,s)
   }
   tile.near.box(b,y+2.307,1.74,.045,.121,0xffcf84,T.light,u,true)
+  lostBag(tile,b,u,side,f)
+}
+function lostBag(tile,b,u,side,f){
   const bag=add(b,u,1.253*side),base=tile.h(bag)
   tile.loot(f.id+'/lost',bag,base+.23,'bag','Abandoned bag')
   tile.obstacle(bag,u,.524,.415,base,.337,f.id+'/lost')
@@ -223,6 +241,10 @@ function bin(tile,p,u,id,r){
 }
 function notice(tile,p,u,id,r,text){
   const y=tile.h(p),m=tile.base
+  if(russianStreet(tile)){
+    russianPlaque(tile,p,u,y,text)
+    return tile.solid(p,p,y,2.5,null,.063)
+  }
   m.pole(p,y,2.66,.042,0x4c5250,T.metal,6)
   const w=clamp(text.length*.123,1.55,3.3)
   m.box(p,y+2.13,w,.461,.067,0x293a35,T.metal,u,true)

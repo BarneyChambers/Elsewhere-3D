@@ -882,6 +882,7 @@ export function paint(tile,res=1024) {
   }
   // Meadow blades sample the paint mask even where the street triangles
   // were cut away. Keep road markings on top at the edge of the pavement.
+  for(const {p,u,w,d} of tile.busPads||[])strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges]){
