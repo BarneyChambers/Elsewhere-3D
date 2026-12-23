@@ -1,3 +1,4 @@
+import {shoppingPlan,listMatch} from './shopping.js'
 import {areas} from './care.js'
 import {needsRelayPart} from './mission-rules.js'
 import {items,recipes} from './items.js'
@@ -8,8 +9,8 @@ import {bidFor,localCounter,marketDay,tradable} from './trade.js'
 // The price is the exchange's bid for one unit. Away from a counter use the
 // ordinary bid, never the buying price or a bonus from a distant market.
 export function priceContext(g){
-  const counter=localCounter(g)
-  return counter?{counter,ticket:marketDay(g,counter)}:{ticket:{}}
+  const counter=localCounter(g),plan=g.shopping?.length?shoppingPlan(g):null
+  return counter?{counter,ticket:marketDay(g,counter),plan}:{ticket:{},plan}
 }
 
 const ingredients=new Set(recipes.flatMap(r=>Object.keys(r.cost)))
@@ -70,7 +71,9 @@ export function appraise(g,id,context){
   // A price is still useful for comparison if a local till just ran dry.
   const limit=counter&&unit&&!cash?Math.floor(ticket.float/unit):Infinity
   const status=!limit?'Till too low':wanted?'Wanted here':''
-  return {unit,rate,tone,label,cash,price,status,limit}
+  const match=listMatch(context.plan,id)
+  const tracking=match?match.direct?'List · need '+match.n:'List · yields '+items[match.id].name+' × '+match.n:''
+  return {unit,rate,tone,label,cash,price,status,limit,tracking}
 }
 
 export function saleSummary(g,id,value){

@@ -8,6 +8,7 @@ import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
+import {editList} from './shopping.js'
 import {confirmReclaim} from './reclaim.js'
 import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
 import {fieldAction} from './field-log.js'
@@ -1198,12 +1199,16 @@ class App{
         selected?.scrollIntoView({block:'nearest',inline:'nearest'})
       }
     }
+    else if(cmd==='shopping'&&['supplies','craft'].includes(this.panelId)){
+      if(editList(g,k))this.save()
+      panel(this)
+    }
     else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='journal'&&
       (this.group==='Keepsakes'&&souvenirIds.has(k)||this.group==='Finds'&&inJournal(g,k)))){
       // This is a reference page inside the current menu. Preserve the
       // selected recipe, search, history, focus and inventory return path.
       this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:this.panelId==='journal'&&this.group==='Keepsakes'?'Keepsakes':'',
-        query:'',scope:'',id:k||this.selected}
+        query:'',scope:'',list:k==='planning',id:k==='planning'?null:k||this.selected}
       this.panelId='supplies'
       panel(this)
     }

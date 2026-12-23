@@ -1,6 +1,7 @@
 import {needsRelayPart} from './mission-rules.js'
 import {autoWear,items,weight} from './items.js'
 import {fits,roomFor} from './packing.js'
+import {shoppingPlan} from './shopping.js'
 import {wornSlots} from './wardrobe/loadout.js'
 
 export const transferLimit=10000
@@ -54,9 +55,37 @@ export function moveAmount(g,f,id,n,deposit=false){
 }
 
 const isClothing=id=>!!items[id].costume||wornSlots.includes(items[id].slot)
-export const validScope=scope=>scope==null||scope==='supplies'||scope==='clothing'
-export function inScope(id,scope){
+export const validScope=scope=>scope==null||scope==='supplies'||scope==='clothing'||scope==='needed'
+
+// Subtract pending receipts as well as the actual pack. Repeating a
+// request before the guest hears back must not exceed a list target.
+export function neededItems(g){
+  const needed=new Map()
+  if(!g.shopping?.length)return needed
+  for(const {id,left} of shoppingPlan(g).need.values())if(left)needed.set(id,left)
+  for(const {id,n,set} of g.coopWorld?.pending?.values()??[]){
+    if(set)for(const key of Object.keys(set.swatches))reserve(needed,key,1)
+    else reserve(needed,id,n)
+  }
+  return needed
+}
+
+function reserve(needed,id,count){
+  const open=needed.get(id)||0,n=Math.min(open,count)
+  if(n<open)needed.set(id,open-n)
+  else needed.delete(id)
+  return n
+}
+
+export function listedUnits(needed,bag){
+  let units=0
+  for(const [id,n] of Object.entries(bag))units+=reserve(needed,id,n)
+  return units
+}
+
+export function inScope(id,scope,needed){
   if(!Object.hasOwn(items,id))return false
+  if(scope==='needed')return !!needed?.has(id)
   return scope==null||scope==='clothing'&&isClothing(id)||scope==='supplies'&&!isClothing(id)
 }
 export function lootCounts(sources){
@@ -75,8 +104,11 @@ export function lootCounts(sources){
 // so a row of clothes cannot bury food, medicine or a worker's rare find.
 export function pickupOrder(g,sources,scope){
   const first=[],rest=[],clothing=[],picked=new Set()
-  for(const f of sources)for(const [id,n] of Object.entries(g.cache[f.id]||{})){
-    if(!inScope(id,scope))continue
+  const needed=scope==='needed'?neededItems(g):null
+  for(const f of sources)for(const [id,stock] of Object.entries(g.cache[f.id]||{})){
+    if(!inScope(id,scope,needed))continue
+    const n=needed?reserve(needed,id,stock):stock
+    if(!n)continue
     if(!picked.has(id)&&needsRelayPart(g,id)&&Number.isSafeInteger(n)&&n>0){
       picked.add(id)
       first.push([f,id,1])
@@ -96,7 +128,8 @@ export function takeContainer(g,f,scope){
     moved+=accepted
     left+=n-accepted
   }
-  if(!moved&&!left)g.message('No supplies left')
+  if(scope==='needed'&&g.coopWorld?.pending?.size)g.message('Waiting for supplies')
+  else if(!moved&&!left)g.message(scope==='needed'?'Nothing on the list here':'No supplies left')
   else if(left)g.message('Took '+moved+' · '+left+' left in '+(f.name||'storage'))
   else g.message('Took '+moved+' item'+(moved===1?'':'s'))
   return moved

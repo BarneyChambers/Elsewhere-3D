@@ -196,15 +196,17 @@ export function surfaceGoods(f,regrown=false){
 
 // Index the neighbourhood once per visit, even on every keystroke. Read
 // the streets again before pinning, since another player can drive away.
-export function supplyFinder(g){
-  const spots=g.space?.nearby?nearbySources(g,surfaceGoods):new Map()
+export function supplyFinder(g,visit){
+  const spots=g.space?.nearby?nearbySources(g,surfaceGoods,visit):new Map()
   const m=g.mission
   if(m?.shipment&&m.cache&&m.cachePos&&!m.claimed&&!Object.hasOwn(g.cache,m.cache)){
     const target={key:m.cache,p:m.cachePos,name:m.cacheName||'Relay supplies',
       distance:dist2(g.p,m.cachePos)}
-    for(const id of ['warden','ammo','fuse','cell'])if(target.distance<(spots.get(id)?.distance??Infinity))spots.set(id,target)
+    const supplies=['warden','ammo','fuse','cell']
+    visit?.(target,supplies)
+    for(const id of supplies)if(target.distance<(spots.get(id)?.distance??Infinity))spots.set(id,target)
   }
-  return roadFinder(g,spots,surfaceGoods)
+  return roadFinder(g,spots,surfaceGoods,visit)
 }
 export function supplyLeads(g,query=''){
   return supplyFinder(g)(query)

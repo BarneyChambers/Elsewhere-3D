@@ -637,3 +637,48 @@ test('a supplies pass leaves a clothing-only source unsearched, including its or
   assert.equal(collectNearby(g,undefined,'invalid'),0)
   assert(!g.bag.found_clogs)
 })
+
+test('the shopping filter leaves unlisted supplies, possible salvage and excess units for someone else',t=>{
+  const {g,app,click,html}=openPack(t,{wire:1},g=>{
+    g.equip={}
+    g.shopping=[{kind:'item',id:'wire',n:3},{kind:'item',id:'found_clogs',n:1}]
+    place(g,'near',[0,0],{coilPhone:1,wire:1,tape:1})
+    place(g,'more',[1,0],{wire:5,found_clogs:2})
+    place(g,'last',[2,0],{wire:1})
+  })
+  assert.match(html(),/List · yields Wire/)
+  const messages=[]
+  app.online={command:m=>messages.push(m)}
+  click('filter:needed')
+  assert.match(html(),/Take needed/)
+  assert.ok(!html().includes('take:0:coilPhone'))
+  assert.ok(!html().includes('take:0:tape'))
+  click('all',1,900,280)
+  assert.equal(messages[0].k,'needed')
+  assert.deepEqual(g.bag,{wire:3,found_clogs:1})
+  assert.equal(g.equip.feet,undefined)
+  assert.deepEqual(g.cache['drop/near'],{coilPhone:1,tape:1})
+  assert.deepEqual(g.cache['drop/more'],{wire:4,found_clogs:1})
+  assert.equal(g.cache['drop/last'].wire,1)
+  assert.match(html(),/No listed items in reach/)
+  assert.ok(!html().includes('data-inv="all"'))
+  click('filter:all')
+  assert.ok(html().includes('take:0:coilPhone'))
+})
+
+test('a closer find satisfies the target without opening a second drawer',()=>{
+  const d=flat()
+  const drawers=[1,2].map(x=>({id:'drawer'+x,p:[x,0],kind:'tools',fitting:'drawers',y:.3}))
+  d.containers.push(...drawers)
+  const g=world({testKit:false},d)
+  g.bag={}
+  g.shopping=[{kind:'item',id:'tape',n:1}]
+  g.peekLoot=()=>({tape:2})
+  g.reveal=f=>{g.cache[f.id]={tape:2}}
+  assert.equal(collectNearby(g,undefined,'needed'),1)
+  assert.deepEqual(g.bag,{tape:1})
+  assert.deepEqual(g.cache.drawer1,{tape:1})
+  assert.equal(g.cache.drawer2,undefined)
+  assert.equal(collectNearby(g,undefined,'needed'),0)
+  assert.equal(g.cache.drawer1.tape,1)
+})

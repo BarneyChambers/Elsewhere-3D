@@ -118,3 +118,76 @@
 .supplyParcel{background:#25564e4a;border:1px solid #8dceb872;padding:13px}
 .supplyParcel small{color:#a3edcf}
 .supplyParcel span{display:block;color:#c4dcd4;overflow-wrap:anywhere}
+
+/* The targets and the combined supply counts can both be long. Let
+   players consult one without losing their place in the other. */
+.supplyBook [data-switch-list],.listCount,.supplySet>section>small{color:var(--warm)}
+.listCount{margin-left:auto;border:1px solid #d2aa71a1;padding:4px 8px;white-space:nowrap;line-height:1.1}
+.listCount:hover,.listGoal>button:hover,.listLine:hover{background:#ffffff12}
+.supplySet section>.invButton,.supplySet>section>small{display:flex;margin-top:10px}
+.supplySet section>div{flex-wrap:wrap}
+.supplyBody.shoppingBody{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shoppingBody .invPane.invScroll{display:block;overflow:auto;min-width:0;color:var(--paper);padding:clamp(14px,1.9vw,28px)}
+.shoppingBody h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.shoppingBody p{font:400 16px/1.35 Barlow,Arial,sans-serif;color:#c7d6d6;margin:10px 0 16px}
+.shoppingBody ul{padding:0;list-style:none;margin:0}
+.shoppingBody li{border-top:1px solid var(--hair);padding:7px 0}
+.listGoal>button,.listLine,.listGoal,.listSteps{display:flex;align-items:center;gap:10px}
+.listGoal{flex-wrap:wrap}
+.listGoal>button,.listLine{width:100%;text-align:left;min-width:0;padding:5px;overflow-wrap:anywhere;font-size:clamp(17px,1.5vw,22px);line-height:1.1}
+.listGoal>button{flex:1 1 200px}
+.listGoal>button span,.listLine span{flex:1;min-width:0}
+.listGoal>button svg,.listLine svg{flex:none}
+.shoppingBody small,.listSteps strong,.listLine strong{
+ display:block;font:var(--mono);font-size:12px;line-height:1.35;text-transform:uppercase;letter-spacing:.025em;color:var(--warm)
+}
+.shoppingBody button small{margin:4px 0}
+.listLine strong{flex:none;font-size:14px}
+.listLine.listDone strong,.listDone svg,.listDone small{color:#a8dabc}
+.listGoal .painted,.listLine .painted{width:clamp(38px,4vw,68px);aspect-ratio:1;flex:none}
+.listSteps{gap:7px;flex-wrap:wrap}
+.listSteps strong{min-width:68px;text-align:center}
+.listSteps button.invButton{padding:5px;justify-content:center;min-width:34px;min-height:34px;font-size:21px;line-height:1}
+.listSteps button:disabled{opacity:.42}
+.listSteps button:last-child{margin-left:3px;color:#ffbc94}
+.listGoal .listSteps{margin-left:auto}
+.searchItem .trackedFind,.vicTake .trackedFind{display:block;color:#ffce77;line-height:1.15;overflow-wrap:anywhere}
+@media(max-width:780px){
+ .supplyBody.shoppingBody{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+ .listGoal,.listLine{gap:5px}
+ .shoppingBody p{font-size:15px;margin:6px 0 10px}
+ .shoppingBody h2{font-size:24px}
+ .supplyBook>header>div>span:not(.invInlay){display:none}
+}
+@media(max-width:550px){
+ .supplyBook>header>div{display:none}
+ .supplyBook>header>nav{width:100%;justify-content:space-between;flex-wrap:wrap}
+ .listGoal .listSteps{margin:0}
+ .listGoal>button,.listLine{padding-inline:0}
+ .listGoal>button{flex-basis:100%}
+ .shoppingBody .invPane.invScroll{padding:10px 14px}
+ .shoppingBody small,.listLine strong{font-size:11px}
+ .listCount{padding:3px 5px;font-size:14px}
+}
+
+.shoppingBody header,.stopOptions,.supplyStop div,.supplyStop span{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.shoppingBody header{justify-content:space-between}
+.shoppingBody header h2{font-size:clamp(23px,2.1vw,36px);gap:10px}
+.shoppingBody header .invButton,.stopOptions .invButton{padding:6px 10px;font-size:17px;line-height:1.2}
+.shoppingBody [role=status]{font-weight:600;color:var(--warm)}
+.shoppingBody ol{margin:0;padding:0;list-style:none}
+.stopOptions{margin-top:12px}
+.stopOptions button{flex:1 1 auto}
+.stopOptions button[aria-pressed=true]{background:#f5c071;color:#071e29;border-color:#fff0bd}
+.shoppingBody .supplyStop{padding:16px 0}
+.supplyStop h4{font-size:24px;margin-top:6px}
+.supplyStop div{gap:6px 13px;margin:11px 0}
+.supplyStop span{flex-wrap:nowrap;max-width:100%;font-size:17px;line-height:1.15;overflow-wrap:anywhere}
+.supplyStop .painted{width:30px;flex:none}
+.supplyStop .invButton{padding:6px 12px}
+@media(max-width:520px){
+ .shoppingBody .supplyStop{padding:10px 0}
+ .shoppingBody header{gap:3px 7px}
+ .shoppingBody header .invButton,.stopOptions .invButton{font-size:16px}
+ .supplyStop h4{font-size:20px}.supplyStop span{font-size:15px}
+}

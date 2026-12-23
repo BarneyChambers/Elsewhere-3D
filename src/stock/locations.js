@@ -52,7 +52,7 @@ export function surfaceEquipment(f){
   return implementsByUse[implementUse(f)]
 }
 
-export function nearbySources(g,identify){
+export function nearbySources(g,identify,visit){
   const spots=new Map(),doors=new Map()
   const mark=(id,key,p,name)=>{
     const distance=dist2(g.p,p),was=spots.get(id)
@@ -70,6 +70,7 @@ export function nearbySources(g,identify){
       if(room?.id===f.room)doors.set(f.room,room)
     }
     const room=doors.get(f.room),p=room?.door??f.p,name=room?.name||gatheringFor(f)?.name||f.name
+    visit?.({key:f.id,door:room?.id??f.id,p,name,distance:dist2(g.p,p),visible:!!f.pickup},ids)
     for(const id of ids)mark(id,f.id,p,name)
   }
   return spots

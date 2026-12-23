@@ -1,5 +1,6 @@
 import {validSeat} from './shared-state.js'
 import {validDelivery} from './stock/parcels.js'
+import {validList} from './shopping.js'
 import {validKeepsakes} from './souvenirs.js'
 import {validBar} from './action-bar.js'
 import {airframes,liveries} from './airframes.js'
@@ -123,6 +124,7 @@ export function validateFrame(f,g){
   const health=f.actor.health
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
+  if(f.shopping!=null)check(validList(f.shopping,g.mode))
   if(f.keepsakes!=null)check(validKeepsakes(f.keepsakes,point))
   if(f.finds!=null)check(Array.isArray(f.finds)&&f.finds.every(n=>point(n?.p)&&
     (n.target==null||point(n.target.p)&&(n.target.goods===undefined||inventory(n.target.goods)))))

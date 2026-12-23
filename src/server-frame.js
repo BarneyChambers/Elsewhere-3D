@@ -22,7 +22,7 @@ import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} fr
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const characterFields='skills stats wellbeing mission trades deck alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
-const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes']
+const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes','shopping']
 const encode=new TextEncoder()
 const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
 const occupancy=new WeakSet()
@@ -207,6 +207,8 @@ export function encodeFrame(g,context={},batch){
 // Other commands must not restart a large stock transfer on every input.
 export function refreshAfterAction(context,{cmd,kind,source}){
   if(cmd==='shot'||!context.previous)return
+  delete context.previous.shopping
+  if(cmd==='shopping')return
   for(const key of ['pack','stock','doors','transport','drops','appearance'])delete context.previous[key]
   // Take all in Vicinity spans containers. Loot panels and direct
   // stack actions both name just one source.
@@ -527,6 +529,7 @@ export function applyFrame(g,f,context={}){
   }
   for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
   for(const k of journalFields)if(Object.hasOwn(f,k)){
+    if(k==='shopping'&&JSON.stringify(g[k]??null)!==JSON.stringify(f[k]))refresh=true
     if(f[k]==null)delete g[k]
     else g[k]=f[k]
   }

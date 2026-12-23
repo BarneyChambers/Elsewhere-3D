@@ -178,3 +178,41 @@ test('the dedicated host respects a supplies-only pass in both the open search a
     assert.deepEqual(g.cache.box,{})
   }
 })
+
+test('list collection takes exactly the combined shortage across a stack, leaving spares in storage',()=>{
+  for(const single of [true,false]){
+    const {g,f}=crate()
+    g.cache[f.id]={wire:7,cell:2,fuse:1,found_toque:2,coilPhone:1}
+    g.shopping=[{kind:'recipe',id:'lantern',n:2},{kind:'item',id:'wire',n:2},{kind:'item',id:'found_toque',n:1}]
+    g.bag={wire:1,cell:2}
+    const send=()=>action(g,single?menuAction('all','needed',f):packAction('all','needed'))
+    if(single)assert.equal(send(),false)
+    g.onPanel('loot',f)
+    assert.ok(send())
+    assert.deepEqual(g.bag,{wire:4,cell:2,found_toque:1})
+    assert.deepEqual(g.cache[f.id],{wire:4,cell:2,fuse:1,found_toque:1,coilPhone:1})
+    assert.deepEqual(g.equip,{})
+    assert.equal(send(),false)
+    assert.equal(g.bag.wire,4)
+    g.shopping=[]
+    assert.equal(send(),false)
+    assert.equal(g.cache[f.id].wire,4)
+  }
+})
+
+test('a short list does not empty one material before picking up the other relay part',()=>{
+  const {g,f}=crate()
+  g.shopping=[{kind:'item',id:'cell',n:2},{kind:'item',id:'fuse',n:2}]
+  g.cache.box={cell:6,fuse:2}
+  g.mission.phase=1
+  const next={id:'second'}
+  g.cache.second={cell:8,fuse:3}
+  const rows=pickupOrder(g,[f,next],'needed')
+  assert.deepEqual(rows.slice(0,2),[[f,'cell',1],[f,'fuse',1]])
+  assert.equal(rows.filter(([,id])=>id==='cell').reduce((n,row)=>n+row[2],0),2)
+  assert.equal(rows.filter(([,id])=>id==='fuse').reduce((n,row)=>n+row[2],0),2)
+  assert.ok(rows.every(([source])=>source===f))
+  g.bag={cell:1,fuse:1}
+  assert.equal(takeContainer(g,f,'needed'),2)
+  assert.deepEqual(g.cache.box,{cell:5,fuse:1})
+})

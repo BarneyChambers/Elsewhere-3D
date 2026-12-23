@@ -223,3 +223,20 @@ test('studio hints follow changing trait rows even when the panel size stays fix
   assert.equal(hints.size,0)
   assert.equal(page.tabIndex,0)
 })
+
+test('shopping quantities keep keyboard focus when the count and list order change',t=>{
+  const {host,add}=mock(t)
+  const step=(id,from,to)=>{
+    const control=add({do:`shopping:recipe~${id}~${from}~${to}`})
+    control.getAttribute=()=>to>from?'Increase mix':'Decrease mix'
+    return control
+  }
+  step('orchard-apple',1,2).focus()
+  const state=rememberPanel(host)
+  host.items=[]
+  step('orchard-pear',2,3)
+  step('orchard-apple',2,1)
+  const desired=step('orchard-apple',2,3)
+  restorePanel(host,state)
+  assert.equal(document.activeElement,desired)
+})

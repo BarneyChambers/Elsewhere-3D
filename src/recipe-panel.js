@@ -3,6 +3,7 @@ import {trades} from './trade-goods.js'
 import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
+import {trackControls} from './shopping-panel.js'
 import {reclaimPlans} from './reclaim.js'
 
 export {recipeFor}
@@ -140,6 +141,7 @@ export function renderCraft(app,g){
     const plans=selected.missing?selected.plans??reclaimPlans(g,r):[]
     const make=plans.length?'':selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+key,'Make','craft','primary')
     const count=maxBatch(g,r)
+    const track=r.custom?'':trackControls(g,'recipe',key)
     const batch=count?button('batch:'+key,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
     const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
@@ -148,7 +150,7 @@ export function renderCraft(app,g){
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+
       Object.entries(r.cost).map(([id,n])=>requirement(g,id,n)).join('')+fire+
-      bench+offerSalvage(app,plans)+'<div class="actions">'+make+batch+place+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
+      bench+offerSalvage(app,plans)+'<div class="actions">'+make+batch+place+track+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
   }
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
     group==='Salvage'?'<p class="note">No more recipes can use the objects in your pack. Look for salvage in Find items.</p>':
@@ -157,5 +159,5 @@ export function renderCraft(app,g){
   const parent=app.recipeHistory?.at(-1)
   const back=parent?button('recipeBack','Back to '+parent.label,'back'):''
   return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+'<section class="list">'+(left||empty)+'</section></div>'+
-    info+'</div><div class="actions">'+back+button('pack','Backpack','pack')+'</div>'
+    info+'</div><div class="actions">'+back+(g.shopping?.length?button('findGoods:planning','Shopping list','star'):'')+button('pack','Backpack','pack')+'</div>'
 }

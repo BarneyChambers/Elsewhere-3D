@@ -12,7 +12,7 @@ import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {action,packAction} from '../src/server-actions.js'
 import {moveAmount} from '../src/transfer-plan.js'
-import {vicinity,takeNearby,wearSet} from '../src/vicinity.js'
+import {vicinity,takeNearby,wearSet,collectNearby} from '../src/vicinity.js'
 import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
 import {clothingManifest} from '../src/wardrobe/ratings.js'
@@ -1405,4 +1405,25 @@ test('a printed enclosure inside personal mail can be read once without copying 
   assert.equal(takeNearby(b,f.id,'diary'),0)
   assert.deepEqual(privateSource(b).bag,{book:1})
   assert.equal(b.cache['cinema/shelf'],undefined)
+})
+
+test('a second list request waits for the guest’s outstanding receipts',()=>{
+  const {a,b,step,guest,snapshots}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wire:6,cell:3,gloves:1}
+  b.shopping=[{kind:'item',id:'wire',n:2},{kind:'item',id:'cell',n:1}]
+  step()
+  assert.equal(collectNearby(b,undefined,'needed'),0)
+  assert.equal(guest.pending.size,2)
+  assert.equal(collectNearby(b,undefined,'needed'),0)
+  assert.equal(guest.pending.size,2)
+  assert.equal(b.bag.wire,undefined)
+  step()
+  assert.equal(b.bag.wire,2)
+  assert.equal(b.bag.cell,1)
+  assert.deepEqual(a.cache[f.id],{wire:4,cell:2,gloves:1})
+  guest.receive(snapshots.at(-1))
+  assert.equal(collectNearby(b,undefined,'needed'),0)
+  assert.equal(guest.pending.size,0)
+  assert.equal(b.bag.wire,2)
 })

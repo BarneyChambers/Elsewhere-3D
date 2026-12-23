@@ -47,7 +47,7 @@ import {showBoatStage,hideBoatStage} from './boats/preview.js'
 import {counterPanel} from './trade-panel.js'
 import {relayNote,remoteSignal} from './relay.js'
 import {dressButton,inventory} from './inventory.js'
-import {lootCounts} from './transfer-plan.js'
+import {lootCounts,neededItems,listedUnits} from './transfer-plan.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {packStamp} from './inventory-art.js'
 import {stackNote} from './wardrobe/recovery.js'
@@ -83,14 +83,14 @@ function displayBag(g,bag,code,context,f){
   const dates=source?g.storedExpiry[source.id]:g.perishable
   const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
-    const {label,price,status,tone}=appraise(g,k,context)
+    const {label,price,status,tone,tracking}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
     const wear=source&&autoWear(g,k,source)
     const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
     const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${packStamp(g,k,undefined,source)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small>${source&&tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
       ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
@@ -658,6 +658,7 @@ export function panel(app){
       const used=usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount),limit=slotLimit(g.equip)
       const capacity=g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg · '+used+' / '+limit+' slots · '+Math.max(0,limit-used)+' free'
       const {supplies,clothing}=lootCounts([{bag:a}]),stacks=supplies+clothing
+      const wanted=g.shopping?.length?listedUnits(neededItems(g),a):0
       title=stockName(f);tag=f.storage?'Search':'Search   /   '+capacity;size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const bike=car&&isBike(car)&&coachPlan(car)
@@ -684,6 +685,7 @@ export function panel(app){
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}
           <div class="searchCount">${stacks} stack${stacks===1?'':'s'}<span>More below ↓</span></div>
+          ${wanted?`<button class="wearSet takeListed" data-do="all:needed"><strong>Take needed</strong><span>${wanted} listed item${wanted===1?'':'s'} · Leave extras</span></button>`:''}
           ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
           ${dressButton(g,f,a)}
           <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>

@@ -4,6 +4,9 @@ import {esc,icon} from './icons.js'
 import {cap} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
 import {stamp,packStamp} from './inventory-art.js'
+import {shoppingPlan} from './shopping.js'
+import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
+import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,carriedSalvage,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
@@ -31,7 +34,7 @@ function setPieces(g,{name,ids},selected){
   const held=ids.filter(k=>g.bag[k]).length
   return `<h4>${esc(name)} <span>${held} / ${ids.length} carried</span></h4>
     <div>${ids.map(id=>`<button data-piece="${id}" aria-pressed="${id===selected}" title="${esc(items[id].name)}" aria-label="${esc(items[id].name)}">
-      ${stamp(id)}${g.bag[id]?icon('check',14):''}</button>`).join('')}</div>`
+      ${stamp(id)}${g.bag[id]?icon('check',14):''}</button>`).join('')}</div>${trackSet(g,name)}`
 }
 function related(g,row,state){
   const sets=outfitPieces(row.id)
@@ -66,6 +69,7 @@ function detail(g,row,leads,state,parcels){
     </div></section>`:''
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
+    ${trackControls(g,'item',id)}
     ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
     ${makes?`<button class="invButton" data-do="supplyRecipe:${makes.key??id}">${icon('craft',17)} How to make</button>`:''}
     ${uses?`<button class="invButton" data-do="supplyUses:${id}">Used in ${uses} ${uses===1?'recipe':'recipes'}</button>`:''}
@@ -80,17 +84,21 @@ function detail(g,row,leads,state,parcels){
 
 export function supplyGuide(app){
   const host=document.getElementById('panel'),g=app.game
-  const restore=preparePanel(host,'supplies')
   const state=app.supplyPage
-  let find=supplyFinder(g),leads,parcels
+  const restore=preparePanel(host,state.list?'shopping':'supplies')
+  const posted=state.list?parcelLeads(g):null
+  const planner=state.list&&g.shopping?.length?stopPlanner(shoppingPlan(g),posted):null
+  if(planner)state.near??=preferNear(g)
+  let find=supplyFinder(g,planner?.visit),leads,parcels
+  const stops=planner?.stops(state.near)??[]
   const groups=[...new Set(guideItems().map(r=>r.group))]
   const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
   host.hidden=false
   host.innerHTML=`<section class="locker supplyBook" role="dialog" aria-modal="true" aria-label="Supply guide">
     <header class="invBar"><div><span class="invInlay">${icon('compass',20)} Supply guide</span>
       <span>${guideItems().length} items</span></div>
-      <nav><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':'inventory'} ${cap('back')}</button></nav></header>
-    <div class="supplyBody">
+      <nav><button data-switch-list>${state.list?'All items':'List'+(g.shopping?.length?' · '+g.shopping.length:'')}</button><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':'inventory'} ${cap('back')}</button></nav></header>
+    ${state.list?shoppingPage(g,find(''),posted,stops,state):`<div class="supplyBody">
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
           <input type="search" spellcheck="false" maxlength="64" placeholder="Search by item, outfit or source" aria-label="Search by item, outfit or source" value="${esc(state.query)}">
@@ -101,10 +109,49 @@ export function supplyGuide(app){
         <footer><button data-page="-1">Previous</button><span role="status"></span><button data-page="1">Next</button></footer>
       </section>
       <article class="invPane supplyDetail invScroll" aria-label="Item details"></article>
-    </div>
+    </div>`}
     <footer>${icon('map',16)} Local markers show unsearched places that could stock an item. Contents vary.</footer>
   </section>`
   const root=host.querySelector('.supplyBook'),$=s=>root.querySelector(s)
+  for(const switcher of root.querySelectorAll('[data-switch-list]'))switcher.onclick=()=>{
+    state.list=!state.list
+    supplyGuide(app)
+    if(state.list)host.querySelector('.shoppingBody button')?.focus()
+    else host.querySelector('input')?.focus()
+  }
+  if(state.list){
+    const redraw=(focus,changed=false)=>{
+      state.updated=changed
+      supplyGuide(app)
+      const next=host.querySelector(focus)
+      next?.focus({preventScroll:true})
+      if(next)next.closest('.invScroll').scrollTop=0
+    }
+    const toggle=$('[data-toggle-stops]')
+    if(toggle)toggle.onclick=()=>{
+      state.stopsOpen=!state.stopsOpen
+      redraw('[data-toggle-stops]')
+    }
+    for(const b of root.querySelectorAll('[data-near]'))b.onclick=()=>{
+      state.near=b.dataset.near==='1'
+      redraw('[data-near="'+b.dataset.near+'"]')
+    }
+    for(const b of root.querySelectorAll('[data-stop]'))b.onclick=()=>{
+      if(!pinStop(g,stops[Number(b.dataset.stop)],state.near))redraw('[data-toggle-stops]',true)
+      else app.show('map')
+    }
+    state.updated=false
+    for(const b of root.querySelectorAll('[data-look]'))b.onclick=()=>{
+      state.scope=state.group=state.query=''
+      state.id=b.dataset.look
+      state.list=false
+      state.setName=null
+      supplyGuide(app)
+      host.querySelector('.supplyResults [aria-pressed=true]')?.focus()
+    }
+    restore()
+    return
+  }
   const search=$('input'),scope=$('select'),grid=$('.supplyResults'),article=$('article')
   scope.value=state.scope
   let matches,selected
