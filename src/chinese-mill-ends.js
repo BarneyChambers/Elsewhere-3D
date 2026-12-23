@@ -1,7 +1,9 @@
+import {buildingHeight} from '../Elsewhere/src/grade.js'
 import {at,dist2,dot,scale,sub} from './geo.js'
 import {aatProfile} from './aat-roofs.js'
 import {outsideWall} from './facade-space.js'
 import {T} from './surfaces.js'
+import {millEaves} from './chinese-mill-eaves.js'
 
 const sections=new Set(['barrel','pointed-barrel','monitor','skillion','sawtooth'])
 
@@ -16,16 +18,13 @@ export function millBuilding(f,a){
     !f.ghost&&!f.abbey&&!f.split&&!f.wing&&!f.holes?.length
 }
 
-function mill(f,a,roof){
-  return millBuilding(f,a)&&roof?.shell?.cover==='metal'&&sections.has(roof.shell.shape)&&!roof.main&&!roof.reservation
-}
-
 // A raised edge above the back of a mono-pitch shed and the two short
 // ends are the only solid places to attach the equipment. A folded wing
 // must land in its entirety on the outside face.
-function ends(f,a,w,draw){
+function ends(a,w,draw){
   const {roof,q,u,out,gap,len}=w
-  if(!out||gap<.56||len<6.24||!mill(f,a,roof))return
+  if(!out||gap<.56||len<6.24||roof?.shell?.cover!=='metal'||
+    !sections.has(roof.shell.shape)||roof.main||roof.reservation)return
   const origin=q(0)
   for(const part of roof.parts||[roof]){
     if(part.rise<1.31||part.depth<5.74)continue
@@ -165,15 +164,24 @@ function section(a,w,part,x,z,high,form,stations,draw){
 }
 
 export function millEnd(tile,f,a,w){
-  ends(f,a,w,{tile})
+  if(!millBuilding(f,a))return
+  millEaves(f,a,w,tile)
+  ends(a,w,{tile})
 }
 
-export function millOutline(f,a,levels,roof,top,blocks,origin,vertex,indices){
-  if(!mill(f,a,roof)||dist2(f.p[0],origin)>856**2)return
+export function millOutline(f,a,levels,roof,top,blocks,origin,vertex,indices,height){
+  if(!millBuilding(f,a)||!roof)return
+  const range=dist2(f.p[0],origin)
+  if(range>856**2)return
+  height??=buildingHeight(f.tags)
   const point=(p,h,c)=>vertex(p[0]-origin[0],h,p[1]-origin[1],c,78)
   const face=(i,j,k,l)=>indices.push(i,j,k,k,l,i)
+  const far={point,face,far:range>493**2}
   for(let i=0;i<f.p.length;i++){
     const w=outsideWall(f,i,levels,blocks)
-    if(w&&dot(sub(origin,f.p[i]),w.out)>-324)ends(f,a,{...w,roof,top},{point,face})
+    if(!w||dot(sub(origin,f.p[i]),w.out)<=-324)continue
+    w.roof=roof;w.top=top;w.y=top-height
+    millEaves(f,a,w,null,far)
+    ends(a,w,far)
   }
 }
