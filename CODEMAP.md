@@ -665,6 +665,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Arabic street furniture](tests/arabian-fixtures.test.mjs)
 - **Source** [Arabic-speaking residential porches](src/arabian-porticos.js)
 - **Tests** [porch supports and eaves](tests/arabian-porticos.test.mjs)
+- **Source** [Parcel labels, shop tags and waybills](src/parcel-print.js)
+- **Tests** [Sloping paper stock and two-sided bicycle plates](tests/parcel-print.test.mjs)
 - **Source** [Local civic notices on clear masonry piers](src/municipal-notices.js)
 - **Tests** [Fitted notices and local printed stock](tests/municipal-notices.test.mjs)
 - **Source** [Arabic-speaking residential thresholds](src/arabian-thresholds.js)
