@@ -33,6 +33,9 @@ attribute vec2 faceMotion;
  uniform vec2 handCurl;
 #endif
 attribute vec3 dye;
+#ifdef FOLDED_PRINT
+attribute vec3 unfolded;
+#endif
 attribute vec2 fabricUV;
 varying vec2 threadUV;
 attribute vec4 finish;
@@ -40,7 +43,11 @@ varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
 void tailor(inout vec3 p,inout vec3 n,float clock){
-  clothPoint=vec4(p,uv.y);
+  #ifdef FOLDED_PRINT
+    clothPoint=vec4(unfolded,uv.y);
+  #else
+    clothPoint=vec4(p,uv.y);
+  #endif
   threadUV=fabricUV;
   surfaceFinish=finish;
   coverage=1.;

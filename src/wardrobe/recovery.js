@@ -1,75 +1,97 @@
 import {fabricAt} from '../stock/workwear.js'
-import {patterns} from './catalogue.js'
 import {survivorIdentity} from './gameplay.js'
 import {inventoryGear,recoverable} from './ratings.js'
 import {garmentFabric} from './wardrobe.js'
+import {validDyes,joinDyes,splitDyes} from './fabric-stack.js'
 
-// Accept only the dye and print of a real stack. The equipped cut,
-// condition and all gameplay properties come from the usual inventory.
+// A dye can only describe copies already present. The cut, condition and
+// all gameplay properties come from the usual inventory.
 const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 export function validFabrics(rows,bag){
   return record(rows)&&record(bag)&&Object.entries(rows).every(([id,f])=>
-    Number.isSafeInteger(bag[id])&&bag[id]>0&&recoverable.get(inventoryGear[id])?.id===id&&record(f)&&Object.keys(f).length===2&&
-    Number.isInteger(f.color)&&f.color>=0&&f.color<=0xffffff&&patterns.includes(f.pattern))
+    recoverable.get(inventoryGear[id])?.id===id&&validDyes(f,bag[id]))
 }
 
-// Freeze the existing look of a pre-fabric find when it changes hands.
-// Ordinary stock from a shop or a shelf keeps its usual outfit defaults.
-export function transferFabric(g,id){
-  if(g.fabrics?.[id])return g.fabrics[id]
+const baseDye=(g,id)=>garmentFabric(g.wardrobe??survivorIdentity(g).state,inventoryGear[id])
+// A pre-fabric find freezes its original look on first transfer. Ordinary
+// clothes only need a saved default when a second dye joins that stack.
+export function transferFabric(g,id,n){
+  const f=g.fabrics?.[id]
+  if(f)return splitDyes(f,g.bag[id],n??g.bag[id]).taken
   const cut=inventoryGear[id]
-  if(cut&&recoverable.get(cut)?.existing===false)return garmentFabric(g.wardrobe??survivorIdentity(g).state,cut)
+  if(cut&&recoverable.get(cut)?.existing===false)return baseDye(g,id)
 }
 
-export function withoutFabric(rows,id){
+export function removeDyes(rows,id,total,n){
+  if(!rows?.[id])return rows
+  const {left}=splitDyes(rows[id],total,n)
+  if(left===rows[id])return rows
   const copy={...rows}
-  delete copy[id]
+  if(left)copy[id]=left
+  else delete copy[id]
   if(Object.keys(copy).length)return copy
 }
 
-// Compare the same defaults shown in the pack. One side can be a shop
-// purchase or an older save with no recorded fabric.
-function fabricDifference(g,id,held,stored){
-  if(!held&&!stored)return ''
-  if(!held||!stored){
-    const base=garmentFabric(g.wardrobe??survivorIdentity(g).state,inventoryGear[id])
-    held??=base
-    stored??=base
-  }
-  const colour=held.color!==stored.color,print=held.pattern!==stored.pattern
-  return colour&&print?'colour and print':colour?'colour':print?'print':''
-}
-export function stackNote(g,source,id,deposit=false){
-  if(!g.bag[id]||deposit&&!g.cache[source.id]?.[id])return ''
-  const change=fabricDifference(g,id,g.fabrics?.[id],fabricAt(g,source,id))
-  return change&&(deposit?'Uses the stored stack’s ':'Uses your stack’s ')+change
+function merged(g,id,existing,total,found,n,wear=false){
+  if(!total)return found
+  if(!existing&&!found)return
+  existing??=baseDye(g,id)
+  found??=baseDye(g,id)
+  return wear?joinDyes(found,n,existing,total):joinDyes(existing,total,found,n)
 }
 
-// Taking either item alone would keep its dye. Taking both at once can
-// also combine two nearby stacks before the survivor owns either one.
+// Purchases and recipes are not copies of a dyed find. If a transfer
+// accompanies this grant, its own dye replaces this provisional default.
+export function addDefaultDye(g,id,n){
+  const f=g.fabrics?.[id]
+  if(!f)return
+  g.fabrics={...g.fabrics,[id]:merged(g,id,f,g.bag[id]-n,undefined,n)}
+}
+
+export function stowFabric(g,key,id,n,found){
+  const rows=g.storedFabrics[key]
+  if(!found&&!rows?.[id])return
+  const f=merged(g,id,rows?.[id],g.cache[key][id]-n,found,n)
+  if(f)g.storedFabrics[key]={...rows,[id]:f}
+}
+
+// The physical counts have already moved. Use the old source count to
+// determine how many pieces of each dye were included in this transfer.
+export function takeFabric(g,key,id,n,wear=false,held=g.fabrics?.[id]){
+  const rows=g.storedFabrics[key],old=rows?.[id],total=(g.cache[key][id]||0)+n
+  const previous=g.bag[id]-n
+  const found=old?splitDyes(old,total,n).taken:!previous?transferFabric(g,id):undefined
+  const f=merged(g,id,held,previous,found,n,wear)
+  if(f)g.fabrics={...g.fabrics,[id]:f}
+  if(old){
+    const rest=removeDyes(rows,id,total,n)
+    if(rest)g.storedFabrics[key]=rest
+    else delete g.storedFabrics[key]
+  }
+}
+
+function different(g,id,a,b){
+  if(!a&&!b)return false
+  a??=baseDye(g,id)
+  b??=baseDye(g,id)
+  return a.color!==b.color||a.pattern!==b.pattern
+}
+export function stackNote(g,source,id,deposit=false){
+  const stored=fabricAt(g,source,id)
+  if(!deposit&&stored?.spares)return (stored.spares.length+1)+' fabrics · Take to choose'
+  if(!g.bag[id]||deposit&&!g.cache[source.id]?.[id])return ''
+  return different(g,id,g.fabrics?.[id],stored)?'Both fabrics kept':''
+}
+
 export function takeAllNote(g,sources){
   if(sources.length<2)return ''
   const first=new Map()
   for(const {f,bag} of sources)for(const id in bag){
     if(g.bag[id]||!inventoryGear[id])continue
     const fabric=fabricAt(g,f,id)
-    if(first.has(id)&&fabricDifference(g,id,first.get(id),fabric))
-      return 'Take all keeps the first colour and print in each stack.'
+    if(first.has(id)&&different(g,id,first.get(id),fabric))
+      return 'Take all keeps each fabric. Choose a colour in your pack.'
     first.set(id,fabric)
   }
   return ''
-}
-
-// The destination stack keeps its look. A split copies the dye, and
-// removing the last copy frees the key for the next garment of that cut.
-export function takeFabric(g,key,id,n){
-  const rows=g.storedFabrics[key]
-  if(g.bag[id]===n){
-    const fabric=rows?.[id]??transferFabric(g,id)
-    if(fabric)g.fabrics={...g.fabrics,[id]:fabric}
-  }
-  if(rows?.[id]&&!g.cache[key][id]){
-    delete rows[id]
-    if(!Object.keys(rows).length)delete g.storedFabrics[key]
-  }
 }

@@ -73,7 +73,7 @@ test('a striped polo keeps its original dry fabric on the ground, in the pack, o
   assert.deepEqual(fabric(worn(resume(h),'polo')),fabric(original))
 })
 
-test('identical cuts keep separate dyes until stacked, split cleanly and release the dye with the last copy',()=>{
+test('identical cuts keep separate dyes while stacked, split cleanly and release the dye with the last copy',()=>{
   const {g,looks,drops:[first,second,last]}=fallen(12,70,131),id='found_jeans'
   const dyes=looks.map(look=>fabric(look.items.find(i=>i.id==='jeans')))
   assert.equal(new Set(dyes.map(row=>row.color)).size,3)
@@ -85,11 +85,14 @@ test('identical cuts keep separate dyes until stacked, split cleanly and release
   assert.equal(g.transfer(second,id),1)
   assert.equal(g.bag[id],2)
   assert.equal(visibleWardrobe(g),state)
-  assert.deepEqual(g.fabrics[id],dyes[0])
+  assert.deepEqual(g.fabrics[id],{...dyes[0],spares:[{...dyes[1],n:1}]})
   const stash={id:'camp/9',storage:true}
   g.cache[stash.id]={}
   assert.equal(g.transfer(stash,id,1,true),1)
+  assert.deepEqual(g.fabrics[id],dyes[1])
+  assert.deepEqual(fabric(worn(g,'jeans')),dyes[1])
   assert(g.drop(id))
+  assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],dyes[1])
   assert.equal(g.wearFrom(last,id),1)
   assert.deepEqual(fabric(worn(g,'jeans')),dyes[2])
   assert.notEqual(visibleWardrobe(g),state)

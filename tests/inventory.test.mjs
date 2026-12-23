@@ -437,7 +437,7 @@ test('cosmetic bags and coveralls are labelled without increasing capacity',t=>{
   }
 })
 
-test('taking a different fabric explains the stack colour before merging in both loot views',t=>{
+test('both loot views preserve a second fabric, displaying the one just equipped',t=>{
   const id='found_jeans',held={color:0x405260,pattern:'plain'}
   const {g,click,html}=openPack(t,{[id]:1},g=>{
     g.equip={}
@@ -446,23 +446,23 @@ test('taking a different fabric explains the stack colour before merging in both
     g.storedFabrics[first.id]={[id]:{...held,color:0x5b3955}}
     g.storedFabrics[second.id]={[id]:{...held}}
   })
-  const warning='Uses your stack’s colour'
-  assert.match(html(),/aria-label="Take Jeans · Take and equip · Uses your stack’s colour/)
-  assert.equal(html().split('<small class="stackNote">'+warning+'</small>').length,2,'warn once and only on the different pair')
+  const warning='Both fabrics kept'
+  assert.match(html(),/aria-label="Take Jeans · Take and equip · Both fabrics kept/)
+  assert.equal(html().split('<small class="stackNote">'+warning+'</small>').length,2,'show once and only on the different pair')
   click('take:0:'+id)
   assert.equal(g.bag[id],2)
   assert.equal(g.equip.legs,id)
-  assert.deepEqual(g.fabrics[id],held)
-  assert(!html().includes(warning))
+  assert.deepEqual(g.fabrics[id],{color:0x5b3955,pattern:'plain',spares:[{...held,n:1}]})
+  assert(html().includes(warning))
   const source=g.drops[0]
   const show=()=>panel({game:g,panelId:'loot',data:{...source,storage:true}})
   g.storedFabrics[source.id][id].pattern='check'
   show()
-  assert.match(html(),/data-do="take:found_jeans".*?<small class="stackNote">Uses your stack’s print<\/small>/s)
-  assert.match(html(),/data-do="stow:found_jeans".*?<small class="stackNote">Uses the stored stack’s print<\/small>/s)
+  assert.match(html(),/data-do="take:found_jeans".*?<small class="stackNote">Both fabrics kept<\/small>/s)
+  assert.match(html(),/data-do="stow:found_jeans".*?<small class="stackNote">Both fabrics kept<\/small>/s)
   g.storedFabrics[source.id][id].color++
   show()
-  assert(html().includes(warning+' and print'))
+  assert(html().includes(warning))
 })
 
 test('a sealed outfit explains hidden gear without losing the item or its pockets',t=>{
@@ -476,7 +476,7 @@ test('a sealed outfit explains hidden gear without losing the item or its pocket
   assert.equal(slotLimit(g.equip),14)
 })
 
-test('Take all warns when mixing two different dyes even before picking up the first pair',t=>{
+test('Take all preserves two different dyes even before picking up the first pair',t=>{
   const id='found_jeans'
   const {g,click,html}=openPack(t,{},g=>{
     for(const i of [1,2]){
@@ -484,11 +484,12 @@ test('Take all warns when mixing two different dyes even before picking up the f
       g.storedFabrics[f.id]={[id]:{color:0x405260+i,pattern:'plain'}}
     }
   })
-  assert.match(html(),/Take all keeps the first colour and print in each stack/)
-  assert(!html().includes('Uses your stack’s'))
+  assert.match(html(),/Take all keeps each fabric/)
+  assert(!html().includes('Both fabrics kept'))
   click('all')
   assert.equal(g.bag[id],2)
   assert.equal(g.fabrics[id].color,0x405261)
+  assert.deepEqual(g.fabrics[id].spares,[{color:0x405262,pattern:'plain',n:1}])
   assert(!html().includes('Take all keeps'))
 })
 
@@ -681,4 +682,25 @@ test('a closer find satisfies the target without opening a second drawer',()=>{
   assert.equal(g.cache.drawer2,undefined)
   assert.equal(collectNearby(g,undefined,'needed'),0)
   assert.equal(g.cache.drawer1.tape,1)
+})
+
+test('choosing the spare jacket changes the worn fabric without adding storage or a second item',t=>{
+  const id='found_chefJacket',blue={color:0x195388,pattern:'check'},ivory={color:0xf3e9c8,pattern:'plain'}
+  const {g,app,click,html}=openPack(t,{[id]:2},g=>{
+    g.equip={body:id}
+    g.fabrics={[id]:{...blue,spares:[{...ivory,n:1}]}}
+  })
+  const before=slotLimit(g.equip)
+  assert.match(html(),/data-dye="f3e9c8-plain"/)
+  click('shade:'+id+':f3e9c8-plain')
+  assert.equal(app.selected,id)
+  assert.equal(g.bag[id],2)
+  assert.equal(g.equip.body,id)
+  assert.equal(slotLimit(g.equip),before)
+  assert.deepEqual(g.fabrics[id],{...ivory,spares:[{...blue,n:1}]})
+  assert.match(html(),/data-dye="195388-check"/)
+  click('drop:'+id,1,820)
+  assert.deepEqual(g.fabrics[id],blue)
+  assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],ivory)
+  assert(!html().includes('data-inv="shade:'))
 })

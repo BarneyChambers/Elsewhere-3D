@@ -11,6 +11,8 @@ import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.
 import {esc,icon} from './icons.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {studyButton} from './item-study.js'
+import {picker,dyeName} from './wardrobe/fabric-picker.js'
+import {dyeKey,fabricForCell,selectDye,withDye} from './wardrobe/fabric-stack.js'
 import {visibleWardrobe} from './wardrobe/gameplay.js'
 import {outfitPlan} from './wardrobe/dressing.js'
 import {garments} from './wardrobe/catalogue.js'
@@ -123,10 +125,11 @@ function slots(g,selection,groups,valueOf){
         const cell=group.start+index
         if(!stack)return '<span class="packSlot free" data-cell="'+cell+'"></span>'
         const {id,n}=stack,i=items[id]
-        const value=valueOf(id)
-        const hint=i.name+amount(n)+(autoWear(g,id)?' · Click to equip':'')+' · '+value.label+' · '+value.price,eq=i.slot&&g.equip[i.slot]===id
-        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" data-worth="${value.tone}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
-          ${packStamp(g,id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
+        const value=valueOf(id),eq=i.slot&&g.equip[i.slot]===id
+        const shade=fabricForCell(g,stack,eq),current=!shade||dyeKey(shade)===dyeKey(g.fabrics[id])
+        const hint=i.name+amount(n)+(shade?' · '+dyeName(shade):'')+(autoWear(g,id)?' · Click to equip':eq&&!current?' · Swap fabric':'')+' · '+value.label+' · '+value.price
+        return `<button class="packSlot${flag(id===selection&&current,'selected')}${flag(eq&&!shade,'worn')}" ${shade?'data-dye="'+dyeKey(shade)+'" ':''}data-worth="${value.tone}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
+          ${packStamp(g,id,i.icon,undefined,shade)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
         </button>`
       }).join('')}</div></section>`
   }).join('')
@@ -154,6 +157,7 @@ function detail(g,id,valueOf,outfit){
   return `<div class="invInspect"><div class="invFacts" role="group" aria-label="Item details">
     <div class="invIdentity">${studyButton(g,id)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
+    ${picker(g,id)}
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
@@ -161,7 +165,9 @@ function detail(g,id,valueOf,outfit){
     ${i.souvenir?`<button data-do="keepsake:${id}" class="invButton gold">View collection</button>`:''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable(g.loan===id?'Return':'Drop','drop:'+id,'Drop '+i.name)}
-    ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
+    ${n>1&&g.loan!==id?stackSize(id)===1?
+      clickable('Drop all × '+n,'copies:'+id+':'+n,'Drop all '+n+' copies of '+i.name):
+      clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
 }
 function inventoryHTML(g,state,near,selected,sort,scope,counts){
@@ -274,7 +280,14 @@ export function inventory(app,previousClick){
     const slot=e.target.closest('[data-inv^="bind:"]')
     if(slot)notify(slot.getAttribute('aria-label'))
   })
-  const perform=(key,one=false,cell,count)=>{
+  const select=(id,dye)=>{
+    if(!dye||g.fabrics?.[id]&&dyeKey(g.fabrics[id])===dye)return true
+    if(!selectDye(g,id,dye)){notify('Fabric unavailable');g.sound('deny');return false}
+    app.online?.command(packAction('shade',id,{id:dye}))
+    app.packChanged=true
+    return true
+  }
+  const perform=(key,one=false,cell,count,dye)=>{
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
@@ -320,7 +333,12 @@ export function inventory(app,previousClick){
       inventory(app)
       return
     }
+    if(cmd==='shade'){
+      if(k!==app.selected||!select(k,id))return
+      g.sound('wear')
+    }
     if(cmd==='pick'){
+      if(!select(k,dye))return
       app.selected=k
       if(autoWear(g,k)&&g.bag[k])return perform('use:'+k)
       g.sound('ui',null,.76)
@@ -332,7 +350,9 @@ export function inventory(app,previousClick){
     const pickup=cmd==='take'||cmd==='pocket'||cmd==='wear'
     if(pickup||['deposit','drop','stack','all','use'].includes(cmd)){
       const item=cmd==='all'?scope:cmd==='deposit'?selected:pickup?id:k
-      app.online?.command(packAction(cmd,item,f,one,count))
+      const message=packAction(cmd,item,f,one,count)
+      if(dye)message.dye=dye
+      app.online?.command(message)
     }
     if(cmd==='use'){
       if(!canUse(items[k])){notify(items[k].note);g.sound('deny');return}
@@ -341,7 +361,11 @@ export function inventory(app,previousClick){
       if(!result)g.sound('deny')
       if(result&&(items[k].place||items[k].throwable||g.glasses)){app.resume();return}
     }
-    if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
+    if(cmd==='copies'&&g.bag[k]===Number(id)&&g.loan!==k&&stackSize(k)===1){
+      app.online?.command(packAction('copies',k,null,false,Number(id)))
+      if(!g.drop(k,Number(id)))g.sound('deny')
+    }
+    if(cmd==='drop'||cmd==='stack')withDye(g,k,dye,()=>g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1))
     if(cmd==='all'&&!collectNearby(g,undefined,scope))g.sound('deny')
     if(cmd==='outfit'&&f){
       const plan=outfitPlan(g,f,sources[k].bag)
@@ -385,13 +409,18 @@ export function inventory(app,previousClick){
         Math.hypot(e.clientX-previousClick.x,e.clientY-previousClick.y)<6))return
       itemClick={intent,time:e.timeStamp,x:e.clientX,y:e.clientY}
     }
-    perform(key,e.shiftKey)
+    perform(key,e.shiftKey,undefined,undefined,action.dataset.dye)
   }
   root.oncontextmenu=e=>{
     e.preventDefault()
     const slot=e.target.closest('[data-key]')
     if(slot){editAction(app,Number(slot.dataset.key),null);return}
-    const id=e.target.closest('[data-held]')?.dataset.held
+    const held=e.target.closest('[data-held]')?.dataset,id=held?.held
+    if(held?.dye){
+      if(!select(id,held.dye))return
+      app.selected=id
+      if(g.equip[items[id].slot]===id){inventory(app);return}
+    }
     if(id)perform((items[id]?.risk?'pick:':'use:')+id)
   }
   // Explicit pointer capture also works in the embedded browser, where
@@ -405,8 +434,8 @@ export function inventory(app,previousClick){
     const origin=e.target.closest('[data-held],[data-loot],[data-shortcut]')
     if(!origin||e.target.closest('.moveCount'))return
     cancel()
-    const {held,loot,shortcut}=origin.dataset
-    drag={held,loot,shortcut,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    const {held,loot,shortcut,dye}=origin.dataset
+    drag={held,loot,shortcut,dye,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
     // Capture on the originating control so a quick drag can leave the
     // panel and return. A tap still reaches the nested Take/Equip button.
     const control=e.target.closest('button')||origin
@@ -421,7 +450,9 @@ export function inventory(app,previousClick){
       const ghost=drag.ghost=document.createElement('div')
       ghost.className='invGhost'
       const [index,id]=drag.loot?drag.loot.split(':'):[null,drag.held||drag.shortcut]
-      ghost.innerHTML=packStamp(g,id,undefined,sources[index]?.f)+esc(actionName(id))
+      const stack=drag.dye&&layout.groups.flatMap(group=>group.cells)[drag.source]
+      const shade=stack&&fabricForCell(g,stack,g.equip[items[id].slot]===id)
+      ghost.innerHTML=packStamp(g,id,undefined,sources[index]?.f,shade)+esc(actionName(id))
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'
@@ -431,7 +462,7 @@ export function inventory(app,previousClick){
   root.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.pointer)return
     if(!drag.ghost){cancel();return}
-    const {held,loot,source,count,shortcut}=drag
+    const {held,loot,source,count,shortcut,dye}=drag
     suppress=true
     cancel()
     const at=document.elementFromPoint(e.clientX,e.clientY)
@@ -448,19 +479,23 @@ export function inventory(app,previousClick){
       if(target.zone==='pack')perform('pocket:'+loot,e.shiftKey,cell)
       if(target.zone==='wear')perform('wear:'+loot)
     }else if(held){
-      if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count)
+      if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count,dye)
       if(target.zone==='store'){
         const f=sources[target.source]?.f
         if(f?.storage){
           g.reveal(f)
           const plan=transferPlan(g,f,g.cache[f.id],held,true)
           const n=Math.min(plan.max,e.shiftKey?1:count??stackSize(held))
-          if(n)app.online?.command(packAction('deposit',held,f,e.shiftKey,n))
-          if(!moveAmount(g,f,held,n||1,true))g.sound('deny')
+          if(n)app.online?.command({...packAction('deposit',held,f,e.shiftKey,n),dye})
+          if(!n||!withDye(g,held,dye,()=>moveAmount(g,f,held,n,true)))g.sound('deny')
           app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')
         }
       }
-      if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
+      if(target.zone==='wear'&&items[held]?.slot&&select(held,dye)){
+        app.selected=held
+        if(g.equip[items[held].slot]!==held)perform('use:'+held)
+        else inventory(app)
+      }
       if(target.zone==='pack'){
         const slot=items[held]?.slot
         if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip,g.testKit,g.loan,g.loanCount)===0)perform('use:'+held)

@@ -1475,3 +1475,44 @@ test('a shared work light keeps its model and coverage without granting the othe
     assert.equal(b.bag[type],1)
   }
 })
+
+test('requests for the same jacket cannot swap in another colour during a simultaneous take',()=>{
+  const {a,b,step,snapshots}=pair()
+  const f=b.space.nearby(b.p,'containers',4)[0],id='found_chefJacket'
+  const blue={color:0x174e74,pattern:'check'},white={color:0xffeed9,pattern:'plain'}
+  a.cache[f.id]={[id]:2}
+  a.storedFabrics[f.id]={[id]:{...blue,spares:[{...white,n:1}]}}
+  step()
+  assert.deepEqual(b.storedFabrics[f.id],a.storedFabrics[f.id])
+  b.transfer(f,id,1)
+  b.transfer(f,id,1)
+  step()
+  assert.deepEqual(snapshots.at(-1).receipts,[[1,1,null],[2,0,null]])
+  assert.deepEqual(b.fabrics[id],blue)
+  assert.deepEqual(a.storedFabrics[f.id],{[id]:white})
+  assert.deepEqual(b.storedFabrics[f.id],a.storedFabrics[f.id])
+  b.transfer(f,id,1)
+  step()
+  assert.equal(b.bag[id],2)
+  assert.deepEqual(b.fabrics[id],{...blue,spares:[{...white,n:1}]})
+  assert(!a.storedFabrics[f.id]&&!b.storedFabrics[f.id])
+})
+
+test('a guest with room for only part of a paid stack drops the exact remaining fabrics',()=>{
+  const {a,b,step}=pair()
+  const f=b.space.nearby(b.p,'containers',4)[0],id='found_chefJacket'
+  const blue={color:0x174e74,pattern:'check'},white={color:0xffeed9,pattern:'plain'},red={color:0x9e3102,pattern:'stripe'}
+  a.cache[f.id]={[id]:3}
+  a.storedFabrics[f.id]={[id]:{...blue,spares:[{...white,n:1},{...red,n:1}]}}
+  step()
+  b.transfer(f,id,3)
+  b.bag={found_toque:11}
+  b.equip={}
+  step()
+  assert.equal(b.bag[id],1)
+  assert.deepEqual(b.fabrics[id],blue)
+  const pile=b.drops.at(-1)
+  assert.deepEqual(b.cache[pile.id],{[id]:2})
+  assert.deepEqual(b.storedFabrics[pile.id],{[id]:{...white,spares:[{...red,n:1}]}})
+  assert(!a.storedFabrics[f.id])
+})

@@ -24,6 +24,7 @@ export function foldedMaterial(view){
     const mat=view.material({dermis:skinAtlas(),fabric:fabricAtlas()})
     mat.defines.TAILORED=1
     mat.defines.STATIC_PORTRAIT=1
+    mat.defines.FOLDED_PRINT=1
     view.foldedMaterial=mat
   }
   return view.foldedMaterial
@@ -40,6 +41,9 @@ export function foldedGeometry(skeleton,id,fabric){
   const mesh=outfitMesh(skeleton,0,state,{single:cut,foldedId:id,lod:fine?0:1})
   mesh.deleteAttribute('rigJoints')
   const {position:p,uv}=mesh.attributes
+  // Checks, insignia and stripes use the location on the original cut.
+  // Reprojecting onto the flattened sleeves turns checks into stripes.
+  mesh.setAttribute('unfolded',p.clone())
   mesh.computeBoundingBox()
   const {min,max}=mesh.boundingBox
   let gap=0

@@ -25,7 +25,14 @@ test('all loose wearable cuts are finite, fit the ground and keep their trims wi
   const distinct=new Set()
   for(const [id,cut] of Object.entries(inventoryGear)){
     const m=looseGeometry(id,skeleton)
-    const {position,finish,dye,uv,skinIndex,rigJoints}=m.attributes
+    const {position,unfolded,finish,dye,uv,skinIndex,rigJoints}=m.attributes
+    assert.equal(unfolded.count,position.count)
+    assert.notEqual(unfolded.array,position.array)
+    if(id==='found_chefJacket'){
+      const axis=d=>Math.max(...d)-Math.min(...d)
+      const span=a=>axis(Array.from({length:a.count},(_,i)=>a.getY(i)))
+      assert.ok(span(unfolded)>span(position)*2,'checks need the original length of the body')
+    }
     assert.ok(m.index.count>0&&m.index.count<=24000,id)
     assert.equal(m.index.count%3,0,id)
     assert.ok(m.index.array.every(i=>i<position.count),id)

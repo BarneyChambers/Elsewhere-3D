@@ -1036,7 +1036,7 @@ class App{
   async cmd(raw,amount){
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
-    const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    const [cmd,k,dye]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     if(cmd==='studyItem'){
       const gallery=itemStudyState(this,k)
       if(gallery){
@@ -1094,7 +1094,7 @@ class App{
       await this.start(seaTrial('EW1-skiff-bc42b05b-07'))
       return
     }
-    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount))
+    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount,dye))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -1317,7 +1317,7 @@ class App{
       const c=countersNearby(g)[Number(k)]
       if(c){g.marker=c.p.slice();g.route=null;this.show('map')}
     }else if((cmd==='buy'||cmd==='sell')&&this.panelId==='exchange'){
-      if(exchange(g,k,cmd==='sell'))this.save()
+      if(exchange(g,k,cmd==='sell',dye))this.save()
       else this.audio.play('deny')
       panel(this)
     }

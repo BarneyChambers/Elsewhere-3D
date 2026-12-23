@@ -81,7 +81,7 @@ export function saleSummary(g,id,value){
   const {label,unit,rate,price,cash,status}=value
   if(cash)return coins(g.bag[id])+' to spend'
   if(!unit)return label+' · '+price
-  const n=storedCount(id,g.bag,g.equip,g.testKit)
+  const n=storedCount(id,g.bag,g.equip,g.testKit,g.loan,g.loanCount)
   const line=[label,coins(unit)+(g.bag[id]>1?' each':''),Math.round(rate)+' coins/kg']
   if(n>1&&value.limit>0)line.push(n>value.limit?'Till covers '+value.limit+' of '+n:coins(unit*n)+' total')
   if(!n)line.push('Equipped')

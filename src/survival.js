@@ -21,7 +21,7 @@ import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
 import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
 import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
-import {transferFabric,takeFabric,withoutFabric} from './wardrobe/recovery.js'
+import {transferFabric,takeFabric,stowFabric,removeDyes,addDefaultDye} from './wardrobe/recovery.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
@@ -139,7 +139,9 @@ export class Survival {
     return true
   }
   #applySupply(id,n,start){
+    if(n<0&&this.fabrics?.[id])this.fabrics=removeDyes(this.fabrics,id,this.bag[id],-n)
     change(this.bag,id,n)
+    if(n>0&&this.fabrics?.[id])addDefaultDye(this,id,n)
     if(n>0&&this.loaded&&items[id].slot==='gun')this.loaded[id]??=0
     if(n>0&&items[id].souvenir)recordKeepsake(this,id)
     if(n>0)offerAction(this,id)
@@ -149,7 +151,6 @@ export class Survival {
     }
     if(!this.bag[id]){
       delete this.perishable[id]
-      if(this.fabrics?.[id])this.fabrics=withoutFabric(this.fabrics,id)
       if(this.loan===id){delete this.loan;delete this.loanCount}
       if(items[id].costume)releaseCostume(this)
       const slot=items[id].slot
@@ -343,7 +344,7 @@ export class Survival {
       this.message('Returned '+items[id].name+' to the rack')
       return true
     }
-    const expires=this.perishable[id],fabric=transferFabric(this,id)
+    const expires=this.perishable[id],fabric=transferFabric(this,id,n)
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
     const f=this.addDrop(dropPoint(this,id),'dropped',null,{[id]:n},this.y,this.support)
     if(fabric)this.storedFabrics[f.id]={[id]:fabric}
@@ -439,7 +440,7 @@ export class Survival {
     if(this.coopWorld?.requestLoot(f,id,1,mode))return 0
     change(container,id,-1)
     change(this.bag,id,1)
-    takeFabric(this,f.id,id,1)
+    takeFabric(this,f.id,id,1,true)
     offerAction(this,id)
     this.equip=next
     if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
@@ -476,14 +477,14 @@ export class Survival {
     }
     if(!deposit&&this.coopWorld?.requestLoot(f,id,n))return 0
     const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
-    const fabric=deposit&&!container[id]&&transferFabric(this,id)
+    const held=this.fabrics?.[id],fabric=deposit&&transferFabric(this,id,n)
     if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
       this.message('Empty some pockets before stowing '+items[id].name)
       return 0
     }
     change(container,id,deposit?n:-n)
-    if(fabric)(this.storedFabrics[f.id]??={})[id]=fabric
-    if(!deposit)takeFabric(this,f.id,id,n)
+    if(deposit)stowFabric(this,f.id,id,n,fabric)
+    else takeFabric(this,f.id,id,n,false,held)
     if(recording(id))noteTapes(this)
     if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
     this.checkStorage(f.id)

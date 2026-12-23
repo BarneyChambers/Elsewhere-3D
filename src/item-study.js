@@ -7,7 +7,9 @@ import {packStamp} from './inventory-art.js'
 import {guideItems,sourceGroups} from './stock/guide.js'
 import {benefitLine} from './recipe-panel.js'
 import {itemMass} from './appraisal.js'
-import {ItemPreview,orbit} from './item-preview.js'
+import {ItemPreview,orbit,studyFabric} from './item-preview.js'
+import {dyeKey,dyeLots} from './wardrobe/fabric-stack.js'
+import {picker} from './wardrobe/fabric-picker.js'
 
 export function studyButton(g,id,source){
   const label='Inspect '+esc(items[id].name)+' in 3D'
@@ -38,14 +40,15 @@ export function endItemStudy(app){
   app.itemStudy=null
 }
 
-export function studyDetails(g,id,query='',source){
+export function studyDetails(g,id,query='',source,chosen){
   const item=items[id],row=guideItems().find(entry=>entry.id===id)
   const locations=sourceGroups(row,query).slice(0,3)
   const count=g.bag[id]||0
-  return `<div class="studyTitle">${packStamp(g,id,undefined,source)}<div>
+  return `<div class="studyTitle">${packStamp(g,id,undefined,source,chosen)}<div>
       <small>${esc(row.group)}</small><h2>${esc(item.name)}</h2></div></div>
     <div class="studyMass"><span>${itemMass(item.weight)} each</span><span>${count?count+' in pack':'Not carried'}</span></div>
     ${source?'<p>'+esc(source.name||'Supplies')+' · × '+(g.cache[source.id]?.[id]??0)+'</p>':''}
+    ${picker(g,id,true,source,chosen)}
     ${item.note?'<p>'+esc(item.note)+'</p>':''}${benefitLine(item)}
     ${locations.map(({label,list})=>`<h3>${esc(label)}</h3><p>${esc(list.slice(0,3).join(' · '))}</p>`).join('')}`
 }
@@ -94,14 +97,14 @@ export function showItemStudy(app){
   const root=host.querySelector('.study'),$=s=>root.querySelector(s)
   const canvas=$('canvas'),stage=$('.studyStage'),scale=$('.studyScale'),backup=$('.studyOffline')
   const light=$('[data-spin="light"]')
-  let request=0,drag
+  let request=0,drag,chosen
   const background=()=>{
     light.setAttribute('aria-pressed',String(!!state.light))
     stage.classList.toggle('paper',!!state.light)
   }
   const failed=()=>{
     const id=ids[state.index]
-    backup.innerHTML=packStamp(g,id,undefined,source)+'<p>3D view unavailable</p>'
+    backup.innerHTML=packStamp(g,id,undefined,source,chosen)+'<p>3D view unavailable</p>'
     backup.hidden=false
     canvas.hidden=scale.hidden=$('output').hidden=$('#turnHelp').hidden=true
   }
@@ -118,16 +121,31 @@ export function showItemStudy(app){
       }catch{failed()}
     })
   }
-  const choose=index=>{
+  const choose=(index,shade)=>{
+    chosen=shade
     state.index=(index+ids.length)%ids.length
     const id=ids[state.index],article=$('article')
-    article.innerHTML=studyDetails(g,id,state.query,source)
+    article.innerHTML=studyDetails(g,id,state.query,source,chosen)
     article.scrollTop=0
     $('nav span').textContent=(state.index+1)+' / '+ids.length
     canvas.setAttribute('aria-label',items[id].name+' in 3D')
     backup.hidden=true
     canvas.hidden=scale.hidden=$('output').hidden=$('#turnHelp').hidden=false
-    try{preview.load(app.view,g,id,source);draw()}catch{failed()}
+    try{
+      const pose=shade&&preview.pose
+      preview.load(app.view,g,id,source,chosen)
+      if(pose)preview.pose=pose
+      draw()
+    }catch{failed()}
+  }
+  $('article').onclick=e=>{
+    const dye=e.target.closest('[data-show-dye]')?.dataset.showDye
+    if(!dye)return
+    const id=ids[state.index]
+    const lot=dyeLots(studyFabric(g,id,source),source?g.cache[source.id]?.[id]:g.bag[id]).find(x=>dyeKey(x)===dye)
+    if(!lot)return
+    choose(state.index,lot)
+    $('[data-show-dye][aria-pressed=true]')?.focus()
   }
   const change=cmd=>{
     if(cmd==='next'||cmd==='prev'){
