@@ -47,6 +47,7 @@ import {WildlifeView} from './wildlife-view.js'
 import {StreetActors} from './street-actors.js'
 import {Crowd,library} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
+import {TicketSheet} from './ticket-captions.js'
 import {GRID,SIZE,HALF,TAU,tile,inShape,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
 import {coverSize} from './ground-cover.js'
@@ -518,7 +519,8 @@ export class View {
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
-    this.mat=this.material()
+    this.ticketSheet=new TicketSheet(makeLabels)
+    this.mat=this.material({signs:this.ticketSheet.signs})
     this.mat.defines.STAIR_SHADE=1
     this.trimMat=this.material()
     this.trimMat.defines.DEBRIS=1
@@ -666,6 +668,7 @@ export class View {
     }
   }
   async restorePrograms(current,mode){
+    this.ticketSheet.restore()
     this.programsReady=false
     await this.preparePrograms(current,mode,true)
   }
@@ -974,6 +977,7 @@ export class View {
     this.teamRig=this.teamRequest=null
     for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
+    this.ticketSheet.reset()
     this.stairShade.reset()
     clearShower(this)
     this.flightFloors=new WeakMap()
@@ -1029,8 +1033,9 @@ export class View {
         const glazed=d&&(d.frame==='folded'||d.side==='screen')
         const panes=glazed?new Batch(room.center):null
         const stairRange=room.stairs&&!coarse?{}:null
+        const captions=coarse?undefined:this.ticketSheet.forRoom(room)
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown,captions})),this.mat,true)
         if(panes?.n){
           const sheets=visibleMesh(geometry(panes.bake()),this.stairMat,false)
           sheets.renderOrder=1

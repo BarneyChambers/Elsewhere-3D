@@ -554,6 +554,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.dense=ward||largeHall||!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
   m.streetBlock=!!(power?.coarse&&(room.subdivision||ward))
   m.coarse=!!power?.coarse
+  m.captions=power?.captions
   // Clinics and laboratories share basin models but have their own
   // workplace mesh budget. Keep their detailed fittings intact.
   const domestic=!m.coarse&&!room.workplace&&!room.office&&!room.hall
