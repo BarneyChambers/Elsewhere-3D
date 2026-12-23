@@ -1,4 +1,5 @@
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
+import {blendApproaches,refuge} from './roundabout-paving.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
 import {parkPaving} from './chinese-park-paving.js'
 import {marketInlay} from './chinese-market-paving.js'
@@ -280,18 +281,23 @@ function paintRoundabout(ctx,j,o){
   disc(j.core,grass,180)
   for(const c of j.corners){
     stroke(ctx,path(c,o),asphalt,.24,133)
-    stripe(c.p.map((p,i)=>add(p,c.normals[i],-.31)),.145,174)
+    stripe(c.p.map((p,i)=>add(p,c.normals[i],-.51)),.18,164)
   }
   for(const a of j.arms){
     const q=basis(a.origin,a.u)
     for(const [i,start] of a.edges.entries()){
-      const y=(i?1:-1)*(a.w-.31)
-      if(a.depth>start+.025)stripe([q(start,y),q(a.depth,y)],.145,174)
+      const y=(i?1:-1)*(a.w-a.inset)
+      const end=a.marked?a.depth:Math.min(a.depth,a.crossing-1.24)
+      if(end>start+.025)stripe([q(start,y),q(end,y)],.18,164)
     }
-    const length=a.depth-a.line
-    if(length>1.3){
-      const x=a.line+.14,wide=Math.min(.49,length*.078)
-      stripe([q(a.depth,0),q(x+.24,-wide),q(x,0),q(x+.24,wide),q(a.depth,0)],.144,225)
+    const {front,back,raised,crossing}=refuge(a)
+    const x=front-.21,end=crossing?Math.min(a.depth-.12,a.crossing-1.29):a.depth-.12
+    if(raised){
+      const edge=s=>[q(x+.37,s*.49),q(back-.41,s*.257)]
+      stripe([q(end,0),...edge(-1).reverse(),q(x,0),...edge(1),q(end,0)],.145,211)
+    }else if(end-x>1.25){
+      const wide=Math.min(.43,(end-x)*.156)
+      stripe([q(end,0),q(x+.24,-wide),q(x,0),q(x+.24,wide),q(end,0)],.145,211)
     }
   }
 }
@@ -975,6 +981,7 @@ export function paint(tile,res=1024) {
   const walk=roads.some(([f])=>roadEdge(f).walk)
   const mask=resolveSurface(groundMask(ctx,res,walk),res,tile,
     dryRoadEdges(tile,res,baseMaterial,roads,sorted),walk)
+  blendApproaches(mask,res,tile)
   for(const stamp of clipped)edgeShade(mask,res,...stamp)
   // The road edge is a continuous distance field, whether gravel or
   // soil lies underneath. Retain the two neutral low-bit values 3 and 4.
