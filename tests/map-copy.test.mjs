@@ -119,6 +119,20 @@ test('a closer private road across a wall and an occupied landing both yield to 
   assert.deepEqual(g.enemies[0].p,first.p)
 })
 
+test('the public approach can be in a neighbouring sector behind a row of closed buildings',()=>{
+  const options=copyStart({...source(),p:[0,60]})
+  const tile=flat(0,0,[wall([-64,60],[64,60]),wall([-64,54],[64,54])])
+  tile.features.push(line('front',[[-32,48],[32,48]],{highway:'residential'}))
+  const far=flat(0,1)
+  far.features.push(line('rear',[[-32,84],[32,84]],{highway:'residential'}))
+  const g=world(options,tile)
+  g.integrate(far)
+  g.readyAtSpawn(true)
+  checkMapCopy(g,options.mapCopy)
+  assert.ok(dist(g.p,[0,60])<2)
+  assert.ok(walkingRoute(g.space,g.p,g.y,[0,84],p=>dist(p,[0,84])<1.5,120).p)
+})
+
 test('regenerated rooftop equipment keeps the survivor on the same roof beyond its obstacle',()=>{
   const tile=shop(),room=tile.rooms[0],p=[0,9]
   room.roofObstacles=[[p,[1,0],2.3,1.6]]
