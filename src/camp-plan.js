@@ -1,23 +1,25 @@
 import {add,basis,dist2,facing,normal,overlaps,rect} from './geo.js'
 import {inWell,reserved} from './stairs.js'
 import {campContact} from './camp-contact.js'
-import {visibleCamp} from './camp-light.js'
+import {visibleCamp,lamps} from './camp-light.js'
 import {doorTarget,interactionView,objectTarget} from './targeting.js'
 
-const sizes={lantern:[.4,.4,.64],wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],
+const lampSizes=Object.fromEntries(Object.entries(lamps).map(([id,l])=>[id,l.size]))
+const sizes={...lampSizes,wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],
   stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16],board:[1.86,.34,1.9]}
 export const isCampItem=id=>Object.hasOwn(sizes,id)
 export function campDimensions(type){
   const [w,d,h]=sizes[type]
   return {w,d,h}
 }
+export const campDistance=2.11
 const validTurn=n=>Number.isInteger(n)&&n>=0&&n<24
 
 // A preview never reserves a serial, trains a skill or changes a container.
 // The authority independently computes the same footprint on confirmation.
 export function planCamp(g,type,turn=0){
   if(!isCampItem(type)||!validTurn(turn))return {reason:'Choose a camp item'}
-  const {w,d,h}=campDimensions(type),p=add(g.p,facing(g.camYaw),2.11)
+  const {w,d,h}=campDimensions(type),p=add(g.p,facing(g.camYaw),campDistance)
   const u=normal(facing(g.camYaw+turn*Math.PI/12))
   const y=g.space.get(p)?g.space.ground(p,g.y):g.y
   const plan={type,p,u,y,w,d,h,turn,reason:''}

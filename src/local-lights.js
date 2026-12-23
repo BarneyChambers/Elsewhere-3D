@@ -1,10 +1,10 @@
 import {dist2} from './geo.js'
-import {mains,switchedOff,unitAt} from './room-power.js'
+import {poweredFloor,switchedOff,unitAt} from './room-power.js'
 
 // Add only installed lights on the occupied floor. Switching off a lamp
 // leaves the screens and audio equipment on their separate circuit.
 export function fixtureLights(lights,g,room){
-  if(!room?.luminaires||!mains(g))return
+  if(!room?.luminaires||!poweredFloor(g,room.id))return
   const dark=switchedOff(g,room),circuit=unitAt(room,g.p)?.unit
   for(const f of room.luminaires){
     // Opaque returns separate the adjacent studios. Their glowing
@@ -38,7 +38,7 @@ function power(l,day,time,steady){
     case 'stair':return .82-.215*day
     case 'display':return .573-.167*day
     case 'strip':return .315
-    case 'lantern':return 1.24-.86*day
+    case 'lantern':return l.light?l.light*(1-.69*day):1.24-.86*day
     case 'fire':return (.91-.653*day)*(steady?.96:.96+.105*Math.sin(time*16))
     case 'beacon':return .65
     case 'neon':return .542-day*.49
@@ -129,7 +129,10 @@ export class LampPool{
         // Negative w reserves a volume inside this storey. Positive w
         // is still the reflected colour strength of an outdoor sign.
         u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
-        if(l.kind==='lantern')tint.set(1.47,.865,.382,l.floor-l.y-24)
+        if(l.kind==='lantern'){
+          if(l.tint)tint.set(...l.tint,l.floor-l.y-24)
+          else tint.set(1.47,.865,.382,l.floor-l.y-24)
+        }
         else if(l.kind==='accent')tint.set((c>>16)/155,((c>>8)&255)/155,(c&255)/155,l.floor-l.y-8)
         else if(l.kind==='stair'){
           const height=l.floor-l.y-16
@@ -137,7 +140,8 @@ export class LampPool{
           else tint.set(1.462,.814,.364,height)
         }else if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
         else tint.set(1.37,.891,.443,l.floor-l.y)
-      }else if(c)tint.set((c>>16)/160,((c>>8)&255)/160,(c&255)/160,(2.35-day*1.98)*energy)
+      }else if(l.tint)tint.set(...l.tint,0)
+      else if(c)tint.set((c>>16)/160,((c>>8)&255)/160,(c&255)/160,(2.35-day*1.98)*energy)
       else tint.set(1.4,.812,.394,0)
     }
   }

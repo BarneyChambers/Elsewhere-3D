@@ -1427,3 +1427,31 @@ test('a second list request waits for the guest’s outstanding receipts',()=>{
   assert.equal(guest.pending.size,0)
   assert.equal(b.bag.wire,2)
 })
+
+test('a shared work light keeps its model and coverage without granting the other player a copy',()=>{
+  for(const [type,radius] of [['markerLamp',12],['workLight',34],['lightMast',48]]){
+    const {a,b,step,host,intents}=pair()
+    b.bag={[type]:1}
+    b.camYaw=Math.PI/2
+    step()
+    assert(b.use(type))
+    step()
+    const light=coveringLight(a)
+    assert.equal(light.type,type)
+    assert.equal(light.h,b.structures[0].h)
+    assert(coveringLight(a,[light.p[0]+radius,light.p[1]],0))
+    assert(!coveringLight(a,[light.p[0]+radius+.5,light.p[1]],0))
+    assert(!a.useBuild(light))
+    assert(!a.bag[type])
+    const seq=host.seen,source=intents.find(p=>p.lights)
+    for(const tuple of [[0,'fire'],[1,'lightMast'],[0,{}],[0,null],[0,'constructor'],[0,'wall'],[0,type,150]]){
+      host.receive({...source,seq:seq+1,lights:[[0,0,0,0,...tuple]]})
+      assert.equal(host.seen,seq)
+      assert.equal(coveringLight(a),light)
+    }
+    assert(b.useBuild(b.structures[0]))
+    step()
+    assert(!coveringLight(a))
+    assert.equal(b.bag[type],1)
+  }
+})

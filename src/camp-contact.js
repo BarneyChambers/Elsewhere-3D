@@ -1,3 +1,4 @@
+import {isLamp} from './camp-light.js'
 import {keyName} from './key-bindings.js'
 import {dist2} from './geo.js'
 
@@ -33,7 +34,7 @@ export function packingReason(g,s){
 }
 
 export function campHint(g,s){
-  if(['wall','board','snare','lantern'].includes(s.type))return ''
+  if(isLamp(s.type)||['wall','board','snare'].includes(s.type))return ''
   if(s.type==='plot')return ' · Fixed plot'
   if(s.type==='fire'&&s.until>g.clock)return ' · Pack when cold'
   if(s.type==='collector'&&s.litres>=1||s.type==='stash'&&Object.keys(g.cache[s.id]||{}).length)return ' · Empty to pack'

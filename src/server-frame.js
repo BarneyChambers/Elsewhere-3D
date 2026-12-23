@@ -22,7 +22,7 @@ import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} fr
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const characterFields='skills stats wellbeing mission trades deck alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
-const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes','shopping']
+const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes','shopping','floorSupply','unlit']
 const encode=new TextEncoder()
 const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
 const occupancy=new WeakSet()
@@ -209,6 +209,8 @@ export function refreshAfterAction(context,{cmd,kind,source}){
   if(cmd==='shot'||!context.previous)return
   delete context.previous.shopping
   if(cmd==='shopping')return
+  delete context.previous.floorSupply
+  delete context.previous.unlit
   for(const key of ['pack','stock','doors','transport','drops','appearance'])delete context.previous[key]
   // Take all in Vicinity spans containers. Loot panels and direct
   // stack actions both name just one source.

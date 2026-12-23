@@ -212,6 +212,10 @@ New survivors carry a **watch lantern** on a belt hook. On foot, press **Shift+F
 
 The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows. In [co-op](Multiplayer.md#build-and-drive-together), your teammate’s lights can protect you too.
 
+For a path, make **three marker lamps** with one battery, one wire and one tape. Each covers 12 metres. At a workbench, two lanterns, electronic parts and scrap metal make a **twin work light** for 34 metres. Combine the twin light, a battery station and two scrap metal for a **balloon light tower** covering 48 metres. Check service stations and boat stores for markers, timber yards and electrical stores for work lights. All four lights can be packed and moved. The preview shows the model and the area it will cover before you spend the item.
+
+During a power cut, open a refrigerator and fit one battery for **12 hours** of cooling. Or connect a **battery station** to power the lights, electric hobs and refrigerators on that floor for **24 hours**. Check electrical stores or build one at a workbench with three batteries, two electronic parts, two wires and scrap metal. Use **Tab → Battery station → Connect to floor** indoors. You can set it up in the last twelve hours before the outage and keep the full day of backup. Light switches still work. Use a watch lantern to keep new infected away.
+
 When infected are near, get indoors to sleep through the night. Close the front door and board any broken ground-floor windows. A nap outdoors can end abruptly at sunset. If an infected is within 15 metres, even a sealed building is too dangerous for sleep.
 
 ### Nightfall at 16 Crowood Place

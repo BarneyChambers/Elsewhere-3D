@@ -6,7 +6,7 @@ import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './i
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
-import {visibleCamp} from './camp-light.js'
+import {visibleCamp,isLamp,lamps} from './camp-light.js'
 import {gameFormat} from './saves.js'
 import {atDestination,boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
@@ -100,7 +100,7 @@ import {visiblePickup} from './stock/displays.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes shopping prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes shopping prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 const carReach2=3.74**2
 export {gameFormat}
 export class Game extends Survival{
@@ -714,7 +714,8 @@ export class Game extends Survival{
         if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s)+campHint(this,s),2.7)
         continue
       }
-      const label={wall:'Recover barricade',lantern:'Pack watch lantern',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
+      const label=isLamp(s.type)?'Pack '+lamps[s.type].name.toLowerCase():
+        {wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label+campHint(this,s),2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)

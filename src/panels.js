@@ -664,9 +664,16 @@ export function panel(app){
       const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
       const storage=f.capacity?(bike?'Luggage':car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
-      const cooling=fridge?'<p class="note" role="status">'+esc(fridgeStatus(g,f.id))+'</p>'+
-        (needsBattery(g,f.id)?g.bag.cell?button('powerFridge','Fit battery · 12 h','bolt'):
-          '<p class="note">Bring a battery in your backpack for 12 hours of cooling.</p>':''):''
+      let cooling=''
+      if(fridge){
+        cooling='<p class="note" role="status">'+esc(fridgeStatus(g,f.id))+'</p>'
+        if(needsBattery(g,f.id)){
+          const station=g.bag.powerStation&&g.room?.zones&&g.room.id===f.room
+          if(station)cooling+=button('powerFridge:powerStation','Battery station · Whole floor · 24 h','bolt')
+          if(g.bag.cell)cooling+=button('powerFridge','Fit battery · 12 h','bolt')
+          else if(!station)cooling+='<p class="note">Bring a battery for 12 hours of cooling or a battery station for the whole floor.</p>'
+        }
+      }
       const action=(id,label,ico,amount)=>{
         if(id==='wrench')return g.bag.wrench&&amount<65?
           '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(wrenchGain(g.skill('drive')),Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''

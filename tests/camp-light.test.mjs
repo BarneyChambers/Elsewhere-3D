@@ -3,7 +3,7 @@ import test from 'node:test'
 import {Vector4} from 'three'
 import {world,flat,aimAt} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {activeRadius,coveringLight,fireRadius,lampRadius} from '../src/camp-light.js'
+import {activeRadius,coveringLight,fireRadius,lampRadius,lamps} from '../src/camp-light.js'
 import {campRequest,planCamp,confirmCamp,refreshCamp} from '../src/camp-plan.js'
 import {action} from '../src/server-actions.js'
 import {packing} from '../src/packing.js'
@@ -158,4 +158,83 @@ test('the model fits the preview and the lamp stays in the six-light pool on a d
   assert(u.pools.value[0].w>1)
   assert(u.paintLight.value[0].w< -24)
   assert.deepEqual(u.lampBounds.value[0].toArray(),[-4,-4,4,4])
+})
+
+test('three sizes of electric light protect only their floor, keep the exact boundary on reload and pack once',()=>{
+  for(const [type,r] of [['markerLamp',12],['workLight',34],['lightMast',48]]){
+    const g=world({testKit:false})
+    g.readyAtSpawn()
+    g.rules.power=0
+    g.bag={[type]:1}
+    const plan=planCamp(g,type,4)
+    assert.equal(plan.reason,'')
+    const request=campRequest(plan)
+    assert(!action(g,{...request,point:[24,45]}))
+    assert(action(g,request))
+    assert(!action(g,request))
+    assert.equal(g.bag[type],undefined)
+    const copy=world({saved:validateSurvivor(structuredClone(g.snapshot()))})
+    copy.clock+=12*1440
+    const b=coveringLight(copy)
+    assert.equal(b.type,type)
+    assert.equal(activeRadius(b,copy.clock,0),r)
+    assert(coveringLight(copy,[b.p[0]+r,b.p[1]],0))
+    assert(!coveringLight(copy,[b.p[0]+r+.001,b.p[1]],0))
+    assert(!coveringLight(copy,b.p,3.1))
+    aimAt(copy,b.p,b.y+Math.min(.8,b.h*.6))
+    assert.equal(copy.prompt.label,'Pack '+lamps[type].name.toLowerCase())
+    assert(copy.useBuild(b))
+    assert(!copy.useBuild(b))
+    assert.equal(copy.bag[type],1)
+    assert(!coveringLight(copy))
+  }
+})
+
+test('all four mesh footprints fit their placement outline and have the bulb inside luminous geometry',()=>{
+  const g=world()
+  const colours=new Set(),shapes=new Set()
+  for(const type in lamps){
+    const plan=planCamp(g,type)
+    const m=new Batch()
+    buildLantern(m,type)
+    const {data,indices}=m.bake()
+    assert(data.length&&data.every(Number.isFinite)&&indices.every(i=>i<data.length/STRIDE))
+    shapes.add(data.length)
+    const light=lanternSource(g,plan)
+    let lo=Infinity,hi=-Infinity
+    for(let i=0;i<data.length;i+=STRIDE){
+      const [x,y,z]=data.subarray(i,i+3)
+      assert(Math.abs(x)<=plan.w/2&&Math.abs(z)<=plan.d/2&&y>=0&&y<=plan.h,[type,x,y,z])
+      if(data[i+8]===T.light){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+    }
+    assert(light.y>lo&&light.y<hi,type)
+    const vectors=()=>({value:Array.from({length:6},()=>new Vector4())})
+    const u={pools:vectors(),paintLight:vectors(),lampBounds:vectors(),day:{value:0}}
+    const pool=new LampPool()
+    pool.write(u,[light],g,[0,0])
+    assert(u.pools.value[0].w>0)
+    const rgba=u.paintLight.value[0].toArray()
+    assert.equal(rgba[3],0)
+    colours.add(rgba.slice(0,3).join(','))
+  }
+  assert.equal(shapes.size,4)
+  assert.equal(colours.size,4)
+})
+
+test('one battery makes three markers and the two larger models require a workbench',()=>{
+  const g=world({testKit:false})
+  g.bag={cell:1,wire:1,tape:1,lantern:2,parts:1,scrap:3,powerStation:1}
+  assert(g.craft('markerLamp'))
+  assert.equal(g.bag.markerLamp,3)
+  assert(!g.craft('workLight'))
+  assert.equal(g.bag.lantern,2)
+  assert(!g.craft('lightMast'))
+  const t=flat()
+  t.containers=[{id:'tools',kind:'tools',fitting:'bench',p:[0,-1],y:1,name:'Workbench'}]
+  const h=world({testKit:false},t)
+  h.bag={...g.bag}
+  assert(h.craft('workLight'))
+  assert.deepEqual(h.bag,{workLight:1,powerStation:1,scrap:2,markerLamp:3})
+  assert(h.craft('lightMast'))
+  assert.deepEqual(h.bag,{lightMast:1,markerLamp:3})
 })

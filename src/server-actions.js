@@ -345,7 +345,7 @@ export function action(g,m){
     if(!f||f.id!==source)return false
     if(cmd==='dress')return m.count===undefined&&!!putOnSet(g,f,k)
     if(cmd==='finishHome')return !!finishHome(g,f)
-    if(cmd==='powerFridge')return !!powerFridge(g,f)
+    if(cmd==='powerFridge')return !!powerFridge(g,f,k)
     if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
     if(cmd==='service')return !!f.vehicle&&Object.hasOwn(items,k)&&!!g.serviceVehicle(k,f)
     let moved=0

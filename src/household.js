@@ -4,6 +4,9 @@ import {standardRules} from './world-rules.js'
 
 const day=1440
 export const batteryMinutes=720,reserveBottles=3
+export const stationMinutes=day,stationLead=day/2
+export const floorPower=(g,id)=>g.floorSupply?.[id]||0
+export const floorHours=(g,id)=>Math.max(0,Math.ceil((floorPower(g,id)-g.clock)/60))
 
 // A setting of one full day cuts the supply at 00:00 on Day 2.
 export function utilityCutoff(g,key){
@@ -15,7 +18,13 @@ export function utilityReport(g){
   return [['power','Mains power'],['water','Mains water']].map(([key,name])=>{
     const end=utilityCutoff(g,key)
     return name+(g.clock>=end?' off':end===Infinity?' on':' until Day '+(1+end/day))
-  }).join(' · ')
+  }).join(' · ')+floorReport(g)
+}
+
+function floorReport(g){
+  const hours=floorHours(g,g.room?.id)
+  if(!hours)return ''
+  return g.clock<utilityCutoff(g,'power')?' · Station on standby':' · Station '+hours+' h left'
 }
 
 export function announceOutages(g,start){
@@ -23,7 +32,7 @@ export function announceOutages(g,start){
   for(const key of ['power','water']){
     const end=utilityCutoff(g,key)
     if(start>=end||g.clock<end)continue
-    const note=key==='power'?'Mains power is off. Use a hearth for cooking and a battery for 12 hours of fridge cooling.':
+    const note=key==='power'?'Mains power is off. Connect a battery station indoors for 24 hours, or use a hearth and a fridge battery.':
       'Mains water is off. Each sink has three bottles in reserve.'
     g.log(note)
     g.message(note,6)
@@ -60,8 +69,55 @@ export function fillBottle(g,source){
   return true
 }
 
+// Copy the floor deadline onto the appliance. A refrigerator on an
+// unloaded tile still owes its old cooling interval, even after its
+// station has expired and the entry on the lighting map is gone.
+export function connectFridge(g,f){
+  const unit=g.fridges[f.id]??={checked:g.clock}
+  const until=floorPower(g,f.room)
+  if(until>g.clock&&unit.station!==until){
+    settleFridge(g,f.id)
+    unit.station=until
+  }
+}
+
+export function connectFloor(g){
+  if(!g.bag.powerStation||g.driving||g.flight||g.trainTrip||g.passenger||g.helm||g.pilot)return false
+  const end=utilityCutoff(g,'power')
+  if(g.clock+stationLead<end){
+    g.message(end===Infinity?'The mains will stay on':'Wait until the last 12 hours of mains power')
+    return false
+  }
+  const room=g.space.room(g.p,g.y)
+  if(!room?.zones||!room.id||!room.box){
+    g.message('Connect inside a building with wired lighting')
+    return false
+  }
+  if(floorPower(g,room.id)>g.clock){
+    g.message('A battery station is already connected here')
+    return false
+  }
+  if(!g.give('powerStation',-1))return false
+  const floors=g.floorSupply??={}
+  for(const key of Object.keys(floors))if(floors[key]<=g.clock)delete floors[key]
+  floors[room.id]=Math.max(g.clock,end)+stationMinutes
+  // Do not roll hidden shelves to power them. A first search after
+  // installation picks up the remaining interval in connectFridge.
+  const [x,z,right,back]=room.box
+  const reach=Math.hypot(right-x,back-z)+1
+  for(const f of g.space.nearby(g.p,'containers',reach,room)){
+    if(f.fitting==='fridge'&&f.room===room.id&&Object.hasOwn(g.fridges,f.id))connectFridge(g,f)
+  }
+  g.sound('light')
+  const status=end>g.clock?'On standby · 24 hours when the mains fail':'24 hours of power on this floor'
+  g.log('Battery station · '+status)
+  g.message(status,4)
+  return true
+}
+
 function poweredUntil(g,key){
-  return Math.max(utilityCutoff(g,'power'),g.fridges[key]?.backup||0)
+  const unit=g.fridges[key]
+  return Math.max(utilityCutoff(g,'power'),unit?.backup||0,unit?.station||0)
 }
 
 // Dates stay in ordinary minutes so every transfer retains the actual
@@ -80,7 +136,8 @@ export function settleFridge(g,key){
 export function fridgeStatus(g,key){
   if(g.clock<utilityCutoff(g,'power'))return 'Mains power · Food ages at quarter speed'
   const left=poweredUntil(g,key)-g.clock
-  return left>0?'Battery · '+Math.ceil(left/60)+' h of cooling left':'No power · Food spoils at normal speed'
+  const label=g.fridges[key]?.station>g.clock?'Battery station':'Battery'
+  return left>0?label+' · '+Math.ceil(left/60)+' h of cooling left':'No power · Food spoils at normal speed'
 }
 
 export function freshnessHours(g,key,expiry){
@@ -93,14 +150,16 @@ export function needsBattery(g,key){
   return g.clock>=poweredUntil(g,key)
 }
 
-export function powerFridge(g,f){
+export function powerFridge(g,f,source){
   const unit=g.fridges[f?.id]
-  if(f?.fitting!=='fridge'||!unit||!needsBattery(g,f.id)||!g.bag.cell)return false
+  if(f?.fitting!=='fridge'||!unit||!needsBattery(g,f.id))return false
+  if(source!=null&&source!=='powerStation'||!g.bag[source??'cell'])return false
   // A streamed room may have new objects by the time a panel is used.
   // Match the saved appliance by ID and check its current floor and reach.
   const room=g.space.room(g.p,g.y)
   const live=g.space.nearby(g.p,'containers',reachRadius,room).find(c=>c.id===f.id&&c.fitting==='fridge')
   if(!withinReach(g,live,room)||live!==f&&!withinReach(g,f,room))return false
+  if(source==='powerStation')return !!room&&room.id===live.room&&connectFloor(g)
   g.checkStorage(f.id)
   if(!g.give('cell',-1))return false
   unit.backup=g.clock+batteryMinutes

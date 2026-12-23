@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {random,hash} from './geo.js'
-import {unitAt,switchedOff,mains} from './room-power.js'
+import {unitAt,switchedOff,poweredFloor} from './room-power.js'
 import {showerRunning,sprayDuration,nozzles} from './shower.js'
 
 // Keep drops in local metres. The only change on crossing a sector
@@ -56,7 +56,7 @@ export function syncShower(view,g){
   mesh.position.set(tap.head[0]-view.origin[0],tap.floor,tap.head[1]-view.origin[1])
   const age=sprayDuration+g.time-until
   const unit=unitAt(g.room,tap.p)
-  const off=unit?g.unlit?.[unit.unit]||!mains(g):switchedOff(g,g.room)
+  const off=unit?g.unlit?.[unit.unit]||!poweredFloor(g,g.room.id):switchedOff(g,g.room)
   mesh.material.opacity=(off&&!g.torch?.164:.564)*Math.min(1,(until-g.time)*5)
   const count=view.quality===2?capacity:view.quality?264:144
   let k=0

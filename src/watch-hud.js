@@ -1,5 +1,5 @@
 import {nightWatch,watchSeconds,NIGHT_POPULATION} from './night-watch.js'
-import {coveringLight} from './camp-light.js'
+import {coveringLight,isLamp} from './camp-light.js'
 import {keyName} from './control-labels.js'
 import {pad2} from './geo.js'
 
@@ -35,7 +35,7 @@ function watchHint(g,night,urgent,lit){
   if(lit)return 'In the light · No new spawns'
   if(night||!urgent)return ''
   if(g.driving||g.passenger)return 'Find shelter'
-  if(g.placement?.type==='lantern')return 'Place your lantern'
+  if(isLamp(g.placement?.type))return g.placement.type==='lantern'?'Place your lantern':'Place your light'
   if(g.room&&!g.bag.lantern)return 'Secure the doors and windows'
   return (g.room?'Secure the door':'Get indoors')+' · '+keyName('lantern')+' for light'
 }

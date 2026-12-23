@@ -3,7 +3,8 @@ import * as THREE from 'three'
 // The preview belongs to the main colour pass alone. It never casts a
 // shadow, changes collision, enters a snapshot or appears in a photograph.
 export class CampPreview{
-  constructor(scene){
+  constructor(scene,model){
+    this.model=model
     const box=new THREE.BoxGeometry()
     this.fill=new THREE.MeshBasicMaterial({transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide})
     this.outline=new THREE.LineBasicMaterial({transparent:true,opacity:.96,depthWrite:false})
@@ -23,11 +24,30 @@ export class CampPreview{
     this.root.visible=false
     scene.add(this.root)
   }
+  // Keep one real prop inside the coloured bounds. Undo the non-uniform
+  // parent scale so the mesh keeps its authored dimensions as it turns.
+  // Geometry belongs to the preview, material to the world or gear cache.
+  fit(plan){
+    if(!this.model||this.kind===plan.type)return
+    if(this.sample){
+      this.sample.removeFromParent()
+      this.sample.geometry.dispose()
+    }
+    const sample=this.sample=this.model(plan)
+    this.kind=plan.type
+    sample.clear()
+    sample.layers.set(0)
+    sample.scale.set(1/plan.w,1/plan.h,1/plan.d)
+    sample.position.y=-.5
+    this.root.add(sample)
+  }
   show(view,plan){
+    this.fit(plan)
     const {p,u,w,d,h,y,reason}=plan
     view.pos(p,y+h*.5+.012,this.root.position)
     this.root.rotation.y=-Math.atan2(u[1],u[0])
     this.root.scale.set(w,h,d)
+    this.fill.opacity=reason||!this.sample ? .18 : .07
     this.fill.color.setHex(reason?0xeb543e:0x14efa6)
     this.outline.color.setHex(reason?0xff9b61:0x9affd4)
     this.root.visible=true
@@ -36,6 +56,7 @@ export class CampPreview{
   dispose(){
     this.root.removeFromParent()
     for(const obj of [this.root,this.edges,this.front])obj.geometry.dispose()
+    this.sample?.geometry.dispose()
     this.fill.dispose();this.outline.dispose()
   }
 }

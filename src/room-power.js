@@ -1,15 +1,26 @@
-import {utilityCutoff} from './household.js'
+import {utilityCutoff,floorPower,floorHours} from './household.js'
 
 export const unitName=z=>(z.role==='apartment'?'Flat ':'Studio ')+z.letter
 
 // The shop above and the home below can share a service riser without
 // sharing a light switch. Keep only changed rooms in the save.
 export const mains=g=>g.clock<utilityCutoff(g,'power')
+export const poweredFloor=(g,id)=>mains(g)||floorPower(g,id)>g.clock
+const powerHint=(g,name)=>name+(g.bag?.powerStation?' · Connect battery station':' · No power')
+function liveLabel(g,f,text){
+  return mains(g)?text:text+' · '+floorHours(g,f.room)+' h left'
+}
 export const burning=(g,id)=>(g.hearths?.[id]||0)>g.clock
-export const canCook=(g,f)=>f.hearth?burning(g,f.room):mains(g)
-export const stoveLabel=(g,f)=>canCook(g,f)?f.name:f.hearth?'Add timber to hearth':'Hob · No power'
-export const switchedOff=(g,room)=>!!room?.zones&&(!mains(g)||!!g.unlit?.[room.id])
-export const switchLabel=(g,f)=>!mains(g)?'Lights · No power':g.unlit?.[f.circuit||f.room]?'Turn lights on':'Turn lights off'
+export const canCook=(g,f)=>f.hearth?burning(g,f.room):poweredFloor(g,f.room)
+export function stoveLabel(g,f){
+  if(f.hearth)return burning(g,f.room)?f.name:'Add timber to hearth'
+  return canCook(g,f)?liveLabel(g,f,f.name):powerHint(g,'Hob')
+}
+export const switchedOff=(g,room)=>!!room?.zones&&(!poweredFloor(g,room.id)||!!g.unlit?.[room.id])
+export function switchLabel(g,f){
+  if(!poweredFloor(g,f.room))return powerHint(g,'Lights')
+  return liveLabel(g,f,g.unlit?.[f.circuit||f.room]?'Turn lights on':'Turn lights off')
+}
 
 // Use the actual doorway and side returns. The bathroom in a studio
 // belongs to the same tenant while the landing belongs to the house.
@@ -29,7 +40,10 @@ export function circuitMask(g,room){
 
 export function flipSwitch(g,f){
   if(g.room?.id!==f.room)return
-  if(!mains(g)){g.message('No power · Use the torch');return}
+  if(!poweredFloor(g,f.room)){
+    g.message(g.bag.powerStation?'Connect the battery station from the backpack':'No power · Use the torch')
+    return
+  }
   const off=g.unlit??={}
   const key=f.circuit||f.room
   if(off[key])delete off[key]
@@ -43,7 +57,10 @@ export function cookInside(g,f){
     g.onPanel('craft',{group:'Cooking'})
     return
   }
-  if(!f.hearth){g.message('No power · Try a hearth or campfire');return}
+  if(!f.hearth){
+    g.message(g.bag.powerStation?'Connect the battery station from the backpack':'No power · Try a hearth or campfire')
+    return
+  }
   if(!g.bag.wood||!g.give('wood',-1)){g.message('Bring timber for the hearth');return}
   const fires=g.hearths??={}
   for(const id in fires)if(fires[id]<=g.clock)delete fires[id]

@@ -29,7 +29,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // room even after reassignment. Per-player packs never enter this list.
 const stores=['cache','storedExpiry','storedFabrics']
 const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
-  'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
+  'crashed','salvaged','doorDamage','harvest','taps','fridges','floorSupply','unlit','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
 const allowed=new Set([...worldKeys,'version','seed','nonce','mode','roomLures'])
