@@ -892,6 +892,10 @@ export function paint(tile,res=1024) {
   // were cut away. Keep road markings on top at the edge of the pavement.
   for(const {p,u,w,d} of tile.busPads||[])strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
+  for(const apron of tile.shopAprons||[]){
+    ctx.fillStyle=groundColor(paving,191)
+    ctx.fill(path(apron,o))
+  }
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges]){
     for(let stage=0;stage<=2;stage++)for(const [f,p] of group){
