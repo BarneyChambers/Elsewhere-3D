@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {isDeepStrictEqual} from 'node:util'
 import {World} from '../Elsewhere/src/world.js'
 import {add} from '../src/geo.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
 import {roadDistrict,streetFixtures} from '../src/street-fixtures.js'
 import {lamp} from '../src/streets.js'
 import {Land} from '../src/tiles.js'
+import {assertNearReplay} from './mesh-replay.mjs'
 
 const approaches=[
   {lang:'ru',seed:'Survey-46bdcd92a884',road:'p0/164/-196/b123b18v~aba/s',p:[8759619,-10475876],x:68433,z:-81843,power:[false]},
@@ -61,7 +63,7 @@ for(const {lang,seed,road,p,x,z,power} of approaches){
         assert.ok(d.lights.includes(source))
       }
     }
-    assert.deepEqual(land.generate(x,z,0,'explore','coarse').base,d.base)
-    assert.deepEqual(land.generate(x,z,0,'explore','near').near,d.near)
+    assert.ok(isDeepStrictEqual(land.generate(x,z,0,'explore','coarse').base,d.base),'coarse mesh changed')
+    assertNearReplay(land,x,z,d.near)
   })
 }

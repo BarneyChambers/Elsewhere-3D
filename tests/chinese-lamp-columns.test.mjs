@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {isDeepStrictEqual} from 'node:util'
 import {World} from '../Elsewhere/src/world.js'
 import {chineseColumn} from '../src/chinese-lamp-columns.js'
 import {add,dir,dot} from '../src/geo.js'
@@ -7,6 +8,7 @@ import {socket} from '../src/lamp-impact.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {roadDistrict,streetFixtures} from '../src/street-fixtures.js'
 import {Land} from '../src/tiles.js'
+import {assertNearReplay} from './mesh-replay.mjs'
 
 const seed='Salt-1XQQGTC'
 const p=[3727597.035724273,-4976862.468743263],u=dir(.893)
@@ -91,7 +93,7 @@ test('two bare Gaowan approach sectors carry their road hardware with unchanged 
         assert.ok(d.lights.includes(source))
       }
     }
-    assert.deepEqual(land.generate(x,z,0,'explore','coarse').base,d.base)
-    assert.deepEqual(land.generate(x,z,0,'explore','near'),d.near)
+    assert.ok(isDeepStrictEqual(land.generate(x,z,0,'explore','coarse').base,d.base),'coarse mesh changed')
+    assertNearReplay(land,x,z,d.near)
   }
 })
