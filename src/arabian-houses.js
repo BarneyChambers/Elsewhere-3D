@@ -3,6 +3,7 @@ import {T} from './surfaces.js'
 import {hangingLamp} from './medina.js'
 import {screenWall,terraceScreen} from './arabian-roofs.js'
 import {marketShade,pointedArch} from './arabian-souk.js'
+import {marketRoof} from './arabian-market-roofs.js'
 import {squareEave} from './arabian-eaves.js'
 import {laneWindow} from './arabian-lanes.js'
 import {portFace} from './arabian-port.js'
@@ -288,5 +289,6 @@ export function courtyardWall(tile,f,a,w){
   }
   if(market&&w.plaza)finish.gallery=squareEave(tile,a,w,finish)
   coping(tile,a,w,finish,screen)
+  if(market&&w.store&&w.pitched)marketRoof(a,w,f,finish,tile)
   openings(tile,a,w,finish,lane)
 }

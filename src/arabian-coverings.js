@@ -75,7 +75,8 @@ export function arabianCover(f,a,plan){
     stock=cold?concrete.cool:coast?concrete.coast:white?concrete.pale:concrete.sand
     skin=T.concrete
   }
-  const quarry=district==='hillside'?upland:district==='coastal'?harbour:null
+  const market=shops&&form==='market'&&f.tags.building==='retail'
+  const quarry=district==='hillside'?upland:district==='coastal'?harbour:market?(coast?harbour:upland):null
   if(plan.rise&&quarry?.[material])stock=quarry[material]
   // The block controls the main supplier. A replaced roof or an odd
   // neighbouring lot picks another batch without altering the plan.
