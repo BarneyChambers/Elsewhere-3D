@@ -1,3 +1,4 @@
+import {entranceCap,garageHead,lowerGallery} from './chinese-estate-street.js'
 import {estateBelt,estateFrame} from './chinese-estate-frames.js'
 import {printedSheet} from './chinese-notices.js'
 import {at,clamp,scale} from './geo.js'
@@ -86,6 +87,7 @@ function stack(tile,a,w,plan,bay){
   const m=tile.base,n=tile.near
   if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m)
   else frames(tile,a,w,plan,bay,y+dy*first-.1)
+  if(tall||a.quarter.form==='walkup')lowerGallery(tile,a,w,plan,bay,first)
   const glass=phase%3!==0&&!older
   const rail=older?masonry:a.ink
   const colour=older?scale(a.c,.93):glass?0x466073:tall?scale(masonry,.825):band
@@ -134,6 +136,10 @@ function unitGate(tile,a,w,scheme){
   const depth=Math.min(gap-.071,older?.788:1.193)
   if(width<dw+.183||depth<.284||w.dy<2.9)return
   const n=tile.near,m=tile.base
+  if(scheme.tall||a.quarter.form==='walkup'){
+    entranceCap(tile,w,scheme,width,depth)
+    garageHead(tile,w,scheme,width)
+  }
   const dark=scale(masonry,.557)
   m.box(q(mid,depth*.5),y+2.569,width,.228,depth,masonry,T.slab,u,true)
   m.panel(q(mid,depth+.014),u,y+2.783,width,.083,band,T.slab)
