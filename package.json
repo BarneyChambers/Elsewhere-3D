@@ -22,6 +22,7 @@
     "content:check": "node tools/content-catalogue.mjs --check",
     "stock:check": "node tools/stock-audit.mjs",
     "stock:rates": "node tools/drop-tables.mjs",
+    "stock:studio": "node tools/stock-studio.mjs",
     "item:check": "node tools/item-art.mjs",
     "text": "node tools/text-catalogue.mjs",
     "text:check": "node tools/text-catalogue.mjs --check",
