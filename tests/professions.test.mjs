@@ -6,6 +6,10 @@ import {infected} from '../src/horde.js'
 import {gathering} from '../src/outbreak.js'
 import {outfits,profession,outfitLoot,rewards} from '../src/professions.js'
 import {items,recipes} from '../src/items.js'
+import {checkContent,contentCatalogue} from '../tools/content-catalogue.mjs'
+import {pocketLink,pocketOdds,pocketSources} from '../src/stock/pocket-guide.js'
+import {sourceIndex} from '../src/stock/sources.js'
+import {recordings} from '../src/recordings.js'
 import {appraise,priceContext} from '../src/appraisal.js'
 import {packing} from '../src/packing.js'
 import {markView} from '../src/optics.js'
@@ -224,4 +228,76 @@ test('all eight finds have usable effects, with a saved tuning profile, a chime 
   const h=world({saved:validateSurvivor(structuredClone(g.snapshot()))})
   assert(h.use('redline'))
   assert.deepEqual(h.vehicles.car.setup,[1,1,1,1,1])
+})
+
+test('work clothes stay separate from each job’s carried object, with useful finds for all regions',()=>{
+  const pool=new Set(),sources=sourceIndex()
+  for(const row of Object.values(outfits))for(const id of row.loot){
+    pool.add(id)
+    assert(items[id].weight<=1&&!items[id].slot&&!items[id].souvenir&&!items[id].costume,id)
+    assert(sources.get(id).get('Infected pockets').has(row.role),id)
+  }
+  for(const job of Object.values(outfits)){
+    if(job.loot.includes('shiftSheet'))assert(job.id.startsWith('MED-'))
+    if(job.loot.includes('tyreTag'))assert(['GAR-08','REC-03','PST-04'].includes(job.id))
+    if(job.loot.includes('patchedApron'))assert(['NBR-08','GAR-03','EDU-04'].includes(job.id))
+  }
+  assert(pool.size>=200)
+  for(const {id} of recordings)assert(pool.has(id))
+  for(const [job,key] of Object.entries({'MED-08':'dentalCard','MED-09':'petCard','KIT-01':'menuCard',
+    'KIT-04':'flourOrder','GAR-02':'repairOrder','GAR-08':'tyreTag','AIR-03':'baggageTag','AGR-10':'seedList',
+    'RTL-04':'patternBook','PST-02':'parcelSlip','MFG-09':'clockWorks','REC-05':'boutCard'})){
+    assert(outfits[job].loot.includes(key),job)
+  }
+})
+
+test('a fallen cook has exactly one pocket roll alongside a single copy of each visible layer',()=>{
+  const g=world({testKit:false})
+  const pieces={found_chefJacket:{color:0x224564,pattern:'plain'},found_toque:{color:0xf1dfd1,pattern:'plain'}}
+  for(let i=0;i<24;i++){
+    const ref='chef/'+i
+    const f=g.addDrop(g.p,'infected',ref,null,g.y,null,null,'KIT-01',null,pieces)
+    assert.deepEqual(g.peekLoot(f),{...outfitLoot(ref,g.seedInt,'KIT-01'),found_chefJacket:1,found_toque:1})
+    assert.equal(g.storedFabrics[f.id].found_chefJacket.color,0x224564)
+  }
+  const prior=g.drops[0]
+  g.cache[prior.id]={herbs:1}
+  assert.deepEqual(g.peekLoot(prior),{herbs:1})
+})
+
+test('bad pockets are rejected before publishing a draft even if every key is a real item',()=>{
+  for(const id of ['comet','ammo','found_toque','lightMast','vaultSerum','wayBell','plasters','deskFan']){
+    const draft=contentCatalogue()
+    draft.occupations.groups[0].outfits[0].loot[1]=id
+    assert.throws(()=>checkContent(draft),/loot/,id)
+  }
+  const clone=contentCatalogue()
+  const rows=clone.occupations.groups[0].outfits
+  rows[1].loot=rows[0].loot.toReversed()
+  assert.throws(()=>checkContent(clone),/loot/)
+})
+
+test('a public pocket card and its links describe each roll without depending on cached belongings',()=>{
+  assert.equal(pocketOdds({kind:'cabinet',outfit:'KIT-01'}),'')
+  assert.equal(pocketOdds({kind:'infected',outfit:'constructor'}),'')
+  assert.equal(pocketSources('comet'),'')
+  for(const job of Object.values(outfits)){
+    const source={kind:'infected',outfit:job.id},card=pocketOdds(source)
+    assert(card.includes(job.role))
+    assert(!pocketLink(source,'comet'))
+    assert(!pocketLink(source,''))
+    for(let i=0;i<3;i++){
+      const id=job.loot[i],rate=[50,35,15][i]+'%'
+      assert(pocketLink(source,id))
+      assert(card.includes('data-do="findGoods:'+id+'"'))
+      assert(card.includes('<strong>'+rate+'</strong>'))
+      const guide=pocketSources(id)
+      assert(guide.includes(job.role+' · '+rate))
+      assert(guide.includes('data-piece="'+id+'" aria-current="true"'))
+    }
+    if(job.rare){
+      assert(card.includes('Bonus'))
+      assert(pocketLink(source,rewards[job.id].id))
+    }else assert(!card.includes('Bonus'))
+  }
 })

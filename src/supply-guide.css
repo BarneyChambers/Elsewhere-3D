@@ -211,3 +211,13 @@
 .supplyOffer small{color:var(--warm)}
 .supplyOffer div{min-width:0}
 .supplyOffer span{display:block;color:#e7dbc4;overflow-wrap:anywhere}
+
+.pocketOdds{margin-top:8px;border-top:1px solid var(--hair)}
+.pocketOdds summary{padding:8px 0;color:var(--warm);cursor:pointer;overflow-wrap:anywhere}
+.pocketOdds p,.pocketSources p{margin:5px 0 9px;color:#d3e1e1;font-size:16px;line-height:1.22}
+.pocketGuide{display:grid;gap:5px;padding:0 0 7px}
+.pocketGuide .invButton{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;text-align:left;width:100%;min-width:0}
+.pocketGuide .invButton[aria-current=true]{border-color:var(--warm);background:#87472544}
+.pocketGuide .invButton span{overflow-wrap:anywhere}
+.pocketGuide .invButton strong{font-size:17px;color:#fac974}
+.pocketGuide .painted{width:30px;margin:0;aspect-ratio:1}

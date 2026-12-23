@@ -624,7 +624,7 @@ function checkOccupations({items,occupations:o}){
   units(o.rareEvery,'occupations.rareEvery')
   for(const n of list(o.weights,'occupations.weights',3))units(n,'occupations.weights')
   need(o.weights.reduce((a,b)=>a+b,0)===100,'occupations.weights','weights must add up to 100')
-  const groups=new Set(),workers=new Set(),specialists=new Set(),rare=new Set(),drops=new Set()
+  const groups=new Set(),workers=new Set(),specialists=new Set(),rare=new Set(),drops=new Set(),pockets=new Set()
   for(const [i,g] of list(o.groups,'occupations.groups').entries()){
     const path='occupations.groups['+i+']'
     fields(g,path,['name','near','outfits'])
@@ -640,6 +640,13 @@ function checkOccupations({items,occupations:o}){
       text(row.role,where+'.role')
       text(row.clothing,where+'.clothing')
       refs(items,row.loot,where+'.loot',o.weights.length)
+      need(new Set(row.loot).size===row.loot.length,where+'.loot','a job needs three different pocket items')
+      unique(pockets,row.loot.toSorted().join('/'),where+'.loot')
+      for(const id of row.loot){
+        const item=items[id]
+        need(!restricted(id)&&!item.exclusive&&!item.souvenir&&!item.costume&&!item.slot&&
+          item.group!=='Camp'&&item.weight<=1,where+'.loot','unsuitable pocket item '+id)
+      }
       if(own(row,'rare')){
         unique(specialists,group,where+'.rare')
         fields(row.rare,where+'.rare',['name'])

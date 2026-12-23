@@ -8,6 +8,7 @@ import {studyButton} from './item-study.js'
 import {shoppingPlan} from './shopping.js'
 import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
 import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
+import {pocketSources} from './stock/pocket-guide.js'
 import {offcuts} from './wardrobe/offcuts.js'
 import {unpickLots} from './wardrobe/unpick.js'
 import {benefitLine} from './recipe-panel.js'
@@ -103,7 +104,7 @@ function detail(g,row,leads,state,parcels,offers){
   return `<div class="supplyHero">${studyButton(g,id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
     <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${notices}${actions}${carried}${cloth}
-    <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
+    <h3>Where to look</h3>${locations(row,state.query)}${pocketSources(id)}${related(g,row,state)}`
 }
 
 export function supplyGuide(app){
@@ -123,7 +124,7 @@ export function supplyGuide(app){
   host.innerHTML=`<section class="locker supplyBook" role="dialog" aria-modal="true" aria-label="Supply guide">
     <header class="invBar"><div><span class="invInlay">${icon('compass',20)} Supply guide</span>
       <span>${guideItems().length} items</span></div>
-      <nav><button data-switch-list>${state.list?'All items':'List'+(g.shopping?.length?' · '+g.shopping.length:'')}</button><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':'inventory'} ${cap('back')}</button></nav></header>
+      <nav><button data-switch-list>${state.list?'All items':'List'+(g.shopping?.length?' · '+g.shopping.length:'')}</button><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':state.from==='loot'?'search':'inventory'} ${cap('back')}</button></nav></header>
     ${state.list?shoppingPage(g,find(''),posted,stops,state,run):`<div class="supplyBody">
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
