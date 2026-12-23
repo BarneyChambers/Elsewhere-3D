@@ -72,3 +72,38 @@ export function selectDye(g,id,key){
   g.fabrics={...g.fabrics,[id]:combine(lots)}
   return true
 }
+
+// Resolve an exact copy inside a bounded action. Moving an unworn garment
+// from a grid cell must not swap the jacket on the mannequin, even if a
+// second spare has the same colour as the first.
+export function withDye(g,id,key,move){
+  if(key===undefined)return move()
+  const f=g.fabrics?.[id]
+  if(!f||!g.bag[id]||typeof key!=='string')return false
+  if(key===dyeKey(f))return move()
+  const count=g.bag[id],original=g.fabrics
+  if(!selectDye(g,id,key))return false
+  try{return move()}
+  finally{
+    // These grid operations move precisely one piece. Restore even the
+    // order of the old swatches when a storage or reach check fails.
+    if(g.bag[id]===count)g.fabrics=original
+    else if(g.bag[id]===count-1){
+      const lots=dyeLots(f,count)
+      const chosen=lots.find(d=>dyeKey(d)===key)
+      const filtered=lots.map(d=>d===chosen?{...d,n:d.n-1}:d).filter(d=>d.n)
+      g.fabrics={...g.fabrics,[id]:combine(filtered)}
+    }
+  }
+}
+
+export function fabricForCell(g,stack,worn){
+  const {id,key}=stack,f=g.fabrics?.[id]
+  if(!f?.spares)return
+  // Stack keys number pocket cells only. One copy may be on the body.
+  let skip=Number(key.split(':')[1]??0)+Number(!!worn)
+  for(const dye of dyeLots(f,g.bag[id])){
+    if(skip<dye.n)return dye
+    skip-=dye.n
+  }
+}

@@ -683,3 +683,24 @@ test('a closer find satisfies the target without opening a second drawer',()=>{
   assert.equal(collectNearby(g,undefined,'needed'),0)
   assert.equal(g.cache.drawer1.tape,1)
 })
+
+test('choosing the spare jacket changes the worn fabric without adding storage or a second item',t=>{
+  const id='found_chefJacket',blue={color:0x195388,pattern:'check'},ivory={color:0xf3e9c8,pattern:'plain'}
+  const {g,app,click,html}=openPack(t,{[id]:2},g=>{
+    g.equip={body:id}
+    g.fabrics={[id]:{...blue,spares:[{...ivory,n:1}]}}
+  })
+  const before=slotLimit(g.equip)
+  assert.match(html(),/data-dye="f3e9c8-plain"/)
+  click('shade:'+id+':f3e9c8-plain')
+  assert.equal(app.selected,id)
+  assert.equal(g.bag[id],2)
+  assert.equal(g.equip.body,id)
+  assert.equal(slotLimit(g.equip),before)
+  assert.deepEqual(g.fabrics[id],{...ivory,spares:[{...blue,n:1}]})
+  assert.match(html(),/data-dye="195388-check"/)
+  click('drop:'+id,1,820)
+  assert.deepEqual(g.fabrics[id],blue)
+  assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],ivory)
+  assert(!html().includes('data-inv="shade:'))
+})

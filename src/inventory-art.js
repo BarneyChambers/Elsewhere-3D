@@ -243,10 +243,10 @@ for(const [id,cut] of Object.entries(inventoryGear)){
 // Keep at most one personalised drawing per cut, even across new games.
 // The regular action bar only requests art when a cell actually changes.
 const dyed=new Map()
-export function packStamp(g,id,fallback,source){
+export function packStamp(g,id,fallback,source,chosen){
   const cut=inventoryGear[id]
   if(!cuts[cut])return stamp(id,fallback)
-  const fabric=source?fabricAt(g,source,id):g.fabrics?.[id]
+  const fabric=chosen??(source?fabricAt(g,source,id):g.fabrics?.[id])
   const base=fabric?null:g.wardrobe??survivorIdentity(g).state
   const cached=dyed.get(id)
   if(cached&&cached.color===fabric?.color&&cached.pattern===fabric?.pattern&&

@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
-import {dyeLots,dyeKey,validDyes,splitDyes,joinDyes,firstDye,selectDye} from '../src/wardrobe/fabric-stack.js'
+import {dyeLots,dyeKey,validDyes,splitDyes,joinDyes,firstDye,selectDye,withDye,fabricForCell} from '../src/wardrobe/fabric-stack.js'
 import {visibleWardrobe} from '../src/wardrobe/gameplay.js'
 import {validFabrics} from '../src/wardrobe/recovery.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {applyFrame,makeFrame} from '../src/server-frame.js'
 import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
 import {packStamp} from '../src/inventory-art.js'
+import {studyDetails} from '../src/item-study.js'
+import {picker} from '../src/wardrobe/fabric-picker.js'
+import {action,packAction} from '../src/server-actions.js'
 
 const id='found_chefJacket'
 const blue={color:0x195388,pattern:'check'},ivory={color:0xf3e9c8,pattern:'plain'},red={color:0x812532,pattern:'stripe'}
@@ -146,4 +149,85 @@ test('one selected colour crosses a dedicated correction without leaking the res
   validateGroup(g,personal,shared)
   assert(!personal.host.fabrics&&!shared.fabrics)
   assert.deepEqual(restoreState(g,personal.guest,shared).fabrics,guest.fabrics)
+})
+
+test('pocket cells count the worn piece once, include duplicate shades and select by stable key',()=>{
+  const g=world({testKit:false})
+  assert(g.give(id,5))
+  g.fabrics={[id]:structuredClone(mixed)}
+  const pockets=(count,worn)=>Array.from({length:count},(_,i)=>fabricForCell(g,{id,key:i?id+':'+i:id},worn)).map(dyeKey)
+  assert.deepEqual(pockets(5,false),keys(blue,blue,ivory,red,red))
+  assert(g.use(id))
+  assert.deepEqual(pockets(4,true),keys(blue,ivory,red,red))
+  const start=structuredClone(g.fabrics)
+  const selector=picker(g,id)
+  assert.match(selector,/Selected for wear/)
+  assert.equal((selector.match(/data-inv="shade:/g)||[]).length,3)
+  assert.equal((selector.match(/aria-pressed="true"/g)||[]).length,1)
+  const source=drop(g,{...red,spares:[{...ivory,n:1}]},2)
+  const preview=studyDetails(g,id,'',source,ivory)
+  assert.match(preview,/data-show-dye="f3e9c8-plain" aria-pressed="true"/)
+  assert.match(preview,/data-show-dye="812532-stripe" aria-pressed="false"/)
+  assert(!preview.includes('195388-check'))
+  assert(!preview.includes('data-inv="shade'))
+  assert.deepEqual(g.fabrics,start)
+})
+
+test('dropping an unworn copy uses that exact colour and a failed drag retains the previous order',()=>{
+  const g=world({testKit:false})
+  assert(g.give(id,4)&&g.use(id))
+  g.fabrics={[id]:structuredClone(mixed)}
+  const original=g.fabrics
+  assert(!withDye(g,id,dyeKey(red),()=>false))
+  assert.equal(original,g.fabrics)
+  assert.throws(()=>withDye(g,id,dyeKey(red),()=>{throw Error('Left the room')}))
+  assert.equal(original,g.fabrics)
+  assert(!withDye(g,id,'ffffffff-plain',()=>assert.fail()))
+  assert(withDye(g,id,dyeKey(red),()=>g.drop(id)))
+  assert.deepEqual(fitted(g),blue)
+  assert.deepEqual(colors(g.fabrics[id],3),keys(blue,ivory,red))
+  assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],red)
+})
+
+test('a dedicated seat can only choose and move a fabric in its own pack',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  assert(g.give(id,4)&&g.use(id))
+  g.fabrics={[id]:structuredClone(mixed)}
+  const select=packAction('shade',id,{id:dyeKey(red)})
+  const remove={...packAction('stack',id,null,false,1),dye:dyeKey(ivory)}
+  const start=structuredClone(g.fabrics)
+  for(const message of [{...select,source:'ffffff-plain'},{...select,source:'__proto__'},
+    {...select,k:'water'},{...select,one:true},{...select,count:1},{...select,source:{color:0}},
+    {...remove,kind:'use'},{...remove,count:2},{...remove,dye:'212121-urban'},
+    {...remove,kind:'deposit',source:'missing/locker'}]){
+    assert(!action(g,message))
+    assert.deepEqual(g.fabrics,start)
+    assert.equal(g.bag[id],4)
+  }
+  assert(action(g,select))
+  assert.deepEqual(fitted(g),red)
+  assert(!action(g,select))
+  assert(action(g,remove))
+  assert.deepEqual(fitted(g),red)
+  assert.deepEqual(colors(g.fabrics[id],3),keys(red,red,blue))
+  assert(!action(g,remove))
+  assert.deepEqual(g.storedFabrics[g.drops.at(-1).id][id],ivory)
+})
+
+test('Drop all moves the quantity on the button once and leaves a changed quantity intact',()=>{
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  assert(g.give(id,4)&&g.use(id))
+  g.fabrics={[id]:structuredClone(mixed)}
+  const dropAll=packAction('copies',id,null,false,4)
+  assert(!action(g,{...dropAll,count:2}))
+  assert(!action(g,{...dropAll,k:'water',count:g.bag.water}))
+  assert(!action(g,{...dropAll,dye:dyeKey(ivory)}))
+  assert(action(g,dropAll))
+  assert(!action(g,dropAll))
+  const pile=g.drops.at(-1)
+  assert.deepEqual(g.cache[pile.id],{[id]:4})
+  assert.deepEqual(g.storedFabrics[pile.id][id],mixed)
+  assert(!g.bag[id]&&!g.fabrics)
 })

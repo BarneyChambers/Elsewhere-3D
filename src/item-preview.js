@@ -59,8 +59,8 @@ export class ItemPreview{
     this.camera=new OrthographicCamera(-1,1,1,-1,.01,10)
     this.target=new WebGLRenderTarget(1,1,{samples:4})
   }
-  load(view,g,id,source){
-    const geometry=looseGeometry(id,view.player.mesh.skeleton,studyFabric(g,id,source))
+  load(view,g,id,source,chosen){
+    const geometry=looseGeometry(id,view.player.mesh.skeleton,chosen??studyFabric(g,id,source))
     if(!geometry)throw Error('Missing inventory model '+id)
     this.release()
     this.id=id

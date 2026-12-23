@@ -1,5 +1,6 @@
 import {moveAmount,takeContainer,validAmount} from './transfer-plan.js'
 import {putOnSet} from './wardrobe/dressing.js'
+import {selectDye,withDye} from './wardrobe/fabric-stack.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
 import {actionKeys,bindable,bindAction,useAction,quickAid} from './action-bar.js'
@@ -100,7 +101,7 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun'])
+const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies'])
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
@@ -216,8 +217,13 @@ function keyboard(g,key,shift,choice){
   }else return false
   return true
 }
-function inventory(g,{kind,k,source,one,count,index}){
+function inventory(g,{kind,k,source,one,count,index,dye}){
   if(!pack.has(kind)||count!==undefined&&!validAmount(count))return false
+  if(dye!==undefined){
+    if(!['deposit','drop','stack'].includes(kind)||!Object.hasOwn(items,k)||count!==undefined&&count!==1)return false
+    return withDye(g,k,dye,()=>inventory(g,{kind,k,source,one,count,index}))
+  }
+  if(kind==='shade')return !one&&index===undefined&&count===undefined&&Object.hasOwn(items,k)&&selectDye(g,k,source)
   if(kind==='selectGun')return selectGun(g,k)
   if(kind==='all')return !!collectNearby(g,undefined,k)
   if(kind==='outfit')return count===undefined&&!one&&!!wearSet(g,source,k)
@@ -232,6 +238,7 @@ function inventory(g,{kind,k,source,one,count,index}){
   }
   if(!Object.hasOwn(items,k))return false
   if(kind==='use')return !!g.use(k)
+  if(kind==='copies')return count>1&&count===g.bag[k]&&!one&&!source&&g.loan!==k&&stackSize(k)===1&&!!g.drop(k,count)
   if(kind==='drop'||kind==='stack'){
     const amount=kind==='drop'?1:Math.min(count??stackSize(k),stackSize(k),g.bag[k]||0)
     return !!g.drop(k,amount)

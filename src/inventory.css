@@ -659,3 +659,13 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .amountRow .studyLaunch{order:-1;flex:0 0 auto;align-self:center;padding:3px}
 .amountRow .studyLaunch .painted{width:clamp(35px,3.2vw,52px)}
 @media(max-width:440px){.amountRow .studyLaunch .painted{width:29px}.amountRow .studyLaunch b{font-size:10px;padding:1px 2px}}
+
+.fabricChoices{margin:8px 0 6px}
+.fabricChoices small{display:block;color:#e7c890;font:var(--mono);font-size:12px}
+.fabricChoices>div{display:flex;gap:5px;padding:4px 0 5px;overflow-x:auto;scrollbar-width:thin}
+.fabricChoices button{display:flex;align-items:center;white-space:nowrap;gap:5px;flex:none;padding:6px 8px;background:#041521b0;border:1px solid #92a9a55e;color:var(--paper);font:600 15px/1.1 Barlow,sans-serif}
+.fabricChoices i{display:block;width:17px;height:17px;border:1px solid #fbefc58f;box-shadow:0 0 0 1px #050f14}
+.fabricChoices button[aria-pressed=true]{color:var(--warm);border-color:#ffc064;background:#5a3d28}
+.fabricChoices button:is(:hover,:focus-visible){outline:2px solid #ffe1a0;outline-offset:-2px}
+.studySide .fabricChoices>div{flex-wrap:wrap}
+@media (pointer:coarse){.fabricChoices button{min-height:42px}}
