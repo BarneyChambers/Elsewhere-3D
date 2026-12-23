@@ -208,6 +208,16 @@ At dawn the visitors leave once they lose interest and move out of sight. Anyone
 
 At night, infected react to sounds from 2.5 times as far away, keep searching for 2.5 times as long and recover between attacks 2.5 times as fast. The fastest fifth can outrun a healthy sprint. A closed door still breaks sight and a thick wall muffles your footsteps.
 
+### Pack for the night
+
+In a Survival game with infected, open **Tab → Find items → List → Night kit**. The kit checks the entrance and broken ground-floor windows of your current shelter. It can also see a teammate's placed light if it covers your position. A fire that will go cold before dawn needs a backup. A lamp in your pack still needs to be placed.
+
+Choose **Track shortages** to add the missing items or recipes to your shopping list. It keeps your other targets and any coins you set aside. Choose **Supply run** for places to search or **Shop route** for advertised stock within your budget. The list stays personal in co-op. Check the kit again when you move to a different building.
+
+**Through dawn** estimates how much food and water you'll need to stay above the recovery thresholds if you stay awake indoors. It counts only safe portions that keep until dawn and leaves ingredients for your other recipes. A salty snack can increase the water you need. Running or travelling in heat can cost more. Injuries and illness can still prevent healing.
+
+### Keep the entrance lit
+
 New survivors carry a **watch lantern** on a belt hook. On foot, press **Shift+F** or open **Tab → Belt hook → Watch lantern → Place**. Move to line up the preview, then press **E** to set it down. Face it and press **E** to pack it again. With no lantern in your pack, **Shift+F** opens its recipe. Craft another with one battery, one wire and one scrap metal under **B → Camp**. Save a separate battery for the radio mast.
 
 The gold preview circle on the minimap turns green when the lantern is in place. Each lantern prevents new infected spawning within **24 metres on its floor**, even after a power cut. Lit campfires cover **8 metres** until they go cold. Existing infected can cross either boundary. Check the rooms before settling in, seal doors with boards and patch broken windows. In [co-op](Multiplayer.md#build-and-drive-together), your teammate’s lights can protect you too.

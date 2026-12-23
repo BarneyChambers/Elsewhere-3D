@@ -155,14 +155,22 @@ export function supplyGuide(app){
       next?.focus({preventScroll:true})
       if(next)next.closest('.invScroll').scrollTop=0
     }
+    const night=$('[data-toggle-night]')
+    if(night)night.onclick=()=>{
+      state.stopsOpen=state.shopsOpen=false
+      state.nightOpen=!state.nightOpen
+      redraw('[data-toggle-night]')
+    }
     const toggle=$('[data-toggle-stops]')
     if(toggle)toggle.onclick=()=>{
+      state.nightOpen=false
       state.shopsOpen=false
       state.stopsOpen=!state.stopsOpen
       redraw('[data-toggle-stops]')
     }
     const shops=$('[data-toggle-shops]')
     if(shops)shops.onclick=()=>{
+      state.nightOpen=false
       state.stopsOpen=false
       state.shopsOpen=!state.shopsOpen
       redraw('[data-toggle-shops]')

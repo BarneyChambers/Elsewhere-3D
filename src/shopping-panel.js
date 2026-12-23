@@ -1,3 +1,6 @@
+import {nightWatch} from './night-watch.js'
+import {nightKit} from './stock/night-kit.js'
+import {nightPanel} from './stock/night-panel.js'
 import {items,recipeFor} from './items.js'
 import {stamp} from './inventory-art.js'
 import {esc,icon} from './icons.js'
@@ -138,10 +141,13 @@ function shopList(run){
 export function shoppingPage(g,leads,parcels,stops=[],state={},run){
   const plan=shoppingPlan(g)
   const {rows,need,missing,steps}=plan
-  const shops=run?.listed&&state.shopsOpen
+  const watch=nightWatch(g)
+  const kit=watch&&state.nightOpen&&nightKit(g,plan)
+  const night=watch?`<button data-toggle-night class="invButton" aria-pressed="${!!kit}">${icon(kit?'back':'clock',16)} ${kit?'Supplies':'Night kit'}</button>`:''
+  const shops=!kit&&run?.listed&&state.shopsOpen
   const price=run?.listed?`<button data-toggle-shops class="invButton">${icon(shops?'back':'map',16)}
     ${shops?'Supplies':'Shop route · '+coins(run.total)}</button>`:''
-  const route=!shops&&stops.length&&state.stopsOpen
+  const route=!kit&&!shops&&stops.length&&state.stopsOpen
   const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
     ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
   const lines=[...need.values()].sort((a,b)=>Number(!!b.left)-Number(!!a.left))
@@ -155,10 +161,10 @@ export function shoppingPage(g,leads,parcels,stops=[],state={},run){
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>
     <section class="invPane invScroll" aria-label="Combined supplies">
-      <header><h2>${shops?'Shop route':route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
-        <small>${!route&&!shops&&missing?missing+' of '+need.size:''}</small></h2>${toggle}${price}</header>
+      <header><h2>${kit?'Night kit':shops?'Shop route':route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
+        <small>${!kit&&!route&&!shops&&missing?missing+' of '+need.size:''}</small></h2>${night}${toggle}${price}</header>
       ${state.updated?'<p role="status">A stop changed. Check the new suggestions before marking one.</p>':''}
-      ${shops?shopList(run):route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
+      ${kit?nightPanel(g,kit):shops?shopList(run):route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
       ${!missing?making(g,steps):''}
       <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>
       ${missing?making(g,steps):''}`}

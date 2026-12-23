@@ -236,3 +236,17 @@
 .chanceRows td i{display:block;margin-top:6px;height:4px;border-radius:2px;background:linear-gradient(90deg,#91beba var(--rate),#9bc6bb29 var(--rate))}
 .chanceRows td:last-child{color:#ffce85}
 .chanceRows td:last-child i{background:linear-gradient(90deg,#efbc74 var(--rate),#9bc6bb29 var(--rate))}
+
+.shoppingBody .throughDawn{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;padding:14px;
+ background:radial-gradient(ellipse at 20% 150%,#b84c2d66,transparent 75%),linear-gradient(115deg,#322539,#0a202d);
+ border:1px solid #f6c27255;border-radius:6px;color:#ffe3ad
+}
+.shoppingBody .throughDawn small{color:#ffe3ad;line-height:1.22;font-size:17px}
+.shoppingBody .nightKit h2{margin-top:14px}
+.shoppingBody .nightKit .listLine small:last-child{color:#c7d6d6}
+.shoppingBody [data-toggle-night]{color:#ffce8b}
+.nightRations{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.nightRations button{display:flex;align-items:center;gap:5px;background:#ffffff0a;border:1px solid var(--hair);border-radius:5px;font-size:16px;padding:5px 9px}
+.nightRations button:hover,.nightRations button:focus-visible{background:#ffffff19}
+.nightRations .painted{width:35px;aspect-ratio:1;flex:none}
