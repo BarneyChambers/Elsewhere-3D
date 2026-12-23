@@ -36,6 +36,7 @@ import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {towerSkyline} from './commercial-towers.js'
+import {shareRoofVertices} from './horizon-indices.js'
 import {distantGables} from './chinese-gables.js'
 import {districtOutline} from './neighbourhood-view.js'
 import {halfSpan,canopy,addCrowns,survey,waterscapeColour} from './aerial.js'
@@ -342,7 +343,7 @@ export function panorama(land,origin,res=0,moved){
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
-  const tenants=tenantIndex(fs)
+  const tenants=tenantIndex(fs),roofVertex=shareRoofVertices(pos,colour,vertex)
   let buildings=regions.length?islandSkyline(regions,origin,vertex,indices,land.w.s):0
   for(const f of fs){
     if(f.isle)continue
@@ -360,7 +361,7 @@ export function panorama(land,origin,res=0,moved){
     const hall=civicBuilding(land.w,f,regional,plan,venue)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
-      towerSkyline(f,regional,base,height,levels,origin,vertex,indices,fs)
+      towerSkyline(f,regional,base,height,levels,origin,roofVertex,indices,fs)
       distantRoof(plan.accent,h,origin,vertex,indices)
       buildings++
       continue
@@ -387,7 +388,7 @@ export function panorama(land,origin,res=0,moved){
     }
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
     if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)
-    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
+    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,plan.shell||plan.parts?roofVertex:vertex,indices)
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     if(hall||venue)venueSkyline(hall||venue,h,origin,vertex,indices)
     buildings++
