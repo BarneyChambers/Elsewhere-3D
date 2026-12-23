@@ -1,6 +1,7 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {loggiaFaces} from './arabian-loggias.js'
+import {screenAboveYard} from './arabian-roof-screens.js'
 import {stoneEaves} from './arabian-stone-eaves.js'
 import {cornerStones,ridgeFaces} from './arabian-ridges.js'
 
@@ -188,6 +189,7 @@ export function hillFace(tile,a,w,finish,f){
   else{
     ridgeFaces(a,w,faceStone,tile)
     loggiaFaces(a,w,f,faceStone,null,tile,used,finish.wood)
+    if(w.index>=2)screenAboveYard(tile,f,a,w)
   }
   if(front){
     cornerStones(tile,a,w)
