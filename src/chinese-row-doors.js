@@ -1,3 +1,4 @@
+import {entryLight} from './chinese-entry-lights.js'
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 
@@ -68,7 +69,7 @@ export function rowHood(tile,a,w,width,depth){
   const foil=(a.seed>>>6)%3!==0?0x9a2c22:scale(paint,1.192)
   m.box(q(mid,depth*.5),y+2.569,width,.222,depth,paint,T.woodwork,u,true)
   m.panel(q(mid,depth+.012),u,y+2.574,width,.047,a.trim,T.woodwork)
-  n.flat(q(mid,.65*depth),u,y+2.561,dw-.187,.086,0xffe0a1,T.tube)
+  entryLight(tile,a,w,width,depth)
   for(const sign of sides){
     const x=mid+sign*(dw*.5+.116)
     m.panel(q(x,.229),u,y+.041,.184,2.528,paint,T.woodwork)
