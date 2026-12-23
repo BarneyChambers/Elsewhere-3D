@@ -305,6 +305,8 @@ Make a shopping list before you go out. In **Tab → Find items**, choose **Trac
 
 Open **List** from the guide or the star in **Inventory** to see what’s still missing. The list combines matching ingredients across recipes. Select a supply to see possible places to look. A star marks what you need in **Tab** and **Search**, including objects you can dismantle. Making a batch counts it off. An item target stays until you remove it, so the list can remind you to replace a used supply. Each survivor has a separate list of up to 12 targets.
 
+From **List**, open **Supply run** to plan up to three stops. A stop combines unsearched fittings behind one door, a parked vehicle or a known parcel. It shows which supplies you could find there, including materials recovered from another object. **Wider search** favours places with more chances to find what you need. In Survival with infected, **Short walk** is the default at night and during the final minute before sunset. You can switch between them. Choose **Mark on map** for one stop. Open the list after each search to plan from your new position.
+
 Choose **Nearby sources** to narrow the results to unsearched places within 480 metres. **Mark on map** points to a likely entrance or a loose find. You’ll have to search to learn what’s still there. For a crafting ingredient you’re missing, choose **Find** beside it. **Escape** restores your previous search.
 
 Press **E** to use the action shown. When several targets are in reach, use **[** and **]** to choose one or **Esc** to cancel your choice. If you leave supplies behind after searching, press **E** again from the same spot to reopen the container.

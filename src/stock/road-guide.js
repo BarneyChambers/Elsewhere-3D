@@ -79,8 +79,9 @@ function parked(g,identify){
   return offers.sort((a,b)=>a.target.distance-b.target.distance||a.target.key.localeCompare(b.target.key))
 }
 
-export function roadFinder(g,fixed,identify){
+export function roadFinder(g,fixed,identify,visit){
   const offers=parked(g,identify)
+  if(visit)for(const {target,ids} of offers)visit(target,ids)
   const near=new Map(fixed)
   for(const {target,ids} of offers)for(const id of ids){
     const old=near.get(id)

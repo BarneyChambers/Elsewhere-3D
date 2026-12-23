@@ -60,8 +60,35 @@ function line(g,{id,wanted,held,left},leads,parcels){
     <strong>${held} / ${wanted}</strong>${icon(left?'arrow':'check',16)}</button></li>`
 }
 
-export function shoppingPage(g,leads,parcels){
+function stopRow(stop,i){
+  const parts=stop.matches.map(({id,from,parcel})=>{
+    const detail=parcel?' · Parcel':from?' · From '+items[from].name:''
+    return `<span>${stamp(id)}${esc(items[id].name+detail)}</span>`
+  })
+  const location=stop.vehicle?' · Open '+stop.vehicle:''
+  return `<li class="supplyStop">
+    <small>Stop ${i+1} · ${readableDistance(Math.sqrt(stop.distance))} away${location}</small>
+    <h4>${esc(stop.name||'Unsearched supplies')}</h4>
+    <div>${parts.join('')}</div>
+    <button class="invButton gold" data-stop="${i}" aria-label="Mark stop ${i+1} on map">${icon('pin',15)} Mark on map</button>
+  </li>`
+}
+
+export function stopList(stops,near){
+  return `<div class="stopOptions">
+    <button class="invButton" aria-pressed="${near}" data-near="1">Short walk</button>
+    <button class="invButton" aria-pressed="${!near}" data-near="0">Wider search</button>
+  </div>
+  <p>${near?'Favour shorter trips between stops.':'Favour places with more ways to find your supplies.'}
+    Check each place for the items below. Stock varies.</p>
+  <ol>${stops.map(stopRow).join('')}</ol>`
+}
+
+export function shoppingPage(g,leads,parcels,stops=[],state={}){
   const {rows,need,missing}=shoppingPlan(g)
+  const route=stops.length&&state.stopsOpen
+  const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
+    ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
   const lines=[...need.values()].sort((a,b)=>Number(!!b.left)-Number(!!a.left))
   return `<div class="supplyBody shoppingBody">
     <section class="invPane invScroll" aria-label="Your targets">
@@ -71,8 +98,10 @@ export function shoppingPage(g,leads,parcels){
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>
     <section class="invPane invScroll" aria-label="Combined supplies">
-      <h2>${missing?'Still needed':need.size?'All packed':'Supplies'} <small>${missing?missing+' of '+need.size:''}</small></h2>
-      <p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
-      <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>
+      <header><h2>${route?'Supply run':missing?'Still needed':need.size?'All packed':'Supplies'}
+        <small>${!route&&missing?missing+' of '+need.size:''}</small></h2>${toggle}</header>
+      ${state.updated?'<p role="status">A stop changed. Check the new suggestions before marking one.</p>':''}
+      ${route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
+      <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>`}
     </section></div>`
 }
