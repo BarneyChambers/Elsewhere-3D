@@ -1,6 +1,7 @@
+import {fitRamps} from './junction-ramps.js'
 import {nodeLines} from '../Elsewhere/src/topology.js'
 import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
-import {add,bounds,clamp,dist,dist2,dot,hits,inShape,inside,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
+import {add,bounds,clamp,cross,dist,dist2,dot,hits,inShape,inside,intersection,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
 import {isLooseRoad,roadMaterials,roadSurface} from './road-profile.js'
 
 // The outer lips of a shallow fork can stay together for a whole block.
@@ -29,7 +30,7 @@ function crossWidth(rays,u){
 
 // A surveyed change of slope can be centimetres from a crossroads. Follow
 // the straight through it, stopping at a real bend or the next junction.
-function approach(f,i,step,nodes){
+function approach(f,i,step,nodes,beyondBend=false){
   const t=f.tags,p=f.p[i],u=unit(sub(f.p[i+step],p)),v=normal(u)
   let span=0
   let way=f,k=i,dir=step,connector=!!f.atGrade
@@ -49,7 +50,10 @@ function approach(f,i,step,nodes){
       // opposing long forks need to share the whole straight equally.
       const clearEnd=span>32&&!connector&&next.filter(r=>
         dot(u,unit(sub(r.f.p[r.i+r.step],q)))<-.89).length<2
-      span=clearEnd?span-16:span*.5
+      // Across a bend the other end sees a turn, so it cannot know
+      // about this junction or split the distance in half. Protect its
+      // full 16 m of turning space even on short connecting streets.
+      span=clearEnd?span-16:beyondBend?Math.min(span*.5,span-16):span*.5
       if(connector)span+=(crossWidth(nodes.get(key(p,100)),u)-crossWidth(next,u))*.5
       break
     }
@@ -71,21 +75,29 @@ function approach(f,i,step,nodes){
 // edges replaces the sharp intersection, with less sweep on tight streets.
 function corner(centre,a,b,angle){
   if(angle<.05||angle>Math.PI+.22)return
-  if(angle>Math.PI-.22)return {p:[],start:0,end:0}
+  // A compound junction can have slightly offset centre lines. Their
+  // tangent stations belong to the surveyed approaches, not an averaged
+  // centre. Project the displacement onto the two converging axes.
+  const offset=a.origin&&sub(b.origin,a.origin)
+  if(angle>Math.PI-.22){
+    if(offset&&Math.abs(cross(offset,a.u))>.05)return
+    return {p:[],start:0,end:0}
+  }
   const sin=Math.sin(angle),cos=Math.cos(angle)
-  const x=(b.w+a.w*cos)/sin,y=(a.w+b.w*cos)/sin
+  const x=(b.w+a.w*cos+(offset?cross(offset,b.u):0))/sin
+  const y=(a.w+b.w*cos+(offset?cross(offset,a.u):0))/sin
   // Nearly parallel two-way streets share a widening carriageway up
   // to the first point that can actually support an island between them.
   // Both branches must have the same two-way section at ground level.
   const fork=angle<.47
-  if(fork&&(Math.abs(a.w-b.w)>.01||a.w<3.15||a.w>=4||
+  if(fork&&(offset||Math.abs(a.w-b.w)>.01||a.w<3.15||a.w>=4||
     [a,b].some(arm=>!arm.lined||arm.connector||arm.oneWay||arm.lanes!==2)))return
   const limit=fork?forkReach:16
   const tangent=Math.min(5.5,clamp(Math.min(a.w,b.w),2.5,4.2)*(1+cos)/sin,
     Math.min(limit,a.span)-x-.1,Math.min(limit,b.span)-y-.1)
   if(tangent<.55||Math.min(x,y)+tangent<0)return
   const start=x+tangent,end=y+tangent,r=tangent*sin/(1+cos)
-  const v=normal(a.u),c=add(add(centre,a.u,start),v,a.w+r)
+  const v=normal(a.u),c=add(add(a.origin||centre,a.u,start),v,a.w+r)
   const count=Math.max(3,Math.ceil((Math.PI-angle)*r/.7)),p=[]
   for(let i=0;i<=count;i++){
     const turn=(angle-Math.PI)*i/count
@@ -113,9 +125,10 @@ function layout(centre,arms,signals,crosswalks){
     // A central leg cannot belong to two different forks. Its inner
     // lip must meet the nose, never the outside kerb of a second turn.
     if(left.fork&&right.fork)return
+    if(a.bend&&Math.min(left.end,right.start)<a.bend)return
     const depth=Math.max(left.end,right.start)
     if(depth<1||depth>a.span||depth>(left.fork||right.fork?forkReach:16))return
-    const mouth=add(centre,a.u,depth),v=normal(a.u)
+    const mouth=add(a.origin||centre,a.u,depth),v=normal(a.u)
     if(depth>left.end+.001)p.push(add(mouth,v,-a.w))
     if(depth>right.start+.001)p.push(add(mouth,v,a.w))
     p.push(...right.p)
@@ -157,6 +170,106 @@ function layout(centre,arms,signals,crosswalks){
   return {centre,p,box:bounds(p),surface:main.surface,arms,corners:corners.filter(c=>c.p.length)}
 }
 
+// Two turning areas can share the same pavement. Follow actual connecting
+// segments to the next crossing, including short survey samples. Nearby
+// streets without a common road must remain independent.
+function shortLink(ray,nodes){
+  const {f,i,step}=ray,p=f.p[i],w=Math.min(7.5,width(f.tags))
+  let length=0
+  for(let k=i+step;f.p[k];k+=step){
+    length+=dist(f.p[k-step],f.p[k])
+    if(length>w)return
+    const other=nodes.get(key(f.p[k],100))
+    if(!other||other.length<2)return
+    if(other.length>=3){
+      if(dist2(p,f.p[k])>.0001)return other
+      return
+    }
+  }
+}
+
+function groupAt(first,nodes,checked){
+  const members=new Set([first]),links=new Set()
+  let viable=true
+  for(const rays of members){
+    checked.add(rays)
+    for(const ray of rays){
+      if(ray.f.atGrade||ray.f.tags.highway==='motorway')viable=false
+      const next=shortLink(ray,nodes)
+      if(!next)continue
+      links.add(ray)
+      members.add(next)
+    }
+  }
+  if(!viable||members.size<2||members.size>8)return
+  const outer=[],points=[]
+  for(const rays of members){
+    const p=rays[0].f.p[rays[0].i]
+    if(points.some(q=>dist2(p,q)>8**2))return
+    points.push(p)
+    for(const ray of rays)if(!links.has(ray))outer.push(ray)
+  }
+  if(outer.length<3||outer.length>8)return
+  return {outer,points,members}
+}
+
+// Sometimes a side street changes bearing while still within the through
+// carriageway. Align the two tangent points with the first exposed length.
+// A bend outside that strip, a fork, or an intervening junction ends it.
+function bentTurn(rays,nodes,signals,crosswalks){
+  if(rays.some(({f})=>f.atGrade||f.tags.highway==='motorway'))return
+  const p=rays[0].f.p[rays[0].i],arms=[],points=[p]
+  for(const {f,i,step} of rays){
+    const a=approach(f,i,step,nodes)
+    const k=i+step,q=f.p[k],r=f.p[k+step]
+    if(!r||a.span>7.5||dist2(p,q)>7.5**2||nodes.get(key(q,100))?.length!==2||
+        !rays.some(b=>b.f!==f&&segDist2(q,p,b.f.p[b.i+b.step])<=(width(b.f.tags)*.5)**2)){
+      arms.push({...a,origin:p})
+      continue
+    }
+    const u=unit(sub(r,q)),change=dot(a.u,u)
+    if(change<.90||change>.99999){
+      arms.push({...a,origin:p})
+      continue
+    }
+    const exposed=approach(f,k,step,nodes,true),bend=dot(sub(q,p),u)
+    arms.push({...exposed,origin:add(q,u,-bend),span:exposed.span+bend,bend})
+    points.push(q)
+  }
+  if(points.length===1)return
+  const j=layout(p,arms,signals,crosswalks)
+  if(singleOutline(j,points))return j
+}
+
+// Require one simple outline containing every original crossing. If any
+// tangent failed to fit, retain the independent turn plans.
+function singleOutline(j,points){
+  if(!j||points.some(p=>!inShape(p,j)))return false
+  const ps=j.p,n=ps.length
+  for(let i=0;i<n;i++)for(let k=i+2;k<n;k++){
+    if(i===0&&k===n-1)continue
+    if(intersection(ps[i],ps[(i+1)%n],ps[k],ps[(k+1)%n]))return false
+  }
+  return true
+}
+
+function sharedTurns(nodes,reach,signals,crosswalks){
+  const checked=new Set(),plans=new Map()
+  for(const rays of nodes.values()){
+    if(rays.length<3||checked.has(rays)||!inside(rays[0].f.p[rays[0].i],reach))continue
+    const group=groupAt(rays,nodes,checked)
+    if(!group)continue
+    const {outer,points}=group
+    const arms=outer.map(({f,i,step})=>({...approach(f,i,step,nodes),origin:f.p[i]}))
+    // Choose a real node and retain any signal that governs this crossing.
+    const centre=points.find(p=>signals.some(q=>dist2(q,p)<.25))||points[0]
+    const j=layout(centre,arms,signals,crosswalks)
+    if(!singleOutline(j,points))continue
+    for(const member of group.members)plans.set(member,j)
+  }
+  return plans
+}
+
 // Work on full centre lines in the sector halo. The clipped traffic lanes
 // alone lose the opposite approach when a corner straddles a sector edge.
 export function planJunctions(fs,box){
@@ -186,13 +299,21 @@ export function planJunctions(fs,box){
   if(crossings)for(const [id,rays] of nodes){
     if(rays.length>=3&&rays.some(r=>r.f.tags.highway==='motorway')&&!rays.some(r=>r.f.atGrade))nodes.delete(id)
   }
+  const shared=sharedTurns(nodes,reach,signals,crosswalks)
   for(const rays of nodes.values()){
     if(rays.length<3||rays.length>8)continue
+    const compound=shared.get(rays)
+    if(compound){
+      if(hits(compound.box,pad(box,6))&&!out.includes(compound))out.push(compound)
+      continue
+    }
     const centre=rays[0].f.p[rays[0].i]
     if(!inside(centre,reach))continue
-    const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)
+    const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)||
+      bentTurn(rays,nodes,signals,crosswalks)
     if(j&&hits(j.box,pad(box,6)))out.push(j)
   }
+  fitRamps(fs,out)
   return out
 }
 

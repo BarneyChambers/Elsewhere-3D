@@ -268,7 +268,7 @@ function paintJunctions(ctx,junctions,o){
     ctx.fill(path({kind:'area',p:j.p},o))
     for(const c of j.corners)stroke(ctx,path(c,o),m,.33,136)
     for(const [index,a] of j.arms.entries()){
-      const centre=sub(j.centre,o)
+      const centre=sub(a.origin||j.centre,o)
       let point=basis(centre,a.u)
       // At a skew crossing one edge continues farther than the other.
       // Run each white line exactly to the start of its own bend.
@@ -278,6 +278,17 @@ function paintJunctions(ctx,junctions,o){
         const y=(i?1:-1)*(a.stripe/2-.09),edge=new Path2D()
         edge.moveTo(...point(start,y));edge.lineTo(...point(a.depth,y))
         stroke(ctx,edge,m,.18,193,wide?224:151)
+      }
+      // On wide skew turns one kerb may run several car lengths beyond
+      // the other. Bring the dashed divider to the short side, then leave
+      // the shared turning space clear.
+      if(a.origin&&a.edges&&a.w<4&&a.lanes===2&&!a.oneWay){
+        const start=Math.max(6.82,Math.min(...a.edges)+.34,a.mark?a.line:0)
+        if(a.depth-start>3.1){
+          const guide=new Path2D()
+          guide.moveTo(...point(start,0));guide.lineTo(...point(a.depth-.19,0))
+          stroke(ctx,guide,m,.185,195,-224,[1.45,1.81])
+        }
       }
       if(a.fork){
         // Only the outer lines survive on the shared section. One broken

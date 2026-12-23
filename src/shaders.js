@@ -1448,17 +1448,27 @@ void main(){
      albedo=mix(albedo,vec3(.127,.144,.164),.42)*.81;
    }else if(m==21){
      float rub=smoothstep(.31,.61,coarse.r+.49*grit+.61*broad);
-     albedo=mix(albedo,vec3(.46,.424,.37),.16+.43*rub);
+     albedo=mix(albedo,vec3(.36,.348,.332),.145+.328*rub);
      albedo*=.68+tar.r*1.11+grit;
    }else if(m==22){
-     // Cut-and-fill repairs vary in footprint and age by grid cell.
-     vec2 cellUV=uv*vec2(.39,.29);
+     // Stagger repairs across the road, leaving a worn tar seam around
+     // the new binder. Break up the spacing, corners and aggregate.
+     vec2 cellUV=uv*vec2(.341,.283);
      cellUV.x+=floor(cellUV.y)*.51;
-     float age=hash2(floor(cellUV));
-     vec2 margin=abs(fract(cellUV)-.5)-vec2(.19+.19*age,.41-.26*age);
-     float edge=max(margin.x,margin.y)+grit*.17;
-     float repair=(1.-smoothstep(-.012,.013,edge))*step(.57,age);
-     albedo*=1.08-repair*(.39+age*.18)+.1*grit;
+     vec2 cell=floor(cellUV);
+     float age=hash2(cell);
+     vec2 cut=vec2(hash2(cell+17.),hash2(cell.yx-31.));
+     vec2 shift=(cut-.5)*.208;
+     vec2 size=vec2(.118,.094)+vec2(.186,.178)*fract(cut.yx*4.13);
+     vec2 local=fract(cellUV)-.5-shift;
+     local.x+=local.y*(age-.65)*.395;
+     vec2 margin=abs(local)-size;
+     float edge=max(max(margin.x,margin.y),dot(margin,vec2(.71))+.021);
+     edge+=grit*.243+(coarse.g-.5)*.062+(tar.b-.27)*.082;
+     float area=step(.632,age);
+     float repair=(1.-smoothstep(-.021,.021,edge))*area;
+     float seam=(1.-smoothstep(.004,.019,abs(edge)))*area;
+     albedo*=1.023-repair*(.151+cut.x*.187)-seam*.146+.1*grit;
    }else if(m==23){
      vec3 chips=tex(4,uv*.93);
      albedo=mix(albedo,vec3(.52,.489,.405)*(.55+chips.r),.58);

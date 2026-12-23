@@ -5,9 +5,14 @@ import {roadSpace} from './roadside.js'
 // Yellow tactile paving lies immediately behind the kerb cut. Match both
 // edges to the local grade so the dots never hang above a sloping street.
 export function droppedKerb(tile,f){
-  const {u,side}=f.ramp,v=normal(u),p=add(f.p[0],v,.36*side)
-  tile.base.drape(tile,p,u,.024,1.76,.66,0xd1a961,T.slab)
-  for(const y of [-.162,.016,.194])for(let i=-4;i<=4;i++){
+  const adjusted=tile.junctions?.find(j=>j.landings?.has(f.id))
+  const landing=adjusted?.landings.get(f.id)
+  if(adjusted&&!landing)return
+  const u=landing?.u||f.ramp.u,v=normal(u),w=landing?landing.half*2:1.76
+  const p=landing?.centre||add(f.p[0],v,.36*f.ramp.side)
+  tile.base.drape(tile,p,u,.024,w,.66,0xd1a961,T.slab)
+  const count=Math.floor((w*.5-.074)/.187)
+  for(const y of [-.162,.016,.194])for(let i=-count;i<=count;i++){
     const mark=add(add(p,u,i*.187),v,y)
     tile.near.drape(tile,mark,u,.03,.072,.072,0xf0d38c,T.solid)
   }
