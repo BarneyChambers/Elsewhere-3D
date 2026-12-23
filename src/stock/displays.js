@@ -1,5 +1,6 @@
 import {hash,random} from '../geo.js'
 import {specialties,specialtyFor} from './specialties.js'
+import {stockVenue} from './workwear.js'
 
 // One loose item on a real work surface. Use the same departments as
 // the surrounding stock, but only the small things that fit on a table.
@@ -34,8 +35,9 @@ const lookup=(table,key)=>Object.hasOwn(table,key)?table[key]:null
 
 export function displayFor(room,place){
   // The ground-floor tenant does not own an apartment or office upstairs.
-  const tenant=room.level?null:lookup(venues,room.venue)??lookup(local,room.business)??
-    specialtyFor({venue:room.venue,business:room.business,fitting:'shelf'})
+  const venue=stockVenue(room)
+  const tenant=room.level?null:lookup(venues,venue)??lookup(local,room.business)??
+    specialtyFor({venue,business:room.business,fitting:'shelf'})
   const line=tenant??lookup(services,place)
   const stand=lookup(displays,line)
   if(!stand)return

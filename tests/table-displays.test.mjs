@@ -33,6 +33,7 @@ test('the venue takes precedence over broad civic and healthcare plans without r
       const choice=displayFor(room,place)
       assert.equal(choice.line,line,venue)
       assert.deepEqual(displayFor(structuredClone(room),place),choice)
+      assert.deepEqual(displayFor({...room,venue:undefined,storageFor:venue},place),choice)
       assert.equal(displayFor({...room,level:1},'meal'),undefined)
       assert.notEqual(displayFor({...room,level:1},'civic')?.item,'ticket')
       const f=generate(room,place)
