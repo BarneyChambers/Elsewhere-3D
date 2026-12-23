@@ -1,5 +1,6 @@
 import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {cheekCap,loggiaSoffit} from './russian-reveals.js'
 
 // Households enclose individual bays over time. The original concrete
 // tray, back wall and living-room window stay in place on every floor.
@@ -70,12 +71,14 @@ function balcony(tile,w,bay,plan,level){
   const glazed=!juliet&&roll(salt,4)<(renewed?.91:early?.46:loggia?.81:.65)
   const bars=juliet||!glazed&&roll(salt,5)<(early?.72:.29)
   const clad=glazed&&roll(salt,6)>(renewed?.91:.52)
-  const wall=clad?sheet[Math.floor(roll(salt,7)*sheet.length)]:accent
+  const tier=bay.cheeks&&(level===plan.start||(level-plan.start)%(plan.point?4:3)===0)
+  const wall=clad?sheet[Math.floor(roll(salt,7)*sheet.length)]:tier?bay.cheeks.colour:bay.infill??accent
   const skin=bars?T.iron:clad?T.seam:early?T.slab:T.wallTile
   const rail=bars?iron:glazed?0xd4d4c9:scale(wall,.61)
   const z=d-.048
-  m.flat(q(x,d*.5),u,base-.118,width,d,scale(concrete,.661),T.slab,width*.43,d*.43)
-  m.panel(q(x,d),u,base-.12,width,.181,concrete,T.slab,width*.39,.081)
+  if(bay.cheeks&&level===plan.start)loggiaSoffit(m,q,bay,base-.12,scale(concrete,.751))
+  else m.flat(q(x,d*.5),u,base-.118,width,d,scale(concrete,.661),T.slab,width*.43,d*.43)
+  m.panel(q(x,d),u,base-.12,width,.181,tier?bay.cheeks.colour:concrete,T.slab,width*.39,.081)
   if(bars||renewed||roll(salt,10)<=.57)
     m.panel(q(x,z),u,base+.056,width,.661,bars?iron:wall,skin,bars?Math.round(width/.147):width,bars?1:.661)
   else weathered(m,w,bay,base,z,wall,skin,salt,plan.wear)
@@ -99,18 +102,21 @@ export function loggiaStack(tile,w,plan,bay){
   const {q,u,y,dy,levels,top}=w,{left,right,x,width,depth:d}=bay
   const {loggia,concrete,accent,start,juliet}=plan
   const m=tile.base,n=tile.near
-  const bottom=y+start*dy-.12
+  const {cheeks}=bay,bottom=y+start*dy-.12
   if(loggia)for(const [edge,sign] of [[left,1],[right,-1]]){
-    m.wall(q(edge,.024),q(edge,d),bottom,top-bottom,scale(concrete,.79),T.precast,d*.39,(top-bottom)*.39)
-    m.panel(q(edge+.077*sign,d+.006),u,bottom,.154,top-bottom,concrete,T.slab)
+    const back=cheeks?q(sign>0?cheeks.left:cheeks.right):q(edge,.024)
+    m.wall(back,q(edge,d),bottom,top+.028-bottom,cheeks?.colour??scale(concrete,.79),T.precast,d*.39,(top-bottom)*.39)
+    m.panel(q(edge+.077*sign,d+.006),u,bottom,.154,top-bottom,cheeks?.colour??concrete,T.slab)
     n.wall(q(edge+.154*sign,.04),q(edge+.154*sign,d),bottom,top-bottom,scale(concrete,.63),T.slab)
   }
   for(let level=start;level<levels;level++)balcony(tile,w,bay,plan,level)
   if(juliet)return
   // Close off the underside and top of the last canopy. The step behind
   // the apron leaves the roof parapet and its rain outlet unobstructed.
-  m.flat(q(x,d*.5),u,top-.124,width,d,scale(concrete,.65),T.slab)
-  m.flat(q(x,d*.5),u,top+.028,width,d,0x606763,T.seam,width,d)
-  m.panel(q(x,d+.013),u,top-.128,width,.181,loggia?concrete:accent,T.slab)
-  for(const edge of [left,right])n.wall(q(edge,.04),q(edge,d),top-.124,.152,concrete,T.slab)
+  const head=cheeks?Math.max(.128,Math.min(.397,dy-2.588)):.128
+  m.flat(q(x,d*.5),u,top-head+.004,width,d,scale(concrete,.65),T.slab)
+  if(cheeks)cheekCap(m,q,bay,d,top+.028,0x606763,T.seam)
+  else m.flat(q(x,d*.5),u,top+.028,width,d,0x606763,T.seam,width,d)
+  m.panel(q(x,d+.013),u,top-head,width,head+.053,cheeks?.colour??(loggia?concrete:accent),T.slab)
+  if(!loggia)for(const edge of [left,right])n.wall(q(edge,.04),q(edge,d),top-.124,.152,concrete,T.slab)
 }

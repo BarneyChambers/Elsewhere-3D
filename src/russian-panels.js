@@ -1,5 +1,6 @@
 import {roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {crossWalls,insulatedOutline} from './russian-reveals.js'
 import {windowStyles} from './horizon-windows.js'
 import {facadeSpace,projection} from './facade-space.js'
 
@@ -71,33 +72,38 @@ export function estatePlan(a,w,d,exposed=0){
       stair={mid,width,left:mid-width*.5,right:mid+width*.5,rise,projection:Math.min(.441*gap,point?.799:.631)}
     }
   }
-  return {point,slab,early,masonry,loggia,renewed,wear,accent,concrete,juliet,seed,series,step,stacks,start,stair}
+  const plan={point,slab,early,masonry,loggia,renewed,wear,accent,concrete,juliet,seed,series,step,stacks,start,stair}
+  crossWalls(a,w,plan,exposed)
+  return plan
 }
 
 // Broad faces only. Each projecting stack has the same returns, top and
 // depth as its detailed wall, with the panorama's lit apartment material.
 export function estateOutline(a,w,base,height,d,quad,exposed=0,cap){
   const {q,levels}=w
-  const {stacks,concrete,accent,start,stair,seed,loggia,juliet}=estatePlan(a,w,d,exposed)
+  const plan=estatePlan(a,w,d,exposed)
+  const {stacks,concrete,accent,start,stair,seed,loggia,juliet}=plan
+  insulatedOutline(w,plan,base,height,quad,cap)
   const top=base+height,bottom=base+height*start/levels-.12
   // The tops of the two returns already supply all four corners of a
   // weather cap. Reuse them for the lid, even on an exposed upper floor.
-  const returns=(left,right,z,low,high,c,closed)=>{
-    const face=x=>quad(q(x),q(x,z),low,high,c)
-    const l=face(left),r=face(right)
+  const returns=(bay,z,low,high,c,closed)=>{
+    const back=bay.cheeks||bay
+    const face=x=>quad(q(back[x]),q(bay[x],z),low,high,back.colour??c)
+    const l=face('left'),r=face('right')
     if(closed)cap?.(l,r)
   }
   for(const b of stacks){
     const {left,right,depth:z}=b
     const style=loggia&&!juliet?windowStyles.loggia:windowStyles.balcony
     const high=top+(juliet?0:.028)
-    quad(q(left,z),q(right,z),bottom,high,scale(accent,1.31),6,{style,seed:seed+b.first,cols:b.last-b.first,start})
-    returns(left,right,z,bottom,high,scale(concrete,.791),!juliet)
+    quad(q(left,z),q(right,z),bottom,high,b.infill?scale(b.infill,1.293):scale(accent,1.31),6,{style,seed:seed+b.first,cols:b.last-b.first,start})
+    returns(b,z,bottom,high,scale(concrete,.791),!juliet)
   }
   if(!stair)return
   const {left,right,rise,projection:z}=stair
   const low=base+height/levels+(w.front&&w.store?.34:0)
-  returns(left,right,z,low,top+rise,scale(accent,.696),rise>0)
+  returns(stair,z,low,top+rise,scale(accent,.696),rise>0)
   quad(q(left,z+.014),q(right,z+.014),top-.305,top+rise,accent)
   const cols=Math.max(1,Math.round((right-left)*w.cols/w.len))
   quad(q(left,.125),q(right,.125),low,top-.305,accent,6,{style:windowStyles.landing,seed,cols,start:1,end:levels-.1})

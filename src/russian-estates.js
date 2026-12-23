@@ -1,5 +1,6 @@
 import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {cheekCap,insulatedBay} from './russian-reveals.js'
 import {loggiaStack} from './russian-loggias.js'
 import {streetSigns} from './regional-signs.js'
 import {tradeBlade} from './russian-signs.js'
@@ -73,29 +74,41 @@ function panels(tile,a,w,plan,raised){
 function landings(tile,w,plan){
   const {stair,accent,concrete}=plan
   if(!stair)return
-  const {q,u,y,dy,levels,top}=w,{left,right,mid,width,rise,projection:d}=stair
+  const {q,u,y,dy,levels,top}=w,{left,right,mid,width,rise,projection:d,cheeks}=stair
   const m=tile.base,n=tile.near
-  const bottom=y+dy+(w.front&&w.store?.34:0),edge=.131
+  const bottom=y+dy+(w.front&&w.store?.34:0),edge=cheeks?Math.min(.313,(plan.step-1.68)*.5-.247):.131
   for(const side of sides){
     const x=side===-1?left:right
-    m.wall(q(x,.022),q(x,d),bottom,top+rise-bottom,scale(accent,.696),T.precast,d*.39,(top-bottom)*.39)
+    const back=cheeks?q(side<0?cheeks.left:cheeks.right):q(x,.022)
+    m.wall(back,q(x,d),bottom,top+rise-bottom,cheeks?.colour??scale(accent,.696),T.precast,d*.39,(top-bottom)*.39)
     m.panel(q(x-side*edge*.5,d),u,bottom,edge,top+rise-bottom,concrete,T.slab)
     n.wall(q(x-side*edge,.016),q(x-side*edge,d),bottom,top-bottom,accent,T.wallTile,d,top-bottom)
   }
   for(let j=1;j<levels;j++){
     const base=y+j*dy
-    const low=j===1?bottom:base-.22
+    const low=j===1?bottom:base-(cheeks?Math.min(.436,dy-2.588):.22)
     m.panel(q(mid,.125),u,low,width,base+.682-low,accent,T.wallTile,width,base+.682-low)
     m.panel(q(mid,d-.013),u,base+.626,width,.071,concrete,T.slab)
     m.flat(q(mid,d*.5),u,base+.639,width,d,scale(concrete,.752),T.slab)
+    // Mirrored ceramic inlays are confined to the solid spandrel.
+    if(cheeks&&j>1){
+      const step=width*.186,shift=step*((j+plan.series)%2?1:-1)
+      for(const x of [mid-step,mid+step]){
+        const pt=(l,h)=>at(q(x+l,.143),base+h)
+        n.quad(pt(-step*.5-shift*.5,-.184),pt(-step*.5+shift*.5,.514),
+          pt(step*.5+shift*.5,.514),pt(step*.5-shift*.5,-.184),concrete,T.wallTile,step,.698)
+      }
+    }
   }
   const z=top+rise
   m.panel(q(mid,d+.014),u,top-.305,width,rise+.305,accent,T.wallTile,width,rise+.305)
   m.flat(q(mid,d*.5),u,top-.304,width,d,scale(concrete,.69),T.slab)
   if(!rise)return
-  m.panel(q(mid,.083),u,top,width,rise,concrete,T.slab)
+  if(cheeks)m.wall(q(cheeks.left),q(cheeks.right),top,rise,concrete,T.slab)
+  else m.panel(q(mid,.083),u,top,width,rise,concrete,T.slab)
   m.panel(q(mid,d+.024),u,z-.563,width-.406,.414,steel,T.louver)
-  m.flat(q(mid,d*.5),u,z,width,d,steel,T.seam)
+  if(cheeks)cheekCap(m,q,stair,d,z,steel,T.seam)
+  else m.flat(q(mid,d*.5),u,z,width,d,steel,T.seam)
   m.panel(q(mid,d+.029),u,z-.111,width,.113,concrete,T.slab)
 }
 
@@ -172,6 +185,7 @@ export function estateWall(tile,f,a,w){
   const plan=estatePlan(a,w,w.fabric,exposed)
   panels(tile,a,w,plan,w.gap<.315?exposed:0)
   landings(tile,w,plan)
+  insulatedBay(tile.base,w,plan)
   for(const bay of plan.stacks)loggiaStack(tile,w,plan,bay)
   if(w.gap<.315)return
   const walkup=timberWalkup(a.quarter)
