@@ -23,15 +23,15 @@ export function hoop(frame,height){
 
 // The outdoor stand shares the gym backboard and ring. Store the fine
 // weave in the near batch when a court is seen across several streets.
-export function basket({box,m,pt,bar,threads=m},level=3.05,H=1.05){
+export function basket({box,m,pt,bar,threads=m,paint=navy},level=3.05,H=1.05){
   const W=H>1?1.8:1.44,bottom=level-.15
-  box(0,-.092,bottom,W,.084,H,navy,T.enamel)
+  box(0,-.092,bottom,W,.084,H,paint,T.enamel)
   box(0,-.048,bottom+.042,W-.084,.018,H-.084,white,T.solid)
   for(const s of [-1,1]){
     box(s*.282,-.031,level-.012,.04,.018,.45,red,T.enamel)
     box(0,-.031,level+.192+s*.204,.604,.019,.044,red,T.enamel)
   }
-  box(0,-.083,bottom-.025,W+.016,.177,.086,navy,T.cloth)
+  box(0,-.083,bottom-.025,W+.016,.177,.086,paint,T.cloth)
   box(0,.016,level-.143,.236,.079,.185,red,T.enamel)
   box(0,.106,level-.065,.163,.122,.052,red,T.enamel)
   for(const s of [-1,1])bar(s*.067,.058,level-.127,s*.095,.245,level-.006,.012,red)

@@ -664,6 +664,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Chinese market medallions](src/chinese-market-paving.js)
 - **Tests** [Chinese market shade](tests/chinese-market-shade.test.mjs) · [Chinese market paving](tests/chinese-market-paving.test.mjs)
 - **Tests** [Chinese market stalls](tests/chinese-market.test.mjs) · [Chinese market clocks and fountains](tests/chinese-market-hubs.test.mjs)
+- **Source** [Chinese outdoor sports posts and basketball stands](src/chinese-sports.js)
+- **Tests** [Chinese court equipment and clear lanes](tests/chinese-sports.test.mjs)
 - **Source** [Chinese park and school swings](src/chinese-playgrounds.js)
 - **Tests** [Chinese play areas, slope and real crossings](tests/chinese-playgrounds.test.mjs)
 - **Tests** [Chinese park courts](tests/chinese-parks.test.mjs) · [Chinese trees and distant foliage](tests/chinese-trees.test.mjs)
