@@ -1,6 +1,7 @@
 import {at,add,normal,clamp,hash,TAU,scale} from './geo.js'
 import {T} from './mesh.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
+import {coveredTank,coveredTankOutline} from './russian-roof-services.js'
 import {apartmentTank,apartmentTankOutline} from './chinese-roof-tanks.js'
 
 const rust=0x985c42,deep=0x353b3c,lead=0x526364,zinc=0x829093,ivory=0xd8be96
@@ -69,6 +70,7 @@ function bays(plan,draw){
 }
 export {bays as roofBays}
 export function worksHorizon(plan,point,indices){
+  if(plan.russian)return coveredTankOutline(plan,point,indices)
   if(plan.chinese)return apartmentTankOutline(plan,point,indices)
   const {p,u,r,type,apex,paint,neck,s}=plan,q=local(plan)
   if(type==='northlight'){
@@ -265,6 +267,7 @@ const model={tank,stack,northlight,mast:antenna,plant}
 export function worksRoof(tile,t,y,reserve){
   if(!t)return
   serviceDeck(tile,t,y,reserve)
+  if(t.russian)return coveredTank(tile,t,y)
   if(t.chinese)return apartmentTank(tile,t,y)
   model[t.type](tile,t,y)
 }
