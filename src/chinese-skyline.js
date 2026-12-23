@@ -1,6 +1,7 @@
 import {estateCap} from './chinese-estate-caps.js'
 import {transfer,beamDrop} from './chinese-estate-wings.js'
 import {laneGable} from './chinese-lane-gables.js'
+import {laneEnds} from './chinese-lane-ends.js'
 import {estateFrame} from './chinese-estate-frames.js'
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
@@ -185,6 +186,7 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
     w.dy=height/levels
     w.top=base+height
     if(w.front&&a.lane==='shikumen')laneGable(a,w,roof,null,draw)
+    else if(!w.front&&a.lane)laneEnds(a,w,roof,null,draw)
     if(home)housing(a,w,draw)
     else terraces(a,w,draw)
     if(!home&&!far&&i===4&&f.p.length===8&&rearYard(f)){
