@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {fileURLToPath} from 'node:url'
 import {World} from '../Elsewhere/src/world.js'
 import {hash,tile} from '../src/geo.js'
+import {surfaceGoods} from '../src/stock/sources.js'
 import {displays} from '../src/stock/displays.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {upperRoom} from '../src/interior.js'
@@ -64,7 +65,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -75,6 +76,14 @@ export function survey(radius){
       if(site)reached.add(site)
       const bag=stockFor(f,key)
       checkSource(f,bag,key)
+      const publicIds=surfaceGoods(f)
+      if(publicIds){
+        report.publicSources++
+        for(const id of Object.keys(bag)){
+          assert.ok(publicIds.includes(id),f.id+' · '+f.name+' · missing guide entry for '+id)
+          report.publicStacks++
+        }
+      }
       const line=specialtyFor(f)
       if(f.displayLine){
         const row=report.displays[f.displayLine]??={}
@@ -130,6 +139,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   if(flags.includes('--json'))console.log(JSON.stringify(s,null,2))
   else{
     console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
+    console.log(s.publicStacks+' stacks matched the guide at '+s.publicSources+' public sources')
     console.table(s.sources)
     console.table(s.workwear)
     console.log(Object.keys(s.displays).length+' worktop assortments sampled')

@@ -5,20 +5,14 @@ import {cap} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {benefitLine} from './recipe-panel.js'
-import {guideItems,matchingGoods,outfitPieces} from './stock/guide.js'
+import {guideItems,matchingGoods,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads} from './stock/sources.js'
 
 const size=30
-const labels=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
-  'Unpack','Salvage','Make','Look in','Specialists','Recover','Shops and services','Street stalls','Household yards',
-  'Recordings','Stockrooms','Infected pockets']
-function locations(row){
+function locations(row,query){
   let count=0
   const more=[],main=[]
-  for(const label of labels){
-    const locations=row.sources.get(label)
-    if(!locations)continue
-    const list=[...locations]
+  for(const {label,list} of sourceGroups(row,query)){
     const heading='<b>'+esc(label)+'</b>'
     if(main.length<3){
       main.push('<li>'+heading+esc(list.slice(0,3).join(' · '))+'</li>')
@@ -68,7 +62,7 @@ function detail(g,row,leads,state){
   return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
     <p>${esc(item.note||'')}</p>${benefitLine(item)}${local}${actions}
-    <h3>Where to look</h3>${locations(row)}${related(g,row,state)}`
+    <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
 }
 
 export function supplyGuide(app){

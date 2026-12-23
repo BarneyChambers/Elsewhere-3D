@@ -25,6 +25,7 @@ export const pools=lists({
 })
 export const storageDraw='satchel satchel jacket cargo cargo coat vest pack ruck'.split(' ')
 const storageChance={clothes:.76,bag:.18,home:.08,crate:.08}
+export const hasStorageDraw=kind=>Object.hasOwn(storageChance,kind)
 const guaranteed={woodland:'wood',parts:'parts',garden:'seed'}
 
 export function handful(id,seed,skill,pool,low,high){

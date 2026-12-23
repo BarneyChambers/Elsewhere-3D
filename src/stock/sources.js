@@ -1,9 +1,12 @@
+import {cargoFor} from '../delivery.js'
+import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
 import {displays} from './displays.js'
 import {gatheringFor,harvests} from './gathering.js'
 import {dist2} from '../geo.js'
 import {newGrowth} from '../fieldwork.js'
 import {items,preparations} from '../items.js'
 import {outfits,rewards} from '../professions.js'
+import {classics} from '../classics.js'
 import {companies} from '../companies.js'
 import {yardFinds} from '../yard-finds.js'
 import {stalls} from '../yard-stock.js'
@@ -101,6 +104,19 @@ export function sourceIndex(){
   for(const [key,ids] of Object.entries(stallItems))add(ids,'Street stalls',stalls[key].name)
   for(const ids of Object.values(homes))add(ids,'Look in','Household shelves')
   add(storageDraw,'Look in','Clothes rails and bags')
+  for(const [model,{tune}] of classics.entries()){
+    const cargo=cargoFor({kind:'car',vehicle:true,model:model+4})
+    if(cargo?.personal)add(cargo.personal,'Vehicle boots',tune.name)
+  }
+  for(const [kind,label] of [['car','Vehicle boots'],['bag','Travel bags']]){
+    add(travel[kind],'Look in',label)
+  }
+  for(const [place,label] of Object.entries(tradeNames)){
+    const {consignment}=extrasFor({place,fitting:'shelf'},trades[place])
+    if(consignment)add(consignment,'Occasional deliveries',label)
+  }
+  add(mementos,'Look in','Household keepsakes')
+  add(homeDeliveries,'Occasional deliveries','Household shelves')
   add(motoring.motor,'Look in','Motor suppliers')
   add(motoring.car,'Look in','Vehicle boots')
   add(motoring.hardware,'Look in','Hardware stores')
@@ -146,26 +162,18 @@ export function surfaceGoods(f,regrown=false){
   if(f.stall)return own(stallItems,f.stall)
   if(f.gathering&&gatheringFor(f))return harvestItems[f.gathering]
   if(f.pickup)return [f.pickup]
-  if(f.storage&&!f.vehicle&&f.fitting!=='fridge')return
+  if(privateStorage(f))return
   const clothes=f.workwear&&acceptsClothes(f)?uniforms[f.workwear]:null
-  if(clothes&&['wardrobe','clothing','cabinet'].includes(f.fitting))
-    return ['wardrobe','rail'].includes(f.workwear)?clothes.concat(storageDraw):clothes
+  if(clothes&&uniformCase(f))
+    return extraLuggage(f)?clothes.concat(storageDraw):clothes
   const tools=surfaceEquipment(f)
   const line=specialtyFor(f)
   if(line)return specialtyItems[line].concat(clothes??[],tools??[])
   const pool=fixtureStock(f)
-  const ids=pool?[...pool]:[...own(yardItems,f.kind)??own(pools,f.kind)??[],...own(wild,f.kind)??[]]
+  const ids=[...(pool??own(yardItems,f.kind)??own(pools,f.kind)??[])]
   if(clothes)ids.push(...clothes)
   if(tools)ids.push(...tools)
-  if(f.post||f.issue)return ids
-  if(f.fitting==='wardrobe'||f.fitting==='clothing'||!pool&&['bag','home','crate','clothes'].includes(f.kind))ids.push(...storageDraw)
-  const counter=f.fitting==='shelf'||f.fitting==='dispatch'
-  const company=counter&&own(companies,f.company)
-  if(company)ids.push(...company.products)
-  if(f.kind==='car')ids.push(...motoring.car,...music)
-  if(counter&&(f.company===0||f.place==='auto'))ids.push(...motoring.motor)
-  if(counter&&(f.company===7||['radio','lateShow','electronics'].includes(f.place)))ids.push(...music)
-  if(f.fitting==='till')ids.push('coins')
+  possibleExtras(extrasFor(f,pool),ids)
   return ids
 }
 
