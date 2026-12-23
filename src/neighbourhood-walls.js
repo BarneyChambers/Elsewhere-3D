@@ -1,14 +1,24 @@
 import {facadeSpace} from './facade-space.js'
 import {estateHousing,housingWall} from './chinese-housing.js'
+import {quayWall} from './chinese-waterfront.js'
 import {laneWall} from './chinese-lanes.js'
+import {estateApartment} from './russian-panels.js'
+import {estateWall} from './russian-estates.js'
+import {courtyardQuarter,courtyardWall} from './arabian-houses.js'
+import {timberHome} from './russian-verges.js'
+import {timberWall} from './russian-timber.js'
 import {ringsIntersect} from './geo.js'
 
 // The room owns its openings and collision. Select one exterior for a
 // street before drawing any window cases. A tenant's display and the
 // ground entrance remain attached to the door in the room builder.
-export function exterior(a){
+export function exterior(a,venue){
   if(estateHousing(a))return housingWall
+  if(a?.quay)return quayWall
   if(a?.lane)return laneWall
+  if(estateApartment(a?.quarter))return estateWall
+  if(!venue&&courtyardQuarter(a))return courtyardWall
+  if(timberHome(a?.quarter))return timberWall
 }
 
 // A folded or L-shaped frontage can face its own return. Test the actual

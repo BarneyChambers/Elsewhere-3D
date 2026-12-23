@@ -53,6 +53,7 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {buildLandings} from './chinese-landings.js'
 import {backyards,vergeClumps} from './backyards.js'
 import {StreetDebris} from './street-debris.js'
 import {planJunctions} from './junctions.js'
@@ -401,11 +402,12 @@ class Sector {
     parkHomeCars(this)
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
+    const banks=this.landingSites||this.quayBridges
     const clumps=this.district&&this.rooms.length?[]:null
     forestFloor(this,vegetation(this,null,clumps))
     fruitStems(this)
     this.debris?.finish(this)
-    if(this.riverFlow)buildRiverCover(this)
+    if(this.riverFlow&&!banks)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
       else buildBankCover(this,site)
@@ -415,8 +417,16 @@ class Sector {
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
     const yards=backyards(this)
-    if(clumps)vergeClumps(this,clumps,yards)
+    if(clumps&&!banks)vergeClumps(this,clumps,yards)
     harvest(this)
+    if(banks){
+      const occupied=buildLandings(this)
+      if(this.bankShrubs)for(const bush of this.bankShrubs){
+        if(!occupied(bush.p,bush.r)||this.containers.some(c=>c.p===bush.p))bush.draw()
+      }
+      if(clumps)vergeClumps(this,clumps.filter(c=>!occupied(c.p,c.width*.5)),yards)
+      if(this.riverFlow)buildRiverCover(this,occupied)
+    }
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
@@ -454,6 +464,8 @@ class Sector {
   }
   finish(mask){
     this.labelAtlas?.finish()
+    // Append transparent outer panes after all breakable window slots.
+    if(this.weatherGlass)for(const pane of this.weatherGlass)this.glass.panel(...pane)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     if(this.labelAtlas?.omitted){
       out.omittedSigns=this.labelAtlas.omitted

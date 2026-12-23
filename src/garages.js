@@ -1,12 +1,14 @@
 import {T,Batch} from './mesh.js'
 import {add,at,hash,scale} from './geo.js'
 import {garageDrop,shutterHeight} from './garage-space.js'
+import {courtyardHome,courtyardShutter,shutterFrieze} from './arabian-gates.js'
 
 // One shared mesh per finish. The roller winds into its housing, keeping
 // the lower rail parallel to the ground and the whole driveway unobstructed.
 export const shutterWidth=3.7
 const doors=[0x7d8375,0x537267,0xa48e70,0xa3a8a3,0x7f898e,0x516675,0x774531,0x35403e,0xdbc9a9]
 export function shutter(index){
+  if(index>=doors.length)return courtyardShutter(index-doors.length,shutterWidth,shutterHeight)
   const m=new Batch(),u=[1,0],w=shutterWidth,h=shutterHeight
   const premium=index>=6,worn=index<3,style=index%3
   const c=doors[index]
@@ -109,7 +111,8 @@ export function openGarage(tile,room,g,style){
   const button=control(n,add(p,u,side*(.5*w+.268)),u,out,y)
   const post=add(add(p,u,side*(g.width*.5-.069)),out,-.478)
   const inner=control(n,post,out,u.map(v=>-v*side),y)
-  const shutters=tile.shutters??=[],finish=(tier+1)*3+hash(id,tile.seed)%3
+  const local=courtyardHome(room.district)
+  const shutters=tile.shutters??=[],finish=(tier+1)*3+hash(id,tile.seed)%3+(local?doors.length:0)
   shutters.push({p,u,out,w,y,a,b,id,room:room.id,finish,roller:true,button,inner,kind:'home',name:'Garage'})
   tile.solid(a,b,y-.08,h+.08,id)
   tile.solid(a,b,y+h,room.top-y-h)
@@ -122,5 +125,6 @@ export function openGarage(tile,room,g,style){
   m.box(add(p,out,.072),y+h,w+.41,.219,.412,metal,T.metal,u)
   m.box(add(p,out,.096),y+h+.18,w+.593,.08,.513,style.trim,T.slab,u,true)
   n.box(add(p,out,.208),y+h-.038,1.208,.036,.106,0xfad389,T.light,u,true)
+  if(local)shutterFrieze(tile,g,style,y+h)
   workshop(tile,room,g,metal)
 }

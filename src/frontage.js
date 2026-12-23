@@ -54,7 +54,7 @@ function windowGarden(m,q,u,x,y,seed){
 
 // Flat slats are resolved in the material, with full-depth projecting
 // boards at close range. A separate random stream preserves all openings.
-export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade){
+export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade,boxOnly=false){
   const {paint,stain,r}=o,n=tile.near,m=tile.base
   const clearance=(dx-w)/2-.124
   if(level<4&&o.shutters&&clearance>.258){
@@ -64,7 +64,9 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid,
       if(front&&!level&&Math.abs(cx-mid)<1.109+board*.5)continue
       const lost=r()<.048
       if(lost)continue
-      louvres(m,q(cx,.082),u,base,board,h,scale(stain,r(.873,1.177)),s,shade)
+      const finish=scale(stain,r(.873,1.177))
+      if(boxOnly)continue
+      louvres(m,q(cx,.082),u,base,board,h,finish,s,shade)
       if(!level){
         n.wall(q(edge,.004),q(edge,.082),base,h,scale(stain,.64),T.wood)
         n.wall(q(edge+s*board,.082),q(edge+s*board,.009),base,h,scale(stain,.91),T.wood)
@@ -72,7 +74,7 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid,
       }
     }
   }
-  if(level<3)n.panel(q(x,.13),u,base+h-.01,w+.19,.081,paint,T.wood,.57,.033)
+  if(!boxOnly&&level<3)n.panel(q(x,.13),u,base+h-.01,w+.19,.081,paint,T.wood,.57,.033)
   if(o.box&&level<2&&!store&&w>1.18&&r()<.49&&(!front||level||Math.abs(mid-x)>w+1.5)){
     const p=q(x,.327),[width,height,depth]=gardenProps.planter,y=base-.344
     // Shared walls and narrow returns can put a neighbour's window box
@@ -106,25 +108,27 @@ export function portico(tile,g,d){
   // (including their posts, shadows and clearances) on larger gardens.
   const regional=(district?.chinese||district?.lang==='ar')&&architecture(tile.world,f)
   const local=(regional?.chinese||regional?.medina)&&regional
-  if(local&&!posts)return
-  const {stain,paint}=local?{stain:local.medina?local.trim:0x70655d,paint:local.ink}:decoration(f,tile.seed)
+  const cover=tile.porchCovers?.get(d)
+  if((local||cover)&&!posts)return
+  const {stain,paint}=cover??(local?{stain:local.medina?local.trim:0x70655d,paint:local.ink}:decoration(f,tile.seed))
   const tall=posts&&!long&&r()<.68
   const deep=posts?depth:clamp(depth,.52,.945)
   const timber=scale(stain,.75)
   const roof=r.pick([0x37494c,0x665449,0x95372a,0x3b686c,0x323e53])
-  const h=2.532
+  const concrete=cover&&!cover.timber
+  const h=2.532,post=concrete?T.metal:T.wood
   if(posts){
     // Keep the walkable top level with the floor, with a low stone lip.
     g.deck=g.reserve(q(0,deep*.5),half*2,deep+.154)
-    m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,local?0x948b7f:0xad9275,local?T.ashlar:T.wood,u)
-    n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,T.wood,u)
+    m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,local||concrete?0x948b7f:0xad9275,local?T.ashlar:concrete?T.slab:T.wood,u)
+    n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,post,u)
     for(const s of [-1,1]){
       const x=s*corner,z=deep-.174,p=q(x,z)
-      m.box(p,y-.06,.133,h+.106,.137,paint,T.wood,u)
-      m.box(p,y-.117,.257,.832,.256,stain,local?T.ashlar:T.wood,u)
-      for(const lift of [.047,.72,h-.176,h-.104])n.box(p,y+lift,.286,.068,.297,paint,T.wood,u)
-      n.beam(point(x,z,h-.573),point(x-s*.46,z,h-.042),.062,paint,T.wood,4)
-      n.beam(point(x,z,h-.573),point(x,z-.498,h-.042),.062,paint,T.wood,4)
+      m.box(p,y-.06,.133,h+.106,.137,paint,post,u)
+      m.box(p,y-.117,.257,.832,.256,stain,local?T.ashlar:concrete?T.slab:T.wood,u)
+      for(const lift of [.047,.72,h-.176,h-.104])n.box(p,y+lift,.286,.068,.297,paint,post,u)
+      n.beam(point(x,z,h-.573),point(x-s*.46,z,h-.042),.062,paint,post,4)
+      n.beam(point(x,z,h-.573),point(x,z-.498,h-.042),.062,paint,post,4)
       tile.solid(p,p,y-.1,h+.1,null,.135)
       tile.solids.at(-1).garden=true
       tile.yardSpace.push([p,.19,.19,u])
@@ -132,6 +136,11 @@ export function portico(tile,g,d){
     tile.shadows.push([q(0,deep*.53),half+.37,deep*.84,Math.atan2(u[1],u[0])])
   }else{
     for(const s of [-1,1])n.beam(point(s*corner,.05,h-.41),point(s*corner,deep-.04,h-.05),.042,stain,T.wood,4)
+  }
+  if(cover){
+    cover.width=half*2
+    cover.depth=deep
+    return
   }
   if(local?.medina){
     m.box(q(0,deep-.157),y+h-.043,half*2,.127,.177,paint,T.wood,u,true)

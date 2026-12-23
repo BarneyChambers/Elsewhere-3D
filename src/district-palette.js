@@ -1,5 +1,7 @@
 import {T} from './surfaces.js'
 import {scale} from './geo.js'
+import {estateApartment} from './russian-panels.js'
+import {timberHome} from './russian-verges.js'
 
 // Turn the surveyed wall material into a local finish. The three columns
 // are masonry or render, edge trim and doors. Long streets share suppliers,
@@ -49,6 +51,22 @@ function lanePalette(a,form,material){
   a.trim=(old?[0x504c46,0x494445,0x675b4c]:[0xd1c6b0,0xf1dfc3,0xc7bcb0])[(block>>>9)%3]
 }
 
+// A timber frame can have lime infill between the uprights. Leave some
+// boards exposed and retain the grey brick and taller concrete walk-ups.
+function quayPalette(a,material){
+  const {seed,block}=a
+  const brick=material==='brick',timber=material==='wood'||material==='bamboo'
+  const boards=timber&&(seed>>>8)%5===0
+  const modern=material==='concrete'||a.quarter.form==='office'
+  a.quay=modern?'walkup':timber?'timber':brick?'brick':'lime'
+  const wall=brick?[0x767574,0x85837d,0x717374,0x976857]:boards?[0x764a35,0x805339,0x654735,0x795344]:
+    [0xeeeade,0xf3f1e7,0xebe7dc,0xe3e3d9]
+  a.c=scale(wall[(block+(seed>>>12)%3)%4],.931+.01*((seed>>>6)%11))
+  a.tex=brick?T.brick:boards?T.siding:modern?T.precast:T.limewash
+  a.ink=[0x392820,0x452f26,0x3b3130,0x4b291c,0x302a26][(seed>>>9)%5]
+  a.trim=[0x694530,0x5d4034,0x593c32,0x354841,0x7d3727][(block+(seed>>>17)%3)%5]
+}
+
 // Used by both the skyline batch and the full collision tile.
 export function districtPalette(a,quarter,material){
   const {seed,block}=a
@@ -65,6 +83,18 @@ export function districtPalette(a,quarter,material){
         district==='estate'||district==='gardens'||district==='workUnits'?T.precast:T.plaster
     }
   }
+  if(timberHome(quarter)){
+    if(material==='brick')field=[0xb56d54,0x965646,0xac775a,0xb5806a]
+    else if(material==='stone'||material==='concrete')field=palette.estate[0]
+    else if(material&&material!=='wood')field=[0xe0c08a,0xbfcbb8,0xc9a57e,0xc5b395,0xb5c5c8]
+  }
+  if(estateApartment(quarter)&&!glazed){
+    // A walk-up can share a street with wooden cottages. Keep its own
+    // render, brick or concrete skin across town climate boundaries.
+    [field,trim,ink]=palette.estate
+    if(material==='concrete'||!material)a.tex=T.precast
+    if(material==='brick')field=[0xb28a6e,0xbb7760,0xc99b86,0xb2664c]
+  }
   const lot=(seed>>>12)%(seed%5?3:field.length)
   a.c=scale(field[(block+lot)%field.length],.914+((seed>>>5)%16)*.01)
   a.trim=scale(trim,.938+((seed>>>21)%11)*.01)
@@ -75,6 +105,7 @@ export function districtPalette(a,quarter,material){
     a.chinese=({lilong:'lane',quay:'wharf',arcade:'lane'})[district]||'avenue'
     a.infill=material==='plaster'
     if(district==='lilong')lanePalette(a,form,material)
+    if(district==='quay'&&!glazed)quayPalette(a,material)
     a.roof=[0x36393b,0x4a4b4d,0x464547,0x343332][seed%4]
   }else if(region==='ar'){
     a.medina=district!=='souk'&&district!=='boulevard'&&district!=='depot'

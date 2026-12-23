@@ -1,3 +1,5 @@
+import {courtyardQuarter} from './arabian-houses.js'
+import {courtyardCrown,courtyardRoof} from './arabian-roofs.js'
 import {officeCrown} from './commercial-towers.js'
 import {roofPlan} from './roofline.js'
 import {laneRoof} from './chinese-gables.js'
@@ -217,14 +219,19 @@ export function cityRoof(f,p,a,levels){
     }
   }
   if(!a.medina&&a.family==='glass'&&a.office&&levels>=5&&!a.publicHall)plan.utility=undefined
-  if(plan.utility)return plan
-  if(!f.tags['roof:material']){
+  const court=courtyardQuarter(a)
+  if(plan.utility&&!court)return plan
+  if(!plan.utility&&!f.tags['roof:material']){
     plan.colour=a.roof
     for(const part of plan.parts||[])part.colour=a.roof
     if(plan.rise)plan.skin=a.family==='tile'||a.chinese?T.clay:['timber','stone','veranda'].includes(a.family)?T.seam:null
   }
-  if(a.lane)laneRoof(f,a,plan)
-  plan.accent=rooftop(f,a,p,plan,levels)
+  if(a.lane||a.quay)laneRoof(f,a,plan)
+  if(a.quay&&plan.rise&&f.tags['roof:material']==='metal'){
+    plan.colour=a.roof
+    for(const part of plan.parts||[])part.colour=a.roof
+  }
+  plan.accent=court?courtyardRoof(f,a,plan,levels):rooftop(f,a,p,plan,levels)
   return plan
 }
 
@@ -277,6 +284,7 @@ export function distantRoof(accent,y,origin,vertex,indices){
 }
 export function raisedRoof(tile,accent,base){
   const {p,u,bands,sides,feature}=accent,m=tile.base,n=tile.near
+  if(feature==='barjeel'||feature==='summerRoom')return courtyardCrown(tile,accent,base)
   let prev
   rings(accent,(ring,mat,c)=>{
     for(const q of ring)q[1]+=base
