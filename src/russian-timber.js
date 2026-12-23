@@ -1,6 +1,7 @@
 import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {joinery,timberVerge,verges} from './russian-verges.js'
+import {sweptCottage,sweptEnds} from './russian-eaves.js'
 import {timberOpening} from './russian-casings.js'
 import {streetSigns} from './regional-signs.js'
 import {tradeBlade} from './russian-signs.js'
@@ -137,6 +138,7 @@ export function timberWall(tile,f,a,w){
   const ends=verges(w,w.roof,a)
   wall(tile,a,w,t,ends)
   for(const end of ends)timberVerge(tile,w,end,t)
+  if(sweptCottage(a,w.roof))sweptEnds(w,w.roof,a,t,w.top,p=>p,(...args)=>tile.base.quad(...args),tile)
   if(w.open&&!w.dock){
     for(const o of w.windows)timberOpening(tile,w,t,o,a.seed)
     if(w.front&&!w.store)doorway(tile,w,t)

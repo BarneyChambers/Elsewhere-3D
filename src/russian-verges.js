@@ -1,5 +1,6 @@
 import {at,dot,scale,sub} from './geo.js'
 import {T} from './surfaces.js'
+import {sweptCottage,sweptEnds} from './russian-eaves.js'
 
 export const timberHome=q=>q?.region==='ru'&&q.district==='timber'&&(q.form==='cottage'||q.form==='court')
 
@@ -69,6 +70,7 @@ export function timberOutline(w,roof,a,top,origin,vertex,indices){
   const t=joinery(a)
   const put=(p,c)=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],c,78)
   const face=(i,j,k,l)=>indices.push(i,j,k,k,l,i)
+  if(sweptCottage(a,roof))return sweptEnds(w,roof,a,t,top,put,face)
   for(const g of verges(w,roof,a))outline(w,g,top,t,face,put)
 }
 

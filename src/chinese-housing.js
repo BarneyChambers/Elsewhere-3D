@@ -1,3 +1,5 @@
+import {estateCap} from './chinese-estate-caps.js'
+import {estateWings,balconyBase,beamDrop} from './chinese-estate-wings.js'
 import {entranceCap,garageHead,lowerGallery} from './chinese-estate-street.js'
 import {estateBelt,estateFrame} from './chinese-estate-frames.js'
 import {printedSheet} from './chinese-notices.js'
@@ -17,14 +19,15 @@ export const estateHousing=a=>a?.quarter?.region==='zh'&&
 
 // Work in whole bays. A block shares a construction system, while
 // different stacks can have left- or right-handed service balconies.
-export function gardenBays(a,w){
+export function gardenBays(a,w,cap){
   const {len,cols,levels,gap,index}=w
   const older=a.quarter.district==='workUnits'
   const tall=levels>=8&&!older
   const phase=(a.block+index*3+a.variant)%7
   const step=len/cols
-  const masonry=older?green[a.block%green.length]:stone[(a.block+(a.variant===3?1:0))%stone.length]
-  const band=older?scale(a.c,.786):tileBook[(a.block>>>7)%4]
+  const wings=tall?estateWings(a,w,step):undefined
+  const masonry=tall?wings.stock.tile:older?green[a.block%green.length]:stone[(a.block+(a.variant===3?1:0))%stone.length]
+  const band=tall?wings.stock.stone:older?scale(a.c,.786):tileBook[(a.block>>>7)%4]
   const depth=Math.min(older?.706+.046*phase:tall?1.081+phase*.071:1.033,gap*.78)
   const stacks=[]
   const put=(first,last)=>{
@@ -45,7 +48,7 @@ export function gardenBays(a,w){
   }
   const up=tall?1.16+.319*(phase%5):0
   const order=(a.block>>>10)%3,upper=order===1?3:2
-  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper}
+  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper,wings,cap}
 }
 
 // Shallow iron frames and rendered balcony returns on lower houses.
@@ -90,25 +93,23 @@ function stack(tile,a,w,plan,bay){
   if(tall||a.quarter.form==='walkup')lowerGallery(tile,a,w,plan,bay,first)
   const glass=phase%3!==0&&!older
   const rail=older?masonry:a.ink
-  const colour=older?scale(a.c,.93):glass?0x466073:tall?scale(masonry,.825):band
-  const edge=older||tall?band:a.trim
+  const colour=older?scale(a.c,.93):glass?0x466073:band
   for(let level=first;level<levels;level++){
     const base=y+level*dy,seed=(a.seed+level*481+bay.first*173)>>>0
-    const belt=tall&&estateBelt(plan,level,levels)
-    m.flat(q(x,d*.5),u,base-.09,span,d,scale(band,.715),T.slab,span*.438,d*.418)
-    m.panel(q(x,d),u,base-.097,span,.163,belt?masonry:edge,T.slab,span*.38,.081)
+    if(tall)balconyBase(m,w,plan,bay,level,base)
+    else{
+      m.flat(q(x,d*.5),u,base-.09,span,d,scale(band,.715),T.slab,span*.438,d*.418)
+      m.panel(q(x,d),u,base-.097,span,.163,older?band:a.trim,T.slab,span*.38,.081)
+    }
     if(older){
       m.panel(q(x,d-.031),u,base+.061,span,.217,colour,T.slab)
       m.panel(q(x,d-.031),u,base+.272,span,.469,rail,T.iron,Math.round(span/.131),1)
       for(const edge of [left,right])m.wall(q(edge,.104),q(edge,d),base+.046,.717,rail,T.iron,Math.round(d/.142),1)
-    }else{
-      const solid=belt||tall&&level<3&&plan.order===1
-      m.panel(q(x,d-.074),u,base+.066,span,.666,solid?band:colour,glass&&!solid?T.curtain:T.precast,span*.362,.25)
-    }
-    m.panel(q(x,d-.014),u,base+.711,span,.076,rail,T.metal)
-    if(belt)m.panel(q(x,d+.036),u,base-.122,span,.311,masonry,T.slab)
+    }else if(!tall)m.panel(q(x,d-.074),u,base+.066,span,.666,colour,glass?T.curtain:T.precast,span*.362,.25)
+    if(!tall)m.panel(q(x,d-.014),u,base+.711,span,.076,rail,T.metal)
     if(level<=4){
-      n.flat(q(x,d*.5),u,base+.059,span-.142,d,scale(band,.855),T.slab)
+      const inner=tall?d-.074:d
+      n.flat(q(x,inner*.5),u,base+.059,span-.142,inner,scale(band,.855),T.slab)
       // A retrofit frame follows the opaque piers between neighbouring cuts.
       if(!older&&!tall)for(let col=bay.first+1;col<bay.last;col++){
         n.panel(q(col*plan.step,d-.093),u,base+.78,.089,dy-.889,rail,T.metal)
@@ -223,7 +224,7 @@ function pilasters(tile,a,w,plan){
     for(let j=0;j<=cols;j++){
       const edge=j===0||j===cols,feature=(j+phase)%(older?4:3)===0
       if(!edge&&!feature)continue
-      const width=tall&&!edge?.316:older?.104:.213
+      const width=tall?plan.wings.pier*(edge?1:1.74):older?.104:.213
       const x=clamp(j*step,width*.5,len-width*.5)
       const pigment=tall&&edge||older&&feature?masonry:band
       m.panel(q(x,.107),u,bottom,width,top-bottom,pigment,tall?T.slab:T.plaster,width/2.6,(top-bottom)/2.61)
@@ -238,9 +239,10 @@ function pilasters(tile,a,w,plan){
     const base=y+level*dy
     const course=tall?estateBelt(plan,level,levels):level===1
     if((older||tall)&&!course)continue
-    const depth=course?.224:.118,rise=course?.241:.133
-    m.panel(q(len*.5,depth),u,base-.123,len,rise,course?masonry:band,T.slab,len*.351,rise*.337)
-    if(course)n.flat(q(len*.5,depth*.5),u,base-.123,len,depth,scale(masonry,.644),T.slab)
+    const depth=course?.224:.118,drop=tall?beamDrop(plan,level,w):.123
+    const rise=tall?drop+.626:course?.241:.133
+    m.panel(q(len*.5,depth),u,base-drop,len,rise,course?masonry:band,T.slab,len*.351,rise*.337)
+    if(course)n.flat(q(len*.5,depth*.5),u,base-drop,len,depth,scale(masonry,.644),T.slab)
   }
   m.panel(q(len*.5,.153),u,top-.337,len,.356,older?scale(a.c,.666):masonry,T.slab,len/2.8,.106)
   if(tall)m.panel(q(len*.5,.172),u,top-.106,len,.121,band,T.slab)
@@ -248,7 +250,7 @@ function pilasters(tile,a,w,plan){
 
 export function housingWall(tile,f,a,w){
   const {q,u,levels,cols,windows,dy,y}=w
-  const plan=gardenBays(a,w)
+  const plan=gardenBays(a,w,levels>=8?estateCap(f,a,w.fabric):undefined)
   const {older,phase,masonry,band,step}=plan
   if(w.gap>.235)pilasters(tile,a,w,plan)
   for(const bay of plan.stacks)stack(tile,a,w,plan,bay)
@@ -264,16 +266,19 @@ export function housingWall(tile,f,a,w){
   // Service bays read as a single channel across floors. Keep the frame
   // on solid masonry, even when a whole floor is open after a break-in.
   if(!older&&levels>=5&&k>=0&&w.gap>.617){
-    const x=(k+.5)*step,dark=scale(masonry,.689),lower=w.front&&w.store?2:1
+    const {wings}=plan
+    const x=(k+.5)*step,dark=wings?wings.stock.core:scale(masonry,.689),lower=w.front&&w.store?2:1
     const low=y+lower*dy,run=w.top-low
+    const width=wings?wings.pier:.133
     for(const s of sides){
-      const edge=x+s*(step*.5-.136)
-      tile.base.panel(q(edge,.207),u,low,.133,run,band,T.slab)
-      tile.base.wall(q(edge,.015),q(edge,.208),low,run,dark,T.slab)
+      const edge=x+s*(step*.5-(wings?width*.5+.03:.136))
+      tile.base.panel(q(edge,.207),u,low,width,run,wings?dark:band,T.slab)
+      const jamb=wings?edge-s*width*.5:edge
+      tile.base.wall(q(jamb,.015),q(jamb,.208),low,run,dark,T.slab)
     }
     for(let j=lower;j<levels;j++){
-      const level=y+dy*j
-      tile.base.panel(q(x,.134),u,level+.029,step-.293,.692,dark,T.precast)
+      const level=y+dy*j,drop=wings&&j>lower?Math.min(.537,dy-2.618):-.029
+      tile.base.panel(q(x,.134),u,level-drop,step-(wings?.067:.293),.721+drop,dark,T.precast)
       tile.base.flat(q(x,.241),u,level+.12,Math.min(step-.33,1.585),.478,a.ink,T.slab)
     }
   }

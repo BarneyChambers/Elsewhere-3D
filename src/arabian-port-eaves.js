@@ -93,7 +93,7 @@ export function portEaves(a,w,f,seats,wood,tile,quad,cap){
   const m=tile?.base,stone=scale(a.trim,.926),shadow=scale(stone,.711)
   const face=tile?(p,r,b,t,c,tex,uw,uh)=>m.wall(p,r,b,t-b,c,tex,uw,uh):
     (p,r,b,t,c)=>quad(p,r,b,t,c)
-  const ledge=(left,right,height,shelf=false)=>{
+  const ledge=(left,right,height,shelf=false,openEnd)=>{
     const span=right-left
     if(span<.012)return
     const d=index?.291:.329,back=.149,x=(left+right)/2,t=top+height
@@ -104,14 +104,25 @@ export function portEaves(a,w,f,seats,wood,tile,quad,cap){
     m.flat(q(x,(d+back)/2),u,t,span,d-back,a.trim,T.ashlar)
     if(!shelf&&height>.273)tile.near.panel(q(x,d+.008),u,t-.143,span,.077,wood,T.woodwork)
     for(const end of [left,right]){
-      if(shelf&&end>l+.012&&end<r-.012)continue
+      if(end===openEnd||shelf&&end>l+.012&&end<r-.012)continue
       m.wall(q(end,back),q(end,d),top+.042,height-.042,shadow,T.limewash)
     }
   }
   if(index){
-    const span=gable?r-l:Math.min(3.07,(r-l)*.53)
-    const left=atRight?r-span:l
-    ledge(left,left+span,Math.min(h*(gable?.617:.409),1.29))
+    const height=Math.min(h*(gable?.968:.802),2.314)
+    const shoulder=height*(gable?.726:.829),start=l+(r-l)*(atRight?.723:.277)
+    ledge(l,start,atRight?height:shoulder,false,atRight?undefined:start)
+    ledge(start,r,atRight?shoulder:height,false,atRight?start:undefined)
+    if(height>.863){
+      const width=Math.min((r-l)*.535,5.28),centre=atRight?(l+start)/2:(start+r)/2
+      const count=Math.max(2,Math.round(width/1.07)),step=width/count
+      const rise=Math.min(height*.449,.974),b=top+height-rise-.214
+      const left=centre-width/2
+      face(q(left,.302),q(centre+width/2,.302),b,b+rise,wood,T.louver,count,1)
+      if(!m)return
+      for(let i=0;i<=count;i++)m.panel(q(left+step*i,.313),u,b,.104,rise,stone,T.woodwork)
+      m.panel(q(centre,.324),u,b-.093,width+.198,.101,scale(wood,1.263),T.woodwork)
+    }
     return
   }
   const rooms=lofts(a,w,section,seats,wood)

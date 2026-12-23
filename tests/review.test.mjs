@@ -65,14 +65,18 @@ test('the production worklist reproduces the assessment and its dependency graph
   }
   assert.throws(()=>catalogue([{id:'PRD-01',dependencies:['PRD-01']}]),/Circular/)
 })
-test('regional architecture links the queued request to the seven Alpha tasks and their verification',()=>{
+test('regional architecture links the ongoing work to the seven Alpha tasks and their verification',()=>{
   const features=JSON.parse(readFileSync('docs/Features.json','utf8'))
-  const [request]=featureList(features,'Queued','China Russia Arabic glass skyscrapers')
+  const [request]=featureList(features,'In progress','China Russia Arabic glass skyscrapers')
   assert.equal(request.track,'Regional architecture')
   const work=select({search:request.track})
   assert.deepEqual(work.map(i=>i.id).sort(),['ART-13','ART-14','ART-15','ART-16','QA-11','WLD-12','WLD-13'])
   assert(work.every(i=>i.track===request.track&&i.priority==='P1'&&i.scope==='Core'&&i.phase==='Alpha'))
   assert.match(csv(work,new Set(),changes),/"Regional architecture","72caafba"/)
+  const updates=new Set(Object.keys(changes))
+  assert.deepEqual(select({search:request.track,updates}).map(i=>i.id),work.map(i=>i.id))
+  const report=csv(work,new Set(),changes)
+  assert(work.every(item=>report.includes(changes[item.id][1])))
   assert.deepEqual(index.get('QA-11').dependencies,['WLD-13'])
   assert.deepEqual(index.get('WLD-13').dependencies.filter(d=>d.startsWith('ART-')),['ART-13','ART-14','ART-15','ART-16'])
   assert(select({search:'regional finish'}).some(i=>i.id==='ART-09'))

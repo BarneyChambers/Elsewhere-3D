@@ -22,6 +22,19 @@ const metal={
   zinc:[0x758083,0x8e9695,0x7b8282,0x8b8982],
   painted:[0x366260,0x4e6f6d,0x3b565e,0x526470]
 }
+// A run of upland houses buys buff clay, light weathered stone and
+// mineral-painted standing seams locally. Salt and wind soften the tones
+// on the coast. Keep the measured covering and its surface response.
+const upland={
+  roof_tiles:[0xc1936c,0xd4ac81,0xd2a373,0xc49e7b],
+  slate:[0x9d9a88,0x918e80,0xaca898,0x979589],
+  metal:[0xc8bea4,0xb3b4a9,0xcdc3b4,0xaaa595]
+}
+const harbour={
+  roof_tiles:[0xc29473,0xd3b193,0xb78663,0xd5b793],
+  slate:[0x839696,0x99a7a0,0x8e9f9c,0x8c9892],
+  metal:[0x9fb0af,0xbbc6be,0xc9c7b4,0x90a8a4]
+}
 const concrete={
   coast:[0xb7b8ac,0xbfc1b9,0xc5c2b4,0xaaa99f],
   cool:[0x8b8c88,0x8d9192,0x979993,0x979490],
@@ -62,12 +75,15 @@ export function arabianCover(f,a,plan){
     stock=cold?concrete.cool:coast?concrete.coast:white?concrete.pale:concrete.sand
     skin=T.concrete
   }
+  const quarry=district==='hillside'?upland:district==='coastal'?harbour:null
+  if(plan.rise&&quarry?.[material])stock=quarry[material]
   // The block controls the main supplier. A replaced roof or an odd
   // neighbouring lot picks another batch without altering the plan.
   const lot=renewed||seed%5===0?(seed>>>9)%stock.length:0
   const paint=stock[((block>>>9)+lot)%stock.length]
-  const weather=(record?.wear??0)*(material==='roof_tiles'?.102:-.128)
+  const frost=plan.rise&&quarry?(city.frozen?-.058:city.arid?.037:0):0
+  const weather=frost+(record?.wear??0)*(material==='roof_tiles'?.102:-.128)
   const finish={skin,colour:scale(paint,.951+.009*((seed>>>14)%13)+weather)}
-  if(plan.rise&&f.tags['roof:shape']==='gabled')finish.gable=a.c
+  if(plan.rise&&(plan.shell||f.tags['roof:shape']==='gabled'))finish.gable=a.c
   return finish
 }

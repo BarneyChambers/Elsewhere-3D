@@ -139,7 +139,9 @@ export function roofPlan(f,center=centroid(f.p)){
 // Six points suffice for either a gable or a hip. Keep the expensive
 // stone trim, hands and louvers in the local tile only.
 export function skyline(plan,base,origin,vertex,indices){
-  const point=(p,y,c)=>vertex(p[0]-origin[0],base+y,p[1]-origin[1],c,4)
+  const point=(p,y,c,skin)=>skin==='wall'&&plan.finish?.gable!=null?
+    vertex(p[0]-origin[0],base+y,p[1]-origin[1],plan.finish.gable,78):
+    vertex(p[0]-origin[0],base+y,p[1]-origin[1],c,4)
   if(plan.shell)aatHorizon(plan,point,indices)
   else if(plan.rise)for(const s of plan.parts||[plan]){
     const colour=plan.finish?.colour??s.colour

@@ -1,6 +1,7 @@
 import {Grid,pad} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline,exposedFloor} from './russian-panels.js'
+import {sweptCottage} from './russian-eaves.js'
 import {timberHome,timberOutline} from './russian-verges.js'
 import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
@@ -12,6 +13,7 @@ import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
+import {partyRoof} from './arabian-party-roofs.js'
 import {roofPlan} from './roofline.js'
 import {villaOutline} from './arabian-villa-forms.js'
 import {tradingOffice,tradingOutline} from './arabian-trading.js'
@@ -95,7 +97,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     return
   }
   if(timberHome(a?.quarter)||perimeter){
-    if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
+    if(!roof?.rise||f.tags['roof:shape']!=='gabled'&&!sweptCottage(a,roof))return
     const nearby=vicinity(f,blocks)
     for(let i=0;i<f.p.length;i++){
       const w=outsideWall(f,i,levels,nearby)
@@ -140,9 +142,12 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(office&&a.glazed)street.cols=officeBays(street.len)
     const frame={y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise,roof}
     front(a,{...street,...frame},quad,f,cap)
-    if(eaves)for(const i of [1,f.p.length-1]){
+    if(eaves)for(let i=1;i<f.p.length;i++){
       const w=outsideWall(f,i,levels,nearby)
-      if(w)front(a,{...w,...frame,streetGap:street.gap},quad,f)
+      if(!w)continue
+      const flank={...w,...frame,streetGap:street.gap}
+      if(w.gap<.873)partyRoof(a,f,flank,nearby,null,{origin,vertex,indices})
+      else front(a,flank,quad,f)
     }
     return
   }

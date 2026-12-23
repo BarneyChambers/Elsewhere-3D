@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
-import {add,centerBox,centroid,dir,dot,normal,polygon} from '../src/geo.js'
+import {add,centerBox,centroid,dir,dot,normal,polygon,sub} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {architecture,massing} from '../src/regions.js'
 import {roofPlan} from '../src/roofline.js'
@@ -82,7 +82,14 @@ for(const [seed,i,j,town,lots] of sites)test(seed+' carries the coastal profile 
       districtOutline(f,a,room.y,height,levels,b.origin,(...p)=>points.push(p)-1,indices,fs,roof)
       assert(roof.rise&&room.roof.shape===f.tags['roof:shape'])
       const section=eaveSection(wall,f),peak=Math.max(...points.map(p=>p[1]))-room.top
-      assert(peak>.4&&peak<=section.h+.001&&points.length<=64)
+      const front=points.filter(([x,,z])=>{
+        const v=sub(add(b.origin,[x,z]),wall.q(0)),along=dot(v,wall.u)
+        return dot(v,wall.out)>.1&&along>0&&along<wall.len
+      })
+      // A short street wing can stand in front of a higher rear roof.
+      const facing=Math.max(...front.map(p=>p[1]))-room.top
+      assert(facing>.4&&facing<=section.h+.001)
+      assert(peak<roof.rise&&points.length<=64)
       assert(points.every(p=>p[4]===78&&!p[5]||p[4]===6&&Number.isInteger(p[5])))
       assert.equal(points.some(p=>p[5]),levels>1)
       assert(indices.every(k=>k>=0&&k<points.length))

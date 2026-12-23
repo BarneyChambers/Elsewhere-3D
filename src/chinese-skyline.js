@@ -1,5 +1,7 @@
+import {estateCap} from './chinese-estate-caps.js'
+import {transfer,beamDrop} from './chinese-estate-wings.js'
 import {laneGable} from './chinese-lane-gables.js'
-import {estateBelt,estateFrame} from './chinese-estate-frames.js'
+import {estateFrame} from './chinese-estate-frames.js'
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
 import {pavedWell,courtProfile,courtOutline} from './chinese-court-roofs.js'
@@ -30,7 +32,7 @@ function bankSurvey(f,blocks,nearby){
 function housing(a,w,draw){
   const {point,quad,indices,detail,far}=draw
   const {q,y,top,dy,levels,len,front,store}=w
-  const plan=gardenBays(a,w)
+  const plan=gardenBays(a,w,draw.cap)
   const {stacks,phase,masonry,band,depth:d,tall,older}=plan
   const first=front&&store?2:1,bottom=y+first*dy-.1
   if(levels<=first||tall&&!stacks.length||far&&!tall&&!front&&w.facing>-.67)return
@@ -39,11 +41,11 @@ function housing(a,w,draw){
   if(!far||!tall)face(0,.153,len,top-.337,top+.019,older?scale(a.c,.666):masonry)
   if(detail||!far&&front){
     const i=tall?levels-plan.upper:1,h=y+i*dy
-    if(i>=first)face(0,.224,len,h-.123,h+.118,masonry)
+    if(i>=first)face(0,.224,len,h-(tall?beamDrop(plan,i,w):.123),h+(tall?.626:.118),masonry)
   }
   // The projection begins above the shop or communal entrance. Use
   // the same column and storey numbers as the street's window cuts.
-  const pane=older?scale(a.c,.677):line?0x597380:tall?scale(masonry,.944):scale(a.c,.842)
+  const pane=tall?(plan.order===1?plan.wings.stock.glass:masonry):older?scale(a.c,.677):line?0x597380:scale(a.c,.842)
   const style=line?windowStyles.loggia:windowStyles.balcony
   const corner=(x,h,col,row)=>point(q(x,d),h,pane,6,windowCode(style,a.seed+3*w.index,levels,col,row))
   for(const bay of stacks){
@@ -62,8 +64,9 @@ function housing(a,w,draw){
     }
     if(detail)for(let i=first;i<levels;i++){
       const h=y+i*dy
-      if(tall&&!estateBelt(plan,i,levels))continue
-      face(l,d+.036,r,h-.115,h+(older?.286:.189),older?band:masonry)
+      if(tall){
+        if(transfer(plan,i,levels))face(l,d+.036,r,h-beamDrop(plan,i,w),h+.72,band)
+      }else face(l,d+.036,r,h-.115,h+(older?.286:.189),older?band:masonry)
     }
   }
 }
@@ -154,7 +157,8 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
     const i=point(p,b,c,m),j=point(q,b,c,m),k=point(q,t,c,m),l=point(p,t,c,m)
     indices.push(i,j,k,k,l,i)
   }
-  const draw={point,quad,indices,detail,far}
+  const cap=home&&levels>=8?estateCap(f,a):undefined
+  const draw={point,quad,indices,detail,far,cap}
   for(let i=0;i<f.p.length;i++){
     const w=wall(i)
     if(!w||w.gap<=.581)continue

@@ -182,5 +182,33 @@
   "SAV-07": [
     "aaa5b0a",
     "The native exporter now drops unused keys on copies of horde actors and the travel roster. Round-trip tests cover a full wave and travel with wounded pursuers. Long campaign storage limits still need testing."
+  ],
+  "WLD-12": [
+    "83e4b935",
+    "Shared atlas districts now guide block use, building form, height and street frontage. A 270-site comparison against the roundabout build kept 157,975 building footprints and 116,459 homes. Expand the check to unusual terrain and mixed district edges."
+  ],
+  "ART-13": [
+    "6cf7511f",
+    "Chinese streets now include shikumen lanes, canals, work units and garden towers with upper galleries. In Postcards → Districts compare the canal walk and glass avenue. The older AI study had most trouble with estates at night. Repeat with people on fresh seeds."
+  ],
+  "ART-14": [
+    "6cf7511f",
+    "Russian timber homes, merchant rows, precast housing and commercial towers have different construction and silhouettes. In Postcards → Districts compare the back gardens, merchant row and neighbourhood park. Check more ordinary slab estates at a distance."
+  ],
+  "ART-15": [
+    "6cf7511f",
+    "Port screens, shaded courts, stepped stone gables and glass offices now give different profiles to Arabic-language streets. In Postcards → Districts compare the blue doorway, Friday square and wind tower. Check the roof pattern of whole neighbourhoods from outside town."
+  ],
+  "ART-16": [
+    "83e4b935",
+    "A fixed 270-site sample now includes 859 glass offices of 20 or more storeys. Of 650 surveyed walking routes, 625 have an early geometric sightline. Foliage, weather and darkness can still mask the towers. Compare the skyline visits at noon and midnight."
+  ],
+  "WLD-13": [
+    "26032efa",
+    "The Districts album pairs 18 walkable starting points with noon and midnight arrivals. The tests check both visits on the generated streets. Test extended pursuit, barricades, older saves and dense-centre performance on release hardware."
+  ],
+  "QA-11": [
+    "83e4b935",
+    "Five blind AI passes on the same 120 frames identified 274 of 300 streets and 249 of 300 skylines. Four of the six groups scored below 90. The study predates later changes. A five-person review on fresh routes is still open. See docs/Regional-architecture.md."
   ]
 }
