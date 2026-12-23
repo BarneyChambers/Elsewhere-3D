@@ -4,6 +4,7 @@ import {printedSheet} from './chinese-notices.js'
 import {lantern} from './chinese-streets.js'
 import {sweptEave} from './chinese-roofs.js'
 import {farmRoof} from './chinese-farm-roofs.js'
+import {fieldWorkshop} from './chinese-field-stations.js'
 
 const titles={
   honey:'养蜂场',smokehouse:'熏制坊',nursery:'育苗圃',gambrel:'草料库',oast:'啤酒花烘房',
@@ -26,8 +27,21 @@ function materials(f,city,id){
   return {c,tex,trim,roof,skin,stepped,plant}
 }
 
-function notice(tile,q,u,flip,x,y){
-  printedSheet(tile,{q,u,flip},x,.109,y+.224,.368,.504)
+// An extra-wide workshop pane can occupy the usual notice position.
+// Keep the original decision to post a sheet, then choose a free pier
+// after the actual cuts, shutter bearings and corner posts are known.
+function sheet(tile,w){
+  const {mid,len,cols,dw,windows,q,u,y}=w
+  const clear=x=>Math.abs(x-mid)>dw*.5+.483&&
+    windows.every(o=>Math.abs(o.x-x)>o.w*.5+.438)&&
+    Math.abs(x-Math.round(x*cols/len)*len/cols)>.401
+  for(let d=dw*.5+.612;d<mid-.532;d+=.094)for(const s of sides){
+    const x=mid+s*d
+    if(!clear(x))continue
+    tile.near.box(q(x,.075),y+1.048,.414,.546,.134,0x655848,T.woodwork,u,true)
+    printedSheet(tile,w,x,.148,y+1.067,.368,.504)
+    return
+  }
 }
 
 // Join the projecting central canopy to shallow lateral eaves. The
@@ -195,8 +209,20 @@ function front(tile,f,hall,w,name,door){
   }
 }
 
-export function chineseFarm(f,city,model){
-  if(!model.farm)return
+function farmBuilding(f,city,model){
   const finish=materials(f,city,model.id)
-  return {finish,front,notice:model.house?undefined:notice,roof:(k,m)=>farmRoof(k,m,finish)}
+  return {finish,front,roof:(k,m)=>farmRoof(k,m,finish)}
+}
+
+export function chineseFarm(f,city,model){
+  const exterior=model.field?fieldWorkshop(model):farmBuilding(f,city,model)
+  if(model.house)return exterior
+  const draw=exterior.front
+  let posted=false
+  exterior.notice=()=>{posted=true}
+  exterior.front=(tile,f,hall,w,name,door)=>{
+    draw(tile,f,hall,w,name,door)
+    if(w.front&&posted)sheet(tile,w)
+  }
+  return exterior
 }
