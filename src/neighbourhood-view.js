@@ -16,6 +16,7 @@ import {portOutline} from './arabian-port.js'
 import {loggiaEnd} from './arabian-loggias.js'
 import {depotOutline} from './arabian-depot-walls.js'
 import {hillOutline} from './arabian-hills.js'
+import {yardOutline} from './arabian-roof-screens.js'
 import {partyRoof} from './arabian-party-roofs.js'
 import {roofPlan} from './roofline.js'
 import {villaOutline} from './arabian-villa-forms.js'
@@ -151,6 +152,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(office&&a.glazed)street.cols=officeBays(street.len)
     const frame={y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise,roof}
     front(a,{...street,...frame},quad,f,cap)
+    if(front===hillOutline&&!eaves)yardOutline(f,a,frame,levels,nearby,origin,vertex,indices)
     const loggia=front===hillOutline&&q.form==='walkup'&&levels>=4&&f.tags['roof:shape']==='flat'
     if(loggia){
       const end=outsideWall(f,loggiaEnd(a,f),levels,nearby)
