@@ -289,6 +289,52 @@ test('sitting in eye-level view preserves the table sightline and leaves manual 
   assert.fail('No dining chair')
 })
 
+test('eye-level sitting turns away from the backrest without overriding free look',()=>{
+  for(const {g,r,fixtures} of flats()){
+    const chair=fixtures.find(f=>f.type==='seat'&&f.backrest&&f.depth>0&&
+      !g.space.solid(add(f.p,f.front,f.depth*.5+.438),r.y,.34))
+    if(!chair)continue
+    const front=heading(chair.front)
+    g.walkView=true
+    g.p=add(chair.p,chair.front,chair.depth*.5+.438)
+    g.y=r.y
+    g.room=r
+    g.camYaw=g.yaw=front+Math.PI-.14
+    g.pitch=.62
+    assert(sit(g,chair))
+    const yaw=g.camYaw
+    restStep(g,{},1/60)
+    assert.ok(Math.abs(g.camYaw-yaw)<.02,'no initial snap')
+    for(let i=0;i<115;i++)restStep(g,{},1/60)
+    assert.equal(g.seat.phase,'idle')
+    assert.ok(Math.abs(Math.cos(g.camYaw-front)-1)<.00001)
+    assert.ok(g.pitch<.4)
+    stand(g)
+    for(let i=0;i<80&&g.seat;i++)restStep(g,{},1/60)
+    assert(!g.seat)
+    for(const choice of ['mouse','keyboard','switch','forward','stool']){
+      g.camYaw=choice==='forward'?front-.43:yaw
+      g.pitch=.51
+      g.walkView=true
+      const seat=choice==='stool'?{...chair,backrest:false}:chair
+      assert(sit(g,seat))
+      restStep(g,{},1/60)
+      if(choice==='mouse')g.pitch+=.001
+      if(choice==='keyboard')g.camYaw-=.002
+      if(choice==='switch')g.walkView=false
+      const {camYaw,pitch}=g
+      for(let i=0;i<115;i++)restStep(g,{},1/60)
+      assert.equal(g.camYaw,camYaw)
+      assert.equal(g.pitch,pitch)
+      stand(g)
+      for(let i=0;i<80&&g.seat;i++)restStep(g,{},1/60)
+      assert(!g.seat)
+    }
+    return
+  }
+  assert.fail('No accessible seat with a backrest')
+})
+
 test('a nearby threat interrupts sitting at a dining chair without trapping the survivor',()=>{
   for(const {g,r,fixtures} of flats()){
     const chair=fixtures.find(f=>f.place==='table')

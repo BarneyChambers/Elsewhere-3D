@@ -7,6 +7,14 @@ const ease=t=>clamp(t)**2*(3-2*clamp(t))
 // The pelvis moves back onto the cushion during the authored transition.
 // Interruptions and saved games can therefore always resume on solid ground.
 function seatView(g,p,yaw){
+  const view={eye:!!g.walkView,yaw:g.camYaw,pitch:g.pitch,previous:g.camYaw,tilt:g.pitch,time:0}
+  if(g.walkView){
+    // Follow the seated body only when looking into the backrest.
+    // A sideways or forward glance belongs to the player.
+    const angle=turn(g.camYaw,yaw)
+    if(Math.abs(angle)<=Math.PI*.5)return null
+    return {...view,to:g.camYaw+angle,down:clamp(g.pitch,-.25,.28)}
+  }
   // Pick the unobstructed front quarter that needs the smallest orbit.
   let score=-Infinity,to=g.camYaw
   for(const angle of [2.23,-2.23,2.68,-2.68,Math.PI]){
@@ -15,7 +23,7 @@ function seatView(g,p,yaw){
     const value=path*3-Math.abs(delta)*.46
     if(value>score){score=value;to=g.camYaw+delta}
   }
-  return {yaw:g.camYaw,pitch:g.pitch,to,previous:g.camYaw,tilt:g.pitch,time:0}
+  return {...view,to,down:.096}
 }
 export function sit(g,f){
   if(g.air||g.swimming||g.evading||g.vault||g.driving||g.attack>0||g.cooldown>0)return false
@@ -53,9 +61,8 @@ export function sit(g,f){
   g.seat={phase:'approach',time:0,seat:f,from:g.p.slice(),to:spot,yaw,step,heading:g.yaw,
     duration:Math.max(.12,distance/1.74,Math.abs(turn(g.yaw,yaw))*.128),depth,across,weight:0}
   g.velocity=[0,0];g.crouch=g.focus=g.sprint=false;g.gesture=null
-  // The orbit shows the seated survivor from the front. At eye
-  // level the player's gaze should stay on what they chose to face.
-  if(!g.walkView)g.seat.view=seatView(g,spot,yaw)
+  // Keep first-person table, stool and bench views under player control.
+  if(!g.walkView||f.backrest)g.seat.view=seatView(g,spot,yaw)
   return true
 }
 
@@ -83,12 +90,12 @@ export function restStep(g,input,dt){
   const v=s.view
   if(v){
     // A manual orbit immediately takes over, including keyboard look.
-    if(g.walkView||Math.abs(g.camYaw-v.previous)>.009||Math.abs(g.pitch-v.tilt)>.009)s.view=null
+    if(!!g.walkView!==v.eye||g.camYaw!==v.previous||g.pitch!==v.tilt)s.view=null
     else{
       v.time+=dt
       const t=ease(v.time/(s.duration+.46))
       g.camYaw=v.previous=v.yaw+(v.to-v.yaw)*t
-      g.pitch=v.tilt=v.pitch+(.096-v.pitch)*t
+      g.pitch=v.tilt=v.pitch+(v.down-v.pitch)*t
       if(t>=1)s.view=null
     }
   }
