@@ -1,4 +1,6 @@
 import {supplied,washSource,showerRunning,runShower} from './shower.js'
+import {textiles} from './wardrobe/textiles.js'
+import {issued} from './wardrobe/ratings.js'
 import {button} from './icons.js'
 import {weatherOutfit} from './wardrobe/gameplay.js'
 import {costumeCare,costumes,costumeWorn} from './wardrobe/costume-loot.js'
@@ -6,6 +8,7 @@ import {costumeCare,costumes,costumeWorn} from './wardrobe/costume-loot.js'
 // The backpack counts copies by item type. Keep one care record per type
 // across changes of outfit, with no changes to pocket or carrying capacity.
 const clothing={
+  ...textiles,
   coat:{name:'Insulated coat',slot:'body'},
   jacket:{name:'Field jacket',slot:'body'},
   scarf:{name:'Wool scarf',slot:'neck'},
@@ -41,8 +44,8 @@ export function advanceGarments(g,start,activity){
     weatherOutfit(g,minutes,rain,drying,effort)
   }
   let update=false
-  for(const id of types){
-    if(!g.bag[id])continue
+  for(const id in g.bag){
+    if(!Object.hasOwn(clothing,id)||!g.bag[id])continue
     const worn=wearing(g,id)
     const soak=worn&&(g.swimming||rain>.08)
     let r=g.garments[id]
@@ -50,7 +53,7 @@ export function advanceGarments(g,start,activity){
     if(worn&&clothing[id].preset)update=true
     if(!r)r=g.garments[id]={...fresh}
     if(soak){
-      const gain=id==='coat'?.36:1.18
+      const gain=id==='coat'?.36:clothing[id].soak??1.18
       r.wet=g.swimming?100:Math.min(100,r.wet+rain*gain*minutes)
     }else if(r.wet){
       drying??=g.atFire?4:sheltered?1.5:.85
@@ -59,7 +62,7 @@ export function advanceGarments(g,start,activity){
     if(!worn||!effort)continue
     const steps=effort*minutes*(id==='boots'?1.5:1)
     r.dirt=Math.min(100,r.dirt+steps*(.18+rain*.16))
-    r.wear=Math.min(100,r.wear+steps*(.042+r.dirt*.00018))
+    r.wear=Math.min(100,r.wear+steps*(.042+r.dirt*.00018)*(clothing[id].wear??1))
   }
   if(update)g.wardrobe=costumeCare(g,g.wardrobe)
 }
@@ -127,10 +130,11 @@ export function garmentPanel(g){
   if(g.mode!=='survival')return ''
   const shower=types.some(id=>g.bag[id]&&g.garments[id]?.dirt)&&washSource(g)
   const rows=types.filter(id=>g.bag[id]).map(id=>{
-    const r=g.garments[id]||fresh,info=clothing[id],bonus=id==='boots'?'running bonus':'insulation'
+    const r=g.garments[id]||fresh,info=clothing[id],bonus=id==='boots'?'running bonus':issued[id]?.insulation?'insulation':'condition'
+    const rating=bonus==='condition'?info.fabric:Math.round(garmentFit(g,id)*100)+'% '+bonus
     const mend=material=>button('garment:'+material+'/'+id,'Mend with '+material,'craft')
     return '<div class="setting"><strong>'+info.name+(wearing(g,id)?' · Worn':'')+
-      '</strong><b>'+(info.preset?'Fancy dress':Math.round(garmentFit(g,id)*100)+'% '+bonus)+'</b></div>'+
+      '</strong><b>'+(info.preset?'Fancy dress':rating)+'</b></div>'+
       '<p class="note">'+garmentNote(g,id)+'</p>'+
       (r.dirt&&shower?button('garment:shower/'+id,'Wash at shower · 1 soap','drop'):'')+
       (r.dirt?button('garment:wash/'+id,'Wash · 1 soap + 1 clean water','drop'):'')+
