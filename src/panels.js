@@ -1,3 +1,4 @@
+import {firstPortion} from './food/freshness.js'
 import {groundName} from './stock/loose.js'
 import {defaultCombatKit} from './field-kit.js'
 import {departureProblem,separation} from './reunion.js'
@@ -86,7 +87,8 @@ function displayBag(g,bag,code,context,f){
   const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone,tracking}=appraise(g,k,context)
-    const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
+    const first=Array.isArray(dates?.[k])?firstPortion(dates[k],bag[k])+' of '+bag[k]+' · ':''
+    const freshness=dates?.[k]!=null?first+freshnessHours(g,fridge,dates[k])+' h left':''
     const wear=source&&autoWear(g,k,source)
     const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
     const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')

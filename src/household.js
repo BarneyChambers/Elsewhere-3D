@@ -1,3 +1,4 @@
+import {coolExpiry,firstExpiry} from './food/freshness.js'
 import {dist} from './geo.js'
 import {withinReach,reachRadius} from './vicinity.js'
 import {standardRules} from './world-rules.js'
@@ -130,7 +131,7 @@ export function settleFridge(g,key){
   unit.checked=g.clock
   if(cold<=0)return
   const times=g.storedExpiry[key]
-  for(const id in times)times[id]+=cold*.75
+  for(const id in times)times[id]=coolExpiry(times[id],cold*.75)
 }
 
 export function fridgeStatus(g,key){
@@ -141,7 +142,7 @@ export function fridgeStatus(g,key){
 }
 
 export function freshnessHours(g,key,expiry){
-  const left=Math.max(0,expiry-g.clock)
+  const left=Math.max(0,firstExpiry(expiry)-g.clock)
   const cold=key?Math.max(0,poweredUntil(g,key)-g.clock):0
   return Math.ceil((left+Math.min(left*3,cold*.75))/60)
 }

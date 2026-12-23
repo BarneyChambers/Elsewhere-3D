@@ -1,3 +1,4 @@
+import {firstExpiry} from './food/freshness.js'
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
 import {addressNote,parcelContents,reserveParcel,deliveriesAt} from './stock/parcels.js'
@@ -112,10 +113,11 @@ function exchangeGoods(g,take,put,expires){
   }
   const blocked=roomFor(g,delta)
   if(blocked){g.message(blocked);return false}
-  if(!g.exchange(delta))return false
+  const dates={}
   for(const key of Object.keys(put)){
-    if(expires!=null&&items[key].perish)g.perishable[key]=Math.min(expires,g.perishable[key])
+    if(expires!=null&&items[key].perish)dates[key]=Math.min(firstExpiry(expires),g.clock+items[key].perish)
   }
+  if(!g.exchange(delta,g.clock,dates))return false
   g.checkMission()
   return true
 }

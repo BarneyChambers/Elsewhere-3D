@@ -1,3 +1,4 @@
+import {validExpiry} from './food/freshness.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
@@ -173,10 +174,13 @@ function checkInventory(s){
   // those with the quantities in the bag without issuing extra items.
   if(s.loaded!==undefined)for(const [key,n] of entries(s.loaded,'equipment slots'))
     check(Object.hasOwn(guns,key)&&integer(n,0,guns[key].size),'equipment slots')
-  for(const dates of [s.perishable,...Object.values(s.storedExpiry||{})]){
-    if(dates===undefined)continue
-    for(const [key,n] of entries(dates,'expiry dates'))check(Object.hasOwn(items,key)&&Number.isFinite(n),'expiry dates')
+  function checkDates(dates,bag){
+    for(const [key,n] of entries(dates,'expiry dates')){
+      check(Object.hasOwn(items,key)&&validExpiry(n,items[key].perish?bag?.[key]:0),'expiry dates')
+    }
   }
+  if(s.perishable!==undefined)checkDates(s.perishable,s.bag)
+  for(const [key,dates] of Object.entries(s.storedExpiry||{}))checkDates(dates,s.cache?.[key])
 }
 
 function checkTransport(s){

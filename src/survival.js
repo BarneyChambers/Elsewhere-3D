@@ -1,3 +1,4 @@
+import {mixExpiry,splitExpiry,spoil} from './food/freshness.js'
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
 import {dropPoint} from './stock/placing.js'
 import {visiblePickup} from './stock/displays.js'
@@ -133,12 +134,12 @@ export class Survival {
   }
   // Judge capacity against the whole exchange. Rechecking each line after
   // spending the inputs can strand the output when a save has overflow.
-  exchange(delta,start=this.clock){
+  exchange(delta,start=this.clock,dates){
     if(roomFor(this,delta))return false
-    for(const [id,n] of Object.entries(delta))if(n)this.#applySupply(id,n,start)
+    for(const [id,n] of Object.entries(delta))if(n)this.#applySupply(id,n,start,dates?.[id])
     return true
   }
-  #applySupply(id,n,start){
+  #applySupply(id,n,start,expiry){
     if(n<0&&this.fabrics?.[id])this.fabrics=removeDyes(this.fabrics,id,this.bag[id],-n)
     change(this.bag,id,n)
     if(n>0&&this.fabrics?.[id])addDefaultDye(this,id,n)
@@ -158,7 +159,11 @@ export class Survival {
       if(slot==='blade'&&this.equip[slot]===id)this.melee?.reset(this)
       if(slot&&this.equip[slot]===id)delete this.equip[slot]
     }
-    else if(items[id].perish)this.perishable[id]=Math.min(this.perishable[id]??Infinity,start+items[id].perish)
+    else if(items[id].perish){
+      const previous=this.bag[id]-n,date=this.perishable[id]
+      this.perishable[id]=n<0?splitExpiry(date??start+items[id].perish,previous,-n).left:
+        mixExpiry(date,previous,expiry??start+items[id].perish,n)
+    }
     if(id===this.loan&&n<0)this.loanCount=Math.min(this.loanCount,this.bag[id])
     if(this.loaded&&n<0&&(id==='ammo'||items[id].slot==='gun'))reconcileLoads(this)
   }
@@ -323,18 +328,13 @@ export class Survival {
   }
   storeUntil(key,id,expiry){
     const times=this.storedExpiry[key]??={}
-    times[id]=Math.min(times[id]??Infinity,expiry)
+    times[id]=expiry
   }
   checkStorage(key){
     settleFridge(this,key)
     const times=this.storedExpiry[key],bag=this.cache[key]
     if(!times||!bag)return
-    for(const [id,expiry] of Object.entries(times)){
-      if(!bag[id])delete times[id]
-      else if(expiry<=this.clock){
-        change(bag,'spoiled',bag[id]);delete bag[id];delete times[id]
-      }
-    }
+    for(const id of Object.keys(times))spoil(bag,times,id,this.clock)
     if(!Object.keys(times).length)delete this.storedExpiry[key]
   }
   drop(id,n=1){
@@ -344,11 +344,11 @@ export class Survival {
       this.message('Returned '+items[id].name+' to the rack')
       return true
     }
-    const expires=this.perishable[id],fabric=transferFabric(this,id,n)
+    const expires=splitExpiry(this.perishable[id],this.bag[id],n).taken,fabric=transferFabric(this,id,n)
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
     const f=this.addDrop(dropPoint(this,id),'dropped',null,{[id]:n},this.y,this.support)
     if(fabric)this.storedFabrics[f.id]={[id]:fabric}
-    if(expires)this.storeUntil(f.id,id,expires)
+    if(expires!=null)this.storeUntil(f.id,id,expires)
     this.sound('drop',null,1,undefined,{item:id})
     this.message('Dropped '+items[id].name+(n>1?' × '+n:''))
     this.checkMission()
@@ -393,7 +393,8 @@ export class Survival {
         else this.exchangePapers[f.id]=originals
       }
     }
-    for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
+    for(const id in bag)if(items[id]?.perish&&this.storedExpiry[f.id]?.[id]==null)
+      this.storeUntil(f.id,id,this.clock+items[id].perish)
   }
   reveal(f){
     if(f.caravan)rememberCaravan(this,f)
@@ -476,9 +477,10 @@ export class Survival {
       return 0
     }
     if(!deposit&&this.coopWorld?.requestLoot(f,id,n))return 0
-    const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
+    const stored=this.storedExpiry[f.id]?.[id]
+    const {taken,left}=splitExpiry(deposit?this.perishable[id]:stored,bag[id],n)
     const held=this.fabrics?.[id],fabric=deposit&&transferFabric(this,id,n)
-    if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
+    if(!this.exchange({[id]:deposit?-n:n},this.clock,!deposit&&taken!=null?{[id]:taken}:undefined)){
       this.message('Empty some pockets before stowing '+items[id].name)
       return 0
     }
@@ -486,7 +488,10 @@ export class Survival {
     if(deposit)stowFabric(this,f.id,id,n,fabric)
     else takeFabric(this,f.id,id,n,false,held)
     if(recording(id))noteTapes(this)
-    if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
+    if(items[id].perish){
+      if(deposit)this.storeUntil(f.id,id,mixExpiry(stored,container[id]-n,taken??this.clock+items[id].perish,n))
+      else if(left!=null)this.storeUntil(f.id,id,left)
+    }
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take',null,1,undefined,{item:id})
     const component=!deposit&&this.mode==='survival'&&this.mission?.phase===missionRules.relay.stages.collect&&relayParts.includes(id)
@@ -645,11 +650,9 @@ export class Survival {
     this.pain=Math.max(0,this.pain-.076*minutes)
     this.illness=Math.max(0,this.illness-illnessRecovery*minutes)
     if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*infectionGrowth)
-    for(const [id,expiry] of Object.entries(this.perishable)){
-      if(this.clock>=expiry){
-        change(this.bag,'spoiled',this.bag[id]||0);delete this.bag[id];delete this.perishable[id]
-        this.message(items[id].name+' spoiled')
-      }
+    for(const id of Object.keys(this.perishable)){
+      const lost=spoil(this.bag,this.perishable,id,this.clock)
+      if(lost)this.message(items[id].name+' spoiled'+(this.bag[id]?' × '+lost:''))
     }
     for(const b of this.structures){
       if(this.otherSimulation?.has(b))continue

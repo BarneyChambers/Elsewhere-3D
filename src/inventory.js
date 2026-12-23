@@ -1,3 +1,4 @@
+import {firstExpiry} from './food/freshness.js'
 import {groundName} from './stock/loose.js'
 import {chooseAmount} from './quantity.js'
 import {inScope,lootCounts,moveAmount,transferPlan,neededItems} from './transfer-plan.js'
@@ -154,11 +155,15 @@ function detail(g,id,valueOf,outfit){
   const care=garmentNote(g,id),cover=worn&&hiddenBy(outfit,id)
   const warning=consumptionWarning(g,i)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
-  const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
+  const dates=g.perishable[id]
+  const freshness=i.perish&&dates!=null?(Array.isArray(dates)?' · Oldest · ':' · ')+Math.max(0,Math.ceil((firstExpiry(dates)-g.clock)/60))+' h left':''
+  const batches=Array.isArray(dates)?`<details class="foodDates"><summary>${dates.length} batches · Oldest used first</summary>
+    ${dates.map(([time,count])=>`<span>${count} × ${esc(i.name)} · ${Math.max(0,Math.ceil((time-g.clock)/60))} h left</span>`).join('')}</details>`:''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect"><div class="invFacts" role="group" aria-label="Item details">
     <div class="invIdentity">${studyButton(g,id)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
+    ${batches}
     ${picker(g,id)}
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${cover?'<strong>'+esc(cover)+'</strong><br>':''}${esc(id==='seed'||i.sows?sowingPlan(g,id).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${i.group==='Care'?packCare(g,i):benefitLine(i)}

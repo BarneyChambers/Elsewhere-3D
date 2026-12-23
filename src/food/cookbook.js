@@ -1,3 +1,4 @@
+import {firstExpiry} from './freshness.js'
 import {items} from '../items.js'
 import {maxBatch} from '../craft-plan.js'
 import {foods,nutrients,foodGroups,missingGroups} from './nutrition.js'
@@ -8,7 +9,7 @@ export const mealFilter=key=>Object.hasOwn(labels,key)?key:'all'
 function nextExpiry(g,r){
   let first
   for(const id of Object.keys(r.cost)){
-    const time=g.perishable?.[id]
+    const time=firstExpiry(g.perishable?.[id])
     if(!g.bag[id]||!items[id].perish||!(time>g.clock))continue
     if(!first||time<first.time)first={id,time}
   }

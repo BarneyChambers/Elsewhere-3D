@@ -42,6 +42,12 @@ Run `pnpm test tests/stock-sources.test.mjs tests/workwear.test.mjs tests/conten
 
 Run [the wardrobe coverage test](../tests/worn-layers.test.mjs) when adding garments. It visits seeded encounters in different climates, checks physical stores, fits every new specialist item, and exercises full crew equipment through saving and shared games. Add a spare to an appropriate department for a cut without a source. Spares have a 32% chance per eligible drawer and never displace required uniform pieces.
 
+### Track perishable portions
+
+The pack and each storage location keep one expiry minute for an ordinary stack. If fresh and older portions meet, [freshness](../src/food/freshness.js) stores increasing pairs of expiry minute and quantity. Use `firstExpiry` for warnings. Consume, sell or transfer the oldest portions first. A powered refrigerator moves each date by the cooling time earned. When the stack has one date again it returns to its original numeric form.
+
+Check the pack, a cold drawer, a ground pile and a save with `pnpm test tests/freshness.test.mjs tests/coop-world.test.mjs`. Keep a pending co-op reservation separate until its receipt is sent.
+
 ### Weight a specialist shelf
 
 An optician and a dispensary may share a medical floor plan. Their working stock comes from [separate assortments](../src/stock/specialties.js). The shelves, sales cases, workbenches and delivery bays use the installed venue first and then the business. A finer assignment can give the stable bench veterinary supplies or a gelato display wrapped sweets. A named company still owns its front and freight stock. A wardrobe, washstand, postbox, fridge or till keeps its own physical purpose. A separate issue point or signed uniform retains its label.

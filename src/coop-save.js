@@ -1,3 +1,4 @@
+import {validExpiry} from './food/freshness.js'
 import {validFabrics} from './wardrobe/recovery.js'
 import {validateSurvivor} from './survivor-save.js'
 import {skies} from './climate.js'
@@ -36,7 +37,8 @@ function validateShared(g,s){
   check(all(s.killed,(_,at)=>minute(at)))
   check(all(s.cache,(k,bag)=>container(k)&&all(bag,(item,n)=>Object.hasOwn(items,item)&&Number.isSafeInteger(n)&&n>0&&n<=10000)))
   if(fabrics)check(all(s.storedFabrics,(k,rows)=>Object.hasOwn(s.cache,k)&&validFabrics(rows,s.cache[k])))
-  check(all(s.storedExpiry,(k,dates)=>Object.hasOwn(s.cache,k)&&all(dates,(item,until)=>Object.hasOwn(items,item)&&minute(until))))
+  check(all(s.storedExpiry,(k,dates)=>Object.hasOwn(s.cache,k)&&all(dates,(item,until)=>
+    Object.hasOwn(items,item)&&validExpiry(until,items[item].perish?s.cache[k][item]:0,minute))))
   check(all(s.regrowth,(k,until)=>Object.hasOwn(s.cache,k)&&!Object.keys(s.cache[k]).length&&minute(until)))
   check(all(s.finishedShelves,(k,day)=>Object.hasOwn(s.cache,k)&&k.endsWith('/shelf')&&Number.isSafeInteger(day)&&
     day>0&&day<=1+Math.floor(s.clock/1440)))

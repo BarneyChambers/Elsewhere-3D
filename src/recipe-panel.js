@@ -1,3 +1,4 @@
+import {firstExpiry} from './food/freshness.js'
 import {items,recipesFor,recipeFor} from './items.js'
 import {trades} from './trade-goods.js'
 import {offcuts} from './wardrobe/offcuts.js'
@@ -60,7 +61,7 @@ export function recipeList(g,group,from,search=''){
 }
 function requirement(g,id,n){
   const item=items[id],have=g.bag[id]||0,ok=have>=n
-  const left=g.perishable?.[id]-g.clock
+  const left=firstExpiry(g.perishable?.[id])-g.clock
   const expires=have>0&&item.perish&&left>0?'<small>Use within '+keepsFor(left)+'</small>':''
   const label=have+'/'+n
   const more=!ok&&recipesFor(g).find(r=>r.id===id&&(g.mode!=='horde'||!r.trade))
