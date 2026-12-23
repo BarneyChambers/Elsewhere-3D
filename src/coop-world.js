@@ -1,4 +1,4 @@
-import {dist2,turn,clamp} from './geo.js'
+import {dist2,turn,clamp,hash} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {connectFridge} from './household.js'
@@ -12,7 +12,8 @@ import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
 import {confirmedPieces,maxSelection,receiveSet,requestedSet} from './wardrobe/dressing.js'
-import {validFabrics,withoutFabric} from './wardrobe/recovery.js'
+import {validFabrics,removeDyes} from './wardrobe/recovery.js'
+import {dyeLots,splitDyes} from './wardrobe/fabric-stack.js'
 import {RaidRelay,validRaidProjection} from './raid-relay.js'
 import {privateSignals,hearVisitor} from './raid-signals.js'
 import {observeThrows} from './raid-throws.js'
@@ -39,6 +40,11 @@ const shared=(g,f)=>!f.storage&&!f.companion&&!f.caravan&&!f.vehicle&&key(f.id)&
   f.id!==g.mission?.cache&&f.id!=='signal/box'&&!f.id.startsWith('drop/')
 const nearest=(p,a,b)=>dist2(p,a.p)-dist2(p,b.p)
 const changes=()=>({stock:new Set(),doors:new Set()})
+// Bind a take to the colours the guest saw. The leader derives the
+// actual lots locally. A second reservation must not silently substitute
+// a different dye, nor can a client supply a new colour in its request.
+const fabricKey=(f,total,n)=>hash(JSON.stringify(dyeLots(splitDyes(f,total,n).taken,n)
+  .map(({color,pattern,n})=>[color,pattern,n])))>>>0
 function checkedBag(bag){
   if(!bag||Array.isArray(bag)||typeof bag!=='object')return
   const keys=Object.keys(bag)
@@ -454,11 +460,13 @@ export class CoopWorld{
     if(!list(c,5)||!key(c[1]))return
     const g=this.g,p=this.peer,[kind,id,value]=c
     const tick=sequence(c[4])&&c[4]>this.lastTicket
-    const take=kind==='take'&&typeof value==='string'&&Object.hasOwn(items,value)&&integer(c[3],1,10000)
+    const dyed=kind==='take'&&list(value,2)&&integer(value[1],0,0xffffffff)
+    const item=dyed?value[0]:value
+    const take=kind==='take'&&typeof item==='string'&&Object.hasOwn(items,item)&&integer(c[3],1,10000)
     const outfit=kind==='outfit'&&integer(value,0,0xffffffff)&&integer(c[3],1,maxSelection)
     if(tick&&(take||outfit)){
       this.lastTicket=c[4]
-      const wanted=take?{item:value,n:c[3]}:{set:{stamp:value,selection:c[3]}}
+      const wanted=take?{item,n:c[3],swatch:dyed?value[1]:undefined}:{set:{stamp:value,selection:c[3]}}
       if(this.requests.length<24)this.requests.push({id,...wanted,ticket:c[4],cancelled:!this.nearby||p.dead||!!p.car})
       return
     }
@@ -507,12 +515,15 @@ export class CoopWorld{
       this.outbox.push(['outfit',remote||f.id,set.stamp,set.selection,ticket])
       this.g.message('Waiting for the outfit')
     }else{
-      this.pending.set(ticket,{f,id,n,mode,fabric:this.g.storedFabrics[f.id]?.[id]})
-      this.outbox.push(['take',remote||f.id,id,n,ticket])
+      const fabric=this.g.storedFabrics[f.id]?.[id],total=this.g.cache[f.id]?.[id]
+      const requested=fabric?Math.min(total,n):n
+      this.pending.set(ticket,{f,id,n:requested,mode,fabric,total})
+      const item=fabric?[id,fabricKey(fabric,total,requested)]:id
+      this.outbox.push(['take',remote||f.id,item,requested,ticket])
     }
     return true
   }
-  reserve({id,item,n,ticket,cancelled,set},reserved){
+  reserve({id,item,n,ticket,cancelled,set,swatch},reserved){
     const g=this.g,p=this.peer
     let amount=0,expiry=null
     if(!cancelled&&this.nearby&&!p.dead&&!p.car){
@@ -534,14 +545,17 @@ export class CoopWorld{
         if(ids){
           for(const key of ids){
             change(bag,key,-1)
-            if(!bag[key])fabrics=withoutFabric(fabrics,key)
+            fabrics=removeDyes(fabrics,key,(bag[key]||0)+1,1)
           }
           reserved.set(id,{f,bag,fabrics})
           amount=1
         }else if(!set&&(amount=Math.min(n,bag[item]||0))){
+          const dye=fabrics?.[item]
+          if(swatch!==undefined?(!dye||n!==amount||fabricKey(dye,bag[item],n)!==swatch):dye)
+            return [ticket,0,null]
           expiry=g.storedExpiry[id]?.[item]??null
           change(bag,item,-amount)
-          if(fabrics?.[item]&&!bag[item])fabrics=withoutFabric(fabrics,item)
+          fabrics=removeDyes(fabrics,item,(bag[item]||0)+amount,amount)
           reserved.set(id,{f,bag,fabrics})
         }
       }
@@ -564,7 +578,7 @@ export class CoopWorld{
         return true
       }
       const bag=g.cache[f.id]??={}
-      bag[id]=Math.max(amount,bag[id]||0)
+      bag[id]=fabric?.spares?request.total:Math.max(amount,bag[id]||0)
       if(fabric)(g.storedFabrics[f.id]??={})[id]=fabric
       if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
       if(expiry!==null)g.storeUntil(f.id,id,expiry)
@@ -575,13 +589,14 @@ export class CoopWorld{
       if(accepted<amount){
         // The player may have filled the remaining slots while waiting.
         change(bag,id,accepted-amount)
-        if(!bag[id]&&g.storedFabrics[f.id]?.[id]){
-          const remaining=withoutFabric(g.storedFabrics[f.id],id)
+        const dye=g.storedFabrics[f.id]?.[id],total=(bag[id]||0)+amount-accepted
+        if(dye){
+          const remaining=removeDyes(g.storedFabrics[f.id],id,total,amount-accepted)
           if(remaining)g.storedFabrics[f.id]=remaining
           else delete g.storedFabrics[f.id]
         }
         const overflow=g.addDrop(g.p,'dropped',null,{[id]:amount-accepted})
-        if(fabric)g.storedFabrics[overflow.id]={[id]:fabric}
+        if(dye)g.storedFabrics[overflow.id]={[id]:splitDyes(dye,total,amount-accepted).taken}
         if(expiry!==null)g.storeUntil(overflow.id,id,expiry)
         g.message('Backpack full · supplies left at your feet')
       }

@@ -114,7 +114,7 @@ test('every full regular uniform can be put on together without overwriting exis
     assert.equal(wearSet(g,f.id,fit.key),fit.ids.length,n)
     if(n===19){
       assert.equal(g.bag[id],2)
-      assert.equal(g.fabrics[id].color,0xfa7321)
+      assert.deepEqual(g.fabrics[id],{...clothes[id],spares:[{color:0xfa7321,pattern:'plain',n:1}]})
     }
     const state=visibleWardrobe(g)
     for(const id of fit.ids)assert(state.items.some(i=>i.id===inventoryGear[id]),n+' '+id)

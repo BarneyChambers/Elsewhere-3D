@@ -181,6 +181,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Turn over an item from the pack or supply guide | [inspection controls](src/item-study.js) → [camera, pose and scale](src/item-preview.js) → [world models](src/drop-models.js) | [inventory inspection](tests/item-preview.test.mjs) |
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
+| Keep the dye of every copy of a garment | [dye groups and quantities](src/wardrobe/fabric-stack.js) → [splitting and merging](src/wardrobe/recovery.js) → [transfers](src/survival.js) · [guest reservations](src/coop-world.js) | [fabric stacks](tests/fabric-stack.test.mjs) |
 | Stock work clothes | [Floor plan](src/interior.js) → [wardrobes and uniforms](src/stock/workwear.js) → [fabric](src/wardrobe/recovery.js) → [shared storage](src/coop-world.js) · [checkpoint](src/coop-save.js) | [workplaces and clothing shops](tests/workwear.test.mjs) · [shared drawers](tests/coop-world.test.mjs) |
 | Record a keepsake and return to its first find | [collections](src/souvenirs.js) → [progress](src/keepsake-panel.js) · [journal layout](src/keepsakes.css) → [save checks](src/survivor-save.js) · [replication](src/server-frame.js) | [personal records and corrections](tests/keepsakes.test.mjs) |
 | Assign a keepsake to a building | [collections](src/souvenirs.js) · [drawings](src/item-art/souvenirs.js) → [ground floors](src/interior.js) · [sealed stores](src/stock/equipment.js) → [guide](src/stock/sources.js) | [origins and saves](tests/souvenirs.test.mjs) |
@@ -626,6 +627,8 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tools** [body line-up](tools/wardrobe/cast.js) · [line-up layout](tools/wardrobe/cast.html) · [line-up styles](tools/wardrobe/cast.css)
 - **Tests** [physical poses](tests/wardrobe-physics.test.mjs)
 - **Source** [catalogue](src/wardrobe/catalogue.js) · [equipment state](src/wardrobe/wardrobe.js) · [ratings](src/wardrobe/ratings.js) · [loadout](src/wardrobe/loadout.js) · [headwear illustrations](src/wardrobe/head-art.js) · [kit illustrations](src/wardrobe/kit-art.js) · [gameplay](src/wardrobe/gameplay.js) · [journal](src/wardrobe/closet.js)
+- **Source** [per-copy fabric records](src/wardrobe/fabric-stack.js)
+- **Tests** [fabric stacks](tests/fabric-stack.test.mjs)
 - **Source** [recovered dyes and prints](src/wardrobe/recovery.js) · [wearing a set](src/wardrobe/dressing.js)
 - **Tests** [wearing a set](tests/wear-set.test.mjs)
 - **Tests** [transfer and persistence](tests/recovered-fabric.test.mjs) · [specialist equipment and all sources](tests/worn-layers.test.mjs)

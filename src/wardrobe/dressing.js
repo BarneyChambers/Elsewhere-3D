@@ -4,7 +4,8 @@ import {change,items} from '../items.js'
 import {roomFor} from '../packing.js'
 import {uniformStock} from '../stock/workwear.js'
 import {obstructingGear,wornSlots} from './loadout.js'
-import {takeFabric} from './recovery.js'
+import {takeFabric,removeDyes} from './recovery.js'
+import {firstDye,dyeKey} from './fabric-stack.js'
 
 // Only use documented garments from one real source. Do not include a
 // worker's pocket contents, loose rewards or a second hat in a staff drawer.
@@ -49,7 +50,7 @@ export function putOnSet(g,f,key){
   for(const id of ids){
     change(bag,id,-1)
     change(g.bag,id,1)
-    takeFabric(g,f.id,id,1)
+    takeFabric(g,f.id,id,1,true)
     offerAction(g,id)
   }
   g.equip=equip
@@ -66,7 +67,7 @@ const sourceKey=(ids,fabrics)=>hash(JSON.stringify(ids.map(id=>[id,fabrics[id].c
 const bit=id=>2**wornSlots.indexOf(items[id].slot)
 export const maxSelection=2**wornSlots.length-1
 export function requestedSet(fabrics,{ids,key}){
-  const swatches=Object.fromEntries(ids.map(id=>[id,fabrics[id]]))
+  const swatches=Object.fromEntries(ids.map(id=>[id,firstDye(fabrics[id])]))
   const selection=ids.reduce((n,id)=>n+bit(id),0)
   return {selection,swatches,stamp:sourceKey(ids,swatches),key}
 }
@@ -80,19 +81,21 @@ export function confirmedPieces(bag,fabrics,request){
 // A receipt can arrive after leaving a building, or after the guest has
 // filled their pack. Store the entire paid set together if it no longer fits.
 export function receiveSet(g,f,{swatches,key}){
-  const bag=g.cache[f.id]??={},rows=g.storedFabrics[f.id]??={}
+  const bag=g.cache[f.id]??={}
+  let rows=g.storedFabrics[f.id]??={}
   for(const id in swatches){
     bag[id]??=1
-    rows[id]=swatches[id]
+    if(!rows[id]||dyeKey(rows[id])!==dyeKey(swatches[id]))rows[id]=swatches[id]
   }
   if(putOnSet(g,f,key))return
   const loose={}
   for(const id in swatches){
     loose[id]=1
     change(bag,id,-1)
-    if(!bag[id])delete rows[id]
+    rows=removeDyes(rows,id,(bag[id]||0)+1,1)
   }
-  if(!Object.keys(rows).length)delete g.storedFabrics[f.id]
+  if(rows)g.storedFabrics[f.id]=rows
+  else delete g.storedFabrics[f.id]
   g.cleanDrop(f)
   const drop=g.addDrop(g.p,'dropped',null,loose)
   g.storedFabrics[drop.id]=swatches

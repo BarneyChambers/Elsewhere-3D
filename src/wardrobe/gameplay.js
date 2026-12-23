@@ -70,7 +70,8 @@ export function visibleWardrobe(g,fallback,owner=g){
       state={...state,items:state.items.filter(i=>!blocked.includes(i.id))}
     }
     const condition=c?{wet:scale(c.wet),dirty:scale(c.dirt),worn:scale(c.wear),torn:clamp((scale(c.wear)-.55)*1.7)}:{}
-    state=equip(state,id,{...g.fabrics?.[key],condition})
+    const dye=g.fabrics?.[key]
+    state=equip(state,id,dye?{color:dye.color,pattern:dye.pattern,condition}:{condition})
   }
   visible.set(owner,{base,key,state,fabrics:g.fabrics})
   return state
