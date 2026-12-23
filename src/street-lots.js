@@ -1,7 +1,8 @@
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {add,area,bounds,centerBox,centroid,contains,dist2,dot,hits,inside,inShape,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,water,width} from './geo.js'
 import {roadEdge} from './road-edge.js'
-import {surfaceRoads} from './road-profile.js'
+import {surfaceRoads,isLooseRoad} from './road-profile.js'
+import {cityAt} from './regions.js'
 import {waystationPlots} from './venues/waystation-sites.js'
 import {highwayStops} from './highway-stops.js'
 
@@ -177,12 +178,37 @@ function groundCrossings(fs){
   return out
 }
 
+// Local cuts through built-up blocks have no separate footway in the
+// atlas. Finish the existing verge without moving the street or its lots.
+// Classify the complete way in its parent town, independent of the
+// visible shops, the zoom level or the order sectors are loaded.
+function townPavements(world,fs){
+  let out=fs
+  for(let i=0;i<fs.length;i++){
+    const f=fs[i],t=f.tags
+    if(t.highway!=='residential'||f.kind!=='line'||f.tier!==3||!t.name||
+      !/^p[01]\/-?\d+\/-?\d+\/b[^/]+\/s$/.test(f.id)||f.p.length<2)continue
+    if(t.sidewalk!==undefined||t.foot==='no'||['private','no','customers'].includes(t.access)||
+      t.bridge||t.tunnel||t.junction||+t.layer||f.rotary||f.ghost||f.isle||f.port||f.hydro||
+      f.polder||f.abbey||f.campus||f.stratum||!(+t.maxspeed>0&&+t.maxspeed<=30)||
+      width(t)<5||isLooseRoad(t,f.roadSurface))continue
+    const a=f.p[0],town=cityAt(world,f.id,a)
+    if(!town?.center)continue
+    const mid=lerp(a,f.p.at(-1),.5)
+    // Match the limit of the main district in the atlas districtPlan.
+    if(dist2(mid,town.center)>=(town.metro?1940:town.radius*.34)**2)continue
+    if(out===fs)out=fs.slice()
+    out[i]={...f,pavedVerge:true}
+  }
+  return out
+}
+
 export function streetFeatures(world,box,zoom=19,source=world.query(box,zoom)){
   if(onIslandShelf(world,box))return source
   const roads=groundCrossings(surfaceRoads(source,world.s))
   const stops=highwayStops(world,roads,box,zoom)
   const fs=fitLots(waystationPlots(world,stops,box,zoom),box)
-  return pairStores(world,fs,box)
+  return townPavements(world,pairStores(world,fs,box))
 }
 
 // A large holding may have two sheds, one on each side of the drive.

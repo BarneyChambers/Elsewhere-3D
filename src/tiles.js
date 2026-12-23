@@ -141,6 +141,7 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.pass)entry.pass=f.pass
     if(f.rotary)entry.rotary={kind:f.rotary.kind}
     if(f.roadSurface)entry.roadSurface=f.roadSurface
+    if(f.pavedVerge)entry.pavedVerge=true
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.formation){

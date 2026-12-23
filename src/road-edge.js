@@ -18,6 +18,9 @@ function profile(margin,walk=false,gravel=false){
 const pavement=profile(2.075,true)
 const rough=profile(.5,false,true)
 const plain=profile(.5)
+// The paved strip can run up to an existing frontage. Keep the original
+// reservations for walls, planting and gardens when resurfacing a verge.
+const infill=Object.freeze({...plain,margin:pavement.margin,walk:true})
 // Keep the setback below a bridge even where its deck has no verge.
 const detached=Object.freeze({...plain,margin:0})
 
@@ -25,6 +28,7 @@ export function roadEdge(f){
   const t=f.tags
   if(t.tunnel||t.bridge&&!f.atGrade||f.rotary||t.sidewalk==='separate')return detached
   if(vergeWalk(t,f.atGrade))return pavement
+  if(f.pavedVerge)return infill
   if(!lane(t)||linedRoute(t)||f.isle||f.abbey||f.port||f.polder||f.hydro||f.ghost)return plain
   const surface=f.roadSurface||roadSurface(t)
   if(roadMaterials[surface]<24&&['residential','living_street','unclassified'].includes(t.highway))return rough
