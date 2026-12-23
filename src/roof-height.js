@@ -2,7 +2,7 @@ import {add,contains,inside,segDist2} from './geo.js'
 import {roofPlan,skyline} from './roofline.js'
 import {aatHorizon} from './aat-roofs.js'
 import {terminalPlan} from './terminal-roof.js'
-import {roofBays} from './roof-works.js'
+import {northlightEave,roofBays} from './roof-works.js'
 
 // The worker sends the roof recipe, never another copy of the mesh. Only
 // rooms visited from above need their sloping sections in the physics world.
@@ -41,8 +41,8 @@ function panels(room){
     }
   }else if(roof.shape==='northlight'){
     roofBays(roof,(a,b,l,h,c,d,rise)=>{
-      panel(b,a,l,h,.486,rise)
-      panel(c,d,h,l,.486,rise,true)
+      panel(b,a,l,h,northlightEave,rise)
+      panel(c,d,h,l,northlightEave,rise,true)
     })
   }else{
     const tags={building:roof.building,'roof:shape':roof.shape,'roof:material':roof.cover,'roof:height':roof.height}
