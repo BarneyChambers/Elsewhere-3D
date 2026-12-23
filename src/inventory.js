@@ -174,6 +174,8 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
   const bulk=takeAllNote(g,near)
+  const stages=context.plan?.steps.length
+  const listStatus=context.plan?.missing||(stages?'Make '+stages:'Packed')
   const take=scope==='needed'?'Take needed':scope?'Take shown':'Take all'
   const free=limit-used
   const label=free<0?(-free)+' over':free?free+' free':'Full'
@@ -198,7 +200,7 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
       </section>
       <section class="invPane carried" data-zone="pack">
         <div class="invHead"><h2>Inventory</h2>
-          ${context.plan?`<button class="listCount" data-do="findGoods:planning" aria-label="Shopping list, ${context.plan.missing} supplies missing">★ ${context.plan.missing||'Packed'}</button>`:''}
+          ${context.plan?`<button class="listCount" data-do="findGoods:planning" aria-label="Shopping list, ${context.plan.missing} supplies missing">★ ${listStatus}</button>`:''}
           <span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
         <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>

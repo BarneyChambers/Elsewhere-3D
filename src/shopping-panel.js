@@ -2,7 +2,8 @@ import {items,recipeFor} from './items.js'
 import {stamp} from './inventory-art.js'
 import {esc,icon} from './icons.js'
 import {readableDistance} from './geo.js'
-import {craftPlan} from './craft-plan.js'
+import {canExpand} from './material-plan.js'
+import {craftPlan,atBench} from './craft-plan.js'
 import {reclaimPlans} from './reclaim.js'
 import {shoppingPlan,listLimit,targetLimit,targetCount,listOutfit} from './shopping.js'
 
@@ -31,7 +32,8 @@ export function trackSet(g,name){
   return `<button class="invButton" data-do="shopping:set~${set.index}">${icon('star',16)} Track outfit</button>`
 }
 
-function goal(g,{kind,id,n}){
+function goal(g,row){
+  const {kind,id,n,expand}=row
   const recipe=kind==='recipe',r=recipe?recipeFor(id):null
   const product=r?.id??id,name=items[product].name
   const action=recipe?'data-do="supplyRecipe:'+id+'"':'data-look="'+id+'"'
@@ -47,7 +49,26 @@ function goal(g,{kind,id,n}){
     <button ${action}>${stamp(product)}
       <span><small>${recipe?'Make '+n*r.n:'Find'}</small>${esc(name)}
       <small>${esc(hint)}</small></span>${icon('arrow',16)}</button>
-      ${trackControls(g,kind,id)}</li>`
+      ${trackControls(g,kind,id)}
+      ${canExpand(row,g.mode)?`<div class="planParts"><button class="invButton" data-do="shopping:expand~${kind}~${id}~${n}~${expand?0:1}"
+        aria-pressed="${!!expand}" aria-label="Plan from scratch for ${esc(name)}">${icon(expand?'check':'craft',16)} Plan from scratch</button></div>`:''}</li>`
+}
+
+function making(g,steps){
+  if(!steps.length)return ''
+  const fire=g.atFire,bench=atBench(g)
+  const lines=steps.map(({key,recipe:r,count},i)=>{
+    const {reason}=craftPlan(g,r,1,fire,bench)
+    const station=r.bench?'Workbench':r.fire?'Heat':'By hand'
+    const mark=reason?icon('arrow',16):icon('craft',16)
+    return `<li><button class="listLine stepLine" data-do="supplyRecipe:${key}">
+      ${stamp(r.id)}<span><small>${i+1} · ${station} · ${count} ${count===1?'batch':'batches'}</small>
+        ${esc(items[r.id].name)} × ${count*r.n}
+        <small class="${reason?'':'stepReady'}">${esc(reason||'Ready to start')}</small>
+      </span>${mark}</button></li>`
+  })
+  return `<h2>Make in order <small>${steps.length} ${steps.length===1?'recipe':'recipes'}</small></h2>
+    <ol>${lines.join('')}</ol>`
 }
 
 function line(g,{id,wanted,held,left},leads,parcels){
@@ -85,7 +106,7 @@ export function stopList(stops,near){
 }
 
 export function shoppingPage(g,leads,parcels,stops=[],state={}){
-  const {rows,need,missing}=shoppingPlan(g)
+  const {rows,need,missing,steps}=shoppingPlan(g)
   const route=stops.length&&state.stopsOpen
   const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
     ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
@@ -95,13 +116,16 @@ export function shoppingPage(g,leads,parcels,stops=[],state={}){
       <h2>Shopping list <small>${rows.length} / ${listLimit}</small></h2>
       <p>Track an item to keep it on hand. A tracked recipe counts down as you make each batch.</p>
       <ul>${rows.map(row=>goal(g,row)).join('')}</ul>
+      ${steps.length?'<p>From scratch uses what you have first. Find a part ready-made to skip its recipe.</p>':''}
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>
     <section class="invPane invScroll" aria-label="Combined supplies">
-      <header><h2>${route?'Supply run':missing?'Still needed':need.size?'All packed':'Supplies'}
+      <header><h2>${route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
         <small>${!route&&missing?missing+' of '+need.size:''}</small></h2>${toggle}</header>
       ${state.updated?'<p role="status">A stop changed. Check the new suggestions before marking one.</p>':''}
       ${route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
-      <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>`}
+      ${!missing?making(g,steps):''}
+      <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>
+      ${missing?making(g,steps):''}`}
     </section></div>`
 }
