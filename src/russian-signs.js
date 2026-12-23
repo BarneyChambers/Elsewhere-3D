@@ -55,6 +55,32 @@ export function hoursBoard(tile,tags,{q,u,flip,y},{centre,w}){
   return true
 }
 
+// Keep each enamel plate outside the moving leaf. Projected brick piers
+// and granite cladding can swallow a label laid directly on the wall.
+export function shopAddress(tile,door,{q,u,flip,y,len,mid,dw,marquee},address,number){
+  const rim=0xe3dacc,blue=0x234969,ink=0xf2f0e1
+  function plaque(p,base,z,w,h,d,text){
+    tile.base.box(add(p,door.out,z),base,w,h,d,rim,T.enamel,u,true)
+    tile.label(add(p,door.out,z+d*.5+.007),u,base+.011,w-.022,h-.022,text,blue,flip,{ink})
+  }
+  if(address){
+    // The marquee carries the tenant's name. Hang its address below that
+    // board, or attach directly to a service canopy or striped valance.
+    const a=door.awning,w=dw+.169
+    if(!a)plaque(door.p,y+2.372,.282,w,.141,.098,address)
+    else if(marquee)plaque(a.p,a.y-.144,.026,w,.171,.046,address)
+    else if(a.y-y>2.12)plaque(a.p,a.y+.082,.014,w,.175,.052,address)
+    else plaque(a.p,a.y+.005,.01,w,.141,.028,address)
+  }
+  if(number){
+    // Face away from the barber pole or jeweller's crest. The two
+    // sconces at a restaurant leave room just below their brackets.
+    const side=mid>len*.5?1:-1
+    const base=y+(door.shopfront==='dining'?1.241:1.555)
+    plaque(q(mid+side*(dw*.5+.123)),base,.239,.23,.191,.089,number)
+  }
+}
+
 // The letterbox keeps its real gatepost, house number and pickup point.
 // Two short welded brackets span the extra setback at a clipped hedge.
 export function enamelPost(tile,{u,out,facing},post,p,mid,no,colour){
