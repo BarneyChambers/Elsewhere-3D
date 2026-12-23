@@ -804,7 +804,8 @@ export function building(tile,f){
         wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
       if(!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
-        trailingIvy(n,q,u,len,top,height,front?mid:null,r)
+        const pier=custom&&regional.quarter.region==='ru'?{cols,cuts,gap:facade.gap}:null
+        trailingIvy(n,q,u,len,top,height,front?mid:null,r,pier)
       }
       if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
       else if(venue?.model.highStreet&&ring===ps)shopWall(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,levels,dy})

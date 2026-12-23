@@ -6,6 +6,7 @@ import {ironBays,ironBasket,stoneWindows} from './russian-windows.js'
 import {solidRuns,timberWall} from './russian-timber.js'
 import {tradeBlade} from './russian-signs.js'
 import {streetSigns} from './regional-signs.js'
+import {estateRow,lowRoofEdge} from './russian-row-roofs.js'
 
 // A granite plinth steps around the entrance and the moving garage leaf.
 // The lower course terminates in a solid return at every break.
@@ -129,7 +130,8 @@ export function perimeterWall(tile,f,a,w){
   ground(tile,a,w,t)
   pilasters(tile,a,w,t)
   cornice(tile,a,w,t)
-  streetAttic(tile,a,w,t)
+  if(estateRow(a.quarter))lowRoofEdge(tile,a,w)
+  else streetAttic(tile,a,w,t)
   if(w.open&&!w.dock){
     stoneWindows(tile,w,t)
     for(const bay of ironBays(a,w,t))ironBasket(tile,w,t,bay)

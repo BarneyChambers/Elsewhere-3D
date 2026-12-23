@@ -3,7 +3,12 @@ import {T} from './surfaces.js'
 import {loggiaStack} from './russian-loggias.js'
 import {streetSigns} from './regional-signs.js'
 import {tradeBlade} from './russian-signs.js'
-import {estatePlan} from './russian-panels.js'
+import {estatePlan,exposedFloor} from './russian-panels.js'
+import {lowRoofEdge,timberWalkup} from './russian-row-roofs.js'
+import {stoneWindows} from './russian-windows.js'
+import {streetOrder} from './russian-attics.js'
+import {timberOpening} from './russian-casings.js'
+import {joinery} from './russian-verges.js'
 
 const paint=[0x647e76,0x3d6364,0x984e3b,0x58778e,0x4e5757,0x7b654b]
 const steel=0x333f42
@@ -11,8 +16,9 @@ const sides=[-1,1]
 
 // Keep the panel joints aligned with the structural grid, independent of
 // the windows omitted at a stair, garage, or retail entrance.
-function panels(tile,a,w,plan){
-  const {q,u,y,dy,len,cols,levels,top,front,store}=w
+function panels(tile,a,w,plan,raised){
+  const {q,u,dy,len,cols,top,front,store}=w
+  const y=w.y+raised*dy,levels=w.levels-raised
   const {masonry,step,seed,accent,series,wear,concrete}=plan
   const m=tile.base,n=tile.near
   const joint=scale(a.c,.681-wear*.231),h=top-y
@@ -42,6 +48,7 @@ function panels(tile,a,w,plan){
   // The retained overall roof edge stays beneath the existing gutter.
   m.panel(q(len*.5,.102),u,top-.315,len,.257,plan.point?accent:concrete,T.slab,len*.38,.101)
   m.flat(q(len*.5,.056),u,top-.315,len,.111,joint,T.slab)
+  if(raised)return
   const apron=scale(a.ink,1.331-wear*.216)
   const ranges=front?[[0,w.mid-w.dw*.5-.179],[w.mid+w.dw*.5+.179,len]]:[[0,len]]
   if(w.bay){
@@ -150,14 +157,30 @@ function openings(tile,w,plan){
   }
 }
 
+// Older walk-ups between the cottages keep their original brick lintels
+// and window joinery. Fit only the reveals outside a later balcony.
+function walkupWindows(tile,a,w,plan){
+  const windows=w.windows.filter(o=>o.level<plan.start||!plan.stacks.some(b=>b.first<=o.k&&b.last>o.k))
+  if(a.tex!==T.siding)return stoneWindows(tile,{...w,windows},streetOrder(a,w.fabric))
+  const t=joinery(a,w.fabric)
+  for(const cut of windows)timberOpening(tile,w,t,cut,a.seed)
+}
+
 export function estateWall(tile,f,a,w){
-  if(w.gap<.315)return
-  const plan=estatePlan(a,w,w.fabric)
-  panels(tile,a,w,plan)
+  const exposed=exposedFloor(f,w,tile.blocks)
+  if(w.gap<.315&&!exposed)return
+  const plan=estatePlan(a,w,w.fabric,exposed)
+  panels(tile,a,w,plan,w.gap<.315?exposed:0)
   landings(tile,w,plan)
   for(const bay of plan.stacks)loggiaStack(tile,w,plan,bay)
+  if(w.gap<.315)return
+  const walkup=timberWalkup(a.quarter)
+  if(walkup&&!w.index)lowRoofEdge(tile,a,{...w,stair:plan.stair})
   if(w.front&&!w.dock&&!w.store)entrance(tile,w,plan)
   if(w.front&&!w.dock&&w.store)tradeBlade(tile,a,w,plan.concrete)
   if(w.plaza&&w.store&&w.gap>.586)streetSigns(tile,a,w)
-  if(!w.dock&&w.open)openings(tile,w,plan)
+  if(!w.dock&&w.open){
+    if(walkup&&a.tex!==T.precast)walkupWindows(tile,a,w,plan)
+    else openings(tile,w,plan)
+  }
 }
