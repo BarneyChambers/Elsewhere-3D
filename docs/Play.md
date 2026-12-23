@@ -335,6 +335,8 @@ Scroll through **Equipped** to see smaller pieces such as a wristwatch, pouches,
 
 ## Shopping and making a home
 
+A library card, note or travel paper left in a book exchange, tape exchange or steamer trunk adds a journal entry when you take it. Returning the same paper to storage does not create another lead.
+
 Walk past the front gardens. Where there’s space by the gate, residents have left a book exchange, farm stand, potting bench, pair of trunks, tape table or clothes rail. Check the shelves with **Tab** or use **E** at the counter. You can leave things in them and collect them later. A house with a tape table has a different sort of clutter inside than a house with a potting bench. Roof windows, chimney pots, aerials, shallow balconies, trusses and awnings vary with the home and its street. Dormers are exterior details above the mapped storeys.
 
 Unassigned commercial lots can host eight local businesses. Look for the painted rooftop adverts, follow the address to the main counter or go around the back to check for a delivery. For example, Sunray Motors carries spares and Night Owl Radio carries electronics. A loading shutter is a solid wall. Find the entrance on the street. Some cafés have a bench out front, and in a wide enough yard there may be a stack of luggage, a tyre stand or a crate of fruit.

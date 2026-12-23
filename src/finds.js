@@ -15,14 +15,18 @@ import {items,change} from './items.js'
 export const isPaper=id=>Object.hasOwn(paperStories,id)
 const stamp=(g,p)=>({p:p.slice(),day:g.day,time:g.date,where:g.room?.name||g.street||g.town})
 export function transcribe(g,f,id){
-  if(!isPaper(id)||(!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
-  // A note found in its original shipment can yield a lead once. Moving
-  // that same note between boots must never mint fresh parcel locations.
-  if(f.storage){
+  if(!isPaper(id)||(!f.stall&&!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
+  // Boots and yard exchanges can take deposits. Each original paper
+  // can yield one lead, regardless of how often the item changes hands.
+  if(f.storage||f.stall){
     const car=f.vehicle&&g.vehicles[f.vehicle]
-    if(!car?.papers?.includes(id))return
-    car.papers.splice(car.papers.indexOf(id),1)
-    if(!car.papers.length)delete car.papers
+    const originals=f.stall?g.exchangePapers?.[f.id]:car?.papers
+    if(!originals?.includes(id))return
+    originals.splice(originals.indexOf(id),1)
+    if(!originals.length){
+      if(f.stall)delete g.exchangePapers[f.id]
+      else delete car.papers
+    }
   }
   const seen=g.finds
   if(seen.some(n=>n.source===f.id&&n.item===id))return

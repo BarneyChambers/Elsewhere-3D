@@ -27,7 +27,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const stores=['cache','storedExpiry','storedFabrics']
-const refs=[...stores,'killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+const refs=[...stores,'exchangePapers','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
@@ -203,6 +203,7 @@ function migrateRaids(world,old,visitor){
 function migrate(world,old,visitor){
   world.serial=Math.max(world.serial,old.serial||0)
   world.storedFabrics??={}
+  world.exchangePapers??={}
   old.storedFabrics??={}
   // Exploration also allocated vehicle IDs from personal serial numbers.
   // Preserve each custom build, along with its boot and any hitched trailer.
@@ -256,10 +257,10 @@ function migrate(world,old,visitor){
     if(!world.shelter.some(s=>s.id===site.id)&&world.shelter.length<4)world.shelter.push(site)
   }
   for(const field of ['vehicles','caravans','wreckage','garages','killed','brokenPanes','doorDamage','crashed',
-    'salvaged',...stores,'taps','fridges','finishedShelves']){
+    'salvaged',...stores,'exchangePapers','taps','fridges','finishedShelves']){
     for(const [key,value] of Object.entries(old[field]||{})){
       if(crew(key)||Object.hasOwn(world[field],key))continue
-      if(field==='storedFabrics'&&world.cache[key]!==old.cache[key])continue
+      if((field==='storedFabrics'||field==='exchangePapers')&&world.cache[key]!==old.cache[key])continue
       world[field][key]=value
     }
   }
@@ -327,7 +328,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures'].some(key=>Object.hasOwn(personal,key)))
+  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','exchangePapers'].some(key=>Object.hasOwn(personal,key)))
   check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat

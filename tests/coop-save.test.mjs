@@ -190,3 +190,23 @@ test('malformed saves and cross-world data fail before touching the receiving ga
     assert.throws(()=>restoreCheckpoint(a,{...personal,...edit},shared))
   }
 })
+
+test('the paper left in a private book exchange stays with its owner through host migration',()=>{
+  const a=start(),id='corner/0/exchange'
+  const f={id,kind:'crate',storage:true,stall:'books',p:[0,1],capacity:6}
+  a.bag={}
+  a.reveal(f)
+  assert.equal(a.transfer(f,'libraryCard',1),1)
+  const {personal,shared}=wire(checkpoint(a,true))
+  assert.deepEqual(personal.exchangePapers[id],['letter'])
+  assert.ok(!Object.hasOwn(shared.cache,id)&&!Object.hasOwn(shared,'exchangePapers'))
+  const g=world({saved:restoreCheckpoint(a,personal,shared)})
+  assert.equal(g.transfer(f,'letter',1),1)
+  assert.deepEqual(g.exchangePapers,{})
+  assert.deepEqual(g.finds.map(n=>n.item),['libraryCard','letter'])
+  for(const [key,papers] of [[id,['letter','letter']],[id,['diary']],[id,['comet']],['other/shelf',['letter']]]){
+    const invalid=wire(personal)
+    invalid.exchangePapers={[key]:papers}
+    assert.throws(()=>validateSurvivor(invalid),/exchange papers/)
+  }
+})

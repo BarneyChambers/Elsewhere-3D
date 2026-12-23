@@ -129,3 +129,41 @@ test('a cleared exchange can be used as a cache and remains empty of its origina
     assert.equal(next.stats.searched,1)
   }
 })
+
+test('every original paper at a front garden exchange can give one clue across reloads and deposits',()=>{
+  for(const [stall,block,ids] of [['books',0,['libraryCard','letter']],['records',5,['letter']],['luggage',10,['ticket']]]){
+    const f={id:'corner/'+block+'/exchange',kind:'crate',storage:true,stall,p:[0,1],capacity:stalls[stall].capacity}
+    let g=game({testKit:false})
+    g.bag={}
+    assert.ok(g.peekLoot(f)[ids[0]])
+    assert.deepEqual(g.exchangePapers,{})
+    assert.deepEqual(g.finds,[])
+    g.reveal(f)
+    assert.deepEqual(g.exchangePapers[f.id],ids)
+    for(const id of ids){
+      g=game({saved:structuredClone(g.snapshot())})
+      assert.equal(g.transfer(f,id,1),1)
+      assert.equal(g.finds.at(-1).item,id)
+      assert.equal(g.transfer(f,id,1,true),1)
+      assert.equal(g.transfer(f,id,1),1)
+    }
+    assert.deepEqual(g.exchangePapers,{})
+    assert.deepEqual(g.finds.map(n=>n.item),ids)
+    g.give('diary',1)
+    assert.equal(g.transfer(f,'diary',1,true),1)
+    g.stockContainer(f)
+    assert.equal(g.transfer(f,'diary',1),1)
+    assert.equal(g.finds.length,ids.length)
+  }
+})
+
+test('old exchange caches do not acquire a new claim by looking like a fresh book stall',()=>{
+  const record=game({testKit:false}).snapshot()
+  const id='corner/0/exchange',f={id,kind:'crate',stall:'books',storage:true,p:[0,1],capacity:6}
+  record.cache[id]={libraryCard:1,letter:1}
+  delete record.exchangePapers
+  const g=game({saved:record})
+  g.reveal(f)
+  assert.equal(g.transfer(f,'letter',1),1)
+  assert.equal(g.finds.length,0)
+})

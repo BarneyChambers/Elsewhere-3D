@@ -86,7 +86,7 @@ export class Survival {
     this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.finds=[];this.prints=[];this.alarm=-1;this.trades={}
-    this.records=[];this.notes=0;this.cache={};this.storedFabrics={};this.killed={}
+    this.records=[];this.notes=0;this.cache={};this.storedFabrics={};this.exchangePapers={};this.killed={}
     this.harvest={regrowth:{},shoals:{}}
     this.fridges={};this.taps={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
@@ -369,13 +369,17 @@ export class Survival {
     return bag
   }
   stockContainer(f){
-    const fabrics=f.workwear&&!Object.hasOwn(this.cache,f.id)&&uniformStock(f,this.seedInt)
+    const first=!Object.hasOwn(this.cache,f.id)
+    const fabrics=f.workwear&&first&&uniformStock(f,this.seedInt)
     const bag=this.cache[f.id]=this.peekLoot(f)
     if(fabrics)this.storedFabrics[f.id]={...fabrics}
     const car=f.vehicle&&this.vehicles[f.vehicle]
-    if(car){
+    if(first&&(car||f.stall)){
       const originals=Object.keys(bag).filter(isPaper)
-      if(originals.length)car.papers=originals
+      if(originals.length){
+        if(car)car.papers=originals
+        else this.exchangePapers[f.id]=originals
+      }
     }
     for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
   }

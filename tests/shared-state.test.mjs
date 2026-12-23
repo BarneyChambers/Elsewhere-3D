@@ -909,3 +909,40 @@ test('the shared injury supersedes an absent seat before a kill retires it for e
   assert.equal(restoreState(game,away.personal,dead.shared).enemies.length,0)
   assert.equal(restoreState(game,injured.personal,dead.shared).enemies.length,0)
 })
+
+test('the room shares one original exchange copy and keeps the resulting journal private',()=>{
+  const {state,a,b}=pair()
+  const f={id:'corner/0/exchange',stall:'books',kind:'crate',storage:true,p:[0,-1],capacity:6}
+  a.reveal(f)
+  assert.deepEqual(b.exchangePapers[f.id],['libraryCard','letter'])
+  assert.equal(b.transfer(f,'letter',1),1)
+  assert.equal(b.transfer(f,'letter',1,true),1)
+  assert.equal(a.transfer(f,'letter',1),1)
+  assert.equal(a.finds.length,0)
+  assert.equal(b.finds.length,1)
+  const {shared,personal}=wire(state.checkpoint('host'))
+  assert.deepEqual(shared.exchangePapers[f.id],['libraryCard'])
+  assert.ok(!Object.hasOwn(personal,'exchangePapers'))
+  const live=new SharedState(config,shared)
+  const c=player(live,'host',restoreState(config,personal,shared))
+  assert.equal(c.transfer(f,'libraryCard',1),1)
+  assert.equal(c.finds[0].item,'libraryCard')
+  assert.deepEqual(c.exchangePapers,{})
+  validateGroup(config,{host:personal},shared)
+})
+
+test('an old room imports only the exchange papers that arrived with their original stock',()=>{
+  const {state}=pair()
+  const {shared,personal}=wire(state.checkpoint('host'))
+  delete shared.exchangePapers
+  const guest=player(null,'guest')
+  const id='corner/0/exchange'
+  guest.reveal({id,stall:'books',kind:'crate',storage:true,p:[0,-1],capacity:6})
+  const legacy=wire(checkpoint(guest,false)).personal
+  const saved=restoreState(config,legacy,shared)
+  assert.deepEqual(saved.exchangePapers[id],['libraryCard','letter'])
+  shared.cache[id]={letter:1}
+  assert.deepEqual(restoreState(config,legacy,shared).exchangePapers,{})
+  assert.throws(()=>restoreState(config,{...personal,exchangePapers:{[id]:['letter']}},shared))
+  assert.equal(shared.exchangePapers,undefined)
+})
