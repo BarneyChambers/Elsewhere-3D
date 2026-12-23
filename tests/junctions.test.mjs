@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {centerBox,dist,inShape,line,point,tile} from '../src/geo.js'
+import {add,centerBox,dist,dot,inShape,line,normal,point,rect,sub,tile,width} from '../src/geo.js'
+import {droppedKerb} from '../src/active-street.js'
 import {planJunctions,touchesJunction} from '../src/junctions.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {roadContact} from '../src/road-grip.js'
@@ -238,4 +239,88 @@ test('fork paint covers the original dividers and continues the same two outer l
   assert.equal(branches.length,2)
   assert.deepEqual(branches[0].points[0],branches[1].points[0])
   assert.ok(branches[0].points[3][0]*branches[1].points[3][0]<0)
+})
+
+test('the six approaches in 高湾 wrap four survey crossings in a single turning area',()=>{
+  const world=new World('Salt-1XQQGTC'),p=[3725679,-4977957]
+  const fs=streetFeatures(world,centerBox(p,380))
+  const roads=fs.filter(f=>f.kind==='line'&&f.tags.highway&&width(f.tags)>4)
+  const paths=roads.map(f=>structuredClone(f.p))
+  const where=(x,y)=>[p[0]+x,p[1]+y]
+  const crossings=[[-1.42,2.55],[-1.47,2.38],[-1.38,2.42],[-.35,-.87]].map(([x,y])=>where(x,y))
+  const nearby=planJunctions(fs,centerBox(p,64))
+  const hits=nearby.filter(j=>crossings.some(q=>inShape(q,j)))
+  assert.equal(hits.length,1)
+  const j=hits[0]
+  assert.equal(j.arms.length,6)
+  assert.equal(j.corners.length,6)
+  assert.equal(j.arms.filter(a=>a.mark==='yield').length,2)
+  assert(crossings.every(q=>inShape(q,j)))
+  assert.deepEqual(roads.map(f=>f.p),paths)
+  // A displaced side street should still meet its own tangent, down to
+  // the kerb construction tolerance. A centre averaged between nodes fails.
+  for(const [i,a] of j.arms.entries()){
+    const left=j.corners.at(i-1).p.at(-1),right=j.corners[i].p[0]
+    const side=q=>dot(sub(q,a.origin),normal(a.u))
+    assert(Math.abs(side(left)+a.w)<.001)
+    assert(Math.abs(side(right)-a.w)<.001)
+    assert(a.depth<=a.span)
+    assert(inShape(add(a.origin,a.u,a.depth-.16),j))
+  }
+  for(const dx of [-64,64]){
+    const adj=planJunctions(fs,centerBox(where(dx,0),64))
+    assert.deepEqual(adj.find(k=>inShape(crossings[0],k)),j)
+  }
+  const lights=nearby.find(j=>inShape(where(-28.14,-10.11),j))
+  assert(lights.arms.some(a=>a.bend))
+  assert(lights.arms.every(a=>a.mark==='stop'))
+  assert(nearby.every(k=>k===j||!k.p.some(q=>inShape(q,j))))
+  assert.equal(roadSpace({fs,box:centerBox(p,64),junctions:nearby})(where(-1,2),1),false)
+  const deck={env:{},roads,features:[],junctions:nearby}
+  for(const q of crossings){
+    const contact=roadContact({get:()=>deck,height:()=>0},q,false,false,0)
+    assert.equal(contact.label,'Worn asphalt')
+  }
+})
+
+test('tactile plates follow the recessed kerb returns instead of floating in the lanes',()=>{
+  const world=new World('Salt-1XQQGTC'),p=[3725679,-4977957]
+  const fs=streetFeatures(world,centerBox(p,380)),junctions=planJunctions(fs,centerBox(p,64))
+  let count=0
+  for(const j of junctions)for(const [key,end] of j.landings||[]){
+    if(dist(j.centre,p)>46)continue
+    const f=fs.find(f=>f.id===key)
+    assert.ok(f&&end)
+    assert(inShape(f.p[0],j))
+    const tile={junctions,base:{drape(_tile,p,u,y,w,d){
+      count++
+      assert.ok(dist(p,end.centre)<.001&&w>.5&&w<=1.76)
+      assert.ok(rect(p,u,w,d).every(q=>!touchesJunction(junctions,q)))
+    }},near:{drape(){}}}
+    droppedKerb(tile,f)
+    assert(j.corners.some(c=>c.ramp&&dist(c.ramp.p,end.centre)<1))
+  }
+  assert(count>=4)
+})
+
+test('staggered streets must connect by an actual short road at the same level',()=>{
+  const west=line('west',[[-60,0],[65,0]],{highway:'tertiary',width:7})
+  const first=line('first',[[0,-47],origin],{highway:'residential',width:6.6})
+  const other=(x,y,extra={})=>line('other',[[x,y],[x,51]],{highway:'residential',width:6.6,...extra})
+  const find=last=>planJunctions([west,first,last],box)
+  assert.equal(find(other(3,0))[0].arms.length,4)
+  assert.equal(find(other(3,1))[0].arms.length,3)
+  assert.equal(find(other(3,0,{bridge:'yes'}))[0].arms.length,3)
+  assert.equal(find(other(3,0,{tunnel:'yes'}))[0].arms.length,3)
+  assert.equal(find(other(21,0)).length,2)
+})
+
+test('an unseen junction past a bend cannot borrow space from the adjacent turn',()=>{
+  const world=new World('Halcyon')
+  const p=[584572.58,25224143.90],q=[584585.02,25224144.56]
+  const fs=streetFeatures(world,centerBox(p,352))
+  const turns=planJunctions(fs,centerBox(p,64))
+  const ordinary=turns.find(j=>inShape(p,j))
+  assert.ok(ordinary&&!inShape(q,ordinary))
+  for(const k of turns)if(k!==ordinary)assert.ok(!k.p.some(point=>inShape(point,ordinary)))
 })
