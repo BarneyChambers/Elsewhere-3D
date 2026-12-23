@@ -72,6 +72,10 @@ export function boulevardCrown(a,tall,lamp,course){
   return 'mast'
 }
 
+// Retain the slab, setback, change of material and top lip at distance.
+// On round hoods the horizon can also use alternate posts of the ring.
+const deepHood=[0,2,3,5,7,9],shallowHood=[0,2,3,5,8]
+
 // Lower commercial blocks share the setback and footprint calculated
 // for their roof plant. A deep sun hood caps the screened service floor.
 export function officeHood(a,p,u,r,sides,aspect,width,levels){
@@ -94,7 +98,7 @@ export function officeHood(a,p,u,r,sides,aspect,width,levels){
     tier(.748,footprint+.106,T.brass,bronze)
     tier(.792,footprint+.106,T.brass,trim)
   }
-  return {p,u,sides,bands,aspect,width,feature:'fin'}
+  return {p,u,sides,bands,aspect,width,feature:'fin',outline:style%2?deepHood:shallowHood}
 }
 
 // At each corner the bronze frame turns through forty-five degrees. A

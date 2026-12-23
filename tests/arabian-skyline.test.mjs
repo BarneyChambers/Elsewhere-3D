@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {STRIDE} from '../src/mesh.js'
+import {Batch,STRIDE} from '../src/mesh.js'
 import {architecture,massing} from '../src/regions.js'
 import {streetFeatures} from '../src/street-lots.js'
-import {cityRoof} from '../src/city-roofs.js'
+import {cityRoof,distantRoof,raisedRoof} from '../src/city-roofs.js'
+import {officeHood} from '../src/arabian-towers.js'
+import {courtyardRoof} from '../src/arabian-roofs.js'
 import {districtOutline} from '../src/neighbourhood-view.js'
 import {overviewVenue,tenantIndex} from '../src/venues/sites.js'
 import {add,centerBox,centroid,polygon} from '../src/geo.js'
@@ -76,5 +78,53 @@ for(const [town,key,prefix,lots] of streets)test(town+' street projections match
       if(seen.has(id))assert.deepEqual(points,seen.get(id))
       seen.set(id,points)
     }
+  }
+})
+
+function crown(accent){
+  const origin=accent.p,top=781.2
+  const tile={base:new Batch(origin),near:new Batch(origin)},points=[],indices=[]
+  raisedRoof(tile,accent,top)
+  distantRoof(accent,top,origin,(...p)=>points.push(p)-1,indices)
+  assert(indices.length&&indices.every(i=>i>=0&&i<points.length))
+  const {data}=tile.base.bake()
+  assert(points.every(p=>p.every(Number.isFinite)&&onStreet(data,p)))
+  assert.equal(Math.max(...points.map(p=>p[1])),top+accent.bands.at(-1)[0])
+  return {points,indices}
+}
+
+test('the encircling rim and upper lip survive on every low office hood',()=>{
+  const p=[181222.78,-62493.33]
+  for(const sides of [4,6,8,12,16])for(let i=0;i<4;i++){
+    const a={seed:i<<9,variant:i,trim:0xecd9a2,ink:0x5a4128}
+    const accent=officeHood(a,p,[1,0],6,sides,1.36,1.12,6)
+    const {points,indices}=crown(accent)
+    const full=crown({...accent,outline:undefined})
+    assert(points.length<=sides*6&&indices.length<full.indices.length*.65)
+    for(const dim of [0,1,2])for(const sign of [1,-1]){
+      const bound=ps=>Math.max(...ps.map(v=>v[dim]*sign))
+      assert(Math.abs(bound(points)-bound(full.points))<1e-6)
+    }
+  }
+})
+
+test('summer rooms leave a clear opening where the wind shaft has crossed baffles',()=>{
+  const f=polygon('court',[[0,0],[18,0],[18,11],[0,11]],{building:'house'})
+  for(const [seed,feature] of [[0,'barjeel'],[256,'summerRoom']]){
+    const a={seed,city:{hot:true},quarter:{district:'courts'},block:61,c:0xdfbc95,trim:0xfaeacd,ink:0x513329}
+    const accent=courtyardRoof(f,a,{},3)
+    assert.equal(accent.feature,feature)
+    const {points,indices}=crown(accent)
+    assert(points.length<=16&&indices.length<=26*3)
+    const sill=781.2+accent.bands[2][0],beam=781.2+accent.bands[3][0]
+    let faces=0
+    for(let j=0;j<indices.length;j+=3){
+      const tri=indices.slice(j,j+3).map(i=>points[i])
+      if(!tri.some(p=>p[1]===sill)||!tri.some(p=>p[1]===beam))continue
+      const x=tri.map(p=>p[0])
+      assert.equal(Math.min(...x)<0&&Math.max(...x)>0,feature==='barjeel')
+      faces++
+    }
+    assert.equal(faces,4)
   }
 })
