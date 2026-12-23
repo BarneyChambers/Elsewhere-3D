@@ -24,6 +24,7 @@ import {supplyRegion} from './stock/regional-food.js'
 import {clothingLabel,staffClothes,stockVenue} from './stock/workwear.js'
 import {identity,frontStock} from './places.js'
 import {household} from './outbreak.js'
+import {drawGunSafe} from './gun-safe.js'
 import {dressFurniture,homeKitchen,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,STRIDE,T} from './mesh.js'
@@ -173,14 +174,16 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
     if(reachable&&(type==='desk'&&piece.chair||(type==='table'||type==='dining')&&piece.chairs||piece.stools))
       fittedSeats(tile,room,piece,key,grid)
-    if(type==='mallKiosk'||piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
+    if(type==='gunSafe'||type==='mallKiosk'||piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
     }
     if(piece===shelf)continue
     const clothes=clothingLabel(staff,piece,room)
     if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition')room.bays.push(p)
-    if(type==='mallKiosk'){
+    if(type==='gunSafe'){
+      tile.loot(key,p,floor+h*.54,'gunSafe','Gun safe',id,{fitting:type})
+    }else if(type==='mallKiosk'){
       shopStock(tile,room,piece,key)
     }else if(type==='mallPool'){
       const tap=add(p,normal(piece.u),piece.d*.5+.119)
@@ -335,6 +338,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   if(!coarse||!m.campus)floorShadow(m,room,f)
+  if(type==='gunSafe')return drawGunSafe(m,f,y,visited,coarse)
   if(type==='mallKiosk')return mallKiosk(m,f,y,visited,coarse)
   if(f.machine){
     machinePiece(m,f,y)
