@@ -1,6 +1,7 @@
 import {estateCap} from './chinese-estate-caps.js'
 import {transfer,beamDrop} from './chinese-estate-wings.js'
 import {laneGable} from './chinese-lane-gables.js'
+import {hipReturn} from './chinese-hip-returns.js'
 import {laneEnds} from './chinese-lane-ends.js'
 import {estateFrame} from './chinese-estate-frames.js'
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
@@ -131,14 +132,14 @@ function gallery(a,w,depth,{quad}){
   }
 }
 
-function terraces(a,w,draw){
+function terraces(a,w,draw,roof){
   const {q,len,y,top,dy,levels,front,river}=w
   const {quad,detail,far}=draw
   const timber=a.quay?a.quay!=='walkup':a.lane!=='shikumen'
   const ink=timber?a.ink:a.quay?0x89847b:scale(a.trim,.84)
   const canopy=a.quay?quayCanopy(a,w):laneCanopy(a,w)
   if(canopy&&(!a.quay||canopy.sweep))eave(a,w,top-(a.quay?.024:.029),canopy.depth,canopy.lift,draw)
-  else quad(q(0,.151),q(len,.151),top-.226,top+.015,ink)
+  else if(!hipReturn(a,w,roof,null,draw))quad(q(0,.151),q(len,.151),top-.226,top+.015,ink)
   if(far&&!river)return
   if(levels>1&&(front||river||detail&&w.facing<-.66)){
     for(let j=1;j<levels;j++){
@@ -188,7 +189,7 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
     if(w.front&&a.lane==='shikumen')laneGable(a,w,roof,null,draw)
     else if(!w.front&&a.lane)laneEnds(a,w,roof,null,draw)
     if(home)housing(a,w,draw)
-    else terraces(a,w,draw)
+    else terraces(a,w,draw,roof)
     if(!home&&!far&&i===4&&f.p.length===8&&rearYard(f)){
       const gallery=serviceGallery(a,w)
       if(gallery){
