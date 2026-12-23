@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {outletSurvey,roofOutlet} from '../src/aat-foundations.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {centerBox,centroid,dir,dist} from '../src/geo.js'
@@ -37,6 +39,56 @@ test('the municipal survey still selects the same tank, radius, apex and deck re
     const wide={...plain,room:10}
     assert(fixtures(wide).length>1)
     assert.deepEqual(fixtures({...regional,room:10}),fixtures(wide))
+  }
+})
+
+test('flat houses in Малиново keep their mapped vents without climate-generated wind towers',()=>{
+  const w=new World('Survey-cad824e92050',{cacheScale:.045})
+  const fs=streetFeatures(w,centerBox([16645497.324,22655653.328],118))
+  for(const suffix of ['aaaaa/lot4-4','aabbb/lot1-26','aabbb/lot1-27']){
+    const f=fs.find(lot=>lot.id==='p0/312/424/b1pl4hqj~'+suffix)
+    const a=architecture(w,f),p=centroid(f.p),{levels}=massing(f)
+    assert.equal(fabricFor(f.tags).outlet,'vent')
+    assert.deepEqual(a.quarter,{region:'ru',district:'estate',form:'row'})
+    const plan=cityRoof(f,p,a,levels)
+    assert(!plan.accent&&!plan.utility&&!plan.rise)
+    // An ordinary hot-climate court without that district still has its catcher.
+    const shared={...a,quarter:null,family:'court'}
+    assert.equal(cityRoof(f,p,shared,levels).accent.feature,'wind')
+  }
+})
+
+test('the two mapped Сосновополь air shafts retain their aperture, cap limits and roof position',()=>{
+  const w=new World('Survey-b9954f978ad0',{cacheScale:.045})
+  const fs=streetFeatures(w,centerBox([-25313903.099,-10589145.335],128))
+  for(const suffix of ['5-2','2-0']){
+    const f=fs.find(lot=>lot.id==='p0/-474/-198/bfh57xw~bbbaab/lot'+suffix)
+    const p=centroid(f.p),roof=cityRoof(f,p,architecture(w,f),massing(f).levels)
+    const d=fabricFor(f.tags),door={p:f.p[0],out:roof.u}
+    assert.equal(d.outlet,'wind')
+    assert(!roof.rise)
+    const {p:site,code}=outletSurvey(f,roof,w.s,door)
+    const draw=(Mesh,house=f)=>{
+      const tile={seed:w.s,base:new Mesh(site),near:new Mesh(site)}
+      roofOutlet(tile,house,d,roof,0,door)
+      return tile
+    }
+    const actual=draw(Batch),expected=draw(BatchLayout)
+    let highest=-Infinity,vent=false
+    for(const level of ['base','near']){
+      const {data,indices}=actual[level].bake()
+      assert.equal(actual[level].n,expected[level].n)
+      assert.equal(indices.length,expected[level].indices.length)
+      for(let i=0;i<data.length;i+=STRIDE){
+        const x=data[i],z=data[i+2],u=roof.u
+        assert(Math.max(Math.abs(x*u[0]+z*u[1]),Math.abs(x*u[1]-z*u[0]))<.667)
+        highest=Math.max(highest,data[i+1])
+        if(data[i+8]===T.louver)vent=true
+      }
+    }
+    assert(vent&&Math.abs(highest-(2.35+code%135*.01+.27))<.00001)
+    const ordinary=draw(Batch,{...f,tags:{...f.tags,'elsewhere:district':'ar/courts/court'}})
+    assert.notEqual(ordinary.near.n,actual.near.n)
   }
 })
 

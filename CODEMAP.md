@@ -630,7 +630,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese village arrivals and roof clearance](tests/chinese-villages.test.mjs)
 - **Source** [Chinese homestead side eaves and reed awnings](src/chinese-village-shades.js)
 - **Tests** [Glazing, crop rails, planting and walking clearance](tests/chinese-village-shades.test.mjs)
-- **Source** [Russian enclosed pressure tanks](src/russian-roof-services.js) · [flue banks](src/russian-flues.js) · [folded dormer hoods](src/russian-dormers.js)
+- **Source** [Russian pressure tanks and cottage air shafts](src/russian-roof-services.js) · [flue banks](src/russian-flues.js) · [folded dormer hoods](src/russian-dormers.js)
 - **Tests** [roof service clearance and shared profiles](tests/russian-roof-services.test.mjs) · [occupied ridge clearances](tests/russian-flues.test.mjs) · [dormer setbacks](tests/russian-dormers.test.mjs)
 - **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
