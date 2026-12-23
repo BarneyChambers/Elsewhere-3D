@@ -7,7 +7,7 @@ import {coveredStall} from './chinese-streets.js'
 import {cityAt,medinaAt} from './regions.js'
 import {gateSites} from './courtyards.js'
 import {marketStyle,marketTitle} from './market-style.js'
-import {marketGate,merchantGoods,sailAcross,souqStall} from './souq.js'
+import {marketGate,merchantGoods,souqStall} from './souq.js'
 
 const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
 const palettes=[
@@ -76,11 +76,11 @@ export function furnishCourts(tile){
         planter(tile,o,r)
         if(type==='garden'&&r()<.54)lantern(tile,o)
       }
-      if(type==='pergola')pergola(tile,o,r)
+      if(type==='pergola')pergola(tile,o,r,style.pergola)
       if(type==='cafe')parasol(tile,o,r,c)
       if(type==='stall'){
         stall(tile,o,r,c,style,theme+i)
-        if(medina)sailAcross(tile,plan,o,gates,theme)
+        if(style.shade)style.shade(tile,plan,o,gates,previous)
         else if(previous&&dist(p,previous.p)<12)festoon(tile,p,previous.p,tile.h(p)+3.79,tile.h(previous.p)+3.79,r)
       }
     }
@@ -200,7 +200,7 @@ function planter(tile,node,r){
     tile.fixtures.push({id:id+'/seat',p:q(0,-1.44),y:y+.47,floor:y,type:'seat',name:'Sit by the flowers',front:rev(normal(u)),depth:.664,span:.58})
   }
 }
-function pergola(tile,{p,u,id},r){
+function pergola(tile,{p,u,id},r,cover){
   const q=basis(p,u),m=tile.base,n=tile.near,y=tile.h(p)
   for(const a of [-1,1]){
     for(const b of [-1,1]){
@@ -214,13 +214,16 @@ function pergola(tile,{p,u,id},r){
     m.box(q(0,a*1.36),y+2.801,4.97,.22,.167,wood,T.wood,u,true)
     bench(tile,q(0,a*.94),a>0?u:rev(u),id+'/bench/'+a)
   }
-  for(let i=-5;i<=5;i++)m.box(q(i*.436,0),y+2.993,.113,.131,3.66,wood,T.wood,u,true)
-  for(let j=0;j<10;j++){
-    const a=q(r(-1.8,1.8),r(-1.26,1.26))
-    m.flat(a,u,y+3.13+j*.011,1.22,1.16,0x597332,T.leaf)
-    if(!(j%3)){
-      const side=j%2?1:-1
-      n.panel(q(r(-1.85,1.85),side*1.74),u,y+r(1.75,2.41),1.23,1.21,0x699735,T.ivy)
+  if(cover)cover(tile,p,u,y)
+  else{
+    for(let i=-5;i<=5;i++)m.box(q(i*.436,0),y+2.993,.113,.131,3.66,wood,T.wood,u,true)
+    for(let j=0;j<10;j++){
+      const a=q(r(-1.8,1.8),r(-1.26,1.26))
+      m.flat(a,u,y+3.13+j*.011,1.22,1.16,0x597332,T.leaf)
+      if(!(j%3)){
+        const side=j%2?1:-1
+        n.panel(q(r(-1.85,1.85),side*1.74),u,y+r(1.75,2.41),1.23,1.21,0x699735,T.ivy)
+      }
     }
   }
   tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])

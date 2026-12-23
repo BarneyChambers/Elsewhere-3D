@@ -1,4 +1,4 @@
-import {add,at,basis,dir,dist,dot,lerp,normal,scale,sub,TAU} from './geo.js'
+import {add,at,basis,dir,normal,scale,TAU} from './geo.js'
 import {T} from './mesh.js'
 import {tree} from './flora.js'
 import {archProfile,blossoms,hangingLamp} from './medina.js'
@@ -232,36 +232,4 @@ export function merchantGoods(tile,node,h){
     }
   }else return false
   return true
-}
-
-// A cloth crossing is tied to two *existing* facing stalls. Keep the clock,
-// gates, festoons and clear passage beneath it unobstructed.
-export function sailAcross(tile,plan,node,gates,theme){
-  if(node.row!==1||node.group!==-1)return
-  const {u,p}=node
-  const other=plan.nodes.find(n=>n.type==='stall'&&n.row===-1&&Math.abs(dot(u,sub(n.p,p)))<.2)
-  if(!other||dist(p,other.p)>25)return
-  if(gates.some(g=>Math.abs(dot(u,sub(g.p,p)))<4.11))return
-  const x=Math.abs(dot(u,sub(plan.p,p)))
-  if(x>10.6||x<(plan.kind==='clock'?8.76:5.63))return
-  const m=tile.base
-  const corners=[]
-  for(const base of [p,other.p]){
-    const y=tile.h(base)
-    for(const sign of [-1,1]){
-      const a=add(base,u,sign*2.032)
-      const h=y+4.873+(sign===node.group?.56:0)
-      m.pole(a,y+3.462,h-y-3.319,.051,walnut,T.wood,5)
-      corners.push({a,h})
-    }
-  }
-  const sheet=(side,t)=>{
-    const a=corners[side],b=corners[side+2]
-    return at(lerp(a.a,b.a,t),a.h+(b.h-a.h)*t-4*t*(1-t)*(side===0?1.294:.993))
-  }
-  const c=cloth[theme%3]
-  for(let j=0;j<10;j++){
-    const a=j/10,b=a+.1
-    m.quad(sheet(0,a),sheet(1,a),sheet(1,b),sheet(0,b),c,T.cloth,2,.83)
-  }
 }

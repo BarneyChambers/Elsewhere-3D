@@ -1,3 +1,4 @@
+import {arabianMarket} from './arabian-market.js'
 import {merchants} from './souq.js'
 import {russianMarket} from './russian-market.js'
 
@@ -20,5 +21,6 @@ export function marketStyle(city,medina,theme){
   const lang=city?.lang
   const style={lang,medina,theme}
   if(lang==='ru')return {...style,...russianMarket(theme)}
+  if(lang==='ar')return {...style,...arabianMarket(city,medina,theme)}
   return style
 }
