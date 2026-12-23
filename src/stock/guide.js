@@ -39,7 +39,7 @@ export function guideItems(){
     const sources=index.get(id)??new Map()
     const tags=[...sources.values()].flatMap(values=>[...values])
     const garment=inventoryGear[id]?'outfit uniform '+(slots[item.slot]??item.slot):''
-    return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,careTerms(item),...tags].join(' '))}
+    return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,item.printed?'paper printed journal read':'',careTerms(item),...tags].join(' '))}
   })
   return records
 }

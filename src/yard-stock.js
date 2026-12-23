@@ -8,7 +8,7 @@ export const stalls={
   cuttings:{stories:['garden','seedlings','birdwatch'],name:'Potting bench',size:[1.51,.72,1.38],capacity:14,
     stock:['seed seed compost','herbs seed','bouquet tomato','seed carrot','compost mushroom','seed tomato onion','pumpkinSeeds compost','strawberrySeeds spinachSeeds','chilliSeeds pepperSeeds','runnerSeeds compost']},
   books:{stories:['letters','clocks','cards'],name:'Book exchange',size:[.93,.515,1.72],capacity:6,
-    stock:['letter book','diary','postcard coins','book','ticket letter','book watch']},
+    stock:['letter book','diary','postcard coins','book','libraryCard letter','book watch']},
   luggage:{stories:['traveller','departure'],name:'Steamer trunks',size:[1.42,.781,.89],capacity:29,
     stock:['ticket coins','postcard scarf','satchel','crackers soap','sewing coins','letter chocolate']},
   records:{stories:['radio','lateShow','painter'],name:'Tape exchange',size:[1.824,.793,1.195],capacity:9,

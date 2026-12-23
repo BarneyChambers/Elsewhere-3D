@@ -46,7 +46,7 @@ const fittingNames={
   kitchen:'Kitchen drawers',larder:'Pantry shelves',kitchenPrep:'Kitchen worktops',cold:'Refrigerators',
   pantry:'Home fridges',dairy:'Bakery fridges',chilledMeat:'Butcher’s fridges',drinks:'Drinks fridges',
   dispensary:'Medical fridges',paper:'Desks and files',mail:'Mailboxes',books:'Bookcases',till:'Tills',
-  drawers:'Cabinets',counter:'Counters',rescue:'Fire stations',uniform:'Police lockers',
+  boxOffice:'Cinema box offices',quay:'Ferry desks',drawers:'Cabinets',counter:'Counters',rescue:'Fire stations',uniform:'Police lockers',
   outdoors:'Sporting goods shops',cargo:'Cargo pallets',garage:'Garage benches',luggage:'Travel trunks'
 }
 // Untagged gathering pools survive for older fixtures. Only named

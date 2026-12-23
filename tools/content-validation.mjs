@@ -3,6 +3,7 @@ import {cycles} from '../src/cycles/catalogue.js'
 import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transport.js'
 import {recordings} from '../src/recordings.js'
 import {personalCargo} from '../src/delivery.js'
+import {paperStories} from '../src/papers.js'
 import {souvenirs} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
 import {hasDisplayModel} from '../src/display-models.js'
@@ -24,7 +25,7 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/8'
+export const contentFormat='elsewhere3d.content/9'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -304,9 +305,30 @@ function checkTransport(t,companies,items,civilian){
   }
 }
 
+// Journal titles are the key for avoiding repeats. Previewing a note or
+// reading it later must never allow a second award or a combat item.
+function checkPapers(rows,items,civilian){
+  const root='supply.paperStories',titles=new Set()
+  fields(rows,root,Object.keys(paperStories))
+  for(const [id,stories] of Object.entries(rows)){
+    const path=root+'.'+id
+    ref(items,id,path)
+    if(items[id].printed)need(items[id].action==='Read',path,'missing read action')
+    for(const [i,story] of list(stories,path).entries()){
+      const at=path+'['+i+']'
+      const [title,copy,a,b]=list(story,at,4)
+      unique(titles,title,at+'.title')
+      text(copy,at+'.text')
+      civilian([a,b],at+'.parcel')
+      need(a!==b,at,'a parcel needs two different items')
+    }
+  }
+  for(const [id,item] of Object.entries(items))if(item.printed)ref(rows,id,root+'.'+id)
+}
+
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','harvests','transport','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','paperStories','transport','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -373,6 +395,7 @@ function checkSupply({items,supply:s}){
     civilian(c.products,path+'.products',2)
   }
   checkTransport(s.transport,s.companies,items,civilian)
+  checkPapers(s.paperStories,items,civilian)
   const assigned=new Set()
   for(const [id,stall] of record(s.stalls,'supply.stalls')){
     const path='supply.stalls.'+id

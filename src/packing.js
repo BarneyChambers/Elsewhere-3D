@@ -20,6 +20,7 @@ export function stackSize(id){
   const i=items[id]
   if(i?.throwable)return 3
   if(i?.sows)return stacks.seed
+  if(i?.printed)return stacks.ticket
   return stacks[id]??(i?.slot||i?.place||i?.weight>=1||id==='radio'?1:4)
 }
 export const slotBonus=id=>items[id]?.slots||0

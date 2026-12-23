@@ -8,6 +8,7 @@ import {displays} from '../src/stock/displays.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {upperRoom} from '../src/interior.js'
 import {Land} from '../src/tiles.js'
+import {papers} from '../src/papers.js'
 import {items,weight} from '../src/items.js'
 import {manifest} from '../src/delivery.js'
 import {luggageLimit} from '../src/garage.js'
@@ -43,6 +44,11 @@ export function checkSource(f,bag,seed=0){
     check(crop,'unrecognised gathering site')
     check(Object.keys(crop.stock).some(id=>bag[id]),'no crop')
     for(const id of Object.keys(bag))check(crop.stock[id]||crop.extra.choices.some(c=>c.items[id]),id)
+  }
+  if(bag.ticket&&!f.metro){
+    const travel=!f.post&&['traveller','departure'].includes(f.place)
+    const owner=f.vehicle&&[4,5].includes(f.model)
+    check(travel||owner||f.stall==='luggage'||f.displayLine==='terminal'||specialtyFor(f)==='terminal','railway ticket outside a rail or travel source')
   }
   const keepsake=souvenirAt(f)
   if(keepsake)check(bag[keepsake]===1,'missing keepsake '+keepsake)
@@ -175,6 +181,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
     console.log(s.publicStacks+' stacks matched the guide at '+s.publicSources+' public sources')
     console.log(Object.keys(s.keepsakes).length+' distinct venue keepsakes')
+    console.log(Object.keys(papers).filter(id=>s.items[id]).length+' different printed finds')
     console.table(s.sources)
     console.table(s.workwear)
     console.log(Object.keys(s.transport).length+' vehicle assortments sampled')
