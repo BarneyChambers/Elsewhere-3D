@@ -15,9 +15,11 @@ export async function stockStudio(){
     const bytes=readFileSync(new URL(file,root)).toString('base64')
     return `@font-face{font-family:${family};font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${bytes}) format("woff2")}`
   }).join('\n')
+  const sheet=readFileSync(new URL('assets/armory.webp',root)).toString('base64')
+  const art=':root{--armory:url(data:image/webp;base64,'+sheet+')}'
   const js=await bundle('tools/stock-studio/view.js')
   return read('tools/stock-studio/index.html')
-    .replace('/*CSS*/',()=>css+read('tools/stock-studio/screen.css')+licenceStyle)
+    .replace('/*CSS*/',()=>css+art+read('tools/stock-studio/screen.css')+licenceStyle)
     .replace('<!--NOTICES-->',()=>studioNotices('game'))
     .replace('<!--CATALOGUE-->',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
     .replace('/*APP*/',()=>js.replace(/<\/script/gi,'<\\/script'))

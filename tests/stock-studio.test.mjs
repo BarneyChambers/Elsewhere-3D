@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {study,forecast} from '../tools/stock-studio/model.js'
 import {stockStudio} from '../tools/stock-studio.mjs'
@@ -96,6 +97,8 @@ test('the review page embeds its own catalogue, type, application and licences',
   const data=html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)
   assert.ok(data)
   checkContent(JSON.parse(data[1]))
+  const sheet=readFileSync(new URL('../assets/armory.webp',import.meta.url)).toString('base64')
+  assert.ok(html.includes('--armory:url(data:image/webp;base64,'+sheet+')'))
   assert.ok(html.includes('id="studio-notices"')&&html.includes('data:font/woff2;base64,'))
   assert.ok(!/<script[^>]+src=|<link[^>]+href=/.test(html))
 })
