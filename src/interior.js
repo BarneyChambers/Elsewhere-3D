@@ -208,7 +208,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
         depth:piece.d,span:type==='barstool'?0:.37,room:id})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
-      tile.fixtures.push({id:key,p,y:floor+(piece.seat??(arm?.44:.546)),floor,type:'seat',
+      tile.fixtures.push({id:key,p,y:floor+(piece.seat??(arm?.44:.546)),floor,type:'seat',backrest:true,
         name:arm||piece.waiting?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
     }else if(type==='shower'){
       tile.fixtures.push(showerFixture(piece,floor,id,key))
