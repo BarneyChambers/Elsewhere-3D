@@ -1,0 +1,43 @@
+import {cityAt} from './regions.js'
+
+// These words appear on the street. Stop names, route numbers, destination
+// lists, interaction prompts and ticket records still come from the service.
+const english={
+  metro:'METRO',info:'LINE INFORMATION',trains:'↓   TRAINS',entrance:'↓    ENTRANCE',
+  opened:year=>'Opened '+year,halt:'Halt',lines:n=>n+' lines',change:'Change here',
+  terminus:'Terminus',rail:'Rail',ferry:'Ferry'
+}
+const russian={
+  metro:'МЕТРО',info:'СХЕМА ЛИНИЙ',trains:'↓   К ПОЕЗДАМ',entrance:'↓    ВХОД',
+  opened:year=>'Открыта в '+year+' г.',halt:'Ост. пункт',change:'Пересадка',
+  terminus:'Конечная',rail:'Вокзал',ferry:'Паром',cabinet:'ИНВЕНТАРЬ',
+  lines(n){
+    const i=n%10
+    return n+' '+(n%100>=11&&n%100<=14?'линий':i===1?'линия':i>=2&&i<=4?'линии':'линий')
+  }
+}
+const chinese={
+  metro:'地铁',info:'线路图',trains:'↓   乘车',entrance:'↓    入口',
+  opened:year=>year+'年开通',halt:'招呼站',lines:n=>n+'条线路',change:'换乘',
+  terminus:'终点站',rail:'火车站',ferry:'渡口',cabinet:'设备箱'
+}
+const arabic={
+  metro:'مترو',info:'خريطة الخطوط',trains:'↓   إلى القطارات',entrance:'↓    مدخل',
+  opened:year=>'افتتحت عام '+year,halt:'موقف قطار',lines:n=>'عدد الخطوط '+n,change:'تبديل الخطوط',
+  terminus:'نهاية الخط',rail:'قطارات',ferry:'عبّارة',cabinet:'معدات'
+}
+
+const standard={words:english}
+const styles={
+  ru:{words:russian},
+  zh:{words:chinese},
+  ar:{words:arabic}
+}
+
+// The station owns its identity even if its tracks, stair or second
+// platform cross a sector edge. Geometry callbacks draw in the owner only.
+export function stationStyle(tile,id,p){
+  const city=tile.world?.terrainAt&&id?cityAt(tile.world,id,p):null
+  const lang=(city??tile.district)?.lang
+  return Object.hasOwn(styles,lang)?styles[lang]:standard
+}

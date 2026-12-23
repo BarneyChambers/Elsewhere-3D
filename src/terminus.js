@@ -1,3 +1,4 @@
+import {stationStyle} from './station-styles.js'
 import {poster} from './frontage.js'
 import {T} from './mesh.js'
 import {at,add,sub,unit,normal,dot,dist2,nearest,TAU,basis,inShape,rect,blocksBoarding} from './geo.js'
@@ -134,18 +135,30 @@ function ironwork(tile,q,u,y){
   }
 }
 
-function metro(tile,p,u,y,f){
+// The service case is still the same searchable locker. Its little
+// enamel nameplate uses ordinary label space after the route boards.
+function notice(tile,p,u,y,w,h,sign,words,tint){
+  const n=tile.near
+  if(!words.cabinet)return n.panel(p,u,y,w,h,tint,T.paper)
+  const q=d=>add(p,normal(u),d*sign)
+  n.panel(p,u,y,w,h,navy,T.enamel)
+  n.panel(q(.004),u,y+h*.09,w*.84,h*.435,steel,T.louver)
+  n.panel(q(.005),u,y+h*.598,w*.926,h*.34,trim,T.enamel)
+  tile.label(q(.01),u,y+h*.623,w*.873,h*.291,words.cabinet,navy,sign,{ink:0xf5f1d4})
+}
+
+function metro(tile,p,u,y,f,words){
   const q=basis(p,u),m=tile.base,n=tile.near
   const w=3.07,c=0x385244
   const footprint=rect(q(0,1.7),u,3.47,3.82)
   if(tile.blocks.some(f=>f.tags.building&&footprint.some(q=>inShape(q,f)))){
     // Restricted pavement has only a pole and direction sign above ground.
     const mark=q(0,.28)
-    post(tile,mark,u,y,(f.tags.ref||'M')+'   METRO',c)
+    post(tile,mark,u,y,(f.tags.ref||'M')+'   '+words.metro,c)
     m.box(mark,y+.03,.52,1.36,.37,c,T.metal,u)
     n.box(q(0,.064),y+.98,.41,.347,.079,steel,T.metal,u)
     n.panel(q(0,.018),u,y+1.043,.31,.22,0x7db3ae,T.light)
-    n.panel(q(0,.079),u,y+.156,.378,.564,0x959385,T.paper)
+    notice(tile,q(0,.079),u,y+.156,.378,.564,-1,words,0x959385)
     return
   }
   const box=(x,z,b,w,h,d,color,t=T.metal,batch=m)=>batch.box(q(x,z),y+b,w,h,d,color,t,u,true)
@@ -165,7 +178,7 @@ function metro(tile,p,u,y,f){
   for(let i=0;i<8;i++)box(0,.18+i*.28,.154,2.48,.013,.04,i===0?lime:steel,T.metal,n)
   const ref=f.tags.ref||'M'
   box(0,.119,2.21,w,.698,.224,c)
-  tile.label(q(0,-.002),u,y+2.262,2.89,.59,ref+'   METRO',c,-1)
+  tile.label(q(0,-.002),u,y+2.262,2.89,.59,ref+'   '+words.metro,c,-1)
   for(const s of [-1,1]){
     box(.82*s,.81,.16,.255,.976,.73,0x6f786f)
     box(.82*s,.8,1.087,.275,.112,.75,steel)
@@ -224,18 +237,20 @@ export function terminal(tile,f,p,street,away){
   const outward=dot(normal(street),away)<0?street.map(k=>-k):street
   const u=f.railStop?.u||(kind==='Metro'?outward:alignment(tile,p,street,kind==='Ferry'))
   const name=t.name||t.ref||kind
+  const local=stationStyle(tile,f.railStop?.id||f.id,p)
+  const caption=t.name||t.ref||(kind==='Ferry'?local.words.ferry:local.words.rail)
   const point=basis(p,u)
   if(kind==='Ferry'){
     const route=tile.fs.find(r=>r.tags.route==='ferry'&&(dist2(r.p[0],p)<.01||dist2(r.p.at(-1),p)<.01))
-    post(tile,point(0,1.54),u,y,name,navy)
+    post(tile,point(0,1.54),u,y,caption,navy)
     if(route)boat(tile,p,u,route)
-  }else if(kind==='Metro')metro(tile,p,u,y,f)
-  else if(f.railStop)railPlatform(tile,f,p,u,y)
-  else if(t.railway==='platform')shelter(tile,p,u,y,name)
+  }else if(kind==='Metro')metro(tile,p,u,y,f,local.words)
+  else if(f.railStop)railPlatform(tile,f,p,u,y,local)
+  else if(t.railway==='platform')shelter(tile,p,u,y,caption)
   else{
     if(t.station==='subway')return
     if(tile.fs.some(a=>a.id===f.id+'/platform'&&dist2(a.p[0],p)<22**2))return
-    post(tile,point(0,1.98),u,y,name,navy)
+    post(tile,point(0,1.98),u,y,caption,navy)
   }
   const rail=f.railStop
   const title=rail?'Platform '+rail.number+' · '+name:kind+' departures'+(t.name||t.ref?' · '+name:'')
@@ -248,7 +263,7 @@ export function terminal(tile,f,p,street,away){
     tile.near.box(locker,level,.67,1.27,.57,0x5e6558,T.metal,u,true)
     tile.near.box(locker,level+1.26,.71,.062,.61,steel,T.metal,u,true)
     for(const sign of [-1,1]){
-      tile.near.panel(add(locker,normal(u),.291*sign),u,level+.31,.49,.734,0xcfc8b4,T.paper)
+      notice(tile,add(locker,normal(u),.291*sign),u,level+.31,.49,.734,sign,local.words,0xcfc8b4)
     }
     tile.loot(f.id+'/cache',locker,level+.81,'parts','Station locker')
     tile.obstacle(locker,u,.67,.57,level,1.32)

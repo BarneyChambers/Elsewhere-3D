@@ -1,3 +1,4 @@
+import {stationStyle} from './station-styles.js'
 import {add,at,bounds,hits,normal,rect} from './geo.js'
 import {T} from './mesh.js'
 
@@ -18,7 +19,7 @@ export function buildEntrance(kit,q,u){
   const hole={p:q(4,1),u,w:8,d:4}
   if(hits(tile.box,bounds(rect(hole.p,u,8,4))))tile.cutouts.push(hole)
   if(!tile.owns(s.entry))return
-  const type=entranceStyle(s)
+  const type=entranceStyle(s),{words,metro}=stationStyle(tile,s.town||s.id,s.entry)
   const iron=type==='lantern'?0x123d34:type==='arcade'?0x212831:type==='pavilion'?0x35454c:0x193247
   const trim=type==='lantern'||type==='arcade'?brass:steel
   const bright=type==='pavilion'?0xf0faff:0xffe5ac
@@ -30,7 +31,7 @@ export function buildEntrance(kit,q,u){
     if(metro==='name')style.routes=s.lines.slice(0,3).map(l=>[l.ref,l.colour])
     tile.label(q(x,z),axis,y+h,w,d,text,c,side,style,true)
   }
-  const b={...kit,q,u,v,y,type,iron,trim,bright,line,point,box,face}
+  const b={...kit,q,u,v,y,type,iron,trim,bright,line,point,box,face,words}
   for(const z of [-1,3])tile.solid(q(0,z),q(8,z),y-.24,1.4,null,.146)
   tile.solid(q(8,-1),q(8,3),y-.24,1.4,null,.146)
   tile.solid(q(0,1),q(0,3),y-.24,2.56,null,.14)
@@ -38,12 +39,15 @@ export function buildEntrance(kit,q,u){
   for(const z of [-1,3])guard(b,z)
   box(8,1,-.28,.23,4.18,1.34,iron,T.wallTile)
   box(8,1,1.06,.29,4.21,.093,trim)
-  if(type==='lantern')lantern(b)
+  if(metro)metro(b,glazed=>bays(b,glazed))
+  else if(type==='lantern')lantern(b)
   else if(type==='arcade')arcade(b)
   else if(type==='pavilion')pavilion(b)
   else vault(b)
   directory(b)
-  if(type!=='lantern'){
+  if(type==='lantern'){
+    for(const z of [-1,3])tile.lights.push({kind:'strip',metro:true,p:q(0,z),y:y+3.51,ink:bright})
+  }else{
     // Fit the lights to the soffit. Orient them along the open stair.
     for(const x of [1.05,5.08])kit.light(q(x,0),u,y+2.84,1.55)
   }
@@ -98,7 +102,7 @@ function guard({q,y,u,m,n,tile,box,type,iron,trim,line},z){
 
 // Projecting station identification. A real open ring and enamel name bar
 // stay readable in silhouette from both directions along the pavement.
-function roundel(b,x,z,h,r,axis,caption='METRO'){
+function roundel(b,x,z,h,r,axis,caption=b.words.metro){
   const {q,y,m,n}=b,p=q(x,z),v=normal(axis)
   const arc=(i,radius,depth)=>at(add(add(p,axis,radius*Math.cos(i)),v,depth),y+h+radius*Math.sin(i))
   for(let j=0;j<32;j++){
@@ -117,7 +121,7 @@ function roundel(b,x,z,h,r,axis,caption='METRO'){
 }
 
 function directory(b){
-  const {box,q,y,m,n,v,face,iron,trim,s,type,bright}=b
+  const {box,q,y,m,n,v,face,iron,trim,s,type,bright,words}=b
   const classic=type==='lantern'||type==='arcade'
   const c=classic?cream:0xe7ebec
   // The street-side equipment case fills the blind return bay. A concise
@@ -125,7 +129,7 @@ function directory(b){
   box(.005,2,-.22,.234,1.94,2.54,iron,T.enamel)
   box(-.118,2,.14,.03,1.6,.35,black,T.louver,n)
   box(-.144,2,1.94,.082,1.66,.19,trim)
-  face(-.187,2,1.947,1.63,.175,'LINE INFORMATION',ink)
+  face(-.187,2,1.947,1.63,.175,words.info,ink)
   box(-.136,2,.61,.063,1.63,1.32,c,T.solid)
   const rows=Math.min(s.platforms.length,3),sz=rows===3?.81:1
   for(const [i,deck] of s.platforms.slice(0,rows).entries()){
@@ -140,8 +144,8 @@ function directory(b){
   }
   if(rows===1){
     // Any rail service names come from this station rather than a city-wide poster.
-    face(-.18,2,1.08,1.38,.147,'↓   TRAINS',ink)
-    face(-.18,2,.866,1.32,.123,'Opened '+s.year,c,ink)
+    face(-.18,2,1.08,1.38,.147,words.trains,ink)
+    face(-.18,2,.866,1.32,.123,words.opened(s.year),c,ink)
   }
   box(-.14,2,.61,.097,1.72,.046,trim,T.metal,n)
   for(const z of [1.168,2.832])box(-.146,z,.61,.084,.052,1.52,trim,T.metal,n)
@@ -154,7 +158,7 @@ function directory(b){
   for(const z of [-.915,1,2.915])m.box(q(-.008,z),y,.178,2.35,.178,iron,T.metal,v)
   // A down arrow centred on the open lane can be seen from the top step.
   box(-.041,0,2.105,.12,1.62,.187,black)
-  face(-.105,0,2.112,1.56,.17,'↓    ENTRANCE',amber,black)
+  face(-.105,0,2.112,1.56,.17,words.entrance,amber,black)
   n.box(q(-.18,0),y+2.258,1.72,.032,.068,bright,T.light,v)
 }
 
@@ -289,7 +293,6 @@ function lantern(b){
         n.beam(p(k),p(k+1),.027,iron,T.metal,5)
       }
     }
-    b.tile.lights.push({kind:'strip',metro:true,p:q(0,z),y:y+3.51,ink:bright})
   }
   for(let j=0;j<12;j++){
     const p=i=>point(-.117,1-2*Math.cos(i*Math.PI/12),3.05+.882*Math.sin(i*Math.PI/12))

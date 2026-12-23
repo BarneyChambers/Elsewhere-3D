@@ -1,3 +1,4 @@
+import {stationStyle} from './station-styles.js'
 import {at,basis,blocksBoarding,hash} from './geo.js'
 import {T} from './mesh.js'
 
@@ -26,8 +27,9 @@ function hardstanding(tile,q,u,span){
 
 const trim=0xe7e1ce,steel=0x363d3c
 const liveries=[0x2e5560,0x355c46,0x33486d,0x753e3c,0x584069]
-export function railPlatform(tile,f,p,u,y){
+export function railPlatform(tile,f,p,u,y,local=stationStyle(tile,f.railStop.id||f.id,p)){
   const {layout,number,calls,size}=f.railStop
+  const {words,rail}=local
   const q=basis(p,u),m=tile.base,n=tile.near
   hardstanding(tile,q,u,size)
   const hub=layout==='interchange',end=layout==='terminus',halt=layout==='halt'
@@ -37,12 +39,14 @@ export function railPlatform(tile,f,p,u,y){
   const span=Math.min(size-1,hub?11.8:end?8.6:halt?4.2:6.2)
   const depth=halt?2.05:3.15,centre=halt?.29:0,roof=q(0,centre)
   const clear=p=>!tile.paths.some(g=>blocksBoarding(g,p,.29))
+  const supports=rail?[]:null
   const columns=span>9?[-.44,-.18,.18,.44]:[-.41,.41]
   for(const ratio of columns){
     const x=ratio*span
     const z=[.97,-.78,1.32,-1.18].find(z=>clear(q(x,z)))
     if(z==null)continue
     const foot=q(x,z),base=tile.h(foot)
+    if(supports)supports.push({x,z,foot,base})
     m.pole(foot,base-.08,y+3.23-base,.074,steel,T.metal,8)
     m.pole(foot,base,.48,.115,colour,T.metal,8)
     tile.solid(foot,foot,base,3.08,null,.115)
@@ -50,11 +54,15 @@ export function railPlatform(tile,f,p,u,y){
   }
   // A double-sided, illuminated destination strip is legible from the
   // street as well as the train. Keep the entire entrance at head height.
-  m.box(roof,y+3.07,span,.18,depth,steel,T.metal,u,true)
-  m.box(roof,y+3.25,span+.07,.042,depth+.05,trim,T.metal,u,true)
+  if(rail)rail({tile,f,p,u,y,q,m,n,hub,end,halt,colour,span,depth,centre,roof,supports,words})
+  else{
+    m.box(roof,y+3.07,span,.18,depth,steel,T.metal,u,true)
+    m.box(roof,y+3.25,span+.07,.042,depth+.05,trim,T.metal,u,true)
+  }
   const directions=calls.map(c=>c.direction).join(' / ')
-  const name=halt?f.tags.name+' · Halt':f.tags.name
-  const title=[number,calls[0].ref,hub?calls.length+' lines':directions].filter(Boolean).join('  ·  ')
+  const station=f.tags.name||f.tags.ref||words.rail
+  const name=halt?station+' · '+words.halt:station
+  const title=[number,calls[0].ref,hub?words.lines(calls.length):directions].filter(Boolean).join('  ·  ')
   for(const side of [-1,1]){
     const z=centre+(depth*.5-.145)*side
     m.box(q(0,z),y+2.23,span-.12,.94,.135,colour,T.metal,u,true)
@@ -79,7 +87,7 @@ export function railPlatform(tile,f,p,u,y){
     for(const side of [-1,1]){
       const face=[-u[1],u[0]],x=side*span*.5
       m.box(q(x,0),y+2.49,2.69,.62,.12,colour,T.metal,face,true)
-      tile.label(q(x+.064*side,0),face,y+2.54,2.57,.51,hub?'Change here':'Terminus',colour,-side)
+      tile.label(q(x+.064*side,0),face,y+2.54,2.57,.51,hub?words.change:words.terminus,colour,-side)
     }
   }
   tile.lights.push({p,y:y+2.98,kind:'lamp'})
