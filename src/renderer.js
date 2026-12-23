@@ -1033,7 +1033,8 @@ export class View {
         const glazed=d&&(d.frame==='folded'||d.side==='screen')
         const panes=glazed?new Batch(room.center):null
         const stairRange=room.stairs&&!coarse?{}:null
-        const captions=coarse?undefined:this.ticketSheet.forRoom(room)
+        // Geometry-only views have no canvas atlas. Keep the painted fallback.
+        const captions=coarse?undefined:this.ticketSheet?.forRoom(room)
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
           {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown,captions})),this.mat,true)
         if(panes?.n){
