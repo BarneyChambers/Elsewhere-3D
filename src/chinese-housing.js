@@ -1,3 +1,4 @@
+import {estateCap} from './chinese-estate-caps.js'
 import {estateWings,balconyBase,beamDrop} from './chinese-estate-wings.js'
 import {entranceCap,garageHead,lowerGallery} from './chinese-estate-street.js'
 import {estateBelt,estateFrame} from './chinese-estate-frames.js'
@@ -18,7 +19,7 @@ export const estateHousing=a=>a?.quarter?.region==='zh'&&
 
 // Work in whole bays. A block shares a construction system, while
 // different stacks can have left- or right-handed service balconies.
-export function gardenBays(a,w){
+export function gardenBays(a,w,cap){
   const {len,cols,levels,gap,index}=w
   const older=a.quarter.district==='workUnits'
   const tall=levels>=8&&!older
@@ -47,7 +48,7 @@ export function gardenBays(a,w){
   }
   const up=tall?1.16+.319*(phase%5):0
   const order=(a.block>>>10)%3,upper=order===1?3:2
-  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper,wings}
+  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper,wings,cap}
 }
 
 // Shallow iron frames and rendered balcony returns on lower houses.
@@ -248,7 +249,7 @@ function pilasters(tile,a,w,plan){
 
 export function housingWall(tile,f,a,w){
   const {q,u,levels,cols,windows,dy,y}=w
-  const plan=gardenBays(a,w)
+  const plan=gardenBays(a,w,levels>=8?estateCap(f,a,w.fabric):undefined)
   const {older,phase,masonry,band,step}=plan
   if(w.gap>.235)pilasters(tile,a,w,plan)
   for(const bay of plan.stacks)stack(tile,a,w,plan,bay)

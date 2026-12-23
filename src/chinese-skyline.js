@@ -1,3 +1,4 @@
+import {estateCap} from './chinese-estate-caps.js'
 import {transfer,beamDrop} from './chinese-estate-wings.js'
 import {laneGable} from './chinese-lane-gables.js'
 import {estateFrame} from './chinese-estate-frames.js'
@@ -31,7 +32,7 @@ function bankSurvey(f,blocks,nearby){
 function housing(a,w,draw){
   const {point,quad,indices,detail,far}=draw
   const {q,y,top,dy,levels,len,front,store}=w
-  const plan=gardenBays(a,w)
+  const plan=gardenBays(a,w,draw.cap)
   const {stacks,phase,masonry,band,depth:d,tall,older}=plan
   const first=front&&store?2:1,bottom=y+first*dy-.1
   if(levels<=first||tall&&!stacks.length||far&&!tall&&!front&&w.facing>-.67)return
@@ -156,7 +157,8 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
     const i=point(p,b,c,m),j=point(q,b,c,m),k=point(q,t,c,m),l=point(p,t,c,m)
     indices.push(i,j,k,k,l,i)
   }
-  const draw={point,quad,indices,detail,far}
+  const cap=home&&levels>=8?estateCap(f,a):undefined
+  const draw={point,quad,indices,detail,far,cap}
   for(let i=0;i<f.p.length;i++){
     const w=wall(i)
     if(!w||w.gap<=.581)continue

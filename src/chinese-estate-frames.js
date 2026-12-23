@@ -1,3 +1,4 @@
+import {capRise,hipCover} from './chinese-estate-caps.js'
 import {scale} from './geo.js'
 import {T} from './surfaces.js'
 
@@ -11,9 +12,10 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
   const pair=stacks.length>1,first=stacks[0]===bay
   const high=!pair||order===0||first===(phase%2===0)
   const right=(pair?first:phase%2===0)!==(order===1)
-  const stepped=high&&order!==2
+  const rise=high?capRise(plan,bay):0
+  const stepped=high&&!rise&&order!==2
   const crest=top+.014+up*(high?1:.512)
-  const head=stepped?top+.014+up*(order===0?.498:.622):crest
+  const head=stepped?top+.014+up*(order===0?.498:.622):crest-rise
   const width=Math.min(span*(order===0?.318:.242),2.13)
   const edge=right?r:l,sign=right?-1:1,end=edge+sign*width
   const dark=plan.wings.stock.core,post=order===2?dark:masonry
@@ -29,7 +31,7 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
   // Returns and supports live entirely outside the stair landing and
   // turn in along the measured reveal of the working windows.
   for(const x of [l,r]){
-    const side=x===edge,lid=side?crest:head
+    const side=x===edge,lid=side&&stepped?crest:head
     const inner=x+(x===l?.157:-.157)
     face(x,.018,x,outer,bottom,lid,side?masonry:scale(band,.768),T.precast)
     const cladding=side?post:order===0?band:masonry
@@ -51,6 +53,7 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
     strip(edge,end,d+.019,top-.151,crest,order===0?masonry:band,T.precast)
     if(detail)face(end,.018,end,d+.019,head,crest,post)
   }
+  if(rise)hipCover(w,plan,bay,head,crest,street,sky)
   strip(l,r,front,head-.292,head,band)
   if(detail)strip(l,r,d+.017,top-.185,top+.06,dark)
 
