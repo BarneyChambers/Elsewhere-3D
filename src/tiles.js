@@ -431,6 +431,7 @@ class Sector {
       if(this.riverFlow)buildRiverCover(this,occupied)
     }
     if(this.arcadePiers)seatPiers(this)
+    if(this.exteriorDetails)for(const draw of this.exteriorDetails)draw(this)
     if(pass==='near'){
       if(this.base.edition?.prints.length)this.finishSigns()
       return this.near.bake()

@@ -603,6 +603,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese roof materials and ridge caps](tests/chinese-coverings.test.mjs)
 - **Source** [Chinese village ridges and gables](src/chinese-village-roofs.js) · [loft windows and stove flues](src/chinese-lofts.js)
 - **Tests** [Chinese village arrivals and roof clearance](tests/chinese-villages.test.mjs)
+- **Source** [Chinese homestead side eaves and reed awnings](src/chinese-village-shades.js)
+- **Tests** [Glazing, crop rails, planting and walking clearance](tests/chinese-village-shades.test.mjs)
 - **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)
