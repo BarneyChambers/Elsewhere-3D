@@ -2,6 +2,8 @@ import {strict as assert} from 'node:assert'
 import {fileURLToPath} from 'node:url'
 import {World} from '../Elsewhere/src/world.js'
 import {hash,tile} from '../src/geo.js'
+import {marketDay} from '../src/trade.js'
+import {merchantFor} from '../src/stock/merchants.js'
 import {markets} from '../src/food/seasonings.js'
 import {regionalGoods} from '../src/stock/regional-food.js'
 import {surfaceGoods} from '../src/stock/sources.js'
@@ -94,7 +96,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},harvests:{},transport:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},merchants:{},offered:{},requested:{},harvests:{},transport:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -112,6 +114,18 @@ export function survey(radius){
         row.places[f.place]=(row.places[f.place]||0)+1
         if(market.local.some(id=>bag[id]))row.local++
         if(market.imports?.some(id=>bag[id]))row.imports++
+      }
+      if(f.counter){
+        const merchant=merchantFor(f)
+        const {shelf,wanted}=marketDay({trades:{},seedInt:key,day:1},f)
+        assert.equal(Object.keys(shelf).length,6,f.id)
+        assert.ok(merchant.wanted.includes(wanted)&&!shelf[wanted],f.id)
+        report.merchants[merchant.label]=(report.merchants[merchant.label]||0)+1
+        report.requested[wanted]=(report.requested[wanted]||0)+1
+        for(const id of Object.keys(shelf)){
+          assert.ok(!restricted(id)&&!items[id].exclusive&&!items[id].costume&&!items[id].souvenir,f.id+' · '+id)
+          report.offered[id]=(report.offered[id]||0)+1
+        }
       }
       const keepsake=souvenirAt(f)
       if(keepsake){
