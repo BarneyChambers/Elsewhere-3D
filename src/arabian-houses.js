@@ -1,4 +1,4 @@
-import {add,at,clamp,dist,middle,scale,sub,unit} from './geo.js'
+import {at,clamp,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {hangingLamp} from './medina.js'
 import {screenWall,terraceScreen} from './arabian-roofs.js'
@@ -241,31 +241,6 @@ function coping(tile,a,w,finish,screen){
   if(earth&&levels>1)n.panel(q(len/2,.094),u,y+dy-.082,span,.164,a.trim,T.limewash)
 }
 
-// Follow the void itself, whose first edge can be unrelated to the
-// street. The existing riad and haveli already have a columned gallery.
-// Other ring houses get a shaded upper walk, clear of the court passage.
-export function courtWalk(tile,f,w,finish){
-  const ring=f.holes?.[0]
-  if(ring?.length!==4||w.fabric?.plan!=='ring'||['riad','haveli'].includes(w.fabric.type))return
-  const m=tile.base,n=tile.near,c=middle(ring[0],ring[2])
-  const {wood,stone}=finish
-  const d=Math.min(.846,dist(ring[0],ring[1])*.156,dist(ring[1],ring[2])*.156)
-  if(d<.28)return
-  for(let i=0;i<4;i++){
-    const a=ring[i],b=ring[(i+1)%4],len=dist(a,b),u=unit(sub(b,a)),v=unit(sub(c,middle(a,b)))
-    const q=(x,z)=>add(add(a,u,x),v,z)
-    const span=i%2?len-2*d:len,h=w.y+2.769
-    m.flat(q(len/2,d/2),u,h,span,d,wood,T.boards,span,d)
-    m.panel(q(len/2,d),u,h-.193,len-2*d,.208,wood,T.screen,Math.round((len-2*d)/.173),1)
-    m.panel(q(len/2,d),u,h+.013,len-2*d,.117,stone,T.ashlar)
-    const bays=Math.ceil((len-2*d)/1.385)
-    for(let k=0;k<bays;k++){
-      const x=d+k*(len-2*d)/bays
-      n.beam(at(q(x,.062),h-.222),at(q(x,d+.084),h+.033),.058,wood,T.wood,4)
-    }
-  }
-}
-
 export function courtyardWall(tile,f,a,w){
   const {city,quarter,block,seed}=a
   const cold=city.frozen||city.mountain,market=quarter.district==='souk'
@@ -277,7 +252,6 @@ export function courtyardWall(tile,f,a,w){
   const finish={cold,market,hill,earth,modern,wood,stone,glaze:tilework[(block>>>5)%4],phase:seed%3}
   const screen=!w.index&&!w.pitched&&w.gap>.213&&terraceScreen(f,a,w.fabric)
   if(screen)screenWall(tile,screen,w.top)
-  if(w.front&&w.home)courtWalk(tile,f,w,finish)
   if(w.front&&!w.dock){
     if(w.store)marketShade(tile,a,w,wood)
     else courtyardGate(tile,a,w,finish)

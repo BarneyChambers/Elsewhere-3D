@@ -1,9 +1,10 @@
 import {add,at,dist,middle,sub,unit} from './geo.js'
 import {T} from './mesh.js'
+import {arabianCourt,innerFinish,innerPlant} from './arabian-courts.js'
 
 // The atlas reverses the four points of the court. Work in the local frame
 // of that void, independently of the angle and frontage of the entire lot.
-export function enclosedCourt(tile,f,d,y){
+export function enclosedCourt(tile,f,d,y,passage=true){
   const p=f.holes?.[0]
   if(d.plan!=='ring'||p?.length!==4)return
   const w=dist(p[0],p[1]),h=dist(p[0],p[3])
@@ -11,8 +12,9 @@ export function enclosedCourt(tile,f,d,y){
   const center=middle(p[0],p[2]),q=(x,z)=>add(add(center,u,x),v,z)
   const m=tile.base,n=tile.near
   const garden=d.type==='riad',gallery=garden||d.type==='haveli'
-  const stone=garden?0xe5d7bc:gallery?0xc18b62:0xa99781
-  const border=garden?0x157778:gallery?0x784435:0x71655a
+  const finish=innerFinish(tile,f,d,center)
+  const stone=finish?0xe7cfaa:garden?0xe5d7bc:gallery?0xc18b62:0xa99781
+  const border=finish?finish.glaze:garden?0x157778:gallery?0x784435:0x71655a
   const material=garden?T.ceramic:T.ashlar
   m.box(center,y-.155,w,.156,h,border,material,u)
   const a=Math.min(.93,w*.14,h*.14)
@@ -65,6 +67,7 @@ export function enclosedCourt(tile,f,d,y){
       const b=add(p,[Math.cos(i*2.4),Math.sin(i*2.4)],s*.181)
       n.pole(b,y+s*(.88+i*.074),s*.48,s*.243,i%2?0x627538:0x3e653d,T.leaf,6,.063)
     }
+    if(finish)innerPlant(n,p,y+1.132*s,s,finish)
     tile.solid(p,p,y,1.34*s,null,s*.3)
   }
   if(garden){
@@ -76,6 +79,7 @@ export function enclosedCourt(tile,f,d,y){
       n.box(p,y+.202,l-.133,.05,b-.133,0x596836,T.grass,u)
       n.pole(p,y+.252,.65,.045,0x70472c,T.bark,5)
       n.pole(p,y+.636,.558,.288,0x4d713c,T.leaf,7,.214)
+      if(finish)innerPlant(n,p,y+1.011,.956,finish)
       tile.solid(p,p,y,1.148,null,.285)
     }
     const r=Math.min(.59,side*.126)
@@ -95,5 +99,6 @@ export function enclosedCourt(tile,f,d,y){
     for(const sign of [-1,1])for(let i=0;i<count;i++)
       plant(q(sign*(width/2-.39),depth*((i+.5)/count-.5)),.68+(d.year+i*13)%17/68)
   }
+  if(finish)arabianCourt(tile,{q,u,v,y,w,h,width,depth,a,garden,center,passage},finish)
   return {w,h,center}
 }
