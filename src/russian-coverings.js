@@ -65,7 +65,15 @@ export function russianCover(f,a,plan){
   const loft=!plan.shell&&!plan.pyramid
   if(district==='timber'&&form==='cottage'){
     finish.gable=a.c
-    if(!loft)return finish
+    if(!loft){
+      // A swept or pyramidal pitch has no attic survey. Its mapped brick
+      // outlet is still built at the centre of the main pitch.
+      if(fabric?.outlet==='pots'||fabric?.outlet==='stack'){
+        finish.pots=true
+        finish.outline=cottageOutline
+      }
+      return finish
+    }
     finish.outline=cottageOutline
     finish.stack=stoveStack
     if(record?.outlet==='stack')finish.outlet=stoveOutlet
