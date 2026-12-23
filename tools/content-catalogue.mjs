@@ -46,6 +46,7 @@ export function checkContent(data=contentCatalogue()){
   const count=o=>Object.keys(o).length
   return [
     count(data.items)+' items',Object.values(data.items).filter(it=>it.souvenir).length+' keepsakes',
+    Object.values(data.items).filter(it=>it.salvage).length+' salvageable items',
     data.recipes.length+' recipes',count(data.supply.pools)+' pools',
     count(data.supply.shops)+' shops',count(data.supply.departments.specialties)+' specialties',
     count(data.supply.paperStories)+' readable finds',Object.values(data.supply.paperStories).flat().length+' journal entries',

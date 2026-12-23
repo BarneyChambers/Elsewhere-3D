@@ -137,6 +137,7 @@ export function sourceIndex(){
   for(const [id,item] of Object.entries(items)){
     const weapon=equipmentHint(id)
     if(weapon)add([id],'Equipment',weapon)
+    if(item.salvage)add(Object.keys(item.salvage),'Salvage',item.name)
     if(item.packet)add([id],'Grow',items[item.packet].name+' in a vegetable plot')
     if(item.costume)add([id],'Complete costume','Defeat an infected wearing this rare costume')
   }

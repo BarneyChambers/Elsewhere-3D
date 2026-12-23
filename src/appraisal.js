@@ -46,6 +46,7 @@ function purpose(g,i,price,wanted){
   const extra=slotBonus(i.id)-slotBonus(g.equip[i.slot])
   if(extra>0)return ['need','+'+extra+' slots']
   if(wanted)return ['gold','Wanted here']
+  if(i.salvage)return ['use','Salvage']
   if(price>=5)return ['gold','Valuable']
   if(isPaper(i.id))return ['use','Journal']
   if(i.group==='Care')return ['use','First aid']

@@ -39,6 +39,7 @@ export function guideItems(){
     const sources=index.get(id)??new Map()
     const tags=[...sources.values()].flatMap(values=>[...values])
     const garment=inventoryGear[id]?'outfit uniform '+(slots[item.slot]??item.slot):''
+    if(item.salvage)tags.push('dismantle recover salvage',...Object.keys(item.salvage).map(k=>k+' '+items[k].name))
     return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,item.printed?'paper printed journal read':'',careTerms(item),...tags].join(' '))}
   })
   return records
@@ -57,6 +58,11 @@ export function matchingGoods({query='',group='',scope='',leads,bag,parcels}){
     else if(!exact&&words.every(word=>row.search.includes(word)))related.push(row)
   }
   return direct.concat(models,related)
+}
+
+export function carriedSalvage(bag,id){
+  return Object.keys(bag).filter(key=>bag[key]>0&&items[key]?.salvage?.[id])
+    .sort((a,b)=>items[b].salvage[id]-items[a].salvage[id]||items[a].name.localeCompare(items[b].name))
 }
 
 export function outfitPieces(id){

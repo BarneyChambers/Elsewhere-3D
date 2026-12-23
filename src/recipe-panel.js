@@ -12,7 +12,12 @@ const nutrients=[
   ['infection','Infection relief','cross'],['illness','Sickness relief','cross'],['bleed','Bleeding relief','cross'],
   ['injury','Injury relief','cross'],['strain','Strain relief','cross'],['stress','Stress relief','cross']
 ]
-export function benefitLine(i){
+export function benefitLine(i,guide=false){
+  if(i.salvage)return '<div class="benefits salvageParts" aria-label="Recovered materials"><strong>Yields</strong>'+
+    Object.entries(i.salvage).map(([id,n])=>{
+      const label=`<span>${stamp(id)}${esc(items[id].name)} × ${n}</span>`
+      return guide?`<button class="invButton" data-piece="${id}">${label}</button>`:label
+    }).join('')+'</div>'
   const effects=nutrients.flatMap(([key,label,glyph])=>{
     const n=i[key]
     return !n?[]:['<span class="'+(n<0||key==='risk'?'caution':'')+'" title="'+label+'">'+

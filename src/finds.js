@@ -119,10 +119,10 @@ function exchangeGoods(g,take,put,expires){
   g.checkMission()
   return true
 }
-function unpack(g,id,put){
+function unpack(g,id,put,label='Unpacked'){
   if(!exchangeGoods(g,{[id]:1},put,g.perishable[id]))return false
   g.sound('pack')
-  g.message('Unpacked  ·  '+Object.entries(put).map(([key,n])=>n+' '+items[key].name).join('  ·  '),5)
+  g.message(label+'  ·  '+Object.entries(put).map(([key,n])=>n+' '+items[key].name).join('  ·  '),5)
   return true
 }
 // A sealed setup belongs to the car. Reusing the journal swaps the two
@@ -171,6 +171,7 @@ function surveyRoute(g){
   return true
 }
 export function useFind(g,id){
+  if(items[id].salvage)return unpack(g,id,items[id].salvage,'Recovered')
   if(id==='jack')return salvageWheel(g)
   if(id==='handbook')return studyHandbook(g)
   if(items[id].vehiclePart)return g.serviceVehicle(id)

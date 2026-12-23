@@ -3,6 +3,7 @@ import {cycles} from '../src/cycles/catalogue.js'
 import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transport.js'
 import {recordings} from '../src/recordings.js'
 import {personalCargo} from '../src/delivery.js'
+import {salvage,materials} from '../src/salvage.js'
 import {paperStories} from '../src/papers.js'
 import {souvenirs} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
@@ -25,7 +26,7 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/9'
+export const contentFormat='elsewhere3d.content/10'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -71,6 +72,22 @@ function bag(items,stock,path){
     ref(items,id,path)
     units(n,path+'.'+id)
   }
+}
+
+function checkSalvage(items,it,path){
+  need(it.group==='Salvage'&&it.action==='Dismantle'&&!it.slot&&!it.place&&!it.exclusive&&!restricted(it.id),
+    path+'.salvage','expected a dismantlable item')
+  number(it.value,path+'.value')
+  text(it.note,path+'.note')
+  bag(items,it.salvage,path+'.salvage')
+  let weight=0
+  for(const [id,n] of Object.entries(it.salvage)){
+    const field=path+'.salvage.'+id
+    need(materials.includes(id)&&items[id].group==='Supplies'&&!items[id].salvage&&!restricted(id),
+      field,'expected a raw material')
+    weight+=items[id].weight*n
+  }
+  need(weight<=it.weight+1e-6,path+'.salvage','pieces would weigh more than the item')
 }
 
 function checkCare(it,path){
@@ -631,6 +648,11 @@ function checkEncounters({encounters:e,supply:s}){
 export function validateContent(data){
   fields(data,'catalogue',['format','items','skills','trades','recipes','supply','occupations','dialogue','missions','encounters'])
   need(data.format===contentFormat,'format','expected '+contentFormat)
+  const objects=new Set()
+  for(const [id] of salvage){
+    unique(objects,id,'salvage')
+    need(data.items[id]?.salvage,'items.'+id+'.salvage','missing dismantling yields')
+  }
   for(const [id,it] of record(data.items,'items')){
     const path='items.'+id
     record(it,path)
@@ -641,6 +663,10 @@ export function validateContent(data){
     ref(glyphs,it.icon,path+'.icon')
     if(it.group==='Provisions')checkProvision(it,path)
     if(it.group==='Care')checkCare(it,path)
+    if(it.group==='Salvage'||own(it,'salvage')||it.action==='Dismantle'){
+      need(objects.has(id),path+'.salvage','unknown salvage item')
+      checkSalvage(data.items,it,path)
+    }
     if(own(it,'souvenir')){
       ref(souvenirs,it.souvenir,path+'.souvenir')
       need(souvenirs[it.souvenir].id===id&&it.group==='Finds'&&!it.exclusive&&!it.slot,path+'.souvenir','wrong keepsake')

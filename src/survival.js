@@ -187,7 +187,7 @@ export class Survival {
       this.message('Wearing '+it.name)
       return true
     }
-    if(it.group==='Finds')return useFind(this,id)
+    if(it.group==='Finds'||it.salvage)return useFind(this,id)
     let consume=true
     if(it.group==='Provisions'){
       if(it.ingredient){this.message('Use recipes to prepare '+it.name);return false}

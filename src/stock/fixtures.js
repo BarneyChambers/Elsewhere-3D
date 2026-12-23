@@ -12,10 +12,10 @@ export const trades=lists({
   medical:'firstbox soap tablets tonic bandage wrap salve kit serum serum gauze fieldPad wristSplint chestWrap ankleWrap',
   clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel',
   salon:'perfume soap cloth perfume sewing soap tonic salve breather',
-  electronics:'cassette wire cell radio parts fuse camera',
-  auto:'wrench scrap fuel service parts fuel wire tape gloves',
-  hardware:'scrap gloves wood wood wire matches wrench tape thread parts',
-  office:'letter diary postcard tape cell token book watch',
+  electronics:'cassette wire cell radio parts fuse camera tapeDeck tinSpeaker pagerShell retiredMeter wireCoil',
+  auto:'wrench scrap fuel service parts fuel wire tape gloves dashboardClock loomBundle carHorn',
+  hardware:'scrap gloves wood wood wire matches wrench tape thread parts mainsCord fuseBoard doorChime oldClamp trayHandle hingeSet',
+  office:'letter diary postcard tape cell token book watch coilPhone pagerShell deskFan',
   civic:'book diary postcard watch compass bandage letter token',
   books:'book book diary letter postcard token tape compass',
   school:'book diary apple diary crackers postcard letter',
@@ -30,20 +30,20 @@ export const trades=lists({
 })
 export const homes=lists({
   meal:'flour rice bread sugar beans soup apple cereal coffee matches water pasta chickpeas blackTea lentils',
-  traveller:'compass ticket camera postcard water chocolate binoculars',
+  traveller:'compass ticket camera postcard water chocolate binoculars filmFlash oldGaiters',
   letters:'postcard book diary thread letter watch',
-  radio:'cassette parts wire fuse radio cell book',
+  radio:'cassette parts wire fuse radio cell book tapeDeck coilPhone',
   garden:'seed herbs compost onion greens carrot bouquet radishSeeds spinachSeeds',
   medic:'bandage firstbox tablets wrap bandage soap tonic plasters gauze',
   birdwatch:'book apple berries water boots tea binoculars compass',
-  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel',
-  clocks:'watch parts wire wire coins cell parts',
+  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel offcutBox darnKit',
+  clocks:'watch parts wire wire coins cell parts doorChime clockWorks twinBell',
   cards:'coins juice crackers chocolate letter coins',
-  lateShow:'cassette parts cassette radio cell soda tape',
+  lateShow:'cassette parts cassette radio cell soda tape shortAerial oldHeadset deskFan slideProjector',
   bottling:'marmalade apple pear carrot sugar lemon sugar vinegar salt peaches honey',
   pieDay:'flour apple eggs pear flour milk sugar tart butter yeast raisins',
   departure:'ticket postcard coins soap pack letter satchel',
-  painter:'postcard rag postcard apple diary letter',
+  painter:'postcard rag postcard apple diary letter patchedApron paintFrame',
   seedlings:'seed seed water compost tomato potato onion mushroom parsnipSeeds aubergineSeeds leekSeeds'
 })
 
@@ -62,8 +62,8 @@ export const fittings=lists({
   till:'coins coins coins tillRoll tillRoll',drawers:'sewing rag scarf cloth thread gloves soap matches cell tape',
   counter:'diary letter tape cell coins coins',rescue:'kit water bandage gloves radio cell boots foilSheet fieldPad rescueRoll ribBrace',
   uniform:'vest gloves radio cell bandage boots',outdoors:'matches gloves boots compass binoculars heatPouch boostGel',
-  cargo:'scrap wire tape cloth parts gloves',
-  garage:'fuel service parts tape rag gloves wrench scrap',luggage:'water crackers baggageTag soap sewing scarf cloth travelDrops'
+  cargo:'scrap wire tape cloth parts gloves palletEnds crateBands',
+  garage:'fuel service parts tape rag gloves wrench scrap dentedFlash dashboardClock tailLight trayHandle',luggage:'water crackers baggageTag soap sewing scarf cloth travelDrops'
 })
 export const wild=lists({
   woodland:'mushroom herbs mushroom apple worms bouquet',
