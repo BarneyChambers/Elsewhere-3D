@@ -5,12 +5,17 @@ import {T} from './surfaces.js'
 // If both have the same façade, only one gets the taller frame. Keep the
 // 20–23 storey office on its simpler plant room and the same roof collar
 // on every lot. All heights here are above the last usable floor.
-export function exchangeFrame(cap,a,levels,h,sign,layer){
-  const {variant,pattern,ink,trim,c}=a
+export function exchangeProfile({variant,pattern},levels){
   if(!pattern||levels<24)return
   const phase=(pattern.tier+variant)%4
   if((levels>=30)!==(phase<2))return
-  cap.form=['twist','vault','spire','observatory'][variant]
+  return ['twist','vault','spire','observatory'][variant]
+}
+export function exchangeFrame(cap,a,levels,h,sign,layer){
+  const {variant,trim,ink,c}=a
+  const profile=exchangeProfile(a,levels)
+  if(!profile)return
+  cap.form=profile
   cap.feature=cap.form
   cap.h=h
   cap.trim=trim

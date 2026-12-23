@@ -1,16 +1,17 @@
-import {add,at,scale} from './geo.js'
+import {add} from './geo.js'
 import {T} from './surfaces.js'
 import {exchangeFrame} from './russian-tower-frames.js'
+import {exchangeSteel} from './russian-tower-walls.js'
+export {exchangeRibs} from './russian-tower-walls.js'
 
 // The first collar reserves the same roof space as the original mechanical
 // plant. The upper profiles stay inside it, including the projecting light.
-const frost=[0xb7ebff,0xe1e7ff,0x9ac4f2,0x8fc9eb]
 export function exchangeCrown(a,p,plan,levels){
   const {variant:v,ink,trim,c}=a
   const tall=levels>=30,sign=(a.seed>>>11)%2?1:-1
   const h=(tall?25.316:13.692)+v*1.638
   const sides=v===3?8:4,r=.94/Math.cos(Math.PI/sides)
-  const light=frost[v],bands=[[0,r]]
+  const light=exchangeSteel[v].lamp,bands=[[0,r]]
   const cap={p,u:plan.u,sides,bands,aspect:plan.span*.5,width:plan.depth*.5,feature:'fin',region:'ru',light}
   const layer=(top,width,mat,col,slope=0,offset=0)=>
     bands.push([top*h,width*r,mat,col,h*slope,sign*offset])
@@ -63,55 +64,4 @@ export function exchangeCrown(a,p,plan,levels){
     cap.feature='mast'
   }
   return cap
-}
-
-// A folded steel rib occupies a solid pier between two panes. The
-// shoulder shifts at the opaque transfer floor, leaving the glass clear.
-// Use the same fold and illuminated edge in both render distances.
-export function exchangeRibs(a,w,face,detail){
-  const {q,len,cols,dy,y,levels,clearAbove=0}=w
-  const {ink,trim,variant:v}=a
-  const unit=len/cols,light=frost[v],shadow=scale(ink,.8)
-  const start=Math.max(2,Math.ceil((clearAbove+.285)/dy))
-  if(start>=levels)return
-  const floors=[6,9,5,6][v],span=Math.max(1,Math.floor(cols*.258))
-  const phase=(a.seed>>>7)%2
-  const p=(x,i,d,z=0)=>at(q(x,d),y+i*dy+z)
-  for(const side of [0,1]){
-    const centre=k=>side?len-k*unit:k*unit
-    const pier=(k,i,d,s=0)=>p(centre(k)+s,i,d)
-    let old
-    for(let lo=start,j=0;lo<levels;lo+=floors,j++){
-      const hi=Math.min(lo+floors,levels),even=(j+phase+side)%2===0
-      const bay=v===0?(even?span:1):v===1?span:v===2?(1+j%span):even?1:span
-      const x=centre(bay)
-      const foot=even?.494:1.053,tip=even?1.053:.494
-      const wide=v===1?.143:.126
-      const flat=(from,to,a,b,c,mat)=>face(
-        pier(bay,lo,foot+a,from),pier(bay,lo,foot+b,to),
-        pier(bay,hi,tip+b,to),pier(bay,hi,tip+a,from),c,mat)
-      if(v===1||even){
-        flat(-wide,-.041,0,0,trim,T.metal)
-        flat(-.041,.041,0,0,light,T.tube)
-        flat(.041,wide,0,0,trim,T.metal)
-      }else flat(-wide,wide,0,0,trim,T.metal)
-      if(old!=null&&old!==x){
-        const l=Math.min(old,x)-wide,r=Math.max(old,x)+wide
-        const band=(h,d,b,e,c,t)=>face(p(l,lo,d,h),p(r,lo,d,h),p(r,lo,e,b),p(l,lo,e,b),c,t)
-        band(-.184,foot+.029,.184,foot+.029,trim,T.metal)
-        if(detail){
-          band(-.184,.112,-.184,foot+.029,shadow,T.metal)
-          band(.184,foot+.029,.184,.112,ink,T.metal)
-        }
-      }
-      if(detail){
-        for(const s of [-wide,wide])
-          face(p(x+s,lo,.089),p(x+s,lo,foot),p(x+s,hi,tip),p(x+s,hi,.089),s<0?ink:shadow,T.metal)
-        const z=foot+.044
-        face(p(x-.153,lo,z,-.274),p(x+.153,lo,z,-.274),
-          p(x+.153,lo,z,.274),p(x-.153,lo,z,.274),ink,T.metal)
-      }
-      old=x
-    }
-  }
 }
