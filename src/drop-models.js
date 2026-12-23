@@ -1,3 +1,4 @@
+import {souvenir} from './item-models/souvenirs.js'
 import {finds} from './item-models/finds.js'
 import {costumeBag} from './item-models/costumes.js'
 import {foldedGeometry,foldedMaterial} from './item-models/folded.js'
@@ -47,6 +48,7 @@ export function objectBatch(id){
   if(items[id]?.group==='Provisions')return rationBatch(id)
   const m=new Batch(),k=pieces(m)
   if(items[id]?.costume)costumeBag(k,items[id].costume)
+  else if(items[id]?.souvenir)souvenir(k,id)
   else if(hasDisplayModel(id))floorDisplay(m,id)
   else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id)&&!finds(k,id))return
   return m.bake()
