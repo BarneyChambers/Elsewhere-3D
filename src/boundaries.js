@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {enamelPost} from './russian-signs.js'
+import {russianFence,russianPier,russianSection} from './russian-fences.js'
 import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2,Grid,centerBox} from './geo.js'
 import {weeds,bush} from './flora.js'
 import {courtPier,courtPost,courtSection} from './arabian-boundaries.js'
@@ -15,6 +16,7 @@ export function wallStyle(r){
   return {kind,color,h}
 }
 function pier(tile,p,u,style,y,gate){
+  if(style.russian)return russianPier(tile,p,u,style,y,gate)
   if(style.finish)return gardenPier(tile,p,u,style,y,gate)
   const {h,kind}=style
   const color=kind==='hedge'?0x765941:style.color
@@ -157,7 +159,9 @@ function section(tile,a,b,y,z,style,u,v,r,post,cut){
     at(add(b,v,width),z+height),at(add(b,v,-width),z+height),c,mat,width*2,st,[0,1,0])
   const shade=r(.92,1.067),c0=scale(c,shade)
   const brace=kind==='rail'&&r()<.21
-  if(style.finish&&kind!=='hedge'){
+  if(style.russian&&kind!=='hedge'){
+    russianSection(tile,a,b,y,z,style,v,shade,brace)
+  }else if(style.finish&&kind!=='hedge'){
     gardenPanel(tile,a,b,y,z,style,v,shade)
   }else if(style.court&&kind!=='hedge'){
     courtSection(style,len,ribbon,top,c0)
@@ -201,6 +205,8 @@ function section(tile,a,b,y,z,style,u,v,r,post,cut){
 export function boundary(tile,plan,start,end,style,gate=false){
   const total=dist(start,end)
   if(total<.83)return
+  const russian=russianFence(tile,plan,gate)
+  if(russian)style={...style,russian}
   const r=random(hash(plan.id+'/edge/'+start.join('/'),tile.seed))
   const count=Math.ceil(total/(style.kind==='iron'?3.32:2.47)),u=unit(sub(end,start)),v=normal(u)
   // One pruning habit for the whole property, independent of the
