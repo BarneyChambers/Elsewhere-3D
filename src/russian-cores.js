@@ -51,6 +51,17 @@ export function castCore(w,plan,y,top,quad,cap,tile){
     else return quad(a,b,bottom,end,col)
   }
   function shaft(b,t,z){
+    // End walls have no projecting head. Their outer corners bound
+    // one coded face per step. Keep the exact shoulder and its lid,
+    // preserving window phase through the change of depth.
+    if(!m&&!landing){
+      const left=quad(q(l),q(l,z),b,t,paint.body)
+      const right=quad(q(r),q(r,z),b,t,paint.body)
+      cap?.(left,right)
+      quad(q(l,z),q(r,z),b,t,paint.field,6,
+        {style:windowStyles.panel,seed:seed+first,cols:span,start:(b-y)/dy,end:(t-y)/dy})
+      return
+    }
     const pier=(x,inside)=>{
       const side=panel(q(x),q(x,z),b,t,shade,paint.skin)
       panel(q(x,z),q(inside,field),b,t,paint.body,paint.skin)
@@ -66,11 +77,11 @@ export function castCore(w,plan,y,top,quad,cap,tile){
     shaft(low,lip,depth)
     shaft(lip,high,shallow)
   }else shaft(low,high,depth)
+  if(!m&&!landing)return
   panel(q(l,shallow+.013),q(r,shallow+.013),head,high,paint.body,paint.skin)
   if(!m){
-    const style=landing?windowStyles.landing:windowStyles.panel
     quad(q(insideL,field),q(insideR,field),low,head,paint.field,6,
-      {style,seed:seed+first,cols:span,start,end:levels-.125})
+      {style:windowStyles.landing,seed:seed+first,cols:span,start,end:levels-.125})
     if(rise)quad(q(l),q(r),top,high,shade)
   }else{
     m.flat(q(mid,depth*.5),u,low,width,depth,shade,T.slab)

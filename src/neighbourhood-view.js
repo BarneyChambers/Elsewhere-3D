@@ -13,6 +13,7 @@ import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {loggiaEnd} from './arabian-loggias.js'
+import {depotOutline} from './arabian-depot-walls.js'
 import {hillOutline} from './arabian-hills.js'
 import {partyRoof} from './arabian-party-roofs.js'
 import {roofPlan} from './roofline.js'
@@ -107,6 +108,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     return
   }
   const q=a?.quarter
+  if(a?.works==='ar')return depotOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(!q||venue&&q.region==='ar')return
   if(q.region==='ar'&&!roof?.rise)terraceOutline(f,a,base+height,origin,vertex,indices)
   if(q.region==='ar'&&!a.glazed&&(q.district==='courts'||q.district==='souk')){

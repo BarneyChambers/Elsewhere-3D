@@ -80,7 +80,8 @@ test('historic, rebuilt and glazed office fronts in Малинка retain every 
     for(let k=0;k<data.length;k+=STRIDE)street.add(key(data[k],data[k+1],data[k+2]))
     const lot=far.find(g=>g.id===id),vertices=[],indices=[]
     districtOutline(lot,architecture(world,lot),y,height,levels,p,(...args)=>vertices.push(key(...args))-1,indices,far)
-    assert(vertices.length>24&&vertices.every(v=>street.has(v)))
+    assert.equal(vertices.length,glazed?32:28)
+    assert(vertices.every(v=>street.has(v)))
     assert(indices.every(i=>vertices[i]!==undefined))
   }
 })

@@ -39,12 +39,18 @@ export function officePortal(a,w,t,axis,face,m){
   for(const side of [-1,1]){
     const x=side<0?left:right,inner=x-2*side*half
     const z=d*(t.early?.836:.768)
-    const a=p(x,start,z),b=p(inner,start,d),c=p(inner,low,d),e=p(x,low,z)
-    face(a,b,c,e,stone,material,half,(low-start)*.476)
-    face(p(x,start,.023),a,e,p(x,low,.023),dark,T.slab,d*.41,(low-start)*.41)
+    const front=p(x,start,z),b=p(inner,start,d),c=p(inner,low,d),e=p(x,low,z)
+    // Beyond the street the wide stone bevel and its return read as
+    // one plane. Join the real back and leading arrises directly.
+    if(!m&&!a.glazed){
+      face(p(x,start,.023),b,c,p(x,low,.023),stone,material)
+      continue
+    }
+    face(front,b,c,e,stone,material,half,(low-start)*.476)
+    face(p(x,start,.023),front,e,p(x,low,.023),dark,T.slab,d*.41,(low-start)*.41)
     if(!m)continue
     face(b,p(inner,start,.023),p(inner,low,.023),c,t.granite,T.dressedStone,d*.48,(low-start)*.48)
-    face(a,p(x,start,.023),p(inner,start,.023),b,t.ink,T.slab)
+    face(front,p(x,start,.023),p(inner,start,.023),b,t.ink,T.slab)
   }
   const beam=(l,r,b,top,z,col,relief)=>{
     const e=p(l,b,z),f=p(r,b,z),g=p(r,top,z),h=p(l,top,z)

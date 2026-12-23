@@ -1,5 +1,6 @@
 import {at,clamp,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {depotWall} from './arabian-depot-walls.js'
 import {worksBays,worksGable} from './works-bays.js'
 
 const steel=0x303e47,ochre=0xe8a136,paper=0xffedcb
@@ -100,4 +101,5 @@ export function worksWall(tile,f,a,w){
   if(front)counter(tile,a,w)
   worksBays(tile,a,w)
   worksGable(tile,a,w)
+  if(ar)depotWall(tile,f,a,w)
 }

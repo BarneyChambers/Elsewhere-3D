@@ -92,7 +92,7 @@ function sweep(part,base,stations,face,trim){
   for(let j=0;j<stations.length;j++){
     const [z,h,skin]=stations[j]
     const l=at(line(a,d,z),base+rise*h),r=at(line(b,c,z),base+rise*h)
-    if(j||h)face(left,right,r,l,j?skin:'wall')
+    if(j||h)face(left,right,r,l,j?skin:'wall',j)
     if(z>prior){
       // Close both gables independently. A station on the base line
       // contributes one triangle instead of a collapsed quadrilateral.
@@ -299,9 +299,9 @@ export function drawAatRoof(tile,plan,y,style){
   const skin=plan.finish?.skin??aatRoofSkin(cover)??plan.skin??(cover==='metal'||cover==='copper'?T.seam:cover==='roof_tiles'?T.clay:T.roof)
   const m=tile.base
   const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])/2.77
-  const face=(a,b,c,d,finish)=>{
+  const face=(a,b,c,d,finish,station)=>{
     const t=accents[finish]?.[0]??(finish==='wall'?style.tex:skin)
-    const col=accents[finish]?.[1]??(finish==='wall'?style.c:paint)
+    const col=accents[finish]?.[1]??(finish==='wall'?style.c:plan.finish?.coats?.[station]??paint)
     if(d)m.quad(a,b,c,d,col,t,length(a,b),length(b,c))
     else m.tri(a,b,c,col,t,length(a,b),length(b,c))
   }
@@ -314,8 +314,8 @@ export function drawAatRoof(tile,plan,y,style){
 }
 
 export function aatHorizon(plan,point,indices){
-  visit(plan,0,(a,b,c,d,skin)=>{
-    const colour=accents[skin]?.[1]??plan.finish?.colour??plan.colour
+  visit(plan,0,(a,b,c,d,skin,station)=>{
+    const colour=accents[skin]?.[1]??plan.finish?.coats?.[station]??plan.finish?.colour??plan.colour
     const vertex=p=>point([p[0],p[2]],p[1],colour,skin)
     const i=vertex(a),j=vertex(b),k=vertex(c)
     indices.push(i,j,k)

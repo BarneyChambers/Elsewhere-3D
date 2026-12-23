@@ -1,3 +1,4 @@
+import {entryLight} from './chinese-entry-lights.js'
 import {rowHood} from './chinese-row-doors.js'
 import {unitBays,unitGallery,unitLanding} from './chinese-walkups.js'
 import {estateCap} from './chinese-estate-caps.js'
@@ -154,7 +155,7 @@ function unitGate(tile,a,w,scheme){
   const dark=scale(masonry,.557)
   m.box(q(mid,depth*.5),y+2.569,width,.228,depth,masonry,T.slab,u,true)
   m.panel(q(mid,depth+.014),u,y+2.783,width,.083,band,T.slab)
-  n.flat(q(mid,.65*depth),u,y+2.561,dw-.187,.086,0xffe0a1,T.tube)
+  entryLight(tile,a,w,width,depth,scheme.unit?.landing)
   for(const dir of sides){
     const pos=mid+(dw*.5+.115)*dir
     n.panel(q(pos,.23),u,y+.048,.184,2.524,older?masonry:a.ink,T.wallTile,.15,1.74)
