@@ -287,6 +287,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Survivor skills and recovery | [wellbeing](src/wellbeing.js) → [journal](src/wellbeing-panel.js) → [survivor saves](src/survivor-save.js) | [wellbeing](tests/wellbeing.test.mjs) |
 | Maintain homes and camp shelters | [shelter watch](src/shelter-care.js) → [ageing](src/facade-age.js) → [room geometry](src/interior.js) → [renderer](src/renderer.js) | [shelter care](tests/shelter-care.test.mjs) |
 | Raise pasture families | [livestock](src/livestock.js) → [husbandry](src/husbandry.js) → [wildlife](src/wildlife.js) | [families](tests/husbandry.test.mjs) |
+| Make clothing by hand or at a machine | [patterns and tables](src/wardrobe/pattern-book.js) → [stations](src/craft-plan.js) · [recipe book](src/recipe-panel.js) | [sewing](tests/sewing.test.mjs) |
 | Add a sewing material | [notions and recipes](src/wardrobe/notions.js) · [pack illustrations](src/item-art/notions.js) · [physical supplies](src/item-models/notions.js) → [shop stock](src/stock/merchants.js) | [sewing materials](tests/notions.test.mjs) |
 | Make a clothing dye or transfer | [pigments and patterns](src/wardrobe/dyestuff.js) · [labels](src/item-art/dyestuff.js) · [bottles and sheets](src/item-models/dyestuff.js) → [tailor stock](src/stock/specialties.js) | [dye supplies](tests/dyestuff.test.mjs) |
 | Trace a recovered fabric through rain, washing and repair | [textile properties](src/wardrobe/textiles.js) · [insulation](src/wardrobe/ratings.js) → [garment care](src/garment-care.js) · [climate](src/climate.js) | [recovered textiles](tests/textiles.test.mjs) |
@@ -682,6 +683,8 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 - **Tests** [nutrition](tests/nutrition.test.mjs)
 - **Source** [treatment previews](src/recovery-panel.js) · [first aid](src/care.js) · [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js) · [skill effects](src/skills.js) · [condition rules](src/condition-guide.js)
 - **Tests** [recovery](tests/recovery-panel.test.mjs) · [care](tests/care.test.mjs) · [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs) · [skill effects](tests/skills.test.mjs) · [condition rules](tests/condition-guide.test.mjs)
+- **Source** [sewing patterns and tables](src/wardrobe/pattern-book.js)
+- **Tests** [sewing](tests/sewing.test.mjs)
 - **Source** [sewing supplies](src/wardrobe/notions.js) · [notion art](src/item-art/notions.js) · [physical sewing materials](src/item-models/notions.js)
 - **Tests** [sewing supplies](tests/notions.test.mjs)
 - **Source** [pigments and patterns](src/wardrobe/dyestuff.js) · [dye labels](src/item-art/dyestuff.js) · [bottles and transfers](src/item-models/dyestuff.js)

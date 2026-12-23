@@ -1,6 +1,7 @@
 import {items,recipesFor,recipeFor} from './items.js'
 import {trades} from './trade-goods.js'
-import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
+import {needlework,sewAtTable,sewingPatterns,patternGroup} from './wardrobe/pattern-book.js'
+import {stations,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {trackControls} from './shopping-panel.js'
@@ -40,10 +41,10 @@ export function recipeState(g,r,fire=g.atFire){
   return craftPlan(g,r,1,fire)
 }
 export function recipeList(g,group,from,search=''){
-  const fire=g.atFire,bench=atBench(g)
+  const fire=g.atFire,bench=stations(g)
   const salvage=group==='Salvage'
   return recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade).filter(r=>salvage||group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
-    group==='Trades'&&r.trade||group==='Add-ons'&&r.custom||
+    group==='Sewing'&&needlework(r)||group==='Trades'&&r.trade||group==='Add-ons'&&r.custom||
     group==='Workbench'&&r.bench||group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
     .filter(r=>matchesRecipe(r,search))
     .map(r=>craftPlan(g,r,1,fire,bench)).filter(s=>group!=='Available'||!s.reason||maxBatch(g,s.r))
@@ -69,10 +70,28 @@ function requirement(g,id,n){
 }
 
 const recipeKey=({r})=>r.key??r.id
+const sections={
+  all:['All','Search by garment, body part or material.'],
+  ready:['Ready','Enough material and the right tools here.'],
+  hand:['Hand','Small cuts and knits you can make anywhere.'],
+  machine:['Machine','Use a sewing table or workbench for structured garments and bags.'],
+  supplies:['Materials','Prepare fabric and fastenings. Metal fittings need a workbench.'],
+  finishes:['Finishes','Heat dyes or press transfers. Pick a garment in your backpack to apply them.']
+}
+function sewingChoices(g,all,key){
+  const filter=Object.hasOwn(sections,key)?key:'all'
+  const sets={all,ready:[],hand:[],machine:[],supplies:[],finishes:[]}
+  for(const s of all){
+    sets[patternGroup(s.r)].push(s)
+    if(!s.reason||!s.missing&&maxBatch(g,s.r))sets.ready.push(s)
+  }
+  const choices=Object.entries(sections).map(([id,[label]])=>({id,label,count:sets[id].length}))
+  return {list:sets[filter],hint:sections[filter][1],choices,filter}
+}
 function catalogue(app,g){
   const group=app.group||'All',from=app.data?.ingredient
   const matched=recipeList(g,group,from,app.recipeSearch)
-  const menu=group==='Cooking'&&mealChoices(g,matched,app.mealFilter)
+  const menu=group==='Cooking'?mealChoices(g,matched,app.mealFilter):group==='Sewing'&&sewingChoices(g,matched,app.sewingFilter)
   const list=menu?menu.list:matched
   return {group,from,list,menu,selected:list.find(s=>recipeKey(s)===app.selected)||list[0]}
 }
@@ -84,11 +103,12 @@ export function followRecipe(app,key,scrollTop){
   const {list,group,selected}=catalogue(app,app.game)
   if(!target||!selected||recipeKey(selected)===key)return false
   const history=app.recipeHistory??=[]
-  history.push({group,mealFilter:app.mealFilter,recipeSearch:app.recipeSearch||'',selected:recipeKey(selected),scrollTop,label:items[selected.r.id].name})
+  history.push({group,sewingFilter:app.sewingFilter,mealFilter:app.mealFilter,recipeSearch:app.recipeSearch||'',selected:recipeKey(selected),scrollTop,label:items[selected.r.id].name})
   if(history.length>8)history.shift()
   if(!list.some(s=>recipeKey(s)===key)){
     app.group='All'
     app.mealFilter='all'
+    app.sewingFilter='all'
     if(!matchesRecipe(target,app.recipeSearch))app.recipeSearch=''
   }
   app.selected=key
@@ -99,6 +119,7 @@ export function previousRecipe(app){
   if(!parent)return
   app.group=parent.group
   app.mealFilter=parent.mealFilter
+  app.sewingFilter=parent.sewingFilter
   app.recipeSearch=parent.recipeSearch
   app.selected=parent.selected
   return parent.scrollTop
@@ -127,9 +148,10 @@ function offerSalvage(app,plans){
     <div><strong>Provides</strong>${salvageList(short)}</div>${spare}<footer>${confirm}${switcher}</footer></section>`
 }
 
-function mealControls({choices,filter,hint}){
+function recipeControls({choices,filter,hint},group){
+  const action=group==='Sewing'?'sewingFilter':'mealFilter'
   const options=choices.map(({id,label,count})=>
-    `<button data-do="mealFilter:${id}" aria-pressed="${filter===id}">${label} <b>${count}</b></button>`)
+    `<button data-do="${action}:${id}" aria-pressed="${filter===id}">${label} <b>${count}</b></button>`)
   return `<div class="mealFilters" role="group" aria-label="Choose recipes">${options.join('')}</div>
     <p class="mealHint" aria-live="polite">${esc(hint)}</p>`
 }
@@ -138,7 +160,7 @@ export function renderCraft(app,g){
   const {list,group,from,selected,menu}=catalogue(app,g)
   const salvage=group==='Salvage'||Object.keys(g.bag).some(id=>items[id]?.salvage)
   const groups=[...(from?['Ingredient']:[]),'All','Available',...(salvage?['Salvage']:[]),...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
-    'Camp','Equipment','Care','Cooking','Supplies','Workbench']
+    'Camp','Equipment','Care','Cooking','Sewing','Supplies','Workbench']
   const r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
     (name==='Ingredient'?esc(items[from].name):name)+'</button>').join('')
@@ -164,9 +186,12 @@ export function renderCraft(app,g){
     const count=maxBatch(g,r)
     const track=r.custom?'':trackControls(g,'recipe',key)
     const batch=count?button('batch:'+key,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
-    const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
+    const machine=sewAtTable(r)
+    const station=machine?'Sewing table or workbench':'Workbench'
+    const elsewhere=machine?'Use a home sewing table, a tailor’s shop or a workbench.':'Find a workbench in a workshop or garage.'
+    const bench=r.bench?'<p class="note">'+(selected.needsBench?elsewhere:station+' in reach')+'</p>':''
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
-    const note=(r.edition||(r.trade?trades[r.trade][0]:r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group))+(made?'  /  Made '+made+' across recipes':'')
+    const note=(r.edition||(r.trade?trades[r.trade][0]:r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':sewingPatterns[r.id]?r.bench?'Machine sewing':'Sew by hand':it.group))+(made?'  /  Made '+made+' across recipes':'')
     info='<aside class="itemInfo craftDetail"><div class="craftHeading">'+stamp(it.id,it.icon)+
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+
@@ -174,12 +199,13 @@ export function renderCraft(app,g){
       bench+offerSalvage(app,plans)+'<div class="actions">'+make+batch+place+track+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
   }
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
+    group==='Sewing'?'<p class="note">Nothing here yet. See All for other sewing projects.</p>':
     menu?'<p class="note">No dishes here yet. Try All dishes or check your ingredients.</p>':
     group==='Salvage'?'<p class="note">No more recipes can use the objects in your pack. Look for salvage in Find items.</p>':
     '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
   const search='<input id="recipeSearch" type="text" maxlength="60" aria-label="Search dishes, items and ingredients" placeholder="Search by item or ingredient" value="'+esc(app.recipeSearch)+'">'
   const parent=app.recipeHistory?.at(-1)
   const back=parent?button('recipeBack','Back to '+parent.label,'back'):''
-  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+(menu?mealControls(menu):'')+'<section class="list">'+(left||empty)+'</section></div>'+
+  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+(menu?recipeControls(menu,group):'')+'<section class="list">'+(left||empty)+'</section></div>'+
     info+'</div><div class="actions">'+back+(g.shopping?.length?button('findGoods:planning','Shopping list','star'):'')+button('pack','Backpack','pack')+'</div>'
 }

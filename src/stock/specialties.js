@@ -46,7 +46,7 @@ export const specialties={
     [4,{slides:1,cloth:1}],[1,{lens:1,camera:1}]]),
   cinema:line('Cinema concessions',{soda:6,chocolate:5,crackers:4,boxStub:5,juice:2},.21,[
     [5,{soda:2,boxStub:2}],[1,{slides:1,postcard:1}]]),
-  theatre:line('Backstage wardrobe',{sewing:2,cloth:7,thread:5,scarf:2,perfume:1,playbill:3,tornCurtain:4,balletSkirt:2},.19,[
+  theatre:line('Backstage wardrobe',{sewing:2,cloth:7,thread:5,scarf:2,perfume:1,playbill:3,tornCurtain:4,balletSkirt:2,buttons:3,elastic:2,batting:2},.19,[
     [4,{sewing:1,thread:2}],[1,{silk:1,perfume:1}]]),
   strings:line('Music room',{setList:4,wire:5,cassette:4,book:4,cloth:3,tape:4,parts:2,tinSpeaker:2,oldHeadset:2,stageMic:3},.2,[
     [4,{cassette:1,tape:1}],[1,{radio:1,cell:2}]]),
@@ -74,11 +74,11 @@ export const specialties={
     [3,{lens:1,cloth:1}],[1,{binoculars:1,book:1}]]),
   crossing:line('Ferry departure lounge',{ferryStub:8,tideTable:2,water:4,postcard:3,travelDrops:3,baggageTag:3},.17,[
     [4,{sandwich:1,juice:1}],[1,{tideTable:1,compass:1}]]),
-  marine:line('Boat stores',{tideTable:4,line:6,braid:4,gloves:3,compass:1,water:4,radio:1,driedfish:3,shipLight:3,signalFlag:3,canvasRoll:3,markerLamp:1},.24,[
+  marine:line('Boat stores',{tideTable:4,line:6,braid:4,gloves:3,compass:1,water:4,radio:1,driedfish:3,shipLight:3,signalFlag:3,canvasRoll:3,markerLamp:1,duckCloth:2,webbing:2,oiledCloth:3},.24,[
     [5,{line:1,worms:2}],[1,{radio:1,cell:2}]]),
   aquarium:line('Aquarium stores',{fish:3,water:5,cloth:3,parts:3,wire:4,gloves:2,aerator:4},.2,[
     [5,{fish:1,gloves:1}],[1,{pane:2,parts:1}]]),
-  alpine:line('Trail supplies',{trailMap:4,water:6,trailcakes:5,gloves:3,braid:3,matches:3,compass:1,heatPouch:4,fieldTonic:3,foilSheet:2,shinBrace:1},.24,[
+  alpine:line('Trail supplies',{trailMap:4,water:6,trailcakes:5,gloves:3,braid:3,matches:3,compass:1,heatPouch:4,fieldTonic:3,foilSheet:2,shinBrace:1,safetyTape:2,webbing:2,buckle:2},.24,[
     [4,{trailcakes:2,water:1}],[1,{bedroll:1,matches:1}]],'climbing'),
   sports:line('Sports equipment',{water:6,cloth:4,wrap:3,trainers:2,tape:3,bandage:1,coldPack:3,muscleRub:2,boostGel:4,ankleWrap:2},.19,[
     [5,{water:1,wrap:2}],[1,{trainers:1,cloth:1}]],'sport'),

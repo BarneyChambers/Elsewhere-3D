@@ -33,7 +33,7 @@ export function repeatSearch(g){
 // Point a second ray at the actual handle, fitting or body, retaining
 // all reach and obstruction checks from both the camera and actor.
 export function sideTarget(g,view,item,action,range){
-  if(!['door','search','exchange','workbench','fixture','build','partner'].includes(action))return
+  if(!['door','search','exchange','workbench','sewing','fixture','build','partner'].includes(action))return
   const door=action==='door'
   if(door&&item.roller)return
   let p=item.p,y=item.y??g.space.height(p)

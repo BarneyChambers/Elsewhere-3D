@@ -10,6 +10,7 @@ import {registerKitchens} from './food/kitchens.js'
 import {registerTearoom} from './food/tearoom.js'
 import {registerMarkets} from './food/seasonings.js'
 import {registerGarden} from './food/garden.js'
+import {registerPatterns} from './wardrobe/pattern-book.js'
 import {registerNotions} from './wardrobe/notions.js'
 import {registerDyestuff} from './wardrobe/dyestuff.js'
 import {registerCare} from './care.js'
@@ -177,6 +178,7 @@ registerCare(med,make)
 registerSalvage(item)
 registerDyestuff(item,make)
 registerNotions(item,make)
+registerPatterns(make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

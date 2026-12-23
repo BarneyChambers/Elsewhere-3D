@@ -21,6 +21,7 @@ import {protection,separateLayers,torsoGuard} from './wardrobe/loadout.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {standardRules,legacyRules} from './world-rules.js'
 import {injury,staminaRecovery} from './wellbeing.js'
+import {sewingTable} from './wardrobe/pattern-book.js'
 import {homeJob} from './unfinished.js'
 import {validSetup} from './tuning.js'
 import {careHistory,farmPrompt,offer} from './livestock.js'
@@ -680,7 +681,8 @@ export class Game extends Survival{
         continue
       }
       if(cleared&&!f.storage){
-        if(f.fitting==='bench')push(f,'workbench','Craft at workbench',2.73)
+        if(sewingTable(f))push(f,'sewing','Use sewing table',2.73)
+        else if(f.fitting==='bench')push(f,'workbench','Craft at workbench',2.73)
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
         continue
       }
@@ -789,7 +791,8 @@ export class Game extends Survival{
     }
     if(f.action==='relay')this.activateRelay()
     if(f.action==='garage')this.onPanel('garage',{pump:obj})
-    if(f.action==='workbench')this.onPanel('craft',{group:'Workbench'})
+    if(f.action==='sewing')this.onPanel('craft',{group:'Sewing'})
+    else if(f.action==='workbench')this.onPanel('craft',{group:'Workbench'})
     if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)

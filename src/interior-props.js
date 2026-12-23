@@ -502,8 +502,10 @@ const offset=[-.207,.042]
 // the inside of the pie dish. Clearing the cache leaves the dish and
 // baking tools. The same anchors are used to place the grab target.
 const lift={bottling:.005,clocks:.005,cards:.004,medic:.004,pieDay:.055,painter:.002}
+const activity=line=>line==='haberdashery'?'sewingRoom':line
 function activityPoint(line){
-  const find=Object.hasOwn(householdFinds,line)&&householdFinds[line]
+  const key=activity(line)
+  const find=Object.hasOwn(householdFinds,key)&&householdFinds[key]
   return find?[find[2],find[3]]:offset
 }
 
@@ -513,10 +515,11 @@ function placeGoods(s,shown,at,compact=false){
 }
 
 function workplaceDisplay(s,style,r,empty,shown,line){
-  if(Object.hasOwn(householdFinds,line)){
-    const original=shown===householdFinds[line][0]
-    household(s,{...style,scene:line},r,empty||!original)
-    if(!empty&&!original)placeGoods(lift[line]?s.raised(lift[line]):s,shown,activityPoint(line),true)
+  const key=activity(line)
+  if(Object.hasOwn(householdFinds,key)){
+    const original=shown===householdFinds[key][0]
+    household(s,{...style,scene:key},r,empty||!original)
+    if(!empty&&!original)placeGoods(lift[key]?s.raised(lift[key]):s,shown,activityPoint(line),true)
     return
   }
   // Leave props to the right in place when the object on the left goes.

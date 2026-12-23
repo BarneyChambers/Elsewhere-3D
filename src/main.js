@@ -867,7 +867,7 @@ class App{
     this.treated=this.circuitResult=null
     if(id==='pack'&&this.panelId!=='pack')this.packScope=null
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter
+    this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter;this.sewingFilter=data?.sewingFilter
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -1478,8 +1478,8 @@ class App{
       }
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(this.panelId==='craft'&&this.group==='Cooking'&&cmd==='mealFilter'){
-      this.mealFilter=k;this.selected=null;panel(this)
+    else if(this.panelId==='craft'&&(this.group==='Cooking'&&cmd==='mealFilter'||this.group==='Sewing'&&cmd==='sewingFilter')){
+      this[cmd]=k;this.selected=null;panel(this)
       $('panel').querySelector('.recipes .list').scrollTop=0
       $('panel').querySelector('.mealFilters [aria-pressed="true"]').focus({preventScroll:true})
     }

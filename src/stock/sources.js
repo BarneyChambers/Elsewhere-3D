@@ -1,3 +1,4 @@
+import {sewAtTable} from '../wardrobe/pattern-book.js'
 import {souvenirs,souvenirAt} from '../souvenirs.js'
 import {venues} from '../venues/sites.js'
 import {tableItems} from './drop-table.js'
@@ -185,6 +186,7 @@ export function sourceIndex(){
   }
   for(const {id,bench,fire,skill} of preparations)
     add([id],'Make',bench?'At a workbench':fire?'At a lit fire or stove':skill==='cook'?'Prepare cold':'By hand')
+  for(const r of preparations)if(r.bench&&sewAtTable(r))add([r.id],'Make','Sewing rooms and tailors')
   index=result
   return index
 }
