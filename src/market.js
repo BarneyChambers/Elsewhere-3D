@@ -7,7 +7,7 @@ import {coveredStall} from './chinese-streets.js'
 import {cityAt,medinaAt} from './regions.js'
 import {gateSites} from './courtyards.js'
 import {marketStyle,marketTitle} from './market-style.js'
-import {marketGate,merchantGoods,souqStall} from './souq.js'
+import {marketGate,souqStall} from './souq.js'
 
 const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
 const palettes=[
@@ -391,6 +391,6 @@ function stall(tile,node,r,c,style,index){
   }
   tile.obstacle(counter,u,3.83,.891,y-.156,1.129,id)
   tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])
-  if(!medina||!merchantGoods(tile,node,h))display(tile,node,r,h,c)
+  if(!style.goods?.(tile,node,h,r,c))display(tile,node,r,h,c)
   tile.loot(id,counter,h,kind,name,null,{place:seller,fitting:'shelf',counter:true,court:true})
 }

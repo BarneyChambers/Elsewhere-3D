@@ -18,6 +18,7 @@ export function marketTitle(lang,seller,name){
 
 // Resolve once per square, including the portions in neighbouring sectors.
 // A regional roof uses the same four posts and the market's own counter.
+// A goods callback returns true after replacing the shared display.
 export function marketStyle(city,medina,theme){
   const lang=city?.lang
   const style={lang,medina,theme}

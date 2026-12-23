@@ -86,6 +86,20 @@ test('the petalled basin retains original tap positions, collisions and artwork 
   assert.deepEqual(draw(market(),true).base.bake(),art.base.bake())
 })
 
+test('spice mounds and copperware follow their Arabic signs while only the medina sells folded cloth',()=>{
+  for(const old of [true,false]){
+    const style=market(old)
+    for(const seller of ['hardware','grocery']){
+      const tile=square()
+      assert(style.goods(tile,{p,u,seller},y))
+      assert(count(tile,T.brass)>0)
+      if(seller==='grocery')assert(count(tile,T.plaster)>0)
+    }
+    assert.equal(style.goods(square(),{p,u,seller:'clothes'},y),old)
+    assert(!style.goods(square(),{p,u,seller:'electronics'},y))
+  }
+})
+
 test('clock squares keep all four dials, the room light and the original central obstacle',()=>{
   const tile=square()
   market().clock(u)(tile,p,y)

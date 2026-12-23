@@ -1,6 +1,7 @@
 import {at,basis,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {hangingLamp} from './medina.js'
+import {merchantGoods} from './souq.js'
 import {squareClock,squareFountain} from './arabian-fountains.js'
 import {crossingShade} from './arabian-market-shades.js'
 
@@ -84,6 +85,9 @@ export function arabianMarket(city,medina,theme){
   return {
     clock:u=>(tile,p,y)=>squareClock(tile,p,y,u,style),
     basin:u=>(tile,p,y,r)=>squareFountain(tile,p,y,r,u,style),
+    // Spices and copperwares follow their sign in both markets. The
+    // modern clothes shop still owns a solid rack behind the counter.
+    goods:(tile,node,h)=>(medina||node.seller!=='clothes')&&merchantGoods(tile,node,h),
     shade:(tile,plan,node,gates)=>crossingShade(tile,plan,node,gates,style),
     pergola:(tile,p,u,y)=>vault(tile,p,u,y,style,true,theme),
     canopy:medina?null:(tile,node,y,c,index)=>vault(tile,node.p,node.u,y,style,false,index),
