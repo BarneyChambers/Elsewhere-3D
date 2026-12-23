@@ -522,7 +522,7 @@ Handle station departures and arrival points. Move between timed fast travel and
 - **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
 - **Source** [regional station styles](src/station-styles.js) · [Russian station architecture](src/russian-tickets.js)
 - **Tests** [regional station signs](tests/station-styles.test.mjs) · [Russian ticket halls](tests/russian-tickets.test.mjs)
-- **Source** [ticket counter and timetable lettering](src/ticket-captions.js)
+- **Source** [ticket counter and shared interior lettering](src/ticket-captions.js)
 - **Tests** [printed station captions](tests/ticket-captions.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
 - **Tests** [transit](tests/transit.test.mjs) · [interrupted journeys](tests/travel-load.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
@@ -752,6 +752,8 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Tools** [seeded workplace renderer](tools/workplace-study.mjs)
 - **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
 
+- **Source** [regional captions on room fittings](src/interior-words.js)
+- **Tests** [regional interior lettering and texture recovery](tests/interior-words.test.mjs)
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
 - **Source** [space for each drop](src/stock/placing.js)
 - **Source** [loose stacks](src/stock/loose.js) · [floor models](src/drop-models.js)

@@ -27,7 +27,7 @@ import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {localEditions,printEditions} from './print-editions.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
-import {streetDistrict,pavingTypes} from './regions.js'
+import {cityAt,streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
 import {openParking} from './parking.js'
 import {Batch,BatchLayout,T} from './mesh.js'
@@ -499,6 +499,15 @@ class Sector {
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
+    // Farm fronts already know their language. Resolve other isolated
+    // workplaces once, keeping presentation data off the room and save.
+    let languages=this.roomLanguages
+    for(const room of this.rooms){
+      if(!room.workplace||room.marketRegion||languages?.[room.id])continue
+      const lang=cityAt(this.world,room.id,room.center)?.lang
+      if(lang==='ru'||lang==='zh'||lang==='ar')(languages??={})[room.id]=lang
+    }
+    if(languages)out.roomLanguages=languages
     out.paving=pavingTypes[this.district?.family]||0
     if(this.district){
       const {key,lang,metro}=this.district
