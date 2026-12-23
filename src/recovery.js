@@ -49,33 +49,46 @@ function clearOfPeople(g,p,y){
 
 // A new lot can replace the old pavement. Check the *new* walking surface
 // from the nearest clear positions, including the walls of adjacent lots.
-function copyStreet(s,origin){
-  let best=48**2,target
-  for(const {p,tags:t} of s.get(origin)?.roads||[]){
+function copyStreets(s,origin){
+  // A rear wall can separate the closest centreline from every opening
+  // in this yard. Include approaches on the other sides of the block.
+  const roads=new Map()
+  for(const sector of s.sectors.values())for(const {p,tags:t,id} of sector.roads){
     if(!['living_street','residential','unclassified','tertiary','secondary','primary'].includes(t.highway)||
       t.bridge||t.tunnel||t.motorroad==='yes'||['private','no'].includes(t.foot)||
       t.access&&!['public','yes','permissive'].includes(t.access))continue
     for(let i=1;i<p.length;i++){
       const q=nearest(origin,p[i-1],p[i]),d=dist2(q,origin)
-      if(d<best){best=d;target=q}
+      if(d<72**2&&d<(roads.get(id)?.d??Infinity))roads.set(id,{p:q,d})
     }
   }
-  return target
+  const targets=[]
+  for(const {p,d} of [...roads.values()].sort((a,b)=>a.d-b.d)){
+    if(!targets.length&&d>=48**2)break
+    if(!targets.some(q=>dist2(q,p)<6**2))targets.push(p)
+    if(targets.length===3)break
+  }
+  return targets
 }
 
 function copyLanding(g,room,floor){
   const s=g.space,origin=g.p
-  const street=!room&&!floor&&copyStreet(s,origin)
+  const streets=room||floor?[]:copyStreets(s,origin)
   const budget={steps:18000}
-  let routes=6400
+  let routes=6400,next=0
   for(let i=1;i<=450;i++){
     const p=add(origin,facing(i*2.39996),38*i/450)
     if(!s.get(p)||s.water(p,g.y)||s.room(p,g.y)!==room||s.publicFloor(p,g.y)?.id!==floor?.id)continue
     if(room?.stairs&&inWell(room.stairs,p,.34)||floor?.kind==='roof'&&!roofClear(floor.base,p,.42))continue
     const y=s.ground(p,g.y)
     if(!Number.isFinite(y)||Math.abs(y-g.y)>1.12||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
-    if(street){
-      const route=walkingRoute(s,p,y,street,(q,h)=>!s.room(q,h)&&dist2(q,street)<1.5**2,Math.min(1100,routes))
+    if(streets.length){
+      const street=streets[next%streets.length]
+      // Reserve enough of the fixed search budget for a first route
+      // around a whole terrace. Later attempts sample other approaches.
+      const limit=next===0?1800:1100
+      next++
+      const route=walkingRoute(s,p,y,street,(q,h)=>!s.room(q,h)&&dist2(q,street)<1.5**2,Math.min(limit,routes))
       routes-=route.visits
       if(route.p)return {p,y}
       if(routes<=0)return
