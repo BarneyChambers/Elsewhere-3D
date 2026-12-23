@@ -1,3 +1,4 @@
+import {stoneGate} from './chinese-lane-portals.js'
 import {laneGable} from './chinese-lane-gables.js'
 import {at,scale,clamp} from './geo.js'
 import {T} from './surfaces.js'
@@ -7,61 +8,6 @@ import {dryingRack,condenser} from './balcony-fittings.js'
 import {laneCanopy} from './chinese-eaves.js'
 import {villageSide} from './chinese-village-shades.js'
 import {sweptEave} from './chinese-roofs.js'
-
-// Use the actual masonry between the door, vehicle bay and shops. A gate
-// can be asymmetrically placed, even on a very narrow lane.
-function stoneGate(tile,a,w){
-  const {mid,dw,q,u,len,y,dy,top}=w
-  const m=tile.base,n=tile.near
-  const {ink,trim,pattern}=a
-  const side=Math.min(mid,len-mid,dw*.5+.185)
-  if(side<dw*.5+.114)return
-  const jamb=side-dw*.5-.011
-  const granite=scale(trim,.81),cream=scale(trim,1.092)
-  const relief=pattern.entrance
-  for(const sign of [-1,1]){
-    const x=mid+(side-jamb*.5)*sign
-    m.box(q(x,.14),y+.023,jamb,2.363,.274,granite,T.ashlar,u)
-    n.panel(q(x,.282),u,y+.367,jamb-.038,1.811,trim,T.slab)
-    if((a.seed>>>6)%3){
-      const greeting=sign*w.flip>0?'福临吉祥地':'春到幸福家'
-      tile.label?.(q(x,.295),u,y+.439,jamb-.045,1.614,greeting,0x952114,w.flip,{vertical:true,ink:0xffd28b})
-    }else n.panel(q(x,.286),u,y+.427,jamb*.438,1.713,granite,T.slab)
-    for(const h of [.029,2.244]){
-      n.box(q(x,.201),y+h,jamb+.022,h<1?.298:.128,.221,trim,T.slab,u)
-    }
-  }
-  // Leave the number plate on the existing lintel in front. A single
-  // storey has room only for a low projecting slab and two carved ends.
-  const span=2*side
-  const start=y+2.553
-  const height=Math.min(top-.198,y+dy+.385)-start
-  m.panel(q(mid,.248),u,y+2.375,span,.178,granite,T.slab)
-  if(height<.114)return
-  m.box(q(mid,.229),start,span+.175,.114,.461,cream,T.slab,u,true)
-  if(height<.365)return
-  const h=Math.min(.736,height-.139),radius=side+.035
-  const z=start+.114
-  const pt=(x,e,d)=>at(q(mid+x*radius,d),z+e*h)
-  // Build the pediment in relief. The projecting cap follows the line
-  // of the stepped or curved profile including its return to the wall.
-  const points=relief===1?[[-1,.13],[-.72,.13],[-.72,.38],[-.43,.38],[-.43,.73],[.43,.73],[.43,.38],[.72,.38],[.72,.13],[1,.13]]:
-    relief===2?[[-1,.1],[-.63,.39],[-.334,.627],[0,.71],[.334,.627],[.63,.39],[1,.1]]:
-    [[-1,.146],[-.83,.146],[0,.754],[.83,.146],[1,.146]]
-  for(let i=1;i<points.length;i++){
-    const [l,p]=points[i-1],[r,b]=points[i]
-    if(l!==r)m.quad(pt(l,0,.23),pt(r,0,.23),pt(r,b,.23),pt(l,p,.23),granite,T.slab)
-    m.quad(pt(l,p,.34),pt(r,b,.34),pt(r,b+.157,.34),pt(l,p+.157,.34),cream,T.slab)
-    n.quad(pt(l,p+.157,.34),pt(r,b+.157,.34),pt(r,b+.157,0),pt(l,p+.157,0),trim,T.slab)
-  }
-  const s=h*.246
-  n.quad(pt(0,.062,.27),pt(s,.353,.27),pt(0,.644,.27),pt(-s,.353,.27),ink,T.slab)
-  n.panel(q(mid,.277),u,z+h*.199,s*1.16,h*.293,cream,T.fret)
-  for(const sign of [-1,1]){
-    n.panel(q(mid+sign*.452,.263),u,z+.008,.522,h*.214,cream,T.screen,3,1)
-    if(h>.392)n.box(q(mid+sign*side,.202),start+.114,.118,h*.355,.198,granite,T.slab,u)
-  }
-}
 
 function plinth(tile,a,w){
   const {q,len,holes,y}=w,m=tile.base
@@ -206,12 +152,12 @@ function frame(tile,a,w,old){
   }
 }
 
-function cornice(tile,a,w,old){
+function cornice(tile,a,w,old,stonePortal){
   const {q,u,len,top,front}=w,{ink,trim,roof}=a
   const m=tile.base,n=tile.near
   const canopy=laneCanopy(a,w)
   if(canopy){
-    sweptEave(tile,{...w,flare:0,cover:T.greyTile},len*.5,len,top-.029,canopy.depth,canopy.lift,roof,ink)
+    sweptEave(tile,{...w,stonePortal,flare:0,cover:T.greyTile},len*.5,len,top-.029,canopy.depth,canopy.lift,roof,ink)
     return
   }
   const stone=old?ink:scale(trim,.84)
@@ -226,17 +172,16 @@ export function laneWall(tile,f,a,w){
   const old=a.lane!=='shikumen'
   plinth(tile,a,w)
   frame(tile,a,w,old)
-  cornice(tile,a,w,old)
+  const gate=!old&&w.front&&!w.store&&!w.dock&&w.open?stoneGate(tile,a,w):undefined
+  cornice(tile,a,w,old,gate)
   if(!old&&w.front)laneGable(a,w,w.roof,tile)
-  if(w.front&&!w.dock){
-    if(w.store||old){
-      if(w.gap>(w.store?1.16:.99))chineseGate(tile,a,{...w,flare:0,cover:T.greyTile})
-      else if(w.store){
-        const span=Math.min(w.len-.197,6.11)
-        tile.label?.(w.q(w.len*.5,.197),w.u,w.y+2.565,span,.443,
-          w.title||storeType('zh',w.type,a.seed),a.ink,w.flip,{ink:0xffde9e})
-      }
-    }else if(w.open)stoneGate(tile,a,w)
+  if(w.front&&!w.dock&&(w.store||old)){
+    if(w.gap>(w.store?1.16:.99))chineseGate(tile,a,{...w,flare:0,cover:T.greyTile})
+    else if(w.store){
+      const span=Math.min(w.len-.197,6.11)
+      tile.label?.(w.q(w.len*.5,.197),w.u,w.y+2.565,span,.443,
+        w.title||storeType('zh',w.type,a.seed),a.ink,w.flip,{ink:0xffde9e})
+    }
   }
   if(!w.open)return
   for(const o of w.windows){
