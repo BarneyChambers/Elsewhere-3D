@@ -3,6 +3,7 @@ import {blendApproaches,refuge} from './roundabout-paving.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
 import {parkPaving} from './chinese-park-paving.js'
 import {pavedWell} from './chinese-court-roofs.js'
+import {paveYard} from './chinese-rear-plan.js'
 import {marketInlay} from './chinese-market-paving.js'
 import {cityAt} from './regions.js'
 
@@ -888,6 +889,7 @@ export function paint(tile,res=1024) {
     else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
   if(beds)paintBeds(ctx,beds,o)
+  if(tile.houseYards)for(const yard of tile.houseYards)paveYard(ctx,yard,o,groundColor,paving)
   // A river bridge shares this map with the slopes beneath it. Suppress
   // grass in one continuous fill before the deck receives its road finish.
   if(tile.quaySlopes?.length){

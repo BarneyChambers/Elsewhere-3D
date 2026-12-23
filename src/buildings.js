@@ -35,6 +35,8 @@ import {innerCasement} from './arabian-courts.js'
 import {pavedWell,courtProfile,courtEaves} from './chinese-court-roofs.js'
 import {courtWall} from './chinese-courts.js'
 import {courtPassage} from './chinese-court-passage.js'
+import {rearYard} from './chinese-rear-plan.js'
+import {rearWall} from './chinese-rear.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -566,6 +568,7 @@ export function building(tile,f){
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
   const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
   const fitCourt=court&&accessible&&home
+  const yard=home&&fabric?.plan==='court'&&rearYard(f,fabric)
   for(const ring of [ps,...(f.holes||[])]){
     const well=court&&ring===f.holes[0]
     // All exterior windows are known here. Plan the occupied rooms once
@@ -802,6 +805,7 @@ export function building(tile,f){
           wall.glazing=glazing
         }
         districtFace(tile,f,regional,wall)
+        if(yard)rearWall(tile,regional,wall)
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
