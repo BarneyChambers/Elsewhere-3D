@@ -525,7 +525,8 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d){
       positions.push(v.x,v.y)
-      markers+='<i class="spark"></i>'
+      markers+=f.fitting==='gunSafe'&&!g.cache[f.id]?
+        `<span class="target safeMark">${icon('sidearm',17)}</span>`:'<i class="spark"></i>'
     }
   }
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'

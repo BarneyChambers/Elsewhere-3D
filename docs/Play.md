@@ -263,7 +263,7 @@ Look for loose items on worktables. Press **E** when the prompt says **Take**. U
 
 Search according to the job a place did before the outbreak. A bakery's cases carry bread and pastries. Its fridge holds eggs and milk. A pharmacy stocks first aid and inhibitors. Try a workshop for repair tools, a butcher for a cleaver or a fire station for a rescue axe. Desks hold papers and small supplies, and notes can lead to parcels elsewhere in town.
 
-**Looking for a first gun?** Check the wall near the front door inside ordinary homes. About one in twenty has a squat, dark green **Gun safe** with a brass dial and red seal. A crowded entry can push it farther into the room. Press **E** to search it. Take the pistol and the 6–10 rounds, then press **R** to reload. The safe needs no key. The Armoury lists the source and leaves the exact house for you to find.
+**Looking for a first gun?** Check the wall near the front door inside ordinary homes. About one in twenty has a squat, dark green **Gun safe** with a brass dial and red seal. A crowded entry can push it farther into the room. Press **E** to search it. Take the pistol and the 6–10 rounds, then press **R** to reload. Look for a gold pistol icon once you’re inside. The safe needs no key. If several actions overlap, press **[** or **]** to select it. The Armoury lists the source and leaves the exact house for you to find.
 
 For a larger selection, look for a **Sporting arms rack** in a gun shop or a **Police equipment locker** at the station. Check the marked relay supplies early in Survival. Guarded underground response cases carry service weapons. The deepest **Armoury** cases can hold launchers from 32 m down. The lowest tier is at 40 m. Items you leave in a container stay there.
 

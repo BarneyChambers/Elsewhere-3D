@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
+import {centerBox} from '../Elsewhere/src/math.js'
+import {chooseSpawn} from '../src/spawn.js'
 import {Land} from '../src/tiles.js'
 import {add,hash} from '../src/geo.js'
 import {walkingGrid} from '../src/floor-space.js'
@@ -121,6 +123,15 @@ test('a real safe can be reached, searched, emptied and reloaded exactly once',(
   for(const stock of [closed,empty]){
     const mesh=roomBatch(base,false,undefined,0,stock)
     assert.ok(mesh.indices.length&&mesh.data.every(Number.isFinite))
+  }
+})
+
+test('new survivors retry empty streets but keep deliberate map pins',()=>{
+  for(const [seed,nonce] of [['Kestrel-1BB6WVY',8446],['Kestrel-VWTRJD',9297]]){
+    const w=new World(seed),start=chooseSpawn(w,nonce)
+    assert.ok(w.query(centerBox(start.centre,310),19).some(f=>f.tags.entrance))
+    const p=[-14980223.9,12675648.26]
+    assert.deepEqual(chooseSpawn(w,nonce,p).p,p)
   }
 })
 
