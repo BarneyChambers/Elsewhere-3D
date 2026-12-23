@@ -1,3 +1,4 @@
+import {farmAwning} from './farm-awning.js'
 import {Batch,T} from '../mesh.js'
 import {at,scale,TAU} from '../geo.js'
 import {doorHandle,doorHeight} from '../interaction.js'
@@ -58,7 +59,7 @@ export function farmFront(tile,site,wall,door){
   }
   box(len*.5,.086,cap-.188,len+.11,.237,.184,trim)
   if(!front)return
-  const D=house?1.319:1.767,W=Math.min(len*.601,house?5.973:7.378)
+  const awning=farmAwning(tile,site.model,wall),{depth:D,span:W}=awning
   const x=mid,canopy=id==='mill'||id==='stable'||id==='nursery'||id==='honey'
   const skin=id==='nursery'?T.curtain:house?T.clay:T.seam
   const shade=id==='nursery'?0x7d9e99:house?0x8c5741:trim
@@ -76,8 +77,7 @@ export function farmFront(tile,site,wall,door){
   }
   box(x,D,2.419,W+.086,.188,.369,oak)
   tile.label(q(x,D+.102),u,y+2.441,Math.min(W-.19,title.length*.318+.677),.311,title,oak,flip,{ink:cream})
-  if(door)door.awning={p:q(x,D),y:y+2.419,span:W,depth:D,
-    left:tile.h(q(x-W*.5,D)),right:tile.h(q(x+W*.5,D))}
+  if(door)door.awning=awning
   if(id==='honey'){
     for(const a of [-.613,0,.613]){
       const z=D+.026,h=3.041+(a?0:.187)

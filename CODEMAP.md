@@ -571,6 +571,8 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [civil defence bunker and refuge fixtures](src/venues/bunker.js) · [explored level and floor controls](src/bunker-plan.js)
 - **Source** [farmyard buildings and roof profiles](src/venues/farms.js) · [farm doors and porches](src/venues/farm-front.js) · [farm tools](src/venues/farm-tools.js)
 - **Tests** [Arabic-language mosque entrances and skyline](tests/arabian-mosques.test.mjs)
+- **Source** [regional farm exteriors](src/farm-buildings.js) · [farm and field station door awnings](src/venues/farm-awning.js)
+- **Tests** [farm exterior dispatch, roof and shelter continuity](tests/farm-buildings.test.mjs)
 - **Tests** [landmark placements](tests/venues.test.mjs) · [worship sites and upper galleries](tests/naves.test.mjs)
 - **Tools** [tour survey](tools/venue-survey.mjs)
 - **Docs** [Building atlas](docs/Building-atlas.md)
