@@ -10,6 +10,7 @@ import {registerKitchens} from './food/kitchens.js'
 import {registerTearoom} from './food/tearoom.js'
 import {registerMarkets} from './food/seasonings.js'
 import {registerGarden} from './food/garden.js'
+import {registerDyestuff} from './wardrobe/dyestuff.js'
 import {registerCare} from './care.js'
 import {registerSalvage} from './salvage.js'
 import {registerWild} from './food/wild.js'
@@ -173,6 +174,7 @@ registerFields(item,provision,make)
 registerWild(provision,make)
 registerCare(med,make)
 registerSalvage(item)
+registerDyestuff(item,make)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack
@@ -215,6 +217,7 @@ for(const {id,name,slot,existing} of recoverable.values()){
   const {weight,storage:slots}=issued[id]
   const gear=issued[id],notes=[]
   if(gear.mitigation)notes.push('Reduces incoming damage by '+Math.round(gear.mitigation*100)+'%.')
+  if(gear.rainShield)notes.push('Shields against rain and wind while in good condition.')
   if(gear.insulation)notes.push('Adds '+gear.insulation+'° of insulation.')
   if(slots)notes.push('Adds '+slots+' pockets while worn.')
   if(gear.carry)notes.push('Carries an extra '+gear.carry+' kg.')

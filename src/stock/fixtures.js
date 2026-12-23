@@ -37,7 +37,7 @@ export const homes=lists({
   garden:'seed herbs compost onion greens carrot bouquet radishSeeds spinachSeeds',
   medic:'bandage firstbox tablets wrap bandage soap tonic plasters gauze',
   birdwatch:'book apple berries water boots tea binoculars compass',
-  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel offcutBox darnKit',
+  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel offcutBox darnKit goldDye amberDye linePrint checkPrint',
   clocks:'watch parts wire wire coins cell parts doorChime clockWorks twinBell',
   cards:'coins juice crackers chocolate letter coins',
   lateShow:'cassette parts cassette radio cell soda tape shortAerial oldHeadset deskFan slideProjector',

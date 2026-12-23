@@ -17,6 +17,7 @@ import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
+import {applyPrint,printFabric} from './wardrobe/printing.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
@@ -1038,15 +1039,44 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k,dye]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
-    if(cmd==='studyItem'){
+    if(cmd==='studyItem'||cmd==='finishItem'){
       const gallery=itemStudyState(this,k)
+      if(cmd==='finishItem'){
+        if(gallery?.from!=='pack'||!printFabric(g,k))return
+        gallery.printing=true
+        gallery.ids=gallery.ids.filter(id=>printFabric(g,id))
+        gallery.index=gallery.ids.indexOf(k)
+      }
       if(gallery){
         const host=$('panel')
-        host.querySelector('[data-do="studyItem:'+k+'"]')?.focus({preventScroll:true})
+        host.querySelector('[data-do="'+cmd+':'+k+'"]')?.focus({preventScroll:true})
         this.itemStudy={...gallery,focus:rememberPanel(host)}
         this.panelId='itemStudy'
         panel(this)
       }
+      return
+    }
+    if(cmd==='printRecipe'||cmd==='printCloth'){
+      const study=this.itemStudy
+      if(this.panelId!=='itemStudy'||!study?.printing||study.from!=='pack')return
+      if(cmd==='printRecipe'){
+        if(recipeFor(k,g)){
+          this.close()
+          this.show('craft',{inspectItem:k})
+          revealRecipe($('panel'))
+        }
+        return
+      }
+      const id=study.ids[study.index]
+      if(k?.split('~')[0]!==id||!applyPrint(g,k)){
+        g.message('Finish unavailable · check the supplies again')
+        panel(this)
+        return
+      }
+      if(this.online?.dedicated)this.online.command(menuAction(cmd,k))
+      this.selected=id
+      this.save()
+      this.close()
       return
     }
     if(this.panelId==='error'){

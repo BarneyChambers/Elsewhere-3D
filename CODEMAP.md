@@ -184,6 +184,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Turn over an item from the pack or supply guide | [inspection controls](src/item-study.js) → [camera, pose and scale](src/item-preview.js) → [world models](src/drop-models.js) | [inventory inspection](tests/item-preview.test.mjs) |
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) · [daily signs](src/stock/offers.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) · [advertised offers](tests/offers.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
+| Preview a finish and apply it to one garment | [print panel](src/wardrobe/printing-panel.js) → [item viewer](src/item-study.js) · [material exchange](src/wardrobe/printing.js) → [authority](src/server-actions.js) | [printing](tests/printing.test.mjs) |
 | Keep the dye of every copy of a garment | [weave coordinates](src/wardrobe/weave.js) · [fabric choices](src/wardrobe/fabric-picker.js) → [dye groups and quantities](src/wardrobe/fabric-stack.js) → [splitting and merging](src/wardrobe/recovery.js) → [transfers](src/survival.js) · [guest reservations](src/coop-world.js) | [fabric stacks](tests/fabric-stack.test.mjs) |
 | Stock work clothes | [Floor plan](src/interior.js) → [wardrobes and uniforms](src/stock/workwear.js) → [fabric](src/wardrobe/recovery.js) → [shared storage](src/coop-world.js) · [checkpoint](src/coop-save.js) | [workplaces and clothing shops](tests/workwear.test.mjs) · [shared drawers](tests/coop-world.test.mjs) |
 | Record a keepsake and return to its first find | [collections](src/souvenirs.js) → [progress](src/keepsake-panel.js) · [journal layout](src/keepsakes.css) → [save checks](src/survivor-save.js) · [replication](src/server-frame.js) | [personal records and corrections](tests/keepsakes.test.mjs) |
@@ -286,6 +287,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Survivor skills and recovery | [wellbeing](src/wellbeing.js) → [journal](src/wellbeing-panel.js) → [survivor saves](src/survivor-save.js) | [wellbeing](tests/wellbeing.test.mjs) |
 | Maintain homes and camp shelters | [shelter watch](src/shelter-care.js) → [ageing](src/facade-age.js) → [room geometry](src/interior.js) → [renderer](src/renderer.js) | [shelter care](tests/shelter-care.test.mjs) |
 | Raise pasture families | [livestock](src/livestock.js) → [husbandry](src/husbandry.js) → [wildlife](src/wildlife.js) | [families](tests/husbandry.test.mjs) |
+| Make a clothing dye or transfer | [pigments and patterns](src/wardrobe/dyestuff.js) · [labels](src/item-art/dyestuff.js) · [bottles and sheets](src/item-models/dyestuff.js) → [tailor stock](src/stock/specialties.js) | [dye supplies](tests/dyestuff.test.mjs) |
+| Trace a recovered fabric through rain, washing and repair | [textile properties](src/wardrobe/textiles.js) · [insulation](src/wardrobe/ratings.js) → [garment care](src/garment-care.js) · [climate](src/climate.js) | [recovered textiles](tests/textiles.test.mjs) |
 | Care for outdoor clothing | [garments](src/garment-care.js) → [exposure](src/climate.js) → [movement](src/pace.js) | [clothing care](tests/garment-care.test.mjs) |
 | Follow crafting ingredients and restore the selected recipe after making a batch | [catalogue and history](src/recipe-panel.js) → [craft controls](src/main.js) · [station labels](src/inventory.css) | [craft plans and navigation](tests/craft-plan.test.mjs) |
 | Learn and use local trades | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/app/field-survey.js) → [trade lessons](src/trade-school.js) → [supplies](src/trade-goods.js) → [recipes](src/recipe-panel.js) → [window repair](src/window-repair.js) → [glazing](src/glazing.js) | [trades](tests/trade-school.test.mjs) |
@@ -632,6 +635,8 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Tools** [body line-up](tools/wardrobe/cast.js) · [line-up layout](tools/wardrobe/cast.html) · [line-up styles](tools/wardrobe/cast.css)
 - **Tests** [physical poses](tests/wardrobe-physics.test.mjs)
 - **Source** [catalogue](src/wardrobe/catalogue.js) · [equipment state](src/wardrobe/wardrobe.js) · [ratings](src/wardrobe/ratings.js) · [loadout](src/wardrobe/loadout.js) · [headwear illustrations](src/wardrobe/head-art.js) · [kit illustrations](src/wardrobe/kit-art.js) · [gameplay](src/wardrobe/gameplay.js) · [journal](src/wardrobe/closet.js)
+- **Source** [printing](src/wardrobe/printing.js) · [preview and costs](src/wardrobe/printing-panel.js)
+- **Tests** [printing](tests/printing.test.mjs)
 - **Source** [per-copy fabric records](src/wardrobe/fabric-stack.js) · [fabric choices](src/wardrobe/fabric-picker.js)
 - **Tests** [fabric stacks](tests/fabric-stack.test.mjs)
 - **Source** [recovered dyes and prints](src/wardrobe/recovery.js) · [wearing a set](src/wardrobe/dressing.js)
@@ -676,6 +681,10 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 - **Tests** [nutrition](tests/nutrition.test.mjs)
 - **Source** [treatment previews](src/recovery-panel.js) · [first aid](src/care.js) · [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js) · [skill effects](src/skills.js) · [condition rules](src/condition-guide.js)
 - **Tests** [recovery](tests/recovery-panel.test.mjs) · [care](tests/care.test.mjs) · [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs) · [skill effects](tests/skills.test.mjs) · [condition rules](tests/condition-guide.test.mjs)
+- **Source** [pigments and patterns](src/wardrobe/dyestuff.js) · [dye labels](src/item-art/dyestuff.js) · [bottles and transfers](src/item-models/dyestuff.js)
+- **Tests** [dye supplies](tests/dyestuff.test.mjs)
+- **Source** [textile properties](src/wardrobe/textiles.js)
+- **Tests** [recovered textiles](tests/textiles.test.mjs)
 - **Source** [shelter care](src/shelter-care.js) · [shower controls](src/shower.js) · [bath linen](src/bath-linen.js) · [shower fittings](src/shower-fitting.js) · [water spray](src/shower-water.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
 - **Tests** [shelter care](tests/shelter-care.test.mjs) · [shower](tests/shower.test.mjs) · [pasture families](tests/husbandry.test.mjs) · [outdoor clothing](tests/garment-care.test.mjs)
 - **Source** [direct connection](src/expedition-link.js) · [team controls](src/expedition.js)

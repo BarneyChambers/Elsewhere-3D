@@ -9,6 +9,8 @@ import {benefitLine} from './recipe-panel.js'
 import {itemMass} from './appraisal.js'
 import {ItemPreview,orbit,studyFabric} from './item-preview.js'
 import {dyeKey,dyeLots} from './wardrobe/fabric-stack.js'
+import {printPlan} from './wardrobe/printing.js'
+import {printPage,firstPrint} from './wardrobe/printing-panel.js'
 import {picker} from './wardrobe/fabric-picker.js'
 
 export function studyButton(g,id,source){
@@ -97,7 +99,7 @@ export function showItemStudy(app){
   const root=host.querySelector('.study'),$=s=>root.querySelector(s)
   const canvas=$('canvas'),stage=$('.studyStage'),scale=$('.studyScale'),backup=$('.studyOffline')
   const light=$('[data-spin="light"]')
-  let request=0,drag,chosen
+  let request=0,drag,chosen,finish
   const background=()=>{
     light.setAttribute('aria-pressed',String(!!state.light))
     stage.classList.toggle('paper',!!state.light)
@@ -121,24 +123,40 @@ export function showItemStudy(app){
       }catch{failed()}
     })
   }
-  const choose=(index,shade)=>{
-    chosen=shade
+  const choose=(index,shade,plan)=>{
+    finish=plan
+    chosen=plan?.result??shade
     state.index=(index+ids.length)%ids.length
     const id=ids[state.index],article=$('article')
-    article.innerHTML=studyDetails(g,id,state.query,source,chosen)
+    article.innerHTML=plan?printPage(g,plan):studyDetails(g,id,state.query,source,chosen)
     article.scrollTop=0
     $('nav span').textContent=(state.index+1)+' / '+ids.length
     canvas.setAttribute('aria-label',items[id].name+' in 3D')
     backup.hidden=true
     canvas.hidden=scale.hidden=$('output').hidden=$('#turnHelp').hidden=false
     try{
-      const pose=shade&&preview.pose
+      const pose=(shade||plan&&preview.item)&&preview.pose
       preview.load(app.view,g,id,source,chosen)
       if(pose)preview.pose=pose
       draw()
     }catch{failed()}
   }
   $('article').onclick=e=>{
+    const swatch=e.target.closest('[data-ink],[data-sheet],[data-print-lot],[data-print-reset]')
+    if(finish&&swatch){
+      const {id,ink,sheet,key}=finish
+      const d=swatch.dataset
+      const toggle=(choice,previous)=>choice===previous?'':choice??previous
+      const plan=printPlan(g,id,d.printLot??key,
+        d.printReset!==undefined?'':toggle(d.ink,ink),d.printReset!==undefined?'':toggle(d.sheet,sheet))
+      const top=$('article').scrollTop
+      const buttons='[data-ink],[data-sheet],[data-print-lot],[data-print-reset]'
+      const position=[...root.querySelectorAll(buttons)].indexOf(swatch)
+      choose(state.index,undefined,plan)
+      $('article').scrollTop=top
+      root.querySelectorAll(buttons)[position]?.focus({preventScroll:true})
+      return
+    }
     const dye=e.target.closest('[data-show-dye]')?.dataset.showDye
     if(!dye)return
     const id=ids[state.index]
@@ -149,7 +167,10 @@ export function showItemStudy(app){
   }
   const change=cmd=>{
     if(cmd==='next'||cmd==='prev'){
-      if(ids.length>1)choose(state.index+(cmd==='next'?1:-1))
+      if(ids.length>1){
+        const index=(state.index+(cmd==='next'?1:-1)+ids.length)%ids.length
+        choose(index,undefined,state.printing?firstPrint(g,ids[index]):undefined)
+      }
       return
     }
     if(cmd==='light'){state.light=!state.light;background();return}
@@ -195,7 +216,7 @@ export function showItemStudy(app){
     preview.dispose()
   }
   background()
-  choose(state.index)
+  choose(state.index,undefined,state.printing&&from==='pack'?firstPrint(g,ids[state.index]):undefined)
   restore()
   if(!canvas.hidden)canvas.focus({preventScroll:true})
 }

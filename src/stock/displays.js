@@ -1,3 +1,4 @@
+import {dyeIds,printIds} from '../wardrobe/dyestuff.js'
 import {hash,random} from '../geo.js'
 import {specialties,specialtyFor} from './specialties.js'
 import {stockVenue} from './workwear.js'
@@ -28,8 +29,8 @@ const shown={
   roadside:'roadbook water fuelSlip repairOrder dentedFlash tailLight flashingBeacon',
   mill:'flourOrder flour cornmeal wheat barley rye oats rawBarley flourSacks',timber:'braid oldClamp palletEnds',
   electrical:'cell fuse wire powerPermit mainsCord retiredMeter fuseBoard wireCoil',
-  pottery:'clay sand unfired crock',haberdashery:'patternBook sewing thread cloth linen offcutBox darnKit',
-  laundry:'laundrySlip soap cloth coins linenBundle',footwear:'thread rag oldGaiters',
+  pottery:'clay sand unfired crock',haberdashery:'patternBook sewing thread cloth linen offcutBox darnKit '+[...dyeIds,...printIds].join(' '),
+  laundry:'laundrySlip soap cloth coins linenBundle indigoDye sootDye',footwear:'thread rag oldGaiters',
   produce:'apple tomato lemon beetroot radish parsnip leek cabbage spinach cauliflower broccoli cucumber aubergine courgette pepper chilli pumpkin runner strawberry pear plum peach fig guava onion greens carrot potato mushroom',
   orchard:'apple pear marmalade grapes plum peach fig guava juice',dairy:'milk cheese eggs butter cream',
   apiary:'honey crock empty herbs',greenhouse:'seedList seed herbs compost beetrootSeeds radishSeeds parsnipSeeds leekSeeds cabbageSeeds spinachSeeds cauliflowerSeeds broccoliSeeds cucumberSeeds aubergineSeeds courgetteSeeds pepperSeeds chilliSeeds pumpkinSeeds strawberrySeeds',
@@ -44,7 +45,7 @@ const stand=(label,ids)=>({label,ids:ids.split(' ')})
 // furniture and activity. Only the thing that can be taken varies.
 export const activities={
   bottling:stand('Preserving day','marmalade jam pickles chutney jamBerry beetPickle peaches relish'),
-  sewingRoom:stand('Home sewing table','sewing thread cloth linen darnKit patternBook'),
+  sewingRoom:stand('Home sewing table','sewing thread cloth linen darnKit patternBook roseDye berryDye checkPrint linePrint'),
   birdwatch:stand('Birdwatcher’s desk','binoculars trailMap compass lens camera fieldTonic'),
   clocks:stand('Home clock repair','watch clockWorks twinBell parts wire'),
   cards:stand('Home card game','coins dice chocolate crackers'),

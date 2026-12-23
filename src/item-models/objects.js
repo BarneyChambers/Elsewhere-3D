@@ -1,3 +1,4 @@
+import {dyeModel} from './dyestuff.js'
 import {salvageModel} from './salvage.js'
 import {souvenir} from './souvenirs.js'
 import {finds} from './finds.js'
@@ -21,6 +22,6 @@ export function goodsBatch(id,m=new Batch()){
   if(items[id]?.costume)costumeBag(k,items[id].costume)
   else if(items[id]?.souvenir)souvenir(k,id)
   else if(items[id]?.salvage)salvageModel(k,id)
-  else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id)&&!finds(k,id))return
+  else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id)&&!finds(k,id)&&!dyeModel(k,id))return
   return m.bake()
 }

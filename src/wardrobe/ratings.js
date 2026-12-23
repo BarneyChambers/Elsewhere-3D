@@ -206,6 +206,9 @@ export const issued=Object.fromEntries(Object.entries(inventoryGear).map(([key,i
 // of the time. Outdoor bonuses use the game's temperature and pace units.
 for(const [cut,{id}] of recoverable){
   const {slot}=garments[cut],gear=issued[id]
+  if(slot==='jacket'||slot==='coat')gear.insulation=Math.max(1,Math.round(gear.warmth*28))
+  if(cut==='skiJacket')gear.insulation=12
+  if(cut==='raincoat')gear.rainShield=.94
   if(slot==='chestArmour'&&construction[cut])gear.mitigation=construction[cut].bite*.6
   if(slot==='shirt'||slot==='midlayer'||slot==='chestArmour')
     gear.insulation=Math.max(1,Math.round(gear.warmth*16))

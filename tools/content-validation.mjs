@@ -31,7 +31,11 @@ import {languageList} from '../Elsewhere/src/languages.js'
 import {canTrade,saleProduct} from '../src/stock/merchants.js'
 import {foodRates,menus,regionalTables,cuisines} from '../src/stock/regional-food.js'
 
-export const contentFormat='elsewhere3d.content/13'
+import {textiles} from '../src/wardrobe/textiles.js'
+import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
+import {patterns} from '../src/wardrobe/catalogue.js'
+
+export const contentFormat='elsewhere3d.content/14'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -445,10 +449,41 @@ function checkMarkets(markets,items,civilian,tables){
   }
 }
 
-function checkSupply({items,supply:s}){
+function checkFabrics(data,items,recipes){
+  const path='supply.fabrics'
+  fields(data,path,['textiles','dyes','transfers'])
+  fields(data.textiles,path+'.textiles',Object.keys(textiles))
+  for(const [id,t] of Object.entries(data.textiles)){
+    const p=path+'.textiles.'+id
+    fields(t,p,Object.keys(textiles[id]))
+    need(t.slot===items[id].slot&&t.cut===textiles[id].cut&&t.fabric===textiles[id].fabric,p,'wrong cut')
+    need(t.printable===textiles[id].printable&&t.name===textiles[id].name,p,'wrong print eligibility')
+    for(const stat of ['wear','soak'])need(Number.isFinite(t[stat])&&t[stat]>0&&t[stat]<=2,p,'invalid '+stat)
+  }
+  for(const [key,rows] of Object.entries({dyes,transfers})){
+    const seen=new Set()
+    fields(data[key],path+'.'+key,Object.keys(rows))
+    for(const [id,row] of Object.entries(data[key])){
+      const p=path+'.'+key+'.'+id
+      const [name,value,pigment,cost]=list(row,p,4)
+      text(name,p+'.name')
+      need(pigment===rows[id][2]&&items[id]?.group==='Supplies',p,'unknown pigment or supply')
+      need(key==='dyes'?Number.isInteger(value)&&value>=0&&value<=0xffffff:patterns.includes(value),p,'unknown finish')
+      unique(seen,String(value),p)
+      bag(items,cost,p+'.cost')
+      const r=recipes.find(row=>row.id===id&&!row.key)
+      need(r&&r.skill==='craft'&&r.n===2&&r.fire===(key==='dyes')&&r.bench===(key==='transfers'),p,'wrong preparation')
+      need(Object.keys(r.cost).length===Object.keys(cost).length&&Object.keys(cost).every(k=>cost[k]===r.cost[k]),
+        p,'preparation cost mismatch')
+    }
+  }
+}
+
+function checkSupply({items,supply:s,recipes}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','harvests','paperStories','transport','departments','markets','merchants','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','paperStories','transport','departments','markets','merchants','fabrics','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
+  checkFabrics(s.fabrics,items,recipes)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
     refs(items,pool,path,n)
