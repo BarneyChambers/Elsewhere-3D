@@ -1,6 +1,6 @@
 import {stockName} from './stock/specialties.js'
 import {chooseAmount} from './quantity.js'
-import {inScope,lootCounts,moveAmount,transferPlan} from './transfer-plan.js'
+import {inScope,lootCounts,moveAmount,transferPlan,neededItems} from './transfer-plan.js'
 import {preparePanel,watchOverflow} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
@@ -69,9 +69,11 @@ export function dressButton(g,f,bag,index){
   return `<button class="wearSet" ${command} title="${esc(names)}" ${reason?'disabled':''}
     aria-label="${esc('Wear set · '+names+' · '+note)}"><strong>Wear set</strong><span>${esc(note)}</span></button>`
 }
-function takeScope({supplies,clothing},scope){
-  if(!scope&&!(supplies&&clothing))return ''
-  const filters=[['all','All',supplies+clothing],['supplies','Supplies',supplies],['clothing','Clothing',clothing]]
+function takeScope({supplies,clothing,needed},scope){
+  if(!scope&&!needed&&!(supplies&&clothing))return ''
+  const filters=[['all','All',supplies+clothing]]
+  if(supplies&&clothing||scope==='clothing'||scope==='supplies')filters.push(['supplies','Supplies',supplies],['clothing','Clothing',clothing])
+  if(needed||scope==='needed')filters.push(['needed','List',needed])
   return `<div class="takeScope" role="group" aria-label="Filter nearby stacks">${filters.map(([key,label,n])=>
     `<button data-inv="filter:${key}" aria-pressed="${(scope||'all')===key}" aria-label="${label} · ${n} stack${n===1?'':'s'}">${label} <b>${n}</b></button>`).join('')}</div>`
 }
@@ -102,13 +104,13 @@ function nearby(g,sources,valueOf,sort,selected,scope){
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(stockName(f)||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
-      ${dressButton(g,f,bag,index)}
+      ${scope==='needed'?'':dressButton(g,f,bag,index)}
       ${rows}
       ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>
         ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
     </section>`
   }).join('')
-  if(!sections&&scope)return `<div class="noVic filtered" role="status"><strong>No ${scope} in reach</strong>${clickable('Show all','filter:all','Show all nearby items')}</div>`
+  if(!sections&&scope)return `<div class="noVic filtered" role="status"><strong>No ${scope==='needed'?'listed items':scope} in reach</strong>${clickable('Show all','filter:all','Show all nearby items')}</div>`
   return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
 }
 function slots(g,selection,groups,valueOf){
@@ -172,7 +174,7 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
   const bulk=takeAllNote(g,near)
-  const take=scope?'Take shown':'Take all'
+  const take=scope==='needed'?'Take needed':scope?'Take shown':'Take all'
   const free=limit-used
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
@@ -243,15 +245,18 @@ export function inventory(app,previousClick){
   host.hidden=false
   const old=host.querySelector('.locker')
   const all=vicinity(g),scope=app.packScope,layout=packing(g)
+  const counts=lootCounts(all),needed=neededItems(g)
+  counts.needed=0
+  if(needed.size)for(const {bag} of all)for(const id of Object.keys(bag))if(needed.has(id))counts.needed++
   // Keep displayed indices paired with their original source for quantity,
   // dragging, sorting, shortcut binding and rechecking a live transfer.
   const sources=scope?all.map(s=>({...s,full:s.bag,
-    bag:Object.fromEntries(Object.entries(s.bag).filter(([id])=>inScope(id,scope)))
-  })).filter(s=>Object.keys(s.bag).length||s.f.storage):all
+    bag:Object.fromEntries(Object.entries(s.bag).filter(([id])=>inScope(id,scope,needed)))
+  })).filter(s=>Object.keys(s.bag).length||s.f.storage&&scope!=='needed'):all
   const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
   const stampKey=JSON.stringify([g.outfit,g.equip,g.torch,Object.values(g.equip).map(id=>g.fabrics?.[id])])
-  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'',scope,lootCounts(all))
+  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'',scope,counts)
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
   else{
