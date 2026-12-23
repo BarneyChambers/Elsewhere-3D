@@ -13,6 +13,7 @@ import {terminal} from './terminus.js'
 import {T} from './mesh.js'
 import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
 import {tree,bush,rock,cropSpace,onApron} from './flora.js'
+import {russianPlaque,russianStreet} from './russian-streets.js'
 import {align,lamp,bench,stop,crate,barrier,placeCar} from './streets.js'
 
 export function tower(m,p,y,h,u=[1,0],radio=false){
@@ -64,9 +65,12 @@ export function placeSign(tile,f){
       return o.y+o.h>y+2&&[-1.4,-.7,.7,1.4].some(d=>segDist2(add(p,u,d),o.a,o.b)<(.45+o.r)**2)
     })
     if(blocked||tile.vehicles.some(car=>dist2(car.p,p)<3.2**2))continue
-    m.pole(p,y,2.97,.053,0x4f5450,T.metal)
-    m.box(p,y+2.08,2.79,.78,.15,0x3d5042,T.metal,u,true)
-    for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+2.12,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)
+    if(t.place&&t.name&&russianStreet(tile))russianPlaque(tile,p,u,y,t.name,true)
+    else{
+      m.pole(p,y,2.97,.053,0x4f5450,T.metal)
+      m.box(p,y+2.08,2.79,.78,.15,0x3d5042,T.metal,u,true)
+      for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+2.12,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)
+    }
     tile.solid(p,p,y,2.97,null,.063)
     tile.solids.at(-1).sign=f.id
     return
@@ -101,7 +105,11 @@ export function pointFeature(tile,f) {
     ;(tile.signs??=[]).push(f)
     return
   }
-  if(!tile.owns(p))return
+  if(!tile.owns(p)){
+    // Across a seam the neighbour paints its part of a bus platform.
+    if(t.highway==='bus_stop'&&russianStreet(tile)&&inside(p,pad(tile.box,5)))stop(tile,p,align(tile,p).u,f,true)
+    return
+  }
   if(f.ramp)return droppedKerb(tile,f)
   if(f.cycleSign)return cyclePost(tile,f)
   if(f.bikeStand)return bicycleStand(tile,f)
