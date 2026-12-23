@@ -49,8 +49,12 @@ export function blocksBoarding(f,p,margin){
 // Signed sidewalks and tracks need the same clear width as a station
 // approach. Allow narrow poles on the outer strip behind a pavement.
 export function blocksWalk(f,p,margin,pathMargin=margin){
-  if(!f.roadAnchor&&!f.boarding&&!f.pavement)return false
-  const path=walkConnection(f).p,gap=width(f.tags)*.5+(f.pavement?pathMargin:margin)
+  const corner=f.rotary?.kind==='walk'
+  if(!f.roadAnchor&&!f.boarding&&!f.pavement&&!corner)return false
+  // A return bends continuously around the kerb. Keep the walking
+  // centre free even on the narrow noses between adjacent lanes.
+  const path=walkConnection(f).p
+  const gap=corner?.48+pathMargin:width(f.tags)*.5+(f.pavement?pathMargin:margin)
   for(let i=1;i<path.length;i++)if(segDist2(p,path[i-1],path[i])<gap*gap)return true
   return false
 }

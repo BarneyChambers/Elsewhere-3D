@@ -3,15 +3,20 @@ import {hash,scale} from './geo.js'
 import {Batch,T} from './mesh.js'
 import {doorHeight,doorHandle} from './interaction.js'
 import {estateApartment} from './russian-panels.js'
-import {estateDoor,estateLeaves} from './russian-doors.js'
+import {estateDoor,estateLeaves,cottageDoor,cottageLeaves} from './russian-doors.js'
+import {timberHome} from './russian-verges.js'
+import {courtyardDoor,courtyardLeaf} from './arabian-gates.js'
 
 // Select from the mapped home itself. Preserve specialist doors, leases,
 // ventilation grilles and the openings used by working garage shutters.
 export function districtLeaf(f){
   if(f.w!==1.42||f.store||!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
-    f.shopfront||f.entrance==='grille'||f.entrance==='louver')return
+    f.shopfront)return
   const q=districtFor(f.tags)
+  if(q?.region==='ar'&&f.entrance!=='modern')return courtyardLeaf(f,q)
+  if(f.entrance==='grille'||f.entrance==='louver')return
   if(estateApartment(q))return estateLeaves[hash(f.id)%estateLeaves.length]
+  if(timberHome(q))return cottageLeaves[hash(f.id)%cottageLeaves.length]
   if(f.entrance==='modern')return
   if(q?.region!=='zh'||q.district!=='lilong')return
   const rural=q.form==='court'||q.form==='homestead'
@@ -26,6 +31,8 @@ const metal=0x2b2625,oldGold=0xac7f42
 // since the atlas can wind a parcel in either direction.
 export function gateLeaf(kind){
   if(estateLeaves.includes(kind))return estateDoor(kind)
+  if(kind.startsWith('ar/'))return courtyardDoor(kind)
+  if(cottageLeaves.includes(kind))return cottageDoor(kind)
   const m=new Batch(),u=[1,0],w=1.42,c=w/2
   const door={a:[0,0],out:[0,1],u,y:0,w}
   const wood=tones[kind],dark=scale(wood,.671),bronze=scale(oldGold,.574)

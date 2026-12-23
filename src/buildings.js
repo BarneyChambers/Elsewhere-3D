@@ -723,7 +723,7 @@ export function building(tile,f){
             // Keep inherited window boxes, their obstacles and the trim
             // rolls that select the next pane on Russian housing.
             if(home&&!local&&!fabric&&(!custom||regional.quarter.region==='ru')){
-              dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade)
+              dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade,!!custom)
               if(!custom)houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
             }
             if(level===0&&r()<(retail?.31:.19)){
@@ -751,7 +751,7 @@ export function building(tile,f){
       }
       const posts=notice&&fabric?[]:undefined
       if(custom){
-        const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric}
+        const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric,roof:plan}
         districtFace(tile,f,regional,wall)
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){

@@ -37,3 +37,43 @@ export function estateDoor(kind){
   }
   return m.bake()
 }
+
+const oils={spruce:0x375b49,river:0x31596d,umber:0x7b5030}
+export const cottageLeaves=Object.keys(oils)
+
+// The outdoor leaf is made up of two fields of diagonal boards, held by
+// a mortised frame and long strap hinges. Use the same latch on each side.
+export function cottageDoor(kind){
+  const m=new Batch(),u=[1,0],w=1.42,c=w*.5
+  const door={a:[0,0],out:[0,1],u,y:0,w}
+  const wood=oils[kind],dark=scale(wood,.522),trim=scale(wood,1.411)
+  m.box([c,0],0,w,doorHeight,.077,wood,T.woodwork,u,true)
+  for(const side of [-1,1]){
+    const rect=(x,y,b,h,z,col,t=T.woodwork)=>m.panel([x,side*z],u,y,b,h,col,t,b,h)
+    for(const low of [.153,1.246]){
+      rect(c,low,1.193,.961,.042,dark)
+      for(const s of [-1,1]){
+        for(let j=0;j<5;j++){
+          const y=low+.045+j*.145
+          const point=(x,h)=>[c+s*x,y+h,side*.048]
+          m.quad(point(.012,.151),point(.531,0),point(.531,.138),point(.012,.289),
+            scale(wood,j%2?1.025:1.141),T.wood,.342,.098)
+        }
+        rect(c+s*.556,low+.033,.039,.89,.052,trim)
+      }
+      rect(c,low+.026,.056,.896,.056,trim)
+      rect(c,low+.896,1.122,.039,.056,trim)
+    }
+    for(const h of [.348,1.838]){
+      rect(.242,h,.467,.073,.066,steel,T.metal)
+      for(const x of [.051,.392])rect(x,h+.019,.031,.034,.072,0xb39a67,T.brass)
+    }
+    const {p:[x,z],y}=doorHandle(door,0,side)
+    rect(x,y-.213,.123,.361,.059,steel,T.metal)
+    rect(x,y-.149,.054,.091,.066,0x987750,T.brass)
+    for(const h of [-.111,.111])
+      m.beam([x,y+h,.062*side],[x,y+h,z],.021,steel,T.metal,6)
+    m.beam([x,y-.121,z],[x,y+.121,z],.023,0xb59a61,T.brass,7,.023,true)
+  }
+  return m.bake()
+}

@@ -172,7 +172,9 @@ export function stop(tile,pad,u,f){
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
   tile.solid(p,p,y,3.08,null,.05)
   m.box(p,y+2.23,.83,.85,.1,0x99452f,T.metal,u,true)
-  tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1,null,true)
+  const lang=tile.district?.lang
+  const service=lang==='zh'?'公交':lang==='ru'?'А':lang==='ar'?'حافلة':'BUS'
+  tile.label(add(p,v,-.061),u,y+2.36,.8,.54,service,0x883e28,-1,null,true)
   m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
   if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1,null,true)
   if(!shelter)return

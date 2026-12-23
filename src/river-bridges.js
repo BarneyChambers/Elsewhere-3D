@@ -3,6 +3,7 @@ import {GRID,SIZE,add,at,bounds,clamp,dist,dot,hits,inShape,lane,lerp,middle,mix
 import {T} from './mesh.js'
 import {riverSample} from './riverbed.js'
 import {supportPoint} from './levels.js'
+import {quayBridge,carvedRail,cutwater} from './chinese-bridges.js'
 
 const step=SIZE/GRID
 const cream=0xccc2ac,steel=0x495552,stone=0x999384
@@ -41,7 +42,7 @@ function section(f,rows){
   if(channel?.gap<=0&&length>.2)return {length,channel}
 }
 
-function design(f,relief,rows,ids){
+function design(f,relief,rows,ids,fs){
   const crossing=section(f,rows)
   if(!crossing)return
   const {length,channel}=crossing,p=f.p,t=f.tags
@@ -81,7 +82,8 @@ function design(f,relief,rows,ids){
     heights[k]-=Math.min(lift-.071,approach*.067)*ease((seats[end]-r-1.5)/3)
   }
   const surface={id:f.id,r,box:pad(f.box,r),p,overWater:true,slab,road:!foot&&!rail,structure:{path,heights}}
-  return {surface,half,sidewalk,foot,rail,length,joins:[],seats}
+  const quay=quayBridge(f,fs,channel,length,r,heights)
+  return {surface,half,sidewalk,foot,rail,length,joins:[],seats,quay}
 }
 
 // A street can start on a bridge over a narrow channel. Keep the junction
@@ -170,7 +172,7 @@ export function riverCrossings(relief,fs,rows,box){
   const decks=new Map()
   for(const f of candidates){
     if(pavement.test(f.id)&&ids.has(f.id.replace(pavement,'')))continue
-    const plan=design(f,relief,rows,ids)
+    const plan=design(f,relief,rows,ids,fs)
     if(plan)decks.set(f.id,plan)
   }
   if(!decks.size)return
@@ -228,33 +230,37 @@ export function bridgeApproaches(tile,heights,fixed){
   }
 }
 
-function pier(tile,p,u,h,r){
+function pier(tile,p,u,h,r,quay){
   const m=tile.base
   const under=h-.44
   m.box(p,under,1.41,.47,2*r-.28,stone,T.precast,u,true)
   for(const side of [-1,1]){
     const q=add(p,normal(u),side*r*.56)
-    m.box(q,h-12,1.13,11.61,.85,stone,T.precast,u)
-    m.box(q,h-1.03,1.27,.67,1.13,0x7f827b,T.concrete,u)
+    if(quay)cutwater(tile,q,h,quay.stone)
+    else{
+      m.box(q,h-12,1.13,11.61,.85,stone,T.precast,u)
+      m.box(q,h-1.03,1.27,.67,1.13,0x7f827b,T.concrete,u)
+    }
     tile.solid(q,q,h-12,11.59,null,.6)
   }
 }
 
 // Seat the deck on the dry shoulder. The wing walls retain the approach
 // fill, and flare out at the landward end to expose a little concrete coping.
-function abutment(tile,p,q,y,z,r,slab,bank){
+function abutment(tile,p,q,y,z,r,slab,bank,quay){
   const m=tile.base,u=unit(sub(q,p)),v=normal(u)
   const reach=Math.min(dist(p,q),clamp(.61*bank,.46,5.47))
   const b=add(p,u,reach),h=mix(y,z,reach/dist(p,q))-slab
   tile.near.box(p,y-.011,.137,.021,2*r-.423,0x353837,T.metal,u)
-  m.box(b,h-4.43,.85,4.14,2*r+.25,stone,T.precast,u)
+  const finish=quay?T.ashlar:T.precast
+  m.box(b,h-4.43,.85,4.14,2*r+.25,quay?.stone??stone,finish,u)
   m.box(b,h-.39,1.13,.42,2*r+.42,0xb5ad9d,T.concrete,u,true)
   tile.solid(add(b,v,-r),add(b,v,r),h-4.43,4.41,null,.445)
   for(const side of [-1,1]){
     const inner=add(p,v,(r+.65)*side),outer=add(b,v,(r+.044)*side)
     const axis=unit(sub(outer,inner)),length=dist(inner,outer)
     const c=middle(inner,outer)
-    m.box(c,h-3.5,length+.25,3.45,.26,stone,T.precast,axis)
+    m.box(c,h-3.5,length+.25,3.45,.26,quay?.stone??stone,finish,axis)
     m.box(c,h-.15,length+.31,.23,.37,cream,T.concrete,axis)
     tile.solid(inner,outer,h-3.5,3.58,null,.16)
   }
@@ -262,8 +268,9 @@ function abutment(tile,p,q,y,z,r,slab,bank){
 
 export function buildRiverBridge(tile,plan,crop){
   if(!plan)return
-  const {surface:{structure:{path,heights},r,slab},half,sidewalk,foot,rail,length}=plan
+  const {surface:{structure:{path,heights},r,slab},half,sidewalk,foot,rail,length,quay}=plan
   const m=tile.base,n=tile.near
+  if(quay&&tile.riverDepth&&hits(pad(tile.box,17),plan.surface.box))(tile.quayBridges??=[]).push(quay)
   const sides=offset(path,1).map((p,i)=>sub(p,path[i]))
   const point=(j,w,h=0)=>at(add(path[j],sides[j],w),heights[j]+h)
   const roadPoint=(j,w)=>[...add(path[j],sides[j],w),heights[j]]
@@ -301,10 +308,10 @@ export function buildRiverBridge(tile,plan,crop){
         band(side*(sidewalk?half:r-.25),0,side*r,0,0xb3aca0,T.paving)
         continue
       }
-      band(side*r,-slab,side*r,.096,stone,T.precast)
+      band(side*r,-slab,side*r,.096,quay?.stone??stone,quay?T.ashlar:T.precast)
       band(side*r,.096,edge-side*.136,.096,cream,T.concrete)
       band(edge-side*.136,.096,edge-side*.136,0,stone,T.precast)
-      band(side*(r+.009),-.127,side*(r+.009),-.29,steel,T.metal)
+      band(side*(r+.009),-.127,side*(r+.009),-.29,steel,quay?T.slab:T.metal)
       if(sidewalk){
         band(side*half,.071,side*(r-.245),.071,0xb3aca0,T.paving)
         band(side*half,.071,side*half,0,stone,T.concrete)
@@ -313,21 +320,24 @@ export function buildRiverBridge(tile,plan,crop){
         const w=.73*side
         m.beam(point(i-1,w,.079),point(i,w,.079),.078,steel,T.metal,5)
       }
-      for(const h of [.526,1.04])m.beam(at(l,y+h),at(q,z+h),h>.6?.069:.045,steel,T.metal,5)
-      const posts=Math.ceil(len/2.65)
-      for(let j=0;j<posts+(i===path.length-1?1:0);j++){
-        const p=lerp(l,q,j/posts),h=mix(y,z,j/posts)
-        m.box(p,h+.051,.126,1.014,.12,steel,T.metal,u)
-        if(j===0)n.box(p,h+.742,.142,.141,.131,0xc69543,T.mark,u)
+      if(quay)carvedRail(tile,l,q,y,z,quay,i,i===path.length-1)
+      else{
+        for(const h of [.526,1.04])m.beam(at(l,y+h),at(q,z+h),h>.6?.069:.045,steel,T.metal,5)
+        const posts=Math.ceil(len/2.65)
+        for(let j=0;j<posts+(i===path.length-1?1:0);j++){
+          const p=lerp(l,q,j/posts),h=mix(y,z,j/posts)
+          m.box(p,h+.051,.126,1.014,.12,steel,T.metal,u)
+          if(j===0)n.box(p,h+.742,.142,.141,.131,0xc69543,T.mark,u)
+        }
       }
       tile.solid(l,q,Math.min(y,z)-slab,1.09+slab+Math.abs(z-y),null,.108)
     }
-    if(support)pier(tile,b,u,z-slab,r)
+    if(support)pier(tile,b,u,z-slab,r,quay)
     for(const j of [i-1,i]){
       if(j!==0&&j!==path.length-1)continue
       if(plan.seats[j?1:0]===null)continue
       const k=j?j-1:j+1
-      abutment(tile,path[j],path[k],heights[j],heights[k],r,slab,plan.seats[j?1:0])
+      abutment(tile,path[j],path[k],heights[j],heights[k],r,slab,plan.seats[j?1:0],quay)
     }
   }
 }

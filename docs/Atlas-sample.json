@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "ec25e62a90404d44169c1cb5e9ef71bb55d22aed",
-  "generator": "573696051d648012ab1715cdde6766e191733ed1d4078acd7d6836a26538897d",
+  "source": "3980ceeaa083363b3e60183317040807d27ac186",
+  "generator": "76180ce2600f5043089e01a0d3e34d4fa3bd87905f72b39a0011d2fdaa7438f5",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -10,7 +10,7 @@
     "area": 0.18
   },
   "coverage": {
-    "physical": 141,
+    "physical": 142,
     "visual": 223,
     "inspection": 137,
     "unsupported": 1
@@ -62,7 +62,7 @@
         "vehicle"
       ],
       "lost": [],
-      "changed": 62
+      "changed": 63
     },
     "values": {
       "added": [
@@ -82,6 +82,7 @@
         "foot=no",
         "foot=private",
         "highway=elevator",
+        "highway=give_way",
         "indoor=corridor",
         "indoor=yes",
         "junction=roundabout",
@@ -109,7 +110,7 @@
       "lost": [
         "surface=hard"
       ],
-      "changed": 116
+      "changed": 117
     }
   },
   "review": {
@@ -150,7 +151,7 @@
       "covered": 131,
       "crane:mobile": 1,
       "crane:type": 1,
-      "crossing": 122,
+      "crossing": 125,
       "crossing:markings": 122,
       "cuisine": 151,
       "cutting": 4,
@@ -170,7 +171,7 @@
       "ferry": 55,
       "flood_prone": 1,
       "foot": 163,
-      "footway": 133,
+      "footway": 136,
       "from": 9,
       "garden:style": 13,
       "garden:type": 13,
@@ -186,7 +187,7 @@
       "indoor": 2,
       "industrial": 6,
       "information": 54,
-      "junction": 3,
+      "junction": 13,
       "kerb": 60,
       "lake": 1,
       "landform": 1,
@@ -227,7 +228,7 @@
       "name:zh": 10,
       "natural": 200,
       "office": 8,
-      "oneway": 151,
+      "oneway": 152,
       "opening_hours": 167,
       "operator": 2,
       "parking": 124,
@@ -246,7 +247,7 @@
       "route": 5,
       "seamark": 1,
       "seasonal": 2,
-      "segregated": 72,
+      "segregated": 75,
       "service": 174,
       "ship": 1,
       "shop": 153,
@@ -270,7 +271,7 @@
       "water": 146,
       "waterway": 79,
       "wetland": 20,
-      "wheelchair": 78,
+      "wheelchair": 81,
       "width": 184
     },
     "values": {
@@ -294,7 +295,7 @@
       "amenity=bicycle_parking": 129,
       "amenity=cafe": 131,
       "amenity=customs": 2,
-      "amenity=dentist": 105,
+      "amenity=dentist": 104,
       "amenity=doctors": 113,
       "amenity=fast_food": 131,
       "amenity=ferry_terminal": 55,
@@ -316,7 +317,7 @@
       "barrier=kerb": 60,
       "barrier=retaining_wall": 1,
       "bicycle=designated": 139,
-      "bicycle=no": 1,
+      "bicycle=no": 11,
       "bicycle=yes": 56,
       "boundary=administrative": 13,
       "boundary=protected_area": 2,
@@ -344,14 +345,14 @@
       "building=transportation": 5,
       "building=warehouse": 51,
       "building=yes": 3,
-      "crossing=uncontrolled": 122,
+      "crossing=uncontrolled": 125,
       "entrance=exit": 2,
       "entrance=main": 147,
       "entrance=secondary": 4,
       "entrance=service": 3,
       "entrance=yes": 4,
-      "foot=designated": 72,
-      "foot=no": 6,
+      "foot=designated": 75,
+      "foot=no": 16,
       "foot=private": 2,
       "foot=yes": 155,
       "highway=bus_stop": 134,
@@ -359,6 +360,7 @@
       "highway=cycleway": 145,
       "highway=elevator": 1,
       "highway=footway": 180,
+      "highway=give_way": 9,
       "highway=living_street": 139,
       "highway=motorway": 17,
       "highway=motorway_junction": 3,
@@ -379,7 +381,7 @@
       "historic=monument": 1,
       "indoor=corridor": 1,
       "indoor=yes": 1,
-      "junction=roundabout": 3,
+      "junction=roundabout": 13,
       "landuse=allotments": 71,
       "landuse=commercial": 149,
       "landuse=education": 2,
@@ -387,7 +389,7 @@
       "landuse=farmyard": 21,
       "landuse=flowerbed": 6,
       "landuse=forest": 3,
-      "landuse=grass": 17,
+      "landuse=grass": 26,
       "landuse=industrial": 71,
       "landuse=meadow": 59,
       "landuse=military": 2,
@@ -482,7 +484,7 @@
       "surface=asphalt": 196,
       "surface=compacted": 5,
       "surface=concrete": 10,
-      "surface=grass": 49,
+      "surface=grass": 54,
       "surface=gravel": 14,
       "surface=ground": 24,
       "surface=paved": 140,
@@ -539,7 +541,7 @@
             0.423
           ]
         ],
-        "digest": "05de08c8d9e857fa7a8c11784f22ec9c9af16def83d010110b42b7f85b265fb9"
+        "digest": "fd93f2df47386a6ffaca190b535da631f5f9e4c98bd487229dbb1402a4d66c29"
       },
       {
         "name": "suburb",
@@ -552,7 +554,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "2da1eb2f9275a9becdaaaf360161959b0bd67c966b0a4c206acd284e38257ae0"
+        "digest": "488ae13f933220bef2205a1969800d143f7c122fb2cd71532fefdc7fec340805"
       },
       {
         "name": "stairs",
@@ -839,20 +841,20 @@
             1.114
           ]
         ],
-        "digest": "18590beb03723d23613532010467ee88d5142a27ec348485bb44dc4061c6d5d9"
+        "digest": "3b877bb63ab94758379d46bb516cc586a4134b12cab5a72985fefe23bfdb4fc1"
       },
       {
         "name": "far-city",
         "counts": {
           "point": 280,
-          "line": 287,
+          "line": 284,
           "area": 268,
           "holes": 6,
           "lines": 251
         },
         "heightError": 0,
         "refits": [],
-        "digest": "e10b7c6eea343eb08b908d80c4f0a4148ab9f13e0185b10b1e474829c4193612"
+        "digest": "b9f2db0ef0abeac681a2437365016b2e377777416c01dcf37bf06e3b1d594546"
       },
       {
         "name": "forest",
@@ -1086,7 +1088,7 @@
             0.332
           ]
         ],
-        "digest": "0e1a6315b2d4b38975779b9068155d6c7dbf3e5f2f40bb5a21a18b50436bed5d"
+        "digest": "e0ae2df5851885a7081a9a52be1e1f2df4f4a6503d564f80a46649b98b94b3dd"
       },
       {
         "name": "viaduct",
@@ -1253,7 +1255,7 @@
         "backrest": 8,
         "barrier": 13,
         "basin": 1,
-        "bicycle": 17,
+        "bicycle": 16,
         "bicycle_parking": 6,
         "boarding:point": 1,
         "boat": 3,
@@ -1359,7 +1361,7 @@
         "recycling:paper": 1,
         "recycling:plastic": 1,
         "recycling_type": 3,
-        "ref": 119,
+        "ref": 118,
         "religion": 2,
         "residential": 1,
         "roof:height": 74,
@@ -1368,7 +1370,7 @@
         "rotor:diameter": 2,
         "route": 6,
         "seasonal": 5,
-        "segregated": 10,
+        "segregated": 9,
         "service": 48,
         "ship": 1,
         "shop": 63,
@@ -1402,7 +1404,7 @@
         "waterway": 65,
         "wetland": 10,
         "wheelchair": 5,
-        "width": 138
+        "width": 137
       },
       "values": {
         "access=customers": 72,
@@ -1446,7 +1448,7 @@
         "barrier=hedge": 2,
         "barrier=kerb": 2,
         "barrier=retaining_wall": 4,
-        "bicycle=designated": 15,
+        "bicycle=designated": 14,
         "bicycle=yes": 3,
         "bridge=yes": 47,
         "building=apartments": 36,
@@ -1471,7 +1473,7 @@
         "entrance=main": 90,
         "entrance=service": 2,
         "entrance=yes": 23,
-        "foot=designated": 10,
+        "foot=designated": 9,
         "foot=no": 2,
         "foot=private": 2,
         "foot=yes": 25,
@@ -1485,7 +1487,7 @@
         "highway=motorway": 5,
         "highway=primary": 11,
         "highway=residential": 124,
-        "highway=secondary": 44,
+        "highway=secondary": 43,
         "highway=service": 62,
         "highway=steps": 13,
         "highway=street_lamp": 84,

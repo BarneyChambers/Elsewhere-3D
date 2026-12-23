@@ -384,7 +384,7 @@ export function panorama(land,origin,res=0,moved){
       for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     }
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
-    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs)
+    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan)
     if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     if(venue)venueSkyline(venue,h,origin,vertex,indices)

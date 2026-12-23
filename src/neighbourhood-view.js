@@ -1,6 +1,7 @@
 import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline} from './russian-panels.js'
+import {timberHome,timberOutline} from './russian-verges.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {projection} from './neighbourhood-walls.js'
@@ -54,7 +55,16 @@ function vicinity(f,blocks){
 
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
-export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
+export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
+  if(timberHome(a?.quarter)){
+    if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
+    const nearby=vicinity(f,blocks)
+    for(let i=0;i<f.p.length;i++){
+      const w=outsideWall(f,i,levels,nearby)
+      if(w)timberOutline(w,roof,a,base+height,origin,vertex,indices)
+    }
+    return
+  }
   const screen=terraceScreen(f,a)
   if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
   const estate=estateApartment(a?.quarter)
@@ -73,7 +83,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(estate){
       w.front=i===0
       w.store=store
-      w.pitched=!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
+      w.pitched=roof?!!roof.rise:!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
       estateOutline(a,w,base,height,d,quad)
     }else housing(w,a,base,base+height,quad)
   }
