@@ -125,16 +125,16 @@ export function millEaves(f,a,w,tile,far){
     }
     left={x,front,lip,rear,t}
   }
-  if(!tile&&far.far)return
+  if(!tile&&far.far)return style
   if(tile){
     for(const x of [leftPost,rightPost]){
       m.quad(p(x,.139,top-.018),p(x,d,brow+lift),p(x,d,brow+lift-depth),p(x,.139,top-.183),cap,T.metal)
     }
   }
-  if(!high)return
+  if(!high)return style
   const h=top-.714,z=d-.069
   panel(leftPost,rightPost,z,h,h+.089,truss,T.metal)
-  if(!tile)return
+  if(!tile)return style
 
   // Each diagonal and upright meets the underside of its own folded
   // sheet. The hip is triangulated from the inner left to the outer right.
@@ -156,4 +156,5 @@ export function millEaves(f,a,w,tile,far){
     m.quad(p(x-.054,edge,h),p(x+.054,edge,h),
       p(x+.054,edge,seat(x+.054,edge)),p(x-.054,edge,seat(x-.054,edge)),body,T.metal)
   }
+  return style
 }
