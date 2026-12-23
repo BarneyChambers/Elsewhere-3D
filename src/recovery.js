@@ -8,6 +8,7 @@ import {inGarage} from './garage-space.js'
 import {exitPoint} from './boarding.js'
 import {isBike} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
+import {recoverCopiedCar} from './vehicle-copy.js'
 
 // Walk a bounded grid on the current floor. Crossing a sector boundary
 // requires loaded ground. A door within reach is an ordinary way out,
@@ -92,7 +93,9 @@ function copyLanding(g,room,floor){
 // Run once after ordinary floor, prop and vehicle restoration, before
 // restoring directions or writing the first checkpoint of a changed map.
 export function checkMapCopy(g,previous){
-  if(g.driving||g.pilot||g.flight||g.helm||g.support||g.swimming)return
+  if(!previous||g.pilot||g.flight||g.helm||g.support)return
+  if(g.driving)return recoverCopiedCar(g)
+  if(g.swimming)return
   const s=g.space,room=s.room(g.p,g.y),floor=s.publicFloor(g.p,g.y)
   // Every occupied multi-storey building records its own floor key. A
   // different key here can put an old pedestrian inside a new building.

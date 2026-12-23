@@ -139,9 +139,12 @@ export function copyRun(saved){
 // Keep the old floor identity for this load and its retries only. A lock
 // conflict or a second copy of a matching map needs an ordinary resume.
 export function copyStart(source){
-  const saved=copyRun(source)
+  // Vehicle restoration can settle the driver, passenger and hitch before
+  // the street checks finish. Keep the input intact even if loading fails.
+  const changed=mapChanged(source)
+  const saved=copyRun(changed&&source.driving?structuredClone(source):source)
   return {seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,
-    mapCopy:mapChanged(source)&&{floor:source.floor?.id}}
+    mapCopy:changed&&{floor:source.floor?.id}}
 }
 
 // Only a local slot carries the map revision recorded by Records.put.
