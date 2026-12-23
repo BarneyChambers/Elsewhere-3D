@@ -65,7 +65,7 @@ const cropArt={
   strawberry:['scarlet','M9 28Q10 15 25 15L40 14Q59 18 54 34Q50 47 30 58Q15 47 9 28Z',
     'M18 29V31M25 34V36M40 27V29M35 37V39M46 35V37M31 46V48','M15 25L17 32',[cap]]
 }
-const wrappers=['wine','rust','wheat','pine','plum','leaf','sage','pine','sea','plum','leaf','rust','scarlet','orange','pine','rose']
+const wrappers=['wine','rust','wheat','pine','plum','leaf','sage','pine','sea','plum','leaf','sky','scarlet','orange','pine','rose']
 const packets=Object.fromEntries(Object.entries(cropArt).map(([id,art],i)=>{
   const [tone,shape,,,fields]=art
   const colour=wrappers[i]
@@ -96,7 +96,8 @@ export const gardenArt={...cropArt,...packets,
      'M20 21L20 23M33 18V20M43 24V26'],['leaf','M13 15L20 18L23 14L25 20L17 21ZM41 16L45 20L51 16L47 23L41 21Z']],false),
   borscht:bowl('sea','wine',[
     ['rose','M14 21L24 16L29 22L21 26ZM29 26L36 16L42 19L37 28ZM42 29L50 21L53 26L46 32Z'],
-    ['paper','M19 24Q31 15 41 22Q44 28 32 29L35 24L26 26Z']]),
+    ['paper','M19 24Q31 15 41 22Q44 28 32 29L35 24L26 26Z'],
+    ['cream','M14 41Q32 49 50 41L45 47Q32 54 19 47Z','M22 46H24M32 48H34M41 45H43']]),
   soupLeek:bowl('sage','cream',[
     beans('lime',[[17,23,5],[26,27,4],[34,19,5],[45,24,5]]),beans('paper',[[17,23,2],[34,19,2],[45,24,2]],.9)]),
   brocSoup:bowl('paper','sage',[
