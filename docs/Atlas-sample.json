@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "3980ceeaa083363b3e60183317040807d27ac186",
-  "generator": "76180ce2600f5043089e01a0d3e34d4fa3bd87905f72b39a0011d2fdaa7438f5",
+  "source": "67366fcb17798421dc98fd4178e6fcd6847ef336",
+  "generator": "b577f6796e6b9b8afd9a56b227dcb513b6c8f1446659a1cd9ddf9bdfb6eb88ca",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -1192,7 +1192,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "dc62de6c776850fb0d78f999b086ef6ecdca1bce4495a0ae94a178f3fe2ad574"
+        "digest": "e0f335bf7ae560e9cd3462c62981d06ff840197ef67e8c88356b118e75b8f98b"
       },
       {
         "name": "rotating-2",

@@ -17,7 +17,7 @@ const key=(x,y,z)=>[x,y,z].map(Math.fround).join()
 test('open crowns stay inside the working roof and retain each surveyed mast',()=>{
   const forms=new Set(),trims=new Set()
   const plan={u:unit([.49,.81]),span:28,depth:19}
-  for(const levels of [23,30,31,32,33,34])for(let k=0;k<8;k++){
+  for(const levels of [23,30,31,32,33,34,39,47,56])for(let k=0;k<8;k++){
     const variant=k%4,a=tower(variant,(k<<17)+(k<<12),palette[k%palette.length])
     const {u,span,depth}=plan
     const accent=officeCrown(a,p,plan,levels)
@@ -62,7 +62,7 @@ test('open crowns stay inside the working roof and retain each surveyed mast',()
 })
 
 test('service bands and vertical flutes clear low roofs and the full entrance storey',()=>{
-  for(const levels of [24,30,31,32,33,34])for(let k=0;k<6;k++){
+  for(const levels of [24,30,31,32,33,34,39,47,56])for(let k=0;k<6;k++){
     const a=tower(k%4,k<<17,palette[k])
     const y=154.75,dy=3.27,len=26.2
     for(const clearAbove of [0,22.18,(levels-1)*dy-.81,levels*dy]){

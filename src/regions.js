@@ -3,7 +3,7 @@ import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
 import {riverProximity} from '../Elsewhere/src/drainage.js'
 import {hash,clamp,centroid,dist2,scale} from './geo.js'
-import {districtFor} from '../Elsewhere/src/districts.js'
+import {districtFor,maxTowerStoreys} from '../Elsewhere/src/districts.js'
 import {districtPalette} from './district-palette.js'
 import {buildingHeight} from '../Elsewhere/src/grade.js'
 import {T} from './mesh.js'
@@ -198,6 +198,8 @@ export function architecture(w,f,p=centroid(f.p)){
 export function massing(f){
   const t=f.tags
   const height=buildingHeight(t)
-  const levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
+  const count=+t['building:levels']||Math.floor(height/3.1)
+  const tower=count>34&&districtFor(t)?.form==='tower'
+  const levels=clamp(count,1,tower?maxTowerStoreys:34)
   return {levels,dy:height/levels,height}
 }

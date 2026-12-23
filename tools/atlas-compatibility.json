@@ -1,8 +1,8 @@
 {
-  "generator": "76180ce2600f5043089e01a0d3e34d4fa3bd87905f72b39a0011d2fdaa7438f5",
+  "generator": "b577f6796e6b9b8afd9a56b227dcb513b6c8f1446659a1cd9ddf9bdfb6eb88ca",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Town roundabouts can move streets, footpaths, nearby plots and parking. Older runs may place a car or player on a new island. Native backups keep their original world and must open in that build. To try an older local run in this generator, confirm a separate copy and check the player's position and supplies. Save schema is unchanged. Use matching builds for multiplayer."
+  "review": "Some commercial blocks in Chinese, Russian and Arabic cities change their footprints, floors and window addresses. Earlier roundabout changes can also move streets, footpaths, nearby plots and parking. Keep native backups with their original build. Open older local runs only as separate copies, then check the player, nearby supplies and parked vehicles. The save schema is unchanged. Multiplayer peers need matching builds."
 }

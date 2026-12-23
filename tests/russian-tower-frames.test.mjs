@@ -36,7 +36,7 @@ test('matching offices share the same exclusion on the roof and alternate the ta
 
 test('both hands of each crown stay below the beacon limit and match rebased street vertices',()=>{
   const base=124.47,origin=add(p,u,-84)
-  for(const variant of [0,1,2,3])for(const seed of [0,2048])for(const levels of [24,34]){
+  for(const variant of [0,1,2,3])for(const seed of [0,2048])for(const levels of [24,34,40,56]){
     const plan=seed?{u,span:14,depth:41}:high,roof=frame(variant,levels,plan,seed)
     const tile={base:new Batch(origin),near:new Batch(origin)},layout={base:new BatchLayout(),near:new BatchLayout()}
     raisedRoof(tile,roof,base)
