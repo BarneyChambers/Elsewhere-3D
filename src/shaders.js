@@ -12,6 +12,7 @@ import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
+import {towerSky,towerVertex,towerDistance} from './tower-glass.js'
 import {cityFinish,officeReflection,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
 import {wakeShader,causticLight} from './wake.js'
 import {belowSurface,underwaterColour,underwaterLight} from './underwater.js'
@@ -103,6 +104,7 @@ float fbm(vec2 p){
 }
 ${frostField}
 ${atmosphere}
+${towerSky}
 ${distantWater}
 // Near and distant geometry share an extinction curve. If the foreground
 // reaches sky colour before the ridge, the ridge appears to float above it.
@@ -379,6 +381,8 @@ void main(){
     float stage=mod(floor(tone.b*255.+.5),2.)>.5?waterStage.y:waterStage.x;
     k=step(k-80.,100.*stage);
     coverage=vec2(k,-k);
+  }else if(k>=75.){
+    ${towerVertex}
   }else if(k==73.||k==74.){
     coverage=vec2(-1.,k==73.?7.:3.);
   }else if(k>=8.){
@@ -488,6 +492,8 @@ void main(){
    float side=dot(normalize(vec3(-ray.z,.001,ray.x)),sun);
    brightness=sat(.068+light*.47+.24*sun.y+side*(treeUV.x-.5)*.85);
    if(powder>.023)base=mix(base,vec3(.719,.774,.824)*(.48+.67*light),settled(powder,snowDrift(p),0.)*foliage*sat(.47+.57*leaf.b));
+ }else if(treeUV.z<-.5){
+   ${towerDistance}
  }else if(coverage.y>6.5){
    // Match the lighthouse lens after tone compression.
    mirror=vec3(.970,.930,.731);
@@ -653,6 +659,14 @@ void main(){
  // The detailed beacon starts handing pixels to the chart as soon
  // as it arrives. Keep its complement opaque through the handover.
  float appear=coverage.x<-.5?mix(1.,backdrop,smoothstep(drawLimit*.97,drawLimit*1.31,range)):backdrop;
+ if(treeUV.z<-.5){
+   // Above the street the upper floors rise out of the ground haze.
+   // Keep the loss from weather and the handover at the draw boundary.
+   float upper=smoothstep(.008,.163,ray.y);
+   float clear=(1.-clamp(mistLevel+rain*.75,0.,1.))*smoothstep(97.,268.,range);
+   float strength=(.207+.267*upper+.108*(1.-day))*clear;
+   visibility=pow(sat(visibility),1.-strength);
+ }
  if(coverage.y>6.5)visibility=pow(sat(visibility),mix(.61,1.,day));
  col=mix(air,col,visibility*appear);
  gl_FragColor=vec4(aerialClouds(col,worldPos),flightLayer(d,false,1.));

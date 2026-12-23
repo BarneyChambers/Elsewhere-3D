@@ -252,19 +252,20 @@ export const officeReflection=`
    vec3 r=reflect(ray,n);
    float seed=hash2(floor(vc.rg*255.+.5)+vec2(floor(uv.x),floor(vc.b*255.+.5)));
    float facing=sat(-dot(n,ray));
-   float sky=smoothstep(-.34,.04,r.y+.065*noise2(r.xz*14.));
-   float city=noise2(r.xz*vec2(19.,8.));
    float skim=pow(1.-facing,3.);
-   vec3 blue=mix(vec3(.094,.128,.164)*(.62+city*.71),skyBase(r),sky);
-   vec3 reflection=blue*(.59+vc*.738)*(.79+.21*seed);
+   vec3 reflection=mirrorDistrict(vp,r,vc,seed,1.-smoothstep(128.,311.,d));
    float recessed=st.y+.096*r.y/max(facing,.36);
    float ceiling=smoothstep(.875,.895,recessed)*(1.-smoothstep(.934,.964,recessed));
    float blind=seed>.762?smoothstep(.58,.59,recessed):0.;
    float laths=blind*(.5+.38*sin(recessed*118.))*(1.-smoothstep(.008,.05,width.y));
-   float lamp=step(.806,seed)*(1.-smoothstep(.08,.73,day));
+   float lamp=step(.814,seed)*(1.-smoothstep(.08,.73,day));
    vec3 inside=mix(vec3(.86,.555,.234),vec3(.685,.896,1.),step(.92,seed));
-   reflections=mix(reflection,inside*(.528+.316*ceiling-.178*laths),lamp*.77);
-   reflectivity=clear*(.66+.21*skim-.125*laths);
-   albedo=mix(vec3(.097,.118,.139),vc*(.33+.26*seed+.26*laths+.22*ceiling),clear);
+   // A shadowed back wall and ceiling strip slide behind the specular layer.
+   float drift=dot(r,vec3(n.z,0.,-n.x))*.274/max(.353,facing);
+   float jamb=1.-smoothstep(.012,.068,abs(fract(st.x+drift)-.5));
+   float dark=step(.72,seed)*.118+jamb*.112;
+   reflections=mix(reflection*(1.-dark),inside*(.659+.469*ceiling-.178*laths-jamb*.139),lamp*.82);
+   reflectivity=clear*(.795+.130*skim-.274*laths);
+   albedo=mix(vec3(.097,.118,.139),vc*(.23+.35*seed+.46*laths+.31*ceiling),clear);
    spec=.71*clear;shine=.139+.066*skim;
 `

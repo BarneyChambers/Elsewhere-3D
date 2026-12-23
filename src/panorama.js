@@ -34,6 +34,7 @@ import {harbourSkyline} from './harbour-light.js'
 import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
+import {towerSkyline} from './commercial-towers.js'
 import {halfSpan,canopy,addCrowns,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
@@ -354,6 +355,12 @@ export function panorama(land,origin,res=0,moved){
     if(!res&&d>746**2&&height<6.1)continue
     const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=venue?.model.wall??regional?.c??side(f)
+    if(plan.accent?.region&&f.p.length===4){
+      towerSkyline(f,regional,base,height,levels,origin,vertex,indices,fs)
+      distantRoof(plan.accent,h,origin,vertex,indices)
+      buildings++
+      continue
+    }
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3

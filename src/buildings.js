@@ -43,13 +43,13 @@ import {districtWall} from './worksite.js'
 import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {civic,religious,straightWalls} from './roofline.js'
-import {officeWall} from './commercial-towers.js'
+import {officeBays,officeWall} from './commercial-towers.js'
 import {architecture,massing,wallSkin} from './regions.js'
 import {ridge} from './chinese-roofs.js'
 import {chineseDisplay} from './chinese-streets.js'
 import {medinaDisplay} from './medina.js'
 import {cityRoof,raisedRoof} from './city-roofs.js'
-import {localTenant,fascia} from './regional-signs.js'
+import {localTenant,fascia,storeType} from './regional-signs.js'
 import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
@@ -429,6 +429,10 @@ export function building(tile,f){
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
   const glazed=regional?.glazed&&fabric&&levels>=3
+  const towerLobby=glazed&&regional.quarter.form==='tower'&&!venue
+  const publicLease=regional?.quarter&&!existing&&occupied?.tags.amenity
+  const tenantTitle=publicLease?storeType(regional.city.lang,publicLease):
+    business?.tags.name||t.name||localTenant(regional,shop)||shop?.name
   if(regional?.quarter){
     const {c,tex,trim,roof}=regional
     Object.assign(style,{c,tex,trim,roof})
@@ -592,7 +596,11 @@ export function building(tile,f){
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
-        if(store){
+        if(towerLobby){
+          if(store)r() // preserve the ordinary storefront's awning draw
+          const kind=!shop&&shopFront(door.tags)
+          if(kind)door.shopfront=kind
+        }else if(store){
           if(venue?.model.service||venue?.model.transport)r() // consume the ordinary shop shade draw
           else if(!lease)storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||(venue?.model.highStreet?venue.model.trim:storeColor),shop,regional,door)
         }else{
@@ -626,13 +634,14 @@ export function building(tile,f){
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
-      const cols=clamp(Math.floor(len/(style.industrial?4.5:glazed?3.52:2.7)),1,28)
+      const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
       const facade=regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
-        facing:dot(out,e.out),type:room.business,address,number:t['addr:housenumber'],title:business?.tags.name||t.name||localTenant(regional,shop)||shop?.name,
+        facing:dot(out,e.out),type:towerLobby&&room.business==='commercial'?'office':room.business,
+        address,number:t['addr:housenumber'],title:tenantTitle,
         chain:local&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
       if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
@@ -725,7 +734,7 @@ export function building(tile,f){
       const posts=notice&&fabric?[]:undefined
       if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
-        if(glazed)officeWall(tile,regional,wall)
+        if(glazed)officeWall(tile,f,regional,{...wall,flip,door,towerLobby,title:tenantTitle})
         else{
           articulateFacade(tile,f,fabric,style,wall,interior?.holes||[],posts)
           masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
@@ -747,7 +756,7 @@ export function building(tile,f){
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
         const display=localFace&&(style.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
-        if(store&&notice&&!display){
+        if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
           if(spot){
             const {w,centre}=spot
