@@ -2,9 +2,12 @@ import {cityAt} from './regions.js'
 import {parkPlan} from './park-plans.js'
 import {chineseCourt} from './chinese-park-courts.js'
 import {parkPaving as chinesePaving} from './chinese-park-paving.js'
+import {arabianPark} from './arabian-park.js'
+import {arabianPaving} from './arabian-park-paving.js'
 
 const styles={
   zh:{court:chineseCourt,paving:chinesePaving},
+  ar:{court:arabianPark,paving:arabianPaving},
 }
 
 // Look up the park's town even on a border. Keep a plain plan so the
