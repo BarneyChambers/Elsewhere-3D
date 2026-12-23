@@ -2,7 +2,7 @@ import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
 import {riverProximity} from '../Elsewhere/src/drainage.js'
-import {hash,clamp,centroid,dist2,scale} from './geo.js'
+import {hash,clamp,centroid,clip,dist2,middle,pad,scale} from './geo.js'
 import {districtFor,maxTowerStoreys} from '../Elsewhere/src/districts.js'
 import {districtPalette} from './district-palette.js'
 import {buildingHeight} from '../Elsewhere/src/grade.js'
@@ -113,6 +113,49 @@ export function streetDistrict(w,features,p){
     if(distance<d){id=f.id;d=distance}
   }
   return id?cityAt(w,id,p):null
+}
+
+// A bridge cut can retain only the source ID. The two ends are still
+// present before the section, grade and speed suffixes. A parcel split
+// such as p0/.../b...~ab/s is a local street, not a settlement pair.
+export const settlementLink=/^(p[012]\/-?\d+\/-?\d+|cape\/\d+|bay)~(p[012]\/-?\d+\/-?\d+|cape\/\d+|bay)(?=[:/]|$)/
+
+// The last public sidewalk can outlive both the houses and the signed
+// speed limit. Match Atlas pavedSegment on the original, uncut segment.
+// Consult only the cached endpoints of ways that actually cross this
+// sector. Keep conflicting claims neutral regardless of query order.
+function approachDistrict({world,paths,box,isles}){
+  if(isles||!world?.places)return
+  let owner
+  for(const f of paths){
+    const t=f.tags
+    if(t.footway!=='sidewalk'||t.highway!=='footway'||t.bridge||t.tunnel||
+      t.foot==='no'||['no','private','customers'].includes(t.access)||!f.id.includes('/pavement'))continue
+    const link=settlementLink.exec(f.id)
+    if(!link&&!root.test(f.id))continue
+    const ids=link?[link[1],link[2]]:[f.id],edge=pad(box,2)
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i]
+      if(!clip(a,b,edge))continue
+      const p=middle(a,b)
+      for(const id of ids){
+        if(id.startsWith('p2/'))continue
+        const town=cityAt(world,id,p)
+        if(!town?.center||dist2(town.center,p)>=(town.metro?25400:.9*town.radius)**2)continue
+        if(owner&&owner.key!==town.key)return
+        owner=town
+      }
+    }
+  }
+  return owner
+}
+
+// Hot Russian towns keep their climate adaptations and use the same
+// concrete slabs as the avenues. A walk alone never creates a census.
+export function streetPaving(tile){
+  const city=tile.district||approachDistrict(tile)
+  if(city?.lang==='ru'&&city.hot&&!city.frozen)return pavingTypes.panel
+  return pavingTypes[tile.district?.family]||0
 }
 
 const finishes={

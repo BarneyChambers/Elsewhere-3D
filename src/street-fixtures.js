@@ -2,7 +2,7 @@ import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {metroGround} from '../Elsewhere/src/growth.js'
 import {footprint,site} from '../Elsewhere/src/network.js'
 import {contains,dist2,lerp,segDist2,width} from './geo.js'
-import {cityAt} from './regions.js'
+import {cityAt,settlementLink} from './regions.js'
 import {chineseColumn} from './chinese-lamp-columns.js'
 import {chineseBusPlate} from './chinese-bus-stops.js'
 import {chineseShelter} from './chinese-bus-shelters.js'
@@ -27,10 +27,6 @@ const fixtures=new Map([
 ])
 export const streetFixtures=(tile,district=tile.district)=>fixtures.get(district?.lang)
 
-// A bridge cut can retain only the source ID. The two ends are still
-// present before the section, grade and speed suffixes. A parcel split
-// such as p0/.../b...~ab/s is a local street, not a settlement pair.
-const link=/^(p[012]\/-?\d+\/-?\d+|cape\/\d+|bay)~(p[012]\/-?\d+\/-?\d+|cape\/\d+|bay)(?=[:/]|$)/
 function linkDistrict(tile,id,p,ends){
   const w=tile.world
   if(!w.places)return
@@ -73,7 +69,7 @@ function linkDistrict(tile,id,p,ends){
 // has no town centre and cannot assign the sector an address.
 export function roadDistrict(tile,id,p){
   if(tile.district||!tile.world||tile.isles||!id)return tile.district
-  const ends=link.exec(id)
+  const ends=settlementLink.exec(id)
   const city=ends?linkDistrict(tile,id,p,ends):cityAt(tile.world,id,p)
   return city?.center&&fixtures.has(city.lang)?city:null
 }

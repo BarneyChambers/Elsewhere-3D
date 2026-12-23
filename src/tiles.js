@@ -27,7 +27,7 @@ import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {localEditions,printEditions} from './print-editions.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
-import {cityAt,streetDistrict,pavingTypes} from './regions.js'
+import {cityAt,streetDistrict,streetPaving} from './regions.js'
 import {holidayTraffic} from './caravan.js'
 import {openParking} from './parking.js'
 import {Batch,BatchLayout,T} from './mesh.js'
@@ -518,7 +518,7 @@ class Sector {
       if(lang==='ru'||lang==='zh'||lang==='ar')(languages??={})[room.id]=lang
     }
     if(languages)out.roomLanguages=languages
-    out.paving=pavingTypes[this.district?.family]||0
+    out.paving=streetPaving(this)
     if(this.district){
       const {key,lang,metro}=this.district
       out.census={town:key,language:lang,metro}
