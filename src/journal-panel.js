@@ -18,7 +18,7 @@ function byline(note){
 }
 function sheet(g,n,i){
   const goods=parcelContents(n),q=goods?n.target:null
-  const header=q?(n.found?'Collected':'A parcel at'):'No address'
+  const header=q?(n.shared?'Opened by the group at':n.found?'Collected':'A parcel at'):'No address'
   const summary=q?Object.entries(goods).filter(([k])=>Object.hasOwn(items,k))
     .map(([k,v])=>esc(items[k].name)+(v>1?' × '+esc(v):'')).join(' · '):'The rest of the address has faded.'
   const hint=q?.via==='mail'?'Held with the mail':q?.via==='home'?'Left with the residents':''

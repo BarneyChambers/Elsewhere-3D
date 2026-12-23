@@ -92,6 +92,8 @@ The optional Survivor studio code belongs to a player's profile and personal che
 
 Run `pnpm test tests/boat-party.test.mjs tests/boat-network.test.mjs tests/boat-room.test.mjs` to exercise the generated Claymoor pier. The room test uses two simulated socket endpoints, real simulation and terrain workers, and a temporary SQLite world. It saves while moving, checks both character codes, disconnects the pilot, boards the surviving passenger and reloads the guest first. It measures neither internet latency nor browser rendering.
 
+A paper collected in a dedicated room reserves a parcel at an unopened shelf while its reader is away. Only the item pair travels with the shelf. The story, source and reader’s map pin stay in that character’s journal. Any survivor can collect the parcel once. A reader who rejoins after collection sees the updated journal entry.
+
 Press **F8** in a dedicated game to toggle timing, queue, actor and shot diagnostics. White and gold dots compare the local and server positions, blue marks peers, red marks infected. Fire while open to inspect sampled impact and hit capsules. Report the shot number, outcome and rewind together with build and RTT. Browser event-to-draw and audio dispatch measurements end at submission. They cannot measure monitor scan-out, speaker output or TCP packet loss. Frame sequence gaps are a separate diagnostic.
 
 ```sh

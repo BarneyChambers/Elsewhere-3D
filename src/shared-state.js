@@ -5,6 +5,7 @@ import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
 import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
+import {reserveParcel} from './stock/parcels.js'
 import {withInjury} from './population.js'
 import {clearScar,rememberScar,mergeMask,scarRows} from './raid-state.js'
 import {resetCar,parkLoose} from './car-impact.js'
@@ -27,7 +28,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const stores=['cache','storedExpiry','storedFabrics']
-const refs=[...stores,'exchangePapers','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
@@ -260,6 +261,9 @@ function migrate(world,old,visitor){
     'salvaged',...stores,'exchangePapers','taps','fridges','finishedShelves']){
     for(const [key,value] of Object.entries(old[field]||{})){
       if(crew(key)||Object.hasOwn(world[field],key))continue
+      // A returning version-one seat can have opened this shelf in a
+      // separate world. Keep an outstanding room delivery authoritative.
+      if(world.parcelOrders?.[key]&&stores.includes(field))continue
       if((field==='storedFabrics'||field==='exchangePapers')&&world.cache[key]!==old.cache[key])continue
       world[field][key]=value
     }
@@ -328,7 +332,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','exchangePapers'].some(key=>Object.hasOwn(personal,key)))
+  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','exchangePapers','parcelOrders'].some(key=>Object.hasOwn(personal,key)))
   check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -485,6 +489,10 @@ export class SharedState{
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
+    // Import old private leads only when their reader joins. A shelf
+    // opened in the meantime has already been settled for the room.
+    g.parcelReaders=this.games
+    for(const note of g.finds)reserveParcel(g,note)
     // Travelling rebuilds Horde while the seat remains in this party.
     g.metroParty=this.games
     g.occupiedByPeer=f=>{
@@ -685,6 +693,7 @@ export class SharedState{
     }
     this.games.delete(role)
     g.metroParty=null
+    g.parcelReaders=null
     g.roomLures=null
     this.indexes.delete(g)
     this.pending.delete(g)

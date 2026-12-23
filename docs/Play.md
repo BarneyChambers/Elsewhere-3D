@@ -285,6 +285,8 @@ You can also search for a vehicle by its name or body, such as **Polar Run**, **
 
 Look for printed clues at work. A cinema stub, a ferry ticket and a baggage tag have different stories. Taking one adds a copy to **Journal → Finds**. If someone left a parcel, mark the address on your map and search that shelf. The sender may have left it with a supplier, at a mail desk or with a neighbour. If the address has faded, the entry is a story without a delivery. You can trade the original and keep the directions.
 
+In a dedicated room, your journal stays private. Anyone at the marked shelf can open the parcel, even if you have left the room. Your journal shows **Opened by the group** when someone else gets there first. Check the shelf for any supplies they left behind.
+
 Look in **Find items → Keepsakes** for 100 personal objects, one for each of the buildings in the postcard collection. A playhouse has a painted mask on its main shelf. A weightlifting gym has a miniature kettlebell. In an underground bunker look for the expedition reserve. All can be sold at a trade counter. An old save keeps the contents of places you’ve already searched.
 
 Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
