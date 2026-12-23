@@ -1,4 +1,4 @@
-import {roll,scale} from './geo.js'
+import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
 
 // Households enclose individual bays over time. The original concrete
@@ -41,11 +41,26 @@ function enclosure(tile,w,bay,plan,base,salt){
   if(base>w.y+5*w.dy+.01)return
   for(let k=first;k<last;k++)for(const s of [-1,1]){
     const p=(k+.5)*step+s*.947
+    if(loggia&&(p<left+.19||p>right-.19))continue
     n.panel(q(p,d-.022),u,sill,.051,head-sill,trim,T.metal)
   }
 }
 
-// Timber, ribbed sheet metal and tiled sections interrupt the original
+// Weathering darkens the cladding at its damp lower edge. Shade the
+// existing four vertices so a glancing view still sees a single surface.
+function weathered(m,w,bay,base,z,colour,skin,salt,wear){
+  const {q,u}=w,{left,right,width}=bay
+  const a=q(left,z),b=q(right,z),normal=[-u[1],0,u[0]]
+  const low=base+.056,high=base+.717
+  const rain=.879-Math.min(.25,wear*.42)
+  const i=m.vertex(at(a,low),normal,0,0,skin,scale(colour,rain))
+  m.vertex(at(b,low),normal,width,0,skin,scale(colour,rain+.138*roll(salt,11)))
+  m.vertex(at(b,high),normal,width,high-low,skin,colour)
+  m.vertex(at(a,high),normal,0,high-low,skin,colour)
+  m.indices.push(i,i+1,i+2,i,i+2,i+3)
+}
+
+// Ribbed sheet metal and tiled sections interrupt the original
 // rainscreen. Exposed steelwork remains visible between the renovations.
 function balcony(tile,w,bay,plan,level){
   const {q,u,y,dy}=w,{left,right,x,width,depth:d,first}=bay
@@ -58,11 +73,12 @@ function balcony(tile,w,bay,plan,level){
   const wall=clad?sheet[Math.floor(roll(salt,7)*sheet.length)]:accent
   const skin=bars?T.iron:clad?T.seam:early?T.slab:T.wallTile
   const rail=bars?iron:glazed?0xd4d4c9:scale(wall,.61)
-  const rise=bars?.669:.711
   const z=d-.048
   m.flat(q(x,d*.5),u,base-.118,width,d,scale(concrete,.661),T.slab,width*.43,d*.43)
   m.panel(q(x,d),u,base-.12,width,.181,concrete,T.slab,width*.39,.081)
-  m.panel(q(x,z),u,base+.056,width,rise,bars?iron:wall,skin,bars?Math.round(width/.147):width,bars?1:rise)
+  if(bars||renewed||roll(salt,10)<=.57)
+    m.panel(q(x,z),u,base+.056,width,.661,bars?iron:wall,skin,bars?Math.round(width/.147):width,bars?1:.661)
+  else weathered(m,w,bay,base,z,wall,skin,salt,plan.wear)
   m.panel(q(x,d-.019),u,base+.717,width,.082,rail,T.metal)
   if(!loggia)for(const edge of [left,right]){
     m.wall(q(edge,.04),q(edge,z),base+.043,.737,bars?iron:scale(wall,.791),skin,bars?Math.round(d/.139):d,bars?1:.737)
@@ -77,8 +93,6 @@ function balcony(tile,w,bay,plan,level){
       n.wall(q(edge,.041),q(edge,d-.016),base+.718,.076,iron,T.metal)
     }
   }
-  if(!bars&&!renewed&&roll(salt,10)>.57)
-    n.panel(q(x,z+.006),u,base+.072,width-.092,.387,0x666255,T.grime)
 }
 
 export function loggiaStack(tile,w,plan,bay){

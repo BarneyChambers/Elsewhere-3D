@@ -8,6 +8,7 @@ import {districtOutline,outsideWall} from '../src/neighbourhood-view.js'
 import {exterior,projection} from '../src/neighbourhood-walls.js'
 import {estateWall} from '../src/russian-estates.js'
 import {estatePlan} from '../src/russian-panels.js'
+import {hoursBoard,russianTrade} from '../src/russian-signs.js'
 import {doorHandle,doorHeight} from '../src/interaction.js'
 import {architecture,massing} from '../src/regions.js'
 import {add,centerBox,centroid,dist,sub} from '../src/geo.js'
@@ -62,6 +63,7 @@ function unobstructed(mesh,cuts,w){
     for(let k=0;k<3;k++){
       const i=STRIDE*indices[j+k],x=data[i],y=data[i+1],z=data[i+2]
       assert(Number.isFinite(x+y+z)&&z>=-.001&&z<w.gap)
+      assert.notEqual(data[i+8],T.grime,'cut-out moss streaks across the parapet')
       x0=Math.min(x0,x);x1=Math.max(x1,x)
       y0=Math.min(y0,y);y1=Math.max(y1,y)
     }
@@ -137,8 +139,10 @@ test('Малинка keeps the same stair vent, real panes, signs, shutter and a
   assert.deepEqual(coarse.detailLayout,[t.near.data.length/STRIDE,t.near.indices.length])
   assert.deepEqual(coarse.glass,t.glass)
   assert(t.labels.some(l=>l.text==='ПОДЪЕЗД № 1'))
-  assert(t.labels.some(l=>l.text==='СТОЛОВАЯ'))
-  assert(!t.labels.some(l=>/\p{Script=Han}/u.test(l.text)))
+  for(const title of ['ПИЦЦЕРИЯ','КЛИНИКА','СЕТЬ','ВОДА','РЕЖИМ РАБОТЫ','СР–ПН 12:00–15:00','18:00–22:30'])
+    assert(t.labels.some(l=>l.text===title),title)
+  assert(!t.labels.some(l=>/\p{Script=Han}|[a-z]|«$/iu.test(l.text)))
+  assert(!t.omittedSigns)
   const box=centerBox(t.origin,141),lots=streetFeatures(world,box),far=streetFeatures(world,box,16)
   const id='p0/74/-25/budbxa7~baabaaaaa/lot1-0'
   const f=lots.find(g=>g.id===id),a=architecture(world,f),p=centroid(f.p)
@@ -182,4 +186,23 @@ test('Малинка keeps the same stair vent, real panes, signs, shutter and a
     space.blocked.add(key)
     assert(space.solid(door.p,door.y))
   }
+})
+
+test('Russian trade signs and enamel hours boards follow the actual tenant',()=>{
+  assert.equal(russianTrade('shoes'),'ОБУВЬ')
+  assert.equal(russianTrade('doctors'),'КЛИНИКА')
+  assert.equal(russianTrade('restaurant',{name:'Траттория «Уралогорск»'}),'ТРАТТОРИЯ')
+  assert.equal(russianTrade('restaurant',{cuisine:'pizza'}),'ПИЦЦЕРИЯ')
+  const slot={centre:3.6,w:.73}
+  const signs=text=>{
+    const lines=[]
+    const tile={base:new Batch(),label(p,u,y,w,h,line){lines.push(line)}}
+    hoursBoard(tile,{opening_hours:text},face,slot)
+    if(!lines.length)assert.equal(tile.base.n,0)
+    return lines
+  }
+  assert.deepEqual(signs('24/7'),['РЕЖИМ РАБОТЫ','КРУГЛОСУТОЧНО'])
+  assert.deepEqual(signs('Mo-Th 15:00-23:00; Fr-Sa 14:00-01:30'),['РЕЖИМ РАБОТЫ','ПН–ЧТ 15:00–23:00','ПТ–СБ 14:00–01:30'])
+  assert.deepEqual(signs('PH off'),[])
+  assert.deepEqual(signs(),[])
 })
