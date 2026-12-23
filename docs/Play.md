@@ -581,4 +581,6 @@ Export a backup before changing builds. This build accepts the older single date
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.
 
-If a new wall or building blocks a survivor on foot, the copy looks for clear ground nearby before its first save. If it cannot find a safe spot, loading stops. You can still open the original save in its matching game version.
+Before its first save, the copy looks for clear ground if a new wall or building blocks a survivor on foot. If you were driving and a new wall traps your car or attached caravan, the game checks for a clear lane within 48 metres. It keeps the passenger and the caravan with you. Parked vehicles and bicycles stay where they were.
+
+If the game cannot place you safely, it stops loading the copy. You can still open the original save in its matching game version.
