@@ -59,7 +59,7 @@ test('surveyed lamps on either side of the same town limit keep separate fitting
   assert.equal(roadDistrict({world,ids:new Map([[fake.id,fake]])},fake.id,country.p[0]),null)
 })
 
-test('the unaddressed approach to بئر الجبل keeps the same dark circuits and late mesh',()=>{
+test('the unaddressed approach to بئر الجبل keeps its dark circuits and replays the local kerbs',()=>{
   const land=new Land(new World('Salt-1XQQGTC',{cacheScale:.06}))
   const i=-95127,j=26028,d=land.generate(i,j,0,'explore'),posts=d.solids.filter(s=>s.lamp)
   assert.equal(d.census,undefined)
@@ -73,5 +73,17 @@ test('the unaddressed approach to بئر الجبل keeps the same dark circuits
     for(let i=s.lamp.base;i<s.lamp.base+s.lamp.n;i++)skins.add(d.base.data[i*STRIDE+8])
     assert(skins.has(T.brass)&&skins.has(T.enamel)&&skins.has(T.frosted)&&!skins.has(T.light))
   }
+  // On both sides of the signed link the 177 mm cap shares a straight
+  // edge with a 65 mm aggregate heel. There is no building to tag it.
+  const a=d.near.data
+  const span=j=>Math.hypot(a[j+3*STRIDE]-a[j],a[j+3*STRIDE+2]-a[j+2])
+  let chalk=0,stone=0
+  for(let i=0;i+7*STRIDE<a.length;i+=STRIDE){
+    if(a[i+6]||a[i+7]||Math.abs(a[i+4])<.9||a[i+4*STRIDE+8]!==T.slab)continue
+    if(Math.abs(span(i)-.177)>.001||Math.abs(span(i+4*STRIDE)-.065)>.001)continue
+    if(a[i+8]===T.limewash)chalk++
+    if(a[i+8]===T.slab)stone++
+  }
+  assert(chalk>40&&stone>40)
   assertNearReplay(land,i,j,d.near)
 })
