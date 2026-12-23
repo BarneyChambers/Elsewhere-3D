@@ -131,7 +131,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Find a school or hospital in an Arabic-speaking city | [city](src/civic-buildings.js) → [courtyard and sunshades](src/venues/arabian-campuses.js) → [entrance](src/venues/arabian-campus-gates.js) · [opening door](src/venues/arabian-campus-door.js) → [roof landmarks](src/venues/arabian-campus-roofs.js) |
 | Visit a mosque in an Arabic-speaking city | [city](src/civic-buildings.js) → [Arabic public landmarks](src/arabian-civic.js) → [minaret profiles](src/venues/arabian-minarets.js) · [domes](src/venues/arabian-mosques.js) → [portal](src/venues/arabian-prayer-fronts.js) → [door](src/venues/arabian-prayer-door.js) → [prayer hall](src/venues/prayer-halls.js) |
-| Walk through an Arabic-speaking market | [square](src/market.js) → [vaulted stalls](src/arabian-market.js) · [cloth canopies](src/arabian-market-shades.js) · [fountains and clock towers](src/arabian-fountains.js) |
+| Walk through an Arabic-speaking market | [square](src/market.js) → [vaulted stalls](src/arabian-market.js) · [cloth canopies](src/arabian-market-shades.js) · [covered walks](src/arabian-eaves.js) · [fountains and clock towers](src/arabian-fountains.js) |
 | Enter an Arabic-language courtyard | [inner ring](src/aat-courts.js) → [arcades, citrus and merchant shade](src/arabian-courts.js) · [inlaid stone](src/arabian-inlay.js) | [courtyard access](tests/arabian-courts.test.mjs) |
 | Follow a garden villa | [district walls](src/neighbourhood-walls.js) → [villa galleries](src/arabian-villas.js) · [garden screens](src/arabian-boundaries.js) → [roof shades and skyline](src/arabian-villa-forms.js) | [villas and walled gardens](tests/arabian-villas.test.mjs) |
 | Follow a commercial boulevard | [district walls](src/neighbourhood-walls.js) → [office podiums](src/arabian-offices.js) · [moving brass doors](src/arabian-lobbies.js) → [tower frames](src/commercial-towers.js) · [folded screens and crowns](src/arabian-towers.js) | [boulevard offices](tests/arabian-boulevard.test.mjs) |
@@ -595,9 +595,9 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
-- **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market fountains](src/arabian-fountains.js)
+- **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market eaves](src/arabian-eaves.js) · [market fountains](src/arabian-fountains.js)
 - **Source** [private and merchant courts](src/arabian-courts.js) · [inlaid stone stars](src/arabian-inlay.js)
-- **Tests** [fountains, market traders and crossings](tests/arabian-market.test.mjs)
+- **Tests** [fountains, market traders and crossings](tests/arabian-market.test.mjs) · [covered walks and entrances](tests/arabian-eaves.test.mjs)
 - **Tests** [private courtyards and merchant linen](tests/arabian-courts.test.mjs)
 - **Source** [Arabic-language villa galleries](src/arabian-villas.js) · [terrace shades and villa silhouettes](src/arabian-villa-forms.js)
 - **Tests** [villas and walled gardens](tests/arabian-villas.test.mjs)

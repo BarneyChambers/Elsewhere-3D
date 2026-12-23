@@ -3,6 +3,7 @@ import {T} from './surfaces.js'
 import {hangingLamp} from './medina.js'
 import {screenWall,terraceScreen} from './arabian-roofs.js'
 import {marketShade,pointedArch} from './arabian-souk.js'
+import {squareEave} from './arabian-eaves.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
 
@@ -112,12 +113,21 @@ function reveal(tile,w,o,finish,room){
       }
     }
   }
-  if(!front||finish.hill)return
+  if(finish.gallery&&!level){
+    n.box(q(x,.032),base-.539,span,.411,.089,stone,T.ashlar,u)
+    n.panel(q(x,.087),u,base-.511,span-.052,.353,glaze,T.azulejo,Math.round(span/.177),2)
+    return
+  }
+  if(!front&&!finish.gallery||finish.hill)return
   const left=w.y+(level+1)*w.dy-head
-  if(!modern&&left>.552){
-    n.panel(q(x,.089),u,head+.122,width,.244,wood,T.screen,Math.ceil(width/.23),1)
-    m.panel(q(x,.102),u,head+.103,span,.308,earth?stone:glaze,T.arch)
-  }else if(left>.419)n.panel(q(x,.094),u,head+.132,width,.152,wood,T.louver)
+  const rise=finish.gallery?Math.min(.393,left-.137,w.top-head-.587):!modern&&left>.552?.308:0
+  if(rise>.149){
+    // The inner radius of the arch mask is .675. Cover that opening
+    // while keeping both top corners of the grille inside the curve.
+    const d=finish.gallery?.132:.102,light=span*.683
+    n.panel(q(x,d-.009),u,head+.103,light,rise*.683,wood,T.screen,Math.ceil(light/.19),1)
+    m.panel(q(x,d),u,head+.103,span,rise,earth?stone:glaze,T.arch)
+  }else if(front&&left>.419)n.panel(q(x,.094),u,head+.132,width,.152,wood,T.louver)
 }
 
 // A bay has three faces. Only the side lights and the two spandrels
@@ -147,7 +157,8 @@ function timberBay(tile,a,w,o,finish,room){
     m.panel(tip,u,l,.112,t-l,rim,T.wood)
     for(const y of [l,t-.109])n.wall(q(back+.055*s,.018),q(end+.055*s,d+.045),y,.113,shade,T.wood)
     n.panel(foot,u,l,.104,t-l,wood,T.wood)
-    if(level>1||!w.store)n.beam(at(q(back,.084),l-.397),at(q(end,d-.05),l+.028),.069,wood,T.wood,4)
+    if(finish.gallery)m.beam(at(q(back,.079),l-.203),at(q(end,d-.074),l+.028),.067,wood,T.wood,4)
+    else if(level>1||!w.store)n.beam(at(q(back,.084),l-.397),at(q(end,d-.05),l+.028),.069,wood,T.wood,4)
   }
   const repeats=Math.ceil(half*2/.195)
   for(const [bottom,rise] of [[l+.107,.441],[base+h+.041,.328]]){
@@ -178,6 +189,10 @@ function loggia(tile,a,w,o,finish,room){
   n.panel(q(x,d+.021),u,low+.486,span,.072,wood,T.wood)
   for(const s of sides){
     const side=x+s*half
+    if(finish.gallery){
+      const pier=side-s*.086
+      m.beam(at(q(pier,.072),low-.228),at(q(pier,d-.09),low+.023),.071,wood,T.wood,4)
+    }
     m.wall(q(side,.039),q(side,d),low,head-low+rise+.074,tint,T.plaster,d*.44,1.2)
     m.panel(q(side-s*.083,d+.008),u,low,.166,head-low,stone,T.ashlar)
     n.panel(q(side-s*.083,d+.017),u,low+.221,.112,head-low-.364,glaze,T.azulejo,1,12)
@@ -199,8 +214,10 @@ function openings(tile,a,w,finish){
     const room=margin(w,o)
     const bay=street&&o.level&&o.level<=5&&gap>.84&&room>.359&&
       (group||o.k===phase||(screened||market||modern)&&cols>=4&&(o.k+cols-phase)%(market?2:3)===0)
-    if(bay){
-      if(modern||market&&a.pattern.balcony%3||!screened)loggia(tile,a,w,o,finish,room)
+    const gallery=finish.gallery&&o.level===1&&o.k===phase&&room>.359&&w.levels>2
+    if(bay||gallery){
+      const open=gallery?!cold&&a.pattern.balcony%2:modern||market&&a.pattern.balcony%3||!screened
+      if(open)loggia(tile,a,w,o,finish,room)
       else timberBay(tile,a,w,o,finish,room)
     }else if(o.level<4||front)reveal(tile,w,o,finish,room)
   }
@@ -266,6 +283,7 @@ export function courtyardWall(tile,f,a,w){
     }
     return
   }
+  if(market&&w.plaza)finish.gallery=squareEave(tile,a,w,finish)
   coping(tile,a,w,finish,screen)
   openings(tile,a,w,finish)
 }
