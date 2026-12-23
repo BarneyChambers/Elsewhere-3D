@@ -5,6 +5,7 @@ import {circleStation} from '../Elsewhere/src/circle-layout.js'
 import {add,along,centerBox,clamp,cross,dir,dist,dist2,dot,heading,length,sub,TAU,tile,unit} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {roadContact} from '../src/road-grip.js'
+import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
 import {input} from './fixture.mjs'
 
@@ -49,6 +50,33 @@ test('the former duplicate exit has one continuous kerb, with a posted approach 
     assert.equal(tyre(track).label,'New asphalt')
     assert.equal(roadContact(space,at(track),true,false).name,'snow')
     assert.ok(space.solid(at(core),space.height(at(core)),.23))
+  }
+})
+
+test('bus shelters, lost bags and the wall of a corner house leave the circulating footway clear',()=>{
+  for(const [key,c,plate] of [
+    [seed,[3968236.83,-1346761.49],'А'],
+    ['Halcyon',[20192587.46,-19486255.21],'حافلة'],
+    [seed,[14456293.34,-11283425.42]]
+  ]){
+    const atlas=new World(key),land=new Land(atlas),space=new Space(),labels=[],homes=[]
+    const [x,y,xx,yy]=centerBox(c,26).map(tile)
+    for(let i=x;i<=xx;i++)for(let j=y;j<=yy;j++){
+      const sector=land.generate(i,j,0,'explore')
+      labels.push(...sector.labels.map(l=>l.text))
+      homes.push(...sector.rooms.map(r=>r.id))
+      space.add(sector)
+    }
+    if(plate)assert.ok(labels.includes(plate))
+    else assert.ok(homes.includes('p1/921/-719/bsspe95~aaabab/lot2-0'))
+    const paths=atlas.query(centerBox(c,25),19).filter(f=>f.rotary?.kind==='walk')
+    assert.ok(paths.length>=8)
+    for(const f of paths){
+      for(let s=0,end=length(f.p);s<end;s+=.21){
+        const p=along(f.p,s)
+        assert.ok(!space.solid(p,space.height(p),.34),f.id+' at '+p)
+      }
+    }
   }
 })
 

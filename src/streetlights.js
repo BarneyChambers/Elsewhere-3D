@@ -13,9 +13,6 @@ export function clearLamp(p,features,id){
     const t=f.tags
     if(f.kind==='line'){
       if(blocksWalk(f,p,clearance,.24))return false
-      if(f.rotary?.kind==='walk'){
-        for(let j=1;j<f.p.length;j++)if(segDist2(p,f.p[j-1],f.p[j])<.72**2)return false
-      }
       if(!road(t)&&!f.campus&&!water(t)&&!t.barrier)continue
       const gap=t.barrier?.46:width(t)*.5+clearance
       for(let j=1;j<f.p.length;j++)if(segDist2(p,f.p[j-1],f.p[j])<gap*gap)return false

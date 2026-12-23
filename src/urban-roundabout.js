@@ -153,6 +153,14 @@ function* boardPositions(tile,plan,i){
       if(dot(sub(p,a.origin),left)<-a.w&&clear(p))yield p
     }
   }
+  // Some wedges become wide enough only beyond the adjoining crossing.
+  // Search along the nose bisector before omitting a roadside sign.
+  if(c.nose)for(let k=Math.floor(c.p.length*.69);k>=c.p.length*.4;k--){
+    for(const gap of [3.84,4.28,4.56,4.84]){
+      const p=add(c.p[k],c.normals[k],gap)
+      if(dot(sub(p,a.origin),left)<-a.w&&clear(p))yield p
+    }
+  }
 }
 
 function chevrons(tile,plan,a){
