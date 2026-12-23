@@ -2,6 +2,7 @@ import {districtFor} from '../Elsewhere/src/districts.js'
 import {add,at,dist,dot,hash,lerp,rect,scale,TAU} from './geo.js'
 import {cityAt} from './regions.js'
 import {timberPaint} from './russian-verges.js'
+import {wicket,wicketPair} from './russian-wickets.js'
 import {T} from './surfaces.js'
 
 const cream=0xe7d7b4,slate=0x354544,bronze=0xb48849,sides=[-1,1]
@@ -20,7 +21,8 @@ export function russianFence(tile,g,front){
   const paint=timber?timberPaint(block,seed):estate?[0x376e74,0x3b6948,0x3a5874,0x8b5140][block%4]:slate
   const cap=estate?0xd4d2bd:cream
   const wall=estate?0x989d98:timber?0x99563a:[0x99533c,0x7e4e3d,0x914837][block%3]
-  return {timber,estate,paint,cap,wall,front,out:g.out,pattern:(seed>>>5)%3}
+  const pair=timber&&front?wicketPair(g,block):undefined
+  return {timber,estate,paint,cap,wall,front,pair,out:g.out,pattern:(seed>>>5)%3}
 }
 
 export function russianPier(tile,p,u,style,y,gate){
@@ -47,6 +49,7 @@ export function russianPier(tile,p,u,style,y,gate){
     for(let j=0;j<4;j++)m.tri(at(corners[j],level),at(corners[(j+1)%4],level),peak,timber?paint:slate,T.metal)
   }else if(gate||solid)m.box(p,level,w,.068,w,paint,T.enamel,u)
   if(!gate)return
+  if(style.russian.pair)wicket(tile,p,u,style,y)
   n.box(p,top-.071,w+.021,.047,w+.021,estate?paint:timber?cap:bronze,T.metal,u)
   n.box(p,y-.136,w+.028,.313,w+.028,solid?0x746a58:scale(paint,.67),solid?T.dressedStone:T.wood,u)
 }

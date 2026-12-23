@@ -158,7 +158,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Walk through a Russian city park | [planted borders](src/russian-park.js) → [bench canopies](src/russian-park-shelters.js) · [lyre, rocket and rowan paving](src/russian-park-paving.js) · [park swings](src/russian-swings.js) | [Russian parks](tests/russian-parks.test.mjs) · [playground slopes](tests/russian-swings.test.mjs) |
 | Trace a Russian avenue | [street verges](src/streets.js) · [courtyard walks](src/grounds.js) · [square planters](src/market.js) → [tree placement](src/flora.js) → [birches and poplars](src/russian-trees.js) · [impact replay](src/tree-impact.js) | [Russian avenue planting](tests/russian-trees.test.mjs) |
 | Visit a Russian market | [market layout](src/courtyards.js) → [seller signs](src/market.js) → [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js) | [Russian market squares](tests/russian-market.test.mjs) |
-| Follow a Russian garden frontage | [plot and path edges](src/boundaries.js) → [sawn palings, masonry and ironwork](src/russian-fences.js) · [house paint](src/russian-verges.js) · [saved breaks](src/breakage.js) | [Russian garden fences](tests/russian-fences.test.mjs) |
+| Follow a Russian garden frontage | [plot and path edges](src/boundaries.js) → [sawn palings, masonry and ironwork](src/russian-fences.js) · [covered wickets](src/russian-wickets.js) · [house paint](src/russian-verges.js) · [saved breaks](src/breakage.js) | [Russian garden fences](tests/russian-fences.test.mjs) · [gate clearance](tests/russian-wickets.test.mjs) |
 | Read a garden exchange sign | [reserve the garden](src/gardens.js) → [localized signs and packaged goods](src/yard-sale.js) · [stock and storage](src/yard-stock.js) | [garden exchange signs](tests/yard-signs.test.mjs) · [approach and saves](tests/attics.test.mjs) |
 | Read apartment windows on the skyline | [wall and roof survey](src/panorama.js) → [housing and projections](src/neighbourhood-view.js) → [local bays and floors](src/horizon-windows.js) → [horizon shader](src/shaders.js) | [courtyards, stairs and foundations](tests/horizon-windows.test.mjs) |
 | Compare Russian roofs over the market and estate | [regional finishes](src/russian-coverings.js) → [roof plan](src/city-roofs.js) → [street](src/buildings.js) · [roof shapes](src/aat-roofs.js) · [horizon](src/roofline.js) | [materials, equipment and shop roofs](tests/russian-coverings.test.mjs) |
@@ -700,14 +700,14 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian avenue planting](tests/russian-trees.test.mjs)
 - **Source** [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js)
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
-- **Source** [Russian fences and gateposts](src/russian-fences.js)
+- **Source** [Russian fences and gateposts](src/russian-fences.js) · [covered wickets](src/russian-wickets.js)
 - **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js) · [office glazing and views across the street](src/office-windows.js)
 - **Source** [Russian standing seam, slate, fired tile and patched apartment decks](src/russian-coverings.js)
 - **Source** [regional shed selection](src/local-sheds.js) · [Russian workshop walls and roofs](src/russian-sheds.js) · [Russian garden stores](src/russian-garden-sheds.js)
 - **Tests** [Russian sheds and searches](tests/russian-sheds.test.mjs)
 - **Source** [Russian merchant, steel, enamel and painted shop doors](src/russian-shop-doors.js)
 - **Tests** [Russian shop entrances](tests/russian-shop-doors.test.mjs)
-- **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
+- **Tests** [Russian garden fences](tests/russian-fences.test.mjs) · [gate clearance](tests/russian-wickets.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [district roof finishes](src/district-roofs.js) · [Arabic-language roof coverings](src/arabian-coverings.js)
 - **Tests** [regional roof materials and street continuity](tests/arabian-coverings.test.mjs)
