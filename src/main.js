@@ -5,7 +5,7 @@ import {cancelChoice,cycleChoice,choiceIntent} from './interaction-choice.js'
 import {parseSurvivor,starterLook,starterSelection,saveStarterLook} from './wardrobe/identity.js'
 import {outfits} from './survivor.js'
 import {landingIssue} from './arrival.js'
-import {recoveryPlan,recoverSurvivor} from './recovery.js'
+import {recoveryPlan,recoverSurvivor,checkMapCopy} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
 import {confirmCraft} from './assembly.js'
@@ -118,7 +118,7 @@ import {postcards,tripState,browseAlbum,openAlbum} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId} from './saves.js'
 import {downloadJSON,downloadNotice,copyText,fullscreen} from './browser-actions.js'
-import {panelRequest,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyRun,validateLocalRun} from './run-session.js'
+import {panelRequest,exportProblem,stopRun,saveLocal,retryRun,claimRun,copyStart,validateLocalRun} from './run-session.js'
 const lookKey='elsewhere-3d.starter-look'
 const optionKey='elsewhere-3d.options'
 const walkKey='elsewhere-3d.walkShown'
@@ -456,7 +456,7 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       this.game=g
       this.configure(g)
-      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo,signal})
+      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,mapCopy:options.mapCopy,flyTo,signal})
       if(!signal?.aborted){
         this.link=null
         saveStarterLook(this,g,options,outfits,look=>write(lookKey,look))
@@ -480,7 +480,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0,signal,prepared}={}){
+  async populate(g,start,{resume=false,travel=false,initial=false,mapCopy,flyTo=null,attempt=0,signal,prepared}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=prepared||startingSectors(g.p)
@@ -521,6 +521,7 @@ class App{
     // A pinned new game needs the same precise floor as travel. It is
     // still a new arrival, so offer a choice before the first checkpoint.
     g.readyAtSpawn(resume,travel,initial)
+    if(mapCopy)checkMapCopy(g,mapCopy)
     if(resume&&g.resumeRoute&&!this.online){
       await restoreDirections(g,this.world)
       signal?.throwIfAborted()
@@ -1162,8 +1163,7 @@ class App{
     else if(cmd==='continue'||cmd==='loadRun'){
       await openSelection(this,cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
-      const saved=copyRun(this.data.saved)
-      await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
+      await this.start(copyStart(this.data.saved))
     }else if(cmd==='worldOnly'&&this.panelId==='runCopy'){
       const {seed,point}=this.data
       await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
