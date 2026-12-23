@@ -7,14 +7,17 @@ const sections=new Set(['barrel','pointed-barrel','monitor','skillion','sawtooth
 
 // Corrugated edge flashings and exhaust cabinets are fixed to the solid
 // gable, outside the walkable roof. No supports on the delivery apron.
-function mill(f,a,roof){
+export function millBuilding(f,a){
   const t=f?.tags
   return a?.works==='zh'&&a.city?.lang==='zh'&&a.quarter?.district==='mill'&&
     a.quarter.region==='zh'&&a.quarter.form==='works'&&
     (t?.building==='warehouse'||t?.building==='industrial')&&!t.aeroway&&!t.historic&&
     !f.airportId&&!f.waystation&&!f.highwayStop&&!f.port&&!f.polder&&!f.campus&&!f.hydro&&
-    !f.ghost&&!f.abbey&&!f.split&&!f.wing&&!f.holes?.length&&
-    roof?.shell?.cover==='metal'&&sections.has(roof.shell.shape)&&!roof.main&&!roof.reservation
+    !f.ghost&&!f.abbey&&!f.split&&!f.wing&&!f.holes?.length
+}
+
+function mill(f,a,roof){
+  return millBuilding(f,a)&&roof?.shell?.cover==='metal'&&sections.has(roof.shell.shape)&&!roof.main&&!roof.reservation
 }
 
 // A raised edge above the back of a mono-pitch shed and the two short

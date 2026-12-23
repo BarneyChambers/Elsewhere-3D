@@ -100,7 +100,7 @@ export function worksWall(tile,f,a,w){
     if(w.glazing)(w.glazing.piers??=[]).push({x,half:b*.5+.04,low:y-.04,high:eave})
   }
   if(front)counter(tile,a,w)
-  worksBays(tile,a,w)
+  worksBays(tile,a,w,f)
   worksGable(tile,a,w)
   if(a.works==='zh'&&w.roof.shell)millEnd(tile,f,a,w)
   if(ar)depotWall(tile,f,a,w)
