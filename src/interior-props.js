@@ -47,6 +47,10 @@ function surface(m,f,y,r){
   }
 }
 
+export function floorDisplay(m,id){
+  drawDisplay(surface(m,{p:[0,0],u:[1,0]},0),id,0,0)
+}
+
 function mug(s,x,z,c){
   s.pole(x,z,0,.109,.044,c,T.slab,9,.055)
   s.pole(x,z,.106,.009,.056,cream,T.metal,9)

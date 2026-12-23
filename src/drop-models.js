@@ -1,0 +1,65 @@
+import {Batch} from './mesh.js'
+import {geometry} from './actors.js'
+import {dist2} from './geo.js'
+import {items} from './items.js'
+import {propMesh} from './field-props.js'
+import {guns} from './field-kit.js'
+import {ordnance} from './ordnance.js'
+import {blades} from './melee-kit.js'
+import {rationBatch} from './food-props.js'
+import {hasDisplayModel} from './display-models.js'
+import {floorDisplay} from './interior-props.js'
+import {weaponMaterial} from './weapon-finish.js'
+
+const field=id=>Object.hasOwn(guns,id)||Object.hasOwn(blades,id)||Object.hasOwn(ordnance,id)
+const equipment=id=>id==='grenade'||id==='sword'||field(id)
+
+// Only a few of the close objects can need the full weapon finish. Use
+// the existing bag further out or for a group of different items. These
+// are transient render records. Never sort or rewrite the saved drops.
+export function detailDrops(placed,p){
+  let close
+  for(const o of placed)if(o.type==='dropped'&&o.loose){
+    const d=dist2(o.p,p)
+    if(d>34**2)o.loose=undefined
+    else (close??=[]).push(o)
+  }
+  if(!close||close.length<=8)return
+  close.sort((a,b)=>dist2(a.p,p)-dist2(b.p,p))
+  let large=0,total=0
+  for(const o of close){
+    if(total===32||equipment(o.loose)&&large++>=8)o.loose=undefined
+    else total++
+  }
+}
+
+function ordinary(id){
+  if(items[id]?.group==='Provisions')return rationBatch(id)
+  if(hasDisplayModel(id)){
+    const m=new Batch()
+    floorDisplay(m,id)
+    return m.bake()
+  }
+}
+
+// Each placed object owns its geometry until picked up or streamed out.
+// Work from the finished bounds, including handles and magazine wells,
+// so the lowest point sits at the support and the centre stays in reach.
+export function looseGeometry(id){
+  const tool=equipment(id)
+  const raw=!tool&&ordinary(id)
+  if(!tool&&!raw?.indices.length)return
+  const mesh=tool?propMesh(id):geometry(raw)
+  if(tool)mesh.rotateZ(Math.PI/2).rotateY(Math.PI/2)
+  mesh.computeBoundingBox()
+  const {min,max}=mesh.boundingBox
+  mesh.translate(-(max.x+min.x)/2,.006-min.y,-(max.z+min.z)/2)
+  return mesh
+}
+
+export function looseMaterial(id,view){
+  if(!field(id))return view.mat
+  // A reload or swing on the held prop must not move a second copy on
+  // the floor. Keep separate pose uniforms but share the finish texture.
+  return view.floorFinish??=weaponMaterial(view.uniforms,view.props.material.uniforms.wearSheet.value)
+}

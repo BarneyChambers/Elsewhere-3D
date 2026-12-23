@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {world,aimAt} from './fixture.mjs'
+import {items} from '../src/items.js'
+import {looseId,groundName} from '../src/stock/loose.js'
+import {detailDrops,looseGeometry,looseMaterial} from '../src/drop-models.js'
+import {hasDisplayModel} from '../src/display-models.js'
+import {weaponMaterial,setMechanism} from '../src/weapon-finish.js'
+import {takeNearby} from '../src/vicinity.js'
+
+const visible=(g,f)=>g.renderObjects().find(o=>o.id===f.id)
+
+test('a real dropped stack names the goods, survives a save and vanishes on the last pickup',()=>{
+  const g=world({testKit:false})
+  assert.ok(g.drop('water',2))
+  const f=g.drops.at(-1)
+  assert.equal(groundName(g,f),'Dropped · Spring water × 2')
+  assert.equal(visible(g,f).loose,'water')
+  const restored=world({testKit:false,saved:structuredClone(g.snapshot())})
+  assert.equal(visible(restored,f).loose,'water')
+  assert.equal(takeNearby(restored,f.id,'water'),1)
+  assert.equal(groundName(restored,f),'Dropped · Spring water')
+  assert.equal(takeNearby(restored,f.id,'water'),1)
+  assert.equal(visible(restored,f),undefined)
+  assert.equal(restored.bag.water,2)
+  assert.equal(takeNearby(restored,f.id,'water'),0)
+})
+
+test('the floor, interaction and nearby bag agree when milk spoils, without rendering changing the save',()=>{
+  const g=world({testKit:false}),f=g.addDrop([0,-1],'dropped',null,{milk:2})
+  aimAt(g,f.p,f.y)
+  g.updateContext()
+  assert.equal(g.prompt.label,'Search  ·  Whole milk × 2')
+  assert.equal(visible(g,f).loose,'milk')
+  g.clock=g.storedExpiry[f.id].milk
+  g.updateContext()
+  assert.equal(g.prompt.label,'Search  ·  Spoiled food × 2')
+  assert.equal(visible(g,f).loose,'spoiled')
+  assert.deepEqual(g.cache[f.id],{milk:2})
+  assert.equal(takeNearby(g,f.id,'spoiled',2),2)
+  assert.equal(visible(g,f),undefined)
+})
+
+test('hidden, private and mixed stock stays packed until only a loose stack is left',()=>{
+  const g=world(),f=g.addDrop([0,-1],'dropped',null,{water:1,wood:1})
+  assert.equal(visible(g,f).loose,undefined)
+  assert.equal(groundName(g,f),'Dropped supplies')
+  delete g.cache[f.id].wood
+  assert.equal(visible(g,f).loose,'water')
+  for(const extra of [{atShelf:'place'},{kind:'infected'},{outfit:'chef'},{kind:'cache'},{kind:'raider'},{storage:true}])
+    assert.equal(looseId(g,{...f,...extra}),undefined)
+  delete g.cache[f.id]
+  assert.equal(visible(g,f).loose,undefined)
+  assert.ok(!Object.hasOwn(g.cache,f.id))
+  f.id='drop/party/101'
+  g.cache[f.id]={tomato:3}
+  assert.equal(groundName(g,f),'Shared · Vine tomatoes × 3')
+  g.cache[f.id]={toString:1}
+  assert.equal(looseId(g,f),undefined)
+  g.cache[f.id]={}
+  assert.equal(visible(g,f),undefined)
+})
+
+test('detail follows the nearest objects with a separate budget for intricate props',()=>{
+  const placed=Array.from({length:100},(_,i)=>({type:'dropped',loose:i%2?'fw001':'fish',p:[i*.21,0]})).reverse()
+  placed.push({type:'dropped',loose:'fish',p:[0,35]})
+  const order=placed.map(o=>o.p)
+  detailDrops(placed,[0,0])
+  assert.deepEqual(order,placed.map(o=>o.p))
+  assert.equal(placed.filter(o=>o.loose).length,32)
+  assert.equal(placed.filter(o=>o.loose==='fw001').length,8)
+  assert.ok(placed.filter(o=>o.loose==='fw001').every(o=>o.p[0]<3.2))
+  assert.ok(!placed.at(-1).loose)
+  assert.equal(placed.at(-2).loose,'fish')
+})
+
+test('a second weapon lies still when the held copy cycles, sharing only the finish and lighting',()=>{
+  const view={uniforms:{},mat:{},props:{material:weaponMaterial({})}}
+  const active=view.props.material,floor=looseMaterial('courier',view)
+  assert.equal(looseMaterial('falcon',view),floor)
+  assert.equal(looseMaterial('sword',view),view.mat)
+  assert.equal(looseMaterial('water',view),view.mat)
+  setMechanism(active,{cycle:.67,open:.7,travelZ:.4})
+  assert.equal(floor.uniforms.wearSheet.value,active.uniforms.wearSheet.value)
+  assert.equal(floor.uniforms.movement.value.x,0)
+  assert.equal(floor.uniforms.travel.value.z,0)
+  active.uniforms.wearSheet.value.dispose()
+  floor.dispose()
+  active.dispose()
+})
+
+test('every provision, worktop find and field prop can rest on a roof or floor in one bounded mesh',()=>{
+  let total=0
+  for(const [id,it] of Object.entries(items)){
+    const required=it.group==='Provisions'||hasDisplayModel(id)||['blade','gun'].includes(it.slot)||id==='grenade'||/^fw\d+$/.test(id)
+    const mesh=looseGeometry(id)
+    if(!required&&!mesh)continue
+    assert.ok(mesh?.index?.count,id)
+    const {min,max}=mesh.boundingBox
+    assert.ok(Math.abs(min.y-.006)<.00001&&max.y>.006&&max.y<1,id)
+    assert.ok(Math.abs(max.x+min.x)<.00001&&Math.abs(max.z+min.z)<.00001,id)
+    assert.ok(mesh.boundingSphere.radius>0&&mesh.boundingSphere.radius<2,id)
+    assert.equal(!!mesh.getAttribute('partData'),!['grenade','sword'].includes(id)&&
+      (!!it.slot&&['gun','blade'].includes(it.slot)||/^fw\d+$/.test(id)),id)
+    mesh.dispose()
+    total++
+  }
+  assert.ok(total>=435)
+})

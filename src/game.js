@@ -1,3 +1,4 @@
+import {looseId,groundName} from './stock/loose.js'
 import {stockName} from './stock/specialties.js'
 import {privateParcel} from './stock/parcels.js'
 import {relayDefence,relayStages} from './mission-rules.js'
@@ -694,7 +695,7 @@ export class Game extends Survival{
         push(f,'search','Search  ·  '+f.name+(weapon?'  ·  '+items[weapon].name:''),2.75)
       }
       else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
-      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+(stockName(f)),2.73)
+      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+groundName(this,f,true),2.73)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.levels&&Math.abs(f.y-this.y-1.29)>1.15)continue
@@ -1324,7 +1325,7 @@ export class Game extends Survival{
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected'&&
       !(d.kind==='raider'&&this.raids.actors.has(d.id.slice(5)))&&
       !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===(d.animal||d.cow)?.id)))
-      out.push({...d,y:d.y-.12,u:[1,0],type:'dropped'})
+      out.push({...d,y:d.y-.12,u:[1,0],type:'dropped',loose:looseId(this,d)})
     return out
   }
 }

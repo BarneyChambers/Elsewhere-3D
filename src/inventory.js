@@ -1,4 +1,4 @@
-import {stockName} from './stock/specialties.js'
+import {groundName} from './stock/loose.js'
 import {chooseAmount} from './quantity.js'
 import {inScope,lootCounts,moveAmount,transferPlan,neededItems} from './transfer-plan.js'
 import {preparePanel,watchOverflow} from './panel-focus.js'
@@ -98,12 +98,12 @@ function nearby(g,sources,valueOf,sort,selected,scope){
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
           ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
-        ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+(stockName(f)),'moveCount'):''}
-        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+(stockName(f))+(note?' · '+note:''),'smallGold'):''}
+        ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+(groundName(g,f)),'moveCount'):''}
+        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+(groundName(g,f))+(note?' · '+note:''),'smallGold'):''}
       </div>`
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
-      <div class="invSub"><strong>${esc(stockName(f)||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
+      <div class="invSub"><strong>${esc(groundName(g,f)||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
       ${scope==='needed'?'':dressButton(g,f,bag,index)}
       ${rows}
       ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)}<span>Stow selected item${stow?'<br><small class="stackNote">'+esc(stow)+'</small>':''}</span></button>

@@ -150,12 +150,12 @@ void main(){
   if(type==7)color=base*(.82+.38*key);
   gl_FragColor=vec4(color,1.);
 }`
-export function weaponMaterial(u){
+export function weaponMaterial(u,finish=patina()){
   const {sun,tintSun,zenith,day,rain,lightOn,inPack}=u
   return new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{
     sun,tintSun,zenith,day,rain,lightOn,inPack,quality:u.quality,
     directSun:u.directSun,lightMatrix:u.lightMatrix,shadowDepth:u.shadowDepth,
-    movement:{value:new T.Vector4(0,0,0,0)},travel:{value:new T.Vector3()},spin:{value:0},wearSheet:{value:patina()}
+    movement:{value:new T.Vector4(0,0,0,0)},travel:{value:new T.Vector3()},spin:{value:0},wearSheet:{value:finish}
   }})
 }
 export function setMechanism(material,m,flash=0,spin=0){
