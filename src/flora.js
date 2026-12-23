@@ -10,6 +10,7 @@ import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import {russianTree} from './russian-trees.js'
 import {roadEdge} from './road-edge.js'
 import {pavedGarden} from './chinese-park-plans.js'
 
@@ -116,7 +117,7 @@ export function cropSpace(tile,p,height=6,minimum=.56){
   }
   return true
 }
-export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
+export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
@@ -149,6 +150,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
+  if(avenue&&decor&&!bare&&russianTree(tile,avenue,mode,trunk,r,h,rad,gap,tint,leafFan))return finish()
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
