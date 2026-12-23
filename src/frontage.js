@@ -1,3 +1,4 @@
+import {localPrint} from './print-editions.js'
 import {louvres} from './window-dressing.js'
 import {T} from './mesh.js'
 import {architecture,cityAt} from './regions.js'
@@ -9,6 +10,7 @@ import {at,bounds,hash,hits,random,rect,ringsIntersect,scale,clamp} from './geo.
 // from the public side, even on a footprint wound the other way round.
 export function poster(mesh,p,u,y,w,index,face=1,color=0xffffff){
   const v=face===1?u:[-u[0],-u[1]]
+  if(mesh.edition)return localPrint(mesh,p,v,y,w,index,color,false)
   mesh.panel(p,v,y,w,w*1.5,color,T.bill,.496,.496,.002+(index%2)*.5,index<2?.502:.002)
 }
 
@@ -16,6 +18,7 @@ export function poster(mesh,p,u,y,w,index,face=1,color=0xffffff){
 // Inset the UVs by a few texels so the neighbouring sign cannot bleed in.
 export function mural(mesh,p,u,y,w,index,side=1,colour=0xffffff){
   const axis=side===1?u:[-u[0],-u[1]]
+  if(mesh.edition)return localPrint(mesh,p,axis,y,w,index,colour,true)
   mesh.panel(p,axis,y,w,w*.5,colour,T.illustration,.484,.236,.008+(index%2)*.5,.757-Math.floor(index/2)*.25)
 }
 
