@@ -1,6 +1,7 @@
 import {hash,random,dist2} from './geo.js'
 import {regionalGoods} from './stock/regional-food.js'
 import {merchantFor,canTrade,saleProduct} from './stock/merchants.js'
+import {costOf,bidFor,floatRange} from './stock/prices.js'
 import {withinReach} from './vicinity.js'
 import {transcribe} from './finds.js'
 import {companies} from './companies.js'
@@ -10,15 +11,8 @@ import {dyeLots,dyeKey,withDye} from './wardrobe/fabric-stack.js'
 
 // Neighbourhood exchanges have a fixed opening float, a request and a few
 // lines of stock. The machine can't restock by unloading a tile or a save.
-const price={camera:22,watch:14,compass:11,binoculars:17,wrench:8,cell:6,soap:3,radio:8,kit:12,service:15,
-  plasters:2,gauze:3,fieldPad:5,wristSplint:8,shinBrace:9,ribBrace:9,foilSheet:7,fingerTape:2,breather:3,
-  fuel:11,coat:14,boots:9,gloves:6,vest:13,trainers:7,pack:18,ruck:25,cargo:11,jacket:12,satchel:7,book:6,
-  yeast:2,salt:2,stockCube:2,honey:5,chicken:6,bacon:5,tuna:4,cream:4,nuts:4,nutSpread:5,oil:4,
-  satay:8,panChicken:8,chickenSoup:7,baconEggs:7,dal:7,pastaBake:8,barleyStew:7,pilaf:7,chowder:7,
-  steak:6,sausage:5,omelette:6,curry:9,soup:6,pie:7,tart:7,bandage:3,water:2,berries:2,wire:2,scrap:2,rag:1,cloth:2,seed:2,wood:2}
 export const tradable=k=>Object.hasOwn(items,k)&&canTrade(items[k])
-export const costOf=k=>price[k]||(items[k].value?Math.max(2,Math.round(1.4*items[k].value)):items[k].group==='Care'?5:3)
-export const bidFor=(ticket,k)=>Math.max(1,Math.floor(costOf(k)*.48))+(ticket.wanted===k?2:0)
+export {costOf,bidFor}
 
 export function localCounter(g){
   if(g.room&&(!g.room.counter||g.room.level))return null
@@ -47,7 +41,8 @@ export function marketDay(g,counter){
   const ordinary=shop?store.wares.filter(id=>!shop.products.includes(id)):store.wares
   draw(ordinary,6-Object.keys(shelf).length)
   const wanted=r.pick(store.wanted.filter(k=>!shelf[k]&&tradable(k)))
-  return {day,wanted,shelf,float:r.int(12,22)}
+  const [low,high]=shop?floatRange.supplier:floatRange.shop
+  return {day,wanted,shelf,float:r.int(low,high)}
 }
 const spares=(g,k)=>storedCount(k,g.bag,g.equip,g.testKit,g.loan,g.loanCount)
 export function saleList(g){

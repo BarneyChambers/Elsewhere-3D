@@ -350,11 +350,23 @@ function checkPapers(rows,items,civilian){
 
 function checkMerchants(data,shops,items,civilian){
   const path='supply.merchants'
-  fields(data,path,['counters','specialistCounters'])
+  fields(data,path,['counters','specialistCounters','prices','specialOrder','floatRange'])
+  const ids=Object.values(items).filter(canTrade).map(i=>i.id)
+  fields(data.prices,path+'.prices',ids)
+  for(const [id,cost] of Object.entries(data.prices))units(cost,path+'.prices.'+id)
+  units(data.specialOrder,path+'.specialOrder')
+  fields(data.floatRange,path+'.floatRange',['shop','supplier'])
+  for(const [kind,range] of Object.entries(data.floatRange)){
+    const p=path+'.floatRange.'+kind
+    const [low,high]=list(range,p,2)
+    units(low,p)
+    units(high,p)
+    need(high>=low,p,'opening till limits reversed')
+  }
   fields(data.counters,path+'.counters',['general',...Object.keys(shops)])
   const lines=new Set([...Object.values(venueLines),...Object.values(businessLines)])
   fields(data.specialistCounters,path+'.specialistCounters',[...lines])
-  for(const [kind,map] of Object.entries(data))for(const [key,row] of Object.entries(map)){
+  for(const kind of ['counters','specialistCounters'])for(const [key,row] of Object.entries(data[kind])){
     const p=path+'.'+kind+'.'+key
     fields(row,p,['label','wares','wanted'])
     text(row.label,p+'.label')

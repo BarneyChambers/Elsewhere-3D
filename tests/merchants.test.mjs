@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
-import {items} from '../src/items.js'
+import {items,preparations} from '../src/items.js'
 import {companies} from '../src/companies.js'
-import {marketDay,tradable,quote} from '../src/trade.js'
+import {prices,specialOrder,floatRange} from '../src/stock/prices.js'
+import {issued} from '../src/wardrobe/ratings.js'
+import {marketDay,tradable,quote,costOf,bidFor} from '../src/trade.js'
 import {restricted,stockFor} from '../src/local-stock.js'
 import {sourceIndex} from '../src/stock/sources.js'
 import {counters,specialistCounters,merchantFor} from '../src/stock/merchants.js'
@@ -32,6 +34,8 @@ test('every frontage sells six different items in its trade and orders a seventh
       assert.equal(advertised.length,6,profile.label)
       assert(profile.wanted.includes(today.wanted))
       assert(!today.shelf[today.wanted])
+      assert(today.float>=bidFor(today,today.wanted),profile.label)
+      assert(today.float>=floatRange.shop[0]&&today.float<=floatRange.shop[1])
       wanted.add(today.wanted)
       for(const k of advertised){
         assert(profile.wares.includes(k),profile.label+' / '+k)
@@ -53,7 +57,8 @@ test('branded counters reserve exactly one product, then fill out their own trad
     const g=player(),seen=new Set()
     if(business==='bicycle')assert.equal(merchantFor(f),specialistCounters.bicycle)
     for(g.day=1;g.day<=90;g.day++){
-      const {shelf}=marketDay(g,f),ids=Object.keys(shelf)
+      const {shelf,float}=marketDay(g,f),ids=Object.keys(shelf)
+      assert(float>=floatRange.supplier[0]&&float<=floatRange.supplier[1])
       assert.equal(ids.length,6,business)
       const special=ids.filter(k=>products.includes(k))
       assert.equal(special.length,1,business)
@@ -107,5 +112,47 @@ test('an older till is still playable but altered tickets cannot offer invalid g
   for(const id of ['vaultRation','comet','skylark','costume122','oldClamp']){
     g.bag={coins:500}
     assert(quote(g,{...ticket,shelf:{[id]:1}},id).error,id)
+  }
+})
+
+test('every tradable unit has a price, including the complete wardrobe and the rarest finds',()=>{
+  const wardrobe=new Set()
+  for(const k of Object.keys(items)){
+    const price=costOf(k),bid=bidFor({},k)
+    if(!tradable(k)){
+      assert.equal(price,0,k)
+      assert.equal(bid,0,k)
+      assert(!Object.hasOwn(prices,k))
+      continue
+    }
+    assert(Number.isSafeInteger(price)&&price>0,k)
+    assert(bid>=1&&bid<=price,k)
+    assert.equal(bidFor({wanted:k},k),bid+specialOrder)
+    assert(bid<=floatRange.supplier[0],k)
+    if(issued[k])wardrobe.add(price)
+  }
+  assert(wardrobe.size>=25)
+  assert(costOf('found_chefJacket')>costOf('found_toque'))
+  assert(costOf('found_plateCarrier')>costOf('found_chefJacket'))
+  assert(costOf('powerStation')>costOf('cell'))
+  assert(costOf('dijonChicken')>costOf('dijon'))
+  assert(costOf('wristSplint')>costOf('gauze'))
+  for(const k of ['__proto__','constructor','not-an-item'])assert.equal(costOf(k),0)
+})
+
+test('splitting ordinary materials cannot mint a profit at an unmarked counter',()=>{
+  for(const r of preparations){
+    if(r.fire||!tradable(r.id)||!Object.keys(r.cost).every(k=>tradable(k)))continue
+    const cost=Object.entries(r.cost).reduce((sum,[k,n])=>sum+costOf(k)*n,0)
+    assert(bidFor({},r.id)*r.n<=cost,r.id)
+  }
+})
+
+test('content export rejects prices for reserved goods, partial tables and impossible opening floats',()=>{
+  for(const edit of [m=>delete m.prices.apple,m=>m.prices.comet=1,m=>m.prices.found_chefJacket=1.4,
+    m=>m.specialOrder=-1,m=>m.floatRange.shop=[24,17],m=>m.floatRange.supplier=[0,10]]){
+    const data=contentCatalogue()
+    edit(data.supply.merchants)
+    assert.throws(()=>checkContent(data),/merchants/)
   }
 })

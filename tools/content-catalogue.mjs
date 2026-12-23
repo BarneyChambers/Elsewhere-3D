@@ -6,6 +6,7 @@ import {personalCargo} from '../src/delivery.js'
 import {paperStories} from '../src/papers.js'
 import {displays} from '../src/stock/displays.js'
 import {markets} from '../src/food/seasonings.js'
+import {prices,specialOrder,floatRange} from '../src/stock/prices.js'
 import {counters,specialistCounters} from '../src/stock/merchants.js'
 import {foodRates,importChance} from '../src/stock/regional-food.js'
 import {harvests} from '../src/stock/gathering.js'
@@ -36,7 +37,7 @@ export function contentCatalogue(){
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
       markets:{staples:markets,foodRates,importChance},
-      merchants:{counters,specialistCounters},
+      merchants:{counters,specialistCounters,prices,specialOrder,floatRange},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}
     },
