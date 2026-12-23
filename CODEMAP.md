@@ -583,6 +583,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Chinese park and street trees](src/chinese-trees.js)
 - **Source** [Chinese market stalls](src/chinese-market.js) · [market sheds, tiled canopies and lantern strings](src/chinese-market-roofs.js)
 - **Source** [Chinese market clocks](src/chinese-market-clock.js) · [bronze lotus fountains](src/chinese-market-lotus.js)
+- **Source** [Chinese market pergolas](src/chinese-market-pergolas.js) · [tea parasols and ceramics](src/chinese-market-parasols.js)
+- **Tests** [Chinese market shade](tests/chinese-market-shade.test.mjs)
 - **Tests** [Chinese market stalls](tests/chinese-market.test.mjs) · [Chinese market clocks and fountains](tests/chinese-market-hubs.test.mjs)
 - **Tests** [Chinese park courts](tests/chinese-parks.test.mjs) · [Chinese trees and distant foliage](tests/chinese-trees.test.mjs)
 - **Tests** [Chinese housing grounds](tests/chinese-grounds.test.mjs)

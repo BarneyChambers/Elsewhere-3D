@@ -77,7 +77,7 @@ export function furnishCourts(tile){
         if(type==='garden'&&r()<.54)lantern(tile,o)
       }
       if(type==='pergola')pergola(tile,o,r,style.pergola)
-      if(type==='cafe')parasol(tile,o,r,c)
+      if(type==='cafe')parasol(tile,o,r,c,style.parasol)
       if(type==='stall'){
         stall(tile,o,r,c,style,theme+i)
         if(style.shade)style.shade(tile,plan,o,gates,previous)
@@ -229,12 +229,13 @@ function pergola(tile,{p,u,id},r,cover){
   tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])
 }
 
-function parasol(tile,{p,u,id},r,c){
+function parasol(tile,{p,u,id},r,c,cover){
   const m=tile.base,n=tile.near,y=tile.h(p)
   m.pole(p,y-.18,3.61,.067,wood,T.wood,7,.048)
   m.pole(p,y+.017,.143,.46,iron,T.metal,9,.26)
   m.pole(p,y+3.36,.16,.122,gold,T.metal,8,.068)
-  for(let i=0;i<12;i++){
+  if(cover)cover(tile,p,u,y,c,id)
+  else for(let i=0;i<12;i++){
     const k=dir(i*TAU/12),j=dir((i+1)*TAU/12),a=add(p,k,2.32),b=add(p,j,2.32)
     const tone=i%2?c:cream
     m.tri(at(a,y+2.476),at(b,y+2.476),at(p,y+3.41),tone,T.cloth)

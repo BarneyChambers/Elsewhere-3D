@@ -3,6 +3,8 @@ import {T} from './surfaces.js'
 import {marketShed,marketString,timberStall} from './chinese-market-roofs.js'
 import {clockPavilion} from './chinese-market-clock.js'
 import {lotusBasin} from './chinese-market-lotus.js'
+import {marketPergola} from './chinese-market-pergolas.js'
+import {teaParasol} from './chinese-market-parasols.js'
 
 const enamel=0xede5cb,brass=0xd8ac5b,wood=0x583326,ink=0x1c3539
 const colours={
@@ -97,6 +99,8 @@ export function chineseMarket(city,theme){
   return {
     clock:u=>(tile,p,y)=>clockPavilion(tile,p,y,u,city),
     basin:u=>(tile,p,y,radius)=>lotusBasin(tile,p,y,radius,u,city),
+    pergola:(tile,p,u,y)=>marketPergola(tile,p,u,y,city,theme),
+    parasol:(tile,p,u,y,c,id)=>teaParasol(tile,p,u,y,c,id,city),
     shade(tile,plan,node,gates,previous){
       marketString(tile,node,previous,modern)
     },
