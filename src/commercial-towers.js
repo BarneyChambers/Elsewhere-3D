@@ -7,35 +7,27 @@ import {facadeSpace} from './facade-space.js'
 import {towerRibs} from './tower-envelope.js'
 import {boulevardCrown} from './arabian-towers.js'
 import {boulevardFront} from './arabian-offices.js'
+import {exchangeCrown} from './russian-crowns.js'
+import {exchangeGlass} from './russian-offices.js'
 
 // Real storeys stay inside the surveyed rectangle. The mechanical crown
 // starts above the last usable ceiling. The same rings define its street
 // mesh, roof exclusion and long-distance silhouette.
 export function officeCrown(a,p,plan,levels){
-  const {quarter:{region},ink,trim,c,variant}=a
+  const {quarter:{region},ink,variant}=a
+  if(region==='ru')return exchangeCrown(a,p,plan,levels)
   if(region==='zh')return chineseCrown(a,p,plan,levels)
   const tall=levels>=30
   const height=(tall?21:11)+variant*1.43
-  const sides=region==='ar'?[8,12,8,16][variant]:region==='ru'&&variant===3?8:4
+  const sides=[8,12,8,16][variant]
   const envelope=.94/Math.cos(Math.PI/sides)
   const bands=[[0,envelope]]
   const course=(y,w,mat,col,slope=0,dx=0)=>
     bands.push([height*y,w*envelope,mat,col,height*slope,dx])
-  const light=region==='ru'?0xbbd3ed:0xffb047
-  let feature='fin'
+  const light=0xffb047
   course(.039,1,T.louver,ink)
   course(.054,1,T.tube,light)
-  if(region==='ru'){
-    // Asymmetric cuts alternate over the business quarter. The slope is
-    // part of the mesh, so it still reads when seen from a side street.
-    const slope=[.62,.36,.79,.52][variant]
-    const step=variant%2?.265:.112
-    course(step,.97,T.curtain,c)
-    course(step+.022,.963,T.metal,trim)
-    course(1-slope,.81,T.curtain,c,slope,.09)
-    course(1.013-slope,.81,T.tube,light,slope,.09)
-    course(1.045-slope,.81,T.metal,ink,slope,.09)
-  }else feature=boulevardCrown(a,tall,light,course)
+  const feature=boulevardCrown(a,tall,light,course)
   return {p,u:plan.u,sides,bands,aspect:plan.span*.5,width:plan.depth*.5,feature,region,light}
 }
 
@@ -60,6 +52,12 @@ export function officeWall(tile,f,a,wall){
   const {trim,ink}=finance||a
   const m=tile.base,n=tile.near
   const high=levels>=20
+  if(region==='ru'){
+    exchangeGlass(tile,a,wall,gap)
+    if(high)envelope(a,f,wall,tile.blocks,(...args)=>m.quad(...args),true)
+    if(front&&wall.towerLobby)lobby(tile,a,wall,gap)
+    return
+  }
   const unit=len/cols
   const edge=region==='ar'?T.brass:T.metal
   const podium=high?2:1
@@ -91,10 +89,10 @@ export function officeWall(tile,f,a,wall){
     }
   }
   for(let i=podium+1;i<levels;i++){
-    const brace=region==='ru'?i%3===0:region==='zh'?i%8===0:i%6===0
+    const brace=region==='zh'?i%8===0:i%6===0
     const at=y+dy*i
     m.panel(q(len*.5,.07),u,at-.162,len,.261,seam,T.metal,len*.531,.139)
-    if(brace)course(at-.24,.407,.24,region==='ru'?trim:ink,edge)
+    if(brace)course(at-.24,.407,.24,ink,edge)
     if(high&&brace&&region==='ar')m.panel(q(len*.5,.249),u,at-.21,len,.086,trim,T.brass)
   }
   course(top-.24,.25,.28,ink)

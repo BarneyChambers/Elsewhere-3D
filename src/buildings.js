@@ -55,6 +55,7 @@ import {localTenant,fascia,storeType} from './regional-signs.js'
 import {perimeterBlock,streetOrder} from './russian-attics.js'
 import {courtArch} from './russian-passages.js'
 import {hoursBoard} from './russian-signs.js'
+import {exchangeNotice} from './russian-exchange.js'
 import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
@@ -764,7 +765,7 @@ export function building(tile,f){
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
-        if(glazed)officeWall(tile,f,regional,{...wall,flip,door,towerLobby,title:tenantTitle})
+        if(glazed)officeWall(tile,f,regional,{...wall,flip,door,posts,towerLobby,title:tenantTitle,type:facade?.type})
         else{
           articulateFacade(tile,f,fabric,style,wall,interior?.holes||[],posts)
           masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
@@ -790,8 +791,10 @@ export function building(tile,f){
           (arabic?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
-          const schedule=spot&&custom&&regional.quarter.region==='ru'&&hoursBoard(tile,door.tags,facade,spot)
-          if(spot&&!schedule){
+          const russian=spot&&facade&&(custom||glazed)&&regional.quarter.region==='ru'
+          const posted=russian&&(hoursBoard(tile,door.tags,facade,spot)||
+            regional.quarter.district==='exchange'&&exchangeNotice(tile,t,facade,spot))
+          if(spot&&!posted){
             const {w,centre}=spot
             n.box(q(centre,.079),y+1.47-w*.75-.044,w+.088,w*1.5+.088,.091,0x563020,T.wood,u)
             poster(n,q(centre,.131),u,y+1.47-w*.75,w,decor.ink,flip,0xf7dab9)

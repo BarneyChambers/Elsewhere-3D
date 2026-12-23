@@ -10,6 +10,8 @@ import {timberWall} from './russian-timber.js'
 import {perimeterBlock} from './russian-attics.js'
 import {perimeterWall} from './russian-perimeter.js'
 import {boulevardStone} from './commercial-towers.js'
+import {exchangeOffice} from './russian-exchange.js'
+import {stoneOffice} from './russian-offices.js'
 import {ringsIntersect} from './geo.js'
 
 // The room owns its openings and collision. Select one exterior for a
@@ -24,6 +26,7 @@ export function exterior(a,venue){
   if(timberHome(a?.quarter))return timberWall
   if(perimeterBlock(a?.quarter))return perimeterWall
   if(!venue&&a?.quarter?.region==='ar'&&a.quarter.district==='boulevard'&&!a.glazed)return boulevardStone
+  if(exchangeOffice(a?.quarter)&&!a.glazed)return stoneOffice
 }
 
 // A folded or L-shaped frontage can face its own return. Test the actual

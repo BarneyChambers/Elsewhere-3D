@@ -4,6 +4,7 @@ import {estateApartment,estateOutline} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
 import {T} from './surfaces.js'
+import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {portOutline} from './arabian-port.js'
@@ -62,6 +63,12 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
+  if(exchangeOffice(a?.quarter)){
+    if(levels<4)return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w)exchangeOutline(a,{...w,top:base+height},exchangeFinish(a,fabricFor(f.tags)),origin,vertex,indices)
+    return
+  }
   const perimeter=perimeterBlock(a?.quarter)
   if(perimeter&&a.tex!==T.siding){
     if(levels<2)return
