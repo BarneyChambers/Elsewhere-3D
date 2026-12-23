@@ -1,11 +1,14 @@
 import {cityAt} from './regions.js'
 import {parkPlan} from './park-plans.js'
+import {russianPark} from './russian-park.js'
+import {russianPaving} from './russian-park-paving.js'
 import {chineseCourt} from './chinese-park-courts.js'
 import {parkPaving as chinesePaving} from './chinese-park-paving.js'
 import {arabianPark} from './arabian-park.js'
 import {arabianPaving} from './arabian-park-paving.js'
 
 const styles={
+  ru:{court:russianPark,paving:russianPaving},
   zh:{court:chineseCourt,paving:chinesePaving},
   ar:{court:arabianPark,paving:arabianPaving},
 }
