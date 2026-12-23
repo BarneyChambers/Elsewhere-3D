@@ -10,6 +10,11 @@ export function droppedKerb(tile,f){
   if(adjusted&&!landing)return
   const u=landing?.u||f.ramp.u,v=normal(u),w=landing?landing.half*2:1.76
   const p=landing?.centre||add(f.p[0],v,.36*f.ramp.side)
+  tactilePaving(tile,p,u,w)
+}
+
+export function tactilePaving(tile,p,u,w){
+  const v=normal(u)
   tile.base.drape(tile,p,u,.024,w,.66,0xd1a961,T.slab)
   const count=Math.floor((w*.5-.074)/.187)
   for(const y of [-.162,.016,.194])for(let i=-count;i<=count;i++){

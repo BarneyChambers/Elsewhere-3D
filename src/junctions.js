@@ -1,3 +1,4 @@
+import {approachFinish} from './roundabout-paving.js'
 import {fitRamps} from './junction-ramps.js'
 import {nodeLines} from '../Elsewhere/src/topology.js'
 import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
@@ -289,6 +290,7 @@ export function planJunctions(fs,box){
   // the ordinary junction solver and reserve the outer end of each mouth.
   const circles=fs.filter(f=>f.circle&&hits(f.circle.box,pad(box,6))).map(f=>({
     ...f.circle,circle:true,surface:'fresh_asphalt',id:f.id,
+    arms:f.circle.arms.map(a=>approachFinish(a,roads)),
     corners:f.circle.corners.map(c=>({...c,walkA:true,walkB:true}))
   }))
   if(roads.length<2)return circles
