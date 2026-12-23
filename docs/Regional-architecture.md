@@ -110,7 +110,7 @@ JS
 
 [The district planner](../Elsewhere/src/districts.js) chooses one programme per block using the settlement, land use, slope, water, growth and distance to the centre. The atlas records the region, district and building form on each participating parcel in `elsewhere:district`. The small map packet, exports and walkable sectors consume the same decision. The construction record continues to specify materials, footprint, foundation and roof.
 
-During redevelopment, inherited frontages hold their place beside tram stops, harbours and older courts. Existing shops, terraces and workshops can keep their floors and circulation. Larger plots can take a new court, slab or residential tower. Office groups require a commercial block near the centre with at least three eligible sites. Each of these must have a frontage and depth of at least 14 metres, an area of at least 265 square metres and centres at least 24 metres apart. When a group fits, the tallest building gets 30–34 occupied storeys. [The game](../src/commercial-towers.js) adds the mechanical crown and fits the façade to the working windows.
+During redevelopment, inherited frontages hold their place beside tram stops, harbours and older courts. Existing shops, terraces and workshops can keep their floors and circulation. Larger plots can take a new court, slab or residential tower. Office groups require a commercial block near the centre with at least three eligible sites. Each of these must have a frontage and depth of at least 14 metres, an area of at least 265 square metres and centres at least 24 metres apart. In the first version the tallest building in each group had 30–34 occupied storeys. [The game](../src/commercial-towers.js) adds the mechanical crown and fits the façade to the working windows.
 
 We repeated the draw above with generator `573696051d64`. Among **157,996 buildings**, 783 were glass offices of 20 or more storeys. Each of the 62 eligible cities contained a cluster of at least three, including at least one reaching 30 storeys. The 180 smaller settlements had no skyscrapers.
 
@@ -123,6 +123,41 @@ We repeated the draw above with generator `573696051d64`. Among **157,996 buildi
 For the new counts, use the same draw and group the deduplicated parcels by town. Count `building:material=glass` with `building:levels` of at least 20 and 30. [The game test](../tests/business-districts.test.mjs) also checks three original reference cities outside this draw. It compares crown vertices, the street door and each glass opening up to the top floor. The route visibility and independent recognition studies below are separate checks.
 
 The new world changes some addresses and floor plans. Use the matching older build for native backups. To try a local run on the new map, accept a separate copy and check your location and supplies. Multiplayer peers need the same build.
+
+### Office avenues and approaches
+
+Start a fresh Explore walk from the local game. Each link places the player on a pavement, facing the business district. The clock and clear weather start frozen.
+
+| Starting street | Noon | Midnight |
+| --- | --- | --- |
+| 建设南路 · 高湾 | [Walk in](http://127.0.0.1:4173/?visit=skyline-zh) | [After dark](http://127.0.0.1:4173/?visit=skyline-zh-night) |
+| проспект Верхновск · Малинка | [Walk in](http://127.0.0.1:4173/?visit=skyline-ru) | [After dark](http://127.0.0.1:4173/?visit=skyline-ru-night) |
+| طريق وادي السرو · بئر الجبل | [Walk in](http://127.0.0.1:4173/?visit=skyline-ar) | [After dark](http://127.0.0.1:4173/?visit=skyline-ar-night) |
+
+With atlas `b577f6796e6b` we kept the existing centres and surveyed commercial blocks along their approaches. The planner looks for long road frontages, limits the number of satellite groups and favours gaps in the skyline. A narrow building can only carry a shorter crown. The leading address can reach 56 occupied floors. Neighbours step down to 20–27 floors. A fourth tower is possible on a large Chinese office block.
+
+We repeated the 270-site draw in the same 800 m square per settlement. The roundabout build (`76180ce2600f`) and this build each contained 157,975 buildings with the same IDs and footprints. The 116,459 homes also kept their material, use, district and storey count. None of the 180 smaller towns and villages gained a skyscraper.
+
+| City sample | Glass offices of 20+ floors before → after | Of those, 30+ floors before → after | Tallest now |
+| --- | ---: | ---: | ---: |
+| Chinese | 381 → 429 | 113 → 144 | 52 |
+| Russian | 141 → 165 | 47 → 55 | 46 |
+| Arabic | 261 → 265 | 87 → 88 | 49 |
+
+A second test used a wider area around the 62 eligible cities plus the three reference cities. We picked ten routes per city from the road network alone. Each starts near one of ten equally spaced bearings on a 900 m ring, with a rotation derived from the seed and town ID. The pedestrian route heads towards the connected street node near the centre. All 650 routes, including their start and end points, stayed identical across the two builds.
+
+The player walked the routes in Explore with normal movement and streamed collision. We sampled the eye position and heading every five metres. A sightline counted if it lasted for three samples in a row at least 400 m from the city centre. The check requires a glass tower within 1,120 m, within 36.5° of the direction of travel, at least 2.58° high and 0.86° wide. Four of seven horizontal rays must each clear more than 19 m of façade above other buildings. Average exposed height must also reach 19 m.
+
+| Region | Routes | Earlier noon | New noon | New midnight |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese | 310 | 224 | 296 | 296 |
+| Russian | 130 | 91 | 121 | 121 |
+| Arabic | 210 | 200 | 208 | 208 |
+| All | 650 | 515 | 625 | 625 |
+
+All 65 cities reached eight qualifying routes out of ten in both runs, up from 41 at noon. One route in 景洲 lost its early view. Its first qualifying sample moved from 439 m to 395 m from the centre. The player brushed water briefly on one route in Соколово in both builds. All routes finished. [A separate test](../tests/business-districts.test.mjs) walks through a shop in 高湾, climbs to floor 52, resumes a save and walks back out.
+
+These counts measure lines of sight. The building test ignores foliage, fog, illumination, fine foreground objects and hills between the observer and the tower. It produces the same result by day and by night at the same positions. Visual recognition still needs the independent review below.
 
 ## Street studies
 

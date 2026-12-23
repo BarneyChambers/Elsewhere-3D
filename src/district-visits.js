@@ -3,14 +3,17 @@
 // the position or clock of an existing survivor.
 const seed='Salt-1XQQGTC'
 const streets=[
-  ['zh','高湾','上岭南路',3725679.62384,-4977928.32333,-2.37702,-.695],
-  ['ru','Малинка','Новая улица',3968171.81446,-1348931.26781,-1.97249,-.403],
-  ['ar','بئر الجبل','طريق الزيتون',-12171397.50027,3331127.79105,-2.21333,-.416]
+  ['district-zh','高湾','上岭南路',3725679.62384,-4977928.32333,-2.37702,-.695],
+  ['district-ru','Малинка','Новая улица',3968171.81446,-1348931.26781,-1.97249,-.403],
+  ['district-ar','بئر الجبل','طريق الزيتون',-12171397.50027,3331127.79105,-2.21333,-.416],
+  ['skyline-zh','高湾','建设南路',3725905.55609,-4977337.13545,-0.392,-.096],
+  ['skyline-ru','Малинка','проспект Верхновск',3968540.39210,-1348741.60575,-1.345,-.096],
+  ['skyline-ar','بئر الجبل','طريق وادي السرو',-12170833.43209,3330550.85738,-1.534,-.096]
 ]
 export const districtVisits=new Map()
-for(const [lang,town,street,x,z,yaw,pitch] of streets){
+for(const [visit,town,street,x,z,yaw,pitch] of streets){
   for(const night of [false,true]){
-    const key='district-'+lang+(night?'-night':'')
+    const key=visit+(night?'-night':'')
     districtVisits.set(key,{seed,town,street,point:[x,z],yaw,pitch,night})
   }
 }

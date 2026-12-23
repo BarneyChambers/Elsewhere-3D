@@ -30,5 +30,6 @@ export function towerForm(a,levels){
     return form==='slope'&&[0,3].includes(a.variant)?'sail':form
   }
   const local=city.port&&!city.hot?2:city.humid?1:city.arid?4:0
-  return landmarks[(34-levels+phase%3+local+5)%landmarks.length]
+  const index=(34-levels+phase%3+local)%landmarks.length
+  return landmarks[(index+landmarks.length)%landmarks.length]
 }

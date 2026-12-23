@@ -73,7 +73,7 @@ function frontage(levels,variant,roads=[]){
 }
 
 test('stone piers, friezes and folded corners stay off every real doorway and curtain wall pane',()=>{
-  for(const levels of [6,27,32])for(let i=0;i<4;i++){
+  for(const levels of [6,27,32,49,56])for(let i=0;i<4;i++){
     const {wall,labels,meshes}=frontage(levels,i)
     const {mid,dw,windows,door}=wall
     const cuts=[...windows,{x:mid,w:dw,base:0,h:2.37}]
