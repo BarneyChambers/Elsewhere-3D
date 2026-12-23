@@ -1,3 +1,4 @@
+import {vehicleLine} from '../stock/transport.js'
 import {cyclePlan} from './plan.js'
 import {parkSide,bikeBounds,restAngle} from './balance.js'
 import {carBounds} from '../range.js'
@@ -76,7 +77,7 @@ export function parkCycles(tile,out){
     else if(v.basket){
       // Rare obstructed pitches still carry their original searchable loot.
       tile.prop('box',v.p,u,v.y,0x95764c,0,.64)
-      tile.loot(v.basket,v.p,v.y+.28,'bag','Bicycle basket')
+      tile.loot(v.basket,v.p,v.y+.28,'bag','Bicycle basket',undefined,{roadStock:vehicleLine(v)})
     }
   }
   // Reserve the space occupied by the fallen frame only after choosing

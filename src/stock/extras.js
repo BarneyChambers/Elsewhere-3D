@@ -4,6 +4,7 @@ import {addRecording,recordingOdds,recordings} from '../recordings.js'
 import {deliveryStock,cargoFor} from '../delivery.js'
 import {homes,wild,shopChances,motoring} from './fixtures.js'
 import {storageBonus,storageDraw,hasStorageDraw} from './supplies.js'
+import {transportFor} from './transport.js'
 import {salesFittings} from './specialties.js'
 
 const delivery={clothes:1,office:5,coffee:3,auto:0,electronics:7,hardware:2,gift:4,grocery:6}
@@ -22,6 +23,8 @@ export const extraLuggage=f=>f.workwear==='rail'||f.workwear==='wardrobe'
 // One decision for the rolling code and the map. It describes possibilities
 // only. A private roll, address or seed is never needed to list them.
 export function extrasFor(f,pool){
+  const transport=transportFor(f)
+  if(transport)return {transport,cargo:cargoFor(f),recording:recordingOdds(f)}
   const {place,fitting,kind}=f
   const main=fitting==='shelf'||fitting==='dispatch'
   const goods=shelves.has(fitting)&&!f.post&&!f.issue

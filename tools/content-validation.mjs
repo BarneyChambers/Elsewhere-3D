@@ -1,4 +1,8 @@
 import {areas,dressingOrder} from '../src/care.js'
+import {cycles} from '../src/cycles/catalogue.js'
+import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transport.js'
+import {recordings} from '../src/recordings.js'
+import {personalCargo} from '../src/delivery.js'
 import {souvenirs} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
 import {hasDisplayModel} from '../src/display-models.js'
@@ -20,7 +24,7 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/7'
+export const contentFormat='elsewhere3d.content/8'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -251,9 +255,58 @@ function checkAssortment(row,path,civilian){
   }
 }
 
+function checkTransport(t,companies,items,civilian){
+  const root='supply.transport'
+  fields(t,root,['bodyLoads','cycleLoads','companyRuns','personalCargo','vehicleStock'])
+  fields(t.vehicleStock,root+'.vehicleStock',Object.keys(vehicleStock))
+  const visited=new Set()
+  for(const [field,expected] of Object.entries({bodyLoads,cycleLoads})){
+    const path=root+'.'+field
+    fields(t[field],path,Object.keys(expected))
+    for(const [key,value] of Object.entries(t[field])){
+      need(value===expected[key],path+'.'+key,'wrong vehicle assignment')
+      visited.add(value)
+    }
+  }
+  const heaviest=ids=>Math.max(...ids.map(k=>items[k].weight))
+  const shipment=new Map()
+  need(companies.length===companyRuns.length,root+'.companyRuns','missing supplier')
+  for(const [i,value] of list(t.companyRuns,root+'.companyRuns',companyRuns.length).entries()){
+    need(value===companyRuns[i],root+'.companyRuns['+i+']','wrong supplier assignment')
+    visited.add(value)
+    shipment.set(value,heaviest(companies[i].stock)+heaviest(companies[i].products))
+  }
+  const owner=list(t.personalCargo,root+'.personalCargo',personalCargo.length)
+  for(const [i,ids] of owner.entries()){
+    const path=root+'.personalCargo['+i+']'
+    civilian(ids,path)
+    for(const id of ids)need(personalCargo[i].includes(id),path,'wrong owner for '+id)
+  }
+  const tapes=recordings.map(r=>r.id)
+  civilian(tapes,root+'.recordings')
+  // Respect the smallest luggage space even before a first search. Use a
+  // worst-case skilled draw, full bundle, recording and optional freight.
+  const recording=heaviest(tapes),personal=heaviest(owner.flat())
+  const pedals=new Set(cycles.filter(c=>c.pedal).map(c=>t.cycleLoads[c.key]))
+  for(const [id,row] of Object.entries(t.vehicleStock)){
+    const path=root+'.vehicleStock.'+id
+    need(visited.has(id),path,'unassigned vehicle stock')
+    fields(row,path,['kind','name','stock','draws','extra'])
+    need(row.kind===vehicleStock[id].kind,path+'.kind','wrong vehicle class')
+    text(row.name,path+'.name')
+    checkAssortment(row,path,civilian)
+    const bundle=Math.max(...row.extra.choices.map(({items:bag})=>
+      Object.entries(bag).reduce((mass,[key,n])=>mass+items[key].weight*n,0)))
+    const base=heaviest(Object.keys(row.stock))*(row.draws[1]+1)
+    const extra=row.kind==='bag'?0:personal+(shipment.get(id)??0)
+    const limit=pedals.has(id)?3:row.kind==='bag'?5:15
+    need(base+bundle+extra+recording<=limit+1e-6,path,'can exceed luggage capacity')
+  }
+}
+
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','harvests','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','transport','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -319,6 +372,7 @@ function checkSupply({items,supply:s}){
     civilian(c.stock,path+'.stock')
     civilian(c.products,path+'.products',2)
   }
+  checkTransport(s.transport,s.companies,items,civilian)
   const assigned=new Set()
   for(const [id,stall] of record(s.stalls,'supply.stalls')){
     const path='supply.stalls.'+id

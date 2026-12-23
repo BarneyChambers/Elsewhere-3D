@@ -136,6 +136,7 @@ export const categories=Object.keys(sections)
 export const collection=[...bodies,...cycles]
 export const typeFor=key=>bodyIndex.get(key)??cycleIndex.get(key)
 const models=bodies.map(b=>range.filter(m=>m.model===b.model&&b.styles.includes(m.style)))
+export const compatibleSeries=type=>models[bodies.indexOf(type)]
 const hex=n=>n.toString(16).padStart(8,'0')
 
 // A two-word stamp keeps text seeds portable across file URLs, save files
@@ -152,7 +153,7 @@ const randomAt=(stamp,key)=>roll(hash(key,parseInt(stamp.slice(0,8),16)),parseIn
 export function buildOrder(seed,key,paint){
   const stamp=fingerprint(seed)
   const type=typeFor(key)??bodies[Math.floor(randomAt(stamp,'body')*bodies.length)]
-  const pool=models[bodies.indexOf(type)]
+  const pool=compatibleSeries(type)
   const variant=type.kind?bikeSlot:pool[Math.floor(randomAt(stamp,'line/'+type.key)*pool.length)].number
   const scheme=Number.isInteger(paint)&&schemes[paint]?paint:
     type.palette[Math.floor(randomAt(stamp,'enamel/'+type.key)*type.palette.length)]
@@ -245,6 +246,7 @@ const streets=[
   {sport:'hatch hatch rally',city:'kei mini micro hatch trike hatch',raid:'rally hatch',race:'rally hatch hillclimb',tour:'hatch kei mini',flare:'rally hatch hillclimb'}
 ]
 const business=['sedan','estate','panel panel plumber post','pickup box flatbed']
+export const streetPool=line=>streets[line.model][line.style]
 const streetKeys=new Set([...streets.flatMap(s=>Object.values(s)),...business].join(' ').split(' '))
 const salvage=['sedan hatch fastback','suv overland scout','pickup stepside','panel surf']
 export const coachID=v=>typeof v.source==='string'?v.source:String(v.id??'')
@@ -262,7 +264,7 @@ export function factoryOrder(v,wreck=false){
   const stamp=fingerprint(id+'/'+line.number+(wreck?'/salvage':''))
   const garage=id.endsWith('/garage-car')&&!wreck
   const pool=(wreck?salvage[(v.model||0)%4]:garage&&k===3?'pickup stepside pickup':
-    (v.operator!=null||v.fleet)&&business[k]||streets[k][line.style]).split(' ')
+    (v.operator!=null||v.fleet)&&business[k]||streetPool(line)).split(' ')
   const key=pool[Math.floor(randomAt(stamp,'body')*pool.length)]
   const {palette}=bodyIndex.get(key)
   const scheme=schemes[v.scheme]?v.scheme:

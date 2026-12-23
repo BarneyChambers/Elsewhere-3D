@@ -1,3 +1,4 @@
+import {vehicleLine} from './stock/transport.js'
 import {isBike} from './cycles/catalogue.js'
 import {assignSeries} from './range.js'
 import {paintRoll} from './paint-range.js'
@@ -66,7 +67,13 @@ export function shipment(operator,otherwise='Car boot'){
   const shop=companies[operator]
   return shop?{operator,name:shop.name+' · '+shop.crate}:{name:otherwise}
 }
-const keepsakes=[
+// Static shells and the same wreck after a collision use identical
+// supply IDs and the original salvage body selection.
+export function wreckShipment(v){
+  return {...shipment(v.operator),roadStock:vehicleLine(v,true)}
+}
+
+export const personalCargo=[
   ['reel0','postcard','coins','ticket','flask','roadbook'],
   ['silk','ticket','perfume','slides','coins','soda'],
   ['compass','camera','flask','roadbook','matches','binoculars'],
@@ -76,7 +83,7 @@ const keepsakes=[
 ]
 export function cargoFor(f){
   if(f.kind!=='car')return
-  const personal=f.vehicle&&keepsakes[f.model-4]
+  const personal=f.vehicle&&personalCargo[f.model-4]
   const shop=Number.isInteger(f.operator)?companies[f.operator]:undefined
   if(personal||shop)return {personal,shop}
 }
@@ -95,8 +102,10 @@ export function deliveryStock(f,stock,seed,cargo=cargoFor(f)){
 // The initial freight is part of the vehicle's mass even before the first
 // transfer. Searching or painting a vehicle later never rerolls the cargo.
 export function manifest(v){
-  if(isBike(v))return {id:'boot/'+v.id,vehicle:v.id,kind:'bag',storage:true,stockId:v.basket}
-  return {id:'boot/'+v.id,vehicle:v.id,kind:'car',storage:true,operator:v.operator,...(v.model>=4?{model:v.model}:{})}
+  const common={id:'boot/'+v.id,vehicle:v.id,storage:true,roadStock:vehicleLine(v)}
+  if(isBike(v))return {...common,kind:'bag',stockId:v.basket}
+  const classic=v.model>=4&&(v.variant==null||v.variant===v.model)
+  return {...common,kind:'car',operator:v.operator,...(classic?{model:v.model}:{})}
 }
 export function loadCargo(g,v){
   const f=manifest(v)

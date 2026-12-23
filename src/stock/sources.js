@@ -1,5 +1,8 @@
 import {souvenirs,souvenirAt} from '../souvenirs.js'
 import {venues} from '../venues/sites.js'
+import {tableItems} from './drop-table.js'
+import {roadFinder} from './road-guide.js'
+import {vehicleStock} from './transport.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
 import {displays} from './displays.js'
@@ -69,7 +72,7 @@ function clothingIds(line){
 const inventoryBy=(catalogue,identify)=>Object.fromEntries(Object.entries(catalogue)
   .map(([key,entry])=>[key,[...new Set(identify(entry))]]))
 const uniforms=inventoryBy(ranges,clothingIds)
-const tableItems=t=>[...Object.keys(t.stock),...t.extra.choices.flatMap(c=>Object.keys(c.items))]
+const vehicleItems=inventoryBy(vehicleStock,tableItems)
 const specialtyItems=inventoryBy(specialties,tableItems)
 const harvestItems=inventoryBy(harvests,t=>[...tableItems(t),...Object.keys(t.regrowth)])
 const loose=offer=>offer.stock.flatMap(bundle=>bundle.split(' '))
@@ -110,6 +113,10 @@ export function sourceIndex(){
   for(const [key,ids] of Object.entries(stallItems))add(ids,'Street stalls',stalls[key].name)
   for(const ids of Object.values(homes))add(ids,'Look in','Household shelves')
   add(storageDraw,'Look in','Clothes rails and bags')
+  for(const [key,ids] of Object.entries(vehicleItems)){
+    const row=vehicleStock[key]
+    add(ids,row.kind==='car'?'Vehicle boots':'Bikes',row.name)
+  }
   for(const [model,{tune}] of classics.entries()){
     const cargo=cargoFor({kind:'car',vehicle:true,model:model+4})
     if(cargo?.personal)add(cargo.personal,'Vehicle boots',tune.name)
@@ -177,15 +184,18 @@ export function surfaceGoods(f,regrown=false){
   const souvenir=souvenirAt(f)
   if(line)return specialtyItems[line].concat(clothes??[],tools??[],souvenir??[])
   const pool=fixtureStock(f)
-  const ids=[...(pool??own(yardItems,f.kind)??own(pools,f.kind)??[])]
+  const plan=extrasFor(f,pool)
+  const ids=[...(plan.transport?vehicleItems[plan.transport]:pool??own(yardItems,f.kind)??own(pools,f.kind)??[])]
   if(clothes)ids.push(...clothes)
   if(tools)ids.push(...tools)
-  possibleExtras(extrasFor(f,pool),ids)
+  possibleExtras(plan,ids)
   if(souvenir)ids.push(souvenir)
   return ids
 }
 
-export function supplyLeads(g){
+// Index the neighbourhood once per visit, even on every keystroke. Read
+// the streets again before pinning, since another player can drive away.
+export function supplyFinder(g){
   const spots=g.space?.nearby?nearbySources(g,surfaceGoods):new Map()
   const m=g.mission
   if(m?.shipment&&m.cache&&m.cachePos&&!m.claimed&&!Object.hasOwn(g.cache,m.cache)){
@@ -193,5 +203,8 @@ export function supplyLeads(g){
       distance:dist2(g.p,m.cachePos)}
     for(const id of ['warden','ammo','fuse','cell'])if(target.distance<(spots.get(id)?.distance??Infinity))spots.set(id,target)
   }
-  return spots
+  return roadFinder(g,spots,surfaceGoods)
+}
+export function supplyLeads(g,query=''){
+  return supplyFinder(g)(query)
 }

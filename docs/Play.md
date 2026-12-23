@@ -281,9 +281,13 @@ Hold **Shift** while aiming through any sight or over your shoulder to stop sway
 
 Press **Tab → Find items** to search by name, use, outfit or workplace. Try **chef outfit** for the toque, jacket, trousers and clogs. Select a piece to see the rest of the set and how many you’re carrying. Search a restaurant kitchen for a clean uniform or take the clothes from a fallen chef.
 
+You can also search for a vehicle by its name or body, such as **Polar Run**, **Ambulance** or **Baker’s bicycle**. One model can have several bodies. Select **Nearby sources** for parked vehicles with the right body or company livery. Mark one on the map, stand beside it and use **Vehicle storage** (**O** by default). A marker shows where to try. You still have to open the boot or basket to see what’s inside.
+
 Look in **Find items → Keepsakes** for 100 personal objects, one for each of the buildings in the postcard collection. A playhouse has a painted mask on its main shelf. A weightlifting gym has a miniature kettlebell. In an underground bunker look for the expedition reserve. All can be sold at a trade counter. An old save keeps the contents of places you’ve already searched.
 
 Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
+
+Look at the vehicle itself. Ambulances carry dressings, refrigerated trucks carry chilled food, recovery trucks can carry spares and jacks, and touring bikes can carry a coffee flask. Repainting a van leaves its original cargo intact.
 
 Search for a company name to see what it ships in its vans. For a classic car, try **Mistral GT** to see what its owner might keep in the boot. Matching places can carry those items even when a particular shelf or vehicle turns out to be empty.
 

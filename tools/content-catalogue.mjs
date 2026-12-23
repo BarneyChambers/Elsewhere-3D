@@ -1,6 +1,8 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transport.js'
+import {personalCargo} from '../src/delivery.js'
 import {displays} from '../src/stock/displays.js'
 import {harvests} from '../src/stock/gathering.js'
 import {items,preparations,skills} from '../src/items.js'
@@ -28,6 +30,7 @@ export function contentCatalogue(){
     supply:{
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,
+      transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}
     },
@@ -44,6 +47,7 @@ export function checkContent(data=contentCatalogue()){
     count(data.items)+' items',Object.values(data.items).filter(it=>it.souvenir).length+' keepsakes',
     data.recipes.length+' recipes',count(data.supply.pools)+' pools',
     count(data.supply.shops)+' shops',count(data.supply.departments.specialties)+' specialties',
+    count(data.supply.transport.vehicleStock)+' vehicle assortments',
     count(data.supply.departments.displays)+' table displays',count(data.supply.harvests)+' harvests',count(data.supply.homes)+' households',
     data.occupations.groups.reduce((n,g)=>n+g.outfits.length,0)+' occupations',
     count(data.dialogue.profiles)+' contacts',count(data.dialogue.replies)+' replies',
