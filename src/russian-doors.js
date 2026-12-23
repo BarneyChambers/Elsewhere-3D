@@ -77,3 +77,41 @@ export function cottageDoor(kind){
   }
   return m.bake()
 }
+
+const halls={bottle:0x273f34,mahogany:0x622e22,walnut:0x553422}
+export const hallLeaves=Object.keys(halls)
+
+// A panelled hall door with a pair of reeded lights, brass kick plate
+// and diamond grilles. Both faces follow the existing single hinge.
+export function hallDoor(kind){
+  const m=new Batch(),u=[1,0],w=1.42,c=w*.5
+  const door={a:[0,0],out:[0,1],u,y:0,w}
+  const wood=halls[kind],light=scale(wood,1.512),dark=scale(wood,.617)
+  const brass=0xa7824c
+  m.box([c,0],0,w,doorHeight,.082,wood,T.woodwork,u,true)
+  for(const s of [-1,1]){
+    const rect=(x,y,b,h,d,col,t=T.woodwork)=>m.panel([x,d*s],u,y,b,h,col,t,b,h)
+    rect(c,.035,w-.079,.114,.047,brass,T.brass)
+    for(const side of [-1,1]){
+      const mid=c+side*.307
+      rect(mid,.216,.557,.774,.044,dark)
+      rect(mid,.251,.491,.704,.047,light)
+      rect(mid,.277,.439,.656,.051,wood)
+      rect(mid,1.264,.551,.971,.044,dark)
+      rect(mid,1.305,.474,.882,.047,light)
+      rect(mid,1.336,.416,.827,.051,0x658282,T.frosted)
+      const p=(x,h,l)=>[mid+x,h+l,s*.058]
+      for(const dir of [-1,1])for(const b of [1.358,2.136]){
+        const x=.192*dir
+        m.quad(p(0,b,-.016),p(x,1.75,-.016),p(x,1.75,.016),p(0,b,.016),brass,T.brass)
+      }
+      rect(mid,1.336,.022,.827,.064,dark,T.metal)
+    }
+    const {p:[x,z],y}=doorHandle(door,0,s)
+    rect(x,y-.118,.132,.221,.05,brass,T.brass)
+    m.beam([x+.044,y,.051*s],[x+.044,y,z],.026,brass,T.brass,7)
+    m.beam([x+.069,y,z],[x-.133,y,z],.025,0xbf985f,T.brass,8,.019,true)
+    rect(x,y-.073,.026,.044,.061,steel,T.metal)
+  }
+  return m.bake()
+}
