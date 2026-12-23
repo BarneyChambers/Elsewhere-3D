@@ -393,6 +393,10 @@ export function regionalWindow(tile,a,w,k,x,width,height,y,level){
 export function dressWall(tile,f,a,w,signsOnly=false){
   w.open=openFace(tile,f,w)
   w.plaza=!w.front&&w.open&&w.store&&w.len>4.28&&w.facing<-.71
+  if(a.glazed){
+    if(w.open&&(w.front||w.plaza))streetSigns(tile,a,w)
+    return
+  }
   if(a.medina)return medinaWall(tile,a,w)
   if(a.chinese)return chineseWall(tile,a,w,f.p)
   // New construction supplies its own joinery. Keep the tenant's regional

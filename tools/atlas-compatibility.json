@@ -1,8 +1,8 @@
 {
-  "generator": "9b8927b2f59c1b311939710d1955919fcfee076c6f426f20e731777bbed30db9",
+  "generator": "573696051d648012ab1715cdde6766e191733ed1d4078acd7d6836a26538897d",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Bridge approaches, nearby side streets and their plots can move onto dry ground. A school entrance may shift to face its existing crossing. The save format stays the same. Open native backups in their matching build. Confirm a separate copy to continue an older local run and use matching builds for multiplayer."
+  "review": "District redevelopment can change plots, floors, entrances and containers in Chinese, Russian and Arabic language zones. Native backups keep their original world and must open in that build. To try an older local run in this generator, confirm a separate copy and check the player's position and supplies. Save schema is unchanged. Use matching builds for multiplayer."
 }

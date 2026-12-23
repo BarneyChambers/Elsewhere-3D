@@ -3,6 +3,8 @@ import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
 import {riverProximity} from '../Elsewhere/src/drainage.js'
 import {hash,clamp,centroid,dist2,scale} from './geo.js'
+import {districtFor} from '../Elsewhere/src/districts.js'
+import {districtPalette} from './district-palette.js'
 import {buildingHeight} from '../Elsewhere/src/grade.js'
 import {T} from './mesh.js'
 
@@ -158,6 +160,8 @@ export function architecture(w,f,p=centroid(f.p)){
   const ink=join[(seed>>>9)%join.length]
   const style={city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
     c:scale(paint[pigment],shade),trim:trim[(seed>>>4)%trim.length],roof:roofs[(seed>>>7)%roofs.length]}
+  const quarter=districtFor(t)
+  if(quarter)return districtPalette(style,quarter,t['building:material'])
   if(medinaAt(city,p)&&!(+t['building:levels']>=7)){
     const fields=city.port?whitewash:city.mountain?ochres:sandstone
     const tone=(street%fields.length+(seed>>>12)%3)%fields.length

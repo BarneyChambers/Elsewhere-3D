@@ -142,7 +142,7 @@ export const destinations={
   towelBar:[0,"p0/0/0/ward/2t~bbaaaba/lot5-0",3,57.539262,122.034266,0.383732,0.138304,"Châteay Centre"],
   typewriter:[0,"p0/0/0/ward/2t~bbaaaba/lot1-0",3,16.503492,98.447104,-0.812337,0.302519,"24 Rue de Neuvaumont"],
   umbrellaStand:[0,"p0/0/0/ward/2t~bbaaabb/lot1-0",3,57.225271,182.720652,-2.848408,0.377092,"37 Rue de Rosaumont"],
-  wainscot:[2,"p0/70/-93/bpoqi1z~bbabbaabab/lot3-2",1,3725635.15366,-4977898.95399,-0.266048,0.229342,"天关披萨"],
+  wainscot:[3,"p0/0/0/ward/2i~babaa/lot3-3",1,-316.693548,280.039977,1.239047,0.237138,"148 川台街道"],
   wallClock:[0,"p0/0/0/ward/2t~bbaaabb/lot6-2",1,52.002357,153.118956,-0.192029,-0.193607,"23 Rue de Fleurac"],
   wardrobe:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",3,70.725676,77.679148,-0.615063,0.155617,"33 Route de Charet · Studio C"],
   workbench:[0,"p0/0/0/ward/2t~bbaabb/lot4-3",0,-56.90957,74.075847,1.649868,0.313263,"30 Route de Leuvès"]

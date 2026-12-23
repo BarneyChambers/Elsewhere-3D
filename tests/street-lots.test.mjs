@@ -23,15 +23,38 @@ function clearance(ps,road){
   return Math.sqrt(d)-width(road.tags)/2
 }
 
-test('angled Salt road keeps a full sidewalk beside the house at every detail level',()=>{
-  const world=new World('Salt-1XQQGTC'),p=[-12113205.734,3254800.45],box=centerBox(p,120)
-  const id='p0/-227/61/b10ryoxd~baabaab/lot4-0',raw=world.query(box,19)
+// Retain the original irregular corner in local metres as a regression
+// even if the town later replots this block or changes the street name.
+test('an angled road cutting through a courtyard wing moves the door with its wall',()=>{
+  const road=line('road',[[359.156939,8.728197],[-70.428405,-11.696976]],
+    {highway:'unclassified',lanes:'2',maxspeed:'50',surface:'asphalt',name:'طريق بئر السدرة'})
+  const house=polygon('house',[[5.047183,-4.767414],[2.966468,6.280735],[-6.444488,4.508355],
+    [-5.876065,1.490153],[-.947089,2.418435],[-.003219,-2.593311],[-4.932195,-3.521593],
+    [-4.363773,-6.539795]],{building:'detached'})
+  const pin=point('house/door',[4.006826,.75666],{entrance:'main'})
+  const approach=line('house/access',[[12.327958,2.323792],pin.p[0]],{highway:'footway',access:'private'})
+  assert(clearance(house.p,road)<-1)
+  const fs=streetFeatures({s:17},centerBox([0,0],120),19,[road,house,pin,approach])
+  const fitted=fs.find(f=>f.id===house.id),door=fs.find(f=>f.id===pin.id).p[0]
+  assert(clearance(fitted.p,road)>=2.07)
+  assert.equal(fitted.p.length,8)
+  assert(segDist2(door,fitted.p[0],fitted.p[1])<1e-8)
+  assert.deepEqual(fs.find(f=>f.id===approach.id).p,[approach.p[0],door])
+})
+
+for(const [id,p,corners] of [
+  ['p0/-227/61/b1hc70r2~aab/lot4-2',[-12113023.88,3254806.39],8],
+  ['p0/-227/61/b53vh7m~aaababbaa/lot2-0',[-12113288.97,3254774.72],4]
+])test('angled Salt road keeps a full sidewalk at every detail level beside '+id,()=>{
+  const world=new World('Salt-1XQQGTC'),box=centerBox(p,120)
+  const raw=world.query(box,19)
   const road=raw.find(f=>f.id==='p0/-227/61~p2/-2900/779:0/part/0/limit/0')
   const find=(fs,suffix='')=>fs.find(f=>f.id===id+suffix)
   const original=find(raw),prior=structuredClone(original)
   const fs=streetFeatures(world,box),house=find(fs),pin=find(fs,'/door').p[0]
   assert(clearance(house.p,road)>=2.07)
-  assert.equal(house.p.length,8)
+  assert.equal(house.p.length,corners)
+  if(corners===4)assert(clearance(original.p,road)<1)
   assert.deepEqual(house.box,bounds(house.p))
   assert.deepEqual(find(fs,'/access').p.at(-1),pin)
   assert.deepEqual(find(fs,'/access').p[0],find(raw,'/access').p[0])

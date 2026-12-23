@@ -1,14 +1,14 @@
 # Recognise a region from the street
 
-**Queued for Alpha · Core · P1 · 22 December 2026**
+**In development for Alpha · Core · P1 · 23 December 2026**
 
 Hide the interface, street names and signs. From the pavement outside an ordinary shop, a player should be able to tell whether they are in a Chinese, Russian or Arabic-language region. The same should hold from across the river at night. Today the Chinese-language districts can feel interchangeable with other towns, and a player can miss glass skyscrapers entirely.
 
 This is a full rebuild of the procedural building families in these regions. It includes the placement and shape of whole blocks, everyday buildings, the skyline and the details visible at walking speed. Search **Regional architecture** in the [production review](Tools.md) for the seven linked [work items](Production-backlog.json).
 
-## Why the skyline needs generator work
+## Original skyline · 22 December
 
-The ordinary urban office branch in [the atlas](../Elsewhere/src/blocks.js) draws three to eight floors. The game [reads the mapped height](../src/regions.js) and [chooses a regional wall finish](../src/regional-trim.js). In a Chinese avenue district only one office variant gets the glass curtain wall at this step. A later [individual building design](../src/buildings.js) can replace the finish again.
+The ordinary urban office branch in [the atlas](../Elsewhere/src/blocks.js) used to draw three to eight floors. The game [read the mapped height](../src/regions.js) and [chose a regional wall finish](../src/regional-trim.js). In a Chinese avenue district only one office variant got the glass curtain wall at this step. A later [individual building design](../src/buildings.js) could replace the finish again.
 
 | Sample from seed `Salt-1XQQGTC` | Site | Buildings | Tallest in floors | Regional glass choices |
 | --- | --- | ---: | ---: | ---: |
@@ -105,6 +105,24 @@ JS
 ```
 
 </details>
+
+## New district plan · 23 December
+
+[The district planner](../Elsewhere/src/districts.js) chooses one programme per block using the settlement, land use, slope, water, growth and distance to the centre. The atlas records the region, district and building form on each participating parcel in `elsewhere:district`. The small map packet, exports and walkable sectors consume the same decision. The construction record continues to specify materials, footprint, foundation and roof.
+
+During redevelopment, inherited frontages hold their place beside tram stops, harbours and older courts. Existing shops, terraces and workshops can keep their floors and circulation. Larger plots can take a new court, slab or residential tower. Office groups require a commercial block near the centre with at least three eligible sites. Each of these must have a frontage and depth of at least 14 metres, an area of at least 265 square metres and centres at least 24 metres apart. When a group fits, the tallest building gets 30–34 occupied storeys. [The game](../src/commercial-towers.js) adds the mechanical crown and fits the façade to the working windows.
+
+We repeated the draw above with generator `573696051d64`. Among **157,996 buildings**, 783 were glass offices of 20 or more storeys. Each of the 62 eligible cities contained a cluster of at least three, including at least one reaching 30 storeys. The 180 smaller settlements had no skyscrapers.
+
+| City sample | Cities with a cluster out of 30 | Glass towers ≥20 storeys | Of those, ≥30 storeys |
+| --- | ---: | ---: | ---: |
+| Chinese | 30 | 381 | 113 |
+| Russian | 12 | 141 | 47 |
+| Arabic | 20 | 261 | 87 |
+
+For the new counts, use the same draw and group the deduplicated parcels by town. Count `building:material=glass` with `building:levels` of at least 20 and 30. [The game test](../tests/business-districts.test.mjs) also checks three original reference cities outside this draw. It compares crown vertices, the street door and each glass opening up to the top floor. The route visibility and independent recognition studies below are separate checks.
+
+The new world changes some addresses and floor plans. Use the matching older build for native backups. To try a local run on the new map, accept a separate copy and check your location and supplies. Multiplayer peers need the same build.
 
 ## What changes
 

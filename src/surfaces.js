@@ -1,6 +1,6 @@
 // Stable shader IDs, shared by scene batches and independent studio meshes.
 export const T = Object.freeze({
-  seaCliff:129,shopLamp:128,
+  officeGlass:130,seaCliff:129,shopLamp:128,
   harbourLamp:127,
   oakTread:122,banister:123,paintedRiser:124,stairGlass:125,dressedStone:126,
   stairCarpet:119,riserTile:120,treadPlate:121,
