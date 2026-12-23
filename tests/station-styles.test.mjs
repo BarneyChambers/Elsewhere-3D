@@ -5,6 +5,7 @@ import {Batch,STRIDE,T} from '../src/mesh.js'
 import {stationStyle} from '../src/station-styles.js'
 import {railPlatform} from '../src/rail-platform.js'
 import {terminal} from '../src/terminus.js'
+import {waystationFront,waystations} from '../src/venues/waystations.js'
 import {buildEntrance} from '../src/underworld-entrance.js'
 
 const u=[.8,-.6],p=[0,0],q=basis(p,u)
@@ -117,4 +118,28 @@ test('a platform fascia receives the same headings, span and real supports as it
   }
   assert.equal(text(tile).filter(s=>s==='Change here').length,2)
   assert.equal(tile.lights.length,1)
+})
+
+test('ticket office signs fit each script while the original public room and awning stay in place',()=>{
+  const office=waystations.find(m=>m.id==='tickets')
+  const front={q,u,flip:1,y:0,top:4.45,len:13,mid:6.5,front:true,dw:1.42}
+  const reference={id:'station/buildings/tickets'}
+  waystationFront(street('en'),office,front,reference)
+  for(const [lang,text,w] of [['en','Ticket office',3.761],['ru','БИЛЕТНАЯ КАССА',3.91],
+    ['zh','售票处',1.88],['ar','شباك التذاكر',2.77]]){
+    const tile=street(lang),door={id:reference.id}
+    waystationFront(tile,office,front,door)
+    assert.deepEqual(door,reference)
+    assert.equal(tile.labels.length,1)
+    const [p,axis,y,width,h,title,,flip,style,route]=tile.labels[0]
+    assert.equal(title,text)
+    assert.equal(width,w)
+    assert.equal(!!style.rtl,lang==='ar')
+    assert.equal(!!route,lang!=='en')
+    assert(y>2.542&&y+h<3.128)
+    assert.deepEqual(p,q(front.mid,reference.awning.depth+.171))
+    assert.equal(axis,u)
+    assert.equal(flip,1)
+  }
+  assert.equal(office.title,'Ticket office')
 })

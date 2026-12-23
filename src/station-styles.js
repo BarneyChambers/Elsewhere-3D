@@ -13,6 +13,7 @@ const english={
   terminus:'Terminus',rail:'Rail',ferry:'Ferry'
 }
 const russian={
+  office:{text:'БИЛЕТНАЯ КАССА',width:3.91},
   metro:'МЕТРО',info:'СХЕМА ЛИНИЙ',trains:'↓   К ПОЕЗДАМ',entrance:'↓    ВХОД',
   opened:year=>'Открыта в '+year+' г.',halt:'Ост. пункт',change:'Пересадка',
   terminus:'Конечная',rail:'Вокзал',ferry:'Паром',cabinet:'ИНВЕНТАРЬ',
@@ -22,11 +23,13 @@ const russian={
   }
 }
 const chinese={
+  office:{text:'售票处',width:1.88},
   metro:'地铁',info:'线路图',trains:'↓   乘车',entrance:'↓    入口',
   opened:year=>year+'年开通',halt:'招呼站',lines:n=>n+'条线路',change:'换乘',
   terminus:'终点站',rail:'火车站',ferry:'渡口',cabinet:'设备箱'
 }
 const arabic={
+  office:{text:'شباك التذاكر',width:2.77,rtl:true},
   metro:'مترو',info:'خريطة الخطوط',trains:'↓   إلى القطارات',entrance:'↓    مدخل',
   opened:year=>'افتتحت عام '+year,halt:'موقف قطار',lines:n=>'عدد الخطوط '+n,change:'تبديل الخطوط',
   terminus:'نهاية الخط',rail:'قطارات',ferry:'عبّارة',cabinet:'معدات'
