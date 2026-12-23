@@ -1,3 +1,4 @@
+import {cupboardStock} from '../food/preserves.js'
 import {companies} from '../companies.js'
 import {kitchenStock} from './kitchens.js'
 import {lists,pools} from './supplies.js'
@@ -24,7 +25,7 @@ export const trades=lists({
   pavilion:'cloth soap gloves water trainers jacket boostGel fingerTape coldPack laces elastic',
   florist:'bouquet seed herbs compost thread bouquet greens strawberrySeeds pepperSeeds cucumberSeeds',
   gift:'postcard bouquet perfume watch scarf chocolate camera',
-  farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds wheat rawBarley rye oats sugarBeet flax rapeseed',
+  farm:'carrot eggs milk potato seed apple compost worms thread onion leek parsnip runner pumpkin beetroot broccoli cauliflower cabbageSeeds runnerSeeds beetrootSeeds wheat rawBarley rye oats sugarBeet flax rapeseed '+cupboardStock.farm.join(' '),
   transit:'baggageTag travelDrops postcard compass book water radio cell',
   hotel:'soap cloth perfume postcard soda chocolate bandage breather',
   bank:'coins watch coins letter diary tape cell'
@@ -42,7 +43,7 @@ export const homes=lists({
   clocks:'watch parts wire wire coins cell parts doorChime clockWorks twinBell',
   cards:'coins juice crackers chocolate letter coins',
   lateShow:'cassette parts cassette radio cell soda tape shortAerial oldHeadset deskFan slideProjector',
-  bottling:'marmalade apple pear carrot sugar lemon sugar vinegar salt peaches honey',
+  bottling:'marmalade apple pear carrot sugar lemon sugar vinegar salt peaches honey crock '+cupboardStock.bottling.join(' '),
   pieDay:'flour apple eggs pear flour milk sugar tart butter yeast raisins',
   departure:'ticket postcard coins soap pack letter satchel',
   painter:'postcard rag postcard apple diary letter patchedApron paintFrame',

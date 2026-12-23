@@ -42,6 +42,12 @@ Run `pnpm test tests/stock-sources.test.mjs tests/workwear.test.mjs tests/conten
 
 Run [the wardrobe coverage test](../tests/worn-layers.test.mjs) when adding garments. It visits seeded encounters in different climates, checks physical stores, fits every new specialist item, and exercises full crew equipment through saving and shared games. Add a spare to an appropriate department for a cut without a source. Spares have a 32% chance per eligible drawer and never displace required uniform pieces.
 
+### Preserve a harvest
+
+The [preserving list](../src/food/preserves.js) supplies cooking costs, weights, returnable stoneware and placement. Each row uses two portions of its main ingredient. Pickles and relishes use one measure of vinegar, even when the flavouring column already calls for vinegar. Drying saves weight and costs thirst. Eating one jarred portion returns exactly one crock. The price of a jarred serving includes the empty crock. None of these preparations expires.
+
+Choose one producer for each new recipe. Orchard presses, apiaries, canneries, delis and farm stores supply both shelf searches and daily offers. Home bottling shelves are a separate source without a shop. Match the [label](../src/food/preserve-labels.js) to both the pack drawing and the model. In Cooking, **Preserve** includes earlier jams, pickles and dried foods. A recipe the player can make now wins, then the earliest expiry of anything it uses. Run [the harvest tests](../tests/preserves.test.mjs) to check availability, saved servings and empty crocks.
+
 ### Track perishable portions
 
 The pack and each storage location keep one expiry minute for an ordinary stack. If fresh and older portions meet, [freshness](../src/food/freshness.js) stores increasing pairs of expiry minute and quantity. Use `firstExpiry` for warnings. Consume, sell or transfer the oldest portions first. A powered refrigerator moves each date by the cooling time earned. When the stack has one date again it returns to its original numeric form.

@@ -1,3 +1,4 @@
+import {cupboardStock} from '../food/preserves.js'
 import {notionIds} from '../wardrobe/notions.js'
 import {dyeIds,printIds} from '../wardrobe/dyestuff.js'
 import {restaurantFor} from './kitchens.js'
@@ -73,7 +74,7 @@ export const counters={
     'watch camera perfume scarf bouquet chocolate postcard diary dice',
     'slides silk thread tape lens'),
   farm:offer('Farm stores',
-    'potato eggs milk sugar compost seed worms carrot cabbage leek pumpkin radish strawberry runner beetroot parsnip found_dungarees found_wellies',
+    'potato eggs milk sugar compost seed worms carrot cabbage leek pumpkin radish strawberry runner beetroot parsnip found_dungarees found_wellies '+cupboardStock.farm.join(' '),
     'gloves wire wood parts wrench'),
   transit:offer('Stations',
     'binoculars compass satchel watch book water ticket roadbook travelDrops',
@@ -141,7 +142,7 @@ const retail={
     'wood cloth water wire'],
   seafood:['fish freshfish tuna lemon driedfish line worms',
     'salt gloves herbs braid'],
-  deli:['cheese sausage bread sandwich tomato greens oil vinegar nuts walnuts hazelnuts dates pineNuts juice',
+  deli:['cheese sausage bread sandwich tomato greens oil vinegar nuts walnuts hazelnuts dates pineNuts juice '+cupboardStock.deli.join(' '),
     'honey herbs onion milk'],
   takeaway:['bread potato sausage soda sandwich tomato skillet lemonade',
     'eggs flour oil onion'],
@@ -189,17 +190,17 @@ const retail={
     'mainsCord retiredMeter fuseBoard wireCoil'],
   pottery:['clay sand unfired crock cloth linen found_rubberGloves',
     'wood gravel thread rag'],
-  orchard:['apple pear grapes plum peach fig guava juice marmalade',
+  orchard:['apple pear grapes plum peach fig guava juice marmalade '+cupboardStock.orchard.join(' '),
     'seed compost gloves honey'],
   dairy:['milk cheese eggs butter cream crock bread',
     'linen cloth water soap'],
-  apiary:['honey herbs gloves crock bouquet found_veil found_coveralls',
+  apiary:['honey herbs gloves crock bouquet found_veil found_coveralls '+cupboardStock.apiary.join(' '),
     'cloth thread wood linen'],
   smokehouse:['sausage bacon driedfish wood matches steak chicken',
     'freshfish salt herbs spices'],
   cold:['steak freshfish cheese milk sausage chicken bacon cream',
     'cell parts wire gloves'],
-  cannery:['beans fish chickpeas sweetcorn peaches tuna tomato gloves',
+  cannery:['beans fish chickpeas sweetcorn peaches tuna tomato gloves '+cupboardStock.cannery.join(' '),
     'scrap sugar salt vinegar']
 }
 export const specialistCounters=Object.fromEntries(Object.entries(retail).map(([id,[wares,wanted]])=>
