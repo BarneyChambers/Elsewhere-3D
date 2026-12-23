@@ -1,5 +1,7 @@
 import {add,at,clamp,centroid,dist,dot,hash,normal,scale,sub,unit} from './geo.js'
 import {T} from './mesh.js'
+import {districtFor} from '../Elsewhere/src/districts.js'
+import {cottageIntake} from './russian-roof-services.js'
 
 // Keep the whole frontage on the existing pavement datum. Only release
 // fill at the back of a raised floor. Both neighbours sample the same function.
@@ -96,6 +98,10 @@ export function roofOutlet(tile,f,d,plan,y,entry){
     return
   }
   const wind=d.outlet==='wind',tall=wind?2.35+code%135*.01:site.height
+  if(wind&&!plan.rise){
+    const q=districtFor(f.tags)
+    if(q?.region==='ru'&&q.district==='timber'&&q.form==='cottage')return cottageIntake(tile,p,u,y,tall,code)
+  }
   const tex=wind?T.plaster:T.brick,c=wind?0xd7a770:0x8e5b47
   const size=wind?1.15:width
   m.box(p,y-.08,size,tall+plan.rise+.08,size,c,tex,u)

@@ -1,9 +1,24 @@
-import {basis,normal,rect,scale} from './geo.js'
+import {at,basis,normal,rect,scale} from './geo.js'
 import {T} from './surfaces.js'
 
 const lead=0x434f57,iron=0x28353b,zinc=0x9aabae
 const render=[0xcbbfa8,0xded8c9,0xbebdb6,0xdedacc]
 const tilework=[0x79473b,0x477387,0x657e77,0x91553c]
+
+// A warm-climate cottage still needs its mapped air shaft. A folded
+// metal hood covers four louvres, within the old cap and finial height.
+export function cottageIntake({base:m,near:n},p,u,y,tall,code){
+  const q=basis(p,u),top=y+tall,paint=tilework[code>>>8&3],wall=render[code>>>12&3]
+  m.box(p,y-.08,1.15,tall-1.22,1.15,wall,T.plaster,u)
+  m.box(p,top-1.30,1.224,.105,1.224,paint,T.seam,u,true)
+  m.box(p,top-1.195,1.037,.873,1.037,iron,T.louver,u)
+  m.box(p,top-.322,1.332,.086,1.332,zinc,T.metal,u,true)
+  const corners=rect(p,u,1.332,1.332).map(v=>at(v,top-.236))
+  const peak=at(p,top+.27)
+  for(let i=0;i<4;i++)m.tri(corners[(i+1)%4],corners[i],peak,paint,T.seam)
+  for(const x of [-1,1])for(const z of [-1,1])
+    n.box(q(x*.502,z*.502),top-1.195,.134,.873,.134,wall,T.woodwork,u)
+}
 
 // The pressure tank and feed are inside the insulated core. Keep the
 // original service disk, including the top of its tallest exhaust or

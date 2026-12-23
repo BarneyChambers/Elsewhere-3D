@@ -185,6 +185,9 @@ function rooftop(f,a,p,plan,levels){
       [z+.411,b*.83,T.ashlar,trim],[z+b*1.127,.055,T.clay,roof]],'bell')
   }
   if(g==='court'||a.medina){
+    // Savanna towns share a climate palette. A Russian estate keeps
+    // its surveyed outlet without a second tower on the same deck.
+    if(a.quarter?.region==='ru')return
     const w=Math.min(1.66,b),z=w*(2+k*.19)
     return cap(k%3?4:8,[[0,w],[z*.51,w,T.plaster,c],[z*.6,w*1.065,T.ashlar,trim],
       [z,w,T.louver,ink],[z+.24,w*1.109,T.plaster,c]],'wind')

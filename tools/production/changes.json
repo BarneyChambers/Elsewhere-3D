@@ -184,31 +184,31 @@
     "The native exporter now drops unused keys on copies of horde actors and the travel roster. Round-trip tests cover a full wave and travel with wounded pursuers. Long campaign storage limits still need testing."
   ],
   "WLD-12": [
-    "83e4b935",
-    "Shared atlas districts now guide block use, building form, height and street frontage. A 270-site comparison against the roundabout build kept 157,975 building footprints and 116,459 homes. Expand the check to unusual terrain and mixed district edges."
+    "ef3d15d0",
+    "One atlas plan now controls block use, building form, height and street frontage. The coastal recovery found usable land for 32 of 35 previously empty settlements. Three lacked a safe plot. Keep testing unusually steep edges."
   ],
   "ART-13": [
-    "6cf7511f",
-    "Chinese streets now include shikumen lanes, canals, work units and garden towers with upper galleries. In Postcards → Districts compare the canal walk and glass avenue. The older AI study had most trouble with estates at night. Repeat with people on fresh seeds."
+    "ef3d15d0",
+    "Walk the canal paths, shop-house lanes, glazed housing compounds and industrial gates. In the fourth masked AI study, the one missed street vote was on a row of Chinese residential towers. Review distant housing with people."
   ],
   "ART-14": [
-    "6cf7511f",
-    "Russian timber homes, merchant rows, precast housing and commercial towers have different construction and silhouettes. In Postcards → Districts compare the back gardens, merchant row and neighbourhood park. Check more ordinary slab estates at a distance."
+    "ef3d15d0",
+    "Compare carved timber eaves, flues, painted merchant facades, glazed balconies and glass tower crowns. Three Russian edge views drew most of the misses in the fourth masked AI study. Review the warmer estates and vaults in particular."
   ],
   "ART-15": [
-    "6cf7511f",
-    "Port screens, shaded courts, stepped stone gables and glass offices now give different profiles to Arabic-language streets. In Postcards → Districts compare the blue doorway, Friday square and wind tower. Check the roof pattern of whole neighbourhoods from outside town."
+    "ef3d15d0",
+    "Compare shaded courts, port screens, terraced hillside houses, civic entrances and bronze office crowns. Reviewers using the same AI model identified all 200 views correctly. Check the variety of local traditions with people familiar with the region."
   ],
   "ART-16": [
-    "83e4b935",
-    "A fixed 270-site sample now includes 859 glass offices of 20 or more storeys. Of 650 surveyed walking routes, 625 have an early geometric sightline. Foliage, weather and darkness can still mask the towers. Compare the skyline visits at noon and midnight."
+    "ef3d15d0",
+    "In 65 sampled cities, 625 of 650 walks passed the early glass-office sightline check at noon and again at midnight. Every sampled city reached eight routes out of ten. Weather and trees can obscure a geometric sightline."
   ],
   "WLD-13": [
-    "26032efa",
-    "The Districts album pairs 18 walkable starting points with noon and midnight arrivals. The tests check both visits on the generated streets. Test extended pursuit, barricades, older saves and dense-centre performance on release hardware."
+    "ef3d15d0",
+    "All 18 walks have both noon and midnight arrivals. Three older district saves opened as copies with the new map. The original and copy both resumed in each case. Check extended pursuit, barricades and performance on release hardware."
   ],
   "QA-11": [
-    "83e4b935",
-    "Five blind AI passes on the same 120 frames identified 274 of 300 streets and 249 of 300 skylines. Four of the six groups scored below 90. The study predates later changes. A five-person review on fresh routes is still open. See docs/Regional-architecture.md."
+    "ef3d15d0",
+    "Five sessions of the same AI model identified 293 of 300 street views and 295 of 300 skylines. All six groups reached 90 out of 100 for the first time. See docs/Regional-sample.json for all 120 cameras. The five-person playtest is still open."
   ]
 }
