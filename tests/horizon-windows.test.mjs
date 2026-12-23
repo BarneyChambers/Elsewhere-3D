@@ -24,7 +24,8 @@ const outer=[[339,20],[358,20],[358,32],[352,32],[352,38],[339,38]]
 const court=[[342,23],[342,30],[349,30],[349,23]]
 test('folded walls close on whole bays and narrow piers keep no openings',()=>{
   const folded=[[0,0],[12,0],[12,9],[3,9],[3,8.21],[0,8.21]]
-  for(const ring of [outer,court,folded]){
+  const wings=[[0,0],[12,0],[12,9],[9,9],[9,6],[3,6],[3,9],[0,9]]
+  for(const ring of [outer,court,folded,wings]){
     const grid=wallGrid(ring)
     for(let i=0;i<ring.length;i++){
       const len=dist(ring[i],ring[(i+1)%ring.length])
@@ -33,6 +34,9 @@ test('folded walls close on whole bays and narrow piers keep no openings',()=>{
     }
     assert.deepEqual(wallGrid(ring.map(([x,z])=>[x-18449482,z+9346537])),grid)
   }
+  const grid=wallGrid(wings)
+  assert.equal(grid.length,wings.length)
+  assert.deepEqual(grid.slice(0,2),[0,4])
   assert.equal(wallGrid(court).length,court.length)
   assert.equal(wallGrid(outer).length,outer.length+1)
 })
