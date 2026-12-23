@@ -46,28 +46,30 @@ export function verges(w,roof,a){
 
 // Trace the projecting roof edge at both distances. Keep the sloping cap,
 // pale bargeboards and finial in the panorama, with the soffit in town.
-function outline(w,g,top,t,face){
+function outline(w,g,top,t,face,put){
   const {span,rise,mid,depth,lift}=g
   const q=(x,h,d)=>at(w.q(x,d),top+h)
+  // Two painted surfaces meet at the ridge. Each keeps its own colour
+  // but both slopes share the ridge corners in the horizon mesh.
   const peak=q(mid,rise+.077,depth)
+  const apex=put(peak,t.dark),back=put(q(mid,rise+.077,0),t.dark)
+  const front=put(peak,t.pale),base=put(q(mid,rise-.142,depth),t.pale)
   for(const s of [-1,1]){
     const x=mid+s*(span*.5-.024)
     const end=q(x,.077,depth)
-    face(q(x,.077,0),end,peak,q(mid,rise+.077,0),t.dark,T.seam)
-    face(q(x,-.142,depth),q(mid,rise-.142,depth),peak,end,t.pale,T.woodwork)
+    face(put(q(x,.077,0),t.dark),put(end,t.dark),apex,back,t.dark,T.seam)
+    face(put(q(x,-.142,depth),t.pale),base,front,put(end,t.pale),t.pale,T.woodwork)
   }
   const h=rise+lift
-  face(q(mid-.092,rise-.33,depth+.041),q(mid+.092,rise-.33,depth+.041),
-    q(mid+.056,h,depth+.041),q(mid-.056,h,depth+.041),t.paint,T.wood)
+  const tip=(x,y)=>put(q(mid+x,y,depth+.041),t.paint)
+  face(tip(-.092,rise-.33),tip(.092,rise-.33),tip(.056,h),tip(-.056,h),t.paint,T.wood)
 }
 
 export function timberOutline(w,roof,a,top,origin,vertex,indices){
   const t=joinery(a)
-  for(const g of verges(w,roof,a))outline(w,g,top,t,(b,c,d,e,colour)=>{
-    const put=p=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],colour,78)
-    const i=put(b),j=put(c),k=put(d),l=put(e)
-    indices.push(i,j,k,k,l,i)
-  })
+  const put=(p,c)=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],c,78)
+  const face=(i,j,k,l)=>indices.push(i,j,k,k,l,i)
+  for(const g of verges(w,roof,a))outline(w,g,top,t,face,put)
 }
 
 // A radiating fan is cut from boards below the ridge. Its lower edge is
@@ -119,7 +121,7 @@ function pendants(n,w,g,t){
 export function timberVerge(tile,w,g,t){
   const {depth:d,rise,span,mid,lift}=g
   const m=tile.base,n=tile.near,{q,u,top}=w
-  outline(w,g,top,t,(a,b,c,d,colour,mat)=>m.quad(a,b,c,d,colour,mat,span*.22,.17))
+  outline(w,g,top,t,(a,b,c,d,colour,mat)=>m.quad(a,b,c,d,colour,mat,span*.22,.17),p=>p)
   for(const s of [-1,1]){
     const x=mid+s*(span*.5-.024)
     const point=(a,b,z)=>at(q(a,z),top+(a===mid?rise:0)+b)
