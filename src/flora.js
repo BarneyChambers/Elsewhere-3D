@@ -318,15 +318,23 @@ export function bush(tile,p,r,h,solid=false,canopy,sprays){
   // Prune the whole canopy, preserving the original plot random stream
   // even when a narrow gate leaves no room for any of the sprays.
   if(canopy)h*=([1,.76,.55,.36].find(s=>s*h>=.18&&canopy(p,s*h*1.42))??0)
+  // A river landing is fitted after the foraging pass. Defer the leaf
+  // fans only, keeping the draws and fruit positions of every wild bush.
+  const leaves=tile.landingSites&&sprays&&!solid?[]:null
   const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=!h||onApron(tile,p,h*1.42)
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
     const ink=scale(c,r(.75,1.2))
-    if(!hidden)leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,ink,i*.7)
+    if(leaves)leaves.push([at(add(p,d,-.12),y-.13),end,h*1.32,ink,i*.7])
+    else if(!hidden)leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,ink,i*.7)
     if(sprays&&i<3)sprays.push([end[0]-p[0],end[1]-y,end[2]-p[1]])
   }
   if(hidden)return
-  tile.shadows.push([p,h,h,0])
+  if(leaves)(tile.bankShrubs??=[]).push({p,r:h*1.42,draw(){
+    for(const args of leaves)leafFan(m,...args)
+    tile.shadows.push([p,h,h,0])
+  }})
+  else tile.shadows.push([p,h,h,0])
   if(solid)tile.solid(p,p,y,h,null,h*.56)
   return true
 }

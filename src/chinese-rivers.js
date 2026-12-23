@@ -1,5 +1,6 @@
 import {add,area,at,dist,inside,inShape,lerp,normal,pad,segDist2,segments,sub,unit,width} from './geo.js'
 import {T} from './mesh.js'
+import {bankFront} from './chinese-banks.js'
 
 const rock=0x817d73,cap=0x9e988b
 
@@ -38,12 +39,7 @@ export function stoneRail(tile,a,b,y,hy,bridge=false){
 // Let a second gallery face a river or harbour when the parcel backs
 // onto one. Use the actual water polygon, even across a sector boundary.
 export function facesWater(tile,w){
-  if(!w.open||w.front||w.len<3.2)return false
-  for(const f of tile.blocks){
-    if(!f.tags.water&&f.tags.natural!=='water')continue
-    for(const d of [4,8,12,16])if(inShape(w.q(w.len*.5,d),f))return true
-  }
-  return false
+  return !w.front&&!!bankFront(tile,w)
 }
 
 function planter(tile,p,u,v,side,y){

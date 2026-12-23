@@ -1,5 +1,6 @@
 import {facadeSpace} from './facade-space.js'
 import {estateHousing,housingWall} from './chinese-housing.js'
+import {quayWall} from './chinese-waterfront.js'
 import {laneWall} from './chinese-lanes.js'
 import {estateApartment} from './russian-panels.js'
 import {estateWall} from './russian-estates.js'
@@ -11,6 +12,7 @@ import {ringsIntersect} from './geo.js'
 // ground entrance remain attached to the door in the room builder.
 export function exterior(a,venue){
   if(estateHousing(a))return housingWall
+  if(a?.quay)return quayWall
   if(a?.lane)return laneWall
   if(estateApartment(a?.quarter))return estateWall
   if(!venue&&courtyardQuarter(a))return courtyardWall

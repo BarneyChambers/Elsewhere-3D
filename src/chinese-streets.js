@@ -12,7 +12,7 @@ const ribs=Array.from({length:8},(_,i)=>{
   const a=i*Math.PI/4
   return [Math.cos(a),Math.sin(a),.713+.287*Math.cos(a*3)]
 })
-function lantern(tile,w,x,z,y,r,tint,close=false){
+export function lantern(tile,w,x,z,y,r,tint,close=false){
   const n=tile.near,m=close?n:tile.base,p=w.q(x,z)
   // Paper glows through bamboo ribs. Share each ring's 8 vertices
   // between the curved panels, with darker folds next to each collar.

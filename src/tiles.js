@@ -53,6 +53,7 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {buildLandings} from './chinese-landings.js'
 import {backyards,vergeClumps} from './backyards.js'
 import {StreetDebris} from './street-debris.js'
 import {planJunctions} from './junctions.js'
@@ -405,7 +406,7 @@ class Sector {
     forestFloor(this,vegetation(this,null,clumps))
     fruitStems(this)
     this.debris?.finish(this)
-    if(this.riverFlow)buildRiverCover(this)
+    if(this.riverFlow&&!this.landingSites)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
       else buildBankCover(this,site)
@@ -415,8 +416,14 @@ class Sector {
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
     const yards=backyards(this)
-    if(clumps)vergeClumps(this,clumps,yards)
+    if(clumps&&!this.landingSites)vergeClumps(this,clumps,yards)
     harvest(this)
+    if(this.landingSites){
+      const occupied=buildLandings(this)
+      if(this.bankShrubs)for(const bush of this.bankShrubs)if(!occupied(bush.p,bush.r))bush.draw()
+      if(clumps)vergeClumps(this,clumps.filter(c=>!occupied(c.p,c.width*.5)),yards)
+      if(this.riverFlow)buildRiverCover(this,occupied)
+    }
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
