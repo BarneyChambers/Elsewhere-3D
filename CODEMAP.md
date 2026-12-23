@@ -601,6 +601,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese courtyard paving and window clearance](tests/chinese-rear.test.mjs)
 - **Source** [Chinese block stores](src/chinese-sheds.js) · [searchable garden tool houses](src/chinese-tool-houses.js)
 - **Tests** [Chinese shed bounds, glazing, access and skyline](tests/chinese-sheds.test.mjs)
+- **Source** [Chinese street lamps and bench fittings](src/chinese-street-fittings.js) · [lane and riverside lanterns](src/chinese-lantern-posts.js)
+- **Tests** [Chinese street lighting, impact and bench clearances](tests/chinese-street-fittings.test.mjs)
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
