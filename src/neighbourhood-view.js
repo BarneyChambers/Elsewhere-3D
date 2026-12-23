@@ -23,6 +23,7 @@ export function housingStyle(a,venue){
   const q=a.quarter
   if(q.region==='ar'){
     if(q.district==='hillside')return windowStyles.hillside
+    if(q.district==='boulevard'&&q.form==='office')return windowStyles.stone
     if(['courts','souk','coastal','villas'].includes(q.district))return windowStyles.courtyard
   }
   if(q.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(q.district))return windowStyles.compound

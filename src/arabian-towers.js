@@ -3,37 +3,9 @@ import {T} from './surfaces.js'
 import {towerFinish,towerForm} from './arabian-cladding.js'
 import {towerFins} from './arabian-fins.js'
 
-const bronze=0xba7b46,linen=0xffedcb
-const enamel=[0x28585c,0x2d4959,0x364e58,0x315c5b]
+export {officeHood} from './arabian-office-roofs.js'
 
-// Retain the slab, setback, change of material and top lip at distance.
-// On round hoods the horizon can also use alternate posts of the ring.
-const deepHood=[0,2,3,5,7,9],shallowHood=[0,2,3,5,8]
-
-// Lower commercial blocks share the setback and footprint calculated
-// for their roof plant. A deep sun hood caps the screened service floor.
-export function officeHood(a,p,u,r,sides,aspect,width,levels){
-  const {variant,trim,ink}=a
-  const height=2.319+.136*levels+.381*variant
-  const bands=[[0,r],[.167,r,T.metal,ink],[.296,r,T.brass,bronze]]
-  const tier=(h,w,t,c)=>bands.push([h*height,w*r,t,c])
-  const style=(a.seed>>>9)%4
-  const footprint=.526+.086*style
-  tier(.092,footprint,T.metal,ink)
-  tier(.441,footprint,T.louver,ink)
-  tier(.478,footprint+.028,T.brass,trim)
-  if(style%2){
-    tier(.492,footprint*.734,T.metal,ink)
-    tier(.876,footprint*.734,T.curtain,enamel[variant])
-    tier(.923,footprint*.783,T.brass,bronze)
-    tier(.96,footprint*.783,T.brass,trim)
-  }else{
-    tier(.711,footprint+.085,T.screen,trim)
-    tier(.748,footprint+.106,T.brass,bronze)
-    tier(.792,footprint+.106,T.brass,trim)
-  }
-  return {p,u,sides,bands,aspect,width,feature:'fin',outline:style%2?deepHood:shallowHood}
-}
+const linen=0xffedcb
 
 // At each corner the metal frame turns through forty-five degrees. A
 // flared collar at every service floor gathers the lower vertical rails.

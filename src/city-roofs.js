@@ -251,13 +251,16 @@ export function cityRoof(f,p,a,levels){
 
 function rings(accent,put,outline){
   const {p,u,sides,bands,aspect=1,width=1}=accent,point=basis(p,u)
+  // A hexagonal plant has vertices at full radius along its depth.
+  // Its roof reservation uses the distance to the sides on both axes.
+  const depth=width*(accent.depthScale??1)
   const step=outline&&sides>=12?2:1
   for(let j=0;j<(outline||bands).length;j++){
     const [h,r,material,c,cut=0,offset=0]=bands[outline?outline[j]:j]
     const ring=[]
     for(let i=0;i<sides;i+=step){
       const t=-(i+.5)*TAU/sides
-      ring.push(at(point((r*Math.cos(t)+offset)*aspect,r*Math.sin(t)*width),h+cut*(.5+.5*Math.cos(t))))
+      ring.push(at(point((r*Math.cos(t)+offset)*aspect,r*Math.sin(t)*depth),h+cut*(.5+.5*Math.cos(t))))
     }
     put(ring,material,c)
   }
