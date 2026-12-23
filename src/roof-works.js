@@ -1,4 +1,4 @@
-import {at,add,normal,clamp,hash,TAU,scale} from './geo.js'
+import {at,add,normal,clamp,hash,TAU,scale,rect} from './geo.js'
 import {T} from './mesh.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {coveredTank,coveredTankOutline} from './russian-roof-services.js'
@@ -60,6 +60,14 @@ const local=({p,u})=>{
   return (x,d)=>add(add(p,u,x),z,d)
 }
 
+// One continuous curb carries all the bays. Only its outside faces are
+// exposed. The roof panels and the walking surface start at its upper lip.
+export const northlightEave=.486
+function curb(plan,wall){
+  const [a,b,c,d]=rect(plan.p,plan.u,plan.half*2,plan.depth)
+  wall(b,a,deep);wall(a,d,lead);wall(d,c,deep);wall(c,b,lead)
+}
+
 // The local model and the distant atlas share every roof light's ridge,
 // its high pane, eaves and end walls. Both follow the exact same axes.
 function bays(plan,draw){
@@ -78,9 +86,13 @@ export function worksHorizon(plan,point,indices){
   const {p,u,r,type,apex,paint,neck,s}=plan,q=local(plan)
   if(type==='northlight'){
     bays(plan,(a,b,l,h,c,d,y)=>{
-      const i=point(a,0,lead),j=point(b,0,lead),k=point(l,y,lead),m=point(h,y,lead)
-      const o=point(c,0,0x9eafb0),v=point(d,0,0x9eafb0)
-      indices.push(i,j,k,k,j,m,k,m,o,o,m,v,i,k,o,j,m,v)
+      const i=point(a,northlightEave,lead),j=point(b,northlightEave,lead),k=point(l,y,lead),m=point(h,y,lead)
+      const o=point(c,northlightEave,0x9eafb0),v=point(d,northlightEave,0x9eafb0)
+      indices.push(j,i,k,j,k,m,o,v,m,o,m,k,i,o,k,v,j,m)
+    })
+    curb(plan,(a,b,colour)=>{
+      const i=point(a,0,colour),j=point(b,0,colour),k=point(b,northlightEave,colour),m=point(a,northlightEave,colour)
+      indices.push(i,j,k,i,k,m)
     })
     return
   }
@@ -170,14 +182,11 @@ function stack(tile,t,y){
 function northlight(tile,t,y){
   const {u,half}=t,m=tile.base,n=tile.near
   bays(t,(a,b,l,h,c,d,height,span)=>{
-    const top=y+height,eave=y+.486,L=at(l,top),H=at(h,top)
+    const top=y+height,eave=y+northlightEave,L=at(l,top),H=at(h,top)
     m.quad(at(b,eave),at(a,eave),L,H,lead,T.seam,half*.71,span*.41)
     m.quad(at(c,eave),at(d,eave),H,L,0x4d6975,T.glass,half*.72,1)
-    for(const [x,z,k] of [[a,c,L],[d,b,H]]){
-      m.tri(at(x,eave),at(z,eave),k,0x989287,T.seam,span*.4,.84)
-      m.wall(x,z,y-.02,.51,lead,T.slab)
-    }
-    m.wall(a,b,y-.029,.518,deep,T.slab)
+    m.tri(at(a,eave),at(c,eave),L,0x989287,T.seam,span*.4,.84)
+    m.tri(at(d,eave),at(b,eave),H,0x989287,T.seam,span*.4,.84)
     m.beam(L,H,.089,zinc,T.metal,4)
     n.beam(at(c,eave),at(d,eave),.068,deep,T.metal,4)
     const count=Math.ceil(half*1.25)
@@ -186,8 +195,7 @@ function northlight(tile,t,y){
       n.beam(at(add(c,u,x),eave),at(add(l,u,x),top),.042,zinc,T.metal,4)
     }
   })
-  const q=local(t)
-  m.wall(q(-half,t.depth*.5),q(half,t.depth*.5),y-.029,.518,deep,T.slab)
+  curb(t,(a,b,colour)=>m.wall(a,b,y,northlightEave,colour,T.slab))
 }
 function antenna(tile,t,y){
   const {r,apex,u,p}=t,q=local(t),m=tile.base,n=tile.near
