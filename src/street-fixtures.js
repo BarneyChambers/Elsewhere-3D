@@ -1,3 +1,6 @@
+import {chineseMast} from './chinese-utility-poles.js'
+import {chineseLamp,chineseBench} from './chinese-street-fittings.js'
+import {russianMast} from './russian-masts.js'
 import {benchIron,russianLamp,russianPlaque} from './russian-streets.js'
 import {russianBusPlate,russianShelter} from './russian-transit.js'
 import {arabianLamp,arabianBench,arabianPlaque} from './arabian-street-fittings.js'
@@ -6,7 +9,8 @@ import {arabianBusPlate,arabianShelter} from './arabian-transit.js'
 // Regions can supply individual fittings. A stop plate and shelter share
 // a boarding pad, including the portion painted by a neighbouring sector.
 const fixtures=new Map([
-  ['ru',{lamp:russianLamp,seat:0xdba875,bench:benchIron,plaque:russianPlaque,plate:russianBusPlate,shelter:russianShelter}],
+  ['zh',{mast:chineseMast,lamp:chineseLamp,seat:0xc09767,bench:chineseBench}],
+  ['ru',{mast:russianMast,lamp:russianLamp,seat:0xdba875,bench:benchIron,plaque:russianPlaque,plate:russianBusPlate,shelter:russianShelter}],
   ['ar',{lamp:arabianLamp,seat:0xe4b17a,bench:arabianBench,plaque:arabianPlaque,plate:arabianBusPlate,shelter:arabianShelter}]
 ])
 export const streetFixtures=tile=>fixtures.get(tile.district?.lang)
