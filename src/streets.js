@@ -423,7 +423,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       }
       else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.ref?t.ref+' · '+t.name:t.name)
       else{
-        const planted=a<.78?tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true,walk):
+        const planted=a<.78?tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true,walk,f.id):
           bush(tile,p,r,r(.44,1.23))
         if(walk&&planted)treeBed(tile,p,ax,edge.margin-offset)
       }

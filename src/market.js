@@ -176,7 +176,7 @@ function planter(tile,node,r){
   tile.obstacle(p,u,rimW,rimD,bottom,soil+.035-bottom)
   tile.shadows.push([p,w*.76,d*.95,Math.atan2(u[1],u[0])])
   const shade=!node.low&&(r()<.71||small)
-  if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true)
+  if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true,false,id)
   const bloom=r.pick([0xdd3c2a,0xf0c131,0xdc746e,0xf0ead0,0xc25681])
   for(let i=0;i<(small?2:5);i++){
     const a=q(small?i-.5:(i-2)*.769,r(-.33,.33))
