@@ -1,30 +1,10 @@
-import {districtFor} from '../Elsewhere/src/districts.js'
-import {add,at,basis,clamp,normal,segDist2} from './geo.js'
+import {nearestQuarter} from './street-quarter.js'
+import {add,at,basis,clamp,normal} from './geo.js'
 import {T} from './surfaces.js'
 
 const iron=0x283737,bronze=0xad8144,blue=0x1c4576,white=0xfff5df,sides=[-1,1]
-export const russianStreet=tile=>tile.district?.lang==='ru'
 
-// Use the closest mapped frontage in the sector's survey margin. At a
-// corner the same address wins even if the two lots load in reverse order.
-export function streetQuarter(tile,p){
-  let best=36**2,kind=tile.district.large?'estate':'timber',id
-  for(const f of tile.blocks||[]){
-    const [x,z,r,b]=f.box
-    if(Math.max(x-p[0],0,p[0]-r)**2+Math.max(z-p[1],0,p[1]-b)**2>best)continue
-    const local=districtFor(f.tags)
-    if(local?.region!=='ru')continue
-    for(let i=0,j=f.p.length-1;i<f.p.length;j=i++){
-      const d=segDist2(p,f.p[j],f.p[i])
-      if(d<best||d===best&&f.id<id){
-        id=f.id
-        best=d
-        kind=local.district
-      }
-    }
-  }
-  return kind
-}
+export const streetQuarter=(tile,p)=>nearestQuarter(tile,p,'ru',tile.district.large?'estate':'timber')
 
 // Both boards fit their original posts. Route labels are submitted on
 // both faces with identical lettering so the atlas shares one cell.
