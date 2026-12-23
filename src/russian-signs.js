@@ -81,6 +81,16 @@ export function shopAddress(tile,door,{q,u,flip,y,len,mid,dw,marquee},address,nu
   }
 }
 
+// A rigid enamel case bridges both the cladding and any stepped pilaster.
+// The lamp and doorbell still attach to their own brackets on the jamb.
+export function houseNumber(tile,{q,u,flip,y},x,badge){
+  const blue=0x21456a,ivory=0xe8e8df
+  tile.base.box(q(x,.102),y+1.548,.517,.312,.206,blue,T.enamel,u,true)
+  tile.near.panel(q(x,.209),u,y+1.559,.49,.283,ivory,T.enamel)
+  tile.label(q(x,.214),u,y+1.573,.455,.254,badge,blue,flip,{ink:0xf4f1e5})
+  for(const side of [-1,1])tile.near.panel(q(x+side*.236,.216),u,y+1.691,.011,.013,0x768697,T.metal)
+}
+
 // The letterbox keeps its real gatepost, house number and pickup point.
 // Two short welded brackets span the extra setback at a clipped hedge.
 export function enamelPost(tile,{u,out,facing},post,p,mid,no,colour){
