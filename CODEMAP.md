@@ -429,6 +429,7 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Source** [shared horizon roof vertices](src/horizon-indices.js) · [tower crown frames](src/crown-frames.js)
 - **Tests** [roof indexing and horizon culling](tests/horizon-indices.test.mjs) · [tower crown frames](tests/crown-frames.test.mjs)
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js) · [GPU sample](src/gpu-probe.js)
+- **Tests** [bounded mesh replay comparisons](tests/mesh-replay.mjs) · [mesh replay diagnostics](tests/mesh-replay.test.mjs)
 - **Tests** [render](tests/render.test.mjs) · [image recovery](tests/image-recovery.test.mjs) · [mirror projection](tests/water-mirror.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs) · [GPU sample](tests/gpu-probe.test.mjs) · [graphics recovery](tests/graphics-recovery.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
 - **Tools** [update-timings](tools/update-timings.mjs) · [scene survey](tools/scene-survey.mjs) · [stream journeys](tools/stream-journey.mjs)

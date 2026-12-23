@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {courtyardGate} from '../src/arabian-houses.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
@@ -100,5 +101,5 @@ test('a low winter eave shelters the same porch supports and traversable door',(
   space.open.add(id)
   const start=q(0,1.67),end=q(0,-.87)
   assert.equal(space.room(space.move(start,sub(end,start),y,.27),y)?.id,id)
-  assert.deepEqual(block.near,land.generate(188550,122371,0,'explore','near'))
+  assertNearReplay(land,188550,122371,block.near)
 })

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {Box3,Ray,Triangle,Vector3} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {at,basis,centerBox,dir,dot,normal,sub} from '../src/geo.js'
@@ -115,5 +116,5 @@ test('the double-line station in رأس الورد keeps its street map and stai
   const q=basis(fixture.p,data.cutouts[0].u)
   assert(!space.solid(q(.11,0),fixture.y-1.28,.24))
   assert(space.solid(q(.11,1),fixture.y-1.28,.24))
-  assert.deepEqual(data.near,land.generate(146449,-87306,0,'explore','near'))
+  assertNearReplay(land,146449,-87306,data.near)
 })

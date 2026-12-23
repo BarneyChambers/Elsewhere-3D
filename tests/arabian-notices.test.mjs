@@ -1,6 +1,6 @@
-import {isDeepStrictEqual} from 'node:util'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {basis,dir,dot,normal} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
@@ -68,6 +68,6 @@ test('the mosque, workshops and rear apartments retain their physical doors and 
     assert(data.doors.some(d=>d.id===id))
     for(const text of copy)assert.equal(data.labels.filter(l=>l.text===text).length,1)
     assert(!data.omittedDirections)
-    assert(isDeepStrictEqual(land.generate(i,j,0,'explore','near'),data.near),id)
+    assertNearReplay(land,i,j,data.near)
   }
 })

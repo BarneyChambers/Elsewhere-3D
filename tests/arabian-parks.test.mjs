@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {arabianPark} from '../src/arabian-park.js'
@@ -145,5 +146,5 @@ test('the real coastal seat and its adjacent crossing remain accessible on detai
   const walks=world.query(centerBox(seat.p,112),19).filter(f=>f.id.startsWith(root+'walk'))
   assert.equal(walks.length,4)
   for(const {p:[a,b]} of walks)move(add(b,sub(a,b),5/dist(a,b)),b)
-  assert.deepEqual(tile.near,land.generate(-62985,206883,0,'explore','near'))
+  assertNearReplay(land,-62985,206883,tile.near)
 })

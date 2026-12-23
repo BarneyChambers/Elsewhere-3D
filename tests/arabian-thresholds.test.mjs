@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {assertNearReplay} from './mesh-replay.mjs'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {add,dot,normal,sub} from '../src/geo.js'
@@ -111,5 +112,5 @@ test('the sloping corner of number eleven reaches grade without moving its recor
   space.open.add(id)
   const start=q(0,.81),end=q(0,-.81)
   assert.equal(space.room(space.move(start,sub(end,start),y,.27),y)?.id,id)
-  assert.deepEqual(tile.near,land.generate(188550,122371,0,'explore','near'))
+  assertNearReplay(land,188550,122371,tile.near)
 })
