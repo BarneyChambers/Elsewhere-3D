@@ -4,7 +4,8 @@ import {World} from '../Elsewhere/src/world.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {venueSite,overviewVenue} from '../src/venues/sites.js'
 import {buildVenue,venueSkyline} from '../src/venues/structure.js'
-import {worshipWall} from '../src/venues/fronts.js'
+import {mosqueWall} from '../src/venues/arabian-prayer-fronts.js'
+import {civicBuilding} from '../src/civic-buildings.js'
 import {venueDoor} from '../src/venues/doors.js'
 import {mosqueModel} from '../src/venues/arabian-mosques.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
@@ -34,10 +35,12 @@ for(const id of halls)test(id+' keeps its actual entrance, prayer hall and roof 
   const inside=space.move(add(door.p,door.out,1.112),door.out.map(x=>-2*x),door.y,.27)
   assert.equal(space.room(inside,door.y)?.id,parcel)
 
-  const visit=venueSite(f,cityRoof(f,p,null,2),null,null,null,false,world)
+  const plan=cityRoof(f,p,null,2),other=venueSite(f,plan)
+  const visit=civicBuilding(world,f,null,plan,other)
   const g=streetFeatures(world,box,16).find(o=>o.id===parcel)
-  const skyline=overviewVenue(g,cityRoof(g,p,null,2),null,null,world.s,true,world)
-  const other=venueSite(f,cityRoof(f,p,null,2),null,null,{city:{lang:'ur'}})
+  const farPlan=cityRoof(g,p,null,2),venue=overviewVenue(g,farPlan,null,null,world.s,true)
+  const skyline=civicBuilding(world,g,null,farPlan,venue)
+  assert(!civicBuilding(world,f,{city:{lang:'ur'}},plan,other))
   assert(!other.model.mosque)
   assert.deepEqual(visit.model.mosque,skyline.model.mosque)
   const feet=[],legacy=[],far=[],idx=[]
@@ -95,7 +98,7 @@ test('arched screens follow local grade and clear the glass, off-centre door and
     const blocks=[{kind:'area',id:'adjacent',tags:{building:'house'},box:[0,gap,len,gap+1],p:[[0,gap],[len,gap],[len,gap+1],[0,gap+1]]}]
     const labels=[],mesh={base:new Batch(),near:new Batch(),blocks,label:(...a)=>labels.push(a)}
     const layout={base:new BatchLayout(),near:new BatchLayout(),blocks,label(){}}
-    for(const t of [layout,mesh])worshipWall(t,f,site,wall)
+    for(const t of [layout,mesh])mosqueWall(t,f,site,wall)
     if(!offset)assert(labels.some(([p,,,,,str])=>p[0]===mid&&str===f.tags.name))
     for(const name of ['base','near']){
       assert.equal(layout[name].n,mesh[name].n)
@@ -112,4 +115,34 @@ test('arched screens follow local grade and clear the glass, off-centre door and
       }
     }
   }
+})
+
+test('a traditional single dome keeps both load-bearing porch posts and the old rooftop exclusion',()=>{
+  const world=new World('Salt-1XQQGTC',{cacheScale:.12})
+  const id='p0/146/-366/b1ld6xwx~aababbab/main',p=[7814968,-19561316]
+  const fs=streetFeatures(world,centerBox(p,48)),f=fs.find(o=>o.id===id)
+  const plan=cityRoof(f,centroid(f.p),null,2),drum=plan.main
+  assert.equal(drum.type,'dome')
+  assert(!venueSite(f,plan))
+  assert(!civicBuilding(world,{...f,tags:{...f.tags,'roof:material':'metal'}},null,plan))
+  const hall=civicBuilding(world,f,null,plan)
+  assert.equal(plan.reservation,drum)
+  assert(!plan.main&&hall.porch)
+  const s=new Land(world).generate(...p.map(tile),0)
+  const door=s.doors.find(d=>d.id===id),room=s.rooms.find(r=>r.id===id)
+  assert(!room.venue)
+  assert.deepEqual(room.roofObstacles,[[drum.p,drum.u,1.05*drum.r,1.05*drum.r]])
+  const posts=s.solids.filter(o=>Math.abs(dot(sub(o.a,door.p),door.out)-1.324)<.001&&Math.abs(dot(sub(o.a,door.p),door.u))<5)
+  assert.equal(posts.length,2)
+  assert(posts.every(o=>Math.abs(o.r-.186*1.401)<.001))
+  const space=new Space()
+  space.add(s)
+  space.open.add(id)
+  const start=add(door.p,door.out,1.81)
+  const end=space.move(start,door.out.map(v=>-2.6*v),door.y,.31)
+  assert.equal(space.room(end,door.y)?.id,id)
+  const far=[]
+  venueSkyline(hall,room.top,p,(...v)=>far.push(v)-1,[])
+  assert(far.length&&far.length<250)
+  for(const [x,,z] of far)assert(Math.hypot(x+p[0]-drum.p[0],z+p[1]-drum.p[1])<1.05*drum.r)
 })

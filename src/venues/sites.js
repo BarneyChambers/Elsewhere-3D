@@ -13,8 +13,6 @@ import {tenant,serviceTenant} from '../companies.js'
 import {community} from './community.js'
 import {leaseModel} from './leases.js'
 import {hash} from '../geo.js'
-import {cityAt} from '../regions.js'
-import {mosqueModel} from './arabian-mosques.js'
 import {rectangle} from './structure.js'
 import {worship,worshipModel} from './worship.js'
 import {education,educationModel} from './education.js'
@@ -38,7 +36,7 @@ export function tenantIndex(fs){
 
 // A section is added only to an ordinary mapped building. Special sites
 // have their own doors, roof access, bridge decks or stacked walkways.
-export function venueSite(f,plan,role,company,regional,vacant=false,world){
+export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
   const facility=publicSites.has(type)
   const works=type==='industrial'||type==='warehouse'
@@ -88,10 +86,6 @@ export function venueSite(f,plan,role,company,regional,vacant=false,world){
   else if(facility&&type!=='school'&&type!=='hospital')model=worshipModel(f.tags,frame,code)
   else model=educationModel(type,frame,code,role)||!facility&&(serviceModel(role,frame)||shopModel(f.tags,role,frame,code))
   if(!model)return
-  if(type==='mosque'){
-    const city=regional?.city||cityAt(world,f.id,frame.p)
-    if(city?.lang==='ar')model=mosqueModel(model,city,code)
-  }
   // The ordinary slope remains the supporting deck. The structure
   // supplies its own obstructions in place of the generic roof ornament.
   plan.main=plan.accent=plan.utility=undefined
@@ -99,7 +93,7 @@ export function venueSite(f,plan,role,company,regional,vacant=false,world){
   return {...frame,rise:plan.rise,inset:plan.inset,model}
 }
 
-export function overviewVenue(f,plan,mapped,regional,seed,detail,world){
+export function overviewVenue(f,plan,mapped,regional,seed,detail){
   const known=mapped||businessRole(f.tags)
   const retail=['commercial','retail'].includes(f.tags.building)
   const unassigned=retail&&!!detail&&!known&&!tenant(f,seed)
@@ -108,5 +102,5 @@ export function overviewVenue(f,plan,mapped,regional,seed,detail,world){
   const vacant=unassigned&&!publicRole
   const works=!role&&['industrial','warehouse'].includes(f.tags.building)
   const company=works?tenant(f,seed)?.index:undefined
-  return venueSite(f,plan,role,company,regional,vacant,world)
+  return venueSite(f,plan,role,company,regional,vacant)
 }

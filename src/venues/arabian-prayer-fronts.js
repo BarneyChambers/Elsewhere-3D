@@ -1,5 +1,6 @@
 import {T} from '../surfaces.js'
 import {at,scale} from '../geo.js'
+import {civicPorch,porchColumn} from '../landmarks.js'
 import {facadeSpace} from '../facade-space.js'
 
 const sides=[-1,1],gold=0xd8a75c,ink=0x254843
@@ -53,7 +54,7 @@ function archway(tile,w,o,style,d){
 
 // Retain the central window (a pair of lights on even frontages) in a
 // deep two-storey portal. The calligraphy belongs to this actual mosque.
-function portal(tile,f,w,style,depth){
+function portal(tile,f,w,style,depth,porch){
   const {q,u,y,top,flip,mid,dw,windows,cols,len}=w
   const {stone,trim,square}=style,m=tile.base,n=tile.near
   const step=len/cols,group=windows.filter(o=>Math.abs(o.x-mid)<step*.596)
@@ -68,7 +69,7 @@ function portal(tile,f,w,style,depth){
     return
   }
   const radius=Math.min(r,clear+.353)
-  const d=depth-.077,leg=.326,bottom=y+2.54,crest=top+(square?1.281:1.582)
+  const d=porch?.832:depth-.077,leg=.326,bottom=y+(porch?.h??2.54),crest=top+(square?1.281:1.582)
   const head=Math.max(top-.697,...group.map(o=>o.base+o.h+.051))
   const width=2*(radius+leg)
   for(const sign of sides){
@@ -91,10 +92,12 @@ function portal(tile,f,w,style,depth){
   // the arch. Its fretwork stays above the uppermost window.
   m.panel(q(mid,.074),u,head,2*radius,crest-head,trim,T.ashlar)
   n.panel(q(mid,.089),u,head,2*radius,crest-head,gold,T.fret,6,4)
-  m.box(q(mid,d*.5),bottom,2*radius,.847,d,ink,T.ashlar,u,true)
-  const sign=Math.min(2*radius-.051,3.186)
-  if(f.tags.name)tile.label(q(mid,d+.019),u,bottom+.145,sign,.541,f.tags.name,ink,flip,{ink:0xffedc3,rtl:true})
-  for(const b of [bottom+.041,bottom+.738])n.panel(q(mid,d+.027),u,b,2*radius,.063,gold,T.brass)
+  const hood=porch?porch.depth+.35:d
+  const lintel=porch?2*Math.max(...porch.posts.map(x=>Math.abs(x-mid)))+.72:2*radius
+  m.box(q(mid,hood*.5),bottom,lintel,.847,hood,ink,T.ashlar,u,true)
+  const sign=Math.min(lintel-.051,3.186)
+  if(f.tags.name)tile.label(q(mid,hood+.019),u,bottom+.145,sign,.541,f.tags.name,ink,flip,{ink:0xffedc3,rtl:true})
+  for(const b of [bottom+.041,bottom+.738])n.panel(q(mid,hood+.027),u,b,lintel,.063,gold,T.brass)
   m.box(q(mid,d*.5),crest,width+.149,.219,d+.112,trim,T.azulejo,u,true)
   n.panel(q(mid,d+.063),u,crest+.043,width,.121,gold,T.fret,Math.ceil(width/.262),1)
   for(let i=-2;i<=2;i++){
@@ -104,15 +107,24 @@ function portal(tile,f,w,style,depth){
   return {group,span:radius+leg*.51}
 }
 
-export function mosqueWall(tile,f,site,w){
+export function mosqueWall(tile,f,site,w,name,door){
   const {q,u,y,top,dy,levels,len,cols,front,mid,dw,windows}=w
   const style=site.model.mosque,{trim,stone,earth,square}=style
+  if(front&&door)door.venueLeaf=square?'square-minaret':'friday'
+  let porch
+  if(front&&site.porch){
+    // These posts already block movement on the small, traditional
+    // drum sites. Preserve their exact positions and collision radii.
+    const p=civicPorch({...w,church:true})
+    if(p.posts.length)porch=p
+    for(const x of p.posts)porchColumn(tile,q(x,p.depth),u,y,p.h,p.r,stone)
+  }
   const {gap}=facadeSpace(f,w,tile.blocks,1.724)
   if(gap<.347)return
   const m=tile.base,n=tile.near,step=len/cols
   const depth=Math.min(gap-.097,front?1.488:.614)
   const d=Math.min(depth,front?.813:.346)
-  const {group=[],span=0}=front&&portal(tile,f,w,style,depth)||{}
+  const {group=[],span=0}=front&&portal(tile,f,w,style,depth,porch)||{}
   const central=x=>Math.abs(x-mid)<span+.138
   for(const o of windows)if(!group.includes(o))archway(tile,w,o,style,d)
   for(let i=0;i<=cols;i++){

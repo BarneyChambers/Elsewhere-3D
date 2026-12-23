@@ -77,8 +77,8 @@ function court(k,style){
 
 // The established hall ID controls the niche, prayer rows, columns, internal
 // vaults and visit. Only the exterior uses this palette.
-export function mosqueModel(model,city,key){
-  const square=model.id==='square-minaret'
+export function mosqueModel(model,city,key,drum){
+  const square=model?.id==='square-minaret'
   const rocky=city.mountain||city.arid
   const stone=city.port?0xfbf1d5:rocky?0xddc6a1:ivory
   const earth=rocky?0xc98e62:city.port?0xe4c898:0xdca674
@@ -86,5 +86,12 @@ export function mosqueModel(model,city,key){
   const glaze=sea[(key>>>6)%4]
   const small=square?(rocky?0xbd7e46:0xdeb677):scale(glaze,.836)
   const mosque={trim,glaze,stone,earth,small,square,tall:city.large||city.mountain}
-  return {...model,mosque,trim,wall:square?earth:stone,draw:k=>square?court(k,mosque):twin(k,mosque)}
+  function draw(k){
+    // A traditional drum has one central reservation, owned by the roof
+    // plan. Keep it and the established, unassigned interior intact.
+    if(drum)return dome(k,0,0,.955*drum.r,drum.shoulder,mosque,true)
+    if(square)court(k,mosque)
+    else twin(k,mosque)
+  }
+  return {...model,mosque,trim,wall:square?earth:stone,draw}
 }
