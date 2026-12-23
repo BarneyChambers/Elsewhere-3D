@@ -28,6 +28,7 @@ import {galleryHTML,savedTrip,revealFormation} from './postcards.js'
 import {lobby,roomPause,leaveWorldPrompt} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel,skillPanel} from './wellbeing-panel.js'
+import {pocketOdds} from './stock/pocket-guide.js'
 import {jobPanel} from './unfinished.js'
 import {fieldRows} from '../Elsewhere/app/field-survey.js'
 import {fishingStock} from './fieldwork.js'
@@ -697,7 +698,7 @@ export function panel(app){
           ${wanted?`<button class="wearSet takeListed" data-do="all:needed"><strong>Take needed</strong><span>${wanted} listed item${wanted===1?'':'s'} · Leave extras</span></button>`:''}
           ${supplies&&clothing?`<button class="wearSet takeSupplies" data-do="all:supplies"><strong>Take supplies</strong><span>${supplies} stack${supplies===1?'':'s'} · Leave clothing</span></button>`:''}
           ${dressButton(g,f,a)}
-          <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div></section>
+          <div class="list" id="searchRows" role="group" aria-label="Supplies">${displayBag(g,a,'take',context,f)}</div>${pocketOdds(f)}</section>
         ${f.storage?'<section><h3>Backpack</h3><div class="searchCount">'+capacity+'</div><div class="list">'+displayBag(g,g.bag,'stow',context,f)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))

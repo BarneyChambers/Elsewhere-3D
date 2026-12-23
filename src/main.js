@@ -17,6 +17,7 @@ import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
+import {pocketLink} from './stock/pocket-guide.js'
 import {unpick,unpickLots} from './wardrobe/unpick.js'
 import {applyPrint,printFabric} from './wardrobe/printing.js'
 import {garmentAction} from './garment-care.js'
@@ -909,6 +910,7 @@ class App{
       this.panelId=from
       this.supplyPage=null
       panel(this)
+      if(from==='loot')$('panel').querySelector('details.pocketOdds')?.setAttribute('open','')
       restorePanel($('panel'),focus,false)
       return
     }
@@ -1284,10 +1286,12 @@ class App{
       if(editList(g,k))this.save()
       panel(this)
     }
-    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='journal'&&
+    else if(cmd==='findGoods'&&(['pack','craft'].includes(this.panelId)||this.panelId==='loot'&&pocketLink(this.data,k)||
+      this.panelId==='journal'&&
       (this.group==='Keepsakes'&&souvenirIds.has(k)||this.group==='Finds'&&inJournal(g,k)))){
       // This is a reference page inside the current menu. Preserve the
       // selected recipe, search, history, focus and inventory return path.
+      if(this.panelId==='loot')$('panel').querySelector('[data-do="findGoods:'+k+'"]')?.focus({preventScroll:true})
       this.supplyPage={from:this.panelId,focus:rememberPanel($('panel')),group:this.panelId==='journal'&&this.group==='Keepsakes'?'Keepsakes':'',
         query:'',scope:'',list:k==='planning',id:k==='planning'?null:k||this.selected}
       this.panelId='supplies'
