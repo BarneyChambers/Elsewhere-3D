@@ -120,10 +120,27 @@ export function stopList(stops,near){
   <ol>${stops.map(stopRow).join('')}</ol>`
 }
 
-export function shoppingPage(g,leads,parcels,stops=[],state={}){
+const coins=n=>n+(n===1?' coin':' coins')
+function shopList(run){
+  const {total,available,reserve,missing}=run
+  const budget=total+' of '+coins(available)+(reserve?' · '+reserve+' set aside':'')
+  const info=!run.stops.length?'No listed items within budget.':missing?
+    missing+(missing===1?' supply still needed.':' supplies still needed.'):'All remaining supplies covered.'
+  return `<p>${budget} · ${info} Trade at each counter. Check pack space before leaving. Offers change at midnight.</p>
+    <ol>${run.stops.map(({name,lines,total,distance},i)=>`<li class="supplyStop">
+      <small>Stop ${i+1} · ${readableDistance(Math.sqrt(distance))} away · ${coins(total)}</small>
+      <h4>${esc(name)}</h4><div>${lines.map(({id,n,price})=>`<span>${stamp(id)}${esc(items[id].name)} × ${n} · ${coins(n*price)}</span>`).join('')}</div>
+      <button class="invButton gold" data-mark-shop="${i}">${icon('pin',15)} Mark shop</button>
+    </li>`).join('')}</ol>`
+}
+
+export function shoppingPage(g,leads,parcels,stops=[],state={},run){
   const plan=shoppingPlan(g)
   const {rows,need,missing,steps}=plan
-  const route=stops.length&&state.stopsOpen
+  const shops=run?.listed&&state.shopsOpen
+  const price=run?.listed?`<button data-toggle-shops class="invButton">${icon(shops?'back':'map',16)}
+    ${shops?'Supplies':'Shop route · '+coins(run.total)}</button>`:''
+  const route=!shops&&stops.length&&state.stopsOpen
   const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
     ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
   const lines=[...need.values()].sort((a,b)=>Number(!!b.left)-Number(!!a.left))
@@ -137,10 +154,10 @@ export function shoppingPage(g,leads,parcels,stops=[],state={}){
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>
     <section class="invPane invScroll" aria-label="Combined supplies">
-      <header><h2>${route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
-        <small>${!route&&missing?missing+' of '+need.size:''}</small></h2>${toggle}</header>
+      <header><h2>${shops?'Shop route':route?'Supply run':missing?'Still needed':steps.length?'Materials ready':need.size?'All packed':'Supplies'}
+        <small>${!route&&!shops&&missing?missing+' of '+need.size:''}</small></h2>${toggle}${price}</header>
       ${state.updated?'<p role="status">A stop changed. Check the new suggestions before marking one.</p>':''}
-      ${route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
+      ${shops?shopList(run):route?stopList(stops,state.near):`<p>Quantities include your item targets and all recipe ingredients. Choose a supply to check its sources.</p>
       ${!missing?making(g,steps):''}
       <ul>${lines.map(row=>line(g,row,leads,parcels)).join('')}</ul>
       ${missing?making(g,steps):''}`}

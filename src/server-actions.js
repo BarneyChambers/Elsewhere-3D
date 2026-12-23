@@ -34,6 +34,7 @@ import {deckCommand} from './recordings.js'
 import {recoverVehicle} from './rollover.js'
 import {shelterAction} from './shelter-care.js'
 import {couple} from './tow.js'
+import {checkout} from './stock/checkout.js'
 import {exchange} from './trade.js'
 import {tradeAction} from './trade-school.js'
 import {changeLevel} from './transit.js'
@@ -98,7 +99,7 @@ export function readControls(payload){
 
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
-const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell',
+const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell','buyList',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies'])
@@ -364,6 +365,7 @@ export function action(g,m){
     g.cleanDrop(f)
     return !!moved
   }
+  if(cmd==='buyList')return checkout(g,k)
   if(!Object.hasOwn(items,k))return false
   if(cmd==='use')return !!g.use(k)
   if(cmd==='drop')return !!g.drop(k)

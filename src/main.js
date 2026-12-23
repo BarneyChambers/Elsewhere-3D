@@ -73,6 +73,7 @@ import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
 import {gunSight} from './weapon-design.js'
+import {checkout} from './stock/checkout.js'
 import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
@@ -1316,8 +1317,8 @@ class App{
     else if(cmd==='counterMap'&&this.panelId==='exchange'){
       const c=countersNearby(g)[Number(k)]
       if(c){g.marker=c.p.slice();g.route=null;this.show('map')}
-    }else if((cmd==='buy'||cmd==='sell')&&this.panelId==='exchange'){
-      if(exchange(g,k,cmd==='sell',dye))this.save()
+    }else if((cmd==='buy'||cmd==='sell'||cmd==='buyList')&&this.panelId==='exchange'){
+      if(cmd==='buyList'?checkout(g,k):exchange(g,k,cmd==='sell',dye))this.save()
       else this.audio.play('deny')
       panel(this)
     }

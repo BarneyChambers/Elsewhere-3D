@@ -11,6 +11,7 @@ import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,carriedSalvage,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
+import {shopRun,markShop} from './stock/checkout.js'
 import {nearbyOffers,markOffer} from './stock/offers.js'
 import {parcelLeads} from './stock/parcels.js'
 
@@ -104,9 +105,11 @@ export function supplyGuide(app){
   const state=app.supplyPage
   const restore=preparePanel(host,state.list?'shopping':'supplies')
   const posted=state.list?parcelLeads(g):null
-  const planner=state.list&&g.shopping?.length?stopPlanner(shoppingPlan(g),posted):null
+  const plan=state.list&&g.shopping?.length?shoppingPlan(g):null
+  const planner=plan?stopPlanner(plan,posted):null
+  const run=plan?shopRun(g,plan):null
   if(planner)state.near??=preferNear(g)
-  let find=supplyFinder(g,planner?.visit),leads,parcels,offers=nearbyOffers(g)
+  let find=supplyFinder(g,planner?.visit),leads,parcels,offers=state.list?null:nearbyOffers(g)
   const stops=planner?.stops(state.near)??[]
   const groups=[...new Set(guideItems().map(r=>r.group))]
   const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
@@ -115,7 +118,7 @@ export function supplyGuide(app){
     <header class="invBar"><div><span class="invInlay">${icon('compass',20)} Supply guide</span>
       <span>${guideItems().length} items</span></div>
       <nav><button data-switch-list>${state.list?'All items':'List'+(g.shopping?.length?' · '+g.shopping.length:'')}</button><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':'inventory'} ${cap('back')}</button></nav></header>
-    ${state.list?shoppingPage(g,find(''),posted,stops,state):`<div class="supplyBody">
+    ${state.list?shoppingPage(g,find(''),posted,stops,state,run):`<div class="supplyBody">
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
           <input type="search" spellcheck="false" maxlength="64" placeholder="Search by item, outfit or source" aria-label="Search by item, outfit or source" value="${esc(state.query)}">
@@ -146,8 +149,19 @@ export function supplyGuide(app){
     }
     const toggle=$('[data-toggle-stops]')
     if(toggle)toggle.onclick=()=>{
+      state.shopsOpen=false
       state.stopsOpen=!state.stopsOpen
       redraw('[data-toggle-stops]')
+    }
+    const shops=$('[data-toggle-shops]')
+    if(shops)shops.onclick=()=>{
+      state.stopsOpen=false
+      state.shopsOpen=!state.shopsOpen
+      redraw('[data-toggle-shops]')
+    }
+    for(const b of root.querySelectorAll('[data-mark-shop]'))b.onclick=()=>{
+      if(!markShop(g,run.stops[Number(b.dataset.markShop)]))redraw('[data-toggle-shops]',true)
+      else app.show('map')
     }
     for(const b of root.querySelectorAll('[data-near]'))b.onclick=()=>{
       state.near=b.dataset.near==='1'
