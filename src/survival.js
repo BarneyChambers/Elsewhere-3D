@@ -34,6 +34,7 @@ import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,M
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change} from './items.js'
 import {craftPlan} from './craft-plan.js'
+import {reclaimPlans} from './reclaim.js'
 
 import {illnessRecovery,infectionGrowth,sickLimit,feverLimit,healingLimit,recoveryFood,recoveryWater} from './condition-guide.js'
 const untilEmpty=(amount,rate)=>amount<=0?0:rate>0?amount/rate:Infinity
@@ -264,10 +265,13 @@ export class Survival {
     this.checkMission()
     return true
   }
-  craft(key,count=1){
+  craft(key,count=1,token){
     if(this.dead||this.health<=0)return false
     const r=recipeFor(key,this)
-    const {reason,total,delta}=craftPlan(this,r,count)
+    const plan=token===undefined?craftPlan(this,r,count):
+      count===1&&reclaimPlans(this,r).find(p=>p.token===token)
+    if(!plan){this.message('Supplies changed · check the recipe again');return false}
+    const {reason,total,delta}=plan
     if(reason){this.message(reason);return false}
     if(!this.exchange(delta))return false
     const id=r.id

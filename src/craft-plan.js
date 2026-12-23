@@ -11,15 +11,15 @@ export function atBench(g){
 
 // Both the menu and the action price the whole exchange. A larger batch can
 // free a stack slot that a single item would leave occupied.
-export function craftPlan(g,r,count=1,fire=g.atFire,bench){
+export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered){
   if(!r||!Number.isInteger(count)||count<1||count>12)return {reason:'Invalid batch'}
-  const delta={}
+  const delta={...recovered}
   let missing=0,have=0
   for(const [id,n] of Object.entries(r.cost)){
-    const held=g.bag[id]||0
+    const held=(g.bag[id]||0)+(delta[id]||0)
     if(held<n*count)missing++
     if(held)have++
-    delta[id]=-n*count
+    delta[id]=(delta[id]||0)-n*count
   }
   const total=r.n*count
   delta[r.id]=(delta[r.id]||0)+total

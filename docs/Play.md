@@ -309,6 +309,8 @@ Press **E** to use the action shown. When several targets are in reach, use **[*
 
 Look for **Salvage** in **Tab → Find items**. Search for **wire** to see things you can take apart, including rotary phones and desk fans. Select an object to see exactly what it yields. In your pack, **Dismantle** takes one apart. Leave room for each new stack. If the pieces won't fit, you keep the original item.
 
+Open **B → Salvage** while carrying one of these objects. For example, a dented hand lamp has everything you need for a watch lantern. The recipe shows which objects you would break, what they supply and what you keep. Use **Next option** to compare offers. **Dismantle and make** does both steps together, even when there’s no space for the loose materials. **Make** and **Make batches** always leave intact objects alone.
+
 When a container also holds clothing, **Take supplies** leaves the clothes and bags behind. In the backpack, choose **Supplies** or **Clothing** to narrow the list. The numbers count stacks. **Take shown** and **F** collect only the displayed category, even when it becomes empty. Select **All** to see everything again. Bulk collection takes missing relay parts first and ordinary clothing last.
 
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.

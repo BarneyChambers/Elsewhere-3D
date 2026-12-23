@@ -8,6 +8,7 @@ import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
+import {confirmReclaim} from './reclaim.js'
 import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
 import {fieldAction} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
@@ -1422,6 +1423,14 @@ class App{
       if(top===undefined)return
       panel(this)
       revealRecipe($('panel'),top)
+    }
+    else if(cmd==='reclaim'||cmd==='reclaimChoice'){
+      if(cmd==='reclaim'&&confirmReclaim(g,k))this.save()
+      this.reclaimChoice=cmd==='reclaimChoice'?k:null
+      this.selected=k.split('~',1)[0]
+      panel(this)
+      if(cmd==='reclaimChoice')$('panel').querySelector('[data-do^="reclaimChoice:"]')?.focus()
+      else revealRecipe($('panel'))
     }
     else if(cmd==='make'||cmd==='batch'){
       const r=recipeFor(k,g)

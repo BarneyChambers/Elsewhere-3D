@@ -576,3 +576,13 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 
 .benefits.salvageParts span{display:flex;align-items:center;gap:5px;overflow-wrap:anywhere;line-height:1.2;white-space:normal}
 .salvageParts .painted{flex:none;width:25px;aspect-ratio:1}
+
+.craftSalvage{background:#112e39;border:1px solid #43606a;border-radius:4px;padding:10px 12px;margin-top:10px}
+.craftSalvage>div,.craftSalvage footer,.craftSalvage>div span{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}
+.craftSalvage>div+div{border-top:1px solid #ffffff1c;padding-top:5px;margin-top:5px}
+.craftSalvage>div span{flex-wrap:nowrap;gap:6px;max-width:100%;overflow-wrap:anywhere;font-size:16px;line-height:1.2}
+.craftSalvage strong{color:var(--warm);font:var(--mono);font-size:12px;text-transform:uppercase}
+.craftSalvage .painted{width:30px;flex:none;aspect-ratio:1;margin:0}
+.craftSalvage footer{margin-top:10px}
+.craftSalvage .button{min-height:36px;white-space:normal;max-width:100%;padding:6px 10px}
+@media(max-width:450px){.craftSalvage footer .button{width:100%}.craftSalvage strong{width:100%}}
