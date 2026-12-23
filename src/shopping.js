@@ -1,4 +1,5 @@
 import {items,recipeFor} from './items.js'
+import {nightKit} from './stock/night-kit.js'
 import {materialPlan,canExpand} from './material-plan.js'
 import {presets} from './wardrobe/catalogue.js'
 import {recoverable} from './wardrobe/ratings.js'
@@ -52,6 +53,25 @@ function addSet(g,value){
   return true
 }
 
+// Rebuild the proposal from the host’s current supplies and shelter. It
+// adds only the displayed shortages, leaving unrelated goals in place.
+function addNight(g,code){
+  const plan=shoppingPlan(g),kit=nightKit(g,plan)
+  if(!kit?.token||kit.token!==code)return false
+  const rows=plan.rows.slice()
+  for(const {kind,id,n} of kit.goals){
+    const at=rows.findIndex(row=>match(row,kind,id))
+    if(at===-1)rows.push({kind,id,n})
+    else rows[at]={...rows[at],n}
+  }
+  if(!validList(rows,g.mode)){
+    g.message('Make room on your shopping list first')
+    return false
+  }
+  g.shopping=rows
+  return true
+}
+
 function replace(g,kind,id,n){
   const list=g.shopping??[]
   const row=list.find(r=>match(r,kind,id))
@@ -79,6 +99,7 @@ function expand(g,fields){
 export function editList(g,code){
   if(g.dead||g.health<=0||typeof code!=='string'||code.length>160)return false
   const fields=code.split('~')
+  if(fields[0]==='night')return addNight(g,code)
   if(fields[0]==='expand')return expand(g,fields)
   if(fields[0]==='set'&&fields.length===2)return addSet(g,fields[1])
   const [kind,id,old,n]=fields

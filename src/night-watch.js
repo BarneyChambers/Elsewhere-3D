@@ -40,6 +40,16 @@ export function pursuitLimit(z,night){
   return night&&nightRunner(z)?RUN_SPEED*1.08+(z.pursuit-RUN_SPEED*.84)*2/3:z.pursuit
 }
 
+// Rest and supply planning inspect the same broken panes, including a
+// ground floor below the room the survivor is currently standing in.
+export function openWindows(g,home){
+  let count=0
+  for(const id in g.brokenPanes){
+    if(g.brokenPanes[id]&&id.startsWith(home+'@')&&id.split('/').at(-2)==='0'&&!g.space.patches.has(id))count++
+  }
+  return count
+}
+
 // Sleeping advances time without simulating movement. In an active
 // district that shortcut is only safe behind a closed exterior. A remote
 // campsite with no nearby infected can still be a quiet place to rest.
@@ -49,9 +59,6 @@ export function nightRestWarning(g,watch){
   if(!g.room)return 'Infected nearby · Get indoors to rest'
   const home=g.room.stairs?.id||g.room.id
   if(g.space.open.has(home)&&!g.space.blocked.has(home))return 'Close the front door before sleeping'
-  for(const id in g.brokenPanes){
-    if(g.brokenPanes[id]&&id.startsWith(home+'@')&&id.split('/').at(-2)==='0'&&!g.space.patches.has(id))
-      return 'Board up the broken ground-floor window before sleeping'
-  }
+  if(openWindows(g,home))return 'Board up the broken ground-floor window before sleeping'
   return ''
 }
