@@ -57,21 +57,26 @@ function column({m,n,p,y,base,timber,arch}){
   }
 }
 
-function crossarm({m,n,p,v,y,timber,arch,modern,mill}){
+function crossarm({m,n,p,v,y,timber,arch,modern,mill,pins}){
   const colour=arch?iron:timber?0x72442d:modern?blue:mill?rust:steel
-  const point=(x,h)=>at(add(p,v,x),y+h)
+  const reach=Math.max(0,pins[3]),shift=reach-.72
+  const point=(x,h)=>at(add(p,v,x>0?x*(reach/.72):x),y+h)
   if(modern){
     for(const s of sides){
+      if(s>0&&!reach)continue
+      const lo=(s>0?Math.max(.17,pins[2]):-pins.findLast(x=>x<0))-.113
+      const hi=(s>0?reach:.72)+.093
       m.beam(point(0,6.524),point(.683*s,7.756),.087,steel,T.metal,6,.061)
-      m.box(add(p,v,.55*s),y+7.699,.526,.134,.142,blue,T.enamel,v,true)
+      m.box(add(p,v,(lo+hi)*.5*s),y+7.699,hi-lo,.134,.142,blue,T.enamel,v,true)
     }
     n.pole(p,y+6.43,.217,.119,blue,T.enamel,7)
     return
   }
-  m.box(p,y+7.699,1.651,.134,.141,colour,timber?T.wood:T.metal,v,true)
-  if(timber)m.box(p,y+7.008,1.063,.112,.126,0x483c2d,T.wood,v,true)
+  m.box(add(p,v,shift*.5),y+7.699,1.651+shift,.134,.141,colour,timber?T.wood:T.metal,v,true)
+  if(timber)m.box(add(p,v,shift*.369),y+7.008,1.063+shift*.738,.112,.126,0x483c2d,T.wood,v,true)
   if(arch)n.pole(p,y+6.593,.138,.118,gold,T.brass,8)
   for(const s of sides){
+    if(s>0&&!reach)continue
     const end=point(.717*s,7.736)
     if(arch){
       const arc=[[0,6.655],[.113,7.091],[.261,7.417],[.464,7.631],[.729,7.738]]
@@ -97,7 +102,7 @@ export function russianMast(tile,p,v,y,pins){
   const arch=kind==='perimeter',timber=kind==='timber',modern=kind==='exchange',mill=kind==='foundry'
   let base=y
   for(const q of rect(p,v,.272,.272))base=Math.min(base,tile.h(q))
-  const g={m,n,p,v,y,base:base-.049,arch,timber,modern,mill}
+  const g={m,n,p,v,y,base:base-.049,arch,timber,modern,mill,pins}
   if(arch||timber||modern)column(g)
   else concrete(m,p,v,g.base,y,mill)
   if(!arch&&!modern)warning(n,p,v,y)

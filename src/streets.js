@@ -4,6 +4,7 @@ import {reserveCycle} from './cycles/street.js'
 import {pierGate} from './boat-sites.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {streetFixtures} from './street-fixtures.js'
+import {mastPins,mastPitch,wires} from './street-cables.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
 import {parkedShell,parkingRoom,roadworthy,streetBays} from './parking.js'
@@ -104,14 +105,6 @@ export function lamp(tile,p,u,id,signal=false){
   tile.solid(p,p,y,h,null,.12)
   tile.solids.at(-1).lamp={base,n:m.n-base,near,m:n.n-near,u,source}
 }
-function cable(m,a,b,dip,c=0x272924,r=.021){
-  let prev=a
-  for(let n=1;n<=8;n++){
-    const t=n/8,v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-dip*4*t*(1-t),a[2]+(b[2]-a[2])*t]
-    m.beam(prev,v,r,c,T.solid,3)
-    prev=v
-  }
-}
 // Keep every support on its original station so spans still meet across
 // sector seams. Only lift a foot that interrupts a direct walk through a
 // mapped door. The building may belong to a neighbour or be built later.
@@ -140,17 +133,15 @@ function mastFoot(tile,p,y){
 function telegraph(tile,p,v,next){
   const m=tile.base,n=tile.near,y=tile.h(p),foot=mastFoot(tile,p,y)
   // A bracket over a working entrance keeps the short timber mast.
-  const cut=foot-y,mast=!cut&&streetFixtures(tile)?.mast,pins=[-.72,-.4,.4,.72]
+  const cut=foot-y,mast=!cut&&streetFixtures(tile)?.mast,pins=mastPins(tile,p,v)
   if(mast)mast(tile,p,v,y,pins)
   else{
     m.pole(p,foot,8.13-cut,.136-(.136-.088)*cut/8.13,0x66513d,T.wood,7,.088)
-    for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
+    const shift=Math.max(0,pins[3])-.72
+    for(let i=0;i<2;i++)m.box(add(p,v,shift*.5),y+7.22+i*.52,1.65+shift,.13,.13,0x64533f,T.wood,v)
   }
-  for(const k of pins){
-    const a=add(p,v,k)
-    if(!mast)n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
-    if(next)cable(m,at(a,y+7.98),at(add(next,v,k),tile.h(next)+7.98),.6+Math.abs(k)*.8)
-  }
+  if(!mast)for(const k of pins)n.pole(add(p,v,k),y+7.79,.23,.072,0x969580,T.slab,6,.049)
+  if(next)wires(tile,p,v,next,pins)
   tile.solid(p,p,foot,8-cut,null,postRadius)
 }
 export function bench(tile,p,u,id){
@@ -498,12 +489,16 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       if(r()<.48)n.drape(tile,p,dir(r()*TAU),.017,.872,.872,0x665846,T.hatch)
       else n.drape(tile,p,u,.013,r(1.04,3.21),r(.875,1.453),0x4c4949,T.patch)
     })
-    if(!rural)each(34,4,(x,r,ref)=>{
+    if(!rural)each(mastPitch,4,(x,r,ref,j)=>{
       if(hash(f.id)%4===1)return
       const p=q(x,w/2+1.7)
       if(!tile.owns(p)||!clear(tile,p,.55,true))return
-      const next=q(x+34,w/2+1.7)
-      telegraph(tile,p,v,x+34<len-4&&clear(tile,next,.55,true)?next:null)
+      const next=q(x+mastPitch,w/2+1.7)
+      telegraph(tile,p,v,x+mastPitch<len-4&&clear(tile,next,.55,true)?next:null)
+      if(j){
+        const prev=q(x-mastPitch,w/2+1.7)
+        if(!tile.owns(prev)&&clear(tile,prev,.55,true))wires(tile,prev,v,p,mastPins(tile,prev,v))
+      }
     })
     if(urban)each(39,9,(x,r,ref)=>{
       const p=q(x,-w/2-.82)
