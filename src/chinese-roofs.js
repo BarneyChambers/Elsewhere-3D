@@ -48,7 +48,10 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
       m.quad(row[1],row[2],row[3],row[4],timber,T.wood)
       if(detailed){
         n.beam(row[0],row[1],.072,roof,T.clay,5,.064)
-        n.beam(row[1],row[2],.064,roof,T.clay,5,.049,true)
+        // The bent roll is continuous at the knee. A portal only needs
+        // a cap at the exposed tip, without duplicating its UV seam.
+        if(w.stonePortal)n.beam(row[2],row[1],.049,roof,T.clay,5,.064,'base')
+        else n.beam(row[1],row[2],.064,roof,T.clay,5,.049,true)
       }
     }
     last={x:along,row}
@@ -61,8 +64,7 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
   const reach=Math.min(depth*.754,1.172),t=reach/depth
   const underside=t<.47?.042-(depth*.171+.042)*t/.47:-depth*(.171+.095*(t-.47)/.53)
   const count=clamp(Math.ceil(span/2.29),2,10)
-  for(let i=0;i<=count;i++){
-    const px=x-edge+.203+(span-.406)*i/count
+  function bracket(px){
     // The two carved sides and exposed soffit need no hidden back faces.
     const foot=dx=>at(q(px+dx,.102),y-.586)
     const tip=dx=>at(q(px+dx,reach),y+underside-.076)
@@ -70,6 +72,16 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
       n.tri(foot(side),tip(side),at(q(px+side,.102),y-.134),timber,T.wood)
     }
     n.quad(foot(-.064),foot(.064),tip(.064),tip(-.064),timber,T.wood)
+  }
+  // Low stone portals already bear the eave. Place the two adjacent
+  // knees beside the pediment, never through its crest.
+  const gate=w.stonePortal
+  for(let i=0;i<=count;i++){
+    const px=x-edge+.203+(span-.406)*i/count
+    if(!gate||Math.abs(px-gate.mid)>gate.half+.547)bracket(px)
+  }
+  if(gate)for(const px of [gate.mid-gate.half-.128,gate.mid+gate.half+.128]){
+    if(Math.abs(px-x)<edge-.089)bracket(px)
   }
 }
 

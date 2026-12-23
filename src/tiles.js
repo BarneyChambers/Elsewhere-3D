@@ -53,6 +53,7 @@ import {buildUniversity} from './university.js'
 import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
+import {shopAprons} from './shop-aprons.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
 import {buildLandings} from './chinese-landings.js'
@@ -437,6 +438,7 @@ class Sector {
       if(this.base.edition?.prints.length)this.finishSigns()
       return this.near.bake()
     }
+    if(!this.isles)this.shopAprons=shopAprons(this)
     return this.finish(paint(this,detail))
   }
   buildMetro(mode){
@@ -486,6 +488,7 @@ class Sector {
     }
     if(this.underground?.length)out.underground=this.underground
     if(this.metroStops)out.metroStops=this.metroStops
+    if(this.shopAprons?.length)out.shopAprons=this.shopAprons
     if(this.cutouts?.length)out.cutouts=this.cutouts
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials

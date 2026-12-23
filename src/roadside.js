@@ -40,6 +40,8 @@ export function roadSpace(tile){
     if(f.tags.tunnel)continue
     const margin=width(f.tags)/2+(street(f.tags)?.366:.119)
     const walk=f.tags.footway==='sidewalk'||f.tags.highway==='cycleway'
+    const doorstep=f.tags.highway==='footway'&&!f.tags.footway&&f.id.endsWith('/access')&&
+      ['private','customers'].includes(f.tags.access)&&f.p.length===2
     const split=walk?f.id.lastIndexOf('/pavement'):-1
     const parent=split>0?f.id.slice(0,split):null
     // Atlas paving stops at the kerb. Reserve its routing link across
@@ -47,7 +49,7 @@ export function roadSpace(tile){
     const route=walkConnection(f)
     segments(route,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
-      gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,corner:f.rotary?.kind==='walk',lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
+      gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,doorstep,axis:v,corner:f.rotary?.kind==='walk',lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
     })
   }
   // Leave one vehicle length beyond the crossing. Include rings in
@@ -56,7 +58,7 @@ export function roadSpace(tile){
   for(const f of routes)if(f.circle)for(const a of f.circle.arms)
     mouths.push({a:a.join,b:add(a.origin,a.u,Math.max(a.crossing+6,a.entry+11)),w:a.w})
   const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
-  return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis)=>{
+  return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis,lowered=false)=>{
     if(metroAccess(tile,p,margin))return false
     if(!kerbAxis&&margin>=1)for(const m of mouths)if(segDist2(p,m.a,m.b)<(m.w+margin)**2)return false
     for(const x of gaps){
@@ -64,6 +66,9 @@ export function roadSpace(tile){
       // The pavement belonging to this segment runs along its kerb.
       // A corner return, ramp or crossing still needs a dropped section.
       if(kerbAxis&&(x.parent===id||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
+      // Short shop and garden paths on resurfaced local streets can
+      // meet a flush stone. Driveways, corners and crossings stay open.
+      if(lowered&&kerbAxis&&x.doorstep&&Math.abs(dot(kerbAxis,x.axis))<.18)continue
       // A height survey can split an otherwise straight kerb at a corner.
       if(kerbAxis&&x.id===id&&Math.abs(x.k-k)===1&&dot(kerbAxis,x.axis)>.999)continue
       if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
@@ -212,10 +217,12 @@ export function kerbs(tile,f,u,q,s,e,len,k){
         if(hi-lo<.03||touchesJunction(tile.junctions,q((lo+hi)*.5,v+.01*side)))return
       }
       const x=(lo+hi)*.5
-      if(!valid(q(x,v),(hi-lo)*.46,f.id,k,u))return
+      const mid=q(x,v),span=(hi-lo)*.46
+      const lowered=!valid(mid,span,f.id,k,u)
+      if(lowered&&(!f.pavedVerge||!valid(mid,span,f.id,k,u,true)))return
       const id=f.id+'/kerb/'+k+'/'+j+'/'+side
       const r=random(hash(id,tile.seed))
-      return {lo,hi,x,joinA,joinB,id,low:r()<.047,tint:r(.869,1.043)}
+      return {lo,hi,x,joinA,joinB,id,lowered,low:r()<.047,tint:r(.869,1.043)}
     }
     // Heights outside our grid use the ungraded bank. When the two
     // centres straddle a sector edge, sample both ends at the shared
@@ -240,10 +247,14 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       // Both ends of a joint must agree, including when the next
       // stone is owned by a different sector. Ease down on each side
       // of a settled stone instead of leaving its neighbour suspended.
-      const rise=(join,other)=>join?.106:!other?.016:low||other.low?.045:.106
+      const rise=(join,other)=>{
+        if(join)return .106
+        if(!other||draw.lowered||other.lowered)return .016
+        return low||other.low?.045:.106
+      }
       if(!kerbBlock(tile,a,b,out,out,rise(joinA,left),rise(joinB,current),tint,true,
         grade(a,lo,joinA?null:left),grade(b,hi,joinB?null:current)))continue
-      if(j%13===5&&!low&&hi-lo>.8){
+      if(j%13===5&&!low&&!draw.lowered&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)
         tile.debris?.drain(id,c,u,side)

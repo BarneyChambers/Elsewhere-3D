@@ -29,7 +29,11 @@ function envelope(a,f,wall,blocks,face,detail){
   const {rise}=facadeSpace(f,wall,blocks,reach,returns)
   const limit=returns?avenueGap(wall,blocks,reach,returns):reach
   const corner=a.quarter.region==='ar'?cornerClearance(f,wall,blocks,reach):0
-  towerRibs(a,{...wall,clearAbove:rise,limit,corner},face,detail)
+  const ribs={...wall,clearAbove:rise,limit,corner}
+  // The sloped transfers may face another projecting office wall.
+  // Keep their two-sided allowance separate from the existing rails.
+  if(a.quarter.region==='ru')ribs.transferRise=facadeSpace(f,wall,blocks,2.39).rise
+  towerRibs(a,ribs,face,detail)
 }
 
 // The rails lie on opaque jambs and slabs. Keep traversal, shattering

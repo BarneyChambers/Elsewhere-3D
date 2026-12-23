@@ -35,7 +35,8 @@ test('low merchant rooms and stepped hillside ends survive beyond the street mes
     assert.equal(at(-3,[0,0],[block]).length,0)
     assert.equal(low.length,high.length)
     const top=Math.max(...low.map(v=>v[1]))
-    assert.equal(top>3.481,district==='hillside')
+    assert.equal(top>3.481,district==='hillside'||district==='coastal')
+    assert(top<3.48+3.6)
     for(let i=0;i<low.length;i++){
       const [x,y,z]=low[i],[u,v,w]=high[i]
       assert(Math.abs(u+230-x)+Math.abs(v-1000-y)+Math.abs(w-121-z)<1e-6)

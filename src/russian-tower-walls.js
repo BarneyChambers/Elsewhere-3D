@@ -1,5 +1,6 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {transferFloors} from './russian-transfer.js'
 import {exchangeProfile} from './russian-tower-frames.js'
 
 // The same metalwork continues from the shop soffit to the roof plant.
@@ -64,6 +65,7 @@ export function exchangeRibs(a,w,face,detail){
     if(v!==3||r===len)face(b,backR,topR,c,shade,T.metal)
   }
 
+  let mullion
   if(v===0){
     // Step along the opaque joints towards the rising edge of the glass.
     // The longer twist takes shorter steps, one structural bay at a time.
@@ -76,6 +78,7 @@ export function exchangeRibs(a,w,face,detail){
       const k=1+Math.round((cols-2)*i/Math.max(1,rise-1))
       return step*(reverse?cols-k:k)
     }
+    mullion=j=>track(Math.max(0,1+Math.floor((j-first)/cadence)))
     let x=track(0),b=foot
     for(let j=1;j<=rise;j++){
       const last=j===rise,k=last?x:track(j)
@@ -130,4 +133,5 @@ export function exchangeRibs(a,w,face,detail){
     }
     for(const x of cols===2?[step]:[step,len-step])blade(x,foot,head,.397,.483,pier)
   }
+  transferFloors(a,w,face,detail,start,framed,mullion)
 }

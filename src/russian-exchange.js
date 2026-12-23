@@ -1,6 +1,7 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {russianTrade} from './russian-signs.js'
+import {officeAxis,officePortal} from './russian-office-bays.js'
 import {solidRuns} from './russian-timber.js'
 
 export const exchangeOffice=q=>q?.region==='ru'&&q.district==='exchange'&&q.form==='office'
@@ -42,15 +43,19 @@ function parapet(a,w,t,face,close){
 }
 
 export function exchangeOutline(a,w,t,origin,vertex,indices){
-  parapet(a,w,t,(b,c,d,e,col)=>{
+  const face=(b,c,d,e,col)=>{
     const put=p=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],col,78)
     const i=put(b),j=put(c),k=put(d),l=put(e)
     indices.push(i,j,k,k,l,i)
-  },false)
+  }
+  parapet(a,w,t,face,false)
+  officePortal(a,w,t,officeAxis(a,w,t),face)
 }
 
-export function exchangeCap(tile,a,w,t){
-  parapet(a,w,t,(...args)=>tile.base.quad(...args),true)
+export function exchangeCap(tile,a,w,t,axis=officeAxis(a,w,t)){
+  const face=(...args)=>tile.base.quad(...args)
+  parapet(a,w,t,face,true)
+  officePortal(a,w,t,axis,face,tile.base)
 }
 
 // The directory hangs above the display windows, clear of both the

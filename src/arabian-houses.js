@@ -276,7 +276,7 @@ export function courtyardWall(tile,f,a,w){
   if(w.gap<.311||w.dock)return
   const lane=laneWindow(tile,f,a,w,finish)
   if(port||hill){
-    const used=port?portFace(tile,a,w):hillFace(tile,a,w,finish,f)
+    const used=port?portFace(tile,a,w,f):hillFace(tile,a,w,finish,f)
     for(const o of w.windows){
       if(o===lane||used.has(o))continue
       if(w.front||!o.level)reveal(tile,w,o,finish,margin(w,o))

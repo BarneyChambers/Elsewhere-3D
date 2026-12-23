@@ -3,6 +3,7 @@ import {T} from './mesh.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {coveredTank,coveredTankOutline} from './russian-roof-services.js'
 import {apartmentTank,apartmentTankOutline} from './chinese-roof-tanks.js'
+import {terraceTank,terraceTankOutline} from './arabian-roof-tanks.js'
 
 const rust=0x985c42,deep=0x353b3c,lead=0x526364,zinc=0x829093,ivory=0xd8be96
 const factories=['stack','northlight','tank','northlight','stack','mast','northlight','tank','northlight','plant']
@@ -37,6 +38,7 @@ export function worksPlan(f,p,u,clearance){
   if(type==='tank'){
     const area=kind==='apartments'&&districtFor(t)
     if(area?.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(area.district))base.chinese=area.district
+    if(area?.region==='ar'&&area.form==='walkup'&&['courts','coastal','hillside'].includes(area.district))base.arabian=area.district
     const r=Math.min(2.43,room*.627)
     const neck=(2.16+(style%5)*.32)*s,barrel=r*(1.31+(h%6)*.073)
     return {...base,r,neck,barrel,apex:neck+barrel+r*.48}
@@ -72,6 +74,7 @@ export {bays as roofBays}
 export function worksHorizon(plan,point,indices){
   if(plan.russian)return coveredTankOutline(plan,point,indices)
   if(plan.chinese)return apartmentTankOutline(plan,point,indices)
+  if(plan.arabian)return terraceTankOutline(plan,point,indices)
   const {p,u,r,type,apex,paint,neck,s}=plan,q=local(plan)
   if(type==='northlight'){
     bays(plan,(a,b,l,h,c,d,y)=>{
@@ -269,5 +272,6 @@ export function worksRoof(tile,t,y,reserve){
   serviceDeck(tile,t,y,reserve)
   if(t.russian)return coveredTank(tile,t,y)
   if(t.chinese)return apartmentTank(tile,t,y)
+  if(t.arabian)return terraceTank(tile,t,y)
   model[t.type](tile,t,y)
 }
