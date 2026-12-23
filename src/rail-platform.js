@@ -29,7 +29,7 @@ const trim=0xe7e1ce,steel=0x363d3c
 const liveries=[0x2e5560,0x355c46,0x33486d,0x753e3c,0x584069]
 export function railPlatform(tile,f,p,u,y,local=stationStyle(tile,f.railStop.id||f.id,p)){
   const {layout,number,calls,size}=f.railStop
-  const {words,rail}=local
+  const {words,rail,board}=local
   const q=basis(p,u),m=tile.base,n=tile.near
   hardstanding(tile,q,u,size)
   const hub=layout==='interchange',end=layout==='terminus',halt=layout==='halt'
@@ -39,7 +39,7 @@ export function railPlatform(tile,f,p,u,y,local=stationStyle(tile,f.railStop.id|
   const span=Math.min(size-1,hub?11.8:end?8.6:halt?4.2:6.2)
   const depth=halt?2.05:3.15,centre=halt?.29:0,roof=q(0,centre)
   const clear=p=>!tile.paths.some(g=>blocksBoarding(g,p,.29))
-  const supports=rail?[]:null
+  const supports=rail||board?[]:null
   const columns=span>9?[-.44,-.18,.18,.44]:[-.41,.41]
   for(const ratio of columns){
     const x=ratio*span
@@ -54,7 +54,8 @@ export function railPlatform(tile,f,p,u,y,local=stationStyle(tile,f.railStop.id|
   }
   // A double-sided, illuminated destination strip is legible from the
   // street as well as the train. Keep the entire entrance at head height.
-  if(rail)rail({tile,f,p,u,y,q,m,n,hub,end,halt,colour,span,depth,centre,roof,supports,words})
+  const canopy=supports&&{tile,f,p,u,y,q,m,n,hub,end,halt,colour,span,depth,centre,roof,supports,words}
+  if(rail)rail(canopy)
   else{
     m.box(roof,y+3.07,span,.18,depth,steel,T.metal,u,true)
     m.box(roof,y+3.25,span+.07,.042,depth+.05,trim,T.metal,u,true)
@@ -65,10 +66,13 @@ export function railPlatform(tile,f,p,u,y,local=stationStyle(tile,f.railStop.id|
   const title=[number,calls[0].ref,hub?words.lines(calls.length):directions].filter(Boolean).join('  ·  ')
   for(const side of [-1,1]){
     const z=centre+(depth*.5-.145)*side
-    m.box(q(0,z),y+2.23,span-.12,.94,.135,colour,T.metal,u,true)
-    m.box(q(0,z),y+2.18,span-.04,.05,.19,trim,T.metal,u,true)
-    tile.label(q(0,z+.072*side),u,y+2.25,span-.36,.47,title,colour,side,null,true)
-    tile.label(q(0,z+.072*side),u,y+2.78,span-.42,.32,name,colour,side)
+    if(board)board({...canopy,side,z,name,title})
+    else{
+      m.box(q(0,z),y+2.23,span-.12,.94,.135,colour,T.metal,u,true)
+      m.box(q(0,z),y+2.18,span-.04,.05,.19,trim,T.metal,u,true)
+      tile.label(q(0,z+.072*side),u,y+2.25,span-.36,.47,title,colour,side,null,true)
+      tile.label(q(0,z+.072*side),u,y+2.78,span-.42,.32,name,colour,side)
+    }
     n.box(q(0,centre+side*depth*.19),y+3.045,span*.57,.065,.103,0xffefbf,T.light,u)
   }
   if(hub){
