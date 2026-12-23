@@ -16,6 +16,7 @@ import {hangShade,shadeCode} from './window-dressing.js'
 import {livingSpace,inBay} from './garage-space.js'
 import {hallPlan,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
+import {interiorNotice} from './interior-notices.js'
 import {walkingGrid} from './floor-space.js'
 import {planFor,upstairsUse} from './floor-plans.js'
 import {drawFitting,bathFloor} from './interior-fixtures.js'
@@ -668,7 +669,8 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     const p=add(atDoor,[papers(-.62,.64),papers(-.71,.65)])
     const u=[Math.cos(j),Math.sin(j)]
     if(rect(p,u,.26,.35).every(q=>inShape(q,room))&&!reserved(room.stairs,p,u,.26,.35)){
-      m.flat(p,u,y+.018+j*.001,.245,.331,0xc9b592,j===0&&notices?T.paper:T.cloth)
+      if(j===0&&notices)interiorNotice(m,p,u,y+.018,.245,.331,0xc9b592,true)
+      else m.flat(p,u,y+.018+j*.001,.245,.331,0xc9b592,T.cloth)
     }
   }
   for(const f of room.pockets||[]){
@@ -676,11 +678,17 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     pocketLeaf(m,f,power?.coarse,power?.motion)
   }
   const batch=m.bake()
-  if(power?.dark||power?.outage||power?.circuitMask){
+  const switched=power?.dark||power?.outage||power?.circuitMask
+  const localPaper=m.words&&!m.unprinted
+  if(switched||localPaper){
     // Keep every fitting in one draw. Switching at night changes the
     // bulbs, while a power cut also blanks the screens and audio racks.
     const a=batch.data
     for(let i=8;i<a.length;i+=STRIDE){
+      // The weathered middle of the stock paper has no English text.
+      // Crop both the bodies of notices and the small stationery props.
+      if(localPaper&&a[i]===T.paper)a[i-1]=.18+.46*Math.min(1,Math.max(0,a[i-1]))
+      if(!switched)continue
       if(a[i]===T.light||a[i]===T.tube){
         if(!power.outage&&power.circuitMask!=null){
           const unit=room.units&&unitAt(room,[a[i-8]+room.center[0],a[i-6]+room.center[1]])

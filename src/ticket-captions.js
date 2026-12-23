@@ -75,7 +75,10 @@ export function ticketCaption(g,cell,z,b,width,height){
 
 export function interiorCaption(m,cell,p,u,mid,width,height){
   const h=Math.min(height,width/cell.aspect)
-  const ox=(cell.x+.5)/signWidth,oy=1-(cell.y+signHeight-.5)/signWidth
-  m.panel(p,u,mid-h*.5,h*cell.aspect,h,0xffffff,T.sign,
-    (cell.span-1)/signWidth,(signHeight-1)/signWidth,ox,oy)
+  m.panel(p,u,mid-h*.5,h*cell.aspect,h,0xffffff,T.sign,...captionUV(cell))
+}
+
+export function captionUV(cell){
+  return [(cell.span-1)/signWidth,(signHeight-1)/signWidth,
+    (cell.x+.5)/signWidth,1-(cell.y+signHeight-.5)/signWidth]
 }

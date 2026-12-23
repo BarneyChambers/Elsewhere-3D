@@ -2,6 +2,7 @@ import {T} from './mesh.js'
 import {hash,random,scale} from './geo.js'
 import {fittingFrame,metal,ivory,steel,brass} from './fitting-tools.js'
 import {lettering} from './interior-art.js'
+import {interiorNotice} from './interior-notices.js'
 
 // A common entrance and a sequence of daylit access galleries are
 // meshed with the building. No free-floating signs at guessed centres.
@@ -57,8 +58,11 @@ export function bulletinBoard(m,room,s){
     const x=(i-(n-1)/2)*span,z=.026+i*.0007
     const b=y+h*.241+r(-.041,.074),width=span*r(.77,.953),height=h*r(.459,.634)
     const paper=r.pick([ivory,0xdcc463,0xabc6ca,0xd48b6d,0xc8ccb1])
-    face(x,z,b,width,height,paper,sign===i?T.paper:T.solid)
-    if(sign===i)continue
+    if(sign===i){
+      interiorNotice(m,gPoint(x,z),f.u,room.y+b,width,height,paper)
+      continue
+    }
+    face(x,z,b,width,height,paper,T.solid)
     const head=b+height*.733
     face(x,z+.001,head,width*.86,height*.157,i%2?s.ink:s.trim)
     if(!m.lightDetail)lettering(m,gPoint(x,z+.003),f.u,room.y+head+height*.023,

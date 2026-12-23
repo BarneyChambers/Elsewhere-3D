@@ -28,6 +28,9 @@ const words={
   DESK:['СТОЙКА','服务台','الاستقبال'],
   CARE:['УХОД','护理','رعاية'],
   EMERGENCY:['ПРИЁМНЫЙ ПОКОЙ','急诊','الطوارئ'],
+  EVACUATION:['ЭВАКУАЦИЯ','疏散通知','إخلاء'],
+  'FOLLOW THE SIGNAL':['ПО СИГНАЛУ ТРЕВОГИ','按信号撤离','اتبع الإشارة'],
+  'EMERGENCY RADIO':['РАДИО  88,4 МГц','应急广播 88.4','إذاعة الطوارئ ٨٨٫٤'],
 
   LEVEL:['ЭТАЖ','楼层','الطابق'],
   UP:['ВВЕРХ','上楼','صعود'],
@@ -52,6 +55,13 @@ for(let n=1;n<=12;n++){
   words['BAY'+n]=['КОЙКА '+n,n+'号床','سرير '+number]
 }
 
+// Match the strips of the printed sheet, including the short headings.
+const strips={
+  EVACUATION:[4.21,0x913421,0xffedd2],
+  'FOLLOW THE SIGNAL':[6.54,0xefe1c3,0x382c24],
+  'EMERGENCY RADIO':[6.61,0x24475c,0xffedd2]
+}
+
 // The first real caption in a script appends all its cards together.
 // Letter codes, mailbox numbers and unrecognised strings use strokes.
 export function interiorWords(atlas,lang,available){
@@ -63,9 +73,9 @@ export function interiorWords(atlas,lang,available){
     if(!cells){
       cells=new Map()
       for(const [id,line] of Object.entries(words)){
-        const text=line[index],aspect=Math.max(2,.59+width*text.length)
-        const paint=id==='EMERGENCY'?0x963325:0x23383a
-        cells.set(id,atlas.place(text,paint,aspect,{ink:0xffedcb,rtl:lang==='ar'}))
+        const text=line[index]
+        const [aspect,paint,ink]=strips[id]||[Math.max(2,.59+width*text.length),id==='EMERGENCY'?0x963325:0x23383a,0xffedcb]
+        cells.set(id,atlas.place(text,paint,aspect,{ink,rtl:lang==='ar'}))
       }
       required=atlas.entries.length
     }

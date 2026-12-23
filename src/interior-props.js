@@ -5,6 +5,7 @@ import {drawDisplay,hasDisplayModel} from './display-models.js'
 import {counterModel,putOnCounter} from './item-models/counter.js'
 import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
+import {interiorNotice} from './interior-notices.js'
 import {surfaces} from './furnishings.js'
 import {chairFrame,diningDepth,diningOffset} from './fitted-seats.js'
 
@@ -39,6 +40,7 @@ function surface(m,f,y,r){
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
     face:(x,z,b,w,h,c,t)=>m.panel(p(x,z),u,y+b,w,h,c,t),
+    notice:(x,z,b,w,h,c)=>interiorNotice(m,p(x,z),u,y+b,w,h,c),
     pole(x,z,b,h,r,c,t=T.solid,n=8,end=r){
       const q=p(x,z)
       if(h>.014)m.pole(q,y+b,h,r,c,t,n,end,false)
@@ -177,7 +179,7 @@ function magnets(s,style,r){
   s.face(-.076,.419,1.093,.181,.06,scale(color,.66))
   s.face(-.056,.421,1.122,.065,.058,0xe2b460)
   s.face(-.056,.423,1.181,.081,.023,red)
-  if(style.scene==='radio')s.face(.202,.411,.711,.246,.354,paper,T.paper)
+  if(style.scene==='radio')s.notice(.202,.411,.711,.246,.354,paper)
   for(const [x,b] of [[.084,1.759],[-.111,1.261]]){
     s.rod(x,.407,b,x,.438,b,.024,style.spot)
     s.badge(x,.438,b,.024,style.spot)

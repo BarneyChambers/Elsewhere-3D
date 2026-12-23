@@ -1,6 +1,7 @@
 import {add,at,basis,dist2,dot,hash,inShape,normal,random,rect,scale,TAU} from './geo.js'
 import {T} from './mesh.js'
 import {interiorCaption} from './ticket-captions.js'
+import {interiorNotice} from './interior-notices.js'
 import {companies} from './companies.js'
 import {mural,poster} from './frontage.js'
 import {reserved} from './stairs.js'
@@ -218,7 +219,7 @@ export function hangPictures(m,room,style){
     m.panel(pt(0,.023),u,y+.026,w-.052,h-.052,cream,T.cloth)
     if(advertise)mural(m,pt(0,.026),u,y+.0425,w-.085,room.company)
     else if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
-    else if(notice)m.panel(pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5,T.paper)
+    else if(notice)interiorNotice(m,pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5)
     else framedPrint(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
   }
 }
