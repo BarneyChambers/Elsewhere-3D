@@ -223,7 +223,11 @@ export function cityRoof(f,p,a,levels){
     for(const part of plan.parts||[])part.colour=a.roof
     if(plan.rise)plan.skin=a.family==='tile'||a.chinese?T.clay:['timber','stone','veranda'].includes(a.family)?T.seam:null
   }
-  if(a.lane)laneRoof(f,a,plan)
+  if(a.lane||a.quay)laneRoof(f,a,plan)
+  if(a.quay&&plan.rise&&f.tags['roof:material']==='metal'){
+    plan.colour=a.roof
+    for(const part of plan.parts||[])part.colour=a.roof
+  }
   plan.accent=rooftop(f,a,p,plan,levels)
   return plan
 }

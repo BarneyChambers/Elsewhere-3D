@@ -85,7 +85,7 @@ function tuft(tile,p,y,r,kind,wind){
 
 // A patch can straddle a sector. Keep the anchors in metre cells and
 // trim them against the actual slope, structures and mapped rights of way.
-export function buildRiverCover(tile){
+export function buildRiverCover(tile,occupied){
   const [x0,z0,x1,z1]=tile.box,step=2.29
   const clear=roadSpace(tile)
   for(let i=Math.floor(x0/step);i*step<x1;i++)for(let j=Math.floor(z0/step);j*step<z1;j++){
@@ -96,7 +96,7 @@ export function buildRiverCover(tile){
     if(!h||h<-.16||h>2.24)continue
     const s=riverSample(tile.riverRows,...p)
     if(!s||s.gap>5.4||s.gap< -1.6||!clear(p,1.23))continue
-    if(tile.blocks.some(b=>b.tags.building&&inShape(p,b)))continue
+    if(occupied?.(p,1.86)||tile.blocks.some(b=>b.tags.building&&inShape(p,b)))continue
     const r=random(seed),patch=noise(tile.seed+799,p[0]/15,p[1]/13)
     if(r()>.89+.43*patch)continue
     const y=tile.h(p),u=unit([s.row.dx,s.row.dz])
