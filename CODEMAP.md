@@ -54,6 +54,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
 | Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
+| Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
 | Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
 | Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) | [regional station details](tests/station-styles.test.mjs) |
 | Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
@@ -509,6 +510,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 
 - **Source** [Russian stair portals](src/russian-metro.js) · [Russian platform roofs and signs](src/russian-rail.js)
 - **Tests** [Russian metro and rail stations](tests/russian-stations.test.mjs)
+- **Source** [Arabic platform fittings](src/arabian-rail.js) · [rail shelters](src/arabian-rail-roofs.js)
+- **Tests** [Arabic rail decks and route signs](tests/arabian-rail.test.mjs)
 - **Source** [Arabic metro roundels](src/arabian-metro.js) · [entrance arcades](src/arabian-metro-arches.js) · [vaults and pavilions](src/arabian-metro-vaults.js)
 - **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
 - **Source** [regional station styles](src/station-styles.js)
