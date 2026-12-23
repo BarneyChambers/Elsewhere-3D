@@ -21,6 +21,11 @@ import {shopParapet} from './chinese-shophouses.js'
 export function housingStyle(a,venue){
   if(!a?.quarter||venue||a.glazed||a.tex===T.curtain||a.publicHall)return
   const q=a.quarter
+  if(q.region==='ar'){
+    if(q.district==='hillside')return windowStyles.hillside
+    if(['courts','souk','coastal','villas'].includes(q.district))return windowStyles.courtyard
+  }
+  if(q.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(q.district))return windowStyles.compound
   if(estateApartment(q))return windowStyles.panel
   if(timberHome(q)||perimeterBlock(q)){
     return a.tex===T.siding?windowStyles.timber:windowStyles.stone

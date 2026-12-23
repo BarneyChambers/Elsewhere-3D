@@ -75,11 +75,15 @@ export const windowDistance=`
      bool stair=style==${windowStyles.landing};
      bool openRail=style==${windowStyles.balcony};
      bool gallery=style==${windowStyles.loggia}||openRail;
+     bool hill=style==${windowStyles.hillside};
+     bool court=style==${windowStyles.courtyard};
+     bool compound=style==${windowStyles.compound};
      vec2 span=min(vec2(.29),max(vec2(.008),fwidth(bay)*.48));
      vec2 at=fract(bay);
-     vec2 edge=abs(at-vec2(.5,gallery?.597:.526));
+     vec2 edge=abs(at-vec2(.5,gallery?.597:compound?.535:hill||court?.52:.526));
+     if(hill)edge.y+=smoothstep(.49,.79,at.y)*min(.17,1.82*edge.x*edge.x);
      vec2 extent=gallery?vec2(.464,.318):stair?vec2(.347,.277):wood?vec2(.249,.241):
-       stone?vec2(.236,.273):vec2(.271,.263);
+       stone?vec2(.236,.273):hill||court?vec2(.25,.27):compound?vec2(.31,.265):vec2(.271,.263);
      float fine=1.-smoothstep(410.,998.,range);
      float salt=mod(code,8.);
      float seed=hash2(floor(bay)+vec2(salt*13.,hillside.z));
@@ -103,9 +107,15 @@ export const windowDistance=`
      float sill=1.-smoothstep(.016,.105+span.y,abs(at.y-.223));
      float joint=max(smoothstep(.458,.5,edge.x),smoothstep(.444,.5,abs(at.y-.5)));
      float belt=1.-smoothstep(.045,.123+span.y,hillside.z-bay.y);
-     float reveal=wood?.84:stone?.629:gallery?.746:.283;
+     float reveal=hill||wood?.84:stone||compound?.629:gallery||court?.746:.283;
      float detail=(.122+.878*fine)*visible;
-     vec3 frame=wood?vec3(.942,.901,.781):stone?vec3(.878,.802,.656):vec3(.843,.825,.766);
+     vec3 frame=wood||hill?vec3(.942,.901,.781):stone?vec3(.878,.802,.656):
+       court?vec3(.337,.217,.143):vec3(.843,.825,.766);
+     if(hill||court){
+       float band=1.-smoothstep(.055,.12+span.y,min(at.y,1.-at.y));
+       base=mix(base,frame,detail*(.33*band+.31*sill));
+     }
+     if(compound)base*=1.-detail*(.23*sill+.17*belt);
      if(panel)base*=1.-joint*detail*.389;
      if(stone||wood)base=mix(base,frame,detail*(.53*belt+.32*sill));
      if(gallery||stair){

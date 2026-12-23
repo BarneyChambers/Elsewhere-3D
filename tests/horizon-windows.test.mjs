@@ -114,3 +114,12 @@ test('the ordinary housing material leaves civic sites, glazed towers and other 
   for(const values of [{glazed:true},{publicHall:true},{tex:T.curtain},{quarter:{region:'ru',district:'exchange',form:'office'}},
     {quarter:{region:'de',district:'estate',form:'slab'}}])assert.equal(housingStyle({...slab,...values}),undefined)
 })
+
+test('courtyard, hillside and compound glazing follows the mapped district without changing tower or industrial walls',()=>{
+  const style=(region,district)=>housingStyle({quarter:{region,district}})
+  assert.equal(style('ar','hillside'),windowStyles.hillside)
+  for(const district of ['courts','souk','coastal','villas'])assert.equal(style('ar',district),windowStyles.courtyard)
+  for(const district of ['gardens','workUnits','quay','lilong'])assert.equal(style('zh',district),windowStyles.compound)
+  for(const [region,district] of [['ar','depot'],['ar','boulevard'],['zh','finance'],['zh','arcade'],['zh','mill'],['ru','foundry']])
+    assert.equal(style(region,district),undefined)
+})
