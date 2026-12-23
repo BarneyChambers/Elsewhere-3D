@@ -4,9 +4,10 @@ import {gallery,upperBay} from './russian-upper-bays.js'
 import {T} from './surfaces.js'
 
 const roofs=new Set(['skillion','gambrel','saltbox','butterfly'])
+const swept=roof=>roofs.has(roof?.shell?.shape)||roof?.finish?.vault===true
 export function sweptCottage(a,roof){
   const q=a?.quarter
-  return q?.region==='ru'&&q.district==='timber'&&q.form==='cottage'&&roofs.has(roof?.shell?.shape)
+  return q?.region==='ru'&&q.district==='timber'&&q.form==='cottage'&&swept(roof)
 }
 
 // Straight survey walls can be split at a gate or meet a shorter wing.
@@ -14,7 +15,7 @@ export function sweptCottage(a,roof){
 // bridge the valley or project a board into the neighbouring house.
 export function endBoards(w,roof){
   const result=[]
-  if(!roofs.has(roof?.shell?.shape)||!roof.rise||roof.main||w.gap<.793)return result
+  if(!swept(roof)||!roof.rise||roof.main||w.gap<.793)return result
   const start=w.q(0)
   function end(p,r,stations,rise){
     const a=sub(p,start),b=sub(r,start)
@@ -49,9 +50,12 @@ export function endBoards(w,roof){
   return result
 }
 
-// Choose the highest continuous patch of weatherboard under each peak.
+// Choose the highest continuous patch of wall under each peak.
 // Check both sides of the opening, including any intermediate valley.
-function vents(run){
+function vents(run,vault){
+  // A pointed vault narrows quickly. Check the outer corners of its
+  // smaller masonry surround against both slopes, not just the peak.
+  const radius=vault?.449:.663
   const left=run[0][0],right=run.at(-1)[0],length=right-left
   const level=run.length===2&&run[0][1]===run[1][1]
   const peaks=level?(length>9?[left+length*.259,right-length*.259]:[(left+right)*.5]):
@@ -63,17 +67,26 @@ function vents(run){
     let space=Infinity
     for(let i=1;i<run.length;i++){
       const [a,h]=run[i-1],[b,k]=run[i]
-      const l=Math.max(a,x-.663),r=Math.min(b,x+.663)
+      const l=Math.max(a,x-radius),r=Math.min(b,x+radius)
       if(l>r)continue
       const y=s=>h+(k-h)*(s-a)/(b-a)
       space=Math.min(space,y(l),y(r))
     }
-    if(space<1.073)continue
+    if(space<(vault?.976:1.073))continue
     const h=Math.min(.774,space-.746)
     const b=.162+.414*(space-.746-h)
     result.push({x,b,h})
   }
   return result
+}
+
+function masonryLouvre(tile,w,t,white,x,y,h){
+  const {q,u}=w
+  tile.base.panel(q(x,.087),u,y+h+.043,.886,.07,t.paint,T.woodwork)
+  tile.base.flat(q(x,.038),u,y-.104,.886,.076,t.dark,T.slab)
+  tile.near.flat(q(x,.0435),u,y+h+.113,.886,.087,t.paint,T.woodwork)
+  for(const edge of [x-.443,x+.443])tile.near.wall(q(edge),q(edge,.076),y-.104,h+.217,white,T.ashlar)
+  for(const s of [.33,.67])tile.near.panel(q(x,.111),u,y+h*s,.649,.032,t.paint,T.woodwork)
 }
 
 function louvre(tile,w,t,v){
@@ -102,6 +115,7 @@ export function sweptEnds(w,roof,a,t,top,put,face,tile){
   const p=(x,h,z)=>at(w.q(x,z),top+h)
   const station=([x,h])=>[put(p(x,h,0),tin),put(p(x,h,depth),tin),
     put(p(x,h,depth),white),put(p(x,h-.227,depth),white)]
+  const vault=roof.finish?.vault
   const runs=endBoards(w,roof),bay=upperBay(w,roof,a,runs)
   if(bay)gallery(w,a,t,roof,bay,top,put,face,tile)
   for(const run of runs){
@@ -120,10 +134,16 @@ export function sweptEnds(w,roof,a,t,top,put,face,tile){
     }
     if(tile)for(const [x,h] of [run[0],run.at(-1)])
       tile.base.wall(w.q(x),w.q(x,depth),top+h-.227,.227,t.dark,T.wood)
-    for(const vent of vents(run)){
-      const {x,b,h}=vent,point=(dx,r)=>put(p(x+dx,b+r,.097),0x344446)
-      face(point(-.472,0),point(.472,0),point(.472,h),point(-.472,h),0x344446,T.louver,1,1)
-      if(tile)louvre(tile,w,t,vent)
+    for(const vent of vents(run,vault)){
+      const {x,b,h}=vent,half=vault?.322:.472
+      if(vault){
+        const stone=(dx,r)=>put(p(x+dx,b+r,.076),white)
+        face(stone(-.443,-.104),stone(.443,-.104),stone(.443,h+.113),stone(-.443,h+.113),white,T.ashlar,1,1)
+        if(tile)masonryLouvre(tile,w,t,white,x,top+b,h)
+      }
+      const point=(dx,r)=>put(p(x+dx,b+r,.097),0x344446)
+      face(point(-half,0),point(half,0),point(half,h),point(-half,h),0x344446,T.louver,1,1)
+      if(tile&&!vault)louvre(tile,w,t,vent)
     }
   }
 }
