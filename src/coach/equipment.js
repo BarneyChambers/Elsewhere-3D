@@ -64,8 +64,12 @@ function livery(m,p){
     if(p.panel&&(key==='plumber'||key==='post'||key==='minibus')){
       const dx=(doorB-p.R)*.68,mid=(p.R+doorB)*.5
       if(key==='minibus'){
-        m.box(mid,sill-.199,s*(w+.014),dx+.144,.231,.024,0x274764,M.matte)
-        m.sideText(mid,sill-.199,s*(w+.032),dx,.193,logo,ivory)
+        // The rear wheel arch bulges past the nominal body width. Keep the
+        // board on the flat sheet ahead of it and clear of the door handle.
+        const a=Math.max(p.R+.183,p.axles[0]+p.arch+.038),b=doorB-.165
+        const x=(a+b)*.5,span=Math.min(dx+.144,Math.max(.475,b-a)),z=w+.029
+        m.box(x,sill-.237,s*z,span,.203,.036,0x274764,M.matte)
+        m.sideText(x,sill-.237,s*(z+.024),span*.904,.167,logo,ivory)
       }else{
         const at=(x,t)=>[x,mix(sill,p.top,t),s*(mix(p.glassW,p.roofW,t)+.009)]
         const a=mid-dx*.5*s,b=mid+dx*.5*s
