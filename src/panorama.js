@@ -346,7 +346,7 @@ export function panorama(land,origin,res=0,moved){
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
-  const tenants=tenantIndex(fs),roofVertex=shareRoofVertices(pos,colour,vertex),drives=new Set()
+  const tenants=tenantIndex(fs),detailVertex=shareRoofVertices(pos,colour,vertex),drives=new Set()
   if(res)for(const g of fs)if(g.kind==='line'&&g.tags.service==='driveway'&&g.id.endsWith('/access'))
     drives.add(g.id.slice(0,-7))
   let buildings=regions.length?islandSkyline(regions,origin,vertex,indices,land.w.s):0
@@ -366,8 +366,8 @@ export function panorama(land,origin,res=0,moved){
     const hall=civicBuilding(land.w,f,regional,plan,venue)
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
-      towerSkyline(f,regional,base,height,levels,origin,roofVertex,indices,fs)
-      distantRoof(plan.accent,h,origin,plan.accent.frame?roofVertex:vertex,indices)
+      towerSkyline(f,regional,base,height,levels,origin,detailVertex,indices,fs)
+      distantRoof(plan.accent,h,origin,detailVertex,indices)
       buildings++
       continue
     }
@@ -401,12 +401,12 @@ export function panorama(land,origin,res=0,moved){
       if(painted)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.finish?.colour??plan.colour,4)
       for(const i of earcut(points,holes))indices.push(painted?roof+i:tops[i])
     }
-    if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
-    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)
-    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,plan.shell||plan.parts?roofVertex:vertex,indices)
-    if(!hall&&!venue&&plan.finish?.outline)plan.finish.outline(f,regional,plan,land.w.s,h,origin,vertex,indices,tenants.get(f.id))
-    if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
-    if(hall||venue)venueSkyline(hall||venue,h,origin,vertex,indices)
+    if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,detailVertex,indices)
+    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,detailVertex,indices,fs,plan,hall||venue)
+    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,detailVertex,indices)
+    if(!hall&&!venue&&plan.finish?.outline)plan.finish.outline(f,regional,plan,land.w.s,h,origin,detailVertex,indices,tenants.get(f.id))
+    if(plan.accent)distantRoof(plan.accent,h,origin,detailVertex,indices)
+    if(hall||venue)venueSkyline(hall||venue,h,origin,detailVertex,indices)
     buildings++
   }
   const slope=reliefLight(pos,xs.row,zs.row)

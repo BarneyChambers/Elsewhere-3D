@@ -1,6 +1,6 @@
-// Adjacent roof panels and folded tower fins repeat corners. Reuse only
-// those explicit indices. Terrain, trees, foundation rings and coded
-// windows have a separate vertex order or carry additional attributes.
+// Roof folds, venue trim and projecting bays repeat corners. The caller
+// must use each returned index. Terrain, trees, flat roof rings, walls
+// and coded windows have an implicit order or additional attributes.
 export function shareRoofVertices(position,colour,vertex){
   // A small direct-mapped table bounds temporary storage per panorama.
   // The hash selects a candidate only. A collision just misses the reuse.
