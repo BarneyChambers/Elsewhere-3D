@@ -5,6 +5,7 @@ import {sweptCottage} from './russian-eaves.js'
 import {timberHome,timberOutline} from './russian-verges.js'
 import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
+import {turretOutline} from './russian-turrets.js'
 import {T} from './surfaces.js'
 import {windowStyles,windowCode} from './horizon-windows.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
@@ -98,7 +99,10 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     const t=streetOrder(a,fabricFor(f.tags))
     if(t.plain&&!t.shop)return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w)atticOutline(a,w,t,base+height,origin,vertex,indices)
+    if(w){
+      atticOutline(a,w,t,base+height,origin,vertex,indices)
+      turretOutline(a,w,t,base+height,origin,vertex,indices)
+    }
     return
   }
   if(timberHome(a?.quarter)||perimeter){
