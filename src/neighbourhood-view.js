@@ -1,0 +1,50 @@
+import {add,area,clamp,dist,normal,scale,sub,unit} from './geo.js'
+import {estateHousing,gardenBays} from './chinese-housing.js'
+import {projection} from './neighbourhood-walls.js'
+
+// Use the same outward wall frame in metres as the walkable building.
+// Keep the phase tied to the wall index through changes of origin.
+export function outsideWall(f,index,levels,blocks){
+  const a=f.p[index],b=f.p[(index+1)%f.p.length]
+  const len=dist(a,b)
+  if(len<2.62)return
+  const flip=area(f.p)>0?-1:1,u=unit(sub(b,a)),out=normal(u).map(x=>x*flip)
+  const cols=clamp(Math.floor(len/2.7),1,28)
+  const q=(x,d=0)=>add(add(a,u,x),out,d)
+  const w={q,len,u,out,index,cols,levels}
+  w.gap=projection(f,w,blocks)
+  return w
+}
+
+function housing(w,a,base,top,quad){
+  const {stacks,phase,masonry,band,up,depth:d}=gardenBays(a,w)
+  const {q}=w
+  const lid=top+up,bottom=base+(top-base)/w.levels-.1
+  const line=phase%3!==0
+  for(const {left:l,right:r} of stacks){
+    const face=(x,z,p,b,y,c,m)=>quad(q(x,z),q(p,z),b,y,c,m)
+    // Group the windows into one shaded, inhabited face. Project the
+    // returns, top rail and side piers separately so the sky shows through.
+    face(l,d,r,bottom,top,scale(a.c,line?.741:.871),6)
+    for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,lid,band)
+    for(const x of [l,r-.157])face(x,d+.015,x+.157,bottom,lid,band)
+    face(l,d+.024,r,lid-.301,lid+.013,band)
+    if(!line)face(l+.195,d+.029,r-.195,lid-.265,lid-.209,0xf8b35d,79)
+    face(l,d+.018,r,top-.185,top+.06,masonry)
+  }
+}
+
+// Only the large projections, colour changes and occupied skylights
+// need vertices beyond the street mesh. Keep low roofs to the roof pass.
+export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
+  if(levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
+  const quad=(p,q,b,t,c,mat=78)=>{
+    const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
+    const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
+    indices.push(i,j,k,k,l,i)
+  }
+  for(let i=0;i<f.p.length;i++){
+    const w=outsideWall(f,i,levels,blocks)
+    if(w?.gap>.581)housing(w,a,base,base+height,quad)
+  }
+}

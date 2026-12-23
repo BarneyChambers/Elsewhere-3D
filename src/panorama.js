@@ -35,6 +35,7 @@ import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {towerSkyline} from './commercial-towers.js'
+import {districtOutline} from './neighbourhood-view.js'
 import {halfSpan,canopy,addCrowns,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
@@ -381,6 +382,7 @@ export function panorama(land,origin,res=0,moved){
       if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
       for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     }
+    if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs)
     if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     if(venue)venueSkyline(venue,h,origin,vertex,indices)

@@ -124,6 +124,16 @@ For the new counts, use the same draw and group the deduplicated parcels by town
 
 The new world changes some addresses and floor plans. Use the matching older build for native backups. To try a local run on the new map, accept a separate copy and check your location and supplies. Multiplayer peers need the same build.
 
+## Street studies
+
+### Chinese apartment compounds
+
+From the skyline, look for a break of daylight between the roof and the high frames above the outer bays. From the pavement, follow the paired balcony stacks down to a deep shared entrance. Cooling units live in separate service bays. A leased ground floor carries its own sign and has extra headroom. At the older walk-ups the balconies are shallower, with metal rails, individual rain hoods and drying poles. The entrance has room for a community notice case where it can fit beside a door or shutter.
+
+[Shanghai's account of renewal in Caoyang](https://english.shanghai.gov.cn/en-Latest-WhatsNew/20260826/91351b42bf4e415e9c4cc5af82f50dfe.html) informed the mix of shared structures and household alterations in the older blocks. The settlements, buildings and addresses in the game are fictional.
+
+Try `Salt-1XQQGTC` in 高湾 at 9 柳林巷, then look along 江桥街 at number 22. The [wall tests](../tests/chinese-housing.test.mjs) check the entrance and stairs, clear window openings, clearance at folded walls and the position of the frame as distant housing comes into view.
+
 ## What changes
 
 **WLD-12 · Plan the neighbourhood first.** Elsewhere should choose districts, lot sizes, building use, setbacks and heights together. Elsewhere 3D should read that same plan for the footprint, silhouette, entrance and details. Mix eras along believable boundaries. A tram corridor can support an office cluster, a merchant street can keep its narrow frontages, and the next block can open into an apartment court. Keep the choice stable across visits and tile boundaries.

@@ -63,7 +63,7 @@ function flowers(tile,w,x,z,y,span,flower){
   }
 }
 
-function gate(tile,a,w){
+export function chineseGate(tile,a,w){
   const {q,u,y,mid,dw,len,dy,store}=w,m=tile.base,n=tile.near
   const {chinese,seed,pattern,ink,roof}=a,modern=chinese==='avenue'
   const entry=pattern.entrance,centre=len*.5
@@ -285,7 +285,7 @@ export function chineseWall(tile,a,w,ring){
     m.panel(q(len*.5,.138),u,h-.167,len,.203+entrance*.021,modern?scale(a.c,.823):ink,modern?T.slab:T.wood,len/2.58,.14)
     if(l<=4)balcony(tile,a,w,l)
   }
-  if(front)gate(tile,a,w)
+  if(front)chineseGate(tile,a,w)
   if(front||w.plaza||w.river){
     if(modern&&w.open)streetSigns(tile,a,w)
     else if(w.river||w.plaza){
