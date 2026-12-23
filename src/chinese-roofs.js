@@ -23,7 +23,8 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
     const t=along/span+.5
     const flare=corners?depth*(corners[1]*t-corners[0]*(1-t)):overhang*(2*along/span)
     const point=(z,h)=>at(q(x+along+flare*z,z*depth),y+h+rise*z*z)
-    return [point(0,.042),point(.47,-depth*.171),point(1,-depth*.266),point(1,-depth*.266-.123),point(0,-.121)]
+    return [point(0,.042),point(.47,-depth*.171),point(1,-depth*.266),
+      point(1,-depth*.266-.123),point(.47,-depth*.171-.128),point(0,-.121)]
   }
   const edge=span*.5
   const detailed=w.front||w.plaza
@@ -37,11 +38,14 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
       m.quad(row[1],p[1],p[0],row[0],roof,skin,du,.185*depth,null,uv,depth*.17)
       m.quad(row[2],p[2],p[1],row[1],roof,skin,du,.17*depth,null,uv,0)
       m.quad(row[3],p[3],p[2],row[2],scale(roof,.81),T.seam,du,.113,null,uv)
-      m.quad(row[4],p[4],p[3],row[3],scale(timber,.81),T.wood,du,depth*.351,null,uv)
+      // Match both changes of pitch and the tile diagonals. A single
+      // straight soffit cuts through the slate at the upturned corners.
+      m.quad(p[5],row[5],row[4],p[4],scale(timber,.81),T.wood,du,depth*.165,null,uv)
+      m.quad(p[4],row[4],row[3],p[3],scale(timber,.81),T.wood,du,depth*.186,null,uv,depth*.165)
     }
     if(rise===1){
-      m.quad(row[0],row[1],row[3],row[4],timber,T.wood)
-      m.tri(row[1],row[2],row[3],roof,T.clay)
+      m.quad(row[0],row[1],row[4],row[5],timber,T.wood)
+      m.quad(row[1],row[2],row[3],row[4],timber,T.wood)
       if(detailed){
         n.beam(row[0],row[1],.072,roof,T.clay,5,.064)
         n.beam(row[1],row[2],.064,roof,T.clay,5,.049,true)
@@ -53,12 +57,15 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
   // the tenons only on a frontage, in the short-distance batch.
   m.panel(q(x,.208),u,y-.285,span,.192,timber,T.wood,span/2.74,.096)
   if(!detailed)return
+  // Stop each brace in the timber beneath the lowest tile course.
+  const reach=Math.min(depth*.754,1.172),t=reach/depth
+  const underside=t<.47?.042-(depth*.171+.042)*t/.47:-depth*(.171+.095*(t-.47)/.53)
   const count=clamp(Math.ceil(span/2.29),2,10)
   for(let i=0;i<=count;i++){
     const px=x-edge+.203+(span-.406)*i/count
     // The two carved sides and exposed soffit need no hidden back faces.
     const foot=dx=>at(q(px+dx,.102),y-.586)
-    const tip=dx=>at(q(px+dx,depth*.754),y-.302)
+    const tip=dx=>at(q(px+dx,reach),y+underside-.076)
     for(const side of [-.064,.064]){
       n.tri(foot(side),tip(side),at(q(px+side,.102),y-.134),timber,T.wood)
     }
