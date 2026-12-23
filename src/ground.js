@@ -1,6 +1,8 @@
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
 import {parkPaving} from './chinese-park-paving.js'
+import {marketInlay} from './chinese-market-paving.js'
+import {cityAt} from './regions.js'
 
 import {fieldCode} from './furrows.js'
 import {paintAirfield} from './airfield-paint.js'
@@ -614,9 +616,9 @@ function loadingLines(ctx,tile,o){
     ctx.restore()
   }
 }
-// The same compass rose is stamped underneath every intersecting sector.
+// Every intersecting sector uses the same medallion at the surveyed centre.
 // Use the ground material channels so the stones follow slopes, rain and snow.
-export function squarePaving(ctx,plan,outline,o){
+export function squarePaving(ctx,plan,outline,o,tradition){
   const {p,u,room,nodes,theme}=plan
   ctx.save()
   ctx.clip(outline,'evenodd')
@@ -646,23 +648,28 @@ export function squarePaving(ctx,plan,outline,o){
     ctx.rotate(Math.PI/2)
   }
   const outer=Math.min(room*.6,room>=25?11.67:7.8)
-  ring(outer,trim);ring(outer-.48,warm);ring(outer-1.02,field);ring(outer-1.59,slate)
-  for(let i=0;i<16;i++){
-    const l=i*tau/16,a=l+tau/32,b=l+tau/16
-    const z=outer-1.61
-    ctx.beginPath();ctx.moveTo(0,0)
-    ctx.lineTo(Math.cos(l)*z,Math.sin(l)*z)
-    ctx.lineTo(Math.cos(a)*z*.765,Math.sin(a)*z*.765)
-    ctx.lineTo(Math.cos(b)*z,Math.sin(b)*z)
-    ctx.fillStyle=i%2?warm:field;ctx.fill()
+  const inlay=tradition&&marketInlay(ctx,tradition,plan,{band,ring,warm,slate,red,jade,grey:groundColor(paving,187)})
+  if(inlay)inlay.centre(outer)
+  else{
+    ring(outer,trim);ring(outer-.48,warm);ring(outer-1.02,field);ring(outer-1.59,slate)
+    for(let i=0;i<16;i++){
+      const l=i*tau/16,a=l+tau/32,b=l+tau/16
+      const z=outer-1.61
+      ctx.beginPath();ctx.moveTo(0,0)
+      ctx.lineTo(Math.cos(l)*z,Math.sin(l)*z)
+      ctx.lineTo(Math.cos(a)*z*.765,Math.sin(a)*z*.765)
+      ctx.lineTo(Math.cos(b)*z,Math.sin(b)*z)
+      ctx.fillStyle=i%2?warm:field;ctx.fill()
+    }
+    ring(outer*.614,trim);ring(outer*.579,warm);ring(outer*.542,field);ring(outer*.466,slate)
   }
-  ring(outer*.614,trim);ring(outer*.579,warm);ring(outer*.542,field);ring(outer*.466,slate)
   ctx.restore()
   for(const node of nodes){
     if(node===nodes[0])continue
     const {type,u}=node
     ctx.save();ctx.translate(...sub(node.p,p));ctx.rotate(Math.atan2(u[1],u[0]))
-    if(type==='stall'){
+    if(inlay)inlay.pad(type)
+    else if(type==='stall'){
       band(0,0,6.08,5.48,trim);band(0,0,5.62,5.01,warm);band(0,0,5.1,4.53,field)
     }else if(type==='cafe'){
       ring(3.15,trim);ring(2.87,warm);ring(2.57,field)
@@ -845,7 +852,7 @@ export function paint(tile,res=1024) {
         ctx.fillStyle=groundColor(f.tags.crop==='flax'||f.tags.crop==='sugar_beet'?grass:field,shade)
       }
       ctx.fill(p,'evenodd')
-      if(plan)squarePaving(ctx,plan,p,o)
+      if(plan)squarePaving(ctx,plan,p,o,cityAt(tile.world,plan.id,plan.p)?.chinese)
       if(t.leisure==='pitch')courtLines(ctx,f,o,m)
       if(t.amenity==='parking'){
         ctx.save();ctx.clip(p,'evenodd')

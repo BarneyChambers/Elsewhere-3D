@@ -77,7 +77,7 @@ export function furnishCourts(tile){
         if(type==='garden'&&r()<.54)lantern(tile,o)
       }
       if(type==='pergola')pergola(tile,o,r,style.pergola)
-      if(type==='cafe')parasol(tile,o,r,c)
+      if(type==='cafe')parasol(tile,o,r,c,style.parasol)
       if(type==='stall'){
         stall(tile,o,r,c,style,theme+i)
         if(style.shade)style.shade(tile,plan,o,gates,previous)
@@ -206,7 +206,11 @@ function pergola(tile,{p,u,id},r,cover){
     for(const b of [-1,1]){
       const c=q(a*2.02,b*1.36)
       m.box(c,y-.31,.18,3.34,.18,brown,T.wood,u)
-      m.box(c,y-.21,.34,.61,.34,stone,T.slab,u)
+      // Extend the stone to the lowest corner without lifting the post
+      // or moving either part of its existing collision profile.
+      let foot=y-.21
+      for(const corner of rect(c,u,.34,.34))foot=Math.min(foot,tile.h(corner)-.014)
+      m.box(c,foot,.34,y+.4-foot,.34,stone,T.slab,u)
       tile.obstacle(c,u,.34,.34,y-.21,.61)
       tile.obstacle(c,u,.18,.18,y+.4,2.63)
       m.beam(at(q(a*1.39,b*1.36),y+2.83),at(c,y+2.123),.086,wood,T.wood,4)
@@ -229,12 +233,13 @@ function pergola(tile,{p,u,id},r,cover){
   tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])
 }
 
-function parasol(tile,{p,u,id},r,c){
+function parasol(tile,{p,u,id},r,c,cover){
   const m=tile.base,n=tile.near,y=tile.h(p)
   m.pole(p,y-.18,3.61,.067,wood,T.wood,7,.048)
   m.pole(p,y+.017,.143,.46,iron,T.metal,9,.26)
   m.pole(p,y+3.36,.16,.122,gold,T.metal,8,.068)
-  for(let i=0;i<12;i++){
+  if(cover)cover(tile,p,u,y,c,id)
+  else for(let i=0;i<12;i++){
     const k=dir(i*TAU/12),j=dir((i+1)*TAU/12),a=add(p,k,2.32),b=add(p,j,2.32)
     const tone=i%2?c:cream
     m.tri(at(a,y+2.476),at(b,y+2.476),at(p,y+3.41),tone,T.cloth)
@@ -261,7 +266,8 @@ function parasol(tile,{p,u,id},r,c){
     m.box(back,y+.68,.47,.226,.045,c,T.wood,axis,true)
     for(const leg of rect(k,axis,.39,.393)){
       const height=(leg[0]-k[0])*vector[0]+(leg[1]-k[1])*vector[1]>.1?.891:.39
-      n.pole(leg,y-.111,height+.111,.033,iron,T.metal,4)
+      const foot=Math.min(y-.111,tile.h(leg)-.018)
+      n.pole(leg,foot,y+height-foot,.033,iron,T.metal,4)
     }
     tile.obstacle(k,axis,.487,.476,y-.111,.583)
     tile.solid(add(back,axis,-.235),add(back,axis,.235),y+.472,.434,null,.024)
