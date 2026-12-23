@@ -25,6 +25,7 @@ import {buildVaults} from './vaults.js'
 import {buildRunout} from './talus.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
+import {localEditions,printEditions} from './print-editions.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
@@ -288,6 +289,7 @@ class Sector {
     if(this.isles)this.garages=new Map()
     else{
       this.district=streetDistrict(w,this.blocks,this.origin)
+      localEditions(this)
       residentialDrives(this,region)
     }
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
@@ -322,7 +324,7 @@ class Sector {
     const critical=!!(route||style?.metro||style?.routes||/[←→↑↓]/.test(text))
     return atlas.submit(text,c,aspect,style,critical,cell=>this.signPanel(cell,p,u,y,w,h,side,style))
   }
-  signPanel(cell,p,u,y,w,h,side,style){
+  signPanel(cell,p,u,y,w,h,side,style,mesh=this.base){
     const v=side===1?u:[-u[0],-u[1]]
     // Half-texel inset keeps adjacent sign colours out of the outer pixels.
     const ox=(cell.x+.5)/signWidth,oy=1-(cell.y+signHeight-.5)/signWidth
@@ -332,8 +334,8 @@ class Sector {
       // Long axis of the atlas cell runs down the board. The canvas
       // rotates the individual glyphs back upright before upload.
       const l=add(p,v,-w*.5),r=add(p,v,w*.5)
-      this.base.quad(at(l,y+h),at(l,y),at(r,y),at(r,y+h),0xffffff,material,du,dv,null,ox,oy)
-    }else this.base.panel(p,v,y,w,h,0xffffff,material,du,dv,ox,oy)
+      mesh.quad(at(l,y+h),at(l,y),at(r,y),at(r,y+h),0xffffff,material,du,dv,null,ox,oy)
+    }else mesh.panel(p,v,y,w,h,0xffffff,material,du,dv,ox,oy)
     return true
   }
   loot(id,p,y,kind,name,room,info){
@@ -429,7 +431,10 @@ class Sector {
       if(this.riverFlow)buildRiverCover(this,occupied)
     }
     if(this.arcadePiers)seatPiers(this)
-    if(pass==='near')return this.near.bake()
+    if(pass==='near'){
+      if(this.base.edition?.prints.length)this.finishSigns()
+      return this.near.bake()
+    }
     return this.finish(paint(this,detail))
   }
   buildMetro(mode){
@@ -464,8 +469,12 @@ class Sector {
       }
     }
   }
-  finish(mask){
+  finishSigns(){
     this.labelAtlas?.finish()
+    printEditions(this)
+  }
+  finish(mask){
+    this.finishSigns()
     // Append transparent outer panes after all breakable window slots.
     if(this.weatherGlass)for(const pane of this.weatherGlass)this.glass.panel(...pane)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}

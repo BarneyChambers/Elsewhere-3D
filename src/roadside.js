@@ -315,10 +315,11 @@ export function roadSign(tile,f,q,x,u,ref,r){
     m.pole(c,ground-.14,y-ground+height+.257,.061,iron,T.metal,6)
     tile.solid(c,c,ground,height,null,.069)
   }
-  m.box(p,y+.743,w+.142,h+.117,.091,back,T.wood,axis,true)
+  // Both faces clear the 61 mm support posts, including their top caps.
+  m.box(p,y+.743,w+.142,h+.117,.132,back,T.wood,axis,true)
   for(const z of [.71,height+.024])m.box(p,y+z,w+.225,.079,.214,paint,T.metal,axis,true)
   for(const s of [-1,1]){
-    poster(m,add(p,v,.049*s),axis,y+.8,w,(ink+(s===1?1:0))%4,s)
+    poster(m,add(p,v,.071*s),axis,y+.8,w,(ink+(s===1?1:0))%4,s)
     n.box(add(p,v,.16*s),y+height+.034,w*.65,.035,.137,0xcdaa6f,T.metal,axis,true)
     n.box(add(p,v,.191*s),y+height+.013,w*.57,.022,.09,0xffd67c,T.light,axis,true)
   }

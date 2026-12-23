@@ -236,6 +236,68 @@ function stationLettering(ctx,width,text,style){
   }
 }
 
+// Register one line of display type and one smaller line under it. Keep
+// Arabic joined and use the same RTL order on either side of a shelter.
+function pressType(ctx,width,text,{edition,ink,strap,head,cycle}){
+  const ar=edition==='ar',ru=edition==='ru'
+  const paper='#'+ink.toString(16).padStart(6,'0')
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.direction=ar?'rtl':'ltr'
+  ctx.strokeStyle=ctx.fillStyle=paper
+  ctx.lineWidth=1
+  ctx.strokeRect(1.5,1.5,width-3,45)
+  const centre=width*.5
+  for(const side of [-1,1]){
+    const start=centre+side*(centre-4),length=-side*Math.min(13,width*.138)
+    if(ru){
+      ctx.fillRect(start,4,length*1.3,2)
+      ctx.fillRect(start,42,length*1.3,2)
+    }else if(ar){
+      ctx.beginPath()
+      ctx.moveTo(start,5)
+      ctx.quadraticCurveTo(start+length*.06,11,start+length,5)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(start,43)
+      ctx.quadraticCurveTo(start+length*.06,37,start+length,43)
+      ctx.stroke()
+    }else{
+      for(const y of [4,43]){
+        ctx.fillRect(start,y,length,1.4)
+        ctx.fillRect(start,y,side*-1.4,y<24?8:-8)
+      }
+    }
+  }
+  if(cycle){
+    ctx.save()
+    ctx.translate(ar?25:width-25,24)
+    if(ar)ctx.scale(-1,1)
+    // Two wire wheels, chainring and a diamond frame on the shop plate.
+    for(const x of [-11,11]){
+      ctx.beginPath();ctx.arc(x,4,8,0,TAU)
+      ctx.lineWidth=1.8;ctx.stroke()
+    }
+    ctx.lineWidth=1.7
+    ctx.beginPath()
+    ctx.moveTo(-11,4);ctx.lineTo(-4,-5);ctx.lineTo(0,4)
+    ctx.lineTo(-11,4);ctx.lineTo(0,4);ctx.lineTo(7,-6)
+    ctx.lineTo(-4,-5);ctx.lineTo(-5.6,-8.5)
+    ctx.moveTo(-9,-8.5);ctx.lineTo(-2,-8.5)
+    ctx.moveTo(11,4);ctx.lineTo(5,-11);ctx.lineTo(10,-11)
+    ctx.stroke()
+    ctx.restore()
+    width-=45
+    if(ar)ctx.translate(45,0)
+  }
+  const x=width*.5
+  ctx.font=ar?'bold 23px Arial,sans-serif':ru?'italic 900 23px "Arial Narrow",Arial,sans-serif':'900 21px "Songti SC","SimSun",serif'
+  ctx.fillText(head||text,x,ar?17:18,width-13)
+  ctx.font=ar?'bold 13px Arial,sans-serif':'bold 11px Arial,sans-serif'
+  ctx.fillText(strap,x,35,width-24)
+  const gap=Math.min(ctx.measureText(strap).width*.5+5,x-9)
+  for(const side of [-1,1])ctx.fillRect(x+side*gap,35,side*(x-gap-8),1)
+}
+
 // Keep labels in one draw call. Trim unused rows (most sectors have
 // only a few signs), rasterise with the aspect ratio of the actual board.
 export function makeLabels(labels){
@@ -250,6 +312,11 @@ export function makeLabels(labels){
     ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fillRect(0,0,width,48)
+    if(style?.edition){
+      pressType(ctx,width,text,style)
+      ctx.restore()
+      continue
+    }
     if(style?.metro){
       stationLettering(ctx,width,text,style)
       ctx.restore()
