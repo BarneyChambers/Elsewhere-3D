@@ -20,10 +20,10 @@ export function russianTrade(type,tags,seed){
 
 // A short enamel blade sits above the tenant's light and rain awning.
 // Reserve the first upper bay and keep both faces below its sill.
-export function tradeBlade(tile,a,w,course){
-  const {q,u,out,len,dy,y,flip}=w
+export function tradeBlade(tile,a,w,course,level=w.dy+.227){
+  const {q,u,out,len,y,flip}=w
   if(w.gap<1.376||w.levels<2||len<5.9)return
-  const x=(a.block>>>4)%2?.432:len-.432,z=y+dy+.227
+  const x=(a.block>>>4)%2?.432:len-.432,z=y+level
   const depth=Math.min(w.gap*.87,1.645),field=a.seed%2?0x235563:0x823b2d
   const title=russianTrade(w.type,w.door?.tags,a.seed)
   const m=tile.base,n=tile.near

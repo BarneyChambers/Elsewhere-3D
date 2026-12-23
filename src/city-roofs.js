@@ -324,4 +324,5 @@ export function raisedRoof(tile,accent,base){
       n.box(q,top-.02,.168,.45,.168,0xc4a98b,T.plaster,u)
     }
   }
+  if(accent.region&&accent.spires)for(const s of accent.spires)raisedRoof(tile,s,base)
 }
