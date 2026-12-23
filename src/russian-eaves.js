@@ -1,5 +1,6 @@
 import {aatProfile} from './aat-roofs.js'
 import {at,dot,scale,sub} from './geo.js'
+import {gallery,upperBay} from './russian-upper-bays.js'
 import {T} from './surfaces.js'
 
 const roofs=new Set(['skillion','gambrel','saltbox','butterfly'])
@@ -101,7 +102,9 @@ export function sweptEnds(w,roof,a,t,top,put,face,tile){
   const p=(x,h,z)=>at(w.q(x,z),top+h)
   const station=([x,h])=>[put(p(x,h,0),tin),put(p(x,h,depth),tin),
     put(p(x,h,depth),white),put(p(x,h-.227,depth),white)]
-  for(const run of endBoards(w,roof)){
+  const runs=endBoards(w,roof),bay=upperBay(w,roof,a,runs)
+  if(bay)gallery(w,a,t,roof,bay,top,put,face,tile)
+  for(const run of runs){
     let prior=station(run[0])
     for(let i=1;i<run.length;i++){
       const next=station(run[i]),[x,h]=run[i-1],[z,k]=run[i],span=Math.hypot(z-x,k-h)
