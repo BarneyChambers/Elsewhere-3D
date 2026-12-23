@@ -620,6 +620,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese power line anchors and doorway clearance](tests/chinese-utility-poles.test.mjs)
 - **Source** [Chinese metro entrances](src/chinese-metro.js) · [historic station gates](src/chinese-metro-gates.js) · [rail platforms](src/chinese-rail.js) · [folded and tiled station roofs](src/chinese-station-roofs.js)
 - **Tests** [Chinese station profiles, signs and return walks](tests/chinese-stations.test.mjs)
+- **Source** [Chinese address plates, evacuation sheets and public notices](src/chinese-notices.js)
+- **Tests** [Chinese address and notice clearance](tests/chinese-notices.test.mjs)
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)

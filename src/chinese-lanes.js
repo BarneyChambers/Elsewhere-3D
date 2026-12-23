@@ -174,6 +174,7 @@ function frame(tile,a,w,old){
     const blocked=w.holes.some(h=>h.door&&Math.abs(x-h.x)<h.w*.5+.296)
     const z=blocked?y+dy+.059:y+.069
     if(top-z<.326)continue
+    if(w.home&&!blocked)w.posts?.push([x-.087,x+.087])
     if(old){
       m.panel(q(x,.098),u,z,.159,top-z,ink,T.wood,.067,(top-z)/2)
       if(!blocked)n.panel(q(x,.116),u,z,.172,.48,0x696566,T.ashlar)

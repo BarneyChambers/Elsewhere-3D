@@ -1,4 +1,4 @@
-import {at,bounds,dist,dot,scale,sub} from './geo.js'
+import {at,bounds,dist,dot,normal,scale,sub} from './geo.js'
 import {walkSurface} from './levels.js'
 import {T} from './surfaces.js'
 import {sweptEave} from './chinese-roofs.js'
@@ -208,7 +208,10 @@ function cargo(tile,plan,seed){
       for(const h of [.044,.576])n.box(q(x,z+sign*.372),y+h,1.09,.074,.038,0x825332,T.wood,u)
     }
     n.box(p,y+.72,1.152,.062,.817,0x7d4d2c,T.wood,u)
-    n.panel(q(x,z+.398),u,y+.211,.33,.206,0xd4bd92,T.paper)
+    const face=dot(normal(u),plan.v)>0?1:-1
+    n.panel(q(x,z+.398),u,y+.211,.33,.206,0xd4bd92,T.limewash)
+    tile.label?.(q(x,z+.403),u,y+.29,.294,.107,'茶叶',0xe0cda1,face,{ink:0x7c3122})
+    n.panel(q(x,z+.403),u,y+.222,.285,.061,0xd4bd92,T.paper,1,.463,0,.18)
     tile.obstacle(p,u,1.152,.817,y,.782)
   }else{
     for(const s of sides){

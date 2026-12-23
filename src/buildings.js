@@ -692,12 +692,14 @@ export function building(tile,f){
       if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina,
         lang:regional?.city.lang,works:regional?.works},design)
+      const panels=front&&home&&regional?.city?.lang==='zh'&&(paper||t['addr:housenumber'])?[]:null
       const facade=!hall&&regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:towerLobby&&room.business==='commercial'?'office':room.business,
         address,number:t['addr:housenumber'],title:tenantTitle,
         chain:(local||souk)&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
+      if(panels&&facade)facade.posts=panels
       if(custom){
         facade.gap=projection(f,facade,tile.blocks)
         facade.open=facade.gap>.73
@@ -798,7 +800,7 @@ export function building(tile,f){
         }
       }
       if(well)courtWall(tile,court,{q,u,len,y,dy,levels,top,windows:cuts,passage})
-      const posts=notice&&fabric?[]:undefined
+      const posts=panels??(notice&&fabric?[]:undefined)
       if(custom){
         const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric,roof:plan}
         if(regional.works){
@@ -828,7 +830,7 @@ export function building(tile,f){
           },dy)
         }
         interior.holes.sort((a,b)=>a.x-b.x)
-        if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style)
+        if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style,panels)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
         const arabic=localFace&&regional.city.lang==='ar'
