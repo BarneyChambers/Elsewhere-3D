@@ -61,11 +61,14 @@ export function roadSpace(tile){
   return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis,lowered=false)=>{
     if(metroAccess(tile,p,margin))return false
     if(!kerbAxis&&margin>=1)for(const m of mouths)if(segDist2(p,m.a,m.b)<(m.w+margin)**2)return false
+    // Atlas draws the sidewalk before the town limit cuts its road.
+    // Only the parallel kerb shares that strip, never a parking bay.
+    const source=kerbAxis&&id?.replace(/\/limit\/\d+$/,'')
     for(const x of gaps){
       if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
       // The pavement belonging to this segment runs along its kerb.
       // A corner return, ramp or crossing still needs a dropped section.
-      if(kerbAxis&&(x.parent===id||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
+      if(kerbAxis&&(x.parent===id||x.parent===source||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
       // Short shop and garden paths on resurfaced local streets can
       // meet a flush stone. Driveways, corners and crossings stay open.
       if(lowered&&kerbAxis&&x.doorstep&&Math.abs(dot(kerbAxis,x.axis))<.18)continue
