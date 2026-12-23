@@ -64,13 +64,20 @@ export function footing(tile,d,q,u,len,y,low,front,mid,dw){
 // The chimney must sit on the primary roof, even in an L or U. Flat roofs
 // have no decomposed planes. The midpoint of the entrance bay is in the
 // block of rooms ahead of the rear court on every accepted lot.
+export function outletSurvey(f,plan,seed,entry){
+  const code=hash(f.id+'/outlet',seed)
+  const p=plan.rise?centroid(plan.ps):add(entry.p,entry.out,-1.16)
+  const width=Math.min(.89,dist(plan.ps[0],plan.ps[1])*.27)
+  return {p,width,code,height:.63+code%48*.01}
+}
+
 export function roofOutlet(tile,f,d,plan,y,entry){
   if(d.outlet==='none')return
   const m=tile.base,n=tile.near
-  const u=plan.u,axis=normal(u),seed=hash(f.id+'/outlet',tile.seed)
-  const p=plan.rise?centroid(plan.ps):add(entry.p,entry.out,-1.16)
-  const top=y+plan.rise
-  const width=Math.min(.89,dist(plan.ps[0],plan.ps[1])*.27)
+  const u=plan.u,axis=normal(u)
+  const site=outletSurvey(f,plan,tile.seed,entry)
+  if(d.outlet==='stack'&&plan.finish?.outlet)return plan.finish.outlet(tile,plan,y,site)
+  const {p,width,code}=site,top=y+plan.rise
   if(d.outlet==='crown'){
     // Tension bands tie the felt to the lattice. Radial seams terminate at
     // a smoke ring supported on the high central roof collar.
@@ -88,7 +95,7 @@ export function roofOutlet(tile,f,d,plan,y,entry){
     n.pole(p,y+.795,.113,.32,0x575c61,T.seam,9,.102)
     return
   }
-  const wind=d.outlet==='wind',tall=wind?2.35+seed%135*.01:.63+seed%48*.01
+  const wind=d.outlet==='wind',tall=wind?2.35+code%135*.01:site.height
   const tex=wind?T.plaster:T.brick,c=wind?0xd7a770:0x8e5b47
   const size=wind?1.15:width
   m.box(p,y-.08,size,tall+plan.rise+.08,size,c,tex,u)

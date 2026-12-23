@@ -404,6 +404,7 @@ export function panorama(land,origin,res=0,moved){
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
     if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)
     if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,plan.shell||plan.parts?roofVertex:vertex,indices)
+    if(!hall&&!venue&&plan.finish?.outline)plan.finish.outline(f,regional,plan,land.w.s,h,origin,vertex,indices,tenants.get(f.id))
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     if(hall||venue)venueSkyline(hall||venue,h,origin,vertex,indices)
     buildings++

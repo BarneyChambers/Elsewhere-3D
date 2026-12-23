@@ -80,29 +80,34 @@ function light(tile,d,y,tex,c,{paint,stain}){
   }
 }
 
+function flue(r,p,stone){
+  const count=r.int(1,3),w=.273+count*.301
+  const brick=stone?0x81776b:r.pick([0x915140,0x854438,0x6c4036,0xa7795b])
+  const height=r(.83,1.63),pots=[]
+  for(let i=0;i<count;i++)pots.push(r(.282,.477))
+  return {p,w,brick,height,pots}
+}
+
 // Chimneys sit across the ridge instead of rising unsupported out of a hip.
 // Model the coping, flashings and pots separately with the same masonry.
-function stack(tile,plan,y,p,r,stone,reserve){
+function stack(tile,plan,y,{p,w,brick,height,pots}){
   const {rise,u}=plan,m=tile.base,n=tile.near
-  const pots=r.int(1,3),w=.273+pots*.301
-  reserve?.(p,u,w+.138,.675)
-  const brick=stone?0x81776b:r.pick([0x915140,0x854438,0x6c4036,0xa7795b])
-  const crown=y+rise+r(.83,1.63)
+  const crown=y+rise+height
   const h=crown-y-rise
   m.box(p,y+rise-.33,w,h+.33,.545,brick,T.brick,u)
   n.box(p,y+rise-.22,w+.138,.288,.675,0x565451,T.metal,u)
   n.box(p,crown-.278,w+.092,.095,.652,scale(brick,1.06),T.brick,u)
   m.box(p,crown-.041,w+.153,.149,.697,0xaaa18a,T.concrete,u)
-  for(let i=0;i<pots;i++){
-    const q=add(p,u,.307*(i-(pots-1)*.5))
-    const tall=r(.282,.477)
+  for(let i=0;i<pots.length;i++){
+    const q=add(p,u,.307*(i-(pots.length-1)*.5))
+    const tall=pots[i]
     m.pole(q,crown+.096,tall,.125,0x9c5a3d,T.clay,7,.099,false)
     n.pole(q,crown+tall+.031,.084,.119,0xac6b4d,T.clay,7,.123,false)
     n.flat(q,u,crown+tall+.085,.172,.172,0x241919)
   }
 }
-function aerial(tile,p,u,y,r){
-  const a=r(-.42,.42),d=[u[0]*Math.cos(a)-u[1]*Math.sin(a),u[1]*Math.cos(a)+u[0]*Math.sin(a)]
+function aerial(tile,p,u,y,a){
+  const d=[u[0]*Math.cos(a)-u[1]*Math.sin(a),u[1]*Math.cos(a)+u[0]*Math.sin(a)]
   const across=[-d[1],d[0]],m=tile.near,c=0x484746
   tile.base.pole(p,y-.194,2.941,.027,c,T.metal,5,.019,false)
   for(const [b,w] of [[1.45,.471],[2.473,.996]]){
@@ -115,27 +120,43 @@ function aerial(tile,p,u,y,r){
   }
   m.beam(at(p,y+1.297),at(add(p,d,.706),y+.091),.013,c,T.metal,4)
 }
-export function attic(tile,f,plan,y,face,decor,scene,tex,reserve){
-  const r=random(hash(f.id+'/roof joinery',tile.seed))
+// Keep all choices in the roof's own stream. The same household can
+// then be surveyed at distance without creating a room or a drawing batch.
+export function atticSurvey(f,plan,face,scene,seed){
   const {u,left,right,rise,pyramid,span,inset}=plan
   if(plan.shell||!rise||span<2.91)return
+  const r=random(hash(f.id+'/roof joinery',seed))
   const d=atticPlan(plan,face,r)
-  if(scene==='painter'||scene==='birdwatch'||r()<.449){
-    for(const a of d){
-      reserve?.(add(a.p,a.out,-a.returnAt/2),a.u,a.half*2+.18,a.returnAt+.35)
-      light(tile,a,y,tex,plan.finish?.colour??plan.colour,decor)
-    }
-  }
+  const lights=scene==='painter'||scene==='birdwatch'||r()<.449?d:[]
+  let chimney,mast
   if(!pyramid&&span-inset*2>2.17){
     const length=span-2*inset,center=middle(left,right)
     const pos=(r()<.5?-1:1)*Math.min(length*.335,length/2-.79)
     const hearth=['bottling','pieDay','meal'].includes(scene)
-    if(hearth||r()<.627)stack(tile,plan,y,add(center,u,pos),r,f.tags['building:material']==='stone',reserve)
-    if(scene==='radio'||scene==='lateShow'){
-      reserve?.(add(center,u,-pos),u,.36,.36)
-      aerial(tile,add(center,u,-pos),u,y+rise,r)
-    }
-  }else if(pyramid){
+    if(hearth||r()<.627)chimney=flue(r,add(center,u,pos),f.tags['building:material']==='stone')
+    if(scene==='radio'||scene==='lateShow')mast={p:add(center,u,-pos),angle:r(-.42,.42)}
+  }
+  return {lights,chimney,mast}
+}
+
+export function attic(tile,f,plan,y,face,decor,scene,tex,reserve){
+  const survey=atticSurvey(f,plan,face,scene,tile.seed)
+  if(!survey)return
+  const {u,left,rise,pyramid}=plan,{lights,chimney,mast}=survey
+  for(const a of lights){
+    reserve?.(add(a.p,a.out,-a.returnAt/2),a.u,a.half*2+.18,a.returnAt+.35)
+    light(tile,a,y,tex,plan.finish?.colour??plan.colour,decor)
+  }
+  if(chimney){
+    reserve?.(chimney.p,u,chimney.w+.138,.675)
+    const draw=plan.finish?.stack??stack
+    draw(tile,plan,y,chimney)
+  }
+  if(mast){
+    reserve?.(mast.p,u,.36,.36)
+    aerial(tile,mast.p,u,y+rise,mast.angle)
+  }
+  if(pyramid){
     const p=left,z=y+rise
     reserve?.(p,u,.522,.522)
     tile.base.pole(p,z-.21,.362,.261,0x414e4d,T.metal,9,.108)

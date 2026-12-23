@@ -148,7 +148,15 @@ export function skyline(plan,base,origin,vertex,indices){
     if(s.pyramid)indices.push(a,b,l,b,c,l,c,d,l,d,a,l)
     else{
       const r=point(s.right,s.rise,colour)
-      indices.push(a,b,r,a,r,l,c,d,l,c,l,r,d,a,l,b,c,r)
+      indices.push(a,b,r,a,r,l,c,d,l,c,l,r)
+      const wall=plan.finish?.gable
+      if(s.inset||wall==null)indices.push(d,a,l,b,c,r)
+      else{
+        // Upright gable ends carry the wall paint and shed snow.
+        const end=(p,h=0)=>vertex(p[0]-origin[0],base+h,p[1]-origin[1],wall,78)
+        indices.push(end(s.ps[3]),end(s.ps[0]),end(s.left,s.rise),
+          end(s.ps[1]),end(s.ps[2]),end(s.right,s.rise))
+      }
     }
   }
   if(plan.utility)worksHorizon(plan.utility,point,indices)

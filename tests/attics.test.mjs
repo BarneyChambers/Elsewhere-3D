@@ -4,8 +4,9 @@ import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {T,Batch,STRIDE} from '../src/mesh.js'
-import {roofPlan} from '../src/roofline.js'
-import {attic,atticPlan} from '../src/attics.js'
+import {roofPlan,skyline} from '../src/roofline.js'
+import {outletSurvey,roofOutlet} from '../src/aat-foundations.js'
+import {attic,atticPlan,atticSurvey} from '../src/attics.js'
 import {joinery} from '../src/house-trim.js'
 import {decoration} from '../src/frontage.js'
 import {domestic} from '../src/plots.js'
@@ -59,6 +60,51 @@ test('small roofs, pyramids and skewed wings do not sprout floating lofts',()=>{
     assert.deepEqual(atticPlan({...plan,...bad},[1,0],random(108)),[])
   }
 })
+
+test('the distance survey respects household choices and the original chimney and aerial footprints',()=>{
+  const f={id:'test/gable',tags:{building:'house','roof:shape':'gabled'},p:rect([0,0],[1,0],14,9)}
+  const plan=roofPlan(f),face=[0,1],seed=113
+  const survey=scene=>atticSurvey(f,plan,face,scene,seed)
+  const {lights,chimney,mast}=survey('radio')
+  assert.equal(lights.length,3)
+  assert.deepEqual(chimney.p,[4.69,0])
+  assert.deepEqual(mast.p,[-4.69,0])
+  assert.equal(chimney.pots.length,1)
+  assert.equal(survey('birdwatch').chimney,undefined)
+  assert.equal(survey('meal').chimney.brick,0x915140)
+  const tile={base:new Batch(),near:new Batch(),seed}
+  const draw=()=>{
+    const reserved=[]
+    attic(tile,f,plan,7.2,face,decoration(f,seed),'radio',T.roof,(...a)=>reserved.push(a))
+    return reserved
+  }
+  const original=draw(),seen=[]
+  plan.finish={stack:(_tile,_roof,_y,s)=>seen.push(s),outlet:(_tile,_roof,_y,s)=>seen.push(s)}
+  assert.deepEqual(draw(),original)
+  assert.equal(original.length,5)
+  assert.deepEqual(original.slice(-2),[[chimney.p,plan.u,chimney.w+.138,.675],[mast.p,plan.u,.36,.36]])
+  roofOutlet(tile,f,{outlet:'stack'},plan,7.2)
+  assert.deepEqual(seen,[chimney,outletSurvey(f,plan,seed)])
+})
+
+test('a painted gable changes only upright faces and preserves the footprint and all ridge heights',()=>{
+  const p=rect([0,0],dir(.8),15,8)
+  for(const shape of ['gabled','half-hipped','hipped','pyramidal']){
+    const plan=roofPlan({id:'end',tags:{building:'house','roof:shape':shape},p})
+    const draw=()=>{
+      const points=[],indices=[]
+      skyline(plan,6,[0,0],(...v)=>points.push(v)-1,indices)
+      return indices.map(i=>points[i])
+    }
+    const original=draw()
+    plan.finish={colour:plan.colour,gable:0x7a5843}
+    const painted=draw(),xyz=a=>a.slice(0,3)
+    assert.deepEqual(painted.map(xyz),original.map(xyz))
+    assert.equal(painted.filter(v=>v[3]===0x7a5843&&v[4]===78).length,shape==='gabled'?6:0)
+    if(shape!=='gabled')assert.deepEqual(original,painted)
+  }
+})
+
 test('exchanges fit their lots, have a clear approach and do not conflict with mapped entrances',()=>{
   const l=new Land(w),seen=new Set(),ids=new Set()
   const g=new Game({seed,town:'Monkhaven',p:[-3730528,8773524],centre:[-3730528,8773524],yaw:0})
