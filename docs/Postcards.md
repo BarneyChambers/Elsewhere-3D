@@ -1,6 +1,6 @@
 # Postcards and landforms
 
-[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Buildings](#buildings) · [Underground starts](Underworld.md#play)
+[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Buildings](#buildings) · [Districts](#districts) · [Underground starts](Underworld.md#play)
 
 The links open **your local game**. [Run the server](../README.md#run-locally), choose a title below, then select **Exploration** or **Survival** and **Start here**. Each visit gets a separate save. In the offline game, find the same titles under **Postcards**.
 
@@ -75,3 +75,15 @@ The [Postcard menu](../src/postcards.js) and [survey builder](../tools/formation
 Choose **Postcards → Buildings**, then a building type and a photograph. **Look inside** switches the album to interior views. **View approach** brings back the outdoor views. The album remembers each selection until you close it.
 
 Use **Visit building** to start an independent Exploration save. The [building atlas](Building-atlas.md) lists the seed, coordinates and direct link for each visit. These locations also appear during ordinary play. A suitable lot, a nearby landmark or the existing occupant determines which building appears there.
+
+## Districts
+
+In **Postcards → Districts**, choose a region and a photograph. **Show midnight** and **Show noon** change all six photographs for that region. Select **Walk here** to begin a quiet Exploration run at the pictured spot. The clock stays at the chosen hour until you change it. Your other saves keep their original time and weather.
+
+| Region | A first walk | A night view |
+| --- | --- | --- |
+| Chinese | [Follow the path to a pavilion in 清陵](http://127.0.0.1:4173/?visit=pavilion-zh) | [Look up from the foot of the glass towers in 高湾](http://127.0.0.1:4173/?visit=district-zh-night) |
+| Russian | [Look for dates above the merchants’ windows in Степанино](http://127.0.0.1:4173/?visit=avenue-ru) | [Find the clock above the market stalls in Липовский](http://127.0.0.1:4173/?visit=market-ru-night) |
+| Arabic | [Cross the square by the mosque in برج الرمل](http://127.0.0.1:4173/?visit=square-ar) | [Walk towards the towers from the bridge in بئر الجبل](http://127.0.0.1:4173/?visit=skyline-ar-night) |
+
+The [street register](../src/district-visits.js) gives the seed, town, starting point and viewing angle for all eighteen walks. The album uses [paired photographs from the game](../tools/district-cards.mjs).

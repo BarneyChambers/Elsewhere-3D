@@ -49,6 +49,7 @@ function authorship(){
       if(!item?.url||!/^[a-f0-9]{64}$/.test(item.sha256))throw Error('Missing wildlife source '+id)
       return art('Tevy','tools/wildlife.mjs','Bake poses, two bands, packed skin and JPEG coat',[item])
     }
+    if(path.startsWith('assets/postcards/districts/'))return art('Elsewhere 3D project','tools/district-cards.mjs','Street and skyline walks photographed at noon and midnight in the offline game')
     if(path.startsWith('assets/postcards/'))return art('Elsewhere 3D project','src/postcards.js',
       name.endsWith('.json')?'Start state with mode applied by tripState':'In-game postcard capture')
     if(path.startsWith('assets/venues/'))return art('Elsewhere 3D project','tools/venue-cards.mjs','Building approaches and interiors photographed in the offline game')

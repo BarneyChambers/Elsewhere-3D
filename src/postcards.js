@@ -2,6 +2,7 @@ import {keyName} from './key-bindings.js'
 import {standardRules} from './world-rules.js'
 import {button,esc,icon} from './icons.js'
 import {albumTabs} from './album-tabs.js'
+import {districtAlbum,districtKey} from './district-cards.js'
 import {buildingAlbum} from './building-cards.js'
 import {landformAlbum} from './formation-cards.js'
 
@@ -430,17 +431,26 @@ export const postcards=[
     hint:'Start in Survival. Take a spare bottle of water for whoever answers the call.'}
 ]
 
-export function savedTrip({postcard},buildings=globalThis.GAME_FILES?.buildings){
-  if(!postcard)return
-  return postcards.find(c=>c.id===postcard)??buildings?.find(c=>'building-'+c.id===postcard)
+function districtFor(postcard,cards){
+  return cards?.find(c=>postcard===c.id||postcard===districtKey(c,true))
 }
 
-// Start at the latest building on return. Browsing history stays local to
+export function savedTrip({postcard},buildings=globalThis.GAME_FILES?.buildings,districts=globalThis.GAME_FILES?.districts){
+  if(!postcard)return
+  return postcards.find(c=>c.id===postcard)??buildings?.find(c=>'building-'+c.id===postcard)??districtFor(postcard,districts)
+}
+
+// Start at the latest building or district on return. Browsing history stays local to
 // the open album, and a new visit always starts in a separate save.
-export function openAlbum(latest,buildings){
+export function openAlbum(latest,buildings,districts){
   const page={card:postcards[0].id,survival:false}
   const building=latest?.postcard&&buildings?.find(c=>'building-'+c.id===latest.postcard)
   if(building)page.building=building.id
+  const stop=latest?.postcard&&districtFor(latest.postcard,districts)
+  if(stop){
+    page.district=stop.id
+    page.midnight=latest.postcard===districtKey(stop,true)
+  }
   return page
 }
 
@@ -470,7 +480,11 @@ export function tripState(files,id,survival,nonce){
 
 // This history belongs to the open album. A new visit or a deep link
 // starts with an empty history, without writing to any survivor's save.
-export function browseAlbum(data,cmd,key,formations,buildings=[]){
+export function browseAlbum(data,cmd,key,formations,buildings=[],districts=[]){
+  if(cmd==='districtTime'){
+    if(data.district)data.midnight=!data.midnight
+    return
+  }
   if(cmd==='buildingView'){data.inside=!data.inside;return}
   if(cmd==='sectionCard'){data.profile=!data.profile;return}
   if(cmd==='tripMode'){data.survival=key==='survival';return}
@@ -491,10 +505,25 @@ export function browseAlbum(data,cmd,key,formations,buildings=[]){
     seen.set('group:'+building.group,building.id)
     seen.set('buildings',building.id)
   }
+  const stop=districts.find(c=>c.id===data.district)
+  if(stop){
+    seen.set('region:'+stop.region,stop.id)
+    seen.set('districts',stop.id)
+  }
+  if(cmd==='districtCard'||cmd==='districtGroup'){
+    const target=key?districts.find(c=>c.id===key):districts[0]
+    if(!target)return
+    const saved=cmd==='districtGroup'?seen.get('region:'+target.region):!key&&seen.get('districts')
+    data.district=saved||target.id
+    delete data.building
+    delete data.model
+    return
+  }
   if(cmd==='buildingCard'||cmd==='buildingGroup'){
     const target=buildings.find(c=>c.id===key)??buildings[0]
     if(!target)return
     const saved=cmd==='buildingGroup'?seen.get('group:'+target.group):!key&&seen.get('buildings')
+    delete data.district
     data.building=saved||target.id
     delete data.model
     return
@@ -504,6 +533,7 @@ export function browseAlbum(data,cmd,key,formations,buildings=[]){
     if(!target)return
     const saved=cmd==='surveyFamily'?seen.get('family:'+target.family):!key&&seen.get('landforms')
     delete data.building
+    delete data.district
     data.model=saved?.model??target.model
     data.profile=saved?.profile??false
     return
@@ -514,6 +544,7 @@ export function browseAlbum(data,cmd,key,formations,buildings=[]){
   if(!next)return
   delete data.model
   delete data.building
+  delete data.district
   data.card=next.id
 }
 
@@ -528,9 +559,10 @@ export function revealFormation(host){
     strip.scrollTop=top-(strip.clientHeight-card.offsetHeight)/2
 }
 
-export function galleryHTML({card,survival,model,profile,building,inside},files,formations,buildings){
-  if(building&&buildings?.length)return buildingAlbum(buildings,building,inside,!!formations?.length)
-  if(model&&formations?.length)return landformAlbum(formations,model,profile,!!buildings?.length)
+export function galleryHTML({card,survival,model,profile,building,inside,district,midnight},files,formations,buildings,districts){
+  if(district&&districts?.length)return districtAlbum(districts,district,midnight,!!formations?.length,!!buildings?.length)
+  if(building&&buildings?.length)return buildingAlbum(buildings,building,inside,!!formations?.length,!!districts?.length)
+  if(model&&formations?.length)return landformAlbum(formations,model,profile,!!buildings?.length,!!districts?.length)
   const main=postcards.find(t=>t.id===card)||postcards[0]
   const {start,picture}=files[main.id]
   const index=postcards.indexOf(main)+1
@@ -552,7 +584,7 @@ export function galleryHTML({card,survival,model,profile,building,inside},files,
       <div class="tripCopy"><h3>${esc(main.title)}</h3><p>${esc(main.body)}</p><small>${icon('star',16)} ${esc(main.hint)}</small></div>
     </div>
     <div class="tripAlbum">
-      ${albumTabs(isles?'volume:13':'volume:0',formations?.length,buildings?.length)}
+      ${albumTabs(isles?'volume:13':'volume:0',formations?.length,buildings?.length,districts?.length)}
       <div class="tripSwitch tripShelves" role="group" aria-label="Places">${tabs}</div>
       <label class="tripSelect">Places<select id="tripShelf">${choices}</select></label>
       <div class="tripThumbnails">${strip}</div>
