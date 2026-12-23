@@ -1,7 +1,7 @@
 import {guns} from './field-kit.js'
 import {gunSight} from './weapon-design.js'
 import {binding} from './action-bar.js'
-import {alternateGun,reserve,heldProp} from './field-state.js'
+import {alternateGun,reserve,heldProp,fieldReady} from './field-state.js'
 import {icon,esc} from './icons.js'
 import {cap,keyName} from './control-labels.js'
 import {clamp} from './geo.js'
@@ -100,7 +100,10 @@ export function ammoReadout(g){
   const alternate=!spare&&!loaded&&alternateGun(g)
   const state=g.reload?'loading':!loaded?spare?'empty':alternate?'switch':'none':low?'low':'ready'
   const action={loading:'Reloading',empty:cap('reload')+' Reload',switch:alternate&&'<kbd>'+esc(binding(g,alternate)||keyName('quickPack'))+'</kbd> Switch',none:'Out of ammo'}[state]
-  const message=action?'<div class="loadCue '+state+'">'+action+'</div>':''
+  // A hit can cancel a reload. Keep the empty dial visible while staggered,
+  // but only offer the key when pressing it can start another reload.
+  const show=action&&(state!=='empty'||fieldReady(g))
+  const message=show?'<div class="loadCue '+state+'">'+action+'</div>':''
   const note=g.reload?'Loading':!loaded?'Empty':low?'Low':'Loaded'
   const view=g.firstPerson?(gunSight(g).optic==='scope'?gunSight(g).magnification+'× scope':'First person'):g.focus?'Shoulder':''
   const breath=g.focus&&!g.reload?breathMeter:''
