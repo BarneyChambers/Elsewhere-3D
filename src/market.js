@@ -6,7 +6,8 @@ import {fountain} from './fountains.js'
 import {coveredStall} from './chinese-streets.js'
 import {cityAt,medinaAt} from './regions.js'
 import {gateSites} from './courtyards.js'
-import {marketGate,merchantGoods,merchants,sailAcross,souqStall} from './souq.js'
+import {marketStyle,marketTitle} from './market-style.js'
+import {marketGate,souqStall} from './souq.js'
 
 const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
 const palettes=[
@@ -58,6 +59,7 @@ export function furnishCourts(tile){
     const {nodes,theme}=plan,colors=palettes[theme]
     const city=cityAt(tile.world,plan.id,plan.p)
     const medina=medinaAt(city,plan.p)
+    const style=marketStyle(city,medina,theme)
     const gates=medina?gateSites(plan,tile.fs):[]
     for(const gate of gates)if(tile.owns(gate.p))marketGate(tile,gate,theme,city)
     const banks=new Map()
@@ -69,16 +71,16 @@ export function furnishCourts(tile){
       if(type==='stall')banks.set(o.row+'/'+o.group,o)
       if(!tile.owns(p))continue
       const r=random(hash(id,tile.seed)),c=colors[i%colors.length]
-      if(type==='clock'||type==='fountain')basin(tile,o)
+      if(type==='clock'||type==='fountain')basin(tile,o,style)
       if(type==='garden'||type==='island'){
         planter(tile,o,r)
         if(type==='garden'&&r()<.54)lantern(tile,o)
       }
-      if(type==='pergola')pergola(tile,o,r)
+      if(type==='pergola')pergola(tile,o,r,style.pergola)
       if(type==='cafe')parasol(tile,o,r,c)
       if(type==='stall'){
-        stall(tile,o,r,c,medina,theme+i)
-        if(medina)sailAcross(tile,plan,o,gates,theme)
+        stall(tile,o,r,c,style,theme+i)
+        if(style.shade)style.shade(tile,plan,o,gates,previous)
         else if(previous&&dist(p,previous.p)<12)festoon(tile,p,previous.p,tile.h(p)+3.79,tile.h(previous.p)+3.79,r)
       }
     }
@@ -138,10 +140,11 @@ function tower(u){
     tile.lights.push({p,y:y+7.45,kind:'room'})
   }
 }
-function basin(tile,{p,u,id,type}){
+function basin(tile,{p,u,id,type},style){
   const clock=type==='clock',radius=clock?4.35:2.75
   const ring=Array.from({length:24},(_,i)=>add(p,dir(i*TAU/24),radius))
-  fountain(tile,p,{id,p:ring,kind:'area'},clock?tower(u):null)
+  const monument=clock?style.clock?.(u)||tower(u):null
+  fountain(tile,p,{id,p:ring,kind:'area'},monument,clock?null:style.basin?.(u))
   if(!clock)return
   for(let i=0;i<8;i++){
     const d=dir(i*TAU/8+.18),m=tile.base,h=tile.h(p)
@@ -176,7 +179,7 @@ function planter(tile,node,r){
   tile.obstacle(p,u,rimW,rimD,bottom,soil+.035-bottom)
   tile.shadows.push([p,w*.76,d*.95,Math.atan2(u[1],u[0])])
   const shade=!node.low&&(r()<.71||small)
-  if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true)
+  if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true,false,id)
   const bloom=r.pick([0xdd3c2a,0xf0c131,0xdc746e,0xf0ead0,0xc25681])
   for(let i=0;i<(small?2:5);i++){
     const a=q(small?i-.5:(i-2)*.769,r(-.33,.33))
@@ -197,7 +200,7 @@ function planter(tile,node,r){
     tile.fixtures.push({id:id+'/seat',p:q(0,-1.44),y:y+.47,floor:y,type:'seat',name:'Sit by the flowers',front:rev(normal(u)),depth:.664,span:.58})
   }
 }
-function pergola(tile,{p,u,id},r){
+function pergola(tile,{p,u,id},r,cover){
   const q=basis(p,u),m=tile.base,n=tile.near,y=tile.h(p)
   for(const a of [-1,1]){
     for(const b of [-1,1]){
@@ -211,13 +214,16 @@ function pergola(tile,{p,u,id},r){
     m.box(q(0,a*1.36),y+2.801,4.97,.22,.167,wood,T.wood,u,true)
     bench(tile,q(0,a*.94),a>0?u:rev(u),id+'/bench/'+a)
   }
-  for(let i=-5;i<=5;i++)m.box(q(i*.436,0),y+2.993,.113,.131,3.66,wood,T.wood,u,true)
-  for(let j=0;j<10;j++){
-    const a=q(r(-1.8,1.8),r(-1.26,1.26))
-    m.flat(a,u,y+3.13+j*.011,1.22,1.16,0x597332,T.leaf)
-    if(!(j%3)){
-      const side=j%2?1:-1
-      n.panel(q(r(-1.85,1.85),side*1.74),u,y+r(1.75,2.41),1.23,1.21,0x699735,T.ivy)
+  if(cover)cover(tile,p,u,y)
+  else{
+    for(let i=-5;i<=5;i++)m.box(q(i*.436,0),y+2.993,.113,.131,3.66,wood,T.wood,u,true)
+    for(let j=0;j<10;j++){
+      const a=q(r(-1.8,1.8),r(-1.26,1.26))
+      m.flat(a,u,y+3.13+j*.011,1.22,1.16,0x597332,T.leaf)
+      if(!(j%3)){
+        const side=j%2?1:-1
+        n.panel(q(r(-1.85,1.85),side*1.74),u,y+r(1.75,2.41),1.23,1.21,0x699735,T.ivy)
+      }
     }
   }
   tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])
@@ -322,22 +328,33 @@ function display(tile,node,r,h,c){
     }
   }
 }
-const stallNames={grocery:'晨光果品',bakery:'每日面包',florist:'山野花坊',books:'纸月书屋',
-  clothes:'新风服饰',electronics:'时光电器',hardware:'铜木五金',coffee:'夜猫咖啡'}
-function stall(tile,node,r,c,medina,index){
+function stall(tile,node,r,c,style,index){
+  const {lang,medina,canopy,header,panel}=style
   const {p,u,id,seller}=node,m=tile.base,n=tile.near,q=basis(p,u),y=tile.h(p),h=y+.973
   const [name,kind]=traders[seller]
   const old=!medina&&tile.district?.chinese&&tile.district.chinese!=='avenue'
+  // Extend the downhill foot of each support without moving the
+  // counter surface, its stock or the shared collision volumes.
+  const drop=(a,w,d,base)=>{
+    let low=base
+    for(const corner of rect(a,u,w,d))low=Math.min(low,tile.h(corner)-.025)
+    return base-low
+  }
+  const casework=(a,base,w,height,d,paint)=>{
+    const extra=drop(a,w,d,base)
+    m.box(a,base-extra,w,height+extra,d,paint,T.wood,u)
+  }
   for(const sign of [-1,1]){
     for(const end of [-1,1]){
       const leg=q(end*2.03,sign*1.323)
       m.pole(leg,y-.21,2.97,.056,medina?brown:iron,medina?T.wood:T.metal,5)
-      m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
+      const extra=drop(leg,.372,.372,y-.18)
+      m.pole(leg,y-.18-extra,.39+extra,.186,stone,T.slab,6,.121)
       tile.solid(leg,leg,y-.18,.39,null,.16)
       tile.solid(leg,leg,y+.21,2.55,null,.056)
-      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:medina?3.407:3.73)),.053,brown,T.wood,4)
+      if(!canopy)n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:medina?3.407:3.73)),.053,brown,T.wood,4)
     }
-    if(old||medina)continue
+    if(canopy||old||medina)continue
     const top=2.68,a=q(-2.42,sign*1.936),b=q(2.42,sign*1.936)
     m.quad(at(a,y+top),at(b,y+top),at(q(2.42,0),y+3.8),at(q(-2.42,0),y+3.8),c,T.awning,7,2.3)
     m.wall(a,b,y+2.39,.302,c,T.awning,7,.3)
@@ -349,26 +366,31 @@ function stall(tile,node,r,c,medina,index){
       n.tri(at(q(a,sign*1.936),y+2.39),at(q(a+.345,sign*1.936),y+2.39),at(q(a+.17,sign*1.936),y+2.23),j%2?cream:c,T.cloth)
     }
   }
-  if(medina)souqStall(tile,node,y,index)
+  if(canopy)canopy(tile,node,y,c,index)
+  else if(medina)souqStall(tile,node,y,index)
   else if(old)coveredStall(tile,q,u,y)
   else m.beam(at(q(-2.51,0),y+3.801),at(q(2.51,0),y+3.801),.045,brown,T.wood)
-  // A clear header leaves the lane visible from the stock side as well.
-  m.box(q(0,-2.018),y+2.197,2.83,.542,.145,scale(c,.42),T.wood,u,true)
-  const style=medina?{local:merchants[seller],rtl:true,ink:0xffde9f}
-    :tile.district?.chinese?{local:stallNames[seller],ink:cream}:2
-  tile.label(q(0,-2.099),u,y+2.233,2.706,.469,name.toUpperCase(),scale(c,.51),-1,style)
-  for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
+  const title=marketTitle(lang,seller,name)
+  if(header)header(tile,node,y,c,title)
+  else{
+    // A clear header leaves the lane visible from the stock side as well.
+    m.box(q(0,-2.018),y+2.197,2.83,.542,.145,scale(c,.42),T.wood,u,true)
+    const lettering=lang==='ar'?{local:title,rtl:true,ink:0xffde9f}:lang==='zh'?{ink:cream}:2
+    tile.label(q(0,-2.099),u,y+2.233,2.706,.469,lang==='ar'?name.toUpperCase():title,scale(c,.51),-1,lettering)
+    for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
+  }
   const counter=q(0,-.986)
-  m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
+  casework(counter,y-.156,3.68,1.074,.798,brown)
   m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
-  if(!medina)m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
+  if(panel)panel(tile,node,y,c)
+  else if(!medina)m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
   for(const t of [-1,1]){
     const crate=q(t*1.571,.93)
-    m.box(crate,y-.12,.761,.826,.714,wood,T.wood,u)
+    casework(crate,y-.12,.761,.826,.714,wood)
     tile.obstacle(crate,u,.761,.714,y-.12,.826)
   }
   tile.obstacle(counter,u,3.83,.891,y-.156,1.129,id)
   tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])
-  if(!medina||!merchantGoods(tile,node,h))display(tile,node,r,h,c)
+  if(!style.goods?.(tile,node,h,r,c))display(tile,node,r,h,c)
   tile.loot(id,counter,h,kind,name,null,{place:seller,fitting:'shelf',counter:true,court:true})
 }

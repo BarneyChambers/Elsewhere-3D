@@ -42,7 +42,7 @@ function centerpiece(m,p,y,r,seed,artwork){
   tier(3.84,.237,.365,.082,ochre,T.metal,10)
 }
 
-export function fountain(tile,p,f,monument=null){
+export function fountain(tile,p,f,monument=null,basin=null){
   const seed=hash(f.id,tile.seed),point=f.kind==='point'
   const ring=point?Array.from({length:20},(_,i)=>add(p,dir(TAU*i/20),2.38)):f.p
   const m=tile.base,y=tile.h(p),top=y+.635
@@ -77,7 +77,8 @@ export function fountain(tile,p,f,monument=null){
   m.poly(wall,top-.141,0x477873,T.pool)
   if(monument)monument(tile,p,top-.142)
   else{
-    centerpiece(m,p,top-.142,radius,seed,art)
+    if(basin&&!art)basin(tile,p,top-.142,radius)
+    else centerpiece(m,p,top-.142,radius,seed,art)
     tile.solid(p,p,y,art?5.14:2.22,null,Math.min(radius*.48,1.42))
   }
   tile.shadows.push([p,radius*1.12,radius*1.1,0])

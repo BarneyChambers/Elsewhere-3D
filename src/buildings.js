@@ -31,6 +31,7 @@ import {rainDetail} from './aat-rain.js'
 import {wallPipe} from './wall-rain.js'
 import {recess,shadeCode,shadeSalt,shadeUV} from './window-dressing.js'
 import {enclosedCourt} from './aat-courts.js'
+import {innerCasement} from './arabian-courts.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -714,6 +715,8 @@ export function building(tile,f){
             windows[i].push(cut)
             // Opaque from the street until occupied. Look out from the inside.
             tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,curtain?T.officeGlass:T.pane,1,1,sx,sy)
+          }else if(ring!==ps&&fabric?.plan==='ring'&&regional?.quarter?.region==='ar'&&!curtain){
+            innerCasement(tile,regional,q,u,x,w,base,h,level,i,k)
           }else m.panel(q(x,depth),paneAxis,base,w,h,glassColor,curtain?T.curtain:retail?T.store:T.pane,1,1,sx,sy)
           if(curtain)continue
           if(level===0){
@@ -847,7 +850,7 @@ export function building(tile,f){
   if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
   if(round)roundFrame(tile,f,fabric,y,top,style)
-  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y)
+  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y,accessible&&home)
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)

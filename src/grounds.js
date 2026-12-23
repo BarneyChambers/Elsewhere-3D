@@ -83,7 +83,7 @@ function approach(tile,walk,clear,paved){
       const z=7.32+(i+.28)*(len-13.4)/count
       const p=q(s*(w+4.64+r(-.46,.46)),z+r(-.94,.94))
       if(!tile.owns(p)||!clear(p,2.47)||r()<.094)continue
-      tree(tile,p,id,r(7.85,12.3),i%3===1?'pine':'broad',true)
+      tree(tile,p,id,r(7.85,12.3),i%3===1?'pine':'broad',true,false,walk.id)
       tile.yardSpace.push([p,1.55,1.55,u])
       for(const k of [-1,1]){
         const pos=add(p,v,k*r(.78,1.54))
@@ -116,7 +116,7 @@ export function grounds(tile,lot){
       if(paved)continue
       const q=add(add(p,into,r(2.64,5.52)),u,r(-1.5,1.5))
       if(r()<.286&&clear(q,2.24)){
-        tree(tile,q,id,r(6,12),r()<.188?'pine':'broad',true)
+        tree(tile,q,id,r(6,12),r()<.188?'pine':'broad',true,false,lot.id)
         tile.yardSpace.push([q,1.42,1.42,u])
       }
       if(r()<.61)for(let k=0;k<3;k++){

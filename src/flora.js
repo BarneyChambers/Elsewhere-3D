@@ -10,8 +10,10 @@ import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import {russianTree} from './russian-trees.js'
 import {roadEdge} from './road-edge.js'
 import {pavedGarden} from './chinese-park-plans.js'
+import {plantedTree,trainedBoughs} from './chinese-trees.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -116,7 +118,7 @@ export function cropSpace(tile,p,height=6,minimum=.56){
   }
   return true
 }
-export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
+export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
@@ -125,7 +127,9 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
   const ever=mode==='pine'||mode==='cypress'
   const white=r()<.18&&!ever,bare=mode==='bare'||mode==='broad'&&r()<.105
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
-  const tint=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const original=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const local=!bare&&tile.district?.lang==='zh'&&plantedTree(tile,p,mode,bed)
+  const tint=local?.colour??original
   const gap=clearance(tile,p,h*.81)
   const bearing=r(0,TAU),axis=dir(bearing),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>{
@@ -140,6 +144,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
   }else tile.shadows.push([p,rad*6+.5,rad*6,0])
   const base=m.n,near=n.n
   function finish(){
+    if(local)trainedBoughs(tile,local,mode,trunk,h,rad,gap)
     // Mature trunks over 63 cm across stay rigid. Otherwise remember
     // only the two vertex ranges, before adding the ground vegetation.
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
@@ -149,6 +154,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false){
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
+  if(avenue&&decor&&!bare&&russianTree(tile,avenue,mode,trunk,r,h,rad,gap,tint,leafFan))return finish()
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
