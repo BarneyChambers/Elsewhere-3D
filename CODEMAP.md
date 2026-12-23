@@ -582,6 +582,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese bridges](tests/chinese-bridges.test.mjs)
 - **Source** [period and skyline](src/russian-attics.js) · [perimeter facades](src/russian-perimeter.js) · [stone lintels and iron balconies](src/russian-windows.js) · [courtyard arches](src/russian-passages.js)
 - **Tests** [Russian courtyard blocks](tests/russian-perimeter.test.mjs)
+- **Source** [Chinese roof halls and paired shafts](src/chinese-crowns.js)
+- **Tests** [Chinese skyline profiles and clearance](tests/chinese-crowns.test.mjs)
 - **Source** [Chinese office crowns](src/chinese-towers.js) · [folded frames](src/chinese-tower-frames.js) · [commercial podiums](src/chinese-podiums.js)
 - **Tests** [Chinese commercial towers](tests/chinese-towers.test.mjs)
 - **Source** [steel profiles and crowns](src/russian-crowns.js) · [tower frames](src/russian-tower-frames.js) · [projected tower walls](src/russian-tower-walls.js) · [glass and stone offices](src/russian-offices.js) · [business entrances and plant screens](src/russian-exchange.js)

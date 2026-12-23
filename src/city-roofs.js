@@ -1,6 +1,5 @@
 import {courtyardQuarter} from './arabian-houses.js'
 import {courtyardCrown,courtyardRoof,distantCrown} from './arabian-roofs.js'
-import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
 import {distantFrame,raisedFrame} from './crown-frames.js'
 import {officeHood} from './arabian-towers.js'
@@ -290,11 +289,6 @@ export function distantRoof(accent,y,origin,vertex,indices){
       indices.push(a[i],a[j],b[j],a[i],b[j],b[i])
     }
   }
-  if(accent.gate)crownGate(accent,y,(a,b,d,e,c,mat)=>{
-    const put=q=>vertex(q[0]-origin[0],q[1],q[2]-origin[1],c,mat===T.tube?79:78)
-    const i=put(a),j=put(b),k=put(d),l=put(e)
-    indices.push(i,j,k,k,l,i)
-  })
   if(accent.frame)distantFrame(accent,y,origin,vertex,indices)
   if(accent.feature==='mast'){
     const x=accent.p[0]-origin[0],z=accent.p[1]-origin[1]
@@ -327,8 +321,7 @@ export function raisedRoof(tile,accent,base){
   if(accent.frame)raisedFrame(tile,accent,base)
   const atTop=bands.at(-1),top=base+atTop[0]
   for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],feature==='solar'?0x174569:0x535b61,T.metal)
-  if(accent.gate)crownGate(accent,base,(...args)=>m.quad(...args))
-  else if(feature==='dome'){
+  if(feature==='dome'){
     const r=bands[0][1],h=base+bands[2][0]
     for(let i=0;i<8;i++){
       const t=i*TAU/8,d=add(add(p,u,Math.cos(t)*r),normal(u),Math.sin(t)*r)
