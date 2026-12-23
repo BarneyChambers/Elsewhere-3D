@@ -1119,3 +1119,23 @@ test('a full casebook still crosses the wire and refreshes on a shared collectio
   assert.ok(client.finds[0].found&&client.finds[0].shared)
   assert.equal(updates,initial+1)
 })
+
+test('upgrading a private half-open parcel carries the remainder and its original expiry once',()=>{
+  const previous=player(null,'host'),id='drop/mail/town/shelf'
+  previous.cache[id]={apple:1}
+  previous.storedExpiry[id]={apple:previous.clock+5}
+  const old=wire(checkpoint(previous,true))
+  const live=new SharedState(config,old.shared)
+  const g=player(live,'host',restoreState(config,old.personal,old.shared))
+  const pile=g.drops.find(f=>g.cache[f.id]?.apple)
+  assert.ok(pile)
+  assert.deepEqual(g.cache[pile.id],{apple:1})
+  assert.deepEqual(g.storedExpiry[pile.id],{apple:previous.clock+5})
+  assert.deepEqual(g.p,pile.p)
+  assert.ok(!g.cache[id]&&!g.storedExpiry[id])
+  g.readyAtSpawn(true)
+  assert.deepEqual(g.drops.filter(f=>g.cache[f.id]?.apple),[pile])
+  const next=wire(live.checkpoint('host'))
+  assert.deepEqual(next.shared.cache[pile.id],{apple:1})
+  assert.deepEqual(old.personal.cache[id],{apple:1})
+})

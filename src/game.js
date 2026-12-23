@@ -1,4 +1,5 @@
 import {stockName} from './stock/specialties.js'
+import {privateParcel} from './stock/parcels.js'
 import {relayDefence,relayStages} from './mission-rules.js'
 import {keyName} from './key-bindings.js'
 import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './interaction-choice.js'
@@ -667,6 +668,10 @@ export class Game extends Survival{
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
+      if(privateParcel(this,f)){
+        push(f,'search','Open  ·  Your parcel',2.73)
+        continue
+      }
       const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length&&!hasRegrown(this,f)
       const job=homeJob(this,f)
       if(job&&!job.day){

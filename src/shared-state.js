@@ -402,6 +402,22 @@ function reserveStreets(g){
   sim.pending=snapshot.agents
 }
 
+// A two-player save may contain a half-opened personal parcel. When
+// upgrading the room, put the remainder at the returning survivor's feet.
+// It becomes a normal pile and keeps the original best-before times.
+function unpackMail(g){
+  for(const key of Object.keys(g.cache)){
+    if(!key.startsWith('drop/mail/'))continue
+    g.checkStorage(key)
+    const remaining=g.cache[key]
+    if(Object.keys(remaining).length){
+      const pile=g.addDrop(g.p,'dropped',null,remaining)
+      for(const [id,expiry] of Object.entries(g.storedExpiry[key]||{}))g.storeUntil(pile.id,id,expiry)
+    }
+    delete g.cache[key];delete g.storedExpiry[key]
+  }
+}
+
 function companion(g,role){
   const id=g.partner?.id
   if(!id||!crew(id))return
@@ -580,6 +596,7 @@ export class SharedState{
     g.readyAtSpawn=(...args)=>{
       spawn(...args)
       companion(g,role)
+      if(old)unpackMail(g)
       // The fallback relay crate has a fixed ID even in an empty atlas tile.
       const signal=b.drops.find(d=>d.id==='signal/box')
       if(signal)b.drops=b.drops.filter(d=>d.id!=='signal/box'||d===signal)

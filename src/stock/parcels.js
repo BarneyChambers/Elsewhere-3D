@@ -32,11 +32,36 @@ export function validDelivery(codes){
     codes.every(c=>deliveries.has(c))&&new Set(codes).size===codes.length
 }
 
+// A browser-led room shares public stock by reservation. The other
+// computer cannot issue a personal delivery. Keep a separate compartment
+// at the reachable shelf, using the same private store as a personal drop.
+const compartment=id=>'drop/mail/'+id
+const personal=(g,id)=>g.finds?.find(n=>n.personal&&!n.found&&n.target?.id===id)
+
+export function privateParcel(g,f){
+  if(f.fitting!=='shelf'||g.serverReplica||g.parcelReaders)return
+  const id=compartment(f.id),stored=g.cache[id]
+  if(stored?!Object.keys(stored).length:!parcelContents(personal(g,f.id)))return
+  return {id,p:f.p,y:f.y,room:f.room,kind:'dropped',name:'Your parcel',atShelf:f.id}
+}
+
+export function privateContents(g,f){
+  if(!f.atShelf||compartment(f.atShelf)!==f.id)return {}
+  return {...parcelContents(personal(g,f.atShelf))}
+}
+
 // A dedicated world can keep running after the reader disconnects. A
 // legacy pair can also have two different promises at the same shelf.
 // Merge distinct packages in that case and honour the first search once.
 export function reserveParcel(g,note){
-  if(!g.parcelOrders||note.found||!parcelContents(note))return
+  if(note.found||!parcelContents(note))return
+  if(g.coopWorld){
+    if(g.parcelOrders)delete g.parcelOrders[note.target.id]
+    note.personal=true
+    return
+  }
+  if(!g.parcelOrders)return
+  if(g.parcelReaders)delete note.personal
   const id=note.target.id
   if(typeof id!=='string'||!id.trim()||id==='prototype'||Object.hasOwn(Object.prototype,id))return
   if(Object.hasOwn(g.cache,id)){
@@ -51,7 +76,7 @@ export function reserveParcel(g,note){
 export function deliveriesAt(g,id){
   const codes=g.parcelOrders?.[id]
   if(validDelivery(codes))return codes.map(code=>deliveries.get(code))
-  const note=g.finds.find(n=>!n.found&&n.target?.id===id)
+  const note=g.finds.find(n=>!n.personal&&!n.found&&n.target?.id===id)
   const goods=parcelContents(note)
   return goods?[goods]:[]
 }
@@ -68,7 +93,7 @@ function addresses(g,f){
   const all=[]
   for(const s of g.space.nearby(f.p,'containers',182)){
     if(!openShelf(s)||s.room===f.room||s.id===f.id||s.id===g.mission?.cache||
-       Object.hasOwn(g.cache,s.id)||taken.has(s.id)||g.parcelOrders?.[s.id])continue
+       Object.hasOwn(g.cache,s.id)||Object.hasOwn(g.cache,compartment(s.id))||taken.has(s.id)||g.parcelOrders?.[s.id])continue
     const distance=dist2(s.p,f.p)
     if(!(distance<=182**2))continue
     all.push({s,distance,delivery:handoff(s),stock:new Set(surfaceGoods(s))})

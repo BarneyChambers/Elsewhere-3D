@@ -196,6 +196,8 @@ For recovery, stop the writer and preserve the database and its WAL and SHM sibl
 
 **Legacy compatibility.** Set both `DEDICATED=1` and `WORLD_DIR` for server simulation. Omitting the dedicated flag runs the older browser-led relay. Use a separate data directory for legacy worlds. Without a directory the rooms are temporary.
 
+In a browser-led expedition, a paper leads to a personal package on the marked shelf. Use **E** or choose **Your parcel** in **Tab**. The public shelf and its normal supplies stay shared. A partner can clear the shelf without taking your parcel. You can leave some of the contents there and return.
+
 In a browser-led expedition, each survivor owns their camp equipment. While both players are connected, either player’s lanterns and lit campfires protect the other player too. Only the owner can pack them up. The other player sees the nearest 96 lights around their district. Losing the connection removes the temporary view. Rejoining restores it. Dedicated worlds keep the placed objects in the world’s shared checkpoint.
 
 **Temporary Windows alternative.** Run `Host-online.cmd` from the built checkout or extracted server bundle. On Windows x64 the launcher verifies a pinned Cloudflare helper against the release digest and caches it under `.cache`. Other platforms require cloudflared on PATH. The launcher opens a private local host link and creates a temporary public game page. Only the host can create a room. Send the copied invite and keep the terminal open. Ctrl+C stops the tunnel. The public hostname changes on each launch. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) are intended for temporary use.

@@ -12,11 +12,12 @@ import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {action,packAction} from '../src/server-actions.js'
 import {moveAmount} from '../src/transfer-plan.js'
-import {takeNearby,wearSet} from '../src/vicinity.js'
+import {vicinity,takeNearby,wearSet} from '../src/vicinity.js'
+import {transcribe} from '../src/finds.js'
 import {outfitPlan} from '../src/wardrobe/dressing.js'
 import {clothingManifest} from '../src/wardrobe/ratings.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
-import {world,flat,advance} from './fixture.mjs'
+import {world,flat,advance,aimAt} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -1315,4 +1316,93 @@ test('a private outfit request cannot name extra stock, reuse a stale dye or tak
     assert.equal(a.cache[origin.id].found_toque,1)
     assert.equal(a.cache[origin.id].found_clogs,1)
   }
+})
+
+function parcelRoom(tile){
+  tile.containers.push({id:'town/till',p:[1.2,-1],kind:'crate',y:1,fitting:'till',name:'Box office'},
+    {id:'cinema/shelf',p:[0,-1.5],y:1,name:'Screen',kind:'parts',room:null,place:'civic',business:'cinema',fitting:'shelf'})
+}
+const privateSource=g=>vicinity(g).find(s=>s.f.atShelf==='cinema/shelf')
+test('a guest receipt starts a personal delivery at a real shelf and survives its public stock being emptied',()=>{
+  const {a,b,step,snapshots,intents,guest}=pair('survival',parcelRoom)
+  const key='cinema/shelf',stub='town/till'
+  a.cache[stub]={boxStub:1}
+  step()
+  assert.equal(takeNearby(b,stub,'boxStub'),0)
+  assert.equal(b.finds.length,0)
+  step()
+  const n=b.finds[0]
+  assert.equal(n.target.id,key)
+  assert.ok(n.personal&&!n.found)
+  assert.deepEqual(a.finds,[])
+  const first=privateSource(b)
+  assert.deepEqual(first.bag,{soda:1,chocolate:1})
+  assert.ok(!a.cache[key]&&!b.cache[key]&&!b.cache[first.f.id])
+  assert.equal(privateSource(a),undefined)
+  a.cache[key]={}
+  step()
+  assert.deepEqual(b.cache[key],{})
+  aimAt(b,[0,-1.5],1.2)
+  assert.ok(b.interactionChoices.some(t=>t.item.id===key&&t.label.includes('Your parcel')))
+  const requestCount=intents.length
+  assert.equal(takeNearby(b,first.f.id,'soda'),1)
+  assert.ok(n.found)
+  assert.equal(guest.pending.size,0)
+  assert.equal(intents.length,requestCount)
+  assert.equal(takeNearby(b,first.f.id,'soda'),0)
+  assert.deepEqual(privateSource(b).bag,{chocolate:1})
+  step()
+  assert.ok(!JSON.stringify(snapshots).includes(first.f.id))
+  assert.ok(!JSON.stringify(intents).includes(first.f.id))
+  const {personal,shared}=wire(checkpoint(b,true))
+  assert.deepEqual(personal.cache[first.f.id],{chocolate:1})
+  assert.ok(!Object.hasOwn(shared.cache,first.f.id))
+  const tile=flat()
+  parcelRoom(tile)
+  const restored=world({saved:restoreCheckpoint(b,personal,shared)},tile)
+  assert.deepEqual(privateSource(restored).bag,{chocolate:1})
+  assert.equal(takeNearby(restored,first.f.id,'chocolate'),1)
+  assert.equal(privateSource(restored),undefined)
+  assert.equal(takeNearby(restored,first.f.id,'chocolate'),0)
+  assert.deepEqual(restored.cache[key],{})
+})
+
+test('opening private mail leaves the shared shelf, a second player and every subsequent pickup intact',()=>{
+  const {a,b,step}=pair('survival',parcelRoom)
+  const f=a.space.get([0,0]).containers.find(f=>f.id==='cinema/shelf')
+  const ordinary=a.peekLoot(f)
+  for(const g of [a,b])transcribe(g,{id:'mail/letter',fitting:'counter',p:[1,0]},'boxStub')
+  assert.deepEqual(a.peekLoot(f),ordinary)
+  assert.deepEqual(b.peekLoot(f),ordinary)
+  let open
+  a.onPanel=(kind,panel)=>open=panel
+  a.openLoot(f)
+  assert.equal(open.name,'Your parcel')
+  assert.equal(open.atShelf,f.id)
+  assert.ok(a.finds[0].found&&!b.finds[0].found)
+  assert.equal(a.cache[f.id],undefined)
+  assert.equal(a.transfer(open,'chocolate'),1)
+  assert.equal(a.transfer(open,'soda'),1)
+  a.openLoot(f)
+  assert.equal(open.id,f.id)
+  assert.deepEqual(a.cache[f.id],ordinary)
+  step()
+  assert.deepEqual(b.peekLoot(f),ordinary)
+  assert.deepEqual(privateSource(b).bag,{soda:1,chocolate:1})
+  b.p=[40,10]
+  assert.equal(privateSource(b),undefined)
+  assert.equal(takeNearby(b,'drop/mail/'+f.id,'chocolate'),0)
+})
+
+test('a printed enclosure inside personal mail can be read once without copying the shared shelf',()=>{
+  const {b}=pair('survival',parcelRoom)
+  b.finds.push({source:'bookstall',p:[1,0],personal:true,item:'libraryCard',title:'Renewed twice',
+    target:{id:'cinema/shelf',p:[0,-1.5],goods:{book:1,diary:1}}})
+  const {f}=privateSource(b)
+  assert.equal(takeNearby(b,f.id,'diary'),1)
+  assert.equal(b.finds.length,2)
+  assert.equal(b.finds.at(-1).item,'diary')
+  assert.equal(takeNearby(b,f.id,'diary'),0)
+  assert.deepEqual(privateSource(b).bag,{book:1})
+  assert.equal(b.cache['cinema/shelf'],undefined)
 })

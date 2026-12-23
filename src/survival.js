@@ -12,6 +12,7 @@ import {sip} from './food-props.js'
 import {recordKeepsake} from './souvenirs.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {uniformStock} from './stock/workwear.js'
+import {privateParcel,privateContents} from './stock/parcels.js'
 import {stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
@@ -354,6 +355,7 @@ export class Survival {
     // A stash or a dropped item has no procedural stock. Its shell can
     // arrive one frame before the bag in a crowded dedicated room.
     if(f.outfit||this.serverReplica&&(f.type==='stash'||f.id.startsWith('drop/')))return {}
+    if(f.atShelf)return privateContents(this,f)
     if(f.caravan)return campStock(f)
     const bag=includeParcel(this,f,stockFor(f,this.seedInt,this.skill('forage')))
     if(f.id===this.mission?.cache){
@@ -403,6 +405,7 @@ export class Survival {
     }
   }
   openLoot(f){
+    f=privateParcel(this,f)??f
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return false
     this.reveal(f)
     const item=f.pickup&&visiblePickup(f.pickup,this.cache[f.id])

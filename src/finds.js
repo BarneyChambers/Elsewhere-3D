@@ -15,7 +15,7 @@ import {items,change} from './items.js'
 export const isPaper=id=>Object.hasOwn(paperStories,id)
 const stamp=(g,p)=>({p:p.slice(),day:g.day,time:g.date,where:g.room?.name||g.street||g.town})
 export function transcribe(g,f,id){
-  if(!isPaper(id)||(!f.stall&&!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
+  if(!isPaper(id)||(!f.atShelf&&!f.stall&&!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
   // Boots and yard exchanges can take deposits. Each original paper
   // can yield one lead, regardless of how often the item changes hands.
   if(f.storage||f.stall){
@@ -47,13 +47,13 @@ export function includeParcel(g,f,bag){
   return result
 }
 export function markSearched(g,f){
-  if(f.fitting!=='shelf')return
+  if(!f.atShelf&&f.fitting!=='shelf')return
   const order=g.parcelOrders?.[f.id]
   if(order)delete g.parcelOrders[f.id]
   const readers=order&&g.parcelReaders?g.parcelReaders.values():[g]
   for(const reader of readers){
     for(const note of reader.finds){
-      if(note.found||note.target?.id!==f.id||!parcelContents(note))continue
+      if(note.found||!!note.personal!==!!f.atShelf||note.target?.id!==(f.atShelf||f.id)||!parcelContents(note))continue
       note.found=true
       if(g!==reader){
         note.shared=true
