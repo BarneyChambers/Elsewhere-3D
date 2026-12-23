@@ -1,5 +1,5 @@
 import {buildingHeight} from '../Elsewhere/src/grade.js'
-import {dot,sub} from './geo.js'
+import {dot,ringsIntersect,sub} from './geo.js'
 
 // Work in the wall's local frame. Check the full projection and its end
 // returns, including small corners which a row of point samples misses.
@@ -27,4 +27,20 @@ export function facadeSpace(f,{q,u,out,len},blocks,depth=1.6,returnWidth=0){
     rise=Math.max(rise,buildingHeight(g.tags)+3.18)
   }
   return {gap,rise}
+}
+
+// A folded or L-shaped frontage can face its own return. Test the actual
+// apron rather than the centre of a wall before projecting beyond it.
+export function projection(f,w,blocks){
+  const {q,len}=w
+  let {gap}=facadeSpace(f,w,blocks,2.15)
+  if(f.p.length>4&&gap>.12){
+    for(const depth of [gap,.86,.38]){
+      if(depth>gap)continue
+      const zone=[q(.06,.012),q(len-.06,.012),q(len-.06,depth),q(.06,depth)]
+      if(!ringsIntersect(zone,f.p))return depth
+    }
+    return 0
+  }
+  return gap
 }

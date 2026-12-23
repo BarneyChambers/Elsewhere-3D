@@ -1,14 +1,27 @@
 import {roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {facadeSpace,projection} from './facade-space.js'
 
 export const estateApartment=q=>q?.region==='ru'&&
   (q.form==='slab'||q.form==='walkup'||q.form==='point')
+
+// Thin gaps between parcels can hide just the foot of a taller block.
+// Keep the whole stack above the shorter roof and its allowance for grade.
+// The host's own returns still constrain it all the way to the eaves.
+export function exposedFloor(f,w,blocks){
+  if(w.gap>=1.206||w.levels<5||!blocks?.length)return 0
+  const {rise}=facadeSpace(f,w,blocks,2.15)
+  if(!rise)return 0
+  const level=Math.ceil((rise+.285)/w.dy)
+  if(level>=w.levels||projection(f,w,[])<2.15)return 0
+  return level
+}
 
 const mosaic=[0x874a39,0x437f83,0x955947,0x7e8d97,0xac8854,0x4b738e,0x808964,0x557268]
 // Use the same bay grid as buildings.js in the distant and street meshes.
 // Each street shares a series. Its floor count, material, repairs and
 // alterations to individual balconies still belong to the surveyed lot.
-export function estatePlan(a,w,d){
+export function estatePlan(a,w,d,exposed=0){
   const {cols,len,levels,index,gap}=w,{form}=a.quarter
   const point=form==='point',slab=form==='slab',end=index%2===1
   const seed=(a.seed+index*1999)>>>0,series=(a.block>>>4)%8
@@ -19,11 +32,11 @@ export function estatePlan(a,w,d){
   const juliet=d?.balcony==='juliet'
   const loggia=!early&&!juliet&&(point||slab||series%3!==1)
   const accent=mosaic[series],concrete=scale(a.trim,.949-wear*.237)
-  const step=len/cols,start=w.front&&w.store?2:1
+  const step=len/cols,start=Math.max(exposed,w.front&&w.store?2:1)
   const stacks=[]
   // Adjacent estates share the intervening space. Leave a strip for
   // coping and the downpipe at either end, including the folded returns.
-  const depth=Math.min(gap*.464,juliet?.281:point?1.012:early?.681+.029*series:.822+.041*(series%5))
+  const depth=Math.min((exposed?2.15:gap)*.464,juliet?.281:point?1.012:early?.681+.029*series:.822+.041*(series%5))
   function stack(first,run=1){
     const last=first+run
     const left=first*step+(first===0?.337:.163),right=last*step-(last===cols?.337:.163)
@@ -62,9 +75,9 @@ export function estatePlan(a,w,d){
 
 // Broad faces only. Each projecting stack has the same returns, top and
 // depth as its detailed wall, with the panorama's lit apartment material.
-export function estateOutline(a,w,base,height,d,quad){
+export function estateOutline(a,w,base,height,d,quad,exposed=0){
   const {q,levels}=w
-  const {stacks,concrete,accent,start,stair}=estatePlan(a,w,d)
+  const {stacks,concrete,accent,start,stair}=estatePlan(a,w,d,exposed)
   const top=base+height,bottom=base+height*start/levels-.12
   for(const b of stacks){
     const {left,right,depth:z}=b
@@ -77,4 +90,5 @@ export function estateOutline(a,w,base,height,d,quad){
   for(const x of [left,right])quad(q(x,.022),q(x,z),low,top+rise,scale(accent,.696))
   quad(q(left,z+.014),q(right,z+.014),top-.305,top+rise,accent)
   quad(q(left,.125),q(right,.125),low,top-.305,accent,6)
+  return stair
 }

@@ -13,7 +13,8 @@ export function streetOrder(a,d){
   const row=quarter.district==='estate',brick=a.tex===T.brick,wood=a.tex===T.siding
   const shop=quarter.form==='merchant'||quarter.form==='market'
   const year=d?.year
-  const plain=wood||(year?year>=1957||year>=1918&&year<1933:row||(block>>>6)%5===0)
+  const simple=row?(quarter.form==='court'||seed%4===0):(block>>>6)%5===0
+  const plain=wood||(year?year>=1957||year>=1918&&year<1933:simple)
   const curved=!plain&&(brick||shop||year>1861&&year<1918)
   const wear=d?.wear??.18
   const trim=scale(a.trim,1.037-wear*.21),shadow=scale(trim,.637)
