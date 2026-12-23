@@ -29,6 +29,7 @@ export function housingStyle(a,venue){
     if(['courts','souk','coastal','villas'].includes(q.district))return windowStyles.courtyard
   }
   if(q.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(q.district))return windowStyles.compound
+  if(exchangeOffice(q)&&a.tex===T.ashlar)return windowStyles.stone
   if(estateApartment(q))return windowStyles.panel
   if(timberHome(q)||perimeterBlock(q)){
     return a.tex===T.siding?windowStyles.timber:windowStyles.stone
@@ -75,7 +76,8 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   if(exchangeOffice(a?.quarter)){
     if(levels<4)return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w)exchangeOutline(a,{...w,top:base+height},exchangeFinish(a,fabricFor(f.tags)),origin,vertex,indices)
+    if(w&&a.glazed)w.cols=officeBays(w.len)
+    if(w)exchangeOutline(a,{...w,y:base,dy:height/levels,top:base+height},exchangeFinish(a,fabricFor(f.tags)),origin,vertex,indices)
     return
   }
   const perimeter=perimeterBlock(a?.quarter)

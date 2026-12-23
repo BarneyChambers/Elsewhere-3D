@@ -2,18 +2,20 @@ import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {exchangeBase,exchangeCap,exchangeFinish} from './russian-exchange.js'
 import {tradeBlade} from './russian-signs.js'
+import {officeAxis} from './russian-office-bays.js'
 import {pressedPanels} from './russian-transfer.js'
 import {exchangeSteel} from './russian-tower-walls.js'
 
 // The granite and limestone offices predate much of the curtain wall.
 // Pair the recessed ribbon windows between closely spaced blade piers,
 // or turn the old ministry's narrow columns across a long frontage.
-function stonePiers(tile,a,w,t){
+function stonePiers(tile,a,w,t,axis){
   const {q,u,y,len,cols,top,dy,gap}=w
   const m=tile.base,n=tile.near,step=len/cols
   const start=y+dy+.317,h=top-start-.298
   const chamfer=t.early?.106:.066
   for(let i=0;i<=cols;i++){
+    if(i===axis?.first||i===axis?.last)continue
     const end=i===0||i===cols
     const wide=end||(t.early?i%2===a.variant%2:(i+a.variant)%3===0)
     const width=end?.347:wide?.722:.293
@@ -71,11 +73,11 @@ function ribbon(tile,w,t){
 
 export function stoneOffice(tile,f,a,w){
   if(w.gap<.315||w.levels<2)return
-  const t=exchangeFinish(a,w.fabric)
+  const t=exchangeFinish(a,w.fabric),axis=officeAxis(a,w,t)
   exchangeBase(tile,w,t)
-  stonePiers(tile,a,w,t)
+  stonePiers(tile,a,w,t,axis)
   ribbon(tile,w,t)
-  exchangeCap(tile,a,w,t)
+  exchangeCap(tile,a,w,t,axis)
   const {q,u,top,len,gap}=w
   const d=Math.min(.617,gap*.46),m=tile.base
   m.panel(q(len*.5,d),u,top-.336,len,.487,t.early?t.stone:t.ink,T.dressedStone)
