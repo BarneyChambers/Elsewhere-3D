@@ -62,6 +62,17 @@ export function russianCover(f,a,plan){
   const {quarter,block,seed}=a
   if(quarter.district==='foundry')return
   const kind=f.tags['roof:material']||(plan.rise?'metal':'concrete')
+  // The dry outskirts have several narrow earth vaults over each house.
+  // A mineral wash picks up the street's roof colour. Keep the earthen
+  // skin, exposed masonry and every valley clear of ridge equipment.
+  if(kind==='earth'){
+    const {building,shop,amenity,tourism,office}=f.tags
+    if(quarter.district!=='timber'||quarter.form!=='cottage'||!plan.rise||
+        !['barrel','pointed-barrel'].includes(plan.shell?.shape)||
+        !['house','detached','semidetached_house'].includes(building)||shop||amenity||tourism||office)return
+    const wear=fabricFor(f.tags)?.wear??.18
+    return {skin:T.plaster,colour:scale(a.roof??plan.colour,1.055+.19*wear),gable:a.c,vault:true}
+  }
   // Retain copper, uncommon coverings and the fallback deck on an
   // irregular wing where no pitched roof could be fitted.
   if(!plan.rise&&kind!=='concrete')return
