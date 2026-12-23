@@ -94,7 +94,7 @@ test('Степанино and Тихогорье keep their dated masonry, clay s
         const wall=outsideWall(f,0,levels,fs)
         assert(atticPlan(a,wall,streetOrder(a,fabricFor(f.tags))).merchant)
         assert(tile.labels.some(l=>l.text==='1786'))
-        assert.equal(points.length-count,8)
+        assert.equal(points.length-count,24) // A shared breast with two masonry heads.
       }else{
         assert.equal(roof.finish.gable,a.c)
         assert(room.roofObstacles.some(o=>o[3]===.675*.5))

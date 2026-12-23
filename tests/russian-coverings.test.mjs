@@ -93,7 +93,8 @@ test('upright faces on a swept roof opt into wall paint without moving any roof 
     assert.equal(wing.form,shape==='gambrel'?'gambrel':'bonnet')
     const finish=districtRoof(f,a,plan)
     assert.equal(finish.gable,a.c)
-    assert.equal(finish.outline,undefined)
+    assert.equal(!!finish.hearth,shape!=='butterfly')
+    assert.equal(!!finish.outline,!!finish.hearth)
     const draw=finish=>{
       const points=[],indices=[]
       skyline({...plan,finish},5,[1,2],(...p)=>points.push(p)-1,indices)

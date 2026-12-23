@@ -3,6 +3,7 @@ import {householdBrief} from '../Elsewhere/src/dwellings.js'
 import {scale} from './geo.js'
 import {T} from './surfaces.js'
 import {cottageOutline} from './russian-cottages.js'
+import {brickStack,commonFlue,flueSite,shopStack} from './russian-flues.js'
 import {stoveOutlet,stoveStack} from './russian-stoves.js'
 
 // Merchant streets keep runs of green painted standing seam. Replacements
@@ -63,6 +64,14 @@ export function russianCover(f,a,plan){
   if(!plan.rise)return finish
   const {district,form}=quarter
   const loft=!plan.shell&&!plan.pyramid
+  if(['mansion','row','walkup','cottage'].includes(form)){
+    const site=flueSite(f,a,plan,fabric)
+    if(site){
+      finish.hearth=site
+      finish.flues=commonFlue
+      finish.outline=cottageOutline
+    }
+  }
   if(district==='timber'&&form==='cottage'){
     finish.gable=a.c
     if(!loft){
@@ -81,8 +90,10 @@ export function russianCover(f,a,plan){
     district==='estate'&&(form==='row'||form==='walkup')||district==='timber'&&form==='walkup'){
     finish.gable=a.c
     if(fabric?.outlet==='pots'||fabric?.outlet==='stack')finish.pots=true
+    if(fabric?.outlet==='pots'&&plan.span>=5.4&&(form==='market'||form==='merchant'))finish.outlet=shopStack
     // On commercial lots only the central flue is fixed by the survey.
-    if(finish.pots||loft&&['mansion','row','walkup'].includes(form))finish.outline=cottageOutline
+    if(loft&&['mansion','row','walkup'].includes(form))finish.stack=brickStack
+    if(finish.pots||finish.stack)finish.outline=cottageOutline
   }
   return finish
 }

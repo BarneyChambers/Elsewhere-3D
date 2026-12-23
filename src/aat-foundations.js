@@ -76,7 +76,7 @@ export function roofOutlet(tile,f,d,plan,y,entry){
   const m=tile.base,n=tile.near
   const u=plan.u,axis=normal(u)
   const site=outletSurvey(f,plan,tile.seed,entry)
-  if(d.outlet==='stack'&&plan.finish?.outlet)return plan.finish.outlet(tile,plan,y,site)
+  if((d.outlet==='stack'||d.outlet==='pots')&&plan.finish?.outlet)return plan.finish.outlet(tile,plan,y,site)
   const {p,width,code}=site,top=y+plan.rise
   if(d.outlet==='crown'){
     // Tension bands tie the felt to the lattice. Radial seams terminate at
