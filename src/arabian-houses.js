@@ -9,6 +9,7 @@ import {laneWindow} from './arabian-lanes.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
 import {partyRoof} from './arabian-party-roofs.js'
+import {hallWall} from './arabian-headwalls.js'
 import {walkupBays,walkupFront,onGallery} from './arabian-walkups.js'
 import {arabianPortico} from './arabian-porticos.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
@@ -289,6 +290,7 @@ export function courtyardWall(tile,f,a,w){
   }
   if(market&&w.plaza)finish.gallery=squareEave(tile,a,w,finish)
   coping(tile,a,w,finish,screen)
+  if(w.pitched)hallWall(f,a,w,tile)
   if(market&&w.store&&w.pitched)marketRoof(a,w,f,finish,tile)
   openings(tile,a,w,finish,lane)
 }
