@@ -8,6 +8,18 @@ import {ring} from './pavilions.js'
 const chalk=0xf4efd9,graphite=0x273536,gold=0xe0ab48
 const colours=[0x2b73a5,0xe97038,0xe2b341,0x3d947b,0x955377]
 
+// Keep the same dry spot at the working entrance when a region
+// supplies a different finish and brackets for the canopy.
+export function campusShade(tile,{q,len,mid,y},name,id,door){
+  const w=Math.min(2*Math.min(mid,len-mid)-.48,Math.max(6.15,Math.min(13.41,name.length*.425+1.03)))
+  if(w<3.1)return
+  const deep=id==='emergency'?2.43:id==='botanical'?2.19:1.83
+  if(door){
+    door.awning={p:q(mid,deep),y:y+2.629,depth:deep,span:w,left:tile.h(q(mid-w*.5,deep)),right:tile.h(q(mid+w*.5,deep))}
+  }
+  return {w,deep}
+}
+
 // Buildings around school yards and clinics share a roof-edge datum.
 // A campus uses a covered drop-off. A high-street practice keeps the
 // original shop signs, weather awning and active entrance lamp.
@@ -59,17 +71,14 @@ export function instituteWall(tile,site,wall,name,door){
     }
     return
   }
-  const w=Math.min(2*Math.min(mid,len-mid)-.48,Math.max(6.15,Math.min(13.41,name.length*.425+1.03)))
-  if(w<3.1)return
-  const deep=practice?2.43:id==='botanical'?2.19:1.83
+  const shade=campusShade(tile,wall,name,id,door)
+  if(!shade)return
+  const {w,deep}=shade
   const light=id==='botanical'||id==='children'
   const ceiling=2.889
   m.box(q(mid,deep*.5),y+ceiling,w,.188,deep,light?glass:chalk,light?T.curtain:T.precast,u,true)
   m.box(q(mid,deep),y+2.629,w+.14,.766,.173,trim,T.enamel,u,true)
   tile.label(q(mid,deep+.094),u,y+2.711,w-.157,.599,name,trim,flip,{ink:chalk})
-  if(door){
-    door.awning={p:q(mid,deep),y:y+2.629,depth:deep,span:w,left:tile.h(q(mid-w*.5,deep)),right:tile.h(q(mid+w*.5,deep))}
-  }
   for(const sign of [-1,1]){
     const x=mid+sign*w*.407
     beam(x,deep-.12,3.058,x,.041,3.896,.058,graphite)

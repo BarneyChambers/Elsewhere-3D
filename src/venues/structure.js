@@ -93,7 +93,12 @@ function builder(site,top,tile,reserve,far,room){
     if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
     else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
   }
-  return {w,d,rise,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover}
+  const face=(a,b,c,d,colour,t,width,height)=>{
+    if(m)return m.quad(a,b,c,d,colour,t,width,height)
+    const [i,j,k,l]=[a,b,c,d].map(point=>far.put(point,colour,t))
+    far.indices.push(i,j,k,k,l,i)
+  }
+  return {w,d,rise,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover,face}
 }
 
 export function buildVenue(tile,site,top,reserve,room){
@@ -101,6 +106,6 @@ export function buildVenue(tile,site,top,reserve,room){
 }
 
 export function venueSkyline(site,top,origin,vertex,indices){
-  const put=([x,y,z],colour,skin)=>vertex(x-origin[0],y,z-origin[1],colour,skin===T.curtain?5:4)
+  const put=([x,y,z],colour,skin)=>vertex(x-origin[0],y,z-origin[1],colour,skin===T.tube?79:skin===T.curtain?5:4)
   site.model.draw(builder(site,top,null,null,{put,indices}))
 }
