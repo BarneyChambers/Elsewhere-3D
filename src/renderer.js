@@ -1,3 +1,4 @@
+import {visiblePickup} from './stock/displays.js'
 import {venueDoor} from './venues/doors.js'
 import {farmLeaf} from './venues/farm-front.js'
 import {linkedPrograms} from './graphics-recovery.js'
@@ -1006,13 +1007,14 @@ export class View {
       // bobs across the street threshold. Occupied floors stay detailed.
       const venueHall=!!room.venue&&(room.hall==='community'||room.hall==='nave'||room.hall==='hall')
       const coarse=(!!room.zones||venueHall)&&!g.photo&&distance2>(t?.coarse===false?100:49)
-      const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
+      const display=room.display,shown=display&&visiblePickup(display.item,g.cache[display.id])
+      const empty=!!display&&!shown
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
       const dark=switchedOff(g,room),off=!!room.zones&&outage
       const circuits=circuitMask(g,room)
-      if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
+      if(!t||t.coarse!==coarse||t.shown!==shown||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
         if(t)disposeRoom(t)
         const motion=room.pockets?[]:null
         const d=room.stairs?.design
@@ -1020,14 +1022,14 @@ export class View {
         const panes=glazed?new Batch(room.center):null
         const stairRange=room.stairs&&!coarse?{}:null
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown})),this.mat,true)
         if(panes?.n){
           const sheets=visibleMesh(geometry(panes.bake()),this.stairMat,false)
           sheets.renderOrder=1
           mesh.add(sheets)
         }
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion,stairRange})
+        near.set(room,t={mesh,shown,glazing,wear,stock,dark,off,coarse,circuits,motion,stairRange})
       }
       if(t.motion&&t.frame!==this.count)movePockets(t.motion,t.mesh.geometry.attributes.position.data,g)
       t.seen=g.time;t.frame=this.count

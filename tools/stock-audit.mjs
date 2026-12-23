@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {fileURLToPath} from 'node:url'
 import {World} from '../Elsewhere/src/world.js'
 import {hash,tile} from '../src/geo.js'
+import {displays} from '../src/stock/displays.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {upperRoom} from '../src/interior.js'
 import {Land} from '../src/tiles.js'
@@ -18,6 +19,14 @@ import {stockFor,restricted} from '../src/local-stock.js'
 // source. A second supplement introducing a gun would bypass a pool-only test.
 export function checkSource(f,bag,seed=0){
   const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
+  if(f.pickup){
+    check(Object.keys(bag).length===1&&bag[f.pickup]===1,'loose item mismatch')
+    if(f.place==='civic')check(f.pickup!=='ticket','railway ticket on a public desk')
+    if(f.displayLine){
+      check(displays[f.displayLine]?.ids?.includes(f.pickup),'unexpected display item '+f.pickup)
+      check(items[f.pickup]?.name===f.name,'wrong displayed name')
+    }
+  }
   if(f.gathering){
     const crop=gatheringFor(f)
     check(crop,'unrecognised gathering site')
@@ -55,7 +64,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},harvests:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -67,6 +76,10 @@ export function survey(radius){
       const bag=stockFor(f,key)
       checkSource(f,bag,key)
       const line=specialtyFor(f)
+      if(f.displayLine){
+        const row=report.displays[f.displayLine]??={}
+        row[f.pickup]=(row[f.pickup]||0)+1
+      }
       if(f.gathering)report.harvests[f.gathering]=(report.harvests[f.gathering]||0)+1
       if(line)report.specialties[line]=(report.specialties[line]||0)+1
       if(f.workwear){
@@ -119,6 +132,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
     console.table(s.sources)
     console.table(s.workwear)
+    console.log(Object.keys(s.displays).length+' worktop assortments sampled')
     console.log(`${s.launchers.length} launchers · all in reserve armouries at 32 m or deeper`)
   }
 }

@@ -117,6 +117,8 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/6` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/7` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+
+`supply.departments.displays` lists small loose items by department. Give each item its own model in [display-models.js](../src/display-models.js). Add the ID to its matching [table assortment](../src/stock/displays.js). Specialist displays must draw from that department’s primary stock. Each item in the list has an equal chance. Keep the existing `/display` key so a collected item stays gone after an update.
 
 The catalogue covers the listed gameplay data. Procedural placement, rendering, physics and quest logic run in their owning modules. Changes to the world generator, save format or multiplayer protocol require their own compatibility review. Reordering seeded draws can change future finds even when a save still loads. A valid catalogue does not establish balance, translation quality or accessibility.

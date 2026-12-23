@@ -647,7 +647,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
       wing=null
     }
   }
-  if(!power?.coarse)dressFurniture(m,room,style,empty)
+  if(!power?.coarse)dressFurniture(m,room,style,empty,power?.shown)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   // A small spill of papers by the entrance hints at a hurried exit.
   const papers=random(hash('papers',room.salt))

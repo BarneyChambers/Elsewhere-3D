@@ -1,4 +1,5 @@
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
+import {visiblePickup} from './stock/displays.js'
 import {applyCare} from './care.js'
 import {campIntegrity} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
@@ -398,7 +399,8 @@ export class Survival {
   openLoot(f){
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return false
     this.reveal(f)
-    if(f.pickup&&this.transfer(f,this.cache[f.id].spoiled?'spoiled':f.pickup))return
+    const item=f.pickup&&visiblePickup(f.pickup,this.cache[f.id])
+    if(item&&this.transfer(f,item))return
     if(!f.vehicle)this.sound('pack',null,1,undefined,{container:f.kind})
     this.onPanel('loot',f)
   }

@@ -1,3 +1,4 @@
+import {displays} from './displays.js'
 import {gatheringFor,harvests} from './gathering.js'
 import {dist2} from '../geo.js'
 import {newGrowth} from '../fieldwork.js'
@@ -86,6 +87,7 @@ export function sourceIndex(){
   }
   for(const [key,ids] of Object.entries(harvestItems))add(ids,'Gather',harvests[key].name)
   for(const [key,ids] of Object.entries(uniforms))add(ids,'Clean clothing',workplaces[key])
+  for(const {label,ids} of Object.values(displays))add(ids,'On tables',label)
   for(const [key,ids] of Object.entries(specialtyItems))add(ids,'Specialists',specialties[key].name)
   for(const c of companies){
     add(c.products,'Suppliers',c.name)
