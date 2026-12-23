@@ -19,7 +19,7 @@ function edge(side,sides){
 // The underside, fascia, tile courses and hip roll all follow the same
 // sweep. Only the final stations turn up. At the horizon retain each
 // corner and omit just the intermediate arc and the hidden soffit.
-function flared(k,hall,bands,run,sides=4,cx=0){
+export function flared(k,hall,bands,run,sides=4,cx=0){
   const {pt,face,m}=k,{finish:{roof},skin}=hall
   for(let side=0;side<sides;side++){
     const point=edge(side,sides)

@@ -1,6 +1,8 @@
 import {at,basis,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {marketShed,marketString,timberStall} from './chinese-market-roofs.js'
+import {clockPavilion} from './chinese-market-clock.js'
+import {lotusBasin} from './chinese-market-lotus.js'
 
 const enamel=0xede5cb,brass=0xd8ac5b,wood=0x583326,ink=0x1c3539
 const colours={
@@ -93,6 +95,8 @@ function apron(tile,{p,u,seller},y,colour,modern){
 export function chineseMarket(city,theme){
   const modern=city.chinese==='avenue',wharf=city.chinese==='wharf'
   return {
+    clock:u=>(tile,p,y)=>clockPavilion(tile,p,y,u,city),
+    basin:u=>(tile,p,y,radius)=>lotusBasin(tile,p,y,radius,u,city),
     shade(tile,plan,node,gates,previous){
       marketString(tile,node,previous,modern)
     },
