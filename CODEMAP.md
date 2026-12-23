@@ -201,6 +201,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place a visible item on a worktop | [table assortments](src/stock/displays.js) → [surface frames](src/interior-props.js) · [models](src/display-models.js) → [pickup](src/survival.js) · [saved stock](src/renderer.js) | [worktop displays](tests/table-displays.test.mjs) · [interiors](tests/interior.test.mjs) |
 | Compare loot and review a balance draft | [offline builder](tools/stock-studio.mjs) → [rates and drafts](tools/stock-studio/model.js) · [workspace](tools/stock-studio/index.html) · [controls](tools/stock-studio/view.js) · [style](tools/stock-studio/screen.css) | [loot tables](tests/stock-studio.test.mjs) |
 | Set weights, bundles and specialist shelves | [departments](src/stock/specialties.js) → [weighted draws](src/stock/drop-table.js) → [local stock](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) · [district checks](tools/stock-audit.mjs) | [drop tables](tests/drop-tables.test.mjs) |
+| Prove that each item can be obtained | [sector checks](tools/stock-audit.mjs) → [available inputs](tools/stock-paths.mjs) · [encounters and transactions](tools/stock-actions.mjs) | [acquisition paths](tests/stock-paths.test.mjs) |
 | Trace a find to its source | [Places](src/places.js) → [fixtures](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [equipment and reserves](src/stock/equipment.js) → [local stock](src/local-stock.js) → [first search](src/survival.js) | [source contracts](tests/stock-sources.test.mjs) · [world audit](tools/stock-audit.mjs) |
 | Compare fresh search chances | [shelves and fittings](src/stock/shelf-profiles.js) · [quantity distributions](src/stock/search-chances.js) · [guide controls](src/stock/chance-panel.js) → [supply guide](src/supply-guide.js) | [search chances](tests/search-chances.test.mjs) |
 | Show role-specific pocket chances | [odds and job locations](src/stock/pocket-guide.js) → [supply guide](src/supply-guide.js) · [search](src/panels.js) | [occupations](tests/professions.test.mjs) |
@@ -827,7 +828,8 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Tests** [loot tables and drafts](tests/stock-studio.test.mjs)
 - **Tests** [salvage](tests/salvage.test.mjs) · [parcel routes](tests/parcels.test.mjs) · [paper sources and parcels](tests/papers.test.mjs) · [parked vehicle leads](tests/road-guide.test.mjs) · [vehicle stock and capacities](tests/transport-stock.test.mjs) · [personal collection records](tests/keepsakes.test.mjs) · [keepsakes](tests/souvenirs.test.mjs) · [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
-- **Tools** [district stock audit](tools/stock-audit.mjs)
+- **Tools** [district stock audit](tools/stock-audit.mjs) · [acquisition paths](tools/stock-paths.mjs) · [encounters and transactions](tools/stock-actions.mjs)
+- **Tests** [acquisition paths](tests/stock-paths.test.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
 - **Tests** [counter sales](tests/merchants.test.mjs) · [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 

@@ -21,6 +21,7 @@
     "content": "node tools/content-catalogue.mjs",
     "content:check": "node tools/content-catalogue.mjs --check",
     "stock:check": "node tools/stock-audit.mjs",
+    "stock:paths": "node tools/stock-paths.mjs",
     "stock:rates": "node tools/drop-tables.mjs",
     "stock:studio": "node tools/stock-studio.mjs",
     "item:check": "node tools/item-art.mjs",
