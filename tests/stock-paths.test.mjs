@@ -5,6 +5,8 @@ import {rewards} from '../src/professions.js'
 import {costumes} from '../src/wardrobe/costume-loot.js'
 import {checkedRecipes,encounterExamples,gatherExamples,verifyOffers,checkTransfers} from '../tools/stock-actions.mjs'
 import {worldExamples,resolvePaths} from '../tools/stock-paths.mjs'
+import {routes,searchTerms,traceView} from '../tools/stock-studio/traces.js'
+import {stockStudio} from '../tools/stock-studio.mjs'
 
 const shelf={kind:'search',n:1}
 const action=(id,cost)=>({kind:'make',n:1,id,cost})
@@ -68,6 +70,7 @@ test('execute each keyed preparation, the four gathering actions and filling a j
   assert.deepEqual(rows.find(r=>r.id==='waterjar').cost,{water:2,crock:1})
   assert.deepEqual(rows.find(r=>r.id==='dirty').cost,{empty:1})
   assert.equal(rows.find(r=>r.id==='crock').cost.book,1)
+  assert.equal(rows.find(r=>r.id==='found_chefJacket').sewing,true)
   const materials={clay:1,rush:2,sand:3,gravel:4}
   const gathered=gatherExamples({seed:'Wet',sector:'1,33',materials})
   assert.deepEqual(Object.fromEntries(Object.entries(gathered).map(([id,row])=>[id,row.n])),materials)
@@ -77,4 +80,25 @@ test('every item fits in a bare pack or can be equipped straight from the source
   const result=checkTransfers()
   assert.equal(result.equipped,Object.values(items).filter(item=>item.slot).length)
   assert.deepEqual(result.equipFirst,['found_eodSuit'])
+})
+
+test('show a real shelf alongside an encounter and ingredient links, with untrusted names rendered as text',async()=>{
+  const id='found_toque'
+  const search={kind:'search',seed:'</script> & town',container:'rack',sector:'1,-3',
+    position:[104.42,-390.62],workwear:'kitchen',name:'Drawers',n:1}
+  const worn={kind:'infected',part:'worn',actor:'abc',seed:'Unit',outfit:'KIT-01',preset:19,
+    context:{environment:'kitchen'},n:1}
+  const make={...action(id,{cloth:2,thread:1}),station:'hand',key:id}
+  const report={paths:{[id]:search},alternatives:{[id]:[worn,make]}}
+  assert.equal(routes(report,id).length,3)
+  assert.match(searchTerms(search),/kitchen/)
+  assert.match(searchTerms(worn),/Chef/i)
+  const card=traceView(report,id)
+  assert.ok(card.includes('&lt;/script&gt; &amp; town'))
+  assert.ok(card.includes('104.42, -390.62 m'))
+  assert.match(card,/Simulated encounter/)
+  assert.match(card,/data-trace="cloth"/)
+  const html=await stockStudio(report)
+  const data=html.match(/<script id="examples" type="application\/json">([\s\S]*?)<\/script>/)
+  assert.deepEqual(JSON.parse(data[1]),report)
 })

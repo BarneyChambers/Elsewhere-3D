@@ -196,7 +196,7 @@ export function survey(radius,examples){
       report.sectors++
       for(const f of sector.containers)inspect(f)
       for(const v of [...sector.vehicles,...sector.cycles??[]]){
-        inspect({...manifest(v),capacity:luggageLimit(v),name:'Parked vehicle'})
+        inspect({...manifest(v),p:v.p,capacity:luggageLimit(v),name:'Parked vehicle'})
       }
       for(const r of sector.rooms){
         if(rooms.has(r.id))continue

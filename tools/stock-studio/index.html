@@ -19,7 +19,7 @@
 </header>
 <main>
   <nav aria-label="Catalogue">
-    <div class="modes"><button id="sources">Sources</button><button id="items">Items</button></div>
+    <div class="modes"><button id="sources">Sources</button><button id="items">Items</button><button id="paths" hidden>Paths</button></div>
     <input type="search" id="query" aria-label="Search catalogue" maxlength="100" placeholder="Find a source, job or item">
     <select id="category" aria-label="Filter catalogue"></select>
     <div class="count" id="total" role="status"></div>
@@ -46,5 +46,6 @@
 <div id="notice" role="status" hidden></div>
 <!--NOTICES-->
 <script id="data" type="application/json"><!--CATALOGUE--></script>
+<script id="examples" type="application/json"><!--PATHS--></script>
 <script>/*APP*/</script>
 </body></html>

@@ -12,6 +12,7 @@ import {tradeAction} from '../src/trade-school.js'
 import {costOf,quote} from '../src/trade.js'
 import {items,preparations} from '../src/items.js'
 import {roomFor} from '../src/packing.js'
+import {sewAtTable} from '../src/wardrobe/pattern-book.js'
 
 // Each encounter runs on a controlled first-day survivor. Record the ID and
 // local conditions so an artist can repeat the clothing roll. Never grant
@@ -109,7 +110,16 @@ export function checkedRecipes(){
     cook.bag={...r.cost}
     assert.ok(cook.craft(key),key)
     assert.deepEqual(cook.bag,{[r.id]:r.n},key)
-    actions.push({kind:'make',key,id:r.id,n:r.n,cost,lesson:r.lesson,
+    const sewing=r.bench&&sewAtTable(r)
+    if(sewing){
+      const room=flat()
+      room.containers.push({id:'Machine',displayLine:'sewingRoom',fitting:'table',p:[0,-1],y:1})
+      const tailor=world({testKit:false},room)
+      tailor.bag={...r.cost}
+      assert.ok(tailor.craft(key),key+' at sewing table')
+      assert.deepEqual(tailor.bag,{[r.id]:r.n},key)
+    }
+    actions.push({kind:'make',key,id:r.id,n:r.n,cost,lesson:r.lesson,sewing,
       station:r.fire?'heat':r.bench?'workbench':'hand'})
   }
   return actions

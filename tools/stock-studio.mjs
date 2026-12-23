@@ -6,7 +6,7 @@ import {contentCatalogue,checkContent} from './content-catalogue.mjs'
 
 const root=new URL('../',import.meta.url)
 const read=name=>readFileSync(new URL(name,root),'utf8')
-export async function stockStudio(){
+export async function stockStudio(report=null){
   const data=contentCatalogue()
   checkContent(data)
   const fonts=[['Display','anton',400],['Body','barlow-condensed',500],['Body','barlow-condensed',600],['Numbers','ibm-plex-mono',500]]
@@ -21,6 +21,7 @@ export async function stockStudio(){
   return read('tools/stock-studio/index.html')
     .replace('/*CSS*/',()=>css+art+read('tools/stock-studio/screen.css')+licenceStyle)
     .replace('<!--NOTICES-->',()=>studioNotices('game'))
+    .replace('<!--PATHS-->',()=>JSON.stringify(report).replaceAll('<','\\u003c'))
     .replace('<!--CATALOGUE-->',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
     .replace('/*APP*/',()=>js.replace(/<\/script/gi,'<\\/script'))
 }

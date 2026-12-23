@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {items,preparations} from '../src/items.js'
+import {vehicleStock} from '../src/stock/transport.js'
 import {sewingTable} from '../src/wardrobe/pattern-book.js'
 import {costOf} from '../src/trade.js'
 import {survey} from './stock-audit.mjs'
@@ -33,7 +35,8 @@ export const extra={
 export function worldExamples(){
   let place
   const stations={}
-  const location=f=>({...place,container:f.id,name:f.name,position:f.p,
+  const location=f=>({...place,container:f.id,name:vehicleStock[f.roadStock]?.name??f.name,position:f.p,venue:f.venue,
+    business:f.business,place:f.place,workwear:f.workwear,issue:f.issue,
     ...(f.depth&&{depth:f.depth}),...(f.fitting&&{fitting:f.fitting})})
   return {
     extra,stations,search:{},buy:{},
@@ -95,26 +98,45 @@ export function reportPaths(report,{search,buy,ground,stations}){
   verifyOffers(buy)
   const purchases=Object.entries(buy).map(([id,row])=>({...row,id,kind:'buy',day:1,
     n:1,inStock:row.n,cost:{coins:costOf(id)}}))
-  const {paths,counts}=resolvePaths(Object.keys(items),{...drops,...gathered,...direct},[...purchases,...checkedRecipes()])
+  const actions=[...purchases,...checkedRecipes()]
+  const {paths,counts}=resolvePaths(Object.keys(items),{...drops,...gathered,...direct},actions)
+  // Keep alternatives too. A chef's drawer, an infected wearing the same
+  // piece and a sewing pattern are three different demonstrations.
+  const alternatives={}
+  function offer(id,row){
+    const first=paths[id]
+    if(row.kind===first.kind&&row.key===first.key)return
+    ;(alternatives[id]??=[]).push(row)
+  }
+  for(const [id,row] of Object.entries(drops))offer(id,row)
+  for(const [id,row] of Object.entries(gathered))offer(id,row)
+  for(const row of actions)offer(row.id,row)
   const {equipped,equipFirst}=checkTransfers()
   for(const id of equipFirst)paths[id].equipFirst=true
   const {seeds,sectors,visits,containers,distinct,launchers}=report
   return {world:{seeds,sectors,visits,containers,distinct,launchers:launchers.length,
     offered:purchases.length,stations},simulation:{presets,equipped,equipFirst,drops:Object.keys(drops).length,recipes:preparations.length},
-    counts,total:Object.keys(paths).length,paths}
+    counts,total:Object.keys(paths).length,paths,alternatives}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const flags=process.argv.slice(2)
-  assert.ok(flags.every(k=>k==='--json'),'Use --json for individual acquisition paths')
+  assert.ok(flags.every(k=>['--json','--studio'].includes(k)),'Use --json and/or --studio')
   const examples=worldExamples()
   const result=reportPaths(survey(1,examples),examples)
+  if(flags.includes('--studio')){
+    const {stockStudio}=await import('./stock-studio.mjs')
+    const dist=new URL('../dist/',import.meta.url)
+    mkdirSync(dist,{recursive:true})
+    writeFileSync(new URL('Stock review.html',dist),await stockStudio(result))
+    console.error('Built dist/Stock review.html')
+  }
   if(flags.includes('--json'))console.log(JSON.stringify(result,null,2))
   else{
     const {world,simulation,counts,total}=result
     console.log(world.seeds+' seeds · '+world.sectors+' sectors · '+world.containers+' containers')
     console.log(world.distinct+' items in containers · '+world.offered+' offered on day one')
     console.log(simulation.presets+' simulated outfits · '+simulation.recipes+' recipes executed')
-    console.log(simulation.equipped+' pieces equipped · equip directly in an empty pack for '+simulation.equipFirst.join(', '))
+    console.log(simulation.equipped+' pieces equipped · equip directly from the source for '+simulation.equipFirst.join(', '))
     console.table(counts)
     console.log(total+' items with a demonstrated source or a chain of available inputs')
   }
