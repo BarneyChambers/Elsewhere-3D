@@ -1,11 +1,12 @@
 import {roofLife,roofLifeCatalog as ids} from '../Elsewhere/src/roof-life.js'
 import {T} from './mesh.js'
+import {terraceFitting,terraceGarden} from './arabian-terraces.js'
 import {parapetOutlet} from './aat-rain.js'
 import {add,area,at,contains,dist,normal,sub,unit} from './geo.js'
 
 // Prefer a front corner, leaving a central access strip for vents and
 // tanks elsewhere on the deck. Check the return as well as the frontage.
-function corner(ps){
+export function terraceCorner(ps){
   const sign=Math.sign(area(ps))
   for(let i=0;i<ps.length;i++){
     const a=ps[i],b=ps[(i+1)%ps.length],u=unit(sub(b,a)),v=normal(u)
@@ -16,7 +17,7 @@ function corner(ps){
   }
 }
 
-export function drawTerrace(tile,f,d,y,reserve){
+export function drawTerrace(tile,f,d,y,reserve,regional){
   const details=roofLife(d)
   if(!details.length)return
   const has=id=>details.includes(String(id))
@@ -35,11 +36,12 @@ export function drawTerrace(tile,f,d,y,reserve){
     m.box(p(.5),y+(cut?.682:.47),len+.12,.078,.206,0x908471,T.slab,u)
   }
   if(details.length===1)return
-  const deck=corner(ps)
+  const deck=terraceCorner(ps)
   if(!deck)return
   const {q,u,w}=deck
   reserve?.(q(w/2,.78),u,w,1.56)
   if(has(ids.tank)){
+    if(terraceFitting(regional,d,deck,y,true,tile))return
     const p=q(w/2,.77),r=Math.min(w*.43,.546),h=1.056+.07*(d.year%4)
     m.box(p,y,2*r+.063,.127,2*r+.063,0xb6aa91,T.slab,u)
     m.pole(p,y+.127,h,r,0x343c42,T.metal,12)
@@ -64,7 +66,8 @@ export function drawTerrace(tile,f,d,y,reserve){
     const timber=0x765033
     m.box(q(w/2,.236),y,w-.32,.429,.356,0xa85f42,T.clay,u)
     n.box(q(w/2,.236),y+.426,w-.358,.025,.32,0x644432,T.gravel,u)
-    const count=Math.floor(w/.257)
+    const planted=terraceGarden(tile,regional,d,deck,y)
+    const count=planted?0:Math.floor(w/.257)
     for(let i=0;i<count;i++){
       const p=q(.18+(w-.36)*(i+.5)/count,.236)
       m.pole(p,y+.434,.258+.107*((d.year+i)%4),.163,i%2?0x72884a:0x515f35,T.grass,5,.077)
@@ -72,9 +75,10 @@ export function drawTerrace(tile,f,d,y,reserve){
     for(const z of [.776,1.22]){
       const p=q(.226,z)
       m.pole(p,y,.386,.13,0xa44f34,T.clay,7,.19)
-      m.pole(p,y+.391,.458,.23,0x618139,T.grass,6,.073)
+      if(!planted)m.pole(p,y+.391,.458,.23,0x618139,T.grass,6,.073)
     }
     if(has(ids.pergola)){
+      if(terraceFitting(regional,d,deck,y,false,tile))return
       for(const x of [.067,w-.067]){
         for(const z of [0,1.56])m.box(q(x,z),y,.093,2.17,.093,timber,T.wood,u)
         m.box(q(x,.78),y+2.16,.11,.138,1.78,timber,T.wood,u)

@@ -2,6 +2,8 @@ import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {householdBrief} from '../Elsewhere/src/dwellings.js'
 import {scale} from './geo.js'
 import {T} from './surfaces.js'
+import {cottageOutline} from './russian-cottages.js'
+import {stoveOutlet,stoveStack} from './russian-stoves.js'
 
 // Merchant streets keep runs of green painted standing seam. Replacements
 // on timber houses can pick up a red, pine or blue enamel from the yard.
@@ -57,5 +59,12 @@ export function russianCover(f,a,plan){
   const repair=replaced||seed%5===0?seed>>>12:0
   const paint=stock[((block>>>17)+repair)%stock.length]
   const chalk=kind==='slate'||kind==='roof_tiles'
-  return {skin,colour:scale(paint,.955+.014*((seed>>>8)%8)+wear*(chalk?.125:-.148))}
+  const finish={skin,colour:scale(paint,.955+.014*((seed>>>8)%8)+wear*(chalk?.125:-.148))}
+  if(quarter.district==='timber'&&quarter.form==='cottage'&&plan.rise&&!plan.shell&&!plan.pyramid){
+    finish.gable=a.c
+    finish.outline=cottageOutline
+    finish.stack=stoveStack
+    if(record?.outlet==='stack')finish.outlet=stoveOutlet
+  }
+  return finish
 }

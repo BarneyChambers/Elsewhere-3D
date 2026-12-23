@@ -330,6 +330,10 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         if(!inset&&plan.fireWalls?.some(end=>end.p===start))continue
         m.beam(at(v,y),q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
       }
+      if(plan.finish?.ridge){
+        plan.finish.ridge(tile,plan,part,y)
+        continue
+      }
       if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,style.roof)
       else if(!pyramid)m.beam(l,h,.121,scale(c,1.24),T.metal,5)
       if(!inset&&depth>4&&rise>1.35&&!style.medina&&!plan.fireWalls){
@@ -891,7 +895,7 @@ export function building(tile,f){
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
   if(hall||venue)buildVenue(tile,hall||venue,top,reserve,room)
   if(fabric&&!plan.accent?.outlet)roofOutlet(tile,f,fabric,plan,top,e)
-  if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
+  if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve,regional)
   if(service)serviceWall(tile,f,room,e,service)
 }
 

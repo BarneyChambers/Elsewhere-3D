@@ -159,7 +159,7 @@ test('a souk and the facing courtyard block share roofs with the skyline and ret
     assert.equal(!!screen,stepped)
     if(screen)screenWall(tile,screen,height)
     const fabric=fabricFor(f.tags)
-    if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,height)
+    if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,height,undefined,a)
     districtOutline(g,b,0,height,levels,p,vertex,indices,distant)
     assert(indices.length&&indices.every(i=>i>=0&&i<points.length))
     const {data}=tile.base.bake()
@@ -170,6 +170,17 @@ test('a souk and the facing courtyard block share roofs with the skyline and ret
         nearest=Math.min(nearest,Math.abs(x-data[j])+Math.abs(y-data[j+1])+Math.abs(z-data[j+2]))
       }
       assert(nearest<.001,f.id+' roof moved '+nearest+' m')
+      // Verify the fully assembled sector as well as the roof-only model.
+      const dx=x+(p[0]-sector.origin[0]),dz=z+(p[1]-sector.origin[1])
+      const street=sector.base.data
+      let match=false
+      for(let j=0;j<street.length;j+=STRIDE){
+        if(Math.abs(dx-street[j])+Math.abs(room.y+y-street[j+1])+Math.abs(dz-street[j+2])<.001){
+          match=true
+          break
+        }
+      }
+      assert(match,f.id+' missing roof vertex in street mesh at '+[x,y,z])
     }
   }
 })
