@@ -1,3 +1,4 @@
+import {looseFabric} from './item-models/folded.js'
 import {detailDrops,looseGeometry,looseMaterial} from './drop-models.js'
 import {visiblePickup} from './stock/displays.js'
 import {venueDoor} from './venues/doors.js'
@@ -1338,11 +1339,14 @@ export class View {
       keep.add(o.id)
       let a=this.objects.get(o.id)
       const crop=o.pear?'pear':o.crop
-      if(!a||a.userData.loose!==o.loose||a.userData.ripe!==o.ripe||a.userData.crop!==crop||a.userData.watered!==o.watered){
+      const fabric=o.loose&&looseFabric(g,o)
+      if(!a||a.userData.loose!==o.loose||a.userData.dye!==fabric?.color||a.userData.print!==fabric?.pattern||
+          a.userData.ripe!==o.ripe||a.userData.crop!==crop||a.userData.watered!==o.watered){
         if(a){a.removeFromParent();a.geometry.dispose()}
-        const drop=o.loose&&looseGeometry(o.loose)
+        const drop=o.loose&&looseGeometry(o.loose,this.player.mesh.skeleton,fabric)
         a=drop?visibleMesh(drop,looseMaterial(o.loose,this)):this.gear.object(o.type)||visibleMesh(objectGeometry(o),this.mat)
         a.userData.ripe=o.ripe;a.userData.loose=o.loose
+        a.userData.dye=fabric?.color;a.userData.print=fabric?.pattern
         if(o.type==='cinders')a.add(this.gear.plume.clone())
         a.userData.crop=crop;a.userData.watered=o.watered
         this.objects.set(o.id,a);this.scene.add(a)

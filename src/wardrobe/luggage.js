@@ -248,7 +248,11 @@ function shoulder(b,c,w,h,d,y,style){
   const purse=style==='purse',hard=style==='tackleBox'
   const x=purse?113:94,z=brim+117
   const at=(u,h,v)=>[x+.855*u+.519*v,y+h-.057*u,z-.519*u+.855*v]
-  if(!b.far){
+  if(b.foldedId){
+    // Loop the slack strap back over the bag when it is set down.
+    b.tube(hip,dark,[at(-w+9,-7,-6),at(-w+27,41,-28),at(0,51,-33),
+      at(w-27,42,-29),at(w-9,-7,-6)],8)
+  }else if(!b.far){
     // Lay the strap on the dressed body, including the changing angle at
     // the collar. At the flank its width runs fore to aft.
     const width=purse?10:16
@@ -323,6 +327,18 @@ function shoulder(b,c,w,h,d,y,style){
   if(style==='satchel'){
     tab(leather,0,-81,12,19,115)
     b.ball(hip,brass,...at(0,-63,14),5,5,4,6)
+  }
+  if(b.foldedId==='routezero'){
+    tab(0x293f63,0,-124,10,111,62)
+    tab(brass,0,-124,12,86,47)
+    b.patch(hip,ink,[at(-43,-99,14+brim),at(43,-99,14+brim),at(0,-128,14+brim)])
+  }else if(b.foldedId==='skylark'){
+    tab(0x308979,0,-114,9,83,72)
+    tab(bone,0,-114,11,57,18)
+    tab(bone,0,-114,12,18,57)
+  }else if(b.foldedId==='flightbag'){
+    for(const s of both)b.patch(hip,bone,[at(0,-35,brim+16),at(50*s,-18,brim+15),at(23*s,-44,brim+16)])
+    tab(brass,0,-37,17,11,48)
   }
   attach(b,start,hip)
   b.flex=0

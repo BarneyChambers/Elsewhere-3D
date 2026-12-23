@@ -178,10 +178,11 @@ function build(b,state,single,helmet){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits,build:body,bodySeed}={}){
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,foldedId,female=model===1,helmet=null,traits,build:body,bodySeed}={}){
   const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits,body,bodySeed))
   b.flexHands=skinned&&b.close&&state.stage<0&&!single
   if(single){
+    b.foldedId=foldedId
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)

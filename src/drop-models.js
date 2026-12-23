@@ -1,3 +1,6 @@
+import {costumeBag} from './item-models/costumes.js'
+import {foldedGeometry,foldedMaterial} from './item-models/folded.js'
+import {inventoryGear} from './wardrobe/ratings.js'
 import {pieces} from './item-models/shapes.js'
 import {firstAid} from './item-models/care.js'
 import {supplies} from './item-models/supplies.js'
@@ -42,7 +45,8 @@ export function detailDrops(placed,p){
 export function objectBatch(id){
   if(items[id]?.group==='Provisions')return rationBatch(id)
   const m=new Batch(),k=pieces(m)
-  if(hasDisplayModel(id))floorDisplay(m,id)
+  if(items[id]?.costume)costumeBag(k,items[id].costume)
+  else if(hasDisplayModel(id))floorDisplay(m,id)
   else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id))return
   return m.bake()
 }
@@ -50,11 +54,18 @@ export function objectBatch(id){
 // Each placed object owns its geometry until picked up or streamed out.
 // Work from the finished bounds, including handles and magazine wells,
 // so the lowest point sits at the support and the centre stays in reach.
-export function looseGeometry(id){
-  const tool=equipment(id)
-  const raw=!tool&&objectBatch(id)
-  if(!tool&&!raw?.indices.length)return
-  const mesh=tool?propMesh(id):geometry(raw)
+export function looseGeometry(id,skeleton,fabric){
+  const tool=equipment(id),cut=inventoryGear[id]
+  let mesh
+  if(cut){
+    if(!skeleton)return
+    mesh=foldedGeometry(skeleton,id,fabric)
+  }else if(tool)mesh=propMesh(id)
+  else{
+    const raw=objectBatch(id)
+    if(!raw?.indices.length)return
+    mesh=geometry(raw)
+  }
   if(tool)mesh.rotateZ(Math.PI/2).rotateY(Math.PI/2)
   else if(flat.has(id)||id.endsWith('Seeds'))mesh.rotateX(-Math.PI/2)
   mesh.computeBoundingBox()
@@ -64,6 +75,7 @@ export function looseGeometry(id){
 }
 
 export function looseMaterial(id,view){
+  if(inventoryGear[id])return foldedMaterial(view)
   if(!field(id))return view.mat
   // A reload or swing on the held prop must not move a second copy on
   // the floor. Keep separate pose uniforms but share the finish texture.
