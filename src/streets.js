@@ -139,12 +139,16 @@ function mastFoot(tile,p,y){
 }
 function telegraph(tile,p,v,next){
   const m=tile.base,n=tile.near,y=tile.h(p),foot=mastFoot(tile,p,y)
-  const cut=foot-y,radius=.136-(.136-.088)*cut/8.13
-  m.pole(p,foot,8.13-cut,radius,0x66513d,T.wood,7,.088)
-  for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
-  for(const k of [-.72,-.4,.4,.72]){
+  // A bracket over a working entrance keeps the short timber mast.
+  const cut=foot-y,mast=!cut&&streetFixtures(tile)?.mast,pins=[-.72,-.4,.4,.72]
+  if(mast)mast(tile,p,v,y,pins)
+  else{
+    m.pole(p,foot,8.13-cut,.136-(.136-.088)*cut/8.13,0x66513d,T.wood,7,.088)
+    for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
+  }
+  for(const k of pins){
     const a=add(p,v,k)
-    n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
+    if(!mast)n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
     if(next)cable(m,at(a,y+7.98),at(add(next,v,k),tile.h(next)+7.98),.6+Math.abs(k)*.8)
   }
   tile.solid(p,p,foot,8-cut,null,postRadius)
