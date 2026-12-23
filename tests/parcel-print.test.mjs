@@ -65,11 +65,21 @@ test('the bicycle rack keeps its service loops and both lines on either face of 
     assert.deepEqual(tile.solids,initial.solids)
     assert.equal(tile.solids.length,3)
     const pole=add(add(p,out,-1.39),u,1.5),y=ground(pole)
+    const {data}=tile.base.bake()
+    let post=0,board=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(data[i+1]<y+2.4)continue
+      const depth=Math.abs((data[i]+p[0]-pole[0])*u[0]+(data[i+2]+p[1]-pole[1])*u[1])
+      if(data[i+1]<y+2.5)post=Math.max(post,depth)
+      else board=Math.max(board,depth)
+    }
+    assert(post>.04&&board>post&&board<tile.solids.at(-1).args[5])
     for(const side of [-1,1]){
       const labels=tile.labels.filter(l=>l[7]===side)
       assert.deepEqual(labels.map(l=>l[5]),['P',name])
       for(const [pos,axis,b,w,h] of labels){
-        assert.deepEqual(pos,add(pole,u,-side*.05))
+        const lift=((pole[0]-pos[0])*u[0]+(pole[1]-pos[1])*u[1])*side
+        assert(lift>board+.002&&lift<board+.01)
         assert.deepEqual(axis,out)
         assert(w<.65&&b>y+2.02&&b+h<y+2.87)
       }
