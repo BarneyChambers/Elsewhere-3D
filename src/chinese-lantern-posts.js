@@ -46,7 +46,7 @@ export function latticeLamp(tile,f,water){
   if(water){
     m.beam(point(0,-.216),point(1.21,-.216),.052,c,T.metal,6)
     m.pole(end,y-.262,.153,.067,c,T.metal,6,.129)
-    bentArm(n,f,[[0,-.851],[.281,-.482],[.783,-.214]],.036,c)
+    bentArm(m,f,[[0,-.851],[.281,-.482],[.783,-.214]],.045,c)
     beam([.129,-.677],[.396,-.665],.017,bronze)
     beam([.393,-.673],[.649,-.291],.017,bronze)
     n.pole(p,y-.043,.171,.067,bronze,T.brass,6,.026)
@@ -57,7 +57,7 @@ export function latticeLamp(tile,f,water){
     n.pole(p,y+.671,.142,.066,bronze,T.brass,6,.009)
     // The open rectangular return ties the upper arm back to the shaft.
     const elbow=[[0,-.367],[.246,-.367],[.246,.198],[.558,.198],[.558,.583]]
-    for(let i=1;i<elbow.length;i++)beam(elbow[i-1],elbow[i],.026)
+    bentArm(m,f,elbow,.041,c)
     beam([0,.198],[.246,.198],.023,trim)
     beam([.246,.011],[.781,.586],.018,trim)
   }
@@ -85,7 +85,7 @@ export function marketLamp(tile,f){
   const {p,q,y,end,point,lit}=f,m=tile.base,n=tile.near
   const arm=[[0,-.207],[.272,.289],[.622,.52],[1.21,.52]]
   bentArm(m,f,arm,.044,iron)
-  n.beam(point(0,-.791),point(.608,.507),.024,bronze,T.brass,5)
+  m.beam(point(0,-.791),point(.608,.507),.032,bronze,T.brass,5)
   n.pole(p,y-.27,.349,.074,red,T.enamel,8,.057)
   m.pole(end,y+.339,.218,.035,iron,T.metal,6)
   const rings=[[-.196,.56],[-.104,.913],[.068,1],[.237,.909],[.329,.56]]

@@ -128,14 +128,14 @@ function head(tile,p,q,v,y,pins,old,open){
   n.pole(p,y+6.861,.094,.123,iron,T.metal,6,.123,false)
 }
 
-export function chineseMast(tile,p,v,y,pins){
-  const village=tile.district.chinese==='lane',wharf=tile.district.chinese==='wharf'
+export function chineseMast(tile,p,v,y,pins,city=tile.district){
+  const village=city.chinese==='lane',wharf=city.chinese==='wharf'
   const district=nearestQuarter(tile,p,'zh',village?'lilong':wharf?'quay':'gardens')
   const old=district==='lilong'||district==='quay'||district==='arcade'&&(village||wharf)
   const seed=gridHash(tile.seed,Math.round(p[0]),Math.round(p[1])),q=basis(p,v)
   const open=!closeWall(tile,p)
   column(tile.base,q,v,y,old,seed)
-  if(old&&seed%3)notice(tile,q,v,y,seed)
+  if(tile.district&&old&&seed%3)notice(tile,q,v,y,seed)
   if(open&&seed%3===2)junction(tile,p,q,v,y,old)
   head(tile,p,q,v,y,pins,old,open)
 }
