@@ -1,0 +1,112 @@
+import {items,recipeFor} from './items.js'
+import {presets} from './wardrobe/catalogue.js'
+import {recoverable} from './wardrobe/ratings.js'
+
+// Item goals are quantities to keep on hand. Recipe goals count batches
+// still to make. The list holds no inventory or information about a roll.
+export const listLimit=12
+export const targetLimit=kind=>kind==='recipe'?12:99
+const match=(row,kind,id)=>row.kind===kind&&row.id===id
+export const targetCount=(g,kind,id)=>g.shopping?.find(row=>match(row,kind,id))?.n??0
+
+export function validList(rows,mode){
+  if(!Array.isArray(rows)||rows.length>listLimit)return false
+  const seen=new Set()
+  for(const row of rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==3||
+      !['id','kind','n'].every(k=>Object.hasOwn(row,k)))return false
+    const {kind,id,n}=row
+    if(typeof id!=='string'||!Number.isInteger(n)||n<1||n>targetLimit(kind))return false
+    if(kind==='recipe'){
+      // Only permanent recipe keys survive a change of trail pack.
+      const r=recipeFor(id)
+      if(!r||mode==='horde'&&r.trade)return false
+    }else if(kind!=='item'||!Object.hasOwn(items,id))return false
+    const key=kind+'~'+id
+    if(seen.has(key))return false
+    seen.add(key)
+  }
+  return true
+}
+
+export function listOutfit(name){
+  const preset=presets.find(p=>p.name===name&&!p.stagewear)
+  if(!preset)return
+  const ids=preset.items.map(k=>recoverable.get(k)?.id).filter(Boolean)
+  if(ids.length>1)return {index:preset.id,ids}
+}
+function addSet(g,value){
+  const preset=presets.find(p=>String(p.id)===value&&!p.stagewear)
+  const set=preset&&listOutfit(preset.name)
+  if(!set)return false
+  const more=set.ids.filter(id=>!targetCount(g,'item',id))
+  if(!more.length)return false
+  const rows=[...g.shopping??[],...more.map(id=>({kind:'item',id,n:1}))]
+  if(!validList(rows,g.mode)){
+    g.message('Make room for '+more.length+' items on your list')
+    return false
+  }
+  g.shopping=rows
+  return true
+}
+
+function replace(g,kind,id,n){
+  const list=g.shopping??[]
+  const row=list.find(r=>match(r,kind,id))
+  if(!row&&list.length>=listLimit){
+    g.message('List full · remove an entry first')
+    return false
+  }
+  const next=row?list.flatMap(r=>r!==row?r:n?[{kind,id,n}]:[]):[...list,{kind,id,n}]
+  if(!validList(next,g.mode))return false
+  if(next.length)g.shopping=next
+  else delete g.shopping
+  return true
+}
+
+// Include the old count so that a delayed double click cannot remove a
+// newly tracked batch or restore one already completed at the bench.
+export function editList(g,code){
+  if(g.dead||g.health<=0||typeof code!=='string'||code.length>160)return false
+  const fields=code.split('~')
+  if(fields[0]==='set'&&fields.length===2)return addSet(g,fields[1])
+  const [kind,id,old,n]=fields
+  if(fields.length!==4||!/^(0|[1-9]\d?)$/.test(n)||old===n||
+    String(targetCount(g,kind,id))!==old)return false
+  return replace(g,kind,id,Number(n))
+}
+export function madeForList(g,recipe,count){
+  const id=recipe.key??recipe.id,n=targetCount(g,'recipe',id)
+  if(n)replace(g,'recipe',id,Math.max(0,n-count))
+}
+
+export function shoppingPlan(g){
+  const need=new Map()
+  const rows=g.shopping??[]
+  function add(id,n){
+    const entry=need.get(id)??{id,held:g.bag[id]||0,wanted:0}
+    entry.wanted+=n
+    need.set(id,entry)
+  }
+  for(const {kind,id,n} of rows){
+    if(kind==='item')add(id,n)
+    else for(const [key,cost] of Object.entries(recipeFor(id).cost))add(key,n*cost)
+  }
+  let missing=0
+  for(const entry of need.values()){
+    entry.left=Math.max(0,entry.wanted-entry.held)
+    if(entry.left)missing++
+  }
+  return {rows,need,missing}
+}
+
+export function listMatch(plan,id){
+  if(!plan?.missing)return
+  const exact=plan.need.get(id)
+  if(exact?.left)return {id,n:exact.left,direct:true}
+  const salvage=items[id]?.salvage
+  if(!salvage)return
+  for(const [key,n] of Object.entries(salvage)){
+    if(plan.need.get(key)?.left)return {id:key,n,direct:false}
+  }
+}

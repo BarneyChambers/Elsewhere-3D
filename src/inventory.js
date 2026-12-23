@@ -84,14 +84,15 @@ function nearby(g,sources,valueOf,sort,selected,scope){
       const i=items[id],count=bag[id],direct=count===1&&autoWear(g,id,f)
       const n=direct?Number(canWear(g,id)):fits(g,id,count)
       const fit=!direct&&i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
-      const value=valueOf(id),{unit,rate,label,price,tone,status}=value
+      const value=valueOf(id),{unit,rate,label,price,tone,status,tracking}=value
       const text=itemMass(count*i.weight)
       const amountLabel=unit?Math.round(sort==='rate'?rate:unit):'—'
       const note=stackNote(g,f,id)
-      const help=[direct?'Take and equip':'',note,label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
+      const help=[tracking,direct?'Take and equip':'',note,label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
       return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
         <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
-          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
+          ${packStamp(g,id,undefined,f)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${direct?'Take and equip':label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small>
+          ${tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}</span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
           ${note?'<small class="stackNote">'+esc(note)+'</small>':''}
         </button>
@@ -194,7 +195,9 @@ function inventoryHTML(g,state,near,selected,sort,scope,counts){
           <div class="wearGrid" role="group" aria-label="Worn equipment">${gear(g,selected,outfit)}</div></section>
       </section>
       <section class="invPane carried" data-zone="pack">
-        <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
+        <div class="invHead"><h2>Inventory</h2>
+          ${context.plan?`<button class="listCount" data-do="findGoods:planning" aria-label="Shopping list, ${context.plan.missing} supplies missing">★ ${context.plan.missing||'Packed'}</button>`:''}
+          <span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
         <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
         <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>

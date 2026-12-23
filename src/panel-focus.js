@@ -34,6 +34,11 @@ export function controlId(el){
   for(const k of fields)if(data[k]!==undefined){
     // Vicinity rows sort by distance or price. Removing a drop can change
     // every later numeric index. Keep the real source identity instead.
+    if(k==='do'&&data.do.startsWith('shopping:')&&el.getAttribute('aria-label')){
+      // Keep + and − on the same target while the guarded counts change.
+      label.push(k,...data.do.split('~').slice(0,2),el.getAttribute('aria-label'))
+      continue
+    }
     const value=zone&&k==='inv'?data[k].replace(/^(take|wear|outfit|deposit|amount|storeAmount):\d+/,'$1'):data[k]
     label.push(k,value)
   }

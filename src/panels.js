@@ -83,14 +83,14 @@ function displayBag(g,bag,code,context,f){
   const dates=source?g.storedExpiry[source.id]:g.perishable
   const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
-    const {label,price,status,tone}=appraise(g,k,context)
+    const {label,price,status,tone,tracking}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
     const wear=source&&autoWear(g,k,source)
     const blocked=source&&roomFor(g,{[k]:1},wear?{...g.equip,[items[k].slot]:k}:g.equip)
     const note=[wear?'Take and equip':'',freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     const stack=stackNote(g,f,k,code==='stow')
     return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}"${blocked?' disabled':''}>${packStamp(g,k,undefined,source)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small>${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small>${source&&tracking?'<small class="trackedFind">★ '+esc(tracking)+'</small>':''}${stack?'<small class="stackNote">'+esc(stack)+'</small>':''}
       ${blocked?'<small class="packLimit">'+esc(blocked)+'</small>':''}</span><b>× ${bag[k]}</b>${blocked?'':icon(code==='stow'?'back':'arrow',17)}</button>
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}"${blocked?' disabled':''}>Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'

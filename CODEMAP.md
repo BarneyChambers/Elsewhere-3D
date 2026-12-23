@@ -166,6 +166,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Review the gameplay catalogue | [authoring](docs/Authoring.md) → [variants](src/recipe-variants.js) · [missions and speech](src/mission-rules.js) · [loot](src/local-stock.js) → [catalogue](tools/content-catalogue.mjs) → [validation](tools/content-validation.mjs) | [contracts and crafting](tests/content-catalogue.test.mjs) |
+| Track ingredients and outfits while looting | [shopping list](src/shopping.js) → [target counts and supplies](src/shopping-panel.js) → [shopping guide](src/supply-guide.js) | [shopping list](tests/shopping.test.mjs) |
 | Make a recipe from intact objects | [return choices](src/reclaim.js) → [pack limits](src/craft-plan.js) → [confirmation](src/recipe-panel.js) | [crafting from salvage](tests/reclaim.test.mjs) |
 | Dismantle a find | [materials and yields](src/salvage.js) → [intact objects](src/item-art/salvage.js) → [pack exchange](src/finds.js) | [salvage](tests/salvage.test.mjs) |
 | Address a journal parcel | [shelf eligibility and contents](src/stock/parcels.js) → [reading and collection](src/finds.js) → [directions](src/journal-panel.js) | [parcel routes](tests/parcels.test.mjs) |
@@ -720,6 +721,8 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Tests** [inventory art](tests/item-art.test.mjs)
 - **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js) · [panel focus](src/panel-focus.js) · [quantity](src/quantity.js) · [transfer limits](src/transfer-plan.js)
 - **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
+- **Source** [shopping list](src/shopping.js) · [targets and supply counts](src/shopping-panel.js)
+- **Tests** [shopping list](tests/shopping.test.mjs)
 - **Source** [salvage plans](src/reclaim.js) · [batch plans and workbenches](src/craft-plan.js)
 - **Tests** [crafting from salvage](tests/reclaim.test.mjs) · [batch plans](tests/craft-plan.test.mjs)
 - **Docs** [authoring conventions](docs/Authoring.md)

@@ -34,6 +34,7 @@ import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,M
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change} from './items.js'
 import {craftPlan} from './craft-plan.js'
+import {madeForList} from './shopping.js'
 import {reclaimPlans} from './reclaim.js'
 
 import {illnessRecovery,infectionGrowth,sickLimit,feverLimit,healingLimit,recoveryFood,recoveryWater} from './condition-guide.js'
@@ -277,6 +278,7 @@ export class Survival {
     const id=r.id
     this.prepared??={}
     this.prepared[id]=(this.prepared[id]||0)+total
+    madeForList(this,r,count)
     this.stats.crafted+=count;this.train(r.skill,4*count);this.sound('craft')
     this.message('Made '+items[id].name+(total>1?' × '+total:''));this.checkMission();return true
   }
