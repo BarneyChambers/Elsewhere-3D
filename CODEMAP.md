@@ -684,6 +684,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [district roof finishes](src/district-roofs.js) · [Arabic-language roof coverings](src/arabian-coverings.js)
 - **Tests** [regional roof materials and street continuity](tests/arabian-coverings.test.mjs)
 - **Source** [courtyard houses](src/arabian-houses.js) · [projecting rooms](src/arabian-bays.js) · [court and market silhouettes](src/arabian-skyline.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
+- **Source** [Arabic farm fronts and field signs](src/arabian-farms.js) · [gable screens and farm roofing](src/arabian-farm-roofs.js)
+- **Tests** [Arabic farm doors, shelter posts, field machinery and walking surfaces](tests/arabian-farms.test.mjs)
 - **Source** [walkup galleries and roof shades](src/arabian-walkups.js)
 - **Tests** [walkup screens, openings and skyline](tests/arabian-walkups.test.mjs)
 - **Source** [lamps, seats and plaques](src/arabian-street-fittings.js) · [Arabic bus signs and shelters](src/arabian-transit.js)
