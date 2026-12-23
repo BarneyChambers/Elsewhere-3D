@@ -1,4 +1,4 @@
-import {add,area,clamp,dist,Grid,normal,pad,sub,unit} from './geo.js'
+import {Grid,pad} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline,exposedFloor} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
@@ -12,11 +12,12 @@ import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
+import {roofPlan} from './roofline.js'
 import {villaOutline} from './arabian-villa-forms.js'
 import {tradingOffice,tradingOutline} from './arabian-trading.js'
 import {boulevardOutline} from './arabian-offices.js'
 import {officeBays} from './commercial-towers.js'
-import {projection} from './neighbourhood-walls.js'
+import {outsideWall} from './facade-space.js'
 import {shopParapet} from './chinese-shophouses.js'
 
 export function housingStyle(a,venue){
@@ -34,19 +35,7 @@ export function housingStyle(a,venue){
   }
 }
 
-// Use the same outward wall frame in metres as the walkable building.
-// Keep the phase tied to the wall index through changes of origin.
-export function outsideWall(f,index,levels,blocks){
-  const a=f.p[index],b=f.p[(index+1)%f.p.length]
-  const len=dist(a,b)
-  if(len<2.62)return
-  const flip=area(f.p)>0?-1:1,u=unit(sub(b,a)),out=normal(u).map(x=>x*flip)
-  const cols=clamp(Math.floor(len/2.7),1,28)
-  const q=(x,d=0)=>add(add(a,u,x),out,d)
-  const w={q,len,u,out,index,cols,levels}
-  w.gap=projection(f,w,blocks)
-  return w
-}
+export {outsideWall}
 
 // The panorama can include thousands of buildings. Index it once to
 // check each apron against the same nearby lots as the street mesh.
@@ -126,7 +115,10 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const office=trade||q?.region==='ar'&&q.district==='boulevard'&&q.form==='office'
   const front=villa?villaOutline:trade?tradingOutline:office?boulevardOutline:q?.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  const low=front===hillOutline&&q.form==='terrace'&&f.tags['roof:shape']==='flat'
+  // Standalone outline requests may omit the precomputed roof.
+  if(front===hillOutline&&!roof&&f.tags['roof:shape'])roof=roofPlan(f)
+  const eaves=front===hillOutline&&roof?.rise
+  const low=eaves||front===hillOutline&&q.form==='terrace'&&f.tags['roof:shape']==='flat'
   if(front?!villa&&!low&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
   const quad=(p,q,b,t,c,mat=78,grid)=>{
     const point=(v,h,x,y)=>grid?
@@ -139,9 +131,16 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   const cap=([a,b],[c,d])=>indices.push(a,b,c,b,d,c)
   if(front){
-    const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w&&office&&a.glazed)w.cols=officeBays(w.len)
-    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise},quad,f)
+    const nearby=vicinity(f,blocks)
+    const street=outsideWall(f,0,levels,nearby)
+    if(!street)return
+    if(office&&a.glazed)street.cols=officeBays(street.len)
+    const frame={y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise,roof}
+    front(a,{...street,...frame},quad,f)
+    if(eaves)for(const i of [1,f.p.length-1]){
+      const w=outsideWall(f,i,levels,nearby)
+      if(w)front(a,{...w,...frame,streetGap:street.gap},quad,f)
+    }
     return
   }
   const nearby=vicinity(f,blocks)

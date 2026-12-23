@@ -1,5 +1,5 @@
 import {buildingHeight} from '../Elsewhere/src/grade.js'
-import {dot,ringsIntersect,sub} from './geo.js'
+import {add,area,clamp,dist,dot,normal,ringsIntersect,sub,unit} from './geo.js'
 
 // Work in the wall's local frame. Check the full projection and its end
 // returns, including small corners which a row of point samples misses.
@@ -43,4 +43,18 @@ export function projection(f,w,blocks){
     return 0
   }
   return gap
+}
+
+// Use the same outward wall frame in metres as the walkable building.
+// Keep the phase tied to the wall index through changes of origin.
+export function outsideWall(f,index,levels,blocks){
+  const a=f.p[index],b=f.p[(index+1)%f.p.length]
+  const len=dist(a,b)
+  if(len<2.62)return
+  const flip=area(f.p)>0?-1:1,u=unit(sub(b,a)),out=normal(u).map(x=>x*flip)
+  const cols=clamp(Math.floor(len/2.7),1,28)
+  const q=(x,d=0)=>add(add(a,u,x),out,d)
+  const w={q,len,u,out,index,cols,levels}
+  w.gap=projection(f,w,blocks)
+  return w
 }
