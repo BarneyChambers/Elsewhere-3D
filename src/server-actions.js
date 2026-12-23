@@ -9,6 +9,7 @@ import {FlightYoke} from './air-input.js'
 import {campSource} from './caravan.js'
 import {canTalk,speak} from './company.js'
 import {maxBatch} from './craft-plan.js'
+import {confirmCraft} from './assembly.js'
 import {editList} from './shopping.js'
 import {confirmReclaim} from './reclaim.js'
 import {spawnCar} from './exploration-cars.js'
@@ -96,7 +97,7 @@ export function readControls(payload){
 
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
-const menu=new Set(['drop','use','make','batch','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell',
+const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun'])
@@ -316,6 +317,7 @@ export function action(g,m){
     return !!fitHandling(g,pump,k,m.steps)
   }
   if(!menu.has(cmd))return false
+  if(cmd==='assemble')return confirmCraft(g,k)
   if(cmd==='shopping')return editList(g,k)
   if(cmd==='reclaim')return confirmReclaim(g,k)
   if(cmd==='make'||cmd==='batch'){

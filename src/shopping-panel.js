@@ -2,6 +2,7 @@ import {items,recipeFor} from './items.js'
 import {stamp} from './inventory-art.js'
 import {esc,icon} from './icons.js'
 import {readableDistance} from './geo.js'
+import {nextCraft} from './assembly.js'
 import {canExpand} from './material-plan.js'
 import {craftPlan,atBench} from './craft-plan.js'
 import {reclaimPlans} from './reclaim.js'
@@ -52,6 +53,20 @@ function goal(g,row){
       ${trackControls(g,kind,id)}
       ${canExpand(row,g.mode)?`<div class="planParts"><button class="invButton" data-do="shopping:expand~${kind}~${id}~${n}~${expand?0:1}"
         aria-pressed="${!!expand}" aria-label="Plan from scratch for ${esc(name)}">${icon(expand?'check':'craft',16)} Plan from scratch</button></div>`:''}</li>`
+}
+
+function offer(g,plan){
+  const choice=nextCraft(g,plan)
+  if(!choice)return ''
+  const {token,id,cost,total}=choice
+  const parts=cost.map(([key,n])=>esc(items[key].name)+' × '+n)
+  const label=esc(items[id].name)+' × '+total
+  return `<section class="craftOffer" aria-live="polite">
+    <small>Next craft</small>
+    <div>${stamp(id)}<strong>${label}</strong></div>
+    <p>Uses ${parts.join(' · ')}</p>
+    <button class="invButton gold" data-do="assemble:${token}" aria-label="Make ${label}">${icon('craft',17)} Make ${label}</button>
+  </section>`
 }
 
 function making(g,steps){
@@ -106,7 +121,8 @@ export function stopList(stops,near){
 }
 
 export function shoppingPage(g,leads,parcels,stops=[],state={}){
-  const {rows,need,missing,steps}=shoppingPlan(g)
+  const plan=shoppingPlan(g)
+  const {rows,need,missing,steps}=plan
   const route=stops.length&&state.stopsOpen
   const toggle=stops.length?`<button data-toggle-stops class="invButton">${icon(route?'back':'map',16)}
     ${route?'Supplies':'Supply run · '+stops.length+(stops.length===1?' stop':' stops')}</button>`:''
@@ -116,6 +132,7 @@ export function shoppingPage(g,leads,parcels,stops=[],state={}){
       <h2>Shopping list <small>${rows.length} / ${listLimit}</small></h2>
       <p>Track an item to keep it on hand. A tracked recipe counts down as you make each batch.</p>
       <ul>${rows.map(row=>goal(g,row)).join('')}</ul>
+      ${offer(g,plan)}
       ${steps.length?'<p>From scratch uses what you have first. Find a part ready-made to skip its recipe.</p>':''}
       ${!rows.length?'<button class="invButton gold" data-switch-list>Find an item</button>':''}
     </section>

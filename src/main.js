@@ -8,6 +8,7 @@ import {landingIssue} from './arrival.js'
 import {recoveryPlan,recoverSurvivor} from './recovery.js'
 import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
+import {confirmCraft} from './assembly.js'
 import {editList} from './shopping.js'
 import {confirmReclaim} from './reclaim.js'
 import {recipeFor,followRecipe,previousRecipe,revealRecipe} from './recipe-panel.js'
@@ -1198,6 +1199,10 @@ class App{
         selected?.focus({preventScroll:true})
         selected?.scrollIntoView({block:'nearest',inline:'nearest'})
       }
+    }
+    else if(cmd==='assemble'&&this.panelId==='supplies'&&this.supplyPage?.list){
+      if(confirmCraft(g,k))this.save()
+      panel(this)
     }
     else if(cmd==='shopping'&&['supplies','craft'].includes(this.panelId)){
       if(editList(g,k))this.save()

@@ -83,7 +83,7 @@ export function cancelClickGuard(){
   }
 }
 
-const protectedChoice=/^(?:(select|personal):(background|trait)|personal:dress)\//
+const protectedChoice=/^(?:assemble:|(?:(select|personal):(background|trait)|personal:dress)\/)/
 
 // Rebuilding the journal can reset the browser's click count even though
 // Confirm or another supply appeared under the pointer.
