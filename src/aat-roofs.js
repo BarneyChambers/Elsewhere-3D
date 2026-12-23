@@ -180,13 +180,20 @@ export function plantStrip(plan,width){
   return {z,low:low*plan.rise,high:high*plan.rise}
 }
 
-function visit(plan,base,face,trim,finish){
+// End trim and roof surfaces must follow the same measured stations,
+// including the lower hip where a secondary wing meets the main roof.
+export function aatProfile(plan,part){
   const {shape,cover,variation}=plan.shell
+  const secondary=plan.parts&&part!==plan.parts[0]
+  const form=secondary&&['skillion','saltbox','butterfly'].includes(shape)?'bonnet':shape
+  const hip=Object.hasOwn(rings,form)
+  const stations=hip?rings[form](variation):sections[form](variation,part.depth,cover)
+  return {form,hip,stations,secondary}
+}
+
+function visit(plan,base,face,trim,finish){
   for(const part of plan.parts||[plan]){
-    const secondary=plan.parts&&part!==plan.parts[0]
-    const form=secondary&&['skillion','saltbox','butterfly'].includes(shape)?'bonnet':shape
-    const hip=Object.hasOwn(rings,form)
-    const stations=hip?rings[form](variation):sections[form](variation,part.depth,cover)
+    const {secondary,form,hip,stations}=aatProfile(plan,part)
     if(hip)hipped(part,base,form,stations,face,trim)
     else sweep(part,base,stations,face,trim)
     if(finish&&!secondary)finish(part,stations,hip)

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {districtRoof} from '../src/district-roofs.js'
 import {cityRoof} from '../src/city-roofs.js'
-import {skyline} from '../src/roofline.js'
+import {aatProfile} from '../src/aat-roofs.js'
+import {roofPlan,skyline} from '../src/roofline.js'
 import {architecture,massing} from '../src/regions.js'
 import {centerBox,centroid} from '../src/geo.js'
 import {STRIDE,T} from '../src/mesh.js'
@@ -78,5 +79,33 @@ test('market roof crests share their street paint and the greengrocer keeps its 
     const crest=points.filter(v=>v[3]===colour&&v[1]>=room.top+plan.rise-.001)
     assert(crest.length>1)
     for(const [x,y,z] of crest)assert(street.has(key(x,y,z,skin,colour)))
+  }
+})
+
+test('upright faces on a swept roof opt into wall paint without moving any roof vertex',()=>{
+  const a={quarter:{region:'ru',district:'timber',form:'cottage'},c:0x805c3e,block:90,seed:301}
+  for(const shape of ['skillion','gambrel','saltbox','butterfly']){
+    const f={id:'estate/'+shape,p:[[0,0],[16,0],[16,11],[8,11],[8,8],[0,8]],
+      tags:{building:'house','roof:shape':shape,'roof:material':'metal'}}
+    const plan=roofPlan(f)
+    const [main,wing]=plan.parts.map(part=>aatProfile(plan,part))
+    assert.equal(main.form,shape)
+    assert.equal(wing.form,shape==='gambrel'?'gambrel':'bonnet')
+    const finish=districtRoof(f,a,plan)
+    assert.equal(finish.gable,a.c)
+    assert.equal(finish.outline,undefined)
+    const draw=finish=>{
+      const points=[],indices=[]
+      skyline({...plan,finish},5,[1,2],(...p)=>points.push(p)-1,indices)
+      return {points,indices}
+    }
+    const marked=draw(finish),plain=draw({skin:finish.skin,colour:finish.colour})
+    assert.deepEqual(marked.indices,plain.indices)
+    assert(plain.points.every(p=>p[4]===4&&p[3]===finish.colour))
+    assert(marked.points.some(p=>p[4]===78&&p[3]===a.c))
+    for(const [i,p] of marked.points.entries()){
+      assert.deepEqual(p.slice(0,3),plain.points[i].slice(0,3))
+      assert.equal(p[3],p[4]===78?a.c:finish.colour)
+    }
   }
 })

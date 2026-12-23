@@ -63,8 +63,9 @@ export function russianCover(f,a,plan){
   if(!plan.rise)return finish
   const {district,form}=quarter
   const loft=!plan.shell&&!plan.pyramid
-  if(district==='timber'&&form==='cottage'&&loft){
+  if(district==='timber'&&form==='cottage'){
     finish.gable=a.c
+    if(!loft)return finish
     finish.outline=cottageOutline
     finish.stack=stoveStack
     if(record?.outlet==='stack')finish.outlet=stoveOutlet
