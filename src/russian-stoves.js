@@ -91,11 +91,11 @@ export function stoveOutline(plan,centre,chimney,put,indices){
 
 // In town the mapped outlet and the offset household stack can coexist.
 // A shop retains its central outlet even when there is no domestic loft.
-export function masonryOutline(plan,centre,chimney,put,indices,distant){
-  if(centre&&plan.finish.outlet===shopStack)brickOutline(plan,shopSite(centre),put,indices,distant)
+export function masonryOutline(plan,centre,chimney,put,indices,farOrigin){
+  if(centre&&plan.finish.outlet===shopStack)brickOutline(plan,shopSite(centre),put,indices,farOrigin)
   else if(centre){
     const {p,width:w,height}=centre,c=0x8e5b47
     silhouette(plan,{p,w,d:w,height,c,lip:scale(c,1.21)},put,indices)
   }
-  if(chimney)brickOutline(plan,chimney,put,indices,distant)
+  if(chimney)brickOutline(plan,chimney,put,indices,farOrigin)
 }

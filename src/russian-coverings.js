@@ -3,6 +3,7 @@ import {householdBrief} from '../Elsewhere/src/dwellings.js'
 import {scale} from './geo.js'
 import {T} from './surfaces.js'
 import {cottageOutline} from './russian-cottages.js'
+import {loftFinish} from './russian-dormers.js'
 import {brickStack,commonFlue,flueSite,shopStack} from './russian-flues.js'
 import {stoveOutlet,stoveStack} from './russian-stoves.js'
 
@@ -95,5 +96,6 @@ export function russianCover(f,a,plan){
     if(loft&&['mansion','row','walkup'].includes(form))finish.stack=brickStack
     if(finish.pots||finish.stack)finish.outline=cottageOutline
   }
+  if(loft&&finish.outline)loftFinish(finish,a)
   return finish
 }

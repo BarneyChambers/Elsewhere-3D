@@ -26,7 +26,7 @@ function survey(world,fs,id,origin,top){
   const vertex=(...v)=>points.push(v)-1
   assert.equal(plan.finish.gable,a.c)
   plan.finish.outline(f,a,plan,world.s,top,origin,vertex,indices,tenant)
-  const limit=a.quarter.form==='cottage'?57:87
+  const limit=a.quarter.form==='cottage'?42:72
   assert(points.length<=limit&&points.every(v=>v.every(Number.isFinite)))
   assert(indices.length>0&&indices.every(i=>i>=0&&i<points.length))
   return {f,a,plan,points,indices,loft:cottageSurvey(f,plan,world.s,tenant)}
@@ -97,7 +97,7 @@ test('estate rows, apartment walkups and a market café keep only surveyed stree
       assert.equal(plan.finish.stack,brickStack)
       // Three dormers plus a single stack, or two banks of paired flues.
       assert.equal(!!plan.finish.hearth,paired)
-      assert.equal(points.length,paired?87:47)
+      assert.equal(points.length,paired?72:32)
       assert.equal(indices.length,paired?261:111)
       const suppressed=[]
       plan.finish.outline(f,a,plan,world.s,room.top,tile.origin,()=>assert.fail(),suppressed,{shop:'bakery'})

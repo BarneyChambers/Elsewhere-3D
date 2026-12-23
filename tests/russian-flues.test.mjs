@@ -62,12 +62,18 @@ test('shared hearths preserve each registered footprint, cap height and open gap
       assert(Math.min(...head(16,24))-Math.max(...head(8,16))>.1)
       points.clear()
       indices.length=0
-      brickOutline(plan,site,put,indices,true)
+      brickOutline(plan,site,put,indices,add(p,u,400))
       assert.equal(points.size,8)
       assert.equal(indices.length,30)
       const distant=[...points.values()]
       anchors(street.data,distant)
       assert(Math.abs(distant[4][1]-top)<.00001&&Math.abs(distant[6][1]-top+.184)<.00001)
+      points.clear()
+      indices.length=0
+      brickOutline(plan,site,put,indices,add(add(p,u,800),v,-900))
+      assert.equal(indices.length,18)
+      assert(indices.every(i=>points.has(i)))
+      assert.deepEqual([...points.values()],distant)
     }
   }
 })
