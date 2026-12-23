@@ -14,6 +14,9 @@ import {unpickPage} from './wardrobe/unpick-panel.js'
 import {printPlan} from './wardrobe/printing.js'
 import {printPage,firstPrint} from './wardrobe/printing-panel.js'
 import {picker} from './wardrobe/fabric-picker.js'
+import {canTry,matchingSets,tryOn} from './wardrobe/try-on.js'
+import {comparison,fittingButtons,mirrorPose} from './wardrobe/try-on-panel.js'
+import {PackStage} from './pack-stage.js'
 
 export function studyButton(g,id,source){
   const label='Inspect '+esc(items[id].name)+' in 3D'
@@ -79,6 +82,7 @@ export function showItemStudy(app){
     </header>
     <div class="studyBody">
       <div class="studyBench invPane">
+        <div class="fitModes" hidden role="group" aria-label="View outfit"></div>
         <div class="studyStage">
           <canvas tabindex="0" role="img" aria-describedby="turnHelp"></canvas>
           <div class="studyOffline" hidden></div>
@@ -101,7 +105,8 @@ export function showItemStudy(app){
   const root=host.querySelector('.study'),$=s=>root.querySelector(s)
   const canvas=$('canvas'),stage=$('.studyStage'),scale=$('.studyScale'),backup=$('.studyOffline')
   const light=$('[data-spin="light"]')
-  let request=0,drag,chosen,finish
+  const modes=$('.fitModes')
+  let request=0,drag,chosen,finish,active=0,mode='item',look,camera,sets=[],selection,whole=false
   const background=()=>{
     light.setAttribute('aria-pressed',String(!!state.light))
     stage.classList.toggle('paper',!!state.light)
@@ -116,7 +121,15 @@ export function showItemStudy(app){
     if(request||canvas.hidden)return
     request=requestAnimationFrame(()=>{
       request=0
+      const epoch=++active
       try{
+        if(look){
+          const fitting={look,camera,active:()=>active===epoch&&canvas.isConnected}
+          const model=app.packStage??=new PackStage()
+          model.draw(app,canvas,fitting).catch(()=>{if(fitting.active())failed()})
+          $('output').textContent=(mode==='now'?'Now':whole?'Full set':'Try on')+' · '+Number(camera.zoom.toFixed(2))+'×'
+          return
+        }
         const bar=preview.paint(app.view,canvas)
         if(!bar)return
         scale.textContent=bar.label
@@ -125,7 +138,49 @@ export function showItemStudy(app){
       }catch{failed()}
     })
   }
+  const showLook=next=>{
+    active++
+    const id=ids[state.index],article=$('article')
+    article.querySelector('.fitInfo')?.remove()
+    if(next==='set'&&!selection)next='single'
+    if(next!=='now')whole=next==='set'
+    const set=whole?selection:null
+    const trial=next!=='item'&&tryOn(g,id,chosen??studyFabric(g,id,source),source,set)
+    mode=trial?next:'item'
+    state.track=trial&&set?.preset?'set~'+set.preset:null
+    look=trial?(mode==='now'?g:trial.look):null
+    modes.hidden=!canTry(id)
+    modes.innerHTML=modes.hidden?'':fittingButtons(mode,!!sets.length)
+    if(trial&&!finish&&!state.unpicking){
+      const after=article.querySelector('.fabricChoices')??article.querySelector('.studyMass')
+      after.insertAdjacentHTML('afterend',comparison(g,trial,sets,set))
+    }
+    backup.hidden=true
+    canvas.hidden=$('output').hidden=$('#turnHelp').hidden=false
+    scale.hidden=!!look
+    const label=look?(mode==='now'?'Current outfit':set?set.name:items[id].name+' on your survivor'):items[id].name
+    canvas.setAttribute('aria-label',label+' in 3D')
+    draw()
+  }
+  state.updateList=()=>{
+    showLook(mode)
+    $('.fitTrack')?.focus({preventScroll:true})
+  }
+  modes.onclick=e=>{
+    const next=e.target.closest('[data-look]')?.dataset.look
+    if(!next||mode===next)return
+    showLook(next)
+    if(!finish&&!state.unpicking)$('article').scrollTop=0
+    $('[data-look][aria-pressed=true]')?.focus({preventScroll:true})
+  }
+  $('article').onchange=e=>{
+    if(!e.target.matches('[data-fit-set]'))return
+    selection=sets[Number(e.target.value)]
+    showLook('set')
+    $('[data-fit-set]')?.focus({preventScroll:true})
+  }
   const choose=(index,shade,plan)=>{
+    const previous=ids[state.index]
     finish=plan
     state.index=(index+ids.length)%ids.length
     const id=ids[state.index],article=$('article')
@@ -134,14 +189,17 @@ export function showItemStudy(app){
     article.innerHTML=state.unpicking?unpickPage(g,spare):plan?printPage(g,plan):studyDetails(g,id,state.query,source,chosen)
     article.scrollTop=0
     $('nav span').textContent=(state.index+1)+' / '+ids.length
-    canvas.setAttribute('aria-label',items[id].name+' in 3D')
-    backup.hidden=true
-    canvas.hidden=scale.hidden=$('output').hidden=$('#turnHelp').hidden=false
+    if(previous!==id||!camera){
+      camera=mirrorPose(id)
+      sets=finish||state.unpicking?[]:matchingSets(g,id,source)
+      const current=selection?.name??(from==='supplies'&&app.supplyPage?.setName)
+      selection=sets.find(s=>s.name===current)??sets[0]
+    }
     try{
       const pose=(shade||plan&&preview.item)&&preview.pose
       preview.load(app.view,g,id,source,chosen)
       if(pose)preview.pose=pose
-      draw()
+      showLook(canTry(id)?mode:'item')
     }catch{failed()}
   }
   $('article').onclick=e=>{
@@ -178,8 +236,13 @@ export function showItemStudy(app){
     }
     if(cmd==='light'){state.light=!state.light;background();return}
     if(canvas.hidden)return
-    if(cmd==='reset')preview.reset()
-    else if(changes[cmd])orbit(preview.pose,...changes[cmd])
+    if(cmd==='reset'){
+      if(look)camera=mirrorPose(ids[state.index])
+      else preview.reset()
+    }else if(changes[cmd]){
+      orbit(look?camera:preview.pose,...changes[cmd])
+      if(look)camera.pitch=Math.max(-1.32,Math.min(1.32,camera.pitch))
+    }
     draw()
   }
   for(const b of root.querySelectorAll('[data-spin]'))b.onclick=()=>change(b.dataset.spin)
@@ -199,7 +262,7 @@ export function showItemStudy(app){
   }
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId||canvas.hidden)return
-    orbit(preview.pose,(e.clientX-drag.x)*.012,(e.clientY-drag.y)*.012)
+    orbit(look?camera:preview.pose,(e.clientX-drag.x)*.012,(e.clientY-drag.y)*.012)
     drag.x=e.clientX;drag.y=e.clientY
     draw()
   }
@@ -214,6 +277,7 @@ export function showItemStudy(app){
   const observer=new ResizeObserver(draw)
   observer.observe(canvas)
   state.dispose=()=>{
+    active++
     observer.disconnect()
     cancelAnimationFrame(request)
     preview.dispose()

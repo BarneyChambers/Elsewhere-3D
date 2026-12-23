@@ -728,3 +728,33 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .foodDates{margin:8px 0;font-size:17px;line-height:1.3}
 .foodDates summary{cursor:pointer;color:var(--warm);padding:5px 0}
 .foodDates span{display:block;padding:3px 0;border-top:1px solid var(--hair);overflow-wrap:anywhere}
+
+/* Inspect a single copy or fit it on the separate backpack actor. */
+.fitModes:not([hidden]){display:flex;align-items:stretch;justify-content:center;gap:4px}
+.fitModes button{text-align:center;flex:1 1 0;max-width:150px;min-height:36px;border:1px solid #58869370;color:#e4e5cf;background:#051d2b;font:600 18px/1 Barlow,sans-serif;padding:5px 3px}
+.fitModes button:hover{border-color:var(--warm)}
+.fitModes button[aria-pressed=true]{color:#0c222a;background:var(--warm)}
+.fitTrack .invButton{font-size:16px;margin:0}
+.fitInfo{padding:6px 0 10px;border-bottom:1px solid var(--hair)}
+.studySide .fitInfo h3{margin:9px 0}
+.fitInfo label{display:block;margin:7px 0}
+.fitInfo select{width:100%;margin-top:4px;background:#08212f;color:var(--paper);border:1px solid var(--hair);padding:7px;font:600 17px/1.1 Barlow,sans-serif}
+.fitPieces{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.fitPieces span{min-width:53px;display:grid;justify-items:center;background:#04192385;border:1px solid var(--hair);padding:6px 4px}
+.fitPieces .painted{width:36px;height:36px}
+.fitPieces b{font:600 13px/1.1 Barlow,sans-serif;color:#d5e5de;margin-top:4px}
+.fitInfo table{border-collapse:collapse;width:100%;margin:10px 0 0}
+.fitInfo th,.fitInfo td{text-align:right;font:var(--mono);font-size:clamp(12px,1vw,15px);padding:6px 2px;border-top:1px solid #61899547}
+.fitInfo th:first-child{text-align:left;font:600 17px/1.1 Barlow,sans-serif;color:#dbe5de}
+.fitInfo thead th{color:var(--warm)}
+.fitInfo .gain{color:#8be0bb}
+.fitInfo .loss,.fitInfo .fitWarning{color:#ffbe8e}
+.fitInfo .changed{color:var(--warm)}
+@media(max-width:900px){
+ .fitModes button{min-height:32px;font-size:15px}
+ .fitInfo th:first-child{font-size:15px}
+}
+@media(max-width:375px),(max-height:500px){
+ .fitModes button{min-height:28px;font-size:14px}
+ .fitInfo td,.fitInfo th{font-size:11px}
+}

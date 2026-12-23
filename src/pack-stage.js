@@ -13,8 +13,8 @@ export class PackStage{
     this.camera.layers.set(3)
     this.target=new T.WebGLRenderTarget(2,2)
   }
-  async draw(app,canvas){
-    const view=app.view,g=app.game,name=view.player.name
+  async draw(app,canvas,fitting){
+    const view=app.view,current=app.game,g=fitting?.look??current,name=view.player.name
     if(!canvas.isConnected||!canvas.clientWidth)return
     if(this.name!==name){
       this.name=name
@@ -26,7 +26,7 @@ export class PackStage{
     const actor=await pending
     if(pending!==this.pending){actor.dispose();return}
     this.actor=actor
-    if(!canvas.isConnected||g!==app.game||!canvas.clientWidth)return
+    if(!canvas.isConnected||current!==app.game||!canvas.clientWidth||fitting&&!fitting.active())return
     const pose=Object.assign(Object.create(g),{
       p:[0,0],y:0,room:null,velocity:[0,0],yaw:Math.PI,camYaw:Math.PI,pitch:.147,speed:0,
       crouch:false,air:false,sprint:false,stagger:0,health:100,driving:null,seat:null,board:null,flight:null,
@@ -34,12 +34,18 @@ export class PackStage{
       effects:null,reload:null,dryAt:-1,cooldown:0,shotFX:null,prompt:null,evading:null,vault:null,damage:0,torch:false,
       horde:{nearest:100},space:{get:()=>null,height:()=>0,stepAt:()=>null,ground:()=>0},footfall:()=>{}
     })
+    if(fitting){
+      pose.equip={...g.equip}
+      delete pose.equip.gun
+      delete pose.equip.blade
+    }
     Object.defineProperty(pose,'degrees',{value:18})
     actor.root.position.set(0,0,0)
     actor.reset()
     actor.pose(pose,0,.32)
     actor.pose(pose,.32,.1)
     actor.root.updateMatrixWorld()
+    if(fitting)return this.paint(view,pose,canvas,fitting.camera)
     this.paint(view,pose,canvas)
     let from
     canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);from=[e.clientX,this.angle]}
@@ -78,8 +84,19 @@ export class PackStage{
     camera.position.set(center.x+reach*Math.sin(angle),height+.24,center.z+reach*Math.cos(angle))
     camera.lookAt(center.setY(height))
   }
-  paint(view,g,canvas){
-    const {gl,scene,uniforms}=view,{target,camera,actor}=this
+  frameLook({yaw,pitch,zoom,height}){
+    const {camera}=this
+    const reach=4.38*Math.max(1,.55/camera.aspect)/zoom
+    const y=.96+(height-.96)*Math.max(0,1-1/zoom)
+    const flat=reach*Math.cos(pitch)
+    camera.position.set(-flat*Math.sin(yaw),y+reach*Math.sin(pitch),flat*Math.cos(yaw))
+    camera.lookAt(0,y,0)
+  }
+  paint(view,g,canvas,fitting){
+    const {gl,uniforms}=view,{target,camera,actor}=this
+    // No held props, torch or particles in the dressing mirror. Keep those
+    // objects attached to the live character, including on a network game.
+    const scene=fitting?(this.mirror??=new T.Scene()):view.scene
     const h=Math.min(896,Math.round(canvas.clientHeight*1.6)),w=Math.round(canvas.clientWidth*h/canvas.clientHeight)
     if(!w||!h)return
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -89,17 +106,20 @@ export class PackStage{
     camera.aspect=w/h
     camera.updateProjectionMatrix()
     const visible=view.player.root.visible,alpha=gl.getClearAlpha(),previous=gl.getRenderTarget()
+    const light=uniforms.inPack.value
     try{
-      const preview=Object.create(view)
-      preview.player=actor
-      view.player.root.visible=false
       scene.add(actor.root)
-      view.gear.sync(preview,g);view.props.update(preview,g)
-      // The world scene disables automatic matrix updates. Only refresh the
-      // preview attachments to keep their transforms in step with this pose.
-      if(view.gear.root.visible)view.gear.root.updateMatrixWorld()
-      if(view.props.last)view.props.last.updateMatrixWorld()
-      this.frame(view.props.last)
+      if(fitting)this.frameLook(fitting)
+      else{
+        const preview=Object.create(view)
+        preview.player=actor
+        view.player.root.visible=false
+        view.gear.sync(preview,g);view.props.update(preview,g)
+        // Only refresh these attachments while the world is paused.
+        if(view.gear.root.visible)view.gear.root.updateMatrixWorld()
+        if(view.props.last)view.props.last.updateMatrixWorld()
+        this.frame(view.props.last)
+      }
       uniforms.inPack.value=1
       gl.setClearAlpha(0)
       gl.setRenderTarget(target)
@@ -108,10 +128,10 @@ export class PackStage{
       const image=new ImageData(new Uint8ClampedArray(this.data.buffer),w,h)
       canvas.getContext('2d').putImageData(image,0,0)
     }finally{
-      uniforms.inPack.value=0
+      uniforms.inPack.value=light
       gl.setRenderTarget(previous);gl.setClearAlpha(alpha)
       scene.remove(actor.root)
-      view.player.root.visible=visible
+      if(!fitting)view.player.root.visible=visible
     }
   }
 }

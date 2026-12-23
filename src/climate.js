@@ -236,16 +236,14 @@ export function sampleAtmosphere(g){
 // Percentage points per awake game minute. Transit checks the same
 // baseline before boarding. Only dehydration pauses during heat exposure.
 export const consumption={food:.0076,water:.0101}
-// A skip may end partway through a weather slice. Read the rates without
-// charging for heat until the actual elapsed time is known.
-export function exposureRates(g,running=g.speed>3){
-  const {degrees,wind}=climateAt(g)
-  if(g.room||g.atFire)return {warmth:.27,thirst:0}
-  if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
-  if(g.driving)return {warmth:.068,thirst:0}
+// Menus compare the same worn layers and state of repair as the outdoor
+// simulation. Movement and the weather itself are independent of clothing.
+export function rainProtection(g){
   const shield=g.equip.body==='coat'?1:issued[g.equip.body]?.rainShield??0
-  const fit=garmentFit(g,g.equip.body)
-  const heat=(issued[g.equip.body]?.insulation??(g.equip.body?4:0))*fit+
+  return shield*garmentFit(g,g.equip.body)
+}
+export function insulation(g){
+  return (issued[g.equip.body]?.insulation??(g.equip.body?4:0))*garmentFit(g,g.equip.body)+
     (issued[g.equip.neck]?.insulation??0)*garmentFit(g,g.equip.neck)+
     (issued[g.equip.head]?.insulation??0)*garmentFit(g,g.equip.head)+
     (issued[g.equip.socks]?.insulation??0)*garmentFit(g,g.equip.socks)+
@@ -253,9 +251,19 @@ export function exposureRates(g,running=g.speed>3){
     (issued[g.equip.shirt]?.insulation??0)*garmentFit(g,g.equip.shirt)+
     (issued[g.equip.mid]?.insulation??0)*garmentFit(g,g.equip.mid)+
     (issued[g.equip.armour]?.insulation??0)*garmentFit(g,g.equip.armour)+
-    (issued[g.equip.suit]?.insulation??0)*garmentFit(g,g.equip.suit)+(running?3:0)
+    (issued[g.equip.suit]?.insulation??0)*garmentFit(g,g.equip.suit)
+}
+
+// A skip may end partway through a weather slice. Read the rates without
+// charging for heat until the actual elapsed time is known.
+export function exposureRates(g,running=g.speed>3){
+  const {degrees,wind}=climateAt(g)
+  if(g.room||g.atFire)return {warmth:.27,thirst:0}
+  if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
+  if(g.driving)return {warmth:.068,thirst:0}
+  const heat=insulation(g)+(running?3:0)
   const cold=clamp((10-degrees-heat)/21)
-  const exposed=1-shield*fit
+  const exposed=1-rainProtection(g)
   const chill=exposed*clamp((Math.hypot(...wind)-5)*.094)*cold*.113
   const damp=exposed*(g.rain*.104+g.snow*.056)
   return {warmth:.102-cold*.36-damp-chill,thirst:Math.max(0,degrees-26)*.00038}

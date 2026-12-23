@@ -183,6 +183,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Find parked supplies by model | [vehicle names and public locations](src/stock/road-guide.js) → [source finder](src/stock/sources.js) → [supply guide](src/supply-guide.js) | [parked supplies](tests/road-guide.test.mjs) |
 | Assign car boots and cycle luggage | [body and company loads](src/stock/transport.js) → [manifest](src/delivery.js) → [rolls](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) | [vehicle stock](tests/transport-stock.test.mjs) |
 | Keep the supply guide in sync with searches | [extra goods](src/stock/extras.js) → [actual rolls](src/local-stock.js) · [delivery vehicles](src/delivery.js) · [tapes](src/recordings.js) → [possible stock](src/stock/sources.js) · [survey](tools/stock-audit.mjs) | [public sources](tests/stock-extras.test.mjs) · [guide](tests/supply-guide.test.mjs) |
+| Try on clothing and compare a full set | [trial outfit](src/wardrobe/try-on.js) → [comparison](src/wardrobe/try-on-panel.js) · [viewer](src/item-study.js) → [survivor](src/pack-stage.js) | [outfit previews](tests/try-on.test.mjs) · [posed model](tests/pack-stage.test.mjs) |
 | Turn over an item from the pack or supply guide | [inspection controls](src/item-study.js) → [camera, pose and scale](src/item-preview.js) → [world models](src/drop-models.js) | [inventory inspection](tests/item-preview.test.mjs) |
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) · [daily signs](src/stock/offers.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) · [advertised offers](tests/offers.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
@@ -752,6 +753,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Source** [field-kit](src/field-kit.js) · [breathing, recoil and reload motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [aim, breath control and reload state](src/field-state.js)
 - **Source** [inspection controls](src/item-study.js) · [scale and model preview](src/item-preview.js)
 - **Tests** [inventory inspection](tests/item-preview.test.mjs)
+- **Source** [trial outfit](src/wardrobe/try-on.js) · [comparison](src/wardrobe/try-on-panel.js)
+- **Tests** [outfit previews](tests/try-on.test.mjs)
 - **Source** [daily shop signs](src/stock/offers.js) · [extra goods](src/stock/extras.js) · [supply guide](src/supply-guide.js) · [supply guide layout](src/supply-guide.css) · [matching and related outfits](src/stock/guide.js) · [item sources](src/stock/sources.js)
 - **Tests** [advertised offers](tests/offers.test.mjs) · [public sources](tests/stock-extras.test.mjs) · [sources and supply guide](tests/supply-guide.test.mjs)
 - **Source** [Armoury location hints and nearby sources](src/stock/locations.js)
