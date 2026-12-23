@@ -11,6 +11,7 @@ import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,carriedSalvage,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
+import {nearbyOffers,markOffer} from './stock/offers.js'
 import {parcelLeads} from './stock/parcels.js'
 
 const size=30
@@ -50,13 +51,26 @@ function related(g,row,state){
   return `<div class="supplySet">${choices}<section>${setPieces(g,set,row.id)}</section></div>`
 }
 
-function detail(g,row,leads,state,parcels){
+function sign(g,offer,search=false){
+  if(!offer)return ''
+  const {kind,name,count,distance,price}=offer,buy=kind==='buy'
+  const short=price-(g.bag.coins||0)
+  const cost=price+(price===1?' coin':' coins')
+  const stock=buy?count+' left'+(short>0?' · Need '+short+' more':''):'Till covers '+count
+  return `<section class="supplyLead supplyOffer">
+    <div><small>${buy?'For sale today':'Wanted today'} · ${readableDistance(Math.sqrt(distance))}</small>
+    <strong>${esc(name)}</strong><span>${cost} each · ${stock}</span>${search?'<span>Also a possible search spot</span>':''}</div>
+    <button class="invButton gold" data-offer="${kind}">${icon('map',17)} Mark ${buy?'seller':'buyer'}</button></section>`
+}
+
+function detail(g,row,leads,state,parcels,offers){
   const {id}=row,item=items[id],held=g.bag[id]||0,spot=leads.get(id)
   const recipes=recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade)
   const makes=recipes.find(r=>r.id===id),uses=recipes.filter(r=>r.cost[id]).length
   const parcel=parcels.get(id)
-  const sameDoor=parcel&&spot&&parcel.p.every((x,i)=>x===spot.p[i])
-  const local=spot&&!sameDoor?`<section class="supplyLead">
+  const sale=offers.buy.get(id)
+  const sameDoor=target=>target&&spot&&target.p.every((x,i)=>x===spot.p[i])
+  const local=spot&&!sameDoor(parcel)&&!sameDoor(sale)?`<section class="supplyLead">
     <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong>
       ${spot.vehicle?`<span>Stand beside it · ${cap('boot')} Open ${spot.vehicle}</span>`:''}</div>
     <button class="invButton gold" data-pin>${icon('map',17)} Mark on map</button></section>`:''
@@ -64,6 +78,8 @@ function detail(g,row,leads,state,parcels){
     <div><small>In a parcel · ${readableDistance(Math.sqrt(parcel.distance))}</small>
     <strong>${esc(parcel.name)}</strong><span>${esc(parcel.title)} · ${parcel.count} waiting</span></div>
     <button class="invButton gold" data-delivery>${icon('map',17)} Mark parcel</button></section>`:''
+  const buyer=sign(g,offers.sell.get(id)),seller=sign(g,sale,sameDoor(sale))
+  const notices=state.scope==='sell'?buyer+seller+local:state.scope==='buy'?seller+buyer+local:local+seller+buyer
   const objects=carriedSalvage(g.bag,id)
   const carried=objects.length?`<section><h3>Dismantle from your pack</h3><div class="supplyActions salvageParts">
     ${objects.map(key=>`<button class="invButton" data-piece="${key}">${stamp(key)}${esc(items[key].name)} · +${items[key].salvage[id]}</button>`).join('')}
@@ -79,7 +95,7 @@ function detail(g,row,leads,state,parcels){
     </div>`
   return `<div class="supplyHero">${studyButton(g,id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
-    <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${local}${actions}${carried}
+    <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${notices}${actions}${carried}
     <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
 }
 
@@ -90,7 +106,7 @@ export function supplyGuide(app){
   const posted=state.list?parcelLeads(g):null
   const planner=state.list&&g.shopping?.length?stopPlanner(shoppingPlan(g),posted):null
   if(planner)state.near??=preferNear(g)
-  let find=supplyFinder(g,planner?.visit),leads,parcels
+  let find=supplyFinder(g,planner?.visit),leads,parcels,offers=nearbyOffers(g)
   const stops=planner?.stops(state.near)??[]
   const groups=[...new Set(guideItems().map(r=>r.group))]
   const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
@@ -103,7 +119,7 @@ export function supplyGuide(app){
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
           <input type="search" spellcheck="false" maxlength="64" placeholder="Search by item, outfit or source" aria-label="Search by item, outfit or source" value="${esc(state.query)}">
-          <select aria-label="Limit items"><option value="">All sources</option><option value="local">Nearby sources</option><option value="carried">In my pack</option><option value="parcels">In my parcels</option></select>
+          <select aria-label="Limit items"><option value="">All sources</option><option value="local">Nearby sources</option><option value="buy">For sale today</option><option value="sell">Wanted today</option><option value="carried">In my pack</option><option value="parcels">In my parcels</option></select>
         </div>
         <nav class="supplyTabs" aria-label="Category">${tabs}</nav>
         <div class="supplyResults invScroll" role="group" aria-label="Items"></div>
@@ -111,7 +127,7 @@ export function supplyGuide(app){
       </section>
       <article class="invPane supplyDetail invScroll" aria-label="Item details"></article>
     </div>`}
-    <footer>${icon('map',16)} Local markers show unsearched places that could stock an item. Contents vary.</footer>
+    <footer>${icon('map',16)} Possible sources vary. Shop signs change at midnight. Trade in person at the counter.</footer>
   </section>`
   const root=host.querySelector('.supplyBook'),$=s=>root.querySelector(s)
   for(const switcher of root.querySelectorAll('[data-switch-list]'))switcher.onclick=()=>{
@@ -160,7 +176,7 @@ export function supplyGuide(app){
     selected=row
     state.id=row?.id
     for(const b of grid.querySelectorAll('[data-good]'))b.setAttribute('aria-pressed',String(b.dataset.good===state.id))
-    article.innerHTML=row?detail(g,row,leads,state,parcels):'<p>Choose another category or search term to see more items.</p>'
+    article.innerHTML=row?detail(g,row,leads,state,parcels,offers):'<p>Choose another category or search term to see more items.</p>'
     const set=article.querySelector('[data-set]')
     if(set)set.onchange=()=>{
       state.setName=set.value
@@ -173,7 +189,7 @@ export function supplyGuide(app){
     const start=page*size,visible=matches.slice(start,start+size)
     for(const b of root.querySelectorAll('[data-category]'))b.setAttribute('aria-pressed',String(b.dataset.category===state.group))
     grid.innerHTML=visible.map(({id})=>`<button data-good="${id}" aria-label="${esc(items[id].name)}">${stamp(id)}
-      <span>${esc(items[id].name)}</span>${g.bag[id]?`<b>× ${g.bag[id]}</b>`:''}${leads.has(id)?icon('map',15):''}</button>`).join('')||
+      <span>${esc(items[id].name)}</span>${g.bag[id]?`<b>× ${g.bag[id]}</b>`:''}${leads.has(id)||offers.buy.has(id)||offers.sell.has(id)?icon('map',15):''}</button>`).join('')||
       '<p class="supplyEmpty">No matches. <button data-reset>Show all items</button></p>'
     grid.scrollTop=0
     $('[data-page="-1"]').disabled=!start
@@ -187,7 +203,7 @@ export function supplyGuide(app){
     state.scope=scope.value
     leads=find(state.query)
     parcels=parcelLeads(g)
-    matches=matchingGoods({...state,bag:g.bag,leads,parcels})
+    matches=matchingGoods({...state,bag:g.bag,leads,parcels,offers})
     state.inspectIds=matches.map(row=>row.id)
     if(!keep)state.id=null
     showPage(Math.floor(Math.max(0,matches.findIndex(row=>row.id===state.id))/size))
@@ -227,6 +243,15 @@ export function supplyGuide(app){
       state.id=data.piece
       filter(true)
       grid.querySelector('[aria-pressed=true]')?.focus()
+    }
+    if(data.offer&&selected){
+      if(markOffer(g,offers[data.offer].get(selected.id)))app.show('map')
+      else{
+        offers=nearbyOffers(g)
+        filter(true)
+        $('[role=status]').textContent='Shop offers updated'
+      }
+      return
     }
     const delivery=data.delivery!==undefined
     if((data.pin!==undefined||delivery)&&selected){

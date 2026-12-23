@@ -206,3 +206,8 @@
  .shoppingBody header .invButton,.stopOptions .invButton{font-size:16px}
  .supplyStop h4{font-size:20px}.supplyStop span{font-size:15px}
 }
+
+.supplyOffer{background:#5239174d;border:1px solid #f6c56875;padding:12px}
+.supplyOffer small{color:var(--warm)}
+.supplyOffer div{min-width:0}
+.supplyOffer span{display:block;color:#e7dbc4;overflow-wrap:anywhere}
