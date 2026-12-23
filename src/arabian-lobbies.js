@@ -19,7 +19,7 @@ export function boulevardDoor(key){
   for(const s of sides){
     const panel=(x,y,width,h,z,c,t)=>m.panel([x,z*s],u,y,width,h,c,t)
     for(const y of [.176,.973,1.004,2.235])panel(mid,y,w-.23,.021,.054,brass,T.brass)
-    for(const a of sides)m.panel([mid+a*.694,.034*s],u,.216,.158,2.014,brass,T.fret,1,10)
+    for(const a of sides)m.panel([mid+a*.694,.034*s],u,.216,.158,2.014,brass,T.screen,1,10)
     const point=(i,r)=>[mid+r*Math.sin(i*Math.PI/8),1.531+r*Math.cos(i*Math.PI/8),s*.038]
     for(let i=0;i<16;i++){
       const r=i%2?.199:.338,t=i%2?.338:.199

@@ -71,7 +71,10 @@ test('bays, arches and awnings clear real openings, including the garage and eve
       if(!baked)continue
       const {data,indices}=baked
       assert(data.every(Number.isFinite))
-      for(let i=8;i<data.length;i+=STRIDE)textures.add(data[i])
+      for(let i=8;i<data.length;i+=STRIDE){
+        textures.add(data[i])
+        if(data[i]===T.fret)assert(data[i-1]<=1)
+      }
       for(let j=0;j<indices.length;j+=3){
         const l=indices[j]*STRIDE,m=indices[j+1]*STRIDE,r=indices[j+2]*STRIDE
         const x=Math.min(data[l],data[m],data[r]),right=Math.max(data[l],data[m],data[r])

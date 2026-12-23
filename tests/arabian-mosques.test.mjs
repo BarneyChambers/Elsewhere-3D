@@ -56,7 +56,12 @@ for(const id of halls)test(id+' keeps its actual entrance, prayer hall and roof 
   for(const batch of [mesh.base,mesh.near]){
     const {data}=batch.bake()
     assert(data.every(Number.isFinite))
-    for(let i=0;i<data.length;i+=STRIDE)vertices.add(data.slice(i,i+3).join(','))
+    for(let i=0;i<data.length;i+=STRIDE){
+      // The shader clips arch and railing relief to a single vertical
+      // course. Use the repeating screen material for taller grilles.
+      if(data[i+8]===T.fret||data[i+8]===T.arch)assert(data[i+7]<=1)
+      vertices.add(data.slice(i,i+3).join(','))
+    }
   }
   for(const [x,y,z] of far){
     assert(vertices.has([x,y,z].map(Math.fround).join(',')))
@@ -105,6 +110,7 @@ test('arched screens follow local grade and clear the glass, off-centre door and
       assert.equal(layout[name].indices.length,mesh[name].indices.length)
       const {data,indices}=mesh[name].bake()
       assert(data.length&&data.every(Number.isFinite))
+      for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.fret)assert(data[i+7]<=1)
       for(let i=0;i<indices.length;i+=3){
         const j=indices[i]*STRIDE,k=indices[i+1]*STRIDE,l=indices[i+2]*STRIDE
         const left=Math.min(data[j],data[k],data[l]),right=Math.max(data[j],data[k],data[l])

@@ -27,6 +27,7 @@ test('the brass office pulls meet the hand on both sides and leave specialist do
     const [x,y,z]=data.subarray(i,i+3)
     points.push([x,y,z])
     textures.add(data[i+8])
+    if(data[i+8]===T.fret)assert(data[i+7]<=1)
     assert(x>=-.001&&x<=door.w+.001&&y>=-.001&&y<=doorHeight+.001&&Math.abs(z)<.141)
   }
   assert(textures.has(T.frosted)&&textures.has(T.brass))
@@ -55,6 +56,7 @@ test('the office sun hoods and projecting frames miss the door and every glass o
       assert.equal(tile[name].indices.length,wire[name].indices.length)
       const {data,indices}=tile[name].bake()
       assert(data.every(Number.isFinite))
+      for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.fret)assert(data[i+7]<=1)
       for(let i=0;i<indices.length;i+=3){
         const j=indices[i]*STRIDE,k=indices[i+1]*STRIDE,l=indices[i+2]*STRIDE
         const left=Math.min(data[j],data[k],data[l]),right=Math.max(data[j],data[k],data[l])

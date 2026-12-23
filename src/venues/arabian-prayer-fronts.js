@@ -91,7 +91,7 @@ function portal(tile,f,w,style,depth,porch){
   // A recessed tiled tympanum closes the gap between the roof and
   // the arch. Its fretwork stays above the uppermost window.
   m.panel(q(mid,.074),u,head,2*radius,crest-head,trim,T.ashlar)
-  n.panel(q(mid,.089),u,head,2*radius,crest-head,gold,T.fret,6,4)
+  n.panel(q(mid,.089),u,head,2*radius,crest-head,gold,T.screen,6,4)
   const hood=porch?porch.depth+.35:d
   const lintel=porch?2*Math.max(...porch.posts.map(x=>Math.abs(x-mid)))+.72:2*radius
   m.box(q(mid,hood*.5),bottom,lintel,.847,hood,ink,T.ashlar,u,true)
@@ -135,7 +135,7 @@ export function mosqueWall(tile,f,site,w,name,door){
     m.box(q(x,foot/2),y+.012,.221,b-y,foot,tone,T.ashlar,u)
     m.box(q(x,d/2),b,.221,top-b,d,tone,T.ashlar,u)
     n.panel(q(x,foot+.013),u,y+.095,.157,2.453,trim,T.azulejo,1,14)
-    n.panel(q(x,d+.013),u,b+.032,.144,top-b-.126,trim,T.fret,1,13)
+    n.panel(q(x,d+.013),u,b+.032,.144,top-b-.126,trim,T.screen,1,13)
   }
   const strips=span?[[0,mid-span],[mid+span,len]]:[[0,len]]
   for(const [start,end] of strips){

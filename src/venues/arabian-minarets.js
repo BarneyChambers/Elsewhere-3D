@@ -25,7 +25,7 @@ function balcony(k,x,z,h,r,s,style){
     panel(h-.187*s,h-.071*s,r+.012*s,lamp,T.tube)
     if(!k.m)continue
     const rail=(j,y)=>point(j,h+y*s,r*.975)
-    k.m.quad(rail(i,0),rail(i+1,0),rail(i+1,.81),rail(i,.81),style.trim,T.fret,4,2)
+    k.m.quad(rail(i,0),rail(i+1,0),rail(i+1,.81),rail(i,.81),style.trim,T.fret,4,1)
     k.n.quad(rail(i,.81),rail(i+1,.81),rail(i+1,.903),rail(i,.903),gold,T.brass)
     k.n.quad(rail(i-.042,0),rail(i+.042,0),rail(i+.042,.862),rail(i-.042,.862),style.stone,T.ashlar)
     k.n.tri(point(i,h-.244*s,r*.913),point(i+1,h-.244*s,r*.913),point(i+.5,h-.942*s,r*.617),style.stone,T.ashlar)
@@ -57,12 +57,12 @@ export function minaret(k,x,z,s,style){
   for(let i=0;i<8;i++){
     const a=i*TAU/8,c=Math.cos(a),b=Math.sin(a),u=add(add([0,0],k.u,-b),k.v,c)
     const panel=(depth,base,w,rise,tint,skin)=>k.n.panel(k.q(x+c*depth*s,z+b*depth*s),u,
-      k.top+base*h,w*s,rise*h,tint,skin,1,2)
+      k.top+base*h,w*s,rise*h,tint,skin)
     // The shaft narrows towards each balcony. Follow its slope so the
     // lower ends of the fretwork remain outside the octagonal drum.
     const fret=(bottom,high,w,d0,d1)=>{
       const edge=(offset,y,d)=>k.pt(x+s*(c*d-b*offset),z+s*(b*d+c*offset),y*h)
-      k.n.quad(edge(-w,bottom,d0),edge(w,bottom,d0),edge(w,high,d1),edge(-w,high,d1),trim,T.fret,1,6)
+      k.n.quad(edge(-w,bottom,d0),edge(w,bottom,d0),edge(w,high,d1),edge(-w,high,d1),trim,T.screen,1,6)
     }
     fret(5.448,9.223,.157,.999,.932)
     fret(12.077,15.746,.148,.847,.772)
