@@ -52,6 +52,7 @@ import {chineseDisplay} from './chinese-streets.js'
 import {medinaDisplay} from './medina.js'
 import {cityRoof,raisedRoof} from './city-roofs.js'
 import {localTenant,fascia,storeType} from './regional-signs.js'
+import {hoursBoard} from './russian-signs.js'
 import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
@@ -189,7 +190,7 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
     n.box(q(px,.185),y+2.313,.246,.094,.185,paint,T.wood,u)
   }
   if(kind)tradeTrim(tile,kind,q,u,y,mid,dw,len,color)
-  if(len>5.6&&(name||number)&&rr()<.61&&!face&&!kind){
+  if(len>5.6&&(name||number)&&rr()<.61&&!face&&!kind&&!exterior(regional)){
     // Project a small two-sided blade sign perpendicular to the facade.
     const pos=mid>len/2?.65:len-.65,axis=normal(u)
     const mark=name?name.split(/\s+/u).slice(-2).map(a=>Array.from(a)[0]).join(''):number
@@ -778,7 +779,8 @@ export function building(tile,f){
           (regional.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
-          if(spot){
+          const schedule=spot&&custom&&regional.quarter.region==='ru'&&hoursBoard(tile,door.tags,facade,spot)
+          if(spot&&!schedule){
             const {w,centre}=spot
             n.box(q(centre,.079),y+1.47-w*.75-.044,w+.088,w*1.5+.088,.091,0x563020,T.wood,u)
             poster(n,q(centre,.131),u,y+1.47-w*.75,w,decor.ink,flip,0xf7dab9)

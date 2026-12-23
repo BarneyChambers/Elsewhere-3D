@@ -1,4 +1,6 @@
 import {T} from './mesh.js'
+import {districtFor} from '../Elsewhere/src/districts.js'
+import {enamelPost} from './russian-signs.js'
 import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2,Grid,centerBox} from './geo.js'
 import {weeds,bush} from './flora.js'
 
@@ -244,13 +246,16 @@ function returnGate(tile,plan,a,style,y){
   const p=add(a,out,style.kind==='hedge'?.29:.172)
   const c=plan.r.pick([0x862821,0x224658,0x23473a,0x9d3426])
   const mid=y+style.h*.73,front=add(p,out,.108)
-  tile.base.box(p,mid-.159,.438,.322,.202,c,T.metal,u)
-  tile.base.box(p,mid+.148,.488,.039,.246,scale(c,1.32),T.metal,u)
-  tile.near.box(front,mid+.069,.303,.025,.014,0x1a2726,T.metal,u)
-  if(no)tile.label(add(p,out,.125),facing,mid-.123,.36,.157,no,c,-1)
-  const hinge=add(p,u,.245*v)
-  tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
-  tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  if(districtFor(f.tags)?.region==='ru')enamelPost(tile,plan,a,p,mid,no,c)
+  else{
+    tile.base.box(p,mid-.159,.438,.322,.202,c,T.metal,u)
+    tile.base.box(p,mid+.148,.488,.039,.246,scale(c,1.32),T.metal,u)
+    tile.near.box(front,mid+.069,.303,.025,.014,0x1a2726,T.metal,u)
+    if(no)tile.label(add(p,out,.125),facing,mid-.123,.36,.157,no,c,-1)
+    const hinge=add(p,u,.245*v)
+    tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
+    tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  }
   if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox',null,{post:true})
 }
 export function obstructed(tile,p,r){

@@ -1,0 +1,54 @@
+import {isOpenAt} from '../Elsewhere/src/commerce.js'
+import {storeType} from './regional-signs.js'
+import {T} from './surfaces.js'
+import {add,at,scale} from './geo.js'
+
+const trades={
+  florist:'ЦВЕТЫ',beauty:'САЛОН',optician:'ОПТИКА',convenience:'ПРОДУКТЫ',butcher:'МЯСО',shoes:'ОБУВЬ',
+  hairdresser:'ПАРИКМАХЕРСКАЯ',jewelry:'ЮВЕЛИРНЫЙ',deli:'ГАСТРОНОМ',gift:'ПОДАРКИ',hardware:'ХОЗТОВАРЫ',
+  supermarket:'СУПЕРМАРКЕТ',laundry:'ПРАЧЕЧНАЯ',doctors:'КЛИНИКА',dentist:'СТОМАТОЛОГИЯ',
+  pub:'ПАБ',bar:'БАР',fast_food:'БИСТРО',ice_cream:'МОРОЖЕНОЕ',restaurant:'РЕСТОРАН',bakery:'ПЕКАРНЯ'
+}
+export function russianTrade(type,tags,seed){
+  if(type==='restaurant'||type==='fast_food'){
+    if(tags?.cuisine==='pizza')return 'ПИЦЦЕРИЯ'
+    const name=tags?.name?.match(/(?:^|\s)(кафе|траттория|столовая|ресторан|трактир|бистро)(?:\s|$)/iu)
+    if(name)return name[1].toUpperCase()
+  }
+  return trades[type]||storeType('ru',type,seed)
+}
+
+const days={Mo:'ПН',Tu:'ВТ',We:'СР',Th:'ЧТ',Fr:'ПТ',Sa:'СБ',Su:'ВС'}
+// The atlas owns schedules. Preserve the published intervals, including
+// overnight service, split shifts and the later closing time on weekends.
+export function hoursBoard(tile,tags,{q,u,flip,y},{centre,w}){
+  const text=tags?.opening_hours
+  if(!text||isOpenAt(tags,{day:0,minutes:0})===null)return
+  const rows=text==='24/7'?['КРУГЛОСУТОЧНО']:
+    text.replace(/Mo|Tu|We|Th|Fr|Sa|Su/g,key=>days[key]).replaceAll('-','–').split(/;\s*|,(?=\d)/)
+  if(rows.length>3||rows.some(s=>/[a-z]/i.test(s)||s.length>21))return
+  const frame=0x293a3c,blue=0x235369,ivory=0xe4dbbf
+  const span=Math.min(.815,w),step=span*.186,h=step*(1.76+rows.length)
+  const top=y+1.55+h*.5
+  tile.base.box(q(centre,.091),top-h,span+.084,h,.173,frame,T.metal,u,true)
+  tile.label(q(centre,.186),u,top-step*1.43,span,step*1.2,'РЕЖИМ РАБОТЫ',blue,flip,{ink:ivory})
+  for(let i=0;i<rows.length;i++)
+    tile.label(q(centre,.186),u,top-step*(2.49+i),span,step,rows[i],ivory,flip,{ink:frame})
+  return true
+}
+
+// The letterbox keeps its real gatepost, house number and pickup point.
+// Two short welded brackets span the extra setback at a clipped hedge.
+export function enamelPost(tile,{u,out,facing},post,p,mid,no,colour){
+  const m=tile.base,n=tile.near
+  const blue=colour===0x23473a?0x356964:colour===0x224658?0x28547b:0x365c79
+  const q=(x,z)=>add(add(p,u,x),out,z)
+  for(const h of [mid-.136,mid+.112])
+    m.beam(at(post,h),at(q(0,-.06),h),.037,0x343a39,T.metal,4)
+  m.box(p,mid-.209,.386,.406,.187,blue,T.enamel,u,true)
+  m.box(p,mid+.191,.416,.035,.218,scale(blue,1.24),T.metal,u,true)
+  n.panel(q(0,.099),u,mid+.076,.292,.039,0x18222a,T.solid)
+  n.box(q(0,.12),mid+.108,.327,.032,.069,scale(blue,1.46),T.metal,u,true)
+  n.panel(q(.124,.101),u,mid-.021,.037,.041,0xb0966c,T.brass)
+  if(no)tile.label(q(0,.106),facing,mid-.162,.231,.133,no,blue,-1,{ink:0xe7ebe5})
+}

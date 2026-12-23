@@ -1,7 +1,8 @@
 import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {loggiaStack} from './russian-loggias.js'
-import {storeType,streetSigns} from './regional-signs.js'
+import {streetSigns} from './regional-signs.js'
+import {russianTrade} from './russian-signs.js'
 import {estatePlan} from './russian-panels.js'
 
 const paint=[0x647e76,0x3d6364,0x984e3b,0x58778e,0x4e5757,0x7b654b]
@@ -141,7 +142,7 @@ function shop(tile,a,w,plan){
   if(w.gap<1.376||w.levels<2||len<5.9)return
   const x=plan.series%2?.432:len-.432,z=y+dy+.227
   const depth=Math.min(w.gap*.87,1.645),field=plan.seed%2?0x235563:0x823b2d
-  const title=storeType('ru',w.type,a.seed)
+  const title=russianTrade(w.type,w.door?.tags,a.seed)
   const m=tile.base,n=tile.near
   m.panel(q(len*.5,.086),u,z-.044,len,.118,plan.concrete,T.slab)
   m.box(q(x,depth*.5),z+.131,.093,.139,depth,steel,T.metal,u,true)
@@ -160,13 +161,10 @@ function openings(tile,w,plan){
     if(level>4||retail||level>=plan.start&&plan.stacks.some(b=>b.first<=k&&b.last>k))continue
     const margin=Math.min(span+.237,plan.step-.328)
     const metal=roll(plan.seed,level*97+k)>.38?plan.concrete:0x838581
-    n.panel(q(x,.161),u,base-.117,margin,.103,metal,T.metal)
+    const worn=plan.wear>.18&&roll(plan.seed,level*103+k+241)<plan.wear+.116
+    n.panel(q(x,.161),u,base-.117,margin,.103,worn?scale(metal,.77):metal,worn?T.rust:T.metal,margin,.121)
     n.flat(q(x,.087),u,base-.015,margin,.151,metal,T.metal)
     n.panel(q(x,.118),u,base+h+.017,margin,.117,plan.masonry?plan.concrete:0x898880,T.slab)
-    if(plan.wear>.18&&roll(plan.seed,level*103+k+241)<plan.wear+.116){
-      const d=roll(plan.seed,k)>.5?1:-1
-      n.panel(q(x+d*span*.41,.086),u,base-.435,.37,.386,0x6f675a,T.grime)
-    }
   }
 }
 
