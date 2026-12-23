@@ -6,6 +6,7 @@ import {marketShade,pointedArch} from './arabian-souk.js'
 import {marketRoof} from './arabian-market-roofs.js'
 import {squareEave} from './arabian-eaves.js'
 import {laneWindow} from './arabian-lanes.js'
+import {carriageBays} from './arabian-carriage-walls.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
 import {partyRoof} from './arabian-party-roofs.js'
@@ -279,6 +280,7 @@ export function courtyardWall(tile,f,a,w){
   if(!w.dock&&(port||hill)&&w.roof?.rise&&w.gap<.873)partyRoof(a,f,w,tile.blocks,tile)
   if(w.gap<.311||w.dock)return
   const lane=laneWindow(tile,f,a,w,finish)
+  if(w.home&&!w.front)carriageBays(tile,f,a,w,finish)
   if(port||hill){
     const used=port?portFace(tile,a,w,f):hillFace(tile,a,w,finish,f)
     for(const o of w.windows){

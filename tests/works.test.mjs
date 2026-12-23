@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
-import {add,centerBox,dist,hash,heading,inShape,normal,sub,tile,unit} from '../src/geo.js'
-import {Batch,T} from '../src/mesh.js'
+import {add,centerBox,dist,hash,heading,inShape,middle,normal,rect,sub,tile,unit} from '../src/geo.js'
+import {Batch,STRIDE,T} from '../src/mesh.js'
 import {roofPlan,skyline} from '../src/roofline.js'
-import {worksRoof} from '../src/roof-works.js'
+import {roofBays,worksPlan,worksRoof} from '../src/roof-works.js'
+import {roofClear,roofHeight} from '../src/roof-height.js'
 import {withinReach,vicinity} from '../src/vicinity.js'
 
 const origin=[-3721083.3,8773124.6]
@@ -43,6 +44,43 @@ test('rooftop equipment fits the actual footprint and its height matches the dis
     assert.equal(mock.outlets.length,Number(t.type==='stack'))
   }
   assert.deepEqual([...kinds].sort(),['mast','northlight','plant','stack','tank'])
+})
+
+test('north lights keep the 486 mm curb, roof pitches and walking surface across the skyline fade',()=>{
+  const top=179.617,p=add(origin,[17,-23])
+  for(const [building,u,clearance] of [
+    ['industrial',[.6,.8],6.45],['warehouse',[0,1],10.1],['industrial',[-.8,.6],15.49]
+  ]){
+    const t=worksPlan({id:building+'/1',tags:{building}},p,u,clearance)
+    assert.equal(t.type,'northlight')
+    const base=new Batch(origin),near=new Batch(origin)
+    worksRoof({base,near},t,top)
+    // The panorama omits the metal ridge caps. Expand its actual indices,
+    // including reused corners and a nonzero offset into the sector mesh.
+    const key=(x,y,z)=>[x,y,z].map(Math.fround).join('/')
+    const ids=new Map(),points=new Map(),indices=[]
+    skyline({utility:t},top,origin,(x,y,z)=>{
+      const k=key(x,y,z)
+      if(!ids.has(k)){ids.set(k,ids.size*2+7);points.set(ids.get(k),k)}
+      return ids.get(k)
+    },indices)
+    const {data}=base
+    const street=base.indices.filter(i=>data[i*STRIDE+8]!==T.metal)
+    assert.equal(indices.length,18*t.count+24)
+    const corner=i=>key(...data.subarray(i*STRIDE,i*STRIDE+3))
+    assert.deepEqual(indices.map(i=>points.get(i)),street.map(corner))
+    const curb=street.filter(i=>data[i*STRIDE+8]===T.slab).map(corner)
+    const ends=rect(p,t.u,t.half*2,t.depth).flatMap(([x,z])=>
+      [top,top+.486].map(y=>key(x-origin[0],y,z-origin[1])))
+    assert.deepEqual(new Set(curb),new Set(ends))
+    const room={p:rect(p,t.u,t.half*2+6,t.depth+6),top,roof:{...t,shape:t.type}}
+    roofBays(t,(a,b,l,h,c,d)=>{
+      const eave=middle(a,b),ridge=middle(l,h),glass=middle(ridge,middle(c,d))
+      assert(Math.abs(roofHeight(room,eave)-top-.486)<1e-6)
+      assert(Math.abs(roofHeight(room,ridge)-top-t.apex)<1e-6)
+      assert(roofClear(room,middle(eave,ridge))&&!roofClear(room,glass))
+    })
+  }
 })
 
 test('roof felt follows a turned wall even on a roof with a courtyard',()=>{
