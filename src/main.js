@@ -866,7 +866,7 @@ class App{
     this.treated=this.circuitResult=null
     if(id==='pack'&&this.panelId!=='pack')this.packScope=null
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.recipeSearch='';this.recipeHistory=[]
+    this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -1329,6 +1329,7 @@ class App{
     else if(cmd==='workbench'&&this.panelId==='loot')this.show('craft',{group:'Workbench'})
     else if(cmd==='markField'&&this.panelId==='map')this.show('journal',{group:'Field'})
     else if(cmd==='openTrades'&&this.panelId==='craft')this.show('journal',{group:'Trades'})
+    else if(cmd==='planMeal'&&this.panelId==='journal')this.show('craft',{group:'Cooking',mealFilter:'balance'})
     else if(cmd==='tradeRecipes'&&this.panelId==='journal')this.show('craft',{group:'Trades'})
     else if(cmd==='trail'&&this.panelId==='journal'&&this.group==='Add-ons'){
       if(k==='open'){$('trailFile').click();return}
@@ -1447,6 +1448,11 @@ class App{
       }
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
+    else if(this.panelId==='craft'&&this.group==='Cooking'&&cmd==='mealFilter'){
+      this.mealFilter=k;this.selected=null;panel(this)
+      $('panel').querySelector('.recipes .list').scrollTop=0
+      $('panel').querySelector('.mealFilters [aria-pressed="true"]').focus({preventScroll:true})
+    }
     else if(this.panelId==='craft'&&cmd==='recipe'){
       if(!followRecipe(this,k,$('panel').querySelector('.recipes .list').scrollTop))return
       panel(this)
