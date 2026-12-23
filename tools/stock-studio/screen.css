@@ -132,3 +132,31 @@ dialog form{float:right}
 }
 #credits{background:none;border:0;font-size:14px;color:var(--faint);padding:5px 8px 11px}
 @media(max-width:760px){nav{max-height:380px}}
+
+/* The optional survey is read-only, including while a draft is open. */
+.settings[hidden],.modes [hidden]{display:none}
+.modes button{padding-inline:6px}
+.jump{display:block;width:100%;margin:0 0 18px;color:var(--gold);background:#203741}
+.coverage{padding:15px 0 4px;border-block:1px solid var(--line);font-size:17px}
+.coverage small,.trace small{color:var(--mint)}
+.traceTitle{display:flex;align-items:center;gap:17px;margin:9px 0 24px}
+.traceTitle .painted{width:70px}
+.traceTitle h2{margin:0;min-width:0}
+.heavy{color:var(--gold);border-left:3px solid currentColor;padding-left:14px}
+.trace{position:relative;background:#122f3a;overflow-wrap:anywhere;border:1px solid #314c55;border-radius:8px;padding:18px;margin-bottom:16px}
+.trace h3{margin-top:8px}
+.trace p:empty{display:none}
+.trace p{margin:5px 0 13px}
+.trace code{display:block;margin-top:6px;color:#c7d7d2;line-height:1.5;overflow-wrap:anywhere;white-space:normal}
+.location{padding:14px 16px;border-radius:4px;background:#0b2029;color:var(--faint);font-size:16px}
+.location b{color:var(--gold);display:block;font-size:18px}
+.location code{margin:3px 0}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,206px),1fr));gap:7px;margin-top:12px}
+.inputs button{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;text-align:left;background:#0c242d;color:var(--gold)}
+.inputs button b{font-size:20px;line-height:1}
+.inputs button span{flex:1;min-width:0;color:var(--text);overflow-wrap:anywhere}
+@media(max-width:760px){
+ .trace{padding:14px}
+ .traceTitle .painted{width:54px}
+ .traceTitle{gap:12px;margin-bottom:15px}
+}

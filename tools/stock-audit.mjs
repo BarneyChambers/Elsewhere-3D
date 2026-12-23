@@ -89,13 +89,17 @@ export function checkSource(f,bag,seed=0){
   }
 }
 
-export function survey(radius){
+export function survey(radius,examples){
   const sectors=new Map(),visits=new Map(),reached=new Set(),keepsakes=new Set()
   for(const [name,{seed,point,parcel}] of buildingVisits){
     if(!sectors.has(seed))sectors.set(seed,new Set())
     const [x,z]=point.map(tile)
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
+  }
+  for(const [seed,cells] of Object.entries(examples?.extra??{})){
+    if(!sectors.has(seed))sectors.set(seed,new Set())
+    for(const [i,j] of cells)sectors.get(seed).add(i+','+j)
   }
   const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},restaurants:{},merchants:{},offered:{},requested:{},harvests:{},transport:{},launchers:[]}
   for(const [seed,tiles] of sectors){
@@ -133,6 +137,7 @@ export function survey(radius){
         report.requested[wanted]=(report.requested[wanted]||0)+1
         for(const id of Object.keys(shelf)){
           assert.ok(!restricted(id)&&!items[id].exclusive&&!items[id].costume&&!items[id].souvenir,f.id+' · '+id)
+          examples?.observe('buy',f,id,shelf[id])
           report.offered[id]=(report.offered[id]||0)+1
         }
       }
@@ -173,6 +178,7 @@ export function survey(radius){
       const source=report.sources[group]??={fixtures:0,units:0,guns:0,ammo:0,explosives:0,launchers:0}
       source.fixtures++
       for(const [id,n] of Object.entries(bag)){
+        examples?.observe('search',f,id,n)
         source.units+=n
         report.items[id]=(report.items[id]||0)+n
         if(guns[id])source.guns+=n
@@ -186,10 +192,11 @@ export function survey(radius){
     }
     for(const xy of tiles){
       const sector=land.generate(...xy.split(',').map(Number),0,'survival')
+      examples?.enter(seed,xy,sector)
       report.sectors++
       for(const f of sector.containers)inspect(f)
       for(const v of [...sector.vehicles,...sector.cycles??[]]){
-        inspect({...manifest(v),capacity:luggageLimit(v),name:'Parked vehicle'})
+        inspect({...manifest(v),p:v.p,capacity:luggageLimit(v),name:'Parked vehicle'})
       }
       for(const r of sector.rooms){
         if(rooms.has(r.id))continue

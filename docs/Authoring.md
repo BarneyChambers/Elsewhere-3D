@@ -48,6 +48,16 @@ Use the fixture's stable ID, purpose and fittings. Display names and address str
 
 Run `pnpm test tests/stock-sources.test.mjs tests/workwear.test.mjs tests/content-catalogue.test.mjs` and `pnpm stock:check`. The latter generates actual world sectors for the building visits and checks each finished bag. For a release, `pnpm stock:check --districts` includes a ring of neighbouring sectors and checks all visits. Add `--json` for unit counts by item, totals by source and the identities of cases carrying launchers. The survey covers surface rooms, their first upper floor, street fixtures and underground containers. It excludes scripted missions, corpses and previously searched containers.
 
+### Trace a route to every item
+
+Run `pnpm stock:paths` before release. [The acquisition check](../tools/stock-paths.mjs) regenerates the visit districts and extra equipment counters, underground cases and a weather station from the pinned atlas. It runs the same restrictions on every result. These extra sites deliberately sample the rarest stock. Use the ordinary district report for comparisons between builds.
+
+Run `pnpm stock:paths --studio` to open the same evidence alongside the drop tables in **dist/Stock review.html**. Choose **Paths** and search by item, ID, job or seed. Open any ingredient to trace it back another step. Use Back to return to the previous item. **View item and odds** opens a repeatable supply table when there is one. Examples always show the starting game data, even with a balance draft open. The smaller `pnpm stock:studio` tool omits the sampled locations.
+
+Use `pnpm stock:paths --json` to see the first route and alternatives per item. A search records the seed, generating sector, position, fixture ID, units and any reserve depth. A sale needs a real offer, a successful price and pack check, and a reachable source of coins. The [controlled simulations](../tools/stock-actions.mjs) cover day one infected pockets, worn pieces, costumes, open-ground materials and all recipe keys. The check also attempts to take each item with an empty starting pack and equip each slotted piece directly. For example, put the bomb disposal suit on straight from its source to use the extra capacity it grants.
+
+A recipe can introduce its result only after every input has a route. The first lesson requires a field manual. A cycle with no starting supply fails. When a new item is missing, fix the gameplay source or demonstrate an actual roll by extending the survey. Keep positions in developer tools only. Reachability here spans seeds and independent runs. It does not measure the odds of a whole list on one trip, validate the walk to every door or guarantee a given job at a particular address.
+
 Run [the wardrobe coverage test](../tests/worn-layers.test.mjs) when adding garments. It visits seeded encounters in different climates, checks physical stores, fits every new specialist item, and exercises full crew equipment through saving and shared games. Add a spare to an appropriate department for a cut without a source. Spares have a 32% chance per eligible drawer and never displace required uniform pieces.
 
 ### Preserve a harvest

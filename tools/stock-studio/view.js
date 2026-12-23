@@ -3,19 +3,23 @@ import {stamp} from '../../src/inventory-art.js'
 import {esc} from '../../src/icons.js'
 import {sourceIndex} from '../../src/stock/sources.js'
 import {study,forecast} from './model.js'
+import {routes,filters,searchTerms,traceView,sampleNotes} from './traces.js'
 
 const $=id=>document.getElementById(id)
 const lab=study(JSON.parse($('data').textContent))
+const report=JSON.parse($('examples').textContent)
 const inventory=Object.values(items)
 const tables=[...lab.sources.values()]
 const leads=sourceIndex()
 const sorted=(a,b)=>a.name.localeCompare(b.name,'en')||String(a.ref??a.id).localeCompare(b.ref??b.id,'en')
 inventory.sort(sorted)
 tables.sort(sorted)
-const normal=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+const normal=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const terms=new Map()
 for(const it of inventory)terms.set(it,normal([it.name,it.id,it.group].join(' ')))
 for(const t of tables)terms.set(t,normal([t.type,t.name,t.key,t.description,...[...t.goods.keys()].map(id=>terms.get(items[id]))].join(' ')))
+const pathTerms=new Map()
+if(report)for(const it of inventory)pathTerms.set(it,terms.get(it)+' '+normal(routes(report,it.id).map(searchTerms).join(' ')))
 const pct=p=>p<=1e-12?'0%':p>=1-1e-12?'100%':p<.001?'&lt;0.1%':p>.999?'&gt;99.9%':+(p*100).toFixed(1)+'%'
 const pretty=n=>Number(n.toFixed(3))
 const meter=p=>`<b class="meter">${pct(p)}<i style="--chance:${(100*p).toFixed(3)}%"></i></b>`
@@ -46,23 +50,32 @@ function pick(t,id){
   if(matchMedia('(max-width:760px)').matches)$('work').scrollIntoView()
 }
 function switchMode(next){
+  const changeView=next==='paths'||mode==='paths'
   mode=next
   limit=50
   const sources=mode==='sources'
   $('sources').setAttribute('aria-pressed',sources)
-  $('items').setAttribute('aria-pressed',!sources)
+  $('items').setAttribute('aria-pressed',next==='items')
+  $('paths').setAttribute('aria-pressed',next==='paths')
+  document.querySelector('.settings').hidden=next==='paths'
+  if(changeView)editing=false
   const types=new Set(sources?tables.map(t=>t.type):inventory.map(i=>i.group))
   const options=sources?[['All sources',''],['Editable weights','edit'],['Changed tables','changed']]:
-    [['All items',''],['With rates','rates'],['Source notes only','notes']]
+    next==='paths'?[['All paths',''],...filters]:[['All items',''],['With rates','rates'],['Source notes only','notes']]
   $('category').replaceChildren(...options.map(row=>new Option(...row)),...[...types].sort().map(k=>new Option(k,k)))
-  list()
+  if(changeView){
+    render()
+    $('work').scrollTop=$('study').scrollTop=0
+  }else list()
 }
 function list(){
   const words=normal($('query').value).split(' ')
   const group=$('category').value,sources=mode==='sources'
+  const paths=mode==='paths',index=paths?pathTerms:terms
   const visible=(sources?tables:inventory).filter(row=>{
-    if(!words.every(w=>terms.get(row).includes(w)))return false
+    if(!words.every(w=>index.get(row).includes(w)))return false
     if(!group)return true
+    if(group.startsWith('route/'))return routes(report,row.id).some(r=>r.kind===group.slice(6))
     if(group==='changed')return lab.drafts.has(row.ref)
     if(group==='edit')return !!row.original
     if(group==='rates'||group==='notes')return lab.byItem.has(row.id)===(group==='rates')
@@ -76,17 +89,24 @@ function list(){
   const rows=visible.slice(0,limit).map(row=>{
     const id=sources?(row===source?focus:row.goods.keys().next().value):row.id
     const current=sources?row===source:row.id===focus
-    const attr=sources?'source':'item'
+    const attr=sources?'source':paths?'trace':'item'
     const label=sources?row.type:row.group
+    const count=sources?row.goods.size:paths?routes(report,id).length:lab.byItem.get(id)?.length||'–'
     return `<button class="entry" data-${attr}="${esc(row.ref??id)}" aria-current="${current}">
       ${stamp(id)}<span>${esc(row.name)}<small>${esc(label)} ${lab.drafts.has(row.ref)?' · Edited':''}</small></span>
-      <b>${sources?row.goods.size:lab.byItem.get(id)?.length||'–'}</b></button>`
+      <b>${count}</b></button>`
   })
   $('rows').innerHTML=(rows.join('')||'<p>No matches. Try a shorter word or another category.</p>')+
     (visible.length>limit?'<button id="more">Show more</button>':'')
 }
-$('sources').onclick=()=>switchMode('sources')
-$('items').onclick=()=>switchMode('items')
+function showMode(next){
+  if(mode==='paths'&&next!=='paths'&&location.hash.startsWith('#path='))history.replaceState(null,'',location.href.split('#')[0])
+  switchMode(next)
+}
+$('sources').onclick=()=>showMode('sources')
+$('items').onclick=()=>showMode('items')
+$('paths').hidden=!report
+$('paths').onclick=()=>trace(focus,false)
 $('query').oninput=$('category').onchange=()=>{limit=50;list();$('rows').scrollTop=0}
 
 function change(t,id,amount){
@@ -133,6 +153,7 @@ function editor(){
     <button id="reset-source">Reset this table</button></div>`
 }
 function view(){
+  if(mode==='paths')return traceView(report,focus)
   if(!source)return `<small>${esc(items[focus].group)}</small><h2>${esc(items[focus].name)}</h2>
     <p>This item has source notes. Its acquisition rules are outside the repeatable tables in this view.</p>${notes(true)}`
   return `<div class="title"><div><small>${esc(source.type+' / '+source.key)}</small><h2>${esc(source.name)}</h2></div>
@@ -156,8 +177,12 @@ function histogram(dist){
 }
 function side(){
   const item=items[focus]
-  const top=`<div class="item">${stamp(focus)}<div><small>${esc(item.group)}</small><h3>${esc(item.name)}</h3>
+  let top=`<div class="item">${stamp(focus)}<div><small>${esc(item.group)}</small><h3>${esc(item.name)}</h3>
     <code>${esc(focus)} · ${item.weight} kg</code></div></div>`
+  if(report){
+    if(mode==='paths')return top+'<button class="jump" data-compare="'+esc(focus)+'">View item and odds →</button>'+sampleNotes(report)+notes()
+    top+='<button class="jump" data-trace="'+esc(focus)+'">Trace this item →</button>'
+  }
   if(!source)return top+`<p>${esc(item.note)}</p>`
   const current=rate(source,focus)
   const others=lab.byItem.get(focus).filter(t=>t!==source).map(t=>({t,p:rate(t,focus).chance})).sort((a,b)=>b.p-a.p||sorted(a.t,b.t))
@@ -206,18 +231,44 @@ $('detail').onchange=e=>{
     render()
   }else list()
 }
+function bestSource(id){
+  const sources=lab.byItem.get(id)??[]
+  return sources.map(t=>({t,p:rate(t,id).chance})).sort((a,b)=>b.p-a.p)[0]?.t
+}
+function trace(id,scroll=true){
+  if(!report||!Object.hasOwn(report.paths,id))return
+  source=bestSource(id)
+  focus=id
+  if(mode!=='paths')switchMode('paths')
+  else render()
+  if(location.hash!=='#path='+id)location.hash='path='+id
+  $('work').scrollTop=$('study').scrollTop=0
+  if(scroll){
+    $('detail').setAttribute('tabindex','-1')
+    $('detail').focus({preventScroll:true})
+    if(matchMedia('(max-width:760px)').matches)$('detail').scrollIntoView()
+  }
+}
+function followLink(){
+  const id=location.hash.slice(6)
+  if(location.hash.startsWith('#path=')&&(id!==focus||mode!=='paths'))trace(id)
+  else if(!location.hash&&mode==='paths')switchMode('items')
+}
 document.addEventListener('click',e=>{
   const button=e.target.closest('button')
   if(!button)return
   const d=button.dataset
   if(d.source){
+    if(mode==='paths')showMode('sources')
     const t=lab.sources.get(d.source)
     $('review').close()
     pick(t,t.goods.has(focus)?focus:t.goods.keys().next().value)
+  }else if(d.trace)trace(d.trace)
+  else if(d.compare){
+    showMode('items')
+    pick(bestSource(d.compare),d.compare)
   }else if(d.item){
-    const sources=lab.byItem.get(d.item)??[]
-    const best=sources.map(t=>({t,p:rate(t,d.item).chance})).sort((a,b)=>b.p-a.p)[0]?.t
-    pick(best,d.item)
+    pick(bestSource(d.item),d.item)
   }else if(d.focus){
     focus=d.focus
     for(const b of $('detail').querySelectorAll('[data-focus]'))b.closest('tr').setAttribute('aria-selected',b===button)
@@ -268,6 +319,7 @@ $('file').onchange=async()=>{
     if(file.size>16*1024*1024)throw Error('Choose a catalogue under 16 MB.')
     lab.reopen(JSON.parse(await file.text()))
     const next=lab.sources.get(lab.drafts.keys().next().value)??source
+    if(mode==='paths')showMode('sources')
     if(next)pick(next,next.goods.has(focus)?focus:next.goods.keys().next().value)
     else render()
     notice('Opened '+file.name)
@@ -275,3 +327,7 @@ $('file').onchange=async()=>{
 }
 switchMode(mode)
 render()
+if(report){
+  addEventListener('hashchange',followLink)
+  followLink()
+}
