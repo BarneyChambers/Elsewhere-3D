@@ -1,10 +1,11 @@
 import {add,at,dist,middle,sub,unit} from './geo.js'
 import {T} from './mesh.js'
 import {arabianCourt,innerFinish,innerPlant} from './arabian-courts.js'
+import {courtPaving,courtPot} from './chinese-courts.js'
 
 // The atlas reverses the four points of the court. Work in the local frame
 // of that void, independently of the angle and frontage of the entire lot.
-export function enclosedCourt(tile,f,d,y,passage=true){
+export function enclosedCourt(tile,f,d,y,passage=true,court){
   const p=f.holes?.[0]
   if(d.plan!=='ring'||p?.length!==4)return
   const w=dist(p[0],p[1]),h=dist(p[0],p[3])
@@ -16,15 +17,18 @@ export function enclosedCourt(tile,f,d,y,passage=true){
   const stone=finish?0xe7cfaa:garden?0xe5d7bc:gallery?0xc18b62:0xa99781
   const border=finish?finish.glaze:garden?0x157778:gallery?0x784435:0x71655a
   const material=garden?T.ceramic:T.ashlar
-  m.box(center,y-.155,w,.156,h,border,material,u)
   const a=Math.min(.93,w*.14,h*.14)
   const width=w-2*a,depth=h-2*a
-  n.box(center,y+.001,w-.37,.013,h-.37,stone,material,u)
-  // A double course of inlaid paving follows each return.
-  for(const sign of [-1,1]){
-    for(const delta of [0,.082]){
-      n.box(q(sign*(width/2+delta),0),y+.014,.044,.008,depth+2*delta,border,material,u)
-      n.box(q(0,sign*(depth/2+delta)),y+.014,width+2*delta,.008,.044,border,material,u)
+  if(court)courtPaving(tile,court,{q,u,w,h,width,depth,center,y})
+  else{
+    m.box(center,y-.155,w,.156,h,border,material,u)
+    n.box(center,y+.001,w-.37,.013,h-.37,stone,material,u)
+    // A double course of inlaid paving follows each return.
+    for(const sign of [-1,1]){
+      for(const delta of [0,.082]){
+        n.box(q(sign*(width/2+delta),0),y+.014,.044,.008,depth+2*delta,border,material,u)
+        n.box(q(0,sign*(depth/2+delta)),y+.014,width+2*delta,.008,.044,border,material,u)
+      }
     }
   }
   if(gallery){
@@ -61,11 +65,14 @@ export function enclosedCourt(tile,f,d,y,passage=true){
     }
   }
   const plant=(p,s)=>{
-    n.pole(p,y+.02,s*.42,s*.27,0x955e43,T.clay,8,s*.33)
-    n.pole(p,y+.44*s,s*.8,.05,0x694a2e,T.bark,5,.035)
-    for(let i=0;i<5;i++){
-      const b=add(p,[Math.cos(i*2.4),Math.sin(i*2.4)],s*.181)
-      n.pole(b,y+s*(.88+i*.074),s*.48,s*.243,i%2?0x627538:0x3e653d,T.leaf,6,.063)
+    if(court)courtPot(tile,court,p,y,s,u)
+    else{
+      n.pole(p,y+.02,s*.42,s*.27,0x955e43,T.clay,8,s*.33)
+      n.pole(p,y+.44*s,s*.8,.05,0x694a2e,T.bark,5,.035)
+      for(let i=0;i<5;i++){
+        const b=add(p,[Math.cos(i*2.4),Math.sin(i*2.4)],s*.181)
+        n.pole(b,y+s*(.88+i*.074),s*.48,s*.243,i%2?0x627538:0x3e653d,T.leaf,6,.063)
+      }
     }
     if(finish)innerPlant(n,p,y+1.132*s,s,finish)
     tile.solid(p,p,y,1.34*s,null,s*.3)

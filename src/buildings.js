@@ -32,6 +32,8 @@ import {wallPipe} from './wall-rain.js'
 import {recess,shadeCode,shadeSalt,shadeUV} from './window-dressing.js'
 import {enclosedCourt} from './aat-courts.js'
 import {innerCasement} from './arabian-courts.js'
+import {pavedWell,courtProfile,courtEaves} from './chinese-court-roofs.js'
+import {courtWall} from './chinese-courts.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -554,7 +556,9 @@ export function building(tile,f){
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
   const elevated=fabric?.foundation==='piers'||fabric?.foundation==='posts'
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
+  const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
   for(const ring of [ps,...(f.holes||[])]){
+    const well=court&&ring!==ps
     const flip=(area(ring)>0?-1:1)*(ring===ps?1:-1)
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length],len=dist(a,b)
@@ -655,8 +659,8 @@ export function building(tile,f){
       }
       const custom=districtFace&&ring===ps&&len>=2.62
       const localFace=!hall&&(local||custom)&&ring===ps&&len>=2.62
-      if(!glazed&&!localFace&&!round&&!hall)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
-      if(home&&!localFace&&!round){
+      if(!glazed&&!localFace&&!round&&!hall&&!well)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(home&&!localFace&&!round&&!well){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
@@ -771,6 +775,7 @@ export function building(tile,f){
           }
         }
       }
+      if(well)courtWall(tile,court,{q,u,len,y,dy,levels,top,windows:cuts,passage})
       const posts=notice&&fabric?[]:undefined
       if(custom){
         const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric,roof:plan}
@@ -850,7 +855,8 @@ export function building(tile,f){
   if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
   if(round)roundFrame(tile,f,fabric,y,top,style)
-  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y,accessible&&home)
+  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y,accessible&&home,court)
+  if(court)courtEaves(tile,f.holes[0],court,top)
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)

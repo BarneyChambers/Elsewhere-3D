@@ -2,6 +2,7 @@ import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,ran
 import {blendApproaches,refuge} from './roundabout-paving.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
 import {parkPaving} from './chinese-park-paving.js'
+import {pavedWell} from './chinese-court-roofs.js'
 import {marketInlay} from './chinese-market-paving.js'
 import {cityAt} from './regions.js'
 
@@ -941,7 +942,8 @@ export function paint(tile,res=1024) {
   }
   const shadeBox=pad(tile.box,3)
   for(const f of fs)if(f.kind==='area'&&f.tags.building&&hits(shadeBox,f.box)){
-    const p=path(f,o);ctx.setLineDash([])
+    // The stone platform in a housing well covers the grass roots too.
+    const p=path(f,o,pavedWell(f)?[f.p]:undefined);ctx.setLineDash([])
     for(const [size,c] of [[3.8,231],[1.9,201],[.62,147]]){
       ctx.strokeStyle='rgb(255,'+c+',255)';ctx.lineWidth=size;ctx.stroke(p)
     }
