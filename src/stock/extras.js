@@ -9,6 +9,7 @@ import {salesFittings} from './specialties.js'
 
 const delivery={clothes:1,office:5,coffee:3,auto:0,electronics:7,hardware:2,gift:4,grocery:6}
 const shelves=new Set(salesFittings)
+export const bonusChances={keeps:.014,extraLuggage:.3,wild:.41,consignment:.079}
 export const mementos=['watch','binoculars','camera','compass']
 export const homeDeliveries=['slides','shortbread','bell','orange','roadbook','parcel']
 export const travel={car:['roadbook','toolroll','toolbox','flask','roadbook'],bag:['postbag','bell','parcel','slides','silk']}
@@ -69,19 +70,19 @@ export function rollExtras(f,pool,plan,result,seed,stock){
       stock(choice,choice==='coins'?r.int(2,6):1)
     }
     if(plan.till&&!result.coins)stock('coins',r.int(1,4))
-    if(plan.keeps&&r()<.014)stock(r.pick(plan.keeps))
+    if(plan.keeps&&r()<bonusChances.keeps)stock(r.pick(plan.keeps))
     if(plan.storage){
       const bonus=storageBonus(f.stockId??f.id,'clothes',seed)
       if(bonus)stock(bonus)
     }
-  }else if(plan.wild&&r()<.41){
+  }else if(plan.wild&&r()<bonusChances.wild){
     const id=r.pick(plan.wild);stock(id,id==='coins'?r.int(1,4):1)
   }
   if(plan.products){
     const line=hash((f.room||f.id.replace(/\/(dispatch|shelf)$/,''))+'/line',seed)&1
     stock(plan.products[f.fitting==='dispatch'?1-line:line])
   }else if(plan.travel&&r()<plan.travelChance)stock(r.pick(plan.travel))
-  else if(plan.consignment&&r()<.079)stock(r.pick(plan.consignment))
+  else if(plan.consignment&&r()<bonusChances.consignment)stock(r.pick(plan.consignment))
 }
 
 export function rollCargo(f,plan,seed,stock){

@@ -87,6 +87,7 @@ export function cargoFor(f){
   const shop=Number.isInteger(f.operator)?companies[f.operator]:undefined
   if(personal||shop)return {personal,shop}
 }
+export const cargoProductChance=.568
 export function deliveryStock(f,stock,seed,cargo=cargoFor(f)){
   if(cargo?.personal){
     const packed=random(hash(f.id+'/keepsake',seed))
@@ -96,7 +97,7 @@ export function deliveryStock(f,stock,seed,cargo=cargoFor(f)){
   if(!shop)return
   const r=random(hash(f.id+'/dispatch',seed))
   stock(r.pick(shop.stock))
-  if(f.vehicle||r()<.568)stock(r.pick(shop.products))
+  if(f.vehicle||r()<cargoProductChance)stock(r.pick(shop.products))
 }
 
 // The initial freight is part of the vehicle's mass even before the first

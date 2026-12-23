@@ -114,7 +114,7 @@ export function supplyGuide(app){
   const restore=preparePanel(host,state.list?'shopping':'supplies')
   const posted=state.list?parcelLeads(g):null
   const plan=state.list&&g.shopping?.length?shoppingPlan(g):null
-  const planner=plan?stopPlanner(plan,posted):null
+  const planner=plan?stopPlanner(plan,posted,g.skill('forage')):null
   const run=plan?shopRun(g,plan):null
   if(planner)state.near??=preferNear(g)
   let find=supplyFinder(g,planner?.visit),leads,parcels,offers=state.list?null:nearbyOffers(g)

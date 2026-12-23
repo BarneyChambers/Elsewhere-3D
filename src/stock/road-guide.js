@@ -74,14 +74,14 @@ function parked(g,identify){
     const name=[...new Set([title,body.name,company?.name].filter(Boolean))].join(' · ')
     const tags=[badge,body.name,company?.name,vehicleStock[line].name].filter(Boolean).map(plain)
     const target={key:f.id,p:v.p.slice(),distance,name,vehicle:bike?'luggage':'boot'}
-    offers.push({target,tags,ids:identify(f)})
+    offers.push({target,tags,ids:identify(f),f})
   }
   return offers.sort((a,b)=>a.target.distance-b.target.distance||a.target.key.localeCompare(b.target.key))
 }
 
 export function roadFinder(g,fixed,identify,visit){
   const offers=parked(g,identify)
-  if(visit)for(const {target,ids} of offers)visit(target,ids)
+  if(visit)for(const {target,ids,f} of offers)visit(target,ids,f)
   const near=new Map(fixed)
   for(const {target,ids} of offers)for(const id of ids){
     const old=near.get(id)
