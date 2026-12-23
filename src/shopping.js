@@ -1,4 +1,5 @@
 import {items,recipeFor} from './items.js'
+import {materialPlan,canExpand} from './material-plan.js'
 import {presets} from './wardrobe/catalogue.js'
 import {recoverable} from './wardrobe/ratings.js'
 
@@ -13,7 +14,7 @@ export function validList(rows,mode){
   if(!Array.isArray(rows)||rows.length>listLimit)return false
   const seen=new Set()
   for(const row of rows){
-    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==3||
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==(row.expand===true?4:3)||
       !['id','kind','n'].every(k=>Object.hasOwn(row,k)))return false
     const {kind,id,n}=row
     if(typeof id!=='string'||!Number.isInteger(n)||n<1||n>targetLimit(kind))return false
@@ -22,6 +23,7 @@ export function validList(rows,mode){
       const r=recipeFor(id)
       if(!r||mode==='horde'&&r.trade)return false
     }else if(kind!=='item'||!Object.hasOwn(items,id))return false
+    if(row.expand===true&&(!Object.hasOwn(row,'expand')||!canExpand(row,mode)))return false
     const key=kind+'~'+id
     if(seen.has(key))return false
     seen.add(key)
@@ -57,10 +59,18 @@ function replace(g,kind,id,n){
     g.message('List full · remove an entry first')
     return false
   }
-  const next=row?list.flatMap(r=>r!==row?r:n?[{kind,id,n}]:[]):[...list,{kind,id,n}]
+  const next=row?list.flatMap(r=>r!==row?r:n?[{...row,n}]:[]):[...list,{kind,id,n}]
   if(!validList(next,g.mode))return false
   if(next.length)g.shopping=next
   else delete g.shopping
+  return true
+}
+
+function expand(g,fields){
+  const [,kind,id,n,enable]=fields
+  const row=g.shopping?.find(r=>match(r,kind,id))
+  if(fields.length!==5||!row||String(row.n)!==n||enable!==(row.expand?'0':'1')||!canExpand(row,g.mode))return false
+  g.shopping=g.shopping.map(r=>r!==row?r:row.expand?{kind,id,n:row.n}:{...row,expand:true})
   return true
 }
 
@@ -69,6 +79,7 @@ function replace(g,kind,id,n){
 export function editList(g,code){
   if(g.dead||g.health<=0||typeof code!=='string'||code.length>160)return false
   const fields=code.split('~')
+  if(fields[0]==='expand')return expand(g,fields)
   if(fields[0]==='set'&&fields.length===2)return addSet(g,fields[1])
   const [kind,id,old,n]=fields
   if(fields.length!==4||!/^(0|[1-9]\d?)$/.test(n)||old===n||
@@ -88,22 +99,28 @@ export function shoppingPlan(g){
     entry.wanted+=n
     need.set(id,entry)
   }
-  for(const {kind,id,n} of rows){
+  let expanded=false
+  for(const {kind,id,n,expand} of rows){
+    if(expand){expanded=true;continue}
     if(kind==='item')add(id,n)
     else for(const [key,cost] of Object.entries(recipeFor(id).cost))add(key,n*cost)
   }
+  const shortcuts=new Set()
+  const steps=expanded?materialPlan(g,rows,need,add,shortcuts):[]
   let missing=0
   for(const entry of need.values()){
     entry.left=Math.max(0,entry.wanted-entry.held)
     if(entry.left)missing++
   }
-  return {rows,need,missing}
+  return {rows,need,missing,steps,shortcuts}
 }
 
 export function listMatch(plan,id){
-  if(!plan?.missing)return
+  if(!plan)return
   const exact=plan.need.get(id)
   if(exact?.left)return {id,n:exact.left,direct:true}
+  if(plan.shortcuts?.has(id))return {id,component:true}
+  if(!plan.missing)return
   const salvage=items[id]?.salvage
   if(!salvage)return
   for(const [key,n] of Object.entries(salvage)){

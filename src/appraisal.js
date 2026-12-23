@@ -72,7 +72,8 @@ export function appraise(g,id,context){
   const limit=counter&&unit&&!cash?Math.floor(ticket.float/unit):Infinity
   const status=!limit?'Till too low':wanted?'Wanted here':''
   const match=listMatch(context.plan,id)
-  const tracking=match?match.direct?'List · need '+match.n:'List · yields '+items[match.id].name+' × '+match.n:''
+  const tracking=!match?'':match.component?'List · saves a craft':match.direct?'List · need '+match.n:
+    'List · yields '+items[match.id].name+' × '+match.n
   return {unit,rate,tone,label,cash,price,status,limit,tracking}
 }
 
