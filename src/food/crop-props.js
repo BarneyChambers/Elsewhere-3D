@@ -55,7 +55,10 @@ export function cropModel(m,id,p=[0,0],y=0,scale=1){
       for(let k=0;k<5;k++){
         const a=k*Math.PI*.4,x=Math.cos(a)*.041,z=Math.sin(a)*.041
         if(id==='cabbage')stem(x,-.03,z,x*1.13,.041,z*1.13,.021,k%2?0x9d5b88:leaves,.026)
-        else pod(x,.002,z,.025,.055,k%2?colour:id==='broccoli'?0x618b3d:0xeee0ae)
+        else if(id==='broccoli'){
+          stem(0,-.029,0,x,.029,z,.009,0x739f59)
+          pod(x,.019,z,.022,.052,k%2?colour:0x618b3d)
+        }else pod(x,.002,z,.025,.055,k%2?colour:0xeee0ae)
       }
       break
     case 'cucumber':
