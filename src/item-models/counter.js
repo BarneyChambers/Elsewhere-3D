@@ -11,18 +11,19 @@ class CounterBatch extends Batch{
   }
 }
 
-const cache=new Map()
-function prepare(id){
+const cache=new Map(),small=new Map()
+function prepare(id,compact){
   const item=items[id]
   if(item.costume||item.souvenir||item.slot||item.throwable||item.exclusive)return
   let model
-  for(const sides of [9,6,5]){
+  const budget=(compact?392:510)*3
+  for(const sides of compact?[7,6,5,4]:[9,6,5]){
     model=goodsBatch(id,new CounterBatch(sides))
     if(!model?.indices.length)return
-    if(model.indices.length<=510*3)break
+    if(model.indices.length<=budget)break
   }
   const {data,indices}=model
-  if(indices.length>510*3)return
+  if(indices.length>budget)return
   const flat=faceUp(id)
   let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity,low=Infinity,high=-Infinity
   for(let i=0;i<data.length;i+=STRIDE){
@@ -46,16 +47,21 @@ function prepare(id){
   return model
 }
 
-export function counterModel(id){
+export function counterModel(id,compact=false){
   if(!Object.hasOwn(items,id))return
-  if(!cache.has(id))cache.set(id,prepare(id))
-  return cache.get(id)
+  if(!cache.has(id))cache.set(id,prepare(id,false))
+  const full=cache.get(id)
+  if(!full||!compact||full.indices.length<=392*3)return full
+  // The occupied side of a home table can include a sewing machine,
+  // a clock or a seed tray. Leave space in its budget for those too.
+  if(!small.has(id))small.set(id,prepare(id,true))
+  return small.get(id)
 }
 
 // Rotate the vertices and their normals together, including the small
 // random turn of the setting. The same code handles layout and draw.
-export function putOnCounter(m,p,u,y,id){
-  const {data,indices}=counterModel(id),base=m.n
+export function putOnCounter(m,p,u,y,id,compact=false){
+  const {data,indices}=counterModel(id,compact)??counterModel(id),base=m.n
   const [a,b]=u
   for(let i=0;i<data.length;i+=STRIDE){
     const x=data[i],z=data[i+2],nx=data[i+3],nz=data[i+5]

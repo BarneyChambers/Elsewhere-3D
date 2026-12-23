@@ -39,7 +39,23 @@ const shown={
   gelato:'milk chocolate lemon berries sugar cream cocoa'
 }
 const stand=(label,ids)=>({label,ids:ids.split(' ')})
+// These addresses already have an author-placed scene. Keep the tools,
+// furniture and activity. Only the thing that can be taken varies.
+export const activities={
+  bottling:stand('Preserving day','marmalade jam pickles chutney jamBerry beetPickle peaches relish'),
+  sewingRoom:stand('Home sewing table','sewing thread cloth linen darnKit patternBook'),
+  birdwatch:stand('Birdwatcher’s desk','binoculars trailMap compass lens camera fieldTonic'),
+  clocks:stand('Home clock repair','watch clockWorks twinBell parts wire'),
+  cards:stand('Home card game','coins dice chocolate crackers'),
+  lateShow:stand('Home cassette player','cassette tape cell soda'),
+  medic:stand('Home first aid','firstbox bandage feverStrip kit tablets plasters gauze'),
+  pieDay:stand('Home baking','pie pastry tart brownie crumble courgetteCake pumpkinPie raisinLoaf'),
+  departure:stand('Packed for a trip','ticket coachPass baggageTag postcard travelDrops roadbook boardingPass ferryStub'),
+  painter:stand('Home painting table','postcard galleryGuide slides rag diary'),
+  seedlings:stand('Seed trays at home','seed seedList radishSeeds spinachSeeds pepperSeeds cabbageSeeds strawberrySeeds')
+}
 export const displays={
+  ...activities,
   ...Object.fromEntries(Object.entries(shown).map(([key,ids])=>[key,stand(specialties[key].name,ids)])),
   reception:stand('Public desks','letter book coilPhone pagerShell'),
   mall:stand('Shopping centre','letter tape tillRoll postcard'),
@@ -79,7 +95,7 @@ export function displayFor(room,place){
   const venue=stockVenue(room)
   const tenant=room.level?null:lookup(venues,venue)??lookup(local,room.business)??
     specialtyFor({venue,business:room.business,fitting:'shelf'})
-  const line=tenant??lookup(services,place)
+  const line=tenant??(Object.hasOwn(activities,place)?place:lookup(services,place))
   const stand=lookup(displays,line)
   if(!stand)return
   const item=random(hash(room.id+'/worktop',room.salt)).pick(stand.ids)

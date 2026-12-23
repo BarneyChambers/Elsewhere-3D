@@ -33,7 +33,8 @@ function surface(m,f,y,r){
   const axis=a=>a?add([u[0]*Math.cos(a),u[1]*Math.cos(a)],v,Math.sin(a)):u
   return {
     point:p,
-    goods:(id,x,z)=>putOnCounter(m,p(x,z),u,y,id),
+    goods:(id,x,z,compact)=>putOnCounter(m,p(x,z),u,y,id,compact),
+    raised:h=>surface(m,{p:origin,u},y+h),
     triangle:(x,z,b,w,h,c)=>m.tri(at(p(x-w/2,z),y+b),at(p(x+w/2,z),y+b),at(p(x,z),y+b+h),c),
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
@@ -481,7 +482,8 @@ export function placeFind(tile,room,place){
   const f=focusTable(room)
   if(!f)return
   const stand=displayFor(room,place)
-  const pick=stand?[stand.item,items[stand.item].name,...offset]:finds[place]
+  const pos=activityPoint(stand?.line)
+  const pick=stand?[stand.item,items[stand.item].name,...pos]:finds[place]
   if(!pick)return
   const [item,name,x,z]=pick,id=room.id+'/display'
   const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
@@ -496,7 +498,27 @@ export function homeKitchen(room){
   return room.type==='home'&&!room.store&&!room.hall&&!room.workplace&&!room.office
 }
 const offset=[-.207,.042]
+// Reuse the native item position in each existing scene, including
+// the inside of the pie dish. Clearing the cache leaves the dish and
+// baking tools. The same anchors are used to place the grab target.
+const lift={bottling:.005,clocks:.005,cards:.004,medic:.004,pieDay:.055,painter:.002}
+function activityPoint(line){
+  const find=Object.hasOwn(householdFinds,line)&&householdFinds[line]
+  return find?[find[2],find[3]]:offset
+}
+
+function placeGoods(s,shown,at,compact=false){
+  if(hasDisplayModel(shown))drawDisplay(s,shown,...at)
+  else s.goods(shown,...at,compact)
+}
+
 function workplaceDisplay(s,style,r,empty,shown,line){
+  if(Object.hasOwn(householdFinds,line)){
+    const original=shown===householdFinds[line][0]
+    household(s,{...style,scene:line},r,empty||!original)
+    if(!empty&&!original)placeGoods(lift[line]?s.raised(lift[line]):s,shown,activityPoint(line),true)
+    return
+  }
   // Leave props to the right in place when the object on the left goes.
   const {scene,ink,spot}=style
   if(['bakehouse','butcher','pantry','produce','seafood','deli'].includes(line))market(s,'butcher',ink,r,true)
@@ -527,10 +549,7 @@ function workplaceDisplay(s,style,r,empty,shown,line){
     s.box(.404,-.023,.006,.16,.014,.014,ink,T.slab,.24)
   }else if(['clothes','hotel','pavilion'].includes(scene))linens(s,.348,-.039,ink)
   else mug(s,.425,-.029,spot)
-  if(!empty){
-    if(hasDisplayModel(shown))drawDisplay(s,shown,...offset)
-    else s.goods(shown,...offset)
-  }
+  if(!empty)placeGoods(s,shown,offset)
 }
 
 export function dressFurniture(m,room,style,empty=false,shown=room.display?.item){
