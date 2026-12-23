@@ -9,6 +9,15 @@ Use the tables below when changing the bundled game. Run these commands from a [
 
 To review a proposed table before changing code, copy the exported JSON to another file and run `pnpm content:check "path/to/draft.json"`. Checking reads the draft only. The game always reads the source tables. An exported catalogue can be discarded or regenerated. For a player creating an optional local recipe, use the [trail library](../src/trail-library.js) and its separate import rules.
 
+## Compare loot in a browser
+
+Run `pnpm stock:studio` and open **dist/Loot tables.html**. It runs offline. Pick a source to see all its goods, or switch to **Items** and look up an item by name or ID. Select a row to compare other sources. Set the Forage level, number of fresh searches and minimum quantity. The distribution shows the entire haul for the selected item, including bundles. The **6+** bar combines the upper tail. Source notes cover items with other rules, such as expedition rewards.
+
+1. Select **Editable weights**. In a specialist, vehicle or harvest table, use **Edit weights** to try an existing item's relative weight, the chance of a bundle or the weight of a complete bundle. This keeps eligibility and quantities intact.
+2. Review **Changes**. Each difference is relative to the original catalogue. Selecting a changed table returns to its controls.
+3. Use **Export draft** to validate and download a complete JSON catalogue. Keep the draft before closing the tab. **Open draft** accepts a matching export with only the supported weights and rates changed.
+4. Run `pnpm content:check "path/to/Loot draft.json"`, apply reviewed changes in the relevant source table, rebuild and check the updated odds. The game never loads an experimental draft.
+
 ## Illustrate an item
 
 Give every inventory ID its own legible silhouette, marking or finish in [the pack](../src/inventory-art.js). A higher selling price alone should never be the only way to distinguish a rare find from ordinary stock.

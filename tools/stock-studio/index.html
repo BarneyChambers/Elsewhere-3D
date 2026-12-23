@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Loot tables · Elsewhere 3D</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <h1><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9 16 2l13 7v15l-13 6-13-6Zm0 0 13 7 13-7M16 16v14M10 5l13 7v6" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" fill="none"/></svg>
+    <span>Elsewhere 3D</span>Loot tables</h1>
+  <div class="files">
+    <button id="open">Open draft</button><input hidden id="file" type="file" accept=".json,application/json">
+    <button id="changes">Changes <b>0</b></button>
+    <button id="save" class="gold">Export draft ↓</button>
+  </div>
+</header>
+<main>
+  <nav aria-label="Catalogue">
+    <div class="modes"><button id="sources">Sources</button><button id="items">Items</button></div>
+    <input type="search" id="query" aria-label="Search catalogue" maxlength="100" placeholder="Find a source, job or item">
+    <select id="category" aria-label="Filter catalogue"></select>
+    <div class="count" id="total" role="status"></div>
+    <div id="rows"></div>
+    <button id="credits">Game credits and licences</button>
+  </nav>
+  <section id="work" aria-label="Stock and chances">
+    <div class="settings">
+      <label>Forage <select id="skill"></select></label>
+      <label>Searches <select id="count"></select></label>
+      <label>Find at least <select id="goal"></select></label>
+    </div>
+    <div id="detail"></div>
+  </section>
+  <aside id="study" aria-label="Item comparison"></aside>
+</main>
+<dialog id="review" aria-labelledby="review-title">
+  <form method="dialog"><button>Close</button></form>
+  <h2 id="review-title">Draft changes</h2>
+  <p>Edits stay in this tab. Export a catalogue to keep them. The game reads the source tables.</p>
+  <div id="edits"></div>
+  <button id="reset">Reset all changes</button>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<!--NOTICES-->
+<script id="data" type="application/json"><!--CATALOGUE--></script>
+<script>/*APP*/</script>
+</body></html>
