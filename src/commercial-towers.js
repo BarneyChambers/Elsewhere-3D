@@ -9,6 +9,7 @@ import {towerRibs} from './tower-envelope.js'
 import {boulevardCrown} from './arabian-crowns.js'
 import {towerFinish} from './arabian-cladding.js'
 import {cornerClearance} from './arabian-fins.js'
+import {tradingOffice,tradingWall} from './arabian-trading.js'
 import {boulevardFront} from './arabian-offices.js'
 import {exchangeCrown} from './russian-crowns.js'
 import {exchangeGlass} from './russian-offices.js'
@@ -44,6 +45,7 @@ export function officeWall(tile,f,a,wall){
   const {trim,ink}=finance||(region==='ar'&&levels>=20?towerFinish(a):a)
   const m=tile.base,n=tile.near
   const high=levels>=20
+  if(wall.index===0&&tradingOffice(f,a,levels)&&tradingWall(tile,a,wall,gap))return
   if(region==='ru'){
     exchangeGlass(tile,a,wall,gap)
     if(high)envelope(a,f,wall,tile.blocks,(...args)=>m.quad(...args),true)

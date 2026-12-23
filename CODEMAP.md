@@ -695,6 +695,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [private courtyards and merchant linen](tests/arabian-courts.test.mjs)
 - **Source** [Arabic-language villa galleries](src/arabian-villas.js) · [terrace shades and villa silhouettes](src/arabian-villa-forms.js)
 - **Tests** [villas and walled gardens](tests/arabian-villas.test.mjs)
+- **Source** [glazed trading offices and roof screens](src/arabian-trading.js)
+- **Tests** [souk office screens, apertures and roof access](tests/arabian-trading.test.mjs)
 - **Source** [commercial boulevard offices](src/arabian-offices.js) · [bronze doors](src/arabian-lobbies.js) · [tower shades](src/arabian-towers.js) · [tower finishes](src/arabian-cladding.js) · [commercial sun blades](src/arabian-fins.js) · [office lift rooms and wind scoops](src/arabian-office-roofs.js) · [mechanical crowns](src/arabian-crowns.js) · [sky lobby trusses](src/arabian-trusses.js)
 - **Tests** [boulevard offices and moving doors](tests/arabian-boulevard.test.mjs) · [tower crowns and screens](tests/arabian-crowns.test.mjs) · [office roof clearances](tests/arabian-office-roofs.test.mjs)
 - **Source** [Arabic rooftop gardens, water storage and hillside canopies](src/arabian-terraces.js)
