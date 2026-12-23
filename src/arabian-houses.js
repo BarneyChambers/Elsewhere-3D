@@ -6,6 +6,7 @@ import {marketShade,pointedArch} from './arabian-souk.js'
 import {squareEave} from './arabian-eaves.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
+import {walkupBays,walkupFront,onGallery} from './arabian-walkups.js'
 import {arabianPortico} from './arabian-porticos.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 
@@ -214,8 +215,11 @@ function loggia(tile,a,w,o,finish,line,room){
 }
 
 function openings(tile,a,w,finish){
-  const line=bayLine(a,w,finish)
+  const plan=walkupBays(a,w,finish)
+  if(plan)walkupFront(tile,w,plan)
+  const line=!plan&&bayLine(a,w,finish)
   for(const o of w.windows){
+    if(plan&&onGallery(plan.bays,o))continue
     const room=margin(w,o)
     if(line&&o.level&&o.level<=line.last&&room>.359&&line.has(o.k)){
       if(line.open)loggia(tile,a,w,o,finish,line,room)
