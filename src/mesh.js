@@ -297,7 +297,12 @@ export class BatchLayout extends Batch{
   }
   beam(a,b,r,color,tex,sides=5,r2,cap){
     this.n+=2*(sides+1)
-    this.indices.length+=6*sides+(cap==='base'?3*(sides-2):cap?6*(sides-1):0)
+    this.indices.length+=6*sides
+    // Only the legacy boolean cap repeats the seam in its fan.
+    if(cap){
+      const triangles=cap===true?sides-1:sides-2
+      this.indices.length+=triangles*(cap==='base'?3:6)
+    }
   }
   bake(){return null}
 }
