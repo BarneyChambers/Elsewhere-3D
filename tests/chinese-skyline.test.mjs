@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {basis,dir,dot,normal,polygon,sub} from '../src/geo.js'
+import {basis,dir,dot,normal,point,polygon,sub} from '../src/geo.js'
 import {districtOutline,outsideWall} from '../src/neighbourhood-view.js'
 import {gardenBays} from '../src/chinese-housing.js'
+import {applyWindows,windowStyles} from '../src/horizon-windows.js'
 import {laneCanopy,quayCanopy} from '../src/chinese-eaves.js'
 
 const p=[10725291.15,-2338416.57],u=dir(.533),v=normal(u),q=basis(p,u)
@@ -16,9 +17,9 @@ const district=(district,details={})=>({
 })
 function outline(a,blocks,levels=4,origin=q(9,-271)){
   const vertices=[],indices=[]
-  districtOutline(f,a,0,levels*3.2,levels,origin,(x,h,z,c,m)=>{
+  districtOutline(f,a,0,levels*3.2,levels,origin,(x,h,z,c,m,code=0)=>{
     const rel=sub([origin[0]+x,origin[1]+z],p)
-    return vertices.push([dot(rel,u),h,dot(rel,v),c,m])-1
+    return vertices.push([dot(rel,u),h,dot(rel,v),c,m,code])-1
   },indices,blocks,{rise:2.16})
   assert.ok(indices.every(i=>i>=0&&i<vertices.length))
   assert.ok(vertices.every(row=>row.every(Number.isFinite)))
@@ -68,4 +69,29 @@ test('lane eaves use the local profile and stop at an attached neighbour',()=>{
   const attached=box('attached',0,-5,18,5,{building:'house'})
   assert.ok(depth(outline(a,[f,attached]))<1e-6)
   assert.ok(depth(outline(a,[f],4,q(45,-1021)))>.75)
+})
+
+test('projected windows follow the occupied bays over the entry and skip a shop mezzanine',()=>{
+  const shop=point('lot/business',q(5,0),{shop:'books'})
+  for(const [name,levels,variant] of [['workUnits',6,1],['gardens',14,0],['gardens',23,3]]){
+    const a=district(name,{variant}),wall=outsideWall(f,0,levels,[f])
+    const {stacks,depth:d,phase,older}=gardenBays(a,{...wall,front:true})
+    const style=older||phase%3===0?windowStyles.balcony:windowStyles.loggia
+    const step=levels<16?8:4
+    for(const first of [1,2])for(const origin of [q(9,-271),q(9,-956)]){
+      const vertices=outline(a,first===2?[f,shop]:[f],levels,origin)
+      for(const [,,,,m,code] of vertices)assert.equal(!!code,m===6)
+      const front=vertices.filter(([,,z,,m])=>m===6&&Math.abs(z+d)<1e-6)
+      assert.equal(front.length,stacks.length*4)
+      const codes=new Int8Array(front.length*4)
+      applyWindows(codes,front.flatMap((v,i)=>[i,v[5]]))
+      for(const [i,bay] of stacks.entries()){
+        const cols=[bay.first,bay.last,bay.last,bay.first]
+        for(let k=0;k<4;k++){
+          const off=16*i+4*k
+          assert.deepEqual([...codes.slice(off,off+4)],[cols[k],(k<2?first:levels)*step,levels,-(style*8+(a.seed&7))])
+        }
+      }
+    }
+  }
 })
