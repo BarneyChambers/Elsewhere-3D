@@ -300,7 +300,7 @@ function display(tile,node,r,h,c){
       for(let j=0;j<count;j++){
         const k=q(x+r(-.044,.044),-.96+r(-.06,.06))
         n.box(k,h+j*.057,.277,.064,.38,r.pick([c,iron,cream,wood,0x652722]),T.cloth,u)
-        n.panel(add(k,normal(u),-.193),u,h+j*.057+.007,.245,.039,cream,T.paper)
+        n.panel(add(k,normal(u),-.193),u,h+j*.057+.007,.245,.039,cream,T.solid)
       }
     }
   }else if(seller==='clothes'){

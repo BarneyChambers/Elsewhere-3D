@@ -107,10 +107,11 @@ varying vec3 coachLocal;
 varying vec3 coachNormal;
 varying float coachCrease;
 vec4 station(int index){return texelFetch(coachData,ivec2(index,coachIndex),0);}
-vec4 legend(float row,vec2 st){
+vec4 legend(float row,vec2 st,float sheet){
+  vec2 panel=vec2(mod(sheet,2.),floor(sheet*.5));
   vec2 cell=vec2(mod(row,4.),floor(row*.25));
-  vec2 remap=vec2(clamp(st.x,.004,.996),1.-clamp(st.y,.016,.984));
-  return texture(coachTransfers,vec2(0.,1.)+(cell+remap)*vec2(.25,-.046875));
+  vec2 remap=vec2(clamp(st.x,.008,.992),1.-clamp(st.y,.032,.968));
+  return texture(coachTransfers,vec2(0.,1.)+panel*vec2(.5,-.375)+(cell+remap)*vec2(.125,-.0234375));
 }
 float bandEdge(float x,float w){return 1.-smoothstep(w,w+.009,abs(x));}
 float factoryStripe(float key,vec3 p,float side,float deck,float top){
@@ -137,6 +138,8 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
   vec3 p=coachLocal;
   vec3 sn=abs(coachNormal);
   vec4 body=station(0),trim=station(1),lights=station(9),cab=station(10),fit=station(11),extra=station(12);
+  float sheet=floor(lights.z/128.);
+  lights.z-=sheet*128.;
   bool pane=id==123||id==131;
   bool metal=id==120||id==121;
   bool rubber=id==124||id==136;
@@ -178,7 +181,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
       vec2 print=vec2((p.x-panel.x)*sign(p.z),(p.y-panel.y)*3.)/panel.z+.5;
       float outline=max(abs(print.x-.5),abs(print.y-.5));
       if(outline<.51){
-        vec4 stamp=legend(48.+lights.w-3.,print);
+        vec4 stamp=legend(48.+lights.w-3.,print,sheet);
         vec3 ink=mix(vec3(.923,.818,.632),vec3(.128,.162,.17),step(.482,outline));
         base=mix(ink,stamp.rgb*vec3(.142,.15,.162),stamp.a);
       }
@@ -246,7 +249,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     base*=.87+.082*sin(p.y*348.+19.*wear.r)+.221*wear.g;
   }else if(id==130||id==139){
     float row=floor((uv.y+.2)*.5);
-    vec4 stamp=legend(row,vec2(uv.x,uv.y-2.*row));
+    vec4 stamp=legend(row,vec2(uv.x,uv.y-2.*row),sheet);
     if(stamp.a<.37)discard;
     base=stamp.rgb*mix(base,vec3(1.),step(.13,stamp.r-stamp.b)+step(.13,stamp.b-stamp.r));
     if(row>=16.&&row<24.)emission=1.365;

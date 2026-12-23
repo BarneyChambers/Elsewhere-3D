@@ -7,12 +7,15 @@ export const timberHome=q=>q?.region==='ru'&&q.district==='timber'&&(q.form==='c
 // Retain the stone or brick of older houses inherited by a timber street.
 const enamel=[0x2b6467,0x305f86,0x46604e,0x7e4030,0x2c495f,0x1e615e]
 const dry=[0x744929,0x634732,0x875635,0x876948,0x99613d]
+export function timberPaint(block,seed){
+  return enamel[((block>>>10)+(seed>>>19)%3)%enamel.length]
+}
 export function joinery(a,d){
   const {block,seed}=a
   const log=d?.structure==='log',frame=log||a.tex===T.siding
   const plain=!frame&&d?.ornament!=='fret'
   const pattern=((block>>>5)+(seed%5?0:1))%4
-  const paint=enamel[((block>>>10)+(seed>>>19)%3)%enamel.length]
+  const paint=timberPaint(block,seed)
   const stock=log&&!d.renovated&&seed%4!==1?dry[(seed>>>9)%dry.length]:a.c
   const pale=scale(a.trim,1.067-(d?.wear??.22)*.118)
   return {pattern,log,plain,crest:(seed>>>7)%4,paint,pale,stock,dark:scale(paint,.576)}

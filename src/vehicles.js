@@ -9,7 +9,7 @@ import {coats,depotCoats} from './garage.js'
 import {suspension,vehicleFit} from './vehicle-surface.js'
 import {arrivalHeight} from './exploration-cars.js'
 import {MotorBand} from './coach/pool.js'
-import {patina,transfers} from './coach/finish.js'
+import {patina,transfers,coachSheet} from './coach/finish.js'
 
 export {suspension}
 // The legacy survey fixture remains available for chassis-fit tests. The
@@ -25,6 +25,19 @@ export class Fleet{
   slots=[]
   remote=new Set()
   passengerDoors=new Map()
+  origins=new WeakMap()
+  // Cache the first loaded district on the vehicle, across LOD changes and
+  // travel between sectors. A peer can change cars on one interpolated pose.
+  sheet(g,v){
+    const car=(v.source&&g.vehicles[v.source])||v
+    const old=this.origins.get(car)
+    if(old&&old.id===car.id)return old.sheet
+    const tile=g.space.get?.(car.p)
+    if(!tile)return 0
+    const sheet=coachSheet(tile.census?.language)
+    this.origins.set(car,{id:car.id,sheet})
+    return sheet
+  }
   async init(view){
     if(this.bands)return
     const textures={coachPatina:{value:patina()},coachTransfers:{value:transfers()}}
@@ -113,7 +126,7 @@ export class Fleet{
       const running=driver||!!v.traffic&&!v.parked||rolling
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
       const cargo=g.cache?.[boot]
-      const options={running,driver,rolling,steady,still,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
+      const options={running,driver,rolling,steady,still,sheet:this.sheet(g,v),cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!cargo&&Object.keys(cargo).length>0}
       if(board||partner||v.peerDoor)for(const door of [board,partner,v.peerDoor]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle

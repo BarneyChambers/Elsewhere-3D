@@ -179,6 +179,8 @@ test('post shoes, crates and the counter meet a cross slope without moving stock
     return {calls,base:t.base.bake(),near:t.near.bake()}
   }
   const flat=draw(()=>0)
+  // The edges of the books are unprinted, even on a generic stall.
+  assert(flat.near.data.every((v,k)=>k%STRIDE!==8||v!==T.paper))
   for(const s of [-1,1]){
     const h=([x,z])=>s*(.123*x+.154*z)
     const grade=draw(h)

@@ -616,13 +616,15 @@ function loadingLines(ctx,tile,o){
 }
 // The same compass rose is stamped underneath every intersecting sector.
 // Use the ground material channels so the stones follow slopes, rain and snow.
-function squarePaving(ctx,plan,outline,o){
+export function squarePaving(ctx,plan,outline,o){
   const {p,u,room,nodes,theme}=plan
   ctx.save()
   ctx.clip(outline,'evenodd')
   ctx.translate(...sub(p,o))
-  const turn=Math.atan2(u[1],u[0])
-  ctx.rotate(turn)
+  // The two axial bands turn through half a revolution. Isolate that
+  // transform so every pad below starts with its surveyed world offset.
+  ctx.save()
+  ctx.rotate(Math.atan2(u[1],u[0]))
   // Tint local paving in the continuous blue channel. Antialiased edges
   // between the three stones can never become a different surface.
   const red=groundColor(paving,182,-250),jade=groundColor(paving,184,250)
@@ -655,7 +657,7 @@ function squarePaving(ctx,plan,outline,o){
     ctx.fillStyle=i%2?warm:field;ctx.fill()
   }
   ring(outer*.614,trim);ring(outer*.579,warm);ring(outer*.542,field);ring(outer*.466,slate)
-  ctx.rotate(-turn)
+  ctx.restore()
   for(const node of nodes){
     if(node===nodes[0])continue
     const {type,u}=node

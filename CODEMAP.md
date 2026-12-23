@@ -131,7 +131,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Find a school or hospital in an Arabic-speaking city | [city](src/civic-buildings.js) → [courtyard and sunshades](src/venues/arabian-campuses.js) → [entrance](src/venues/arabian-campus-gates.js) · [opening door](src/venues/arabian-campus-door.js) → [roof landmarks](src/venues/arabian-campus-roofs.js) |
 | Visit a mosque in an Arabic-speaking city | [city](src/civic-buildings.js) → [Arabic public landmarks](src/arabian-civic.js) → [minaret profiles](src/venues/arabian-minarets.js) · [domes](src/venues/arabian-mosques.js) → [portal](src/venues/arabian-prayer-fronts.js) → [door](src/venues/arabian-prayer-door.js) → [prayer hall](src/venues/prayer-halls.js) |
-| Walk through an Arabic-speaking market | [square](src/market.js) → [vaulted stalls](src/arabian-market.js) · [cloth canopies](src/arabian-market-shades.js) · [fountains and clock towers](src/arabian-fountains.js) |
+| Walk through an Arabic-speaking market | [square](src/market.js) → [vaulted stalls](src/arabian-market.js) · [cloth canopies](src/arabian-market-shades.js) · [covered walks](src/arabian-eaves.js) · [fountains and clock towers](src/arabian-fountains.js) |
 | Enter an Arabic-language courtyard | [inner ring](src/aat-courts.js) → [arcades, citrus and merchant shade](src/arabian-courts.js) · [inlaid stone](src/arabian-inlay.js) | [courtyard access](tests/arabian-courts.test.mjs) |
 | Follow a garden villa | [district walls](src/neighbourhood-walls.js) → [villa galleries](src/arabian-villas.js) · [garden screens](src/arabian-boundaries.js) → [roof shades and skyline](src/arabian-villa-forms.js) | [villas and walled gardens](tests/arabian-villas.test.mjs) |
 | Follow a commercial boulevard | [district walls](src/neighbourhood-walls.js) → [office podiums](src/arabian-offices.js) · [moving brass doors](src/arabian-lobbies.js) → [tower frames](src/commercial-towers.js) · [folded screens and crowns](src/arabian-towers.js) | [boulevard offices](tests/arabian-boulevard.test.mjs) |
@@ -147,7 +147,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Visit a Russian church, school or hospital | [Russian civic sites](src/russian-civic.js) → [church walls and porches](src/russian-churches.js) · [cupolas and bell towers](src/russian-cupolas.js) · [schools and hospitals](src/russian-campuses.js) · [lit roof letters and mosaics](src/russian-campus-roof.js) → [venue geometry](src/venues/structure.js) | [Russian civic buildings](tests/russian-civic.test.mjs) |
 | Wait at a Russian bus stop | [street furniture](src/streets.js) → [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) → [boarding pads](src/ground.js) · [place signs](src/sites.js) | [Russian street furniture](tests/russian-streets.test.mjs) |
 | Trace a Russian avenue | [street verges](src/streets.js) · [courtyard walks](src/grounds.js) · [square planters](src/market.js) → [tree placement](src/flora.js) → [birches and poplars](src/russian-trees.js) · [impact replay](src/tree-impact.js) | [Russian avenue planting](tests/russian-trees.test.mjs) |
-| Visit a Russian market | [market layout](src/courtyards.js) → [seller signs](src/market.js) → [regional kiosks](src/russian-market.js) · [market clock and fountain](src/russian-market-clock.js) | [Russian market squares](tests/russian-market.test.mjs) |
+| Visit a Russian market | [market layout](src/courtyards.js) → [seller signs](src/market.js) → [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js) | [Russian market squares](tests/russian-market.test.mjs) |
+| Follow a Russian garden frontage | [plot and path edges](src/boundaries.js) → [sawn palings, masonry and ironwork](src/russian-fences.js) · [house paint](src/russian-verges.js) · [saved breaks](src/breakage.js) | [Russian garden fences](tests/russian-fences.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Walk a regional factory quarter | [district finishes](src/district-palette.js) → [factory street walls](src/works-fronts.js) · [ventilators and factory glazing](src/works-bays.js) → [metal roof sections](src/aat-roofs.js) · [rooftop plant](src/works-roofs.js) | [regional industry](tests/works-districts.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [counter assortments](src/stock/merchants.js) → [prices](src/stock/prices.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [counter sales](tests/merchants.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
@@ -508,6 +509,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Tools** [through streets in twelve centres](tools/through-streets.mjs)
 - **Tests** [road life](tests/road-life.test.mjs) · [A57 kerbside clearance across a late sector](tests/kerb-passage.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [harbour light](src/harbour-light.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [market styles](src/market-style.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
+- **Tests** [market square paving](tests/square-paving.test.mjs)
 - **Tests** [plots](tests/plots.test.mjs) · [urban roundabouts](tests/urban-roundabout.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 
 ### Regional architecture
@@ -580,7 +582,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Chinese park sites](src/chinese-park-plans.js) · [park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
 - **Source** [Chinese park and street trees](src/chinese-trees.js)
 - **Source** [Chinese market stalls](src/chinese-market.js) · [market sheds, tiled canopies and lantern strings](src/chinese-market-roofs.js)
-- **Tests** [Chinese market stalls](tests/chinese-market.test.mjs)
+- **Source** [Chinese market clocks](src/chinese-market-clock.js) · [bronze lotus fountains](src/chinese-market-lotus.js)
+- **Tests** [Chinese market stalls](tests/chinese-market.test.mjs) · [Chinese market clocks and fountains](tests/chinese-market-hubs.test.mjs)
 - **Tests** [Chinese park courts](tests/chinese-parks.test.mjs) · [Chinese trees and distant foliage](tests/chinese-trees.test.mjs)
 - **Tests** [Chinese housing grounds](tests/chinese-grounds.test.mjs)
 - **Tests** [Chinese temples](tests/chinese-temples.test.mjs) · [Chinese schools and hospitals](tests/chinese-campuses.test.mjs)
@@ -590,13 +593,15 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian street furniture](tests/russian-streets.test.mjs)
 - **Source** [birches and poplars](src/russian-trees.js)
 - **Tests** [Russian avenue planting](tests/russian-trees.test.mjs)
-- **Source** [regional kiosks](src/russian-market.js) · [market clock and fountain](src/russian-market-clock.js)
+- **Source** [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js)
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
+- **Source** [Russian fences and gateposts](src/russian-fences.js)
+- **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
-- **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market fountains](src/arabian-fountains.js)
+- **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market eaves](src/arabian-eaves.js) · [market fountains](src/arabian-fountains.js)
 - **Source** [private and merchant courts](src/arabian-courts.js) · [inlaid stone stars](src/arabian-inlay.js)
-- **Tests** [fountains, market traders and crossings](tests/arabian-market.test.mjs)
+- **Tests** [fountains, market traders and crossings](tests/arabian-market.test.mjs) · [covered walks and entrances](tests/arabian-eaves.test.mjs)
 - **Tests** [private courtyards and merchant linen](tests/arabian-courts.test.mjs)
 - **Source** [Arabic-language villa galleries](src/arabian-villas.js) · [terrace shades and villa silhouettes](src/arabian-villa-forms.js)
 - **Tests** [villas and walled gardens](tests/arabian-villas.test.mjs)
@@ -924,7 +929,7 @@ The Motor Pool and the game share a seed, a set of vehicle dimensions and three 
 - **Source** [heritage](src/coach/heritage.js) · [special](src/coach/special.js) · [options](src/coach/options.js) · [open-wheel](src/coach/open-wheel.js) · [machines](src/coach/machines.js) · [commercial](src/coach/commercial.js) · [payloads](src/coach/payloads.js) · [municipal](src/coach/municipal.js) · [transit](src/coach/transit.js)
 - **Source** [proportions](src/coach/proportions.js) · [selection](src/coach/selection.js) · [history](src/coach/history.js) · [personal](src/coach/personal.js) · [service-kit](src/coach/service-kit.js)
 - **Source** [finish](src/coach/finish.js) · [shader](src/coach/shader.js) · [pool](src/coach/pool.js)
-- **Tests** [coach-design](tests/coach-design.test.mjs) · [coach-geometry](tests/coach-geometry.test.mjs) · [coach-world](tests/coach-world.test.mjs)
+- **Tests** [coach-decals](tests/coach-decals.test.mjs) · [coach-design](tests/coach-design.test.mjs) · [coach-geometry](tests/coach-geometry.test.mjs) · [coach-world](tests/coach-world.test.mjs)
 - **Tools** [Motor Pool build](tools/motor-pool.mjs) · [page](tools/motor-pool/index.html) · [layout](tools/motor-pool/pool.css) · [view](tools/motor-pool/view.js) · [icons](tools/motor-pool/icons.js) · [studio](tools/motor-pool/studio.js) · [camera](tools/motor-pool/camera.js) · [gallery](tools/motor-pool/gallery.js) · [poster](tools/motor-pool/poster.js) · [model](tools/motor-pool/model.js)
 - **Source** [catalogue](src/cycles/catalogue.js) · [plan](src/cycles/plan.js) · [build](src/cycles/build.js) · [parts](src/cycles/parts.js) · [motorcycle](src/cycles/motorcycle.js) · [engine](src/cycles/engine.js) · [fairing](src/cycles/fairing.js) · [specialties](src/cycles/specialties.js) · [bicycle](src/cycles/bicycle.js) · [wheels](src/cycles/wheels.js) · [steering](src/cycles/steering.js) · [drive](src/cycles/drive.js) · [luggage](src/cycles/luggage.js) · [instruments](src/cycles/instruments.js)
 - **Source** [street](src/cycles/street.js) · [access](src/cycles/access.js) · [book](src/cycles/book.js) · [mount](src/cycles/mount.js) · [rider](src/cycles/rider.js) · [rig](src/cycles/rig.js) · [helmet](src/cycles/helmet.js) · [riding](src/cycles/riding.js) · [contact](src/cycles/contact.js) · [transmission](src/cycles/transmission.js) · [sound](src/cycles/sound.js) · [hud](src/cycles/hud.js)
