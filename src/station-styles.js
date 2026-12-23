@@ -1,4 +1,6 @@
 import {cityAt} from './regions.js'
+import {russianMetro} from './russian-metro.js'
+import {russianBoard,russianRail} from './russian-rail.js'
 
 // These words appear on the street. Stop names, route numbers, destination
 // lists, interaction prompts and ticket records still come from the service.
@@ -29,7 +31,7 @@ const arabic={
 
 const standard={words:english}
 const styles={
-  ru:{words:russian},
+  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard},
   zh:{words:chinese},
   ar:{words:arabic}
 }

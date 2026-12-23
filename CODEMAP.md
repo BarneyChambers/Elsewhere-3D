@@ -506,6 +506,8 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 
 Handle station departures and arrival points. Move between timed fast travel and continuous journeys on S1 and W1, including boarding and camera changes.
 
+- **Source** [Russian stair portals](src/russian-metro.js) · [Russian platform roofs and signs](src/russian-rail.js)
+- **Tests** [Russian metro and rail stations](tests/russian-stations.test.mjs)
 - **Source** [regional station styles](src/station-styles.js)
 - **Tests** [regional station signs](tests/station-styles.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
