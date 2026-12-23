@@ -11,6 +11,8 @@ import {gunIds} from '../src/field-kit.js'
 import {FieldProps,propMesh} from '../src/field-props.js'
 import {Gear} from '../src/gear.js'
 import {PackStage} from '../src/pack-stage.js'
+import {tryOn} from '../src/wardrobe/try-on.js'
+import {mirrorPose} from '../src/wardrobe/try-on-panel.js'
 
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -72,6 +74,36 @@ for(const name of Object.keys(outfits))test(name+' inventory attaches the equipp
     assert.equal(root.parent,null)
     assert(player.root.visible)
   }
+  const id='found_chefJacket',red={color:0x912c2a,pattern:'floral'}
+  const {look}=tryOn(game,id,red)
+  const fitting={look,camera:mirrorPose(id),active:()=>true}
+  const equipped={...game.equip}
+  const rotation=stage.angle
+  let paints=0
+  gear.sync=props.update=()=>assert.fail('a fitting must not move live equipment')
+  gl.render=(privateScene,camera)=>{
+    paints++
+    assert.notEqual(privateScene,scene)
+    assert.equal(root.parent,privateScene)
+    assert.equal(player.root.visible,true)
+    assert.equal(view.uniforms.inPack.value,1)
+    assert(actor.fitted.items.some(i=>i.id==='chefJacket'&&i.pattern===red.pattern&&i.color===red.color))
+    assert(camera.layers.test(actor.clothes.layers))
+    camera.updateMatrixWorld()
+    for(const y of [0,1.96])assert(Math.abs(new Vector3(0,y,0).project(camera).y)<1)
+  }
+  for(const yaw of [0,1.4,3]){
+    fitting.camera.yaw=yaw
+    await stage.draw({view,game},canvas,fitting)
+    assert.deepEqual(game.equip,equipped)
+    assert.equal(root.parent,null)
+    assert.equal(view.uniforms.inPack.value,0)
+    assert.equal(stage.angle,rotation)
+  }
+  const late=stage.draw({view,game},canvas,fitting)
+  fitting.active=()=>false
+  await late
+  assert.equal(paints,3)
 })
 
 test('the lit torch stays on the outer chest through a refit, walk and sprint',async()=>{

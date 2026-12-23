@@ -1065,6 +1065,14 @@ class App{
       }
       return
     }
+    if(cmd==='shopping'&&this.panelId==='itemStudy'){
+      const study=this.itemStudy
+      if(!study?.track||k!==study.track||!editList(g,k))return
+      if(this.online?.dedicated)this.online.command(menuAction(cmd,k))
+      this.save()
+      study.updateList()
+      return
+    }
     if(cmd==='unpick'){
       const study=this.itemStudy
       if(this.panelId!=='itemStudy'||!study?.unpicking||study.from!=='pack')return
