@@ -541,6 +541,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese waterfront](tests/chinese-waterfront.test.mjs)
 - **Source** [timber walls and porch](src/russian-timber.js) · [carved window cases](src/russian-casings.js) · [gable boards and roofline](src/russian-verges.js)
 - **Tests** [Russian timber streets](tests/russian-timber.test.mjs)
+- **Source** [Chinese bridge parapets](src/chinese-bridges.js) · [stone revetments](src/chinese-revetments.js)
+- **Tests** [Chinese bridges](tests/chinese-bridges.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [painted doors and garage shutters](src/arabian-gates.js) · [garden screens and letterboxes](src/arabian-boundaries.js)

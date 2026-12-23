@@ -4,6 +4,7 @@ import {T} from './surfaces.js'
 import {sweptEave} from './chinese-roofs.js'
 import {lantern} from './chinese-streets.js'
 import {landingPlan} from './chinese-banks.js'
+import {buildRevetments} from './chinese-revetments.js'
 
 const granite=0x706f6d,cap=0xaba79b,limestone=0x929087,wet=0x444848
 const timber=0x573220,oil=0x392623,brass=0x966733,hemp=0xb18759
@@ -224,8 +225,8 @@ function cargo(tile,plan,seed){
 }
 
 export function buildLandings(tile){
-  const built=[]
-  for(const site of tile.landingSites.sort((a,b)=>a.distance-b.distance||(a.id<b.id?-1:1))){
+  const built=[],bank=tile.quayBridges&&buildRevetments(tile)
+  for(const site of (tile.landingSites||[]).sort((a,b)=>a.distance-b.distance||(a.id<b.id?-1:1))){
     const plan=landingPlan(tile,site,built)
     if(!plan)continue
     const {seed}=site
@@ -237,7 +238,7 @@ export function buildLandings(tile){
     mooring(tile,plan)
     cargo(tile,plan,seed)
   }
-  return (point,r)=>built.some(({p,u,v,half,back,front})=>{
+  return (point,r)=>bank?.(point,r)||built.some(({p,u,v,half,back,front})=>{
     const d=sub(point,p),z=dot(d,v)
     return Math.abs(dot(d,u))<half+r&&z>-back-r&&z<front+r
   })

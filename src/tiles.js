@@ -402,11 +402,12 @@ class Sector {
     parkHomeCars(this)
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
+    const banks=this.landingSites||this.quayBridges
     const clumps=this.district&&this.rooms.length?[]:null
     forestFloor(this,vegetation(this,null,clumps))
     fruitStems(this)
     this.debris?.finish(this)
-    if(this.riverFlow&&!this.landingSites)buildRiverCover(this)
+    if(this.riverFlow&&!banks)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
       else buildBankCover(this,site)
@@ -416,11 +417,13 @@ class Sector {
     streetPopulation(this)
     if(this.metroSites?.length)populateUnderground(this)
     const yards=backyards(this)
-    if(clumps&&!this.landingSites)vergeClumps(this,clumps,yards)
+    if(clumps&&!banks)vergeClumps(this,clumps,yards)
     harvest(this)
-    if(this.landingSites){
+    if(banks){
       const occupied=buildLandings(this)
-      if(this.bankShrubs)for(const bush of this.bankShrubs)if(!occupied(bush.p,bush.r))bush.draw()
+      if(this.bankShrubs)for(const bush of this.bankShrubs){
+        if(!occupied(bush.p,bush.r)||this.containers.some(c=>c.p===bush.p))bush.draw()
+      }
       if(clumps)vergeClumps(this,clumps.filter(c=>!occupied(c.p,c.width*.5)),yards)
       if(this.riverFlow)buildRiverCover(this,occupied)
     }
