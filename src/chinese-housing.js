@@ -94,7 +94,7 @@ function stack(tile,a,w,plan,bay){
   if(first>=levels)return
   if(bay.enclosed)return unitGallery(tile,w,plan,bay,first)
   const m=tile.base,n=tile.near
-  if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m)
+  if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m,null,n)
   else frames(tile,a,w,plan,bay,y+dy*first-.1)
   if(tall||a.quarter.form==='walkup')lowerGallery(tile,a,w,plan,bay,first)
   const glass=phase%3!==0&&!older
@@ -292,7 +292,8 @@ export function housingWall(tile,f,a,w){
     const width=wings?wings.pier:.133
     for(const s of sides){
       const edge=x+s*(step*.5-(wings?width*.5+.03:.136))
-      tile.base.panel(q(edge,.207),u,low,width,run,wings?dark:band,T.slab)
+      const stone=!wings||plan.order===1&&s===(phase%2?1:-1)
+      tile.base.panel(q(edge,.207),u,low,width,run,stone?band:dark,T.slab)
       const jamb=wings?edge-s*width*.5:edge
       tile.base.wall(q(jamb,.015),q(jamb,.208),low,run,dark,T.slab)
     }
