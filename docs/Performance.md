@@ -87,6 +87,20 @@ To compare the two responses, run `node tools/serve.mjs --compress` inside the p
 
 All 140 served pictures decoded in Chrome. The WebP bytes and starting states matched the inline file. These local timings include browser work and background load on one desktop. They exclude game startup after choosing a world. Network latency and photo cache hits affect the cost of browsing a shelf.
 
+### District album and the first download
+
+The server also defers the landform plates, building exteriors and interiors, and both photographs of each district walk. The offline file keeps every picture. The web copy keeps the captions, survey profiles and starting points. A repeated image uses the same URL across albums.
+
+With the same input file from `3b335024`, the original server extracted 140 pictures. The revised server extracted 437. Replacing each URL with its served bytes reproduced all four gallery payloads exactly.
+
+| Local packaging check | First album only | All four albums |
+| --- | ---: | ---: |
+| Initial HTML in bytes | 79,797,279 | 66,844,564 |
+| Gzip level 6 in bytes | 57,172,058 | 47,363,635 |
+| Photo bytes held by the server | 17,357,238 | 27,084,160 |
+
+The first compressed response dropped by 9.35 MiB. The server holds 9.28 MiB more image data to serve on demand. These measurements cover transfer size and stored image bytes. Client load time depends on the device, network and cache.
+
 ### Startup and frame pacing
 
 We compared four runs each of `d975c28` and `660db7a` in alternating order. The table shows the median of the four results for each build. The starting point for game startup is the play command, after the page itself has loaded.

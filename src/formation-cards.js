@@ -67,7 +67,7 @@ export function sectionArt(card){
   </svg>`
 }
 
-export function landformAlbum(cards,model,profile=false,buildings=false){
+export function landformAlbum(cards,model,profile=false,buildings=false,districts=false){
   const active=cards.find(t=>t.model===model)??cards[0]
   const id=active.model
   const family=new Map()
@@ -95,7 +95,7 @@ export function landformAlbum(cards,model,profile=false,buildings=false){
     <small>${esc(detail)}</small>
     <small>${esc(active.seed)} &nbsp; ${active.centre.join(', ')} m &nbsp; · &nbsp; ${esc(active.rock)}</small></div></div>
     <div class="tripAlbum">
-      ${albumTabs('surveyCard',true,buildings)}
+      ${albumTabs('surveyCard',true,buildings,districts)}
       <label class="surveySelect">Formation family<span class="surveyPicker">
         <span class="surveyName" aria-hidden="true">${esc(active.heading)}</span>
         <select id="surveyFamily">${familyChoices}</select></span></label>

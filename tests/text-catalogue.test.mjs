@@ -153,7 +153,7 @@ test('production catalogue, art coverage, controls, data links and every pseudo 
     assert(!text.includes('\ue501'),file)
     if(file.endsWith('.js'))parse(text,{ecmaVersion:'latest',sourceType:'module'})
   }
-  for(const file of ['src/field-addresses.js','src/regional-signs.js','src/souq.js','src/stair-visits.js','src/venues/visits.js'])assert(!files.has(file))
+  for(const file of ['src/field-addresses.js','src/district-visits.js','src/regional-signs.js','src/souq.js','src/stair-visits.js','src/venues/visits.js'])assert(!files.has(file))
   const path='docs/Zombie-outfits.json'
   const before=JSON.parse(read(path)),after=JSON.parse(files.get(path))
   for(const g of after.groups)for(const item of g.outfits)assert(item.role.includes('⟦'))

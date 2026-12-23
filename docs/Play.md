@@ -20,6 +20,8 @@ The starts in this guide open on your computer with [the local server running](.
 
 ## Choosing a starting point
 
+For a quiet walk, try **Postcards → Districts**. Pick a region, then choose a street, square or skyline. **Show midnight** lets you preview the same view after dark. **Walk here** starts an independent Exploration save with clear skies. You can change the time and weather from the Exploration controls.
+
 New Survival runs check for a walk from your starting point to the supplies and then to the relay. When the approach is blocked, the game can move the new objective to a connected site. Existing missions keep their positions. A solo start in water, a substantial move from a requested point or an uncertain route offers **Start here**, **Try another street** or **Main menu** before saving. Trying a different street keeps your world, mode, outfit and rules.
 
 ## If you are stuck

@@ -112,6 +112,7 @@ import {partnerRig,speak} from './company.js'
 import {TAU,clamp,dist,pad2,facing,heading,sub} from './geo.js'
 import {displayDefaults,loadDisplay,applyDisplay} from './display-options.js'
 const defaults={...displayDefaults,...effortDefaults,quality:2,brightness:1,fov:57,adaptive:true,adaptiveEffects:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+import {districtKey} from './district-cards.js'
 import {postcards,tripState,browseAlbum,openAlbum} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
 import {Records,runId,backupFilename} from './saves.js'
@@ -1199,16 +1200,22 @@ class App{
           mode:this.mode,siege:this.siege,point:this.point}
         await this.start({...run,...starterSelection(this),testKit:this.testKit,rules:this.rules,nonce},launchDraft(this,run.seed))
       }
-    }else if(cmd==='postcards')this.show('postcards',openAlbum(this.saved,GAME_FILES.buildings))
-    else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','buildingCard','buildingGroup','buildingView','volume','shelf','pickCard','tripMode'].includes(cmd)){
-      browseAlbum(this.data,cmd,k,GAME_FILES.formations,GAME_FILES.buildings)
+    }else if(cmd==='postcards')this.show('postcards',openAlbum(this.saved,GAME_FILES.buildings,GAME_FILES.districts))
+    else if(this.panelId==='postcards'&&['surveyCard','surveyFamily','sectionCard','buildingCard','buildingGroup','buildingView','districtCard','districtGroup','districtTime','volume','shelf','pickCard','tripMode'].includes(cmd)){
+      browseAlbum(this.data,cmd,k,GAME_FILES.formations,GAME_FILES.buildings,GAME_FILES.districts)
       panel(this)
       // The single-column picker can be a screen below the photograph.
-      if((cmd==='buildingCard'||cmd==='buildingView')&&matchMedia('(max-width:720px)').matches){
+      const district=cmd==='districtCard'||cmd==='districtTime'
+      if((district||cmd==='buildingCard'||cmd==='buildingView')&&matchMedia('(max-width:720px)').matches){
         const sheet=$('panel')
-        sheet.querySelector('[data-do="buildingView"]')?.focus({preventScroll:true})
+        sheet.querySelector(district?'[data-do="districtTime"]':'[data-do="buildingView"]')?.focus({preventScroll:true})
         sheet.querySelector('.buildingSpread .tripPage')?.scrollIntoView({block:'nearest'})
       }
+    }else if(cmd==='districtVisit'&&this.panelId==='postcards'){
+      const card=GAME_FILES.districts.find(c=>c.id===this.data.district)
+      if(!card||k!==districtKey(card,this.data.midnight))return
+      const visit=visitRun(k)
+      if(visit)await this.start({...visit,...readStarterLook(),loadingText:'Walking to '+card.title+'…'})
     }else if(cmd==='buildingVisit'&&this.panelId==='postcards'&&k===this.data.building){
       const card=GAME_FILES.buildings.find(c=>c.id===k),visit=card&&visitRun('building-'+k)
       if(visit)await this.start({...visit,...readStarterLook(),loadingText:'Visiting '+card.title+'…'})
@@ -1777,7 +1784,7 @@ class App{
         return
       }
       const picker=e.target.id
-      if(this.panelId==='postcards'&&['buildingGroup','surveyFamily','tripShelf'].includes(picker)){
+      if(this.panelId==='postcards'&&['buildingGroup','districtGroup','surveyFamily','tripShelf'].includes(picker)){
         const cmd=picker==='tripShelf'?'shelf':picker
         this.cmd(cmd+':'+e.target.value).then(()=>$(picker)?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)

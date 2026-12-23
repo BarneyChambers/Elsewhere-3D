@@ -1,6 +1,6 @@
 # Postcards and landforms
 
-[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Buildings](#buildings) · [Underground starts](Underworld.md#play)
+[Back to Elsewhere 3D](../README.md) · [Mainland](#mainland) · [Outer Isles](#outer-isles) · [Landforms](#landforms) · [Buildings](#buildings) · [Districts](#districts) · [Underground starts](Underworld.md#play)
 
 The links open **your local game**. [Run the server](../README.md#run-locally), choose a title below, then select **Exploration** or **Survival** and **Start here**. Each visit gets a separate save. In the offline game, find the same titles under **Postcards**.
 
@@ -56,7 +56,7 @@ Take the funicular in **Up the incline**. In **The buried crossroads**, drive th
 
 ## Landforms
 
-These 57 surveys form a separate album. Select a site to compare its cross-section with the landscape, then walk from the suggested start or choose **Fly over**. Read [how the terrain works](Geography.md#geomorphology).
+These 61 surveys form a separate album. Select a site to compare its cross-section with the landscape, then walk from the suggested start or choose **Fly over**. Read [how the terrain works](Geography.md#geomorphology).
 
 | Collection | Starting points |
 | --- | --- |
@@ -64,6 +64,7 @@ These 57 surveys form a separate album. Select a site to compare its cross-secti
 | **Karst and dissolution** | [Phreatic passage](http://127.0.0.1:4173/?formation=phreatic-passage) · [Vadose passage](http://127.0.0.1:4173/?formation=vadose-passage) · [Keyhole passage](http://127.0.0.1:4173/?formation=keyhole-passage) · [Cave chamber](http://127.0.0.1:4173/?formation=cave-chamber) · [Solution cave](http://127.0.0.1:4173/?formation=solution-cave) · [Vertical shaft](http://127.0.0.1:4173/?formation=vertical-shaft) · [Collapse chamber](http://127.0.0.1:4173/?formation=collapse-chamber) · [Natural bridge](http://127.0.0.1:4173/?formation=natural-bridge) |
 | **Slopes and weathering** | [Rock arch](http://127.0.0.1:4173/?formation=rock-arch) |
 | **Volcanic and geothermal** | [Lava tube](http://127.0.0.1:4173/?formation=lava-tube) |
+| **Lake basins** | [Kettle lake](http://127.0.0.1:4173/?formation=kettle-lake) · [Endorheic lake](http://127.0.0.1:4173/?formation=endorheic-lake) · [Maar](http://127.0.0.1:4173/?formation=maar) · [Playa](http://127.0.0.1:4173/?formation=playa) |
 | **Modified ground** | [Adit](http://127.0.0.1:4173/?formation=adit) |
 | **Tectonic and structural** | [Fold mountain](http://127.0.0.1:4173/?formation=fold-mountain) · [Ridge and valley](http://127.0.0.1:4173/?formation=ridge-and-valley) · [Anticline](http://127.0.0.1:4173/?formation=anticline) · [Syncline](http://127.0.0.1:4173/?formation=syncline) · [Breached anticline](http://127.0.0.1:4173/?formation=breached-anticline) · [Monocline](http://127.0.0.1:4173/?formation=monocline) · [Cuesta](http://127.0.0.1:4173/?formation=cuesta) · [Hogback](http://127.0.0.1:4173/?formation=hogback) · [Horst](http://127.0.0.1:4173/?formation=horst) · [Graben](http://127.0.0.1:4173/?formation=graben) · [Tilted fault block](http://127.0.0.1:4173/?formation=tilted-fault-block) · [Fault block mountains](http://127.0.0.1:4173/?formation=fault-block-mountains) · [Rift valley](http://127.0.0.1:4173/?formation=rift-valley) · [Fault scarp](http://127.0.0.1:4173/?formation=fault-scarp) · [Escarpment](http://127.0.0.1:4173/?formation=escarpment) · [Uplifted plateau](http://127.0.0.1:4173/?formation=uplifted-plateau) · [Structural basin](http://127.0.0.1:4173/?formation=structural-basin) · [Intermontane basin](http://127.0.0.1:4173/?formation=intermontane-basin) · [Jointed cliff](http://127.0.0.1:4173/?formation=jointed-cliff) · [Foreland basin](http://127.0.0.1:4173/?formation=foreland-basin) |
 | **Mass movement** | [Rotational slide](http://127.0.0.1:4173/?formation=rotational-slide) · [Translational slide](http://127.0.0.1:4173/?formation=translational-slide) · [Rockslide](http://127.0.0.1:4173/?formation=rockslide) · [Slump block](http://127.0.0.1:4173/?formation=slump-block) · [Debris flow](http://127.0.0.1:4173/?formation=debris-flow) · [Earthflow](http://127.0.0.1:4173/?formation=earthflow) · [Rockfall deposit](http://127.0.0.1:4173/?formation=rockfall-deposit) · [Talus cone](http://127.0.0.1:4173/?formation=talus-cone) · [Scree slope](http://127.0.0.1:4173/?formation=scree-slope) · [Colluvial fan](http://127.0.0.1:4173/?formation=colluvial-fan) · [Creep terrace](http://127.0.0.1:4173/?formation=creep-terrace) · [Terracettes](http://127.0.0.1:4173/?formation=terracettes) · [Debris avalanche](http://127.0.0.1:4173/?formation=debris-avalanche) · [Lateral spread](http://127.0.0.1:4173/?formation=lateral-spread) · [Complex landslide](http://127.0.0.1:4173/?formation=complex-landslide) · [Block glide](http://127.0.0.1:4173/?formation=block-glide) · [Mudflow](http://127.0.0.1:4173/?formation=mudflow) · [Topple](http://127.0.0.1:4173/?formation=topple) |
@@ -75,3 +76,15 @@ The [Postcard menu](../src/postcards.js) and [survey builder](../tools/formation
 Choose **Postcards → Buildings**, then a building type and a photograph. **Look inside** switches the album to interior views. **View approach** brings back the outdoor views. The album remembers each selection until you close it.
 
 Use **Visit building** to start an independent Exploration save. The [building atlas](Building-atlas.md) lists the seed, coordinates and direct link for each visit. These locations also appear during ordinary play. A suitable lot, a nearby landmark or the existing occupant determines which building appears there.
+
+## Districts
+
+In **Postcards → Districts**, choose a region and a photograph. **Show midnight** and **Show noon** change all six photographs for that region. Select **Walk here** to begin a quiet Exploration run at the pictured spot. The clock stays at the chosen hour until you change it. Your other saves keep their original time and weather.
+
+| Region | A first walk | A night view |
+| --- | --- | --- |
+| Chinese | [Follow the path to a pavilion in 清陵](http://127.0.0.1:4173/?visit=pavilion-zh) | [Look up from the foot of the glass towers in 高湾](http://127.0.0.1:4173/?visit=district-zh-night) |
+| Russian | [Look for dates above the merchants’ windows in Степанино](http://127.0.0.1:4173/?visit=avenue-ru) | [Find the clock above the market stalls in Липовский](http://127.0.0.1:4173/?visit=market-ru-night) |
+| Arabic | [Cross the square by the mosque in برج الرمل](http://127.0.0.1:4173/?visit=square-ar) | [Walk towards the towers from the bridge in بئر الجبل](http://127.0.0.1:4173/?visit=skyline-ar-night) |
+
+The [street register](../src/district-visits.js) gives the seed, town, starting point and viewing angle for all eighteen walks. The album uses [paired photographs from the game](../tools/district-cards.mjs).

@@ -10,6 +10,7 @@ import {playerGuide} from './player-help.mjs'
 import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
 import {venueCards} from './venue-cards.mjs'
+import {districtCards} from './district-cards.mjs'
 import {formationCards} from './formation-guide.mjs'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
@@ -95,7 +96,7 @@ export async function compile({lightingCheck=false,textPreview}={}){
   if(trace)console.log('Character report',report.sha256,'crowd',report.crowd.sha256)
   const build=token.update(report.sha256).digest('hex')
   const release=releaseInfo(build,textPreview?'language-preview':lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
-  const data={build,release,art:menu,trips,formations:formationCards(),buildings:venueCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,tailor,worker:pack(worker),atlas:pack(atlas)}
+  const data={build,release,art:menu,trips,formations:formationCards(),buildings:venueCards(),districts:districtCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,tailor,worker:pack(worker),atlas:pack(atlas)}
   if(textPreview)data.language=textPreview.language
   const blocks=Object.entries(data).map(([name,values])=>{
     const block='<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
