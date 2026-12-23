@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {add,dist,sub} from '../src/geo.js'
+import {add,dist,dot,sub} from '../src/geo.js'
 import {STRIDE,T} from '../src/mesh.js'
+import {signWidth,signHeight} from '../src/label-atlas.js'
+import {shopAddress} from '../src/russian-signs.js'
 import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {districtLeaf,gateLeaf} from '../src/neighbourhood-doors.js'
 import {Land} from '../src/tiles.js'
@@ -99,5 +101,66 @@ test('Липовский keeps the named clinic and both neighbouring shops acce
     assert(tile.containers.some(item=>item.room===id))
     space.open.delete(id)
     assert(space.solid(d.p,d.y))
+  }
+})
+
+test('both jambs have room for a number clear of the barber pole, crest or dining lamps',()=>{
+  for(const flip of [-1,1])for(const shopfront of ['salon','jeweller','dining']){
+    const len=5.4,mid=flip===1?1.18:len-1.18,dw=1.83
+    const q=(x,z=0)=>[x,z*flip],u=[1,0]
+    const door={p:q(mid),out:[0,flip],shopfront},labels=[],frames=[]
+    const tile={base:{box:(...args)=>frames.push(args)},label:(...args)=>labels.push(args)}
+    shopAddress(tile,door,{q,u,flip,y:0,len,mid,dw},null,'157')
+    assert.equal(labels.length,1)
+    const [[x,z],y,w,h]=frames[0]
+    assert(x-w*.5>0&&x+w*.5<len)
+    assert((mid-x)*flip-w*.5>dw*.5)
+    const [p,,,width,height,title,,side]=labels[0]
+    assert.equal(title,'157')
+    assert.equal(side,flip)
+    assert(p[1]*flip>Math.max(z*flip,.278)&&width<w&&height<h)
+    if(shopfront==='dining')assert(y+h<1.457)
+  }
+})
+
+// Recover each sign's four corners from its atlas cell so the check
+// includes actual fascia placement on the parcel, before detail loads.
+function corners(tile,d,text){
+  const {data}=tile.base
+  const found=[]
+  for(const l of tile.labels.filter(l=>l.text===text)){
+    const x=(l.x+.5)/signWidth,y=1-(l.y+signHeight-.5)/signWidth
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(data[i+8]!==T.sign||Math.abs(data[i+6]-x)>1e-6||Math.abs(data[i+7]-y)>1e-6)continue
+      for(let j=i;j<i+4*STRIDE;j+=STRIDE){
+        const p=sub([data[j]+tile.origin[0],data[j+2]+tile.origin[1]],d.p)
+        if(Math.hypot(...p)<3)found.push([Math.abs(dot(p,d.u)),data[j+1]-d.y,dot(p,d.out)])
+      }
+    }
+  }
+  assert.equal(found.length,4,text)
+  return found
+}
+
+test('Солнечная улица has visible numbers and addresses on solid, marquee and cloth shades',()=>{
+  const tile=new Land(new World('Salt-1XQQGTC')).generate(145150,70014,0,'coarse')
+  for(const [lot,no] of [[11,'10'],[10,'16'],[9,'20'],[8,'24']]){
+    const d=tile.doors.find(d=>d.id==='p1/1183/571/bkx8fdb~aab/lot1-'+lot)
+    for(const [x,y,z] of corners(tile,d,no))
+      assert(x>d.w*.5&&x<d.w*.5+.24&&y>1.45&&y<1.8&&z>.24)
+    if(no==='10')continue
+    const a=d.awning
+    assert(a)
+    for(const [,y,z] of corners(tile,d,no+' Солнечная улица')){
+      assert(y>2.05&&y<2.45&&z>a.depth&&z<a.depth+.09)
+      if(no==='20')assert(y<2.21)
+    }
+    if(no!=='24')continue
+    const {data}=tile.base
+    const edge=sub(add(a.p,d.u,a.span*.5),tile.origin)
+    let supported=false
+    for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.cloth&&
+      dist([data[i],data[i+2]],edge)<.001&&Math.abs(data[i+1]-a.y-.143)<.001)supported=true
+    assert(supported)
   }
 })

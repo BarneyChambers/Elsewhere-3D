@@ -12,8 +12,9 @@ import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 import {russianTree} from './russian-trees.js'
 import {roadEdge} from './road-edge.js'
-import {pavedGarden} from './chinese-park-plans.js'
+import {pavedGarden} from './park-plans.js'
 import {pavedWell} from './chinese-court-roofs.js'
+import {rearYard,yardStone} from './chinese-rear-plan.js'
 import {plantedTree,trainedBoughs} from './chinese-trees.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
@@ -309,7 +310,8 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
 export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
-  const y=tile.h(p),hidden=onApron(tile,p,w*.65)||pavedGarden(tile,p)||tile.stoneWells?.some(ring=>contains(p,ring))
+  const y=tile.h(p),hidden=onApron(tile,p,w*.65)||pavedGarden(tile,p)||
+    tile.stoneWells?.some(ring=>contains(p,ring))||tile.houseYards?.some(yard=>yardStone(yard,p))
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
     const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
@@ -428,6 +430,10 @@ export function vegetation(tile,treesOnly=null,clumps){
     // Include paving across a streaming seam even when the opposite
     // sector owns the house. Only the weed cards are excluded here.
     if(!treesOnly&&pavedWell(f))(tile.stoneWells??=[]).push(f.holes[0])
+    if(!treesOnly&&t.building&&f.p.length===8){
+      const yard=rearYard(f)
+      if(yard)(tile.houseYards??=[]).push(yard)
+    }
     if(t.building||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))

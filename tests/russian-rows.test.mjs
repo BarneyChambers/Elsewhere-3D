@@ -15,6 +15,7 @@ import {streetFeatures} from '../src/street-lots.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {trailingIvy} from '../src/frontage.js'
+import {threshold} from '../src/house-trim.js'
 
 const seed='Salt-1XQQGTC'
 const lot={id:'a',kind:'area',p:[[0,0],[12,0],[12,-10],[0,-10]],box:[0,-10,12,0],
@@ -90,6 +91,47 @@ test('ivy stays on a clear pier without changing the draws for later rooms',()=>
   assert(free.data.length&&!closed.data.length)
   for(let j=0;j<free.data.length;j+=STRIDE)
     assert(cuts.every(o=>Math.abs(free.data[j]-o.x)>o.w*.5))
+})
+
+test('ivy stops above the enamel street plate and leaves other piers untouched',()=>{
+  const cuts=Array.from({length:4},(_,k)=>({x:1.5+k*3,w:1.68}))
+  function lowest(seed,door){
+    const n=new Batch(),r=random(seed)
+    trailingIvy(n,wall.q,wall.u,12,6.4,6.4,door,r,{cols:4,cuts,gap:3})
+    const {data}=n.bake()
+    let base=Infinity
+    for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.ivy)base=Math.min(base,data[i+1])
+    return {base,next:r()}
+  }
+  const entry=lowest(1521,4.5),plain=lowest(1521,null)
+  assert(entry.base>2.36&&entry.base<2.38&&plain.base<1.55)
+  assert.equal(entry.next,plain.next)
+  assert.deepEqual(lowest(451,4.5),lowest(451,null))
+})
+
+test('a Russian home number clears the metal pier but stays off glass and keeps the lamp',()=>{
+  const f={id:'test/lot',tags:{'addr:housenumber':'92'}}
+  const mid=3.6,entry={x:mid,w:1.42,door:true}
+  function draw(district,holes=[entry]){
+    const door={},labels=[]
+    const tile={base:new Batch(),near:new Batch(),seed:4,label:(...args)=>labels.push(args)}
+    threshold(tile,f,door,{district,tier:1},{holes,len:8},wall.q,wall.u,-1,0,mid,false,style)
+    assert.equal(labels.length,1)
+    return {door,label:labels[0],data:tile.base.bake().data}
+  }
+  const raised=draw(walkup),plain=draw()
+  assert(raised.door.porch)
+  assert.deepEqual(raised.door,plain.door)
+  assert.equal(raised.label[5],'92')
+  assert.equal(raised.label[7],-1)
+  assert(raised.label[0][1]>.184&&plain.label[0][1]<.18)
+  assert(raised.data.length)
+  for(let i=0;i<raised.data.length;i+=STRIDE){
+    assert(raised.data[i]>mid+entry.w*.5&&raised.data[i+2]<raised.label[0][1])
+    assert.equal(raised.data[i+8],T.enamel)
+  }
+  const narrow=draw(walkup,[entry,{x:mid+1.67,w:.84}])
+  assert(!narrow.data.length&&narrow.label[0][0]===mid&&narrow.label[2]>2.37)
 })
 
 const key=(x,y,z)=>[x,y,z].map(Math.fround).join()

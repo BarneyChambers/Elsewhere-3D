@@ -35,6 +35,8 @@ import {innerCasement} from './arabian-courts.js'
 import {pavedWell,courtProfile,courtEaves} from './chinese-court-roofs.js'
 import {courtWall} from './chinese-courts.js'
 import {courtPassage} from './chinese-court-passage.js'
+import {rearYard} from './chinese-rear-plan.js'
+import {rearWall} from './chinese-rear.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -61,7 +63,7 @@ import {cityRoof,raisedRoof} from './city-roofs.js'
 import {localTenant,fascia,storeType} from './regional-signs.js'
 import {perimeterBlock,streetOrder} from './russian-attics.js'
 import {courtArch} from './russian-passages.js'
-import {hoursBoard} from './russian-signs.js'
+import {hoursBoard,shopAddress} from './russian-signs.js'
 import {exchangeNotice} from './russian-exchange.js'
 import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
@@ -105,6 +107,8 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
   const name=business?.tags.name||t.name||shop?.name
   const number=t['addr:housenumber'],street=t['addr:street']
   const address=[number,street].filter(Boolean).join(' ')
+  const postal=(shop||business?.ink)&&len>4.952?address:null
+  const russian=regional?.quarter?.region==='ru'&&!door.venueLeaf
   const family=shop?.style||rr.int(1,4),gilt=family===1||family===3
   const paint=gilt?0xbf9f68:scale(color,1.31),iron=0x393b38
   const cloth=r()<.56||!!shop
@@ -171,11 +175,13 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
   }else if(canopy){
     const count=Math.floor(w/rr(.35,.52))|1,deep=rr(.74,1.41)
     edge(start+w*.5,deep,2.054,w)
+    // A plate on the valance needs the supporting cloth at both distances.
+    const cover=russian&&postal?m:n
     const scallop=dining&&(family===2||family===4)
     const light=dining?0xe9d6b6:family===1||family===2?0xd9c8ac:scale(color,1.17)
     for(let j=0;j<count;j++){
       const px=start+w*j/count,dx=w/count,col=j%2===0?color:light
-      n.quad(at(q(px,.17),y+2.477),at(q(px+dx,.17),y+2.477),at(q(px+dx,deep),y+2.197),at(q(px,deep),y+2.197),col,T.cloth,1,2)
+      cover.quad(at(q(px,.17),y+2.477),at(q(px+dx,.17),y+2.477),at(q(px+dx,deep),y+2.197),at(q(px,deep),y+2.197),col,T.cloth,1,2)
       n.wall(q(px,deep),q(px+dx,deep),y+2.054,.15,col,T.cloth)
       if(scallop){
         // A folded corner on each drop. Keep the end points at the
@@ -209,12 +215,14 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional,
     n.box(q(pos,.74),y+2.207,.824,.782,.098,color,T.metal,axis,true)
     for(const side of [-1,1])tile.label(q(pos-side*.055,.74),axis,y+2.23,.79,.73,mark,color,side,2)
   }
-  if((shop||business?.ink)&&address&&len>4.952){
+  const plate=title!==number?number:null
+  if(russian)return shopAddress(tile,door,{q,u,flip,y,len,mid,dw,marquee},postal,plate)
+  if(postal){
     // Keep the full postal address even when there is a new marque above
     // the door. The lintel is solid on every entrance.
     tile.label(q(mid,.247),u,y+2.383,dw+.147,.152,address,iron,flip,2)
   }
-  if(number&&title!==number)tile.label(q(mid+.5*dw+.37,.078),u,y+1.78,.33,.211,number,color,flip)
+  if(plate)tile.label(q(mid+.5*dw+.37,.078),u,y+1.78,.33,.211,number,color,flip)
 }
 export function entry(tile,f){
   const ps=f.p
@@ -560,6 +568,7 @@ export function building(tile,f){
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
   const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
   const fitCourt=court&&accessible&&home
+  const yard=home&&fabric?.plan==='court'&&rearYard(f,fabric)
   for(const ring of [ps,...(f.holes||[])]){
     const well=court&&ring===f.holes[0]
     // All exterior windows are known here. Plan the occupied rooms once
@@ -646,6 +655,7 @@ export function building(tile,f){
         }
         if(r()<.55&&mid>dw*.5+.85){
           if(store)notice=true
+          else if(hall?.notice)hall.notice(tile,q,u,flip,mid-dw*.5-.61,y+.844)
           else if(!home)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
           else paper=decor.stock
         }
@@ -796,6 +806,7 @@ export function building(tile,f){
           wall.glazing=glazing
         }
         districtFace(tile,f,regional,wall)
+        if(yard)rearWall(tile,regional,wall)
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}

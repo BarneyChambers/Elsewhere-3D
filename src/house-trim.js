@@ -1,5 +1,6 @@
 import {at,hash,random,scale} from './geo.js'
 import {T} from './mesh.js'
+import {houseNumber} from './russian-signs.js'
 
 // Cut from the same material as the mapped house. The street determines
 // which details tend to recur. House-specific work is a separate stream
@@ -157,7 +158,8 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
   }
   const good=clear(x,.284)
   if(badge){
-    if(good){
+    if(good&&room.district?.region==='ru')houseNumber(tile,{q,u,flip,y},x,badge)
+    else if(good){
       strip(x,.071,1.548,.517,.312,.064,metal,T.solid)
       tab(x,.105,1.559,.484,.283,brass,T.brass)
       tile.label(q(x,.107),u,y+1.573,.455,.254,badge,0x213538,flip)

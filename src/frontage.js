@@ -238,7 +238,11 @@ export function trailingIvy(n,q,u,len,top,height,door,r,pier){
     const hi=shift(x+sway)
     if(door!=null&&Math.abs(door-hi)<.89)continue
     const lo=shift(hi+sway*.611)
-    const base=top-Math.min(height-.182,d+.374)
+    // Fitted entries have a street plaque on the left and a number on
+    // the right. Stop the vine at the lintel wherever it crosses either.
+    const entry=pier&&door!=null&&Math.min(lo,hi)-half<door+1.485&&Math.max(lo,hi)+half>door-2.99
+    const base=top-Math.min(height-(entry?2.37:.182),d+.374)
+    if(entry&&root-base<.24)continue
     n.quad(at(q(lo-half*.832,z+.047),base),at(q(lo+half*.832,z+.047),base),
       at(q(hi+half,z),root),at(q(hi-half,z),root),c,T.ivy)
     if(!k)n.panel(q(hi,.236),u,root-.476,Math.min(w,1.171),.495,scale(c,.89),T.leaf)

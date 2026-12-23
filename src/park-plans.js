@@ -1,5 +1,4 @@
 import {add,area,centerBox,contains,dist,dist2,gridHash,hash,hits,inside,mix,pad,roll,segDist2,sub,unit,water,width} from './geo.js'
-import {cityAt} from './regions.js'
 
 // Both sides of a sector boundary need the same unpaved islands. Check
 // potential shrub and tree sites using the four-metre vegetation lattice,
@@ -48,8 +47,7 @@ function roomAt(tile,lot,p,walks,seat){
 // Work from a real junction or a real park bench. Parks with split bridge
 // walks, incomplete chains and detached picnic clearings keep their survey.
 export function parkPlan(tile,lot){
-  if(!lot.id.endsWith('/use')||lot.holes?.length||!tile.world?.terrainAt)return
-  if(cityAt(tile.world,lot.id,lot.p[0])?.lang!=='zh')return
+  if(!lot.id.endsWith('/use')||lot.holes?.length)return
   const id=lot.id.slice(0,-4),walks=[],box=pad(tile.box,13)
   let center
   for(let i=0;i<4;i++){
@@ -77,6 +75,12 @@ export function parkPlan(tile,lot){
     if(roomAt(tile,lot,p,walks,seat)>3.65)shelter={id:seat.id,p}
   }
   if(hub||shelter)return {theme,hub,shelter,walks}
+}
+
+// The same paving crosses the sector edge. Only the owner of the real
+// seat can add a roof and its shadow to the existing supports.
+export function parkSeat(tile,{shelter}){
+  if(shelter&&tile.owns(shelter.p))return tile.fixtures.find(f=>f.type==='seat'&&f.id===shelter.id)
 }
 
 // Omit only the tuft geometry. The regular draws, forage and ground

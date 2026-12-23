@@ -1,6 +1,7 @@
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
 import {pavedWell,courtProfile,courtOutline} from './chinese-court-roofs.js'
+import {rearYard,serviceGallery} from './chinese-rear-plan.js'
 import {gardenBays} from './chinese-housing.js'
 import {windowCode,windowStyles} from './horizon-windows.js'
 import {gallerySpan,laneCanopy,quayCanopy} from './chinese-eaves.js'
@@ -173,5 +174,12 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
     w.top=base+height
     if(home)housing(a,w,draw)
     else terraces(a,w,draw)
+    if(!home&&!far&&i===4&&f.p.length===8&&rearYard(f)){
+      const gallery=serviceGallery(a,w)
+      if(gallery){
+        const {x,span,d,stone}=gallery,h=base+w.dy
+        quad(w.q(x-span*.5,d),w.q(x+span*.5,d),h-.118,h+.655,stone?0x766d61:a.ink)
+      }
+    }
   }
 }
