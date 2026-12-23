@@ -12,6 +12,7 @@ import {action,packAction,menuAction} from '../src/server-actions.js'
 import {makeFrame,applyFrame,refreshAfterAction} from '../src/server-frame.js'
 import {fixtureLights} from '../src/local-lights.js'
 import {canCook,stoveLabel,switchLabel,flipSwitch,poweredFloor,switchedOff} from '../src/room-power.js'
+import {SharedState,restoreState} from '../src/shared-state.js'
 import {utilityCutoff,utilityReport,powerFridge,fridgeStatus,freshnessHours} from '../src/household.js'
 
 // Keep the actual furniture IDs, food tables and sink from a generated house.
@@ -364,4 +365,33 @@ test('connect from the refrigerator panel only on this floor and never fall back
   assert.deepEqual(g.bag,{powerStation:1,cell:1})
   assert.equal(g.fridges[f.id].station,g.clock+1440)
   assert.equal(g.fridges[f.id].backup,undefined)
+})
+
+test('dedicated survivors share the floor connection even before anyone opens the fridge',()=>{
+  const {g:a,f}=house(),b=house().g
+  const game={mode:'survival',seed:a.seed,nonce:a.nonce}
+  const state=new SharedState(game)
+  a.readyAtSpawn(true)
+  b.readyAtSpawn(true)
+  a.clock=utilityCutoff(a,'power')
+  state.bind('host',a)
+  state.bind('guest',b)
+  a.bag={powerStation:1}
+  b.bag={powerStation:1}
+  assert(b.use('powerStation'))
+  assert(!a.use('powerStation'))
+  assert.deepEqual(a.bag,{powerStation:1})
+  assert.equal(b.bag.powerStation,undefined)
+  a.reveal(f)
+  assert.match(fridgeStatus(b,f.id),/Battery station/)
+  const button=a.space.nearby(a.p,'fixtures',30,a.room).find(v=>v.type==='switch')
+  flipSwitch(a,button)
+  assert(switchedOff(b,b.room))
+  const {personal,shared}=JSON.parse(JSON.stringify(state.checkpoint('guest')))
+  assert(!personal.floorSupply&&!personal.unlit)
+  assert.equal(shared.floorSupply[f.room],a.clock+1440)
+  const after=house(restoreState(game,personal,shared)).g
+  assert(switchedOff(after,after.room))
+  assert(poweredFloor(after,f.room))
+  assert.match(fridgeStatus(after,f.id),/Battery station/)
 })
