@@ -22,3 +22,26 @@ export function laneCanopy(a,w){
   const depth=Math.min(w.gap-.06,(old?.817:.531)+.034*a.pattern.crown)
   return {depth,lift:(old?.103:.041)+.034*a.variant}
 }
+
+// Trees, roadside posts and signs arrive after the buildings. Their
+// final positions take precedence over an projecting window shade.
+export function awningBlocked(tile,{q,u,out,y},{l,r,depth,h}){
+  const p=q(0,0)
+  const along=(v,axis)=>(v[0]-p[0])*axis[0]+(v[1]-p[1])*axis[1]
+  for(const o of tile.solids){
+    if(o.y>h+.09||o.y+o.h<h-.75)continue
+    const pad=o.sign?1.46:o.r+(o.tree?.19:.057)
+    const x=along(o.a,u),t=o.a===o.b?x:along(o.b,u)
+    if(Math.max(x,t)<l-pad||Math.min(x,t)>r+pad)continue
+    const a=along(o.a,out),b=o.a===o.b?a:along(o.b,out)
+    // The host wall itself owns the glazing cut and receives the brackets.
+    if(o.glazing&&Math.abs(a)+Math.abs(b)<.002)continue
+    if(Math.max(a,b)>-pad&&Math.min(a,b)<depth+pad)return true
+  }
+  for(const fixture of tile.fixtures){
+    if(!fixture.p||fixture.y<y-.26||fixture.y>h+.41)continue
+    const x=along(fixture.p,u),z=along(fixture.p,out)
+    if(x>l-.39&&x<r+.39&&z>-.075&&z<depth+.39)return true
+  }
+  return false
+}

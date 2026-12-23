@@ -136,6 +136,14 @@ export function copyRun(saved){
   return copy
 }
 
+// Keep the old floor identity for this load and its retries only. A lock
+// conflict or a second copy of a matching map needs an ordinary resume.
+export function copyStart(source){
+  const saved=copyRun(source)
+  return {seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,
+    mapCopy:mapChanged(source)&&{floor:source.floor?.id}}
+}
+
 // Only a local slot carries the map revision recorded by Records.put.
 // Leave the original slot intact. Older trail coordinates and recipes
 // cannot be installed on this map, even if the pack was disabled.

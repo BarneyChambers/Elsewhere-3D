@@ -1,5 +1,7 @@
 import {keyName} from './key-bindings.js'
-import {add,dist2,facing} from './geo.js'
+import {add,dist2,facing,nearest} from './geo.js'
+import {walkingRoute} from './walking-route.js'
+import {roofClear} from './roof-height.js'
 import {roadSpeed} from './chassis.js'
 import {inWell} from './stairs.js'
 import {inGarage} from './garage-space.js'
@@ -11,13 +13,16 @@ import {dismount} from './cycles/access.js'
 // requires loaded ground. A door within reach is an ordinary way out,
 // including a board the survivor can pick back up.
 const directions=[[.48,0],[-.48,0],[0,.48],[0,-.48]]
-function wayOut(s,p,y,room,budget){
+function wayOut(s,p,y,room,budget,checkFrom){
   const range=room?8:2.4
   const doors=s.nearby(p,'doors',range+2.3)
   const seen=new Set([0]),queue=[[p,y,0,0]]
   for(const [q,h,i,j] of queue){
     if(budget&&--budget.steps<0)return false
-    if(dist2(p,q)>=range*range||room&&s.room(q,h)!==room)return true
+    // At a changed outdoor spawn, a few steps may only reach the corner
+    // of a new walled yard. Require an exit from the original 24 m square.
+    const beyond=!checkFrom||Math.abs(checkFrom[0]-q[0])>=12||Math.abs(checkFrom[1]-q[1])>=12
+    if(beyond&&dist2(p,q)>=range*range||room&&s.room(q,h)!==room)return true
     if(room?.stairs&&inWell(room.stairs,q))return true
     for(const d of doors){
       if(Math.abs(d.y-h)<1.22&&dist2(q,d.p)<2.18**2&&
@@ -28,7 +33,7 @@ function wayOut(s,p,y,room,budget){
       if(seen.has(key))continue
       seen.add(key)
       const r=add(q,step)
-      if(!s.get(r))continue
+      if(!s.get(r)||checkFrom&&s.water(r,h))continue
       const ground=s.ground(r,h)
       if(!Number.isFinite(ground)||Math.abs(ground-h)>.42||s.solid(r,ground,.33,1.24))continue
       queue.push([r,ground,x,z])
@@ -40,6 +45,81 @@ function wayOut(s,p,y,room,budget){
 function clearOfPeople(g,p,y){
   const near=z=>z?.p&&!z.dead&&!(z.hp<=0)&&Math.abs((z.floorY??z.y??y)-y)<1.8&&dist2(z.p,p)<.92**2
   return !near(g.peer)&&!near(g.partner)&&!g.enemies.some(near)
+}
+
+// A new lot can replace the old pavement. Check the *new* walking surface
+// from the nearest clear positions, including the walls of adjacent lots.
+function copyStreets(s,origin){
+  // A rear wall can separate the closest centreline from every opening
+  // in this yard. Include approaches on the other sides of the block.
+  const roads=new Map()
+  for(const sector of s.sectors.values())for(const {p,tags:t,id} of sector.roads){
+    if(!['living_street','residential','unclassified','tertiary','secondary','primary'].includes(t.highway)||
+      t.bridge||t.tunnel||t.motorroad==='yes'||['private','no'].includes(t.foot)||
+      t.access&&!['public','yes','permissive'].includes(t.access))continue
+    for(let i=1;i<p.length;i++){
+      const q=nearest(origin,p[i-1],p[i]),d=dist2(q,origin)
+      if(d<72**2&&d<(roads.get(id)?.d??Infinity))roads.set(id,{p:q,d})
+    }
+  }
+  const targets=[]
+  for(const {p,d} of [...roads.values()].sort((a,b)=>a.d-b.d)){
+    if(!targets.length&&d>=48**2)break
+    if(!targets.some(q=>dist2(q,p)<6**2))targets.push(p)
+    if(targets.length===3)break
+  }
+  return targets
+}
+
+function copyLanding(g,room,floor){
+  const s=g.space,origin=g.p
+  const streets=room||floor?[]:copyStreets(s,origin)
+  const budget={steps:18000}
+  let routes=6400,next=0
+  for(let i=1;i<=450;i++){
+    const p=add(origin,facing(i*2.39996),38*i/450)
+    if(!s.get(p)||s.water(p,g.y)||s.room(p,g.y)!==room||s.publicFloor(p,g.y)?.id!==floor?.id)continue
+    if(room?.stairs&&inWell(room.stairs,p,.34)||floor?.kind==='roof'&&!roofClear(floor.base,p,.42))continue
+    const y=s.ground(p,g.y)
+    if(!Number.isFinite(y)||Math.abs(y-g.y)>1.12||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
+    if(streets.length){
+      const street=streets[next%streets.length]
+      // Reserve enough of the fixed search budget for a first route
+      // around a whole terrace. Later attempts sample other approaches.
+      const limit=next===0?1800:1100
+      next++
+      const route=walkingRoute(s,p,y,street,(q,h)=>!s.room(q,h)&&dist2(q,street)<1.5**2,Math.min(limit,routes))
+      routes-=route.visits
+      if(route.p)return {p,y}
+      if(routes<=0)return
+    }else{
+      if(budget.steps<=0)return
+      if(wayOut(s,p,y,room,budget,!floor&&!room&&origin))return {p,y}
+    }
+    // Spread failed searches across the ring instead of exhausting the
+    // whole route budget on centimetre offsets inside one fenced pocket.
+    i+=10
+  }
+}
+
+// Run once after ordinary floor, prop and vehicle restoration, before
+// restoring directions or writing the first checkpoint of a changed map.
+export function checkMapCopy(g,previous){
+  if(g.driving||g.pilot||g.flight||g.helm||g.support||g.swimming)return
+  const s=g.space,room=s.room(g.p,g.y),floor=s.publicFloor(g.p,g.y)
+  // Every occupied multi-storey building records its own floor key. A
+  // different key here can put an old pedestrian inside a new building.
+  const newBuilding=room?.stairs&&previous.floor!==room.stairs.id
+  const blocked=s.solid(g.p,g.y,.33,g.crouch?1.24:1.74)||floor?.kind==='roof'&&!roofClear(floor.base,g.p,.33)
+  if(!newBuilding&&!blocked&&
+    (floor||room?.level||g.y>s.ground(g.p,g.y)+.1||wayOut(s,g.p,g.y,room,null,!room&&g.p)))return
+  const keep=room?.level||room&&blocked&&previous.floor===room.id
+  const landing=copyLanding(g,keep?room:null,floor)
+  if(!landing)throw Error('No safe landing nearby on this map. Open the original save in its matching game version.')
+  const metres=Math.sqrt(dist2(g.p,landing.p))
+  g.p=landing.p;g.y=landing.y;g.room=s.room(g.p,g.y)
+  g.navVersion++;g.updateContext()
+  g.message('Map changed · moved '+metres.toFixed(1)+' m to clear ground',6)
 }
 
 function candidate(g,origin,y,room,kind){

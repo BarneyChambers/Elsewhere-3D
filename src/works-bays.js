@@ -1,3 +1,4 @@
+import {millHoods,highLightSpan} from './chinese-mill-hoods.js'
 import {at,dot,scale} from './geo.js'
 import {T} from './surfaces.js'
 
@@ -50,10 +51,10 @@ function shade(tile,a,w,x,y,b,depth,i){
   n.panel(q(x,.071),u,y-.615,b*.86,.51,0x715037,T.screen,Math.floor(b/.217),2)
 }
 
-export function worksBays(tile,a,w){
+export function worksBays(tile,a,w,f){
   const {q,len,front,mid,windows,cols,u,gap,top,y}=w,m=tile.base,n=tile.near
   const dx=len/cols,ru=a.works==='ru',ar=a.works==='ar'
-  const upper=top-y>5.329
+  const upper=top-y>5.329,mill=a.works==='zh'&&millHoods(tile,f,a,w)
   for(const {k,x,w:b,base,h,retail} of windows){
     if(retail)continue
     const head=base+h,span=Math.min(dx-.659,b+.78),side=front?Math.abs(x-mid)-b*.5:Infinity
@@ -67,7 +68,7 @@ export function worksBays(tile,a,w){
       n.panel(q(x,.103),u,head+.066,b+.244,.194,a.ink,T.louver,Math.ceil(b/.67),1)
       if(ar&&gap>1.014&&side>3.54){
         shade(tile,a,w,x,Math.min(top-.449,head+1.54),span,Math.min(1.758,gap-.053),k)
-      }else if(!ar&&gap>.54&&side>3.43){
+      }else if(!ar&&!mill&&gap>.54&&side>3.43){
         m.box(q(x,.222),head+.771,b+.304,.096,.568,a.edge,T.seam,u,true)
         n.panel(q(x,.516),u,head+.733,b+.277,.079,a.ink,T.enamel)
       }
@@ -82,8 +83,10 @@ export function worksBays(tile,a,w){
       n.panel(q(x,.163),u,low-.048,span,1.71,a.trim,T.screen,Math.ceil(span/.32),5)
       for(const yy of [low-.132,low+1.641])n.box(q(x,.124),yy,span+.11,.087,.258,a.trim,T.slab,u,true)
     }else{
-      lights(m,w,x,low,span,1.528,.092,milk)
-      n.box(q(x,.094),low-.113,span+.07,.118,.26,a.edge,T.metal,u)
+      const width=mill&&front?highLightSpan(w,x,span,low):span
+      if(width<.74)continue
+      lights(m,w,x,low,width,1.528,.092,milk)
+      n.box(q(x,.094),low-.113,width+.07,.118,.26,a.edge,T.metal,u)
     }
   }
 }
