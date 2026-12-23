@@ -5,13 +5,6 @@ import {arabianQuarter} from './arabian-street-fittings.js'
 const sides=[-1,1],limestone=0xc2b59e,iron=0x42483f,oxide=0x984329,blue=0x20586c
 const wash=0xeee2c6,jade=0x20584f,steel=0x737b76,ochre=0xd79332
 
-// Close the top without including the duplicate UV seam in the fan.
-function collar(m,p,y,h,r,c,t,n,top){
-  const start=m.n+1
-  m.pole(p,y,h,r,c,t,n,top,'base')
-  for(let i=2;i<n;i++)m.indices.push(start,start+2*i-2,start+2*i)
-}
-
 // Cast uprights with a pierced web. Both ribs taper towards the beam.
 // The spaces between the chamfered ties are open through to the next
 // span, including in the mesh used before the porcelain skirts load.
@@ -42,7 +35,7 @@ function fork(m,p,y,low,paint){
   m.pole(p,low,y+.96-low,.133,wash,T.limewash,8,.122,false)
   m.pole(p,y+.96,.264,.122,paint,T.enamel,8,.119,false)
   m.pole(p,y+1.224,5.433,.119,0xb7b4a9,T.concrete,8,.081,false)
-  collar(m,p,y+6.601,.207,.104,steel,T.metal,8,.104)
+  m.pole(p,y+6.601,.207,.104,steel,T.metal,8,.104,'both')
 }
 
 export function arabianMast(tile,p,v,y,pins,district=tile.district){
@@ -70,7 +63,7 @@ export function arabianMast(tile,p,v,y,pins,district=tile.district){
   const glaze=port?0x3e989a:hill?0x875237:old?0x448072:0xd5d9c9
   for(const x of pins){
     const a=add(p,v,x)
-    collar(m,a,y+7.803,.254,.044,glaze,T.ceramic,4,.034)
+    m.pole(a,y+7.803,.254,.044,glaze,T.ceramic,4,.034,'both')
     n.pole(a,y+7.846,.086,.073,glaze,T.ceramic,4,.038,'base')
     n.pole(a,y+8.007,.041,.054,glaze,T.ceramic,4,.033,'base')
   }
