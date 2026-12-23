@@ -116,7 +116,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   const q=a?.quarter
   if(a?.works==='ru')return foundryOutline(f,a,base,height,levels,roof,vicinity(f,blocks),origin,vertex,indices)
-  if(a?.works==='zh'&&roof?.shell)return millOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
+  if(a?.works==='zh'&&roof)return millOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices,height)
   if(a?.works==='ar')return depotOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(!q||venue&&q.region==='ar')return
   if(q.region==='ar'&&!roof?.rise)terraceOutline(f,a,base+height,origin,vertex,indices)
