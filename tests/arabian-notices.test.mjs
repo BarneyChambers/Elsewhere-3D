@@ -7,6 +7,7 @@ import {Land} from '../src/tiles.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {LabelAtlas} from '../src/label-atlas.js'
 import {municipalNotice,postNotice} from '../src/municipal-notices.js'
+import {medinaDisplay} from '../src/medina.js'
 
 const y=612.35,u=dir(.972),q=basis([0,0],u),v=normal(u)
 const copy=['إخلاء','اتبع الإشارة','إذاعة الطوارئ','88.4 FM']
@@ -70,4 +71,37 @@ test('the mosque, workshops and rear apartments retain their physical doors and 
     assert(!data.omittedDirections)
     assertNearReplay(land,i,j,data.near)
   }
+})
+
+// A factory wall may have no space at the doorway. The public notice
+// then takes the broadest bay, which was also the default flowering vine.
+function display(len,mid,dw,holes,variant){
+  const posts=[],printed=[],panels=[]
+  const facade={q,u,len,y,posts,open:true,front:true}
+  const tile={near:{
+    panel(p,axis,b,w,h,c,t){panels.push({x:dot(p,u),w,t})},
+    box(p,b,w){panels.push({x:dot(p,u),w})}
+  }}
+  const before=structuredClone(holes)
+  postNotice(tile,(...args)=>printed.push(args[4]),q,u,-1,y,mid,dw,{len,holes},posts)
+  assert.equal(printed.length,1)
+  const x=printed[0]
+  assert.deepEqual(posts,[[x-.246,x+.246]])
+  assert(medinaDisplay(tile,{seed:3,variant,city:{}},facade,holes))
+  assert.deepEqual(holes,before)
+  for(const panel of panels)assert(Math.abs(panel.x-x)>panel.w*.5+.246)
+  return {x,panels}
+}
+test('a fitted notice leaves a second pier for either blossoms or a hanging carpet',()=>{
+  for(const side of [-1,1])for(const variant of [0,2]){
+    const holes=[{x:3.388+side*.236,w:1.13},{x:5,w:1.4,door:true},{x:6.612+side*.236,w:1.13}]
+    const {x,panels}=display(10,5,1.4,holes,variant)
+    assert.equal(Math.sign(x-5),-side)
+    assert(panels.some(p=>p.t===(variant===2?T.rug:T.leaf)))
+    assert(panels.every(p=>Math.sign(p.x-5)===side))
+  }
+})
+test('a narrow pier keeps the actual notice and omits its overlapping vine',()=>{
+  const {panels}=display(3.6,1.3,1.42,[{x:1.3,w:1.42,door:true}],0)
+  assert.equal(panels.length,0)
 })

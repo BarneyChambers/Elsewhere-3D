@@ -201,10 +201,16 @@ export function medinaDisplay(tile,a,w,holes){
   if(!w.open||!w.front)return false
   const {len,q,u,y,store}=w,{seed,ink,variant}=a
   let start=0,gap=0,centre=0
-  for(const hole of [...holes,{x:len,w:0}]){
+  const piers=holes.slice()
+  if(w.posts?.length){
+    for(const [l,r] of w.posts)piers.push({x:(l+r)*.5,w:r-l})
+    piers.sort((a,b)=>a.x-b.x)
+  }
+  piers.push({x:len,w:0})
+  for(const hole of piers){
     const r=hole.x-hole.w*.5-(hole.door?.79:.162),width=r-start
     if(width>gap){gap=width;centre=start+width*.5}
-    start=hole.x+hole.w*.5+(hole.door?.78:.16)
+    start=Math.max(start,hole.x+hole.w*.5+(hole.door?.78:.16))
   }
   if(gap<.47)return true
   const span=Math.min(1.508,gap-.031)
