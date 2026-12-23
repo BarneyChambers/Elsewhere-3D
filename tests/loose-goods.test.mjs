@@ -5,6 +5,7 @@ import {items} from '../src/items.js'
 import {looseId,groundName} from '../src/stock/loose.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {detailDrops,looseGeometry,looseMaterial,objectBatch} from '../src/drop-models.js'
+import {dropRadius} from '../src/stock/placing.js'
 import {inventoryGear} from '../src/wardrobe/ratings.js'
 import {weaponMaterial,setMechanism} from '../src/weapon-finish.js'
 import {takeNearby} from '../src/vicinity.js'
@@ -99,6 +100,7 @@ test('every item outside the wardrobe can rest on a roof or floor in one bounded
     const {min,max}=mesh.boundingBox
     assert.ok(Math.abs(min.y-.006)<.00001&&max.y>.006&&max.y<1,id)
     assert.ok(Math.abs(max.x+min.x)<.00001&&Math.abs(max.z+min.z)<.00001,id)
+    assert.ok(Math.hypot(max.x,max.z)<=dropRadius(id),id+' overhangs its floor space')
     assert.ok(mesh.boundingSphere.radius>0&&mesh.boundingSphere.radius<2,id)
     assert.equal(!!mesh.getAttribute('partData'),!['grenade','sword'].includes(id)&&
       (!!it.slot&&['gun','blade'].includes(it.slot)||/^fw\d+$/.test(id)),id)

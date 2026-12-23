@@ -1,4 +1,5 @@
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
+import {dropPoint} from './stock/placing.js'
 import {visiblePickup} from './stock/displays.js'
 import {applyCare} from './care.js'
 import {campIntegrity} from './skills.js'
@@ -336,7 +337,7 @@ export class Survival {
     if(!Object.keys(times).length)delete this.storedExpiry[key]
   }
   drop(id,n=1){
-    if(!items[id]||n<=0||(this.bag[id]||0)<n)return false
+    if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||n<=0||(this.bag[id]||0)<n)return false
     if(id===this.loan){
       if(!returnLoan(this))return false
       this.message('Returned '+items[id].name+' to the rack')
@@ -344,7 +345,7 @@ export class Survival {
     }
     const expires=this.perishable[id],fabric=transferFabric(this,id)
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
-    const f=this.addDrop(this.p,'dropped',null,{[id]:n})
+    const f=this.addDrop(dropPoint(this,id),'dropped',null,{[id]:n},this.y,this.support)
     if(fabric)this.storedFabrics[f.id]={[id]:fabric}
     if(expires)this.storeUntil(f.id,id,expires)
     this.sound('drop',null,1,undefined,{item:id})

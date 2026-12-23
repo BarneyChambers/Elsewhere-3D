@@ -185,6 +185,26 @@ test('host can pass a dropped stack to the guest without colliding with local dr
   assert.equal(b.cache[b.drops[0].id].beans,1)
 })
 
+test('the guest sees each of twelve manual drops where the host placed it',()=>{
+  const {a,b,step}=pair()
+  a.camYaw=1.97
+  for(const id of ['postcard','found_toque','darnKit','found_chefJacket','stampBook','tapeDeck','camera','coldPack','wrench','kit','carrot','milk']){
+    assert.ok(a.give(id)&&a.drop(id),id)
+  }
+  step()
+  const shared=vicinity(b).filter(({f})=>f.id.startsWith('drop/party/'))
+  assert.equal(shared.length,12)
+  for(const {f,bag} of shared){
+    const original=a.drops.find(row=>row.id===f.id.replace('party/',''))
+    assert.deepEqual(bag,a.cache[original.id])
+    assert.ok(dist(f.p,original.p)<.008)
+    assert.ok(Math.abs(f.y-original.y)<.006)
+  }
+  assert.ok(b.give('milk')&&b.drop('milk'))
+  const local=b.drops.at(-1)
+  assert.ok(shared.every(({f})=>dist(f.p,local.p)>.29))
+})
+
 test('a guest can preview a dropped dye but owns it only after the host commits the receipt',()=>{
   for(const overflow of [false,true]){
     const {a,b,step,host,guest}=pair(),id='found_hoodie'
