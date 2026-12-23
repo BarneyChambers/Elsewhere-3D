@@ -87,13 +87,20 @@ function builder(site,top,tile,reserve,far,room){
       roof.bays.push({x,z,depth,profile})
     }
   }
+  // Keep a whole face on one material, including lit collars above a
+  // roof. Adjacent structural courses should not inherit the glow.
+  const face=(a,b,c,d,colour,t,width,height)=>{
+    if(m)return m.quad(a,b,c,d,colour,t,width,height)
+    const [i,j,k,l]=[a,b,c,d].map(point=>far.put(point,colour,t))
+    far.indices.push(i,j,k,k,l,i)
+  }
   const tiers=(x,z,bands)=>shell(x,z,bands,0)
   const drum=(x,z,bands,count=12)=>shell(x,z,bands,count)
   const block=(x,z,h,width,depth,height,c,t=T.slab)=>{
     if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
     else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
   }
-  return {w,d,rise,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover}
+  return {w,d,rise,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover,face}
 }
 
 export function buildVenue(tile,site,top,reserve,room){
@@ -101,6 +108,6 @@ export function buildVenue(tile,site,top,reserve,room){
 }
 
 export function venueSkyline(site,top,origin,vertex,indices){
-  const put=([x,y,z],colour,skin)=>vertex(x-origin[0],y,z-origin[1],colour,skin===T.curtain?5:4)
+  const put=([x,y,z],colour,skin)=>vertex(x-origin[0],y,z-origin[1],colour,skin===T.tube?79:skin===T.curtain?5:4)
   site.model.draw(builder(site,top,null,null,{put,indices}))
 }

@@ -1,4 +1,5 @@
 import {T} from '../mesh.js'
+import {mosqueWall} from './arabian-prayer-fronts.js'
 import {at,clamp,TAU,scale} from '../geo.js'
 
 // The medallion is set into the solid triangular gable, never over the
@@ -23,6 +24,7 @@ function rose(tile,wall,rise,trim){
 // Piers are shallow relief on the same grid as the opening cuts. Keep
 // the street path entirely open, including diagonal approaches to a door.
 export function worshipWall(tile,f,site,wall){
+  if(site.model.mosque)return mosqueWall(tile,f,site,wall)
   const {q,u,flip,y,top,len,cols,front,mid,dw}=wall
   const {trim,wall:stone,roof,id}=site.model,m=tile.base,n=tile.near
   const wood=['pagoda','stave'].includes(id),tone=wood?0x542d22:trim,tex=wood?T.wood:T.ashlar
@@ -105,6 +107,7 @@ export function worshipWall(tile,f,site,wall){
 // Everything above the glass starts outside the lintel. Nothing is baked
 // across an opening that can later be broken or viewed from the room.
 export function worshipOpening(tile,site,light){
+  if(site.model.mosque)return // Fit both tiers of each arcade together in mosqueWall.
   const {q,u,x,w,base,h,dy}=light,{id,trim,roof}=site.model
   const m=tile.base,n=tile.near,head=base+h+.07,clear=dy-h-.935
   if(clear<.3)return
