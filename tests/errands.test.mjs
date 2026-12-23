@@ -6,6 +6,11 @@ import {manifest} from '../src/delivery.js'
 import {shoppingPlan} from '../src/shopping.js'
 import {stopList} from '../src/shopping-panel.js'
 import {supplyFinder} from '../src/stock/sources.js'
+import {stopOdds} from '../src/stock/stop-odds.js'
+import {uniformChances,quantities} from '../src/stock/search-chances.js'
+import {ranges} from '../src/stock/workwear.js'
+import {specialties} from '../src/stock/specialties.js'
+import {regionalGoods,importChance} from '../src/stock/regional-food.js'
 import {stopPlanner,preferNear,shoppingStops,pinStop} from '../src/stock/errands.js'
 
 const home={id:'shop',door:[16,0],name:'Tool shop'}
@@ -140,4 +145,68 @@ test('a neighbourhood walk can populate the guide and the shopping suggestions t
   assert.equal(planner.stops().length,2)
   assert.equal(planner.stops(true).length,2)
   assert.equal(scans,1)
+})
+
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,a+' vs '+b)
+test('a whole door combines the chances of different fittings and suggests the best one first',()=>{
+  const shelf={...item('grocery',10),place:'grocery',fitting:'shelf',room:'shop'}
+  const fridge={...item('fridge',12),place:'bakery',fitting:'fridge',room:'shop',name:'Baker’s <fridge>'}
+  const g=around(targets('milk'),shelf,fridge)
+  g.skill=()=>8
+  const model=stopOdds(8)
+  const [first]=shoppingStops(g),[milk]=first.matches
+  close(milk.strength,1-model(shelf)('milk')[0]*model(fridge)('milk')[0])
+  assert.equal(milk.clue,fridge.name)
+  assert.match(stopList([first],false),/Baker’s &lt;fridge&gt;/)
+  assert.ok(!Object.hasOwn(milk,'units'))
+  g.cache.fridge={}
+  assert(!pinStop(g,first,false))
+  assert.equal(shoppingStops(g)[0].matches[0].clue,shelf.name)
+})
+
+test('a remote reliable line beats an incidental chance by day, while short walks consider nearby sources',()=>{
+  const shelf={...item('grocery',3),place:'grocery',fitting:'shelf'}
+  const fridge={...item('cold',115),place:'bakery',fitting:'fridge'}
+  const g=around(targets('milk'),shelf,fridge)
+  assert.equal(shoppingStops(g)[0].key,fridge.id)
+  assert.equal(shoppingStops(g,true)[0].key,shelf.id)
+  g.cache.cold={milk:1}
+  assert.equal(shoppingStops(g)[0].key,shelf.id)
+})
+
+test('two visible portions at a door can finish a quantity, one close portion earns partial credit',()=>{
+  const g=around([{id:'milk',kind:'item',n:2}],item('single',2,'milk'),
+    {...item('glass',14,'milk'),room:'shop'},{...item('bottle',19,'milk'),room:'shop'})
+  assert.equal(shoppingStops(g)[0].key,home.id)
+  g.bag.milk=1
+  assert.equal(shoppingStops(g)[0].key,'single')
+})
+
+test('assigned clothing, duplicate cuts and regional provisions are conditional on the public address',()=>{
+  const odds=stopOdds()
+  const cabinet={kind:'library',fitting:'cabinet',business:'theatre',place:'civic',workwear:'event',room:'theatre',id:'theatre/cabinet'}
+  // The assignment is already known, do not discount by workplace chance again.
+  close(odds(cabinet)('found_highVis')[1],1)
+  const sports={kind:'clothes',fitting:'shelf',business:'sports_hall',place:'civic',venue:'gymnasium',workwear:'games',
+    room:'gym',id:'gym/shelf'}
+  const stock=quantities(specialties.sports,'trainers'),p=uniformChances(ranges.games).trainers
+  const shoes=odds(sports)('trainers')
+  close(shoes[0],stock[0]*(1-p))
+  close(shoes[1],stock[1]+stock[0]*p)
+  assert.deepEqual(shoes.slice(2),stock.slice(2))
+  const shop={id:'market',region:'zh',place:'grocery',fitting:'shelf'}
+  const {local,rate,imports}=regionalGoods(shop)
+  close(odds(shop)(local[0])[1],rate/local.length)
+  close(odds(shop)(imports[1])[1],importChance/imports.length)
+})
+
+test('a route distinguishes a guaranteed issue, a yard bundle and a numbered recording',()=>{
+  const odds=stopOdds()
+  const ammo=odds({id:'police',issue:'police',fitting:'shelf'})('ammo')
+  close(ammo[8],1/17)
+  close(ammo[24],1/17)
+  close(ammo.slice(0,8).reduce((a,b)=>a+b),0)
+  assert.deepEqual(odds({id:'woodpile',kind:'yard-wood'})('wood'),[0,.75,.25])
+  const record=odds({id:'tapes',stall:'records'})('reel0')
+  assert(record[1]>0&&record[1]<1)
 })

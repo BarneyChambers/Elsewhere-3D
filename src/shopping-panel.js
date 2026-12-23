@@ -98,9 +98,9 @@ function line(g,{id,wanted,held,left},leads,parcels){
 }
 
 function stopRow(stop,i){
-  const parts=stop.matches.map(({id,from,parcel})=>{
+  const parts=stop.matches.map(({id,from,parcel,clue})=>{
     const detail=parcel?' · Parcel':from?' · From '+items[from].name:''
-    return `<span>${stamp(id)}${esc(items[id].name+detail)}</span>`
+    return `<span>${stamp(id)}${esc(items[id].name+detail+(clue?' · '+clue:''))}</span>`
   })
   const location=stop.vehicle?' · Open '+stop.vehicle:''
   return `<li class="supplyStop">
@@ -116,7 +116,7 @@ export function stopList(stops,near){
     <button class="invButton" aria-pressed="${near}" data-near="1">Short walk</button>
     <button class="invButton" aria-pressed="${!near}" data-near="0">Wider search</button>
   </div>
-  <p>${near?'Favour shorter trips between stops.':'Favour places with more ways to find your supplies.'}
+  <p>${near?'Favour shorter trips between stops.':'Weigh the chances of finding the quantities you need against the walk.'}
     Check each place for the items below. Stock varies.</p>
   <ol>${stops.map(stopRow).join('')}</ol>`
 }

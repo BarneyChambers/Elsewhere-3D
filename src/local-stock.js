@@ -1,4 +1,4 @@
-import {extrasFor,rollExtras,rollCargo,privateStorage,uniformCase,extraLuggage} from './stock/extras.js'
+import {bonusChances,extrasFor,rollExtras,rollCargo,privateStorage,uniformCase,extraLuggage} from './stock/extras.js'
 import {rollRegion} from './stock/regional-food.js'
 import {standStock} from './yard-stock.js'
 import {hash,random} from './geo.js'
@@ -44,7 +44,7 @@ export function addStock(f,base,seed,skill=0){
   // The front desk still carries the tenant's normal sales line alongside.
   if(clothes&&uniformCase(f)){
     const bag=Object.fromEntries(Object.keys(clothes).map(id=>[id,1]))
-    if(extraLuggage(f)&&random(hash(f.id+'/luggage',seed))()<.3){
+    if(extraLuggage(f)&&random(hash(f.id+'/luggage',seed))()<bonusChances.extraLuggage){
       const extra=storageBonus(f.id,'clothes',seed)
       if(extra)bag[extra]??=1
     }

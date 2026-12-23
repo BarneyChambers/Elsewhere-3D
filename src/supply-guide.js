@@ -8,6 +8,7 @@ import {studyButton} from './item-study.js'
 import {shoppingPlan} from './shopping.js'
 import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
 import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
+import {chancePanel,setUpChances} from './stock/chance-panel.js'
 import {pocketSources} from './stock/pocket-guide.js'
 import {offcuts} from './wardrobe/offcuts.js'
 import {unpickLots} from './wardrobe/unpick.js'
@@ -104,7 +105,7 @@ function detail(g,row,leads,state,parcels,offers){
   return `<div class="supplyHero">${studyButton(g,id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
     <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${notices}${actions}${carried}${cloth}
-    <h3>Where to look</h3>${locations(row,state.query)}${pocketSources(id)}${related(g,row,state)}`
+    <h3>Where to look</h3>${locations(row,state.query)}${chancePanel(g,id)}${pocketSources(id)}${related(g,row,state)}`
 }
 
 export function supplyGuide(app){
@@ -113,7 +114,7 @@ export function supplyGuide(app){
   const restore=preparePanel(host,state.list?'shopping':'supplies')
   const posted=state.list?parcelLeads(g):null
   const plan=state.list&&g.shopping?.length?shoppingPlan(g):null
-  const planner=plan?stopPlanner(plan,posted):null
+  const planner=plan?stopPlanner(plan,posted,g.skill('forage')):null
   const run=plan?shopRun(g,plan):null
   if(planner)state.near??=preferNear(g)
   let find=supplyFinder(g,planner?.visit),leads,parcels,offers=state.list?null:nearbyOffers(g)
@@ -198,6 +199,7 @@ export function supplyGuide(app){
     state.id=row?.id
     for(const b of grid.querySelectorAll('[data-good]'))b.setAttribute('aria-pressed',String(b.dataset.good===state.id))
     article.innerHTML=row?detail(g,row,leads,state,parcels,offers):'<p>Choose another category or search term to see more items.</p>'
+    if(row)setUpChances(article,g,row.id)
     const set=article.querySelector('[data-set]')
     if(set)set.onchange=()=>{
       state.setName=set.value

@@ -70,7 +70,7 @@ export function nearbySources(g,identify,visit){
       if(room?.id===f.room)doors.set(f.room,room)
     }
     const room=doors.get(f.room),p=room?.door??f.p,name=room?.name||gatheringFor(f)?.name||f.name
-    visit?.({key:f.id,door:room?.id??f.id,p,name,distance:dist2(g.p,p),visible:!!f.pickup},ids)
+    visit?.({key:f.id,door:room?.id??f.id,p,name,distance:dist2(g.p,p),visible:!!f.pickup},ids,f,seen)
     for(const id of ids)mark(id,f.id,p,name)
   }
   return spots

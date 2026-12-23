@@ -51,6 +51,10 @@ export function implementUse(f){
   if(Object.hasOwn(use,place))return use[place]
 }
 
+export const ammunition={police:[8,24],sporting:[6,18]}
+export const issueChances={patrol:.76,evidence:.22,hunting:.64}
+export const toolChance=f=>f.fitting==='bench'?.32:f.fitting==='shelf'?.18:.11
+
 // Stocking streams have separate namespaces. Adding a tool cannot perturb
 // the business's daily line, a note's destination or a survivor's forage.
 export function equipmentStock(f,stock,seed){
@@ -80,16 +84,16 @@ export function equipmentStock(f,stock,seed){
     return
   }
   if(f.fitting==='shelf'&&f.issue==='police'){
-    gun('police',8,24)
-    if(r()<.76)tools(r()<.22?'evidence':'patrol')
+    gun('police',...ammunition.police)
+    if(r()<issueChances.patrol)tools(r()<issueChances.evidence?'evidence':'patrol')
   }else if(f.fitting==='shelf'&&f.issue==='sporting'){
-    gun('sporting',6,18)
-    if(r()<.64)tools('hunting')
+    gun('sporting',...ammunition.sporting)
+    if(r()<issueChances.hunting)tools('hunting')
   }else if(f.fitting==='shelf'&&f.issue==='rescue'){
     tools('rescue')
   }else{
     const kit=implementUse(f)
-    if(kit&&r()<(f.fitting==='bench'?.32:f.fitting==='shelf'?.18:.11))tools(kit)
+    if(kit&&r()<toolChance(f))tools(kit)
   }
 }
 

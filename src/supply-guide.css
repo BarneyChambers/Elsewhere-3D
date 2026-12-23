@@ -221,3 +221,18 @@
 .pocketGuide .invButton span{overflow-wrap:anywhere}
 .pocketGuide .invButton strong{font-size:17px;color:#fac974}
 .pocketGuide .painted{width:30px;margin:0;aspect-ratio:1}
+
+.searchChances{margin:4px 0}
+.searchChances p{font-size:16px;line-height:1.24;color:#c1d0cb;margin:7px 0 10px}
+.chanceSettings,.chanceSettings label{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.chanceSettings{justify-content:space-between}
+.chanceSettings select{max-width:100%;padding:5px 9px;font:600 16px Barlow,sans-serif;color:#f7e7cd;background:#0a1923;border:1px solid #c4d3c560;border-radius:4px}
+.chanceRows table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px}
+.chanceRows td,.chanceRows th{padding:7px 0 7px 7px;border-bottom:1px solid var(--hair);text-align:right;vertical-align:middle;font:600 16px/1.1 Barlow,sans-serif}
+.chanceRows tr>:first-child{width:54%;padding-left:0;text-align:left;overflow-wrap:anywhere}
+.chanceRows thead th,.chanceRows small{color:#abcdca;font:600 14px/1.12 Barlow,sans-serif}
+.chanceRows small{display:block;margin-top:4px}
+.chanceRows td b{font-weight:600;font-variant-numeric:tabular-nums}
+.chanceRows td i{display:block;margin-top:6px;height:4px;border-radius:2px;background:linear-gradient(90deg,#91beba var(--rate),#9bc6bb29 var(--rate))}
+.chanceRows td:last-child{color:#ffce85}
+.chanceRows td:last-child i{background:linear-gradient(90deg,#efbc74 var(--rate),#9bc6bb29 var(--rate))}

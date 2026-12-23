@@ -24,9 +24,10 @@ export const pools=lists({
   crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio'
 })
 export const storageDraw='satchel satchel jacket cargo cargo coat vest pack ruck'.split(' ')
-const storageChance={clothes:.76,bag:.18,home:.08,crate:.08}
+export const storageChance={clothes:.76,bag:.18,home:.08,crate:.08}
 export const hasStorageDraw=kind=>Object.hasOwn(storageChance,kind)
-const guaranteed={woodland:'wood',parts:'parts',garden:'seed'}
+export const serumChance=.55
+export const guaranteed={woodland:'wood',parts:'parts',garden:'seed'}
 
 export function handful(id,seed,skill,pool,low,high){
   const r=random(hash(id,seed)),bag={}
@@ -56,6 +57,6 @@ export function contents(id,kind,seed,skill=0){
   if(guaranteed[kind])put(guaranteed[kind])
   const bonus=storageBonus(id,kind,seed)
   if(bonus)put(bonus)
-  if(kind==='medical'&&random(hash(id+'/dispensary',seed))()<.55)put('serum')
+  if(kind==='medical'&&random(hash(id+'/dispensary',seed))()<serumChance)put('serum')
   return bag
 }

@@ -29,7 +29,7 @@ function selectors(table){
   return entry
 }
 
-const boost=(kind,skill)=>kind==='woodland'?0:extraDraw(Math.min(10,Math.max(0,skill)))
+export const boost=(kind,skill)=>kind==='woodland'?0:extraDraw(Math.min(10,Math.max(0,skill)))
 export function drawTable(table,id,seed,skill,put){
   const {primary,bundle}=selectors(table)
   // A new parcel cannot move a basic draw. An experienced survivor keeps
