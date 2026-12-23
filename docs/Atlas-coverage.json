@@ -9,6 +9,7 @@
         "building:split_level",
         "door",
         "ele",
+        "elsewhere:district",
         "elsewhere:dwelling",
         "elsewhere:fabric",
         "entrance",
@@ -22,7 +23,7 @@
         "width"
       ],
       "source": "src/buildings.js",
-      "scope": "The building footprint, occupied levels, floor and entry plan drive construction. Refits at road edges are logged separately.",
+      "scope": "The district selects the office profile, breakable glass openings and crown. The building footprint, occupied levels, floor and entry plan drive construction. Refits at road edges are logged separately.",
       "values": [
         "building=apartments",
         "building=barn",
