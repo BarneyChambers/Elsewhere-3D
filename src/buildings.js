@@ -439,7 +439,8 @@ export function building(tile,f){
   const glazed=regional?.glazed&&fabric&&levels>=3
   const districtFace=!round&&!glazed&&exterior(regional,venue)
   const souk=districtFace&&regional.quarter?.district==='souk'&&e.w>=2.62
-  const towerLobby=glazed&&regional.quarter.form==='tower'&&!venue
+  const boulevard=(glazed||districtFace)&&regional.quarter?.region==='ar'&&regional.quarter.district==='boulevard'&&e.w>=2.62
+  const towerLobby=(glazed&&regional.quarter.form==='tower'||boulevard)&&!venue
   const publicLease=regional?.quarter&&!existing&&occupied?.tags.amenity
   const tenantTitle=publicLease?storeType(regional.city.lang,publicLease):
     business?.tags.name||t.name||localTenant(regional,shop)||shop?.name

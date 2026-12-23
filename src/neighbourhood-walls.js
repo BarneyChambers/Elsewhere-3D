@@ -2,6 +2,7 @@ import {facadeSpace} from './facade-space.js'
 import {estateHousing,housingWall} from './chinese-housing.js'
 import {laneWall} from './chinese-lanes.js'
 import {courtyardQuarter,courtyardWall} from './arabian-houses.js'
+import {boulevardStone} from './commercial-towers.js'
 import {ringsIntersect} from './geo.js'
 
 // The room owns its openings and collision. Select one exterior for a
@@ -11,6 +12,7 @@ export function exterior(a,venue){
   if(estateHousing(a))return housingWall
   if(a?.lane)return laneWall
   if(!venue&&courtyardQuarter(a))return courtyardWall
+  if(!venue&&a?.quarter?.region==='ar'&&a.quarter.district==='boulevard'&&!a.glazed)return boulevardStone
 }
 
 // A folded or L-shaped frontage can face its own return. Test the actual
