@@ -1,4 +1,5 @@
 import {grounds} from './grounds.js'
+import {parkCourt} from './chinese-park-courts.js'
 import {gardenFinish} from './chinese-enclosures.js'
 import {principalEntrance,estateGate} from './chinese-gatehouses.js'
 import {T} from './mesh.js'
@@ -324,8 +325,9 @@ function frontage(tile,g,d,moves){
     style.color=[0x675343,0x7d7669,0x655b50][palette]
   }
   style.court=gardenScreen(g.f)
-  const finish=gardenFinish(g,tile.seed)
+  const finish=gardenFinish(g,tile.seed,tile.fs)
   if(finish)style.finish=finish
+  if(finish?.wing)g.courtWalk=tile.ids.get(id.slice(0,-5)+'/walk')
   if(finish&&principalEntrance(g,d))g.planters=[]
   const sides=[[-1,lx,left],[1,rx,right]]
   for(const [s,edge,wall] of sides){
@@ -373,7 +375,10 @@ function frontage(tile,g,d,moves){
 export function gardens(tile){
   const moves=[],decks=[]
   tile.yardSpace=[]
-  for(const f of tile.fs)if(f.kind==='area'&&f.tags.landuse==='religious')grounds(tile,f)
+  for(const f of tile.fs)if(f.kind==='area'){
+    if(f.tags.landuse==='religious')grounds(tile,f)
+    else if(f.tags.leisure==='park')parkCourt(tile,f)
+  }
   for(const d of tile.doors){
     if(tile.ids.get(d.id)?.split||tile.ids.get(d.id)?.ghost)continue
     const g=plot(tile,d)

@@ -1,4 +1,5 @@
 import {T} from './surfaces.js'
+import {worksFinish} from './works-fronts.js'
 import {arcadePalette} from './chinese-arcades.js'
 import {scale} from './geo.js'
 import {estateApartment} from './russian-panels.js'
@@ -115,6 +116,7 @@ export function districtPalette(a,quarter,material){
   a.ink=ink
   a.quarter=quarter
   a.glazed=glazed&&a.office&&(form==='office'||form==='tower')
+  if(form==='works')return worksFinish(a,material)
   if(region==='zh'){
     a.chinese=({lilong:'lane',quay:'wharf',arcade:'lane'})[district]||'avenue'
     a.infill=material==='plaster'

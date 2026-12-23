@@ -1,5 +1,6 @@
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
+import {parkPaving} from './chinese-park-paving.js'
 
 import {fieldCode} from './furrows.js'
 import {paintAirfield} from './airfield-paint.js'
@@ -882,6 +883,7 @@ export function paint(tile,res=1024) {
   }
   // Meadow blades sample the paint mask even where the street triangles
   // were cut away. Keep road markings on top at the edge of the pavement.
+  for(const {p,u,w,d} of tile.busPads||[])strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges]){
@@ -895,6 +897,7 @@ export function paint(tile,res=1024) {
     }
     if(group===roads)paintJunctions(ctx,tile.junctions,o)
   }
+  if(tile.gardenCourts)for(const plan of tile.gardenCourts)parkPaving(ctx,plan,o,groundColor,paving)
   markCrossings(ctx,fs,o)
   paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)
   // Contact darkening stays attached to the exact footprint, including its inner rings.

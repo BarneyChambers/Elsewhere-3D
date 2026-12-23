@@ -129,3 +129,20 @@ test('the regional screen preserves gaps, letterboxes, breakable spans and vault
   }
   assert(boxes>0)
 })
+
+test('a shared wing can borrow the outer row finish only from its own block and must leave its entire walk clear',()=>{
+  const {tile,g,door}=fixture(0)
+  const block=address.split('/lot')[0],row={...g.f},id=block+'/court/wing'
+  g.f={...g.f,id,tags:{building:'apartments'}}
+  g.id=id
+  g.courtWalk=g.access
+  g.access=null
+  assert.equal(gardenFinish(g,19,[{...row,id:block+'b/lot1-3'}]),undefined)
+  assert(gardenFinish(g,19,[row]).wing)
+  assert(principalEntrance(g,door))
+  assert(gatehousePlan(tile,g,door)?.hipped)
+  g.courtWalk.p.splice(1,0,q(2.18,6.271))
+  assert.equal(gatehousePlan(tile,g,door),undefined)
+  g.courtWalk.p=[q(0,3),q(0,0)]
+  assert.equal(gatehousePlan(tile,g,door),undefined)
+})

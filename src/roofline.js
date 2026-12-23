@@ -1,4 +1,5 @@
 import {worksPlan,worksHorizon} from './roof-works.js'
+import {plantSkyline} from './works-roofs.js'
 import {aatRoofKind,aatRoofColour,aatHorizon,radialRoof} from './aat-roofs.js'
 import {add,sub,dot,unit,normal,centroid,dist,dist2,segDist2,middle,clamp,contains,hash,scale} from './geo.js'
 
@@ -150,6 +151,7 @@ export function skyline(plan,base,origin,vertex,indices){
     }
   }
   if(plan.utility)worksHorizon(plan.utility,point,indices)
+  if(plan.extraction)plantSkyline(plan.extraction,base,origin,vertex,indices)
   const crown=plan.main
   if(!crown)return
   const {p,u,r,type,shoulder,apex}=crown,v=normal(u)

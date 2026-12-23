@@ -7,8 +7,9 @@ const sides=[-1,1],bronze=0xb38a52,soffit=0x925e39,slate=0x394446,light=0xffdf9a
 // canopy. Its supports reuse both reserved, solid planters. A missing planter
 // or an obstructed span leaves the original planted entrance in place.
 export function principalEntrance(g,door){
-  if(g.front<4.96||!g.access||door.tier<=0||door.store)return false
-  if(g.f.tags['elsewhere:district']!=='zh/gardens/point')return false
+  if(g.front<4.96||door.tier<=0||door.store)return false
+  if(g.courtWalk)return !door.bay&&g.courtWalk.tags.highway==='footway'
+  if(!g.access||g.f.tags['elsewhere:district']!=='zh/gardens/point')return false
   const index=/\/lot\d+-(\d+)$/.exec(g.id)
   return !!index&&+index[1]%3===0
 }
@@ -28,6 +29,22 @@ export function gatehousePlan(tile,g,door){
   if(Math.abs(walk)+g.corridor+1.31*Math.abs(g.aim)+.33>half)return
   if(door.bay&&Math.abs(local(g.q(door.bay,g.front-.972))[0])+2.59>half)return
   const rim=half+1.14,deep=1.26
+  if(g.courtWalk){
+    // A shared approach may turn before the door. Test every segment that
+    // crosses the roof, including both sides of this permissive footway.
+    const path=g.courtWalk.p.map(local),margin=width(g.courtWalk.tags)*.5+.393
+    let near=Infinity,far=-Infinity
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],part=clip(a,b,[-Infinity,-deep,Infinity,deep])
+      if(!part)continue
+      for(const t of part){
+        if(Math.abs(a[0]+t*(b[0]-a[0]))+margin>=half)return
+        const z=a[1]+t*(b[1]-a[1])
+        near=Math.min(near,z);far=Math.max(far,z)
+      }
+    }
+    if(near>-.99*deep||far<.99*deep)return
+  }
   const clear=rect(center,u,2*rim+3.18,2*deep+3.18),box=bounds(clear)
   for(const f of tile.fs){
     const t=f.tags
@@ -59,7 +76,7 @@ export function gatehousePlan(tile,g,door){
     if(clip(local(s.a),local(s.b),[-rim-d,-deep-d,rim+d,deep+d]))return
   }
   const block=hash(g.id.split('/lot')[0],tile.seed)
-  return {q,u,span,half,walk,base,drive,piers:[a,b],hipped:(block&4)===0}
+  return {q,u,span,half,walk,base,drive,piers:[a,b],hipped:!!g.courtWalk||(block&4)===0}
 }
 
 function columns(tile,plan,finish){

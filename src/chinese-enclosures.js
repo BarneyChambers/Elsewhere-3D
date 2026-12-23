@@ -6,17 +6,29 @@ const ink=0x394447,brick=0x9e5e47,jade=0x3d625d,elm=0x734835,bronze=0xb18c5c
 
 // Neighbours share a coursing colour. Keep the underlying rail, masonry
 // and hedge choices so vaulting, breakage and letterbox rolls stay local.
-export function gardenFinish(g,seed){
-  const tags=g.f.tags
-  if(!tags['elsewhere:district']?.startsWith('zh/'))return
-  const area=districtFor(tags)?.district
+export function gardenFinish(g,seed,fs){
+  let tags=g.f.tags
+  const wing=g.id.endsWith('/court/wing')
+  if(!wing&&!tags['elsewhere:district']?.startsWith('zh/'))return
+  // A shared court's rear wing carries a dwelling address but no district.
+  // Read only the outer row of this exact block, never the street opposite.
+  const block=wing?g.id.slice(0,-11):g.id.split('/lot')[0]
+  if(wing&&!tags['elsewhere:district']){
+    const prefix=block+'/lot'
+    const lot=fs?.find(f=>f.tags.building&&f.id.startsWith(prefix)&&f.tags['elsewhere:district'])
+    if(!lot)return
+    tags=lot.tags
+  }
+  const district=districtFor(tags)
+  if(district?.region!=='zh')return
+  const area=district.district
   const waterside=area==='quay',lane=waterside||area==='lilong'
   const work=area==='workUnits'
   if(!lane&&!work&&area!=='gardens')return
-  const h=hash(g.id.split('/lot')[0],seed)
+  const h=hash(block,seed)
   const stone=lane?[0xe2d9c7,0xcec4b4,0xe9e1cb][h%3]:work?brick:[0xc6ae91,0xc4bfb2,0xd5cabb,0xbda281][h%4]
   const trim=lane?ink:work?jade:[0x514945,0x4a5356,0x684f3a,0x405759][(h>>>7)%4]
-  return {lane,work,stone,trim,rail:lane?elm:work?jade:ink,motif:waterside||(h&8)?T.screen:T.fret}
+  return {wing,lane,work,stone,trim,rail:lane?elm:work?jade:ink,motif:waterside||(h&8)?T.screen:T.fret}
 }
 
 export function gardenPier(tile,p,u,style,y,gate){
