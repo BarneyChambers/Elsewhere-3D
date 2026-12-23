@@ -85,7 +85,9 @@ export function courtOutline(f,a,w,origin,vertex,indices,roof){
     if(l!==undefined)indices.push(k,l,i)
   }
   const finish=courtFinish(a,w.fabric)
-  const store=f.tags.building==='retail'||f.tags.building==='commercial'
+  // A business inside an ordinary house has the same street canopy as
+  // a dedicated shop. The house tag alone would add a fictitious parapet.
+  const store=w.store||f.tags.building==='retail'||f.tags.building==='commercial'
   if(store&&gap>=.84){
     const {cold,arcade,d,eave,front,cloth}=marketEave(a,w)
     const z=arcade?.015:0,c=cold||arcade?finish.wood:cloth
