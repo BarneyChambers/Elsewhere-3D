@@ -7,6 +7,7 @@ import {russianTickets} from './russian-tickets.js'
 import {russianMetro} from './russian-metro.js'
 import {russianBoard,russianRail} from './russian-rail.js'
 import {arabianMetro} from './arabian-metro.js'
+import {arabianTickets} from './arabian-tickets.js'
 import {arabianRail,arabianRailBoard} from './arabian-rail.js'
 
 // These words appear on signs. Stop names, route numbers, destination
@@ -47,7 +48,7 @@ const standard={words:english}
 const styles={
   ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard,hall:russianTickets},
   zh:{words:chinese,metro:chineseMetro,rail:chineseRail,board:chineseBoard,hall:chineseTickets},
-  ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard}
+  ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard,hall:arabianTickets}
 }
 
 export function stationDesign(city){

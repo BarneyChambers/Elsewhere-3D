@@ -518,6 +518,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 - **Tests** [Russian metro and rail stations](tests/russian-stations.test.mjs)
 - **Source** [Arabic platform fittings](src/arabian-rail.js) · [rail shelters](src/arabian-rail-roofs.js)
 - **Tests** [Arabic rail decks and route signs](tests/arabian-rail.test.mjs)
+- **Source** [Arabic ticket halls and clock lanterns](src/arabian-tickets.js)
+- **Tests** [ticket hall signs, entrance clearance and skyline](tests/arabian-tickets.test.mjs)
 - **Source** [Arabic metro roundels](src/arabian-metro.js) · [entrance arcades](src/arabian-metro-arches.js) · [vaults and pavilions](src/arabian-metro-vaults.js)
 - **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
 - **Source** [regional station styles](src/station-styles.js) · [Russian station architecture](src/russian-tickets.js)
