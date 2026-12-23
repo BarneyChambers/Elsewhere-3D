@@ -4,8 +4,8 @@ import {nearestQuarter} from './street-quarter.js'
 import {bentArm,latticeLamp,marketLamp} from './chinese-lantern-posts.js'
 
 const sides=[-1,1],iron=0x343b3c,bronze=0xb09355,jade=0x285d54,silver=0xa8b8b4
-function neighbourhood(tile,p){
-  const kind=tile.district.chinese
+function neighbourhood(tile,p,city=tile.district){
+  const kind=city.chinese
   return nearestQuarter(tile,p,'zh',kind==='wharf'?'quay':kind==='lane'?'lilong':'gardens')
 }
 
@@ -16,7 +16,7 @@ function reflector(tile,f,mill){
   const paint=mill?0x9f4934:jade
   const arm=[[0,-.261],[.227,.194],[.603,.397],[1.058,.397],[1.21,.275]]
   bentArm(m,f,arm,.039,metal)
-  n.beam(point(0,-.937),point(.63,.397),.022,metal,T.metal,5)
+  bentArm(m,f,[[0,-.874],[.181,-.282],[.406,.182],[.679,.397]],.033,paint)
   n.pole(p,y-.378,.29,.073,paint,T.enamel,7)
   m.pole(end,y+.171,.155,.101,paint,T.enamel,7,.067)
   const ring=(i,x,z,h)=>{
@@ -37,14 +37,14 @@ function reflector(tile,f,mill){
 
 function solar(tile,f){
   const m=tile.base,n=tile.near,{p,u,y,point}=f
-  m.pole(p,y-.063,.615,.064,jade,T.enamel,7,.043)
-  const corner=(a,s,t)=>point(.184+a*.486,.647+a*.139+t,s*.174)
-  m.quad(corner(-1,-1,0),corner(1,-1,0),corner(1,1,0),corner(-1,1,0),0x405b70,T.photovoltaic)
-  m.quad(corner(-1,1,-.045),corner(1,1,-.045),corner(1,-1,-.045),corner(-1,-1,-.045),silver,T.metal)
+  m.pole(p,y-.063,.613,.064,jade,T.enamel,7,.043,false)
+  const corner=(a,s,t)=>point(.201+a*.646,.623+a*.163+t,s*.174)
+  m.quad(corner(-1,1,0),corner(1,1,0),corner(1,-1,0),corner(-1,-1,0),0x405b70,T.photovoltaic)
+  m.quad(corner(-1,-1,-.045),corner(1,-1,-.045),corner(1,1,-.045),corner(-1,1,-.045),silver,T.metal)
   for(const s of sides){
-    m.quad(corner(-1,s,0),corner(1,s,0),corner(1,s,-.045),corner(-1,s,-.045),silver,T.metal)
-    m.quad(corner(s,1,0),corner(s,-1,0),corner(s,-1,-.045),corner(s,1,-.045),silver,T.metal)
-    n.beam(point(0,.326),corner(s*.73,0,-.048),.019,iron,T.metal,5)
+    m.quad(corner(s,s,0),corner(-s,s,0),corner(-s,s,-.045),corner(s,s,-.045),silver,T.metal)
+    m.quad(corner(s,-s,0),corner(s,s,0),corner(s,s,-.045),corner(s,-s,-.045),silver,T.metal)
+    m.beam(point(0,.248),corner(s*.73,0,-.034),.026,iron,T.metal,5)
   }
   n.box(p,y+.433,.153,.105,.14,silver,T.metal,u)
 }
@@ -53,9 +53,10 @@ function avenueLight(tile,f,finance){
   const {u,point,y,end,q,lit}=f,m=tile.base,n=tile.near
   const trim=finance?bronze:jade,body=finance?iron:silver
   const curve=finance?[[0,-.556],[.169,-.242],[.473,.031],[.832,.138]]:
-    [[0,-.227],[.478,.135],[.93,.135]]
+    [[0,-.49],[.199,-.151],[.458,.053],[.703,.133],[.93,.133]]
   bentArm(m,f,curve,.053,body)
-  n.beam(point(0,-.773),point(.693,.116),.024,trim,T.enamel,5)
+  if(finance)n.beam(point(0,-.773),point(.693,.116),.024,trim,T.enamel,5)
+  else bentArm(m,f,[[0,.314],[.199,.219],[.524,.143],[.868,.133]],.039,0x2d6791)
   m.box(end,y+.096,.894,.092,.313,body,T.metal,u,true)
   m.box(end,y+.038,.768,.069,.255,lit?0xffedcb:0xc2ccce,lit?T.light:T.frosted,u,true)
   for(const s of sides){
@@ -82,8 +83,8 @@ function avenueLight(tile,f,finance){
 
 // Keep every component in the post's bend ranges and the lens 1.21 m
 // along the arm. Its narrow transverse section fits when the arm lands.
-export function chineseLamp(tile,p,u,y,metal,lit){
-  const kind=neighbourhood(tile,p),q=basis(p,u),end=add(p,u,1.21)
+export function chineseLamp(tile,p,u,y,metal,lit,city){
+  const kind=neighbourhood(tile,p,city),q=basis(p,u),end=add(p,u,1.21)
   const f={p,u,y,q,end,metal,lit,point:(x,h,z=0)=>at(q(x,z),y+h)}
   if(kind==='lilong'||kind==='quay')latticeLamp(tile,f,kind==='quay')
   else if(kind==='arcade')marketLamp(tile,f)
