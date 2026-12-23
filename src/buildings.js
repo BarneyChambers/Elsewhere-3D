@@ -658,7 +658,7 @@ export function building(tile,f){
           if(store)notice=true
           else if(hall?.notice)hall.notice(tile,q,u,flip,mid-dw*.5-.61,y+.844)
           else if(!home){
-            sheet=municipalNotice(tile,regional?.city?.lang)
+            sheet=municipalNotice(tile,regional?.city?.lang,hall)
             if(!sheet)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
           }else paper=decor.stock
         }

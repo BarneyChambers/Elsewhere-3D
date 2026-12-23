@@ -1,3 +1,4 @@
+import {arabianNotice} from './arabian-thresholds.js'
 import {printedSheet} from './chinese-notices.js'
 import {posterSpace} from './shopfronts.js'
 
@@ -7,7 +8,8 @@ function chineseNotice(tile,q,u,flip,x,y){
 
 // A surveyed address takes precedence over the nearest street. Venues
 // with their own noticeboard and homes with fitted signs call those first.
-export function municipalNotice(tile,lang=tile.district?.lang){
+export function municipalNotice(tile,lang=tile.district?.lang,hall){
+  if(lang==='ar')return arabianNotice(hall)
   if(lang==='zh')return chineseNotice
 }
 
@@ -15,11 +17,11 @@ export function municipalNotice(tile,lang=tile.district?.lang){
 // either side of the entrance first, then the widest solid masonry pier.
 export function postNotice(tile,print,q,u,flip,y,mid,dw,wall,posts=[]){
   const {holes,len}=wall
-  for(const s of [-1,1]){
-    const x=mid+s*(dw*.5+.61)
+  for(const reach of [.61,.485])for(const s of [-1,1]){
+    const x=mid+s*(dw*.5+reach)
     if(x<.465||x>len-.465)continue
     if(posts.some(([a,b])=>a<x+.246&&b>x-.246))continue
-    if(holes.some(h=>Math.abs(h.x-x)<h.w*.5+(h.door?.559:.434)))continue
+    if(holes.some(h=>Math.abs(h.x-x)<h.w*.5+(h.door?.471:.434)))continue
     return print(tile,q,u,flip,x,y+.844)
   }
   const spot=posterSpace(holes,len,posts)

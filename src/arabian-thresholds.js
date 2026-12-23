@@ -96,19 +96,34 @@ function lamp(n,{q,u,x,y},{port,hill,walkup,field}){
   if(hill||screen)n.pole(p,y+2.039,.021,.087,brass,T.brass,6)
 }
 
-// Crop the English heading and radio footer out of the stock paper.
-// These four lines share their atlas cells across all homes in a tile.
-function noticeBoard(tile,{q,u,flip,y,mid}){
-  const x=mid-1.339,m=tile.base,cream=0xe1cca1,ink=0x3f3224
-  m.box(q(x,.085),y+1.074,.429,.589,.127,bronze,T.woodwork,u,true)
-  m.panel(q(x,.152),u,y+1.082,.395,.565,cream,T.solid)
-  m.panel(q(x,.157),u,y+1.234,.372,.184,0xece2c7,T.paper,1,.463,0,.18)
-  const line=(h,b,title,c,d,rtl=true)=>tile.label(q(x,.159),u,y+h,.372,b,title,c,flip,{ink:d,rtl})
-  line(1.513,.113,'إخلاء',0x772918,0xffefcf)
-  line(1.423,.086,'اتبع الإشارة',cream,ink)
-  line(1.166,.064,'إذاعة الطوارئ',cream,ink)
-  line(1.096,.066,'88.4 FM',cream,ink,false)
-  for(const s of sides)tile.near.panel(q(x+s*.183,.159),u,y+1.628,.015,.015,brass,T.brass)
+// Crop the heading and radio footer out of the stock paper. All sites
+// in a sector share the four atlas cells, including the smaller sheets.
+function noticeBoard(tile,q,u,flip,x,y,d=.217,k=1){
+  const m=tile.base,cream=0xe1cca1,ink=0x3f3224
+  if(d>.2)for(const h of [.046,.492]){
+    m.box(q(x,(d-.101)*.5),y+h,.348,.062,d-.101,bronze,T.woodwork,u,true)
+  }
+  m.box(q(x,d-.074),y-.008*k,.429*k,.589*k,.127,bronze,T.woodwork,u,true)
+  m.panel(q(x,d-.007),u,y,.395*k,.565*k,cream,T.solid)
+  m.panel(q(x,d-.002),u,y+.152*k,.372*k,.184*k,0xece2c7,T.paper,1,.463,0,.18)
+  const line=(h,b,title,c,paint,rtl=true)=>tile.label(q(x,d),u,y+h*k,.372*k,b*k,title,c,flip,{ink:paint,rtl})
+  line(.431,.113,'إخلاء',0x772918,0xffefcf)
+  line(.341,.086,'اتبع الإشارة',cream,ink)
+  line(.084,.064,'إذاعة الطوارئ',cream,ink)
+  line(.014,.066,'88.4 FM',cream,ink,false)
+  for(const s of sides)tile.near.panel(q(x+s*.183*k,d),u,y+.546*k,.015*k,.015*k,brass,T.brass)
+}
+
+// Keep a clear reveal above the tool shop's enamel plate and below its
+// air grille. On a mosque or a campus, the case spans the stone pilaster.
+function storeSheet(tile,q,u,flip,x,y){
+  noticeBoard(tile,q,u,flip,x,y+.608,.159,.816)
+}
+function gateSheet(tile,q,u,flip,x,y){
+  noticeBoard(tile,q,u,flip,x,y,.322)
+}
+export function arabianNotice(hall){
+  return hall?.store?storeSheet:hall?gateSheet:noticeBoard
 }
 
 export function arabianThreshold(tile,f,room,style,g){
@@ -118,5 +133,5 @@ export function arabianThreshold(tile,f,room,style,g){
   plaque(tile,g,finish)
   if(good)bell(n,g,finish)
   if(lit)lamp(n,g,finish)
-  if(notice&&clear(mid-1.339,.246))noticeBoard(tile,g)
+  if(notice&&clear(mid-1.339,.246))noticeBoard(tile,g.q,g.u,g.flip,mid-1.339,g.y+1.082,.159)
 }

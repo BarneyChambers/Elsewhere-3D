@@ -668,7 +668,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Local civic notices on clear masonry piers](src/municipal-notices.js)
 - **Tests** [Fitted notices and local printed stock](tests/municipal-notices.test.mjs)
 - **Source** [Arabic-speaking residential thresholds](src/arabian-thresholds.js)
-- **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs)
+- **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs) · [Arabic civic, court wing and store notices](tests/arabian-notices.test.mjs)
 - **Source** [Arabic town parks](src/arabian-park.js) · [bench canopies](src/arabian-park-shelters.js) · [stone stars and strapwork](src/arabian-park-paving.js)
 - **Tests** [Arabic gardens, seats and walks](tests/arabian-parks.test.mjs)
 - **Source** [Arabic tool rooms](src/arabian-sheds.js) · [rear garden stores](src/arabian-garden-sheds.js)
