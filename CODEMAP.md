@@ -663,6 +663,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Arabic street furniture](tests/arabian-fixtures.test.mjs)
 - **Source** [Arabic-speaking residential porches](src/arabian-porticos.js)
 - **Tests** [porch supports and eaves](tests/arabian-porticos.test.mjs)
+- **Source** [Local civic notices on clear masonry piers](src/municipal-notices.js)
+- **Tests** [Fitted notices and local printed stock](tests/municipal-notices.test.mjs)
 - **Source** [Arabic-speaking residential thresholds](src/arabian-thresholds.js)
 - **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs)
 - **Source** [Arabic town parks](src/arabian-park.js) · [bench canopies](src/arabian-park-shelters.js) · [stone stars and strapwork](src/arabian-park-paving.js)

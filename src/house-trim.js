@@ -1,3 +1,4 @@
+import {municipalNotice} from './municipal-notices.js'
 import {chineseHouseSigns} from './chinese-notices.js'
 import {at,hash,random,scale} from './geo.js'
 import {T} from './mesh.js'
@@ -161,10 +162,13 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style,pane
   }
   if(panels)chineseHouseSigns(tile,{q,u,flip,y},wall,panels,mid,badge,notice&&clear(mid-1.339,.246))
   else if(notice&&clear(mid-1.339,.246)){
-    const left=mid-1.339
-    tab(left,.085,.819,.43,.583,0x504237,T.woodwork)
-    tab(left,.093,.839,.398,.55,0xece2c7,T.paper)
-    for(const k of [-1,1])tab(left+k*.163,.096,1.345,.018,.018,brass,T.brass)
+    const left=mid-1.339,sheet=municipalNotice(tile,room.district?.region)
+    if(sheet)sheet(tile,q,u,flip,left,y+.839)
+    else{
+      tab(left,.085,.819,.43,.583,0x504237,T.woodwork)
+      tab(left,.093,.839,.398,.55,0xece2c7,T.paper)
+      for(const k of [-1,1])tab(left+k*.163,.096,1.345,.018,.018,brass,T.brass)
+    }
   }
   if(badge&&!panels){
     if(good&&room.district?.region==='ru')houseNumber(tile,{q,u,flip,y},x,badge)
