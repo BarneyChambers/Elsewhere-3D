@@ -85,14 +85,30 @@ export function radialRoof(ps,center,colour,height){
 
 const line=(a,b,t)=>add(a,sub(b,a),t)
 const retreat=part=>Math.min(.92,part.depth/part.span)
-function sweep(part,base,stations,face,trim){
+const across=(a,b,k,n)=>a.map((x,i)=>x+(b[i]-x)*k/n)
+function sweep(part,base,stations,face,trim,glass){
   const {ps,rise}=part
   const [a,b,c,d]=area(ps)<0?ps:[ps[1],ps[0],ps[3],ps[2]]
   let left=at(a,base),right=at(b,base),prior=0
   for(let j=0;j<stations.length;j++){
     const [z,h,skin]=stations[j]
     const l=at(line(a,d,z),base+rise*h),r=at(line(b,c,z),base+rise*h)
-    if(j||h)face(left,right,r,l,j?skin:'wall',j)
+    const n=skin==='glass'?clamp(Math.round(part.span/1.69),2,12):0
+    const pane=n&&glass?.(part,j,n,Math.hypot(r[0]-right[0],r[1]-right[1],r[2]-right[2]))
+    if(pane){
+      // Cut exactly on two neighbouring mullions. The glass keeps its
+      // actual position and role in both the skyline and the roof survey.
+      const k=pane.index,start=across(left,right,k,n),end=across(left,right,k+1,n)
+      const head=across(l,r,k,n),tail=across(l,r,k+1,n)
+      face(left,start,head,l,skin,j)
+      face(start,end,tail,head,skin,j,pane.colour,left)
+      face(end,right,r,tail,skin,j,undefined,left)
+      if(trim){
+        const bars=Math.ceil(part.span/n/1.41)
+        for(let m=1;m<bars;m++)trim(across(start,end,m,bars),across(head,tail,m,bars),'mullion')
+        if(Math.abs(r[1]-right[1])>1.67)trim(across(start,head,1,2),across(end,tail,1,2),'mullion')
+      }
+    }else if(j||h)face(left,right,r,l,j?skin:'wall',j)
     if(z>prior){
       // Close both gables independently. A station on the base line
       // contributes one triangle instead of a collapsed quadrilateral.
@@ -111,13 +127,7 @@ function sweep(part,base,stations,face,trim){
     }
     if(trim){
       if(h===1||skin==='glass'||stations[j+1]?.[2]==='glass'||stations.length<6)trim(l,r)
-      if(skin==='glass'){
-        const n=clamp(Math.round(part.span/1.69),2,12)
-        for(let k=1;k<n;k++){
-          const across=(a,b)=>a.map((x,i)=>x+(b[i]-x)*k/n)
-          trim(across(left,right),across(l,r),'mullion')
-        }
-      }
+      for(let k=1;k<n;k++)trim(across(left,right,k,n),across(l,r,k,n),'mullion')
     }
     left=l;right=r;prior=z
   }
@@ -195,7 +205,7 @@ function visit(plan,base,face,trim,finish){
   for(const part of plan.parts||[plan]){
     const {secondary,form,hip,stations}=aatProfile(plan,part)
     if(hip)hipped(part,base,form,stations,face,trim)
-    else sweep(part,base,stations,face,trim)
+    else sweep(part,base,stations,face,trim,plan.finish?.glass)
     if(finish&&!secondary)finish(part,stations,hip)
   }
 }
@@ -299,10 +309,10 @@ export function drawAatRoof(tile,plan,y,style){
   const skin=plan.finish?.skin??aatRoofSkin(cover)??plan.skin??(cover==='metal'||cover==='copper'?T.seam:cover==='roof_tiles'?T.clay:T.roof)
   const m=tile.base
   const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])/2.77
-  const face=(a,b,c,d,finish,station)=>{
-    const t=accents[finish]?.[0]??(finish==='wall'?style.tex:skin)
-    const col=accents[finish]?.[1]??(finish==='wall'?style.c:plan.finish?.coats?.[station]??paint)
-    if(d)m.quad(a,b,c,d,col,t,length(a,b),length(b,c))
+  const face=(a,b,c,d,finish,station,light,start)=>{
+    const t=light!=null?T.tube:accents[finish]?.[0]??(finish==='wall'?style.tex:skin)
+    const col=light??accents[finish]?.[1]??(finish==='wall'?style.c:plan.finish?.coats?.[station]??paint)
+    if(d)m.quad(a,b,c,d,col,t,length(a,b),length(b,c),null,start?length(start,a):0)
     else m.tri(a,b,c,col,t,length(a,b),length(b,c))
   }
   const trim=(a,b,detail)=>{
@@ -314,9 +324,9 @@ export function drawAatRoof(tile,plan,y,style){
 }
 
 export function aatHorizon(plan,point,indices){
-  visit(plan,0,(a,b,c,d,skin,station)=>{
-    const colour=accents[skin]?.[1]??plan.finish?.coats?.[station]??plan.finish?.colour??plan.colour
-    const vertex=p=>point([p[0],p[2]],p[1],colour,skin)
+  visit(plan,0,(a,b,c,d,skin,station,light)=>{
+    const colour=light??accents[skin]?.[1]??plan.finish?.coats?.[station]??plan.finish?.colour??plan.colour
+    const vertex=p=>point([p[0],p[2]],p[1],colour,skin,light!=null)
     const i=vertex(a),j=vertex(b),k=vertex(c)
     indices.push(i,j,k)
     if(d)indices.push(i,k,vertex(d))
