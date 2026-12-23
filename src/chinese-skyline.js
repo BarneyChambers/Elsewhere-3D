@@ -1,3 +1,4 @@
+import {estateBelt,estateFrame} from './chinese-estate-frames.js'
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
 import {pavedWell,courtProfile,courtOutline} from './chinese-court-roofs.js'
@@ -25,45 +26,42 @@ function bankSurvey(f,blocks,nearby){
 
 // Each run uses the wall's own bay and floor indices. Leave the garden
 // towers' light wells open above the last level, also on the rear facade.
-function housing(a,w,{point,quad,indices,detail,far}){
+function housing(a,w,draw){
+  const {point,quad,indices,detail,far}=draw
   const {q,y,top,dy,levels,len,front,store}=w
-  const {stacks,phase,masonry,band,depth:d,up,tall,older}=gardenBays(a,w)
-  const lid=top+up,first=front&&store?2:1,bottom=y+first*dy-.1
+  const plan=gardenBays(a,w)
+  const {stacks,phase,masonry,band,depth:d,tall,older}=plan
+  const first=front&&store?2:1,bottom=y+first*dy-.1
   if(levels<=first||tall&&!stacks.length||far&&!tall&&!front&&w.facing>-.67)return
   const line=phase%3!==0&&!older
   const face=(x,z,p,b,t,c,m)=>quad(q(x,z),q(p,z),b,t,c,m)
   if(!far||!tall)face(0,.153,len,top-.337,top+.019,older?scale(a.c,.666):masonry)
   if(detail||!far&&front){
-    const step=tall?5:1
-    for(let i=step;i<levels;i+=step){
-      const h=y+i*dy
-      if(i>=first)face(0,.224,len,h-.123,h+.118,masonry)
-      if(!tall)break
-    }
+    const i=tall?levels-plan.upper:1,h=y+i*dy
+    if(i>=first)face(0,.224,len,h-.123,h+.118,masonry)
   }
   // The projection begins above the shop or communal entrance. Use
   // the same column and storey numbers as the street's window cuts.
-  const pane=older?scale(a.c,.677):line?0x597380:scale(a.c,.842)
+  const pane=older?scale(a.c,.677):line?0x597380:tall?scale(masonry,.944):scale(a.c,.842)
   const style=line?windowStyles.loggia:windowStyles.balcony
   const corner=(x,h,col,row)=>point(q(x,d),h,pane,6,windowCode(style,a.seed+3*w.index,levels,col,row))
-  for(const {left:l,right:r,first:x0,last:x1} of stacks){
+  for(const bay of stacks){
+    const {left:l,right:r,first:x0,last:x1}=bay
     const i=corner(l,bottom,x0,first),j=corner(r,bottom,x1,first)
     const k=corner(r,top,x1,levels),end=corner(l,top,x0,levels)
     indices.push(i,j,k,k,end,i)
-    const pier=older?a.ink:band
-    for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,lid,older?masonry:band)
-    if(!far&&(tall||detail)){
-      const width=older?.102:.157
-      for(const x of [l,r-width])face(x,d+.015,x+width,bottom,lid,pier)
+    if(tall)estateFrame(w,plan,bay,bottom,null,draw)
+    else{
+      for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,top,older?masonry:band)
+      if(detail){
+        const width=older?.102:.157
+        for(const x of [l,r-width])face(x,d+.015,x+width,bottom,top,older?a.ink:band)
+      }
+      face(l,d+.018,r,top-.185,top+.06,older?masonry:band)
     }
-    if(tall){
-      face(l,d+.024,r,lid-.301,lid+.013,band)
-      if(!line&&!far)face(l+.195,d+.029,r-.195,lid-.265,lid-.209,0xf8b35d,79)
-    }
-    if(!far||!tall)face(l,d+.018,r,top-.185,top+.06,older?masonry:band)
     if(detail)for(let i=first;i<levels;i++){
       const h=y+i*dy
-      if(tall&&i%5!==0)continue
+      if(tall&&!estateBelt(plan,i,levels))continue
       face(l,d+.036,r,h-.115,h+(older?.286:.189),older?band:masonry)
     }
   }

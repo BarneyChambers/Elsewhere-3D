@@ -1,3 +1,4 @@
+import {estateBelt,estateFrame} from './chinese-estate-frames.js'
 import {printedSheet} from './chinese-notices.js'
 import {at,clamp,scale} from './geo.js'
 import {T} from './surfaces.js'
@@ -42,45 +43,29 @@ export function gardenBays(a,w){
     }
   }
   const up=tall?1.16+.319*(phase%5):0
-  return {stacks,depth,up,band,masonry,older,tall,phase,step}
+  const order=(a.block>>>10)%3,upper=order===1?3:2
+  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper}
 }
 
-// The light well and the top beam are open to the sky. Thin cross ties
-// fit above the last occupancy. Their ends land on full-height piers.
+// Shallow iron frames and rendered balcony returns on lower houses.
 function frames(tile,a,w,plan,bay,start){
-  const {q,u,top,dy}=w,{tall,depth:d,older,phase,masonry,band}=plan
+  const {q,u,top,dy}=w,{depth:d,older,masonry,band}=plan
   const {left,right,span,mid}=bay
   const m=tile.base,n=tile.near
-  const {up}=plan
-  const lid=top+up
-  const post=older?.102:tall?.157:.146
+  const post=older?.102:.146
   for(const s of sides){
     const x=s<0?left:right
     const forward=x-s*post*.5
-    m.panel(q(forward,d+.015),u,start,post,lid-start,older?a.ink:band,older?T.metal:T.slab,post*.397,(lid-start)*.392)
+    m.panel(q(forward,d+.015),u,start,post,top-start,older?a.ink:band,older?T.metal:T.slab,post*.397,(top-start)*.392)
     if(!older){
       m.wall(q(x,.075),q(x,d),start,top-start,scale(band,.731),T.plaster,d*.46,(top-start)*.4)
       n.wall(q(x-s*post,.071),q(x-s*post,d),start,top-start,scale(band,.895),T.plaster,d*.46,(top-start)*.4)
-      // The return is cantilevered outside the parapet. The roof remains clear.
-      if(up>0)m.wall(q(x,.018),q(x,d),top,up,band,T.precast)
     }
   }
   const material=older?T.metal:T.slab
   const edge=older?masonry:band
   m.flat(q(mid,d*.5),u,top-.159,span,d,scale(edge,.698),material)
   m.panel(q(mid,d+.018),u,top-.185,span,.245,edge,material)
-  if(up){
-    m.panel(q(mid,d+.024),u,lid-.301,span,.314,band,T.slab)
-    m.flat(q(mid,d*.5),u,lid-.301,span,d,scale(masonry,.72),T.slab)
-    m.flat(q(mid,d*.5),u,lid+.013,span,d,band,T.slab)
-    m.panel(q(mid,.044),u,lid-.303,span,.317,band,T.slab)
-    const ribs=1+phase%4
-    for(let j=1;j<=ribs;j++){
-      const x=left+span*j/(ribs+1)
-      m.panel(q(x,d-.07),u,top,.086,up-.262,masonry,T.metal)
-    }
-    if(phase%3===0)m.panel(q(mid,d+.029),u,lid-.265,span-.39,.056,0xf8b35d,T.tube)
-  }
   if(!older&&top-start>dy*5){
     for(const s of sides){
       const x=s<0?left+.043:right-.043
@@ -99,27 +84,31 @@ function stack(tile,a,w,plan,bay){
   const first=front&&store?2:1
   if(first>=levels)return
   const m=tile.base,n=tile.near
-  frames(tile,a,w,plan,bay,y+dy*first-.1)
+  if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m)
+  else frames(tile,a,w,plan,bay,y+dy*first-.1)
   const glass=phase%3!==0&&!older
   const rail=older?masonry:a.ink
-  const colour=older?scale(a.c,.93):glass?0x466073:band
+  const colour=older?scale(a.c,.93):glass?0x466073:tall?scale(masonry,.825):band
+  const edge=older||tall?band:a.trim
   for(let level=first;level<levels;level++){
     const base=y+level*dy,seed=(a.seed+level*481+bay.first*173)>>>0
+    const belt=tall&&estateBelt(plan,level,levels)
     m.flat(q(x,d*.5),u,base-.09,span,d,scale(band,.715),T.slab,span*.438,d*.418)
-    m.panel(q(x,d),u,base-.097,span,.163,older?band:a.trim,T.slab,span*.38,.081)
+    m.panel(q(x,d),u,base-.097,span,.163,belt?masonry:edge,T.slab,span*.38,.081)
     if(older){
       m.panel(q(x,d-.031),u,base+.061,span,.217,colour,T.slab)
       m.panel(q(x,d-.031),u,base+.272,span,.469,rail,T.iron,Math.round(span/.131),1)
       for(const edge of [left,right])m.wall(q(edge,.104),q(edge,d),base+.046,.717,rail,T.iron,Math.round(d/.142),1)
     }else{
-      m.panel(q(x,d-.074),u,base+.066,span,.666,colour,glass?T.curtain:T.precast,span*.362,.25)
+      const solid=belt||tall&&level<3&&plan.order===1
+      m.panel(q(x,d-.074),u,base+.066,span,.666,solid?band:colour,glass&&!solid?T.curtain:T.precast,span*.362,.25)
     }
     m.panel(q(x,d-.014),u,base+.711,span,.076,rail,T.metal)
-    if(tall&&level%5===0)m.panel(q(x,d+.036),u,base-.122,span,.311,masonry,T.slab)
+    if(belt)m.panel(q(x,d+.036),u,base-.122,span,.311,masonry,T.slab)
     if(level<=4){
       n.flat(q(x,d*.5),u,base+.059,span-.142,d,scale(band,.855),T.slab)
       // A retrofit frame follows the opaque piers between neighbouring cuts.
-      if(!older)for(let col=bay.first+1;col<bay.last;col++){
+      if(!older&&!tall)for(let col=bay.first+1;col<bay.last;col++){
         n.panel(q(col*plan.step,d-.093),u,base+.78,.089,dy-.889,rail,T.metal)
       }
       if(level<=3&&(seed%7<=(older?3:1))&&d+.373<w.gap)
@@ -241,8 +230,8 @@ function pilasters(tile,a,w,plan){
   for(let level=1;level<levels;level++){
     if(level===1&&w.front&&w.store)continue
     const base=y+level*dy
-    const course=tall?level%5===0:level===1
-    if(older&&!course)continue
+    const course=tall?estateBelt(plan,level,levels):level===1
+    if((older||tall)&&!course)continue
     const depth=course?.224:.118,rise=course?.241:.133
     m.panel(q(len*.5,depth),u,base-.123,len,rise,course?masonry:band,T.slab,len*.351,rise*.337)
     if(course)n.flat(q(len*.5,depth*.5),u,base-.123,len,depth,scale(masonry,.644),T.slab)

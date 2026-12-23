@@ -624,6 +624,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [roof service clearance and shared profiles](tests/russian-roof-services.test.mjs)
 - **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
+- **Source** [Chinese apartment balcony frames and upper floors](src/chinese-estate-frames.js)
+- **Tests** [Structural lighting, balcony and roof clearance](tests/chinese-estate-frames.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)
 - **Tests** [Chinese housing skyline](tests/chinese-skyline.test.mjs) · [tile and soffit clearance](tests/chinese-soffits.test.mjs)
 - **Source** [Chinese bridge parapets](src/chinese-bridges.js) · [stone revetments](src/chinese-revetments.js)
