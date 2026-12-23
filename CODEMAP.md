@@ -634,6 +634,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Compound finishes, glazed openings and balcony beams](tests/chinese-estate-wings.test.mjs)
 - **Source** [Hipped loggia roofs on earlier Chinese estates](src/chinese-estate-caps.js)
 - **Tests** [Roof profile, orientation and terrace access](tests/chinese-estate-caps.test.mjs)
+- **Source** [Chinese work-unit landings and enclosed balconies](src/chinese-walkups.js)
+- **Tests** [Walkup loggias, windows and shop mezzanines](tests/chinese-walkups.test.mjs)
 - **Source** [Chinese apartment entrances and balcony shades](src/chinese-estate-street.js)
 - **Tests** [Garage controls, clear headroom and balcony awnings](tests/chinese-estate-street.test.mjs)
 - **Source** [upland and port apartment cisterns](src/arabian-roof-tanks.js)

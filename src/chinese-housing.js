@@ -1,3 +1,4 @@
+import {unitBays,unitGallery,unitLanding} from './chinese-walkups.js'
 import {estateCap} from './chinese-estate-caps.js'
 import {estateWings,balconyBase,beamDrop} from './chinese-estate-wings.js'
 import {entranceCap,garageHead,lowerGallery} from './chinese-estate-street.js'
@@ -30,9 +31,10 @@ export function gardenBays(a,w,cap){
   const band=tall?wings.stock.stone:older?scale(a.c,.786):tileBook[(a.block>>>7)%4]
   const depth=Math.min(older?.706+.046*phase:tall?1.081+phase*.071:1.033,gap*.78)
   const stacks=[]
-  const put=(first,last)=>{
+  let unit
+  const put=(first,last,enclosed=false)=>{
     const left=step*first+.081,right=step*last-.081
-    if(right-left>=1.51)stacks.push({first,last,left,right,mid:(left+right)*.5,span:right-left})
+    if(right-left>=1.51)stacks.push({first,last,left,right,mid:(left+right)*.5,span:right-left,enclosed})
   }
   if(cols>=2&&depth>.586&&levels>=2){
     if(tall&&cols>=5){
@@ -40,6 +42,8 @@ export function gardenBays(a,w,cap){
       const shift=cols>7&&phase%3===2?1:0
       put(shift,shift+run)
       put(cols-shift-run,cols-shift)
+    }else if(older&&a.quarter.form==='walkup'&&levels>=3&&(w.front&&cols>=5||cols>=8)){
+      unit=unitBays(a,w,step,phase,put)
     }else if(!older||w.front||cols>=4){
       const width=cols>4?Math.min(3,1+phase%3):cols>=3&&phase%2?2:1
       const start=phase%3===0?0:phase%3===1?cols-width:Math.floor((cols-width)/2)
@@ -48,7 +52,7 @@ export function gardenBays(a,w,cap){
   }
   const up=tall?1.16+.319*(phase%5):0
   const order=(a.block>>>10)%3,upper=order===1?3:2
-  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper,wings,cap}
+  return {stacks,depth,up,band,masonry,older,tall,phase,step,order,upper,wings,cap,unit}
 }
 
 // Shallow iron frames and rendered balcony returns on lower houses.
@@ -87,6 +91,7 @@ function stack(tile,a,w,plan,bay){
   const {mid:x,left,right,span}=bay
   const first=front&&store?2:1
   if(first>=levels)return
+  if(bay.enclosed)return unitGallery(tile,w,plan,bay,first)
   const m=tile.base,n=tile.near
   if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m)
   else frames(tile,a,w,plan,bay,y+dy*first-.1)
@@ -252,7 +257,9 @@ export function housingWall(tile,f,a,w){
   const {q,u,levels,cols,windows,dy,y}=w
   const plan=gardenBays(a,w,levels>=8?estateCap(f,a,w.fabric):undefined)
   const {older,phase,masonry,band,step}=plan
+  const landing=plan.unit?.landing
   if(w.gap>.235)pilasters(tile,a,w,plan)
+  if(landing)unitLanding(tile,w,plan)
   for(const bay of plan.stacks)stack(tile,a,w,plan,bay)
   if(w.front||(w.store&&w.plaza)){
     unitGate(tile,a,w,plan)
@@ -262,7 +269,9 @@ export function housingWall(tile,f,a,w){
   if(w.gap<.243||w.dock)return
   const free=[]
   for(let col=0;col<cols;col++)if(!plan.stacks.some(b=>b.first<=col&&b.last>col))free.push(col)
-  const k=free.length?free[phase%free.length]:-1
+  const spare=landing&&free.filter(j=>j<landing.start||j>=landing.end)
+  const service=spare?.length?spare:free
+  const k=service.length?service[phase%service.length]:-1
   // Service bays read as a single channel across floors. Keep the frame
   // on solid masonry, even when a whole floor is open after a break-in.
   if(!older&&levels>=5&&k>=0&&w.gap>.617){
@@ -288,7 +297,7 @@ export function housingWall(tile,f,a,w){
     const span=Math.min(step-.168,width+.246)
     const infill=plan.stacks.some(b=>cut.k>=b.first&&cut.k<b.last)
     const head=base+cut.h
-    if(!infill&&level<4){
+    if(!infill&&level<4&&(!level||!landing||cut.k<landing.start||cut.k>=landing.end)){
       tile.near.panel(q(x,.158),u,base-.127,span,.139,band,T.slab)
       tile.near.panel(q(x,.163),u,head+.013,span,.089,older?a.ink:masonry,T.metal)
       tile.near.flat(q(x,.089),u,head+.014,span,.153,a.ink,T.metal)
