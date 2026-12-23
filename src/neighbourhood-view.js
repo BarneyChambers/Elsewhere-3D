@@ -7,7 +7,7 @@ import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
 import {T} from './surfaces.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
-import {distantScreen,terraceScreen} from './arabian-roofs.js'
+import {courtOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
 import {villaOutline} from './arabian-villa-forms.js'
@@ -65,7 +65,7 @@ function vicinity(f,blocks){
 
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
-export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
+export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof,venue){
   if(a?.arcade){
     if(levels<2||roof?.rise||a.arcade==='beam')return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
@@ -106,16 +106,19 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     }
     return
   }
-  const screen=terraceScreen(f,a)
-  if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
   const q=a?.quarter
-  if(!q)return
+  if(!q||venue&&q.region==='ar')return
+  if(q.region==='ar'&&!a.glazed&&(q.district==='courts'||q.district==='souk')){
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w)courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
+    return
+  }
   const estate=estateApartment(q),walkup=timberWalkup(q)
   const villa=q.region==='ar'&&q.district==='villas'&&!a.glazed
   const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
   const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  if(front?!villa&&levels<3:estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
+  if(front?!villa&&levels<(office?3:2):estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)

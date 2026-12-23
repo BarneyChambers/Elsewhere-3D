@@ -6,10 +6,9 @@ import {marketShade,pointedArch} from './arabian-souk.js'
 import {squareEave} from './arabian-eaves.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
+import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 
 const sides=[-1,1]
-const tilework=[0x236061,0x1c5477,0x79402f,0x1a6c62]
-const shutters=[0x734431,0x4d3228,0x275653,0x31535c,0x67412e]
 const linen=[0xbb692d,0x883033,0x265465,0xd3b384]
 export const courtyardQuarter=a=>a?.quarter?.region==='ar'&&!a.glazed&&
   ['courts','souk','coastal','hillside'].includes(a.quarter.district)
@@ -133,14 +132,12 @@ function reveal(tile,w,o,finish,room){
 // A bay has three faces. Only the side lights and the two spandrels
 // carry timber lattice. Splayed cheeks, bracket feet and corner stiles
 // all land outside the cut, even when adjacent sashes differ in width.
-function timberBay(tile,a,w,o,finish,room){
-  const {q,u,gap}=w,{x,w:width,base,h,level,k}=o
+function timberBay(tile,a,w,o,finish,line,room){
+  const {q,u}=w,{x,w:width,base,h,level,k}=o
   const {wood,glaze}=finish
   const m=tile.base,n=tile.near
-  const d=Math.min(gap-.132,.603+a.pattern.balcony*.064)
-  const half=width*.5+Math.min(.175,room*.37)
-  const spread=Math.min(.313,room*.79-(half-width*.5))
-  const l=base-.595,t=base+h+.478
+  const {d}=line,{half,spread}=baySides(line,width,room)
+  const {low:l,high:t}=bayHeight(false,base,h)
   const shade=scale(wood,.63),rim=scale(wood,1.391)
   for(const y of [l,t-.109]){
     const corner=(sign,outer,h)=>at(q(x+sign*(half+.055+(outer?0:spread)),outer?d+.045:.018),y+h)
@@ -173,14 +170,12 @@ function timberBay(tile,a,w,o,finish,room){
 
 // Light passes through the open arcade between the parapet and the
 // curved soffit. The piers straddle the upper windows, above any shop.
-function loggia(tile,a,w,o,finish,room){
-  const {q,u,gap}=w,{x,w:width,base,h,level,k}=o
+function loggia(tile,a,w,o,finish,line,room){
+  const {q,u}=w,{x,w:width,base,h,level,k}=o
   const {stone,wood,glaze,modern}=finish
   const m=tile.base,n=tile.near
-  const d=Math.min(gap-.157,.897+a.pattern.columns*.09)
-  const half=width*.5+Math.min(.47,room*.68),span=half*2
-  const low=base-.579,head=base+h+.017
-  const rise=Math.min(.467,w.y+(level+1)*w.dy-head-.161)
+  const {d}=line,{half}=baySides(line,width,room),span=half*2
+  const {low,head,rise,high}=bayHeight(true,base,h,w.y+(level+1)*w.dy)
   const tint=scale(stone,.774)
   m.flat(q(x,d*.5),u,low,span,d,tint,T.slab)
   m.panel(q(x,d),u,low,span,.193,stone,T.slab)
@@ -193,33 +188,24 @@ function loggia(tile,a,w,o,finish,room){
       const pier=side-s*.086
       m.beam(at(q(pier,.072),low-.228),at(q(pier,d-.09),low+.023),.071,wood,T.wood,4)
     }
-    m.wall(q(side,.039),q(side,d),low,head-low+rise+.074,tint,T.plaster,d*.44,1.2)
+    m.wall(q(side,.039),q(side,d),low,high-low,tint,T.plaster,d*.44,1.2)
     m.panel(q(side-s*.083,d+.008),u,low,.166,head-low,stone,T.ashlar)
     n.panel(q(side-s*.083,d+.017),u,low+.221,.112,head-low-.364,glaze,T.azulejo,1,12)
   }
   if(!modern&&rise>.186&&level<=3)pointedArch(tile,q,x,half,d-.237,d+.013,head,rise,stone,a.trim)
   else m.panel(q(x,d),u,head,span,rise+.074,stone,T.slab)
-  m.flat(q(x,d*.5),u,head+rise+.074,span,d,stone,T.ashlar)
+  m.flat(q(x,d*.5),u,high,span,d,stone,T.ashlar)
   if((a.seed+level*3+k)%4===0)n.panel(q(x,d+.037),u,low+.036,span*.591,.477,linen[(a.variant+k)%4],T.rug)
 }
 
 function openings(tile,a,w,finish){
-  const {front,cols,gap,windows}=w
-  const street=front||w.facing>.731
-  const {modern,market,earth,cold}=finish
-  const phase=(a.seed>>>6)%cols
-  const group=market&&cols<=5||modern&&cols<=4&&a.pattern.columns%2
-  const screened=w.fabric?.balcony==='screened'||!cold&&!earth&&a.pattern.windows!==1
-  for(const o of windows){
+  const line=bayLine(a,w,finish)
+  for(const o of w.windows){
     const room=margin(w,o)
-    const bay=street&&o.level&&o.level<=5&&gap>.84&&room>.359&&
-      (group||o.k===phase||(screened||market||modern)&&cols>=4&&(o.k+cols-phase)%(market?2:3)===0)
-    const gallery=finish.gallery&&o.level===1&&o.k===phase&&room>.359&&w.levels>2
-    if(bay||gallery){
-      const open=gallery?!cold&&a.pattern.balcony%2:modern||market&&a.pattern.balcony%3||!screened
-      if(open)loggia(tile,a,w,o,finish,room)
-      else timberBay(tile,a,w,o,finish,room)
-    }else if(o.level<4||front)reveal(tile,w,o,finish,room)
+    if(line&&o.level&&o.level<=line.last&&room>.359&&line.has(o.k)){
+      if(line.open)loggia(tile,a,w,o,finish,line,room)
+      else timberBay(tile,a,w,o,finish,line,room)
+    }else if(o.level<4||w.front)reveal(tile,w,o,finish,room)
   }
 }
 
@@ -259,14 +245,8 @@ function coping(tile,a,w,finish,screen){
 }
 
 export function courtyardWall(tile,f,a,w){
-  const {city,quarter,block,seed}=a
-  const cold=city.frozen||city.mountain,market=quarter.district==='souk'
-  const hill=quarter.district==='hillside',port=quarter.district==='coastal'
-  const earth=w.fabric?.wall==='adobe'||!w.fabric&&city.arid&&quarter.district==='courts'
-  const modern=quarter.form==='walkup'||quarter.form==='office'
-  const wood=cold||earth?a.ink:shutters[((block>>>4)+(seed>>>11)%2)%shutters.length]
-  const stone=scale(a.trim,hill?1.03:cold?.884:earth?.931:1.014)
-  const finish={cold,market,hill,earth,modern,wood,stone,glaze:tilework[(block>>>5)%4],phase:seed%3}
+  const finish=courtFinish(a,w.fabric),{wood,hill,market,stone}=finish
+  const port=a.quarter.district==='coastal'
   const screen=!w.index&&!w.pitched&&w.gap>.213&&terraceScreen(f,a,w.fabric)
   if(screen)screenWall(tile,screen,w.top)
   if(w.front&&!w.dock){

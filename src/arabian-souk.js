@@ -57,11 +57,22 @@ function inscription(tile,w,a,x,d,base,span,paint,text){
   }
 }
 
+export function marketEave(a,w){
+  const {block,city,pattern}=a,{len,y,dy,gap}=w
+  const cold=city.frozen||city.mountain
+  const arcade=!cold&&len>4.78&&(block>>>4)%3!==1
+  const d=Math.min(gap-.142,(cold?1.083:city.hot?1.687:1.363)+.084*pattern.tier)
+  const eave=y+Math.min(3.064,dy-.084)
+  const front=eave-(arcade?.126:.259)
+  const cloth=canvas[(block+pattern.windows)%canvas.length]
+  return {cold,arcade,d,eave,front,cloth}
+}
+
 // A projecting timber roof shades a continuous pedestrian passage.
 // The bearing ends and diagonal braces hang from the wall above the
 // shutters. No new posts stand in the road, shop displays or door swing.
 export function marketShade(tile,a,w,wood){
-  const {q,u,out,len,y,mid,dy,door,gap}=w,{block,seed,city,pattern}=a
+  const {q,u,out,len,y,mid,door,gap}=w,{seed}=a
   const m=tile.base,n=tile.near
   const span=len-.148,paint=dye[(seed>>>12)%dye.length]
   // Fit the sign to joined Arabic lettering, allowing space for a
@@ -74,12 +85,7 @@ export function marketShade(tile,a,w,wood){
     if(gap>.298)inscription(tile,w,a,x,.273,y+2.563,title,paint,text)
     return
   }
-  const cold=city.frozen||city.mountain
-  const arcade=!cold&&len>4.78&&(block>>>4)%3!==1
-  const d=Math.min(gap-.142,(cold?1.083:city.hot?1.687:1.363)+.084*pattern.tier)
-  const eave=y+Math.min(3.064,dy-.084)
-  const front=eave-(arcade?.126:.259)
-  const cloth=canvas[(block+pattern.windows)%canvas.length]
+  const {cold,arcade,d,eave,front,cloth}=marketEave(a,w)
   const count=clamp(Math.round(span/(arcade?3.041:2.476)),1,7)
   const step=span/count
   for(let k=0;k<=count;k++){

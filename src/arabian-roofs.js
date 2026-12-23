@@ -147,8 +147,8 @@ export function distantScreen(screen,top,origin,vertex,indices){
   const {q,steps,trim}=screen
   for(const [a,b,h] of steps){
     const point=(x,height)=>{
-      const p=q(x,.19)
-      return vertex(p[0]-origin[0],top+height,p[1]-origin[1],trim,78)
+      const p=q(x,height?.19:.1565)
+      return vertex(p[0]-origin[0],top+(height||screen.offset),p[1]-origin[1],trim,78)
     }
     const i=point(a,0),j=point(b,0),k=point(b,h),l=point(a,h)
     indices.push(i,j,k,k,l,i)
