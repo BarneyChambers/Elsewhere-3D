@@ -1,5 +1,6 @@
 import {at,basis,hash,roll,TAU} from './geo.js'
 import {T} from './mesh.js'
+import {parcelUV} from './parcel-print.js'
 
 const iron=0x303e46,black=0x172328,steel=0x819399,white=0xe5dfc9,brass=0xc89b5b
 const amber=0xf6b23a,red=0xad3926,green=0x46776b,olive=0x596542,blue=0x315c78
@@ -8,7 +9,7 @@ const both=[-1,1]
 
 // Local coordinates are [across, back, height]. Operators face the front
 // plates from negative z. Keep the small fittings in the detail pass.
-function workshop(tile,p,y,u,branch,zone,index){
+function workshop(tile,p,y,u,branch,zone,index,lang){
   const {base:m,near:n}=tile,q=basis(p,u),back=[-u[0],-u[1]]
   const seed=hash(branch.id+'/'+zone+index)
   const point=(x,z,h)=>at(q(x,z),y+h)
@@ -17,6 +18,7 @@ function workshop(tile,p,y,u,branch,zone,index){
   const rod=batch=>(a,b,r,c,tex=T.metal,count=7,end=r,cap=true)=>
     batch.beam(point(...a),point(...b),r,c,tex,count,end,cap)
   const face=(x,z,h,w,t,c,tex=T.enamel)=>n.panel(q(x,z),back,y+h,w,t,c,tex)
+  const slip=(x,z,h,w,t)=>n.panel(q(x,z),back,y+h,w,t,white,T.paper,...parcelUV(tile,lang))
   const box=block(m),part=block(n),pipe=rod(m),wire=rod(n)
   const worn=roll(seed,1)<.18+branch.depth*.005
   const turn=roll(seed,2)*TAU
@@ -52,7 +54,7 @@ function workshop(tile,p,y,u,branch,zone,index){
       face(x+.13*(i-(count-1)/2),z-.005,h+.031,.085,.059,on?worn?signal:cold:iron,on?T.light:T.enamel)
     }
   }
-  return {m,n,q,u,y,point,box,part,pipe,wire,face,warning,gauge,wheel,lamps,
+  return {m,n,q,u,y,point,box,part,pipe,wire,face,slip,warning,gauge,wheel,lamps,
     worn,turn,seed,index,odd:!!(index%2)}
 }
 
@@ -256,7 +258,7 @@ function bunks(k){
   for(let h=.21;h<1.72;h+=.31)wire([-1.41,-.624,h],[-.98,-.624,h],.029,steel)
   box(1.2,.11,0,.79,.98,1.94,green,T.enamel)
   face(1.2,-.388,1.44,.55,.31,iron,T.louver)
-  face(1.2,-.389,1.25,.214,.1,white,T.paper)
+  k.slip(1.2,-.389,1.25,.214,.1)
   part(1.43,-.413,.75,.058,.109,.24,iron)
 }
 
@@ -310,7 +312,7 @@ function instruments(k){
 }
 
 function stores(k){
-  const {box,part,face,pipe,odd,worn}=k
+  const {box,part,pipe,odd,worn}=k
   for(const x of [-1.53,1.53])for(const z of [-.63,.63])
     box(x,z,0,.105,.101,2.55,blue)
   for(const h of [.13,1.21,2.38])box(0,0,h,3.17,1.4,.106,amber)
@@ -319,7 +321,7 @@ function stores(k){
     if(worn&&i===1)continue
     box(x,0,h,.884,1.14,.74,odd?0x85644b:0xab8554,T.boards)
     for(const off of [-.292,.292])part(x+off,0,h,.049,1.152,.757,iron)
-    face(x,-.582,.554,.312,.229,white,T.paper)
+    k.slip(x,-.582,.554,.312,.229)
   }
   for(const x of [-.74,.74]){
     pipe([x,.36,1.812],[x,-.38,1.812],.36,0x984f38,T.rust,12)
@@ -375,8 +377,8 @@ function radios(k){
 const plant={bunker:scrubbers,power:generator,lab:chambers,depot:hoist,drain:pumps,military:antenna}
 const bays={bunker:bunks,power:breakers,lab:instruments,depot:stores,drain:valves,military:radios}
 
-export function installMachine(tile,branch,p,y,u,zone,index){
-  const k=workshop(tile,p,y,u,branch,zone,index)
+export function installMachine(tile,branch,p,y,u,zone,index,lang){
+  const k=workshop(tile,p,y,u,branch,zone,index,lang)
   if(zone==='plant'){
     k.box(0,0,0,4.76,3.18,.16,0x696860,T.concrete)
     plant[branch.type](k)

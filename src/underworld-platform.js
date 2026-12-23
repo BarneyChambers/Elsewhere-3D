@@ -1,3 +1,4 @@
+import {parcelUV} from './parcel-print.js'
 import {rollingStock} from './underworld-train.js'
 import {at,basis,dist,lerp,normal,rect,roll,scale,sub,unit} from './geo.js'
 import {T} from './mesh.js'
@@ -102,7 +103,7 @@ function portals(kit,level,q){
     if(open)reveal(kit,level,q,side)
     else barrier(q(32*side,-5),q(32*side,5),y,4.7,0x6a655f,T.shutter)
     m.box(q(32*side,0),y+4.66,.29,chamber-4.66,10.1,slate,T.precast,u,true)
-    const text=line.ref+'   '+(level.next[index]||'TERMINUS')+(open?'   ↑':'   ■')
+    const text=line.ref+'   '+(level.next[index]||kit.words.terminus.toUpperCase())+(open?'   ↑':'   ■')
     sign(q(29.65*side,0),v,y+3.08,5.53,.72,text,side,colour)
     for(const z of [-2.5,2.5])n.box(q(29.65*side,z),y+3.76,.04,1.61,.04,steel,T.metal,u)
   }
@@ -321,8 +322,8 @@ function indicators(kit,level,q,colour,index){
       const label=(offset,width,text,c,ink,glow=true)=>tile.label(q(x-face*.092,z+face*offset),v,
         y+2.89,width,.596,text,c,face,{ink,glow},true)
       label(-1.246,1.51,code,colour,ivory)
-      if(face===end)label(.784,2.42,dest?'↑  '+dest:'TERMINUS',black,ivory)
-      else label(.784,2.42,kit.s.entry?'↑   EXIT':'↑   HALL',yellow,black,false)
+      if(face===end)label(.784,2.42,dest?'↑  '+dest:kit.words.terminus.toUpperCase(),black,ivory)
+      else label(.784,2.42,'↑   '+(kit.s.entry?kit.guide.exit:kit.guide.hall),yellow,black,false)
     }
   }
 }
@@ -407,6 +408,7 @@ function historyBay(kit,level,q){
 
 function platformFurniture(kit,level,q,style){
   const {m,n,tile,sign,spot,s}=kit,{y,u,line}=level
+  const crop=parcelUV(tile,kit.guide.lang)
   const colour=style.colour
   for(const side of [-1,1]){
     if(style.modern)tactile(kit,q,u,y,colour,side)
@@ -421,7 +423,7 @@ function platformFurniture(kit,level,q,style){
         const x=a*(14.6+roll(kit.seed,r+3)*5.11)
         const z=side*(.71+roll(kit.seed,r+109)*2.33)
         n.flat(q(x,z),[Math.cos(angle),Math.sin(angle)],y+.32+j*.001,.32,.45,
-          j%2?0xb1ab93:0x8b7c6a,T.paper)
+          j%2?0xb1ab93:0x8b7c6a,T.paper,...crop)
       }
       if(s.history==='checkpoint'||s.history==='horde'){
         // A narrow baggage stack breaks one sightline without dead-ending

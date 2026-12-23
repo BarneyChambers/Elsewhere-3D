@@ -4,6 +4,7 @@ import {chineseGate} from './chinese-streets.js'
 import {storeType} from './regional-signs.js'
 import {dryingRack,condenser} from './balcony-fittings.js'
 import {laneCanopy} from './chinese-eaves.js'
+import {villageSide} from './chinese-village-shades.js'
 import {sweptEave} from './chinese-roofs.js'
 
 // Use the actual masonry between the door, vehicle bay and shops. A gate
@@ -240,4 +241,5 @@ export function laneWall(tile,f,a,w){
     opening(tile,a,w,o,old)
     livingFloor(tile,a,w,o)
   }
+  if(a.lane==='village')villageSide(tile,f,a,w)
 }

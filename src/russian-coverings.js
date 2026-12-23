@@ -36,7 +36,7 @@ export function russianCover(f,a,plan){
   // irregular wing where no pitched roof could be fitted.
   if(!plan.rise&&kind!=='concrete')return
   if(!['metal','slate','roof_tiles','concrete'].includes(kind))return
-  const record=fabricFor(f.tags)??householdBrief(f.tags)
+  const fabric=fabricFor(f.tags),record=fabric??householdBrief(f.tags)
   const replaced=record?.renovated||record?.year>=1992
   const wear=record?.wear??.18
   let stock,skin
@@ -65,6 +65,10 @@ export function russianCover(f,a,plan){
     finish.outline=cottageOutline
     finish.stack=stoveStack
     if(record?.outlet==='stack')finish.outlet=stoveOutlet
+  }else if(quarter.district==='perimeter'&&plan.rise&&['merchant','mansion'].includes(quarter.form)){
+    finish.gable=a.c
+    if(fabric?.outlet==='pots'||fabric?.outlet==='stack')finish.pots=true
+    if(finish.pots||quarter.form==='mansion'&&!plan.shell&&!plan.pyramid)finish.outline=cottageOutline
   }
   return finish
 }

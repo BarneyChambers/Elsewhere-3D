@@ -140,8 +140,8 @@ function carriage(kit,level,stock,car){
       kit.barrier(q(x,-1.39),q(x,1.39),y,2.44,body,T.enamel)
       m.box(q(x+.092*dir,0),y+1.05,.09,.84,2.26,coal,T.screen,u)
       for(const z of [-1,1])n.box(q(x+.102*dir,z*.89),y+.53,.11,.19,.43,scorched?coal:0xe89b54,T.signal,u)
-      const destination=level.next[dir<0?0:1]||kit.s.name
-      sign(q(x+.09*dir,0),v,y+1.98,2.42,.34,cargo?'WORKS':destination,-dir,coal)
+      const destination=level.next[dir<0?0:1]||kit.destination||kit.s.name
+      sign(q(x+.09*dir,0),v,y+1.98,2.42,.34,cargo?kit.guide.works:destination,-dir,coal)
     }
   }
   for(const d of [-5.8,-1.9,1.9,5.8])spot(q(d,0),y,'train')

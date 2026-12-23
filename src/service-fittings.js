@@ -2,6 +2,7 @@ import {T} from './mesh.js'
 import {scale,TAU} from './geo.js'
 import {black,metal,steel,ivory,brass} from './fitting-tools.js'
 import {lettering} from './interior-art.js'
+import {ticketCaption} from './ticket-captions.js'
 
 function register(g,f,s,r,kind){
   const {w,h,d}=f,{box,face,pole,rod}=g
@@ -41,7 +42,8 @@ function register(g,f,s,r,kind){
     for(const side of [-1,1])box(side*(w/2-.056),.169,h,.058,1.107,.057,metal,T.metal)
     box(0,.169,h+.981,w,.168,.083,s.ink,T.enamel)
     face(0,.174,h+.226,w-.093,.742,0xc4d8d4,T.partitionGlass)
-    lettering(g.m,g.q(0,.213),g.u,g.y+h+1.014,w*.66,.121,kind==='bank'?'CASH':kind==='transit'?'TICKETS':'POST')
+    if(kind==='transit'&&g.m.captions)ticketCaption(g,g.m.captions.booth,.217,h+1.065,w-.171,.158)
+    else lettering(g.m,g.q(0,.213),g.u,g.y+h+1.014,w*.66,.121,kind==='bank'?'CASH':kind==='transit'?'TICKETS':'POST')
     box(u,.084,h,.399,.025,.331,metal,T.metal)
     pole(u,.084,h+.024,.014,.142,steel,T.metal)
   }else{
@@ -54,7 +56,8 @@ function register(g,f,s,r,kind){
 function timetable(g,f,s,r){
   const {box,face}=g
   face(0,.071,.849,f.w-.079,1.227,black,T.solid)
-  lettering(g.m,g.q(0,.074),g.u,g.y+1.864,1.659,.161,'DEPARTURES')
+  if(g.m.captions)ticketCaption(g,g.m.captions.times,.078,1.934,f.w-.155,.241)
+  else lettering(g.m,g.q(0,.074),g.u,g.y+1.864,1.659,.161,'DEPARTURES')
   for(let row=0;row<6;row++){
     const y=.904+row*.146
     face(0,.072,y-.014,f.w-.112,.008,steel,T.metal)

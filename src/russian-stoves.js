@@ -65,11 +65,11 @@ export function stoveStack(tile,plan,y,site){
 function silhouette(plan,stack,put,indices){
   const {p,w,d,c,peak,trim,ridge}=stack
   const q=basis(p,plan.u),h=plan.rise
-  const y=peak?stack.h:stack.height+.035
-  const a=peak?stack.a:w*.5+.091,b=peak?stack.b:d*.5+.091
+  const y=stack.h??stack.height+.035
+  const a=stack.a??w*.5+.091,b=stack.b??d*.5+.091
   const lower=[],upper=[]
   for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-    lower.push(put(q(x*w*.5,z*d*.5),peak?h-.33:-.08,c))
+    lower.push(put(q(x*w*.5,z*d*.5),stack.h?h-.33:-.08,c))
     upper.push(put(q(x*a,z*b),h+y,peak?c:stack.lip))
   }
   for(let i=0;i<4;i++){
@@ -86,4 +86,18 @@ function silhouette(plan,stack,put,indices){
 export function stoveOutline(plan,centre,chimney,put,indices){
   if(centre)silhouette(plan,outlet(centre),put,indices)
   if(chimney)silhouette(plan,hood(chimney),put,indices)
+}
+
+// In the centre of town the coping and shaft survive on the skyline.
+// The individual clay pots are finer than the body, as on the street.
+export function masonryOutline(plan,centre,chimney,put,indices){
+  if(centre){
+    const {p,width:w,height}=centre,c=0x8e5b47
+    silhouette(plan,{p,w,d:w,height,c,lip:scale(c,1.21)},put,indices)
+  }
+  if(chimney){
+    const {p,w,brick:c,height}=chimney
+    const shaft={p,w,d:.545,a:(w+.153)*.5,b:.697*.5,h:height+.108,c,lip:0xaaa18a}
+    silhouette(plan,shaft,put,indices)
+  }
 }

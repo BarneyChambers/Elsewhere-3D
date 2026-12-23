@@ -1,20 +1,14 @@
+import {undergroundSigns} from './underworld-signs.js'
+import {parcelUV} from './parcel-print.js'
 import {add,at,normal,rect,scale} from './geo.js'
 import {hasAnnex} from './underworld-annex.js'
 import {T} from './mesh.js'
 import {poster} from './frontage.js'
 
 const slate=0x1c323b,ivory=0xeee7cf,ochre=0xf4ba4d,green=0x5c7358
-export const roomNames={
-  shelter:'NIGHT SHELTER',clinic:'FIRST AID',staff:'STAFF ONLY',checkpoint:'CONTROL',
-  storage:'STORES',workshop:'ENGINEERING',retail:'PROVISIONS',cafe:'COFFEE',archive:'OLD BOOKING OFFICE'
-}
+export const roomNames=undergroundSigns.en.rooms
+export const storySigns=undergroundSigns.en.history
 const clinic=0x357366
-export const storySigns={
-  shelter:'SHELTER   →',evacuation:'LAST TRAIN CANCELLED',checkpoint:'IDENTIFICATION',
-  clinic:'TRIAGE   →',overrun:'KEEP OUT',camp:'COTS   →',barricade:'TURN BACK',
-  disused:'STATION CLOSED',fire:'SMOKE BELOW',flood:'RISING WATER',
-  derailment:'TRACK OBSTRUCTED',horde:'QUIET'
-}
 
 // Public services flank the inbound gates. Storage and workshops are beyond
 // the stair on the secure side. Larger transfer halls subdivide both wings.
@@ -56,7 +50,7 @@ function fitBay(kit,axis,kind,x,side,width){
   }
   m.flat(p(0,2.4),u,y+.013,width-.2,4.68,
     medical?0xc1d8c9:scale(style.floor,.78),medical?T.ceramic:T.paving,2.2,2)
-  sign(p(0,-.117),u,y+2.38,Math.min(width-1,3.95),.53,roomNames[kind],-side,tint)
+  sign(p(0,-.117),u,y+2.38,Math.min(width-1,3.95),.53,kit.guide.rooms[kind],-side,tint)
   light(p(0,2.15),u,y+3.03,1.23,kind==='workshop')
   spot(p(0,2.32),y,kind==='cafe'?'retail':kind==='archive'?'staff':kind)
   if(medical||kind==='shelter'){
@@ -92,7 +86,7 @@ function fitBay(kit,axis,kind,x,side,width){
         for(let i=0;i<5;i++){
           if((i+j+kit.seed)%4===2)continue
           const c=kind==='workshop'?0xa38560:[green,0xc18055,0xcac09d][(i+j)%3]
-          n.box(p(front,1.56+i*.54),y+.38+j*.42,.17,.29,.38,c,T.paper,u)
+          n.box(p(front,1.56+i*.54),y+.38+j*.42,.17,.29,.38,c,kit.guide.lang==='en'?T.paper:T.solid,u)
         }
       }
     }
@@ -115,7 +109,7 @@ function fitBay(kit,axis,kind,x,side,width){
   const old=kind==='archive'
   block(0,4.02,width-.85,.94,.84,old?0x795039:tint,old?T.wood:T.enamel)
   n.box(p(.38,4),y+.94,1.05,.58,.32,slate,old?T.louver:T.screen,u)
-  for(let j=0;j<4;j++)n.box(p(-.9,3.98),y+.94+.041*j,.54,.037,.32,ivory,T.paper,u)
+  for(let j=0;j<4;j++)n.box(p(-.9,3.98),y+.94+.041*j,.54,.037,.32,ivory,kit.guide.lang==='en'?T.paper:T.solid,u)
   block(-offset,1.6,.77,2.18,.82,old?0x5a3b28:slate,old?T.wood:T.louver)
   if(kind==='checkpoint'){
     block(offset,1.6,.81,1.06,1.27,green,T.clothDark)
@@ -138,10 +132,12 @@ function ticketBank(kit,axis){
     n.box(q(-11.01,z),y+.38,.16,.23,.76,0x64777b,T.louver,u)
     tile.obstacle(q(-11.48,z),u,.83,1.06,y,2.11)
   }
-  sign(q(-11,-3.04),v,y+2.21,2.64,.51,'TICKETS',-1,style.trim)
-  if(!kit.s.entry)sign(q(-9.59,1),v,y+2.4,4.54,.5,'NO STREET ACCESS',-1,0xffce25,0x12181d,false)
-  else if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   EXIT   /   STREET',-1,0xffce25,0x12181d,false)
-  else sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   STREET   /   EXIT',-1,slate,ochre)
+  sign(q(-11,-3.04),v,y+2.21,2.64,.51,kit.guide.tickets,-1,style.trim)
+  const {closed,street,exit,toStreet}=kit.guide
+  const direction=toStreet||(style.modern?exit+'   /   '+street:street+'   /   '+exit)
+  if(!kit.s.entry)sign(q(-9.59,1),v,y+2.4,4.54,.5,closed,-1,0xffce25,0x12181d,false)
+  else if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   '+direction,-1,0xffce25,0x12181d,false)
+  else sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   '+direction,-1,slate,ochre)
   sign(q(-9.74,1),v,y+2.4,4.54,.5,kit.s.name,1)
   sign(q(-3.29,.02),v,y+2.36,3.9,.53,kit.s.lines.map(l=>l.ref).join('  ·  ')+'   ↓',1,style.colour)
   for(const [x,z] of [[-9.67,1],[-3.29,0]])for(const k of [-1,1])
@@ -180,7 +176,7 @@ function traces(kit,axis){
   const history=s.history
   const damaged=['fire','overrun','disused','horde'].includes(history)
   const armed=['checkpoint','barricade','horde'].includes(history)
-  sign(q(8.86,-2.37),v,y+1.49,3.17,.54,storySigns[history]||'NO SERVICE',1,0x79352d)
+  sign(q(8.86,-2.37),v,y+1.49,3.17,.54,kit.guide.history[history]||kit.guide.noService,1,0x79352d)
   for(const z of [-3.96,-.79]){
     m.box(q(8.91,z),y,.09,2.2,.1,slate,T.rust,u)
     tile.solid(q(8.91,z-.06),q(8.91,z+.06),y,2.2)
@@ -199,10 +195,11 @@ function traces(kit,axis){
     }
     tile.obstacle(q(9.2,luggage>5?-2.73:-3.51),u,1.85,luggage>5?2.93:1.41,y,.48)
   }
+  const crop=damaged?[]:parcelUV(tile,kit.guide.lang)
   for(let i=0;i<17;i++){
     const p=q(6.5+Math.sin(i*73+seed)*3.5,4.11+Math.cos(i*28+seed)*1.63)
     n.flat(p,[Math.sin(i),Math.cos(i)],y+.02+i*.0003,.24,.46,
-      damaged?0x5f4039:i%3?ivory:0xc29e64,damaged?T.grime:T.paper)
+      damaged?0x5f4039:i%3?ivory:0xc29e64,damaged?T.grime:T.paper,...crop)
   }
 }
 

@@ -40,7 +40,7 @@ export function buildAnnex(kit,q,u,y){
   barrier(b,q(13.5,6.71),y,2.37,iron,T.metal)
   barrier(q(13.5,4.61),q(13.5,6.71),y+2.37,.73,iron,T.louver)
   m.box(q(12,5.66),y+2.22,2.1,1.31,.12,iron,T.louver,v,true)
-  sign(q(11.88,5.66),v,y+2.36,1.92,.46,'NO ENTRY   D-'+code,1,rust)
+  sign(q(11.88,5.66),v,y+2.36,1.92,.46,kit.guide.noEntry+'   D-'+code,1,rust)
   for(let i=0;i<12;i++)
     n.box(q(11.89,4.72+i*.17),y+2.2,.17,.1,.09,i%2?iron:0xeaba51,T.enamel,v)
   for(const h of [1.1,2.57]){
@@ -56,7 +56,7 @@ export function buildAnnex(kit,q,u,y){
   }
   red(18.24,5.56,u);red(31.25,-5.48,v)
   kit.light(q(18.25,-2.2),v,y+2.77,.83,true)
-  sign(q(18.25,-9.4),u,y+1.63,3.6,.52,'REFUGE   /   '+code+'   →',1,iron)
+  sign(q(18.25,-9.4),u,y+1.63,3.6,.52,kit.guide.refuge+'   /   '+code+'   →',1,iron)
   // Spring every rib off a pair of wall plates. The second rib lands on
   // the lintel over the escape route, never on a post in the doorway.
   for(const x of [17.09,19.41]){
@@ -64,7 +64,7 @@ export function buildAnnex(kit,q,u,y){
     n.box(q(x,-3.11),y+.04,.21,.2,.19,rust,T.metal,u)
   }
   m.box(q(18.25,-3.11),y+2.31,2.52,.16,.14,iron,T.metal,u,true)
-  sign(q(18.25,-3.24),u,y+2.25,1.41,.25,'↑   EXIT',-1,0x185442)
+  sign(q(18.25,-3.24),u,y+2.25,1.41,.25,'↑   '+kit.guide.exit,-1,0x185442)
   for(const z of [-3.105,-9.495])m.box(q(24.5,z),y+2.36,16.86,.11,.15,rust,T.metal,u,true)
   for(let i=0;i<=8;i++){
     const x=16.24+i*2.05
@@ -103,5 +103,5 @@ export function buildAnnex(kit,q,u,y){
     spot(q(31.5,z),y,'vault')
   }
   for(let i=first;i<tile.solids.length;i++)tile.solids[i].refuge=id
-  sign(q(32.86,-5.55),v,y+1.54,3.39,.65,'CIVIL DEFENCE   /   '+code,1,0x405542)
+  sign(q(32.86,-5.55),v,y+1.54,3.39,.65,kit.guide.defence+'   /   '+code,1,0x405542)
 }
