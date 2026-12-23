@@ -1,7 +1,7 @@
 import {add,scale} from './geo.js'
 import {outletSurvey} from './aat-foundations.js'
 import {cottageSurvey} from './attics.js'
-import {stoveOutline} from './russian-stoves.js'
+import {masonryOutline,stoveOutline} from './russian-stoves.js'
 
 // One folded roof and three walls per dormer. The upper roof corners
 // trace the weatherboard overhang. The cheeks end on the actual valley.
@@ -28,8 +28,9 @@ function dormer(d,a,colour,put,indices){
 
 export function cottageOutline(f,a,plan,seed,top,origin,vertex,indices,tenant){
   const put=(p,h,c,kind=78)=>vertex(p[0]-origin[0],top+h,p[1]-origin[1],c,kind)
-  const centre=plan.finish.outlet&&outletSurvey(f,plan,seed)
+  const centre=(plan.finish.outlet||plan.finish.pots)&&outletSurvey(f,plan,seed)
   const loft=cottageSurvey(f,plan,seed,tenant)
-  stoveOutline(plan,centre,loft?.chimney,put,indices)
+  const flues=plan.finish.stack?stoveOutline:masonryOutline
+  flues(plan,centre,loft?.chimney,put,indices)
   if(loft)for(const d of loft.lights)dormer(d,a,plan.finish.colour,put,indices)
 }
