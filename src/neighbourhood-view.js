@@ -5,6 +5,7 @@ import {timberHome,timberOutline} from './russian-verges.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {projection} from './neighbourhood-walls.js'
+import {shopParapet} from './chinese-shophouses.js'
 
 // Use the same outward wall frame in metres as the walkable building.
 // Keep the phase tied to the wall index through changes of origin.
@@ -56,6 +57,17 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
+  if(a?.arcade){
+    if(levels<2||roof?.rise||a.arcade==='beam')return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(!w)return
+    const point=(p,c)=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],c,78)
+    shopParapet(a,{...w,top:base+height},(p,q,r,s,c)=>{
+      const i=point(p,c),j=point(q,c),k=point(r,c),l=point(s,c)
+      indices.push(i,j,k,k,l,i)
+    })
+    return
+  }
   if(timberHome(a?.quarter)){
     if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
     const nearby=vicinity(f,blocks)
