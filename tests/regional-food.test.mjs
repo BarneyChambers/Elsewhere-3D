@@ -113,6 +113,13 @@ test('a real town gets its own menu and labels every eligible surface even at se
       const zone=land.generate(a,b,0,'survival')
       for(const f of zone.containers){
         if(!f.id.startsWith(t.id+'/')||!regionalGoods(f))continue
+        if(f.cuisine){
+          const tenant=zone.rooms.find(r=>r.id===f.room)
+          assert.equal(tenant.cuisine,f.cuisine)
+          assert.equal(tenant.marketRegion,code)
+          assert.equal(f.region,supplyRegion(tenant,f.place))
+          if(f.region!==code)continue
+        }
         assert.equal(f.region,code)
         const bag=stockFor(f,hash(seed))
         for(const id of markets[code])if(bag[id]){

@@ -158,6 +158,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Tie a field to its harvested crop | [farmland](src/sites.js) → [field profiles](src/stock/gathering.js) → [harvest and regrowth](src/fieldwork.js) · [pressing and milling](src/food/milling.js) · [field drawings](src/item-art/milling.js) | [field stock](tests/field-stock.test.mjs) · [streaming](tests/harvest.test.mjs) |
 | Grow a named crop from a packet | [crops and meals](src/food/garden.js) → [fieldwork](src/fieldwork.js) → [crop models](src/food/crop-props.js) · [garden drawings](src/item-art/garden.js) · [dishes and jars](src/item-art/servings.js) | [garden harvest](tests/garden-harvest.test.mjs) · [mixed seeds](tests/fieldwork.test.mjs) |
 | Model a provision in the player's hand | [grip and selection](src/food-props.js) → [shared shapes](src/item-models/shapes.js) → [produce](src/food/hand-props.js) · [packaging](src/food/packed.js) · [fresh cuts and hot meals](src/food/dishes.js) · [bowls and pans](src/food/garnish.js) · [dry goods and preserves](src/food/cupboard.js) → [mouth contact](src/grip.js) | [food models](tests/food-models.test.mjs) · [animation](tests/animation.test.mjs) |
+| Stock a restaurant by its sign | [dishes](src/food/kitchens.js) · [drawings](src/item-art/kitchens.js) · [3D portions](src/food/kitchen-models.js) → [menus and ingredients](src/stock/kitchens.js) → [sales](src/trade.js) | [restaurant menus](tests/kitchens.test.mjs) |
+| Add a drink or a small plate | [local menus](src/food/tearoom.js) · [ink drawings](src/item-art/tearoom.js) · [cups and plates](src/food/tea-models.js) → [worktops](src/stock/displays.js) · [sales](src/trade.js) | [café service](tests/tearoom.test.mjs) |
 | Supply a regional kitchen | [staples and dishes](src/food/seasonings.js) · [ink drawings](src/item-art/seasonings.js) · [groceries and servings](src/food/market-models.js) → [local and imported groceries](src/stock/regional-food.js) → [supply guide](src/stock/sources.js) | [regional food](tests/regional-food.test.mjs) |
 | Stock a pantry and cook a meal | [groceries and recipes](src/food/pantry.js) → [variants](src/recipe-variants.js) · [fixtures](src/stock/fixtures.js) · [inventory drawings](src/item-art/pantry.js) → [held servings](src/food/serving.js) · [nutrition](src/wellbeing.js) | [pantry](tests/pantry.test.mjs) · [batch cooking](tests/craft-plan.test.mjs) |
 | Illustrate the field kit | [ink](src/item-art/ink.js) → [layers](tools/armory/plate.mjs) · [sidearms](tools/armory/sidearms.mjs) · [long arms](tools/armory/long-arms.mjs) · [tools](tools/armory/tools.mjs) · [field equipment](tools/armory/field.mjs) → [sheet](tools/armory-art.mjs) | [art coverage](tests/item-art.test.mjs) · [field kit](tests/field-kit.test.mjs) |
@@ -279,6 +281,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Treat a wound or check a circuit result | [shortcuts](src/action-bar.js) → [supplies](src/survival.js) · [personal actions](src/wellbeing.js) → [journal receipts](src/wellbeing-panel.js) · [cloth wrap availability](src/craft-plan.js) → [tabs](src/panels.js) · [focus and feedback](src/main.js) · [layout](src/ui.css) | [repeat shortcuts](tests/action-bar.test.mjs) · [treatment and exercise](tests/wellbeing.test.mjs) · [fever](tests/condition-guide.test.mjs) |
 | Choose treatment and preview recovery | [current effects](src/care.js) → [previews](src/recovery-panel.js) · [journal](src/wellbeing-panel.js) · [pack](src/inventory.js) · [search](src/stock/guide.js) → [commands](src/wellbeing.js) | [recovery](tests/recovery-panel.test.mjs) · [care](tests/care.test.mjs) |
 | Stock first aid and treat injuries | [gear and effects](src/care.js) → [supplies](src/survival.js) · [belt](src/action-bar.js) · [journal](src/wellbeing-panel.js) · [drawings](src/item-art/care.js) | [care](tests/care.test.mjs) · [targeting](tests/wellbeing.test.mjs) |
+| Choose what to cook next | [cooking choices](src/food/cookbook.js) → [crafting](src/recipe-panel.js) · [condition](src/wellbeing-panel.js) | [cookbook](tests/cookbook.test.mjs) |
+| Trace food groups through prepared ingredients | [meals](src/food/nutrition.js) → [recovery](src/wellbeing.js) · [nutrition labels](src/recipe-panel.js) | [nutrition](tests/nutrition.test.mjs) |
 | Survivor skills and recovery | [wellbeing](src/wellbeing.js) → [journal](src/wellbeing-panel.js) → [survivor saves](src/survivor-save.js) | [wellbeing](tests/wellbeing.test.mjs) |
 | Maintain homes and camp shelters | [shelter watch](src/shelter-care.js) → [ageing](src/facade-age.js) → [room geometry](src/interior.js) → [renderer](src/renderer.js) | [shelter care](tests/shelter-care.test.mjs) |
 | Raise pasture families | [livestock](src/livestock.js) → [husbandry](src/husbandry.js) → [wildlife](src/wildlife.js) | [families](tests/husbandry.test.mjs) |
@@ -666,6 +670,10 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 - **Source** [camp light](src/camp-light.js) · [watch lantern](src/watch-lantern.js)
 - **Tests** [camp light](tests/camp-light.test.mjs)
 - **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js) · [camp contact](src/camp-contact.js) · [camp contact tests](tests/camp-contact.test.mjs) · [camp plan](src/camp-plan.js) · [camp preview](src/camp-preview.js) · [placement tests](tests/camp-plan.test.mjs)
+- **Source** [cooking choices](src/food/cookbook.js)
+- **Tests** [cookbook](tests/cookbook.test.mjs)
+- **Source** [meal composition](src/food/nutrition.js)
+- **Tests** [nutrition](tests/nutrition.test.mjs)
 - **Source** [treatment previews](src/recovery-panel.js) · [first aid](src/care.js) · [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js) · [skill effects](src/skills.js) · [condition rules](src/condition-guide.js)
 - **Tests** [recovery](tests/recovery-panel.test.mjs) · [care](tests/care.test.mjs) · [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs) · [skill effects](tests/skills.test.mjs) · [condition rules](tests/condition-guide.test.mjs)
 - **Source** [shelter care](src/shelter-care.js) · [shower controls](src/shower.js) · [bath linen](src/bath-linen.js) · [shower fittings](src/shower-fitting.js) · [water spray](src/shower-water.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
@@ -746,8 +754,11 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Tests** [garden harvest](tests/garden-harvest.test.mjs)
 - **Source** [market produce](src/food/hand-props.js) · [cartons, tins and bottles](src/food/packed.js) · [cuts, cups and cooked dishes](src/food/dishes.js) · [cooked toppings](src/food/garnish.js) · [grains, packets and cakes](src/food/cupboard.js)
 - **Tests** [food models](tests/food-models.test.mjs)
+- **Source** [dishes](src/food/kitchens.js) · [tableware](src/food/kitchen-models.js) · [menu illustrations](src/item-art/kitchens.js) · [restaurant stock](src/stock/kitchens.js)
+- **Tests** [restaurant menus](tests/kitchens.test.mjs)
+- **Source** [local menus](src/food/tearoom.js) · [drinks and snacks](src/item-art/tearoom.js) · [cups and plates](src/food/tea-models.js)
 - **Source** [regional pantry](src/food/seasonings.js) · [market distribution](src/stock/regional-food.js) · [market art](src/item-art/seasonings.js) · [market models](src/food/market-models.js)
-- **Tests** [regional food](tests/regional-food.test.mjs)
+- **Tests** [regional food](tests/regional-food.test.mjs) · [café service](tests/tearoom.test.mjs)
 - **Source** [groceries and dishes](src/food/pantry.js) · [pantry art](src/item-art/pantry.js) · [serving models](src/food/serving.js)
 - **Tests** [pantry](tests/pantry.test.mjs)
 - **Source** [ink and cloth](src/item-art/ink.js) · [provisions](src/item-art/provisions.js) · [essentials](src/item-art/essentials.js) · [finds](src/item-art/finds.js)

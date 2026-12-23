@@ -33,5 +33,5 @@ export function pieces(m){
       }
     }
   }
-  return {box,disc,rod,oval,cut}
+  return {box,disc,rod,oval,cut,reduced:m.sides<=6}
 }

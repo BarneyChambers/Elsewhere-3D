@@ -223,7 +223,7 @@ const bowls={
   krautHash:[orange,sand],smokyBeans:[green,red],goldenRice:[blue,gold],sesameBowl:[teal,rye],
   tamarindNoodles:[crimson,brown],cardamomKheer:[0x6d4177,paper],mushroomKasha:[sage,toast],kisir:[ivory,orange]
 }
-function serving({disc,rod,box,cut},id){
+function serving({disc,rod,box,cut,reduced},id){
   const plate=plates[id],bowl=bowls[id]
   if(plate){
     disc(0,-27,0,43,9,plate,51,16)
@@ -324,7 +324,7 @@ function serving({disc,rod,box,cut},id){
       }
       break
     case 'tamarindNoodles':
-      for(let i=0;i<6;i++){
+      for(let i=0;i<(reduced?3:6);i++){
         const x=Math.cos(i*2.4)*32,z=Math.sin(i*2.4)*35
         for(let j=0;j<4;j++){
           const a=i+1.5*j

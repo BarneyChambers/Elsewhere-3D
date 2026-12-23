@@ -46,7 +46,7 @@ Use the shelf's stable ID and the world seed. A primary draw picks a single unit
 ## Add a grocery or a meal
 
 1. Enter a grocery or dish in [the pantry](../src/food/pantry.js). All nutrition values are per serving. Enter a negative hydration value for a drying ration. Shelf life uses world minutes. Flag preparation-only ingredients with `ingredient: true` and give them zero effects. A dish needs a cost, a yield and a heat requirement. Cold preparations set the last field to `false`.
-2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/wellbeing.js) to the ingredient. The dish inherits the groups of its base recipe.
+2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/food/nutrition.js) to the ingredient. The dish inherits the groups of its base recipe, including intermediate steps such as milling and baking. All variants share one stack. Keep the groups the same for any substitutions and check `pnpm test tests/nutrition.test.mjs`.
 3. Draw a [pantry tile](../src/item-art/pantry.js) and a [held portion](../src/food/serving.js). For a drink, put the glaze and liquid colours in `cups` so the player takes a sip. Test the resulting dish with `pnpm test tests/pantry.test.mjs tests/craft-plan.test.mjs`. The pantry tests check serving geometry, stock, heating, expiry, saving and nutrition.
 
 ## Follow the field to the pantry
@@ -117,7 +117,7 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/12` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/13` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 For [salvage](../src/salvage.js), give the object a use in its original workplace or household. Add the ID to a specific stock line and draw it [intact](../src/item-art/salvage.js). Each `items[id].salvage` map lists all the materials recovered from one object. Keep returns within the original weight and use only ordinary materials. The item guide and pack read this map directly. The game checks the entire exchange before dismantling anything.
 
@@ -131,7 +131,11 @@ Each [venue keepsake](../src/souvenirs.js) has a permanent item ID, an inventory
 
 Set a [price](../src/stock/prices.js) for every tradable item. The exported counter data includes the retail price of a single unit, the extra bid for an order and the opening till range. Assign basic materials and groceries a price band. A named find can supply its own value. Prepared food scales with the benefit of one serving. Ordinary cuts use dry, undamaged garment ratings, so dyeing a shirt never increases its value. A new item with no applicable rule fails validation. Prices are in whole coins and the tills of branded suppliers can cover a rare costume at opening.
 
-`supply.markets` holds two [pantry staples](../src/food/seasonings.js) per language code. The two English naming styles share one code. A building inherits its founding town’s assignment. Give each staple one primary region and at least one recipe. Only shelf-stable food goes in the dry delivery. The [supplier rule](../src/stock/regional-food.js) gives each eligible grocery shelf one additional region for imports. The supply guide can reveal these two ranges without looking at the actual rolls.
+`supply.markets` holds two [pantry staples](../src/food/seasonings.js) per language code. The two English naming styles share one code. A building inherits its founding town’s assignment. At street level, a restaurant with a specific cuisine tag uses that kitchen’s ingredients and menu. Local restaurants and the flats upstairs still follow the town. Give each staple one primary region and at least one recipe. Only shelf-stable food goes in the dry delivery. The [supplier rule](../src/stock/regional-food.js) gives each eligible grocery shelf one additional region for imports. The supply guide can reveal these two ranges without looking at the actual rolls.
+
+[Café menus](../src/food/tearoom.js) pair a drink with a small plate for each region. Local restaurants add two main courses. Each eligible counter offers a local serving in one of its six slots. A separate `tableChance` draw can put one of those dishes on a suitable surface, where it can be picked up like any other item. A [named restaurant](../src/stock/kitchens.js) always chooses its own [menu](../src/food/kitchens.js) for table service. Stock the chilled case, kitchen cupboard and prep counter separately. Give its seller every plate plus provisions for takeaway. Leave the two regional groceries to the delivery rule so they cannot roll twice. Check the seller’s requests against both the plates and the provisions.
+
+Keep cup rims at the same height relative to the hand. Check the mug gesture, the pocket illustration and both levels of counter detail.
 
 `supply.departments.displays` lists small loose items by department. Give each item its own model in [display-models.js](../src/display-models.js). Add the ID to its matching [table assortment](../src/stock/displays.js). Specialist displays must draw from that department’s primary stock. Each item in the list has an equal chance. Keep the existing `/display` key so a collected item stays gone after an update.
 

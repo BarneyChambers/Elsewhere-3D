@@ -105,5 +105,5 @@ export function conditionPanel(g,meters='',treated){
     note('Nearby infected raise stress. Shelter settles nerves. Sleep relieves strain and speeds recovery.')+
     rule+'<h3>'+(balanced(g)?'Balanced diet':'Meals in the last 12 hours')+'</h3>'+meals+
     note('Eat from all three groups within 12 hours for faster stamina recovery and more fitness from exercise.')+
-    '<div class="actions">'+button('training','Background and training','book')+'</div>'
+    '<div class="actions">'+button('planMeal','Plan a meal','food')+button('training','Background and training','book')+'</div>'
 }

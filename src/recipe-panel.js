@@ -4,6 +4,8 @@ import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {trackControls} from './shopping-panel.js'
+import {mealChoices,keepsFor} from './food/cookbook.js'
+import {foods,foodGroups} from './food/nutrition.js'
 import {reclaimPlans} from './reclaim.js'
 
 export {recipeFor}
@@ -25,6 +27,12 @@ export function benefitLine(i,guide=false){
     return !n?[]:['<span class="'+(n<0||key==='risk'?'caution':'')+'" title="'+label+'">'+
       icon(glyph,15)+label+' '+(n>0?'+':'')+n+'</span>']
   })
+  const meal=i.group==='Provisions'&&foodGroups(i.id)
+  if(meal?.length){
+    const line=meal.map(k=>foods[k][0]).join(' · ')
+    const label=i.ingredient?'In recipes':meal.length===3?'Balanced':'Diet'
+    effects.push(`<span class="dietLine"><strong>${label}</strong> ${line}</span>`)
+  }
   return effects.length?'<div class="benefits">'+effects.join('')+'</div>':''
 }
 
@@ -49,9 +57,11 @@ export function recipeList(g,group,from,search=''){
 }
 function requirement(g,id,n){
   const item=items[id],have=g.bag[id]||0,ok=have>=n
+  const left=g.perishable?.[id]-g.clock
+  const expires=have>0&&item.perish&&left>0?'<small>Use within '+keepsFor(left)+'</small>':''
   const label=have+'/'+n
   const more=!ok&&recipesFor(g).find(r=>r.id===id&&(g.mode!=='horde'||!r.trade))
-  const content=stamp(id,item.icon)+'<span>'+esc(item.name)+'</span><b>'+label+'</b>'+icon(ok?'check':more?'arrow':'x',15)
+  const content=stamp(id,item.icon)+'<span>'+esc(item.name)+expires+'</span><b>'+label+'</b>'+icon(ok?'check':more?'arrow':'x',15)
   if(ok)return '<div class="needItem enough">'+content+'</div>'
   const row=more?'<button data-do="recipe:'+(more.key??id)+'" class="needItem needLink" aria-label="View recipe for '+esc(item.name)+'">'+content+'</button>':
     '<div class="needItem">'+content+'</div>'
@@ -61,8 +71,10 @@ function requirement(g,id,n){
 const recipeKey=({r})=>r.key??r.id
 function catalogue(app,g){
   const group=app.group||'All',from=app.data?.ingredient
-  const list=recipeList(g,group,from,app.recipeSearch)
-  return {group,from,list,selected:list.find(s=>recipeKey(s)===app.selected)||list[0]}
+  const matched=recipeList(g,group,from,app.recipeSearch)
+  const menu=group==='Cooking'&&mealChoices(g,matched,app.mealFilter)
+  const list=menu?menu.list:matched
+  return {group,from,list,menu,selected:list.find(s=>recipeKey(s)===app.selected)||list[0]}
 }
 
 // Remember the displayed recipe, including the implicit first result and
@@ -72,10 +84,11 @@ export function followRecipe(app,key,scrollTop){
   const {list,group,selected}=catalogue(app,app.game)
   if(!target||!selected||recipeKey(selected)===key)return false
   const history=app.recipeHistory??=[]
-  history.push({group,recipeSearch:app.recipeSearch||'',selected:recipeKey(selected),scrollTop,label:items[selected.r.id].name})
+  history.push({group,mealFilter:app.mealFilter,recipeSearch:app.recipeSearch||'',selected:recipeKey(selected),scrollTop,label:items[selected.r.id].name})
   if(history.length>8)history.shift()
   if(!list.some(s=>recipeKey(s)===key)){
     app.group='All'
+    app.mealFilter='all'
     if(!matchesRecipe(target,app.recipeSearch))app.recipeSearch=''
   }
   app.selected=key
@@ -85,6 +98,7 @@ export function previousRecipe(app){
   const parent=app.recipeHistory?.pop()
   if(!parent)return
   app.group=parent.group
+  app.mealFilter=parent.mealFilter
   app.recipeSearch=parent.recipeSearch
   app.selected=parent.selected
   return parent.scrollTop
@@ -113,8 +127,15 @@ function offerSalvage(app,plans){
     <div><strong>Provides</strong>${salvageList(short)}</div>${spare}<footer>${confirm}${switcher}</footer></section>`
 }
 
+function mealControls({choices,filter,hint}){
+  const options=choices.map(({id,label,count})=>
+    `<button data-do="mealFilter:${id}" aria-pressed="${filter===id}">${label} <b>${count}</b></button>`)
+  return `<div class="mealFilters" role="group" aria-label="Choose recipes">${options.join('')}</div>
+    <p class="mealHint" aria-live="polite">${esc(hint)}</p>`
+}
+
 export function renderCraft(app,g){
-  const {list,group,from,selected}=catalogue(app,g)
+  const {list,group,from,selected,menu}=catalogue(app,g)
   const salvage=group==='Salvage'||Object.keys(g.bag).some(id=>items[id]?.salvage)
   const groups=[...(from?['Ingredient']:[]),'All','Available',...(salvage?['Salvage']:[]),...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
     'Camp','Equipment','Care','Cooking','Supplies','Workbench']
@@ -153,11 +174,12 @@ export function renderCraft(app,g){
       bench+offerSalvage(app,plans)+'<div class="actions">'+make+batch+place+track+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
   }
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
+    menu?'<p class="note">No dishes here yet. Try All dishes or check your ingredients.</p>':
     group==='Salvage'?'<p class="note">No more recipes can use the objects in your pack. Look for salvage in Find items.</p>':
     '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
   const search='<input id="recipeSearch" type="text" maxlength="60" aria-label="Search dishes, items and ingredients" placeholder="Search by item or ingredient" value="'+esc(app.recipeSearch)+'">'
   const parent=app.recipeHistory?.at(-1)
   const back=parent?button('recipeBack','Back to '+parent.label,'back'):''
-  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+'<section class="list">'+(left||empty)+'</section></div>'+
+  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+(menu?mealControls(menu):'')+'<section class="list">'+(left||empty)+'</section></div>'+
     info+'</div><div class="actions">'+back+(g.shopping?.length?button('findGoods:planning','Shopping list','star'):'')+button('pack','Backpack','pack')+'</div>'
 }

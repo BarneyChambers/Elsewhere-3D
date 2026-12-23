@@ -29,9 +29,9 @@ import {weapons,starterIds} from '../src/field-kit.js'
 
 import {languageList} from '../Elsewhere/src/languages.js'
 import {canTrade,saleProduct} from '../src/stock/merchants.js'
-import {foodRates} from '../src/stock/regional-food.js'
+import {foodRates,menus,regionalTables,cuisines} from '../src/stock/regional-food.js'
 
-export const contentFormat='elsewhere3d.content/12'
+export const contentFormat='elsewhere3d.content/13'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -348,6 +348,21 @@ function checkPapers(rows,items,civilian){
   for(const [id,item] of Object.entries(items))if(item.printed)ref(rows,id,root+'.'+id)
 }
 
+function checkOffer(row,p,items,civilian){
+  fields(row,p,['label','wares','wanted'])
+  text(row.label,p+'.label')
+  const seen=new Set()
+  for(const name of ['wares','wanted']){
+    const label=p+'.'+name
+    civilian(row[name],label)
+    need(row[name].length>=(name==='wares'?6:3),label,'too few choices')
+    for(const id of row[name]){
+      unique(seen,id,label)
+      need(name==='wares'?saleProduct(items[id]):canTrade(items[id]),label,'cannot trade '+id)
+    }
+  }
+}
+
 function checkMerchants(data,shops,items,civilian){
   const path='supply.merchants'
   fields(data,path,['counters','specialistCounters','prices','specialOrder','floatRange'])
@@ -368,24 +383,13 @@ function checkMerchants(data,shops,items,civilian){
   fields(data.specialistCounters,path+'.specialistCounters',[...lines])
   for(const kind of ['counters','specialistCounters'])for(const [key,row] of Object.entries(data[kind])){
     const p=path+'.'+kind+'.'+key
-    fields(row,p,['label','wares','wanted'])
-    text(row.label,p+'.label')
-    const seen=new Set()
-    for(const name of ['wares','wanted']){
-      const label=p+'.'+name
-      civilian(row[name],label)
-      need(row[name].length>=(name==='wares'?6:3),label,'too few choices')
-      for(const id of row[name]){
-        unique(seen,id,label)
-        need(name==='wares'?saleProduct(items[id]):canTrade(items[id]),label,'cannot trade '+id)
-      }
-    }
+    checkOffer(row,p,items,civilian)
   }
 }
 
-function checkMarkets(markets,items,civilian){
+function checkMarkets(markets,items,civilian,tables){
   const path='supply.markets',seen=new Set()
-  fields(markets,path,['staples','foodRates','importChance'])
+  fields(markets,path,['staples','foodRates','importChance','menus','tableChance','cuisines','restaurants'])
   fields(markets.staples,path+'.staples',languageList.map(l=>l.code))
   for(const [code,ids] of Object.entries(markets.staples)){
     const label=path+'.staples.'+code
@@ -397,6 +401,42 @@ function checkMarkets(markets,items,civilian){
   }
   const chance=(rate,label)=>need(Number.isFinite(rate)&&rate>0&&rate<=1,label,'expected a chance in (0, 1]')
   chance(markets.importChance,path+'.importChance')
+  chance(markets.tableChance,path+'.tableChance')
+  fields(markets.cuisines,path+'.cuisines',Object.keys(cuisines))
+  for(const [name,codes] of Object.entries(markets.cuisines)){
+    const p=path+'.cuisines.'+name,allowed=cuisines[name]
+    need(list(codes,p,allowed.length).every((code,i)=>code===allowed[i]),p,'wrong kitchen')
+  }
+  fields(markets.restaurants,path+'.restaurants',Object.keys(cuisines))
+  for(const [key,menu] of Object.entries(markets.restaurants)){
+    const p=path+'.restaurants.'+key
+    fields(menu,p,['plates','seller','store','chilled','bench','shelf'])
+    checkOffer(menu.seller,p+'.seller',items,civilian)
+    const expected=regionalTables['menu_'+key].ids,plates=new Set(expected)
+    for(const field of ['plates','store','chilled','bench','shelf']){
+      const pool=menu[field],label=p+'.'+field
+      civilian(pool,label)
+      need(pool.length>=4&&new Set(pool).size===pool.length,label,'too few distinct ingredients')
+      for(const id of pool)
+        need(items[id].group==='Provisions'&&!seen.has(id),label,'expected non-regional food '+id)
+    }
+    for(const id of menu.seller.wares)
+      need(items[id].group==='Provisions'&&!seen.has(id),p+'.seller.wares','expected non-regional food '+id)
+    need(menu.plates.length===plates.size&&expected.every(id=>menu.plates.includes(id)&&menu.seller.wares.includes(id)),
+      p+'.plates','table and counter menus disagree')
+    const shelf=menu.store.concat(menu.plates)
+    need(menu.shelf.length===shelf.length&&shelf.every(id=>menu.shelf.includes(id)),p+'.shelf','shelf and store disagree')
+  }
+  fields(markets.menus,path+'.menus',Object.keys(menus))
+  for(const [place,line] of Object.entries(markets.menus))
+    need(menus[place]===line,path+'.menus.'+place,'wrong table service')
+  for(const [key,{ids}] of Object.entries(regionalTables)){
+    const group=path+'.menus.'+key
+    const offerings=tables?.[key]?.ids
+    civilian(offerings,group,ids.length)
+    need(ids.every(id=>offerings.includes(id)&&items[id].group==='Provisions'&&items[id].perish>0),
+      group,'expected the local serving list')
+  }
   fields(markets.foodRates,path+'.foodRates',Object.keys(foodRates))
   for(const [place,parts] of Object.entries(markets.foodRates)){
     const label=path+'.foodRates.'+place
@@ -423,7 +463,7 @@ function checkSupply({items,supply:s}){
     ref(s.fittings,key,path)
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
-  checkMarkets(s.markets,items,civilian)
+  checkMarkets(s.markets,items,civilian,s.departments?.displays)
   checkMerchants(s.merchants,s.shops,items,civilian)
   checkDepartments(s.departments,civilian)
   fields(s.harvests,'supply.harvests',Object.keys(harvests))

@@ -6,6 +6,8 @@ import {blades} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerPantry} from './food/pantry.js'
+import {registerKitchens} from './food/kitchens.js'
+import {registerTearoom} from './food/tearoom.js'
 import {registerMarkets} from './food/seasonings.js'
 import {registerGarden} from './food/garden.js'
 import {registerCare} from './care.js'
@@ -164,6 +166,8 @@ registerProducts(item,provision,make)
 const workshops=registerTrades(item,provision,recipes)
 registerPantry(provision,make)
 registerMarkets(provision,make)
+registerTearoom(provision,make)
+registerKitchens(provision,make)
 registerGarden(item,provision,make)
 registerFields(item,provision,make)
 registerWild(provision,make)

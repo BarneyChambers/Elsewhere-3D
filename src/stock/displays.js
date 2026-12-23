@@ -1,6 +1,7 @@
 import {hash,random} from '../geo.js'
 import {specialties,specialtyFor} from './specialties.js'
 import {stockVenue} from './workwear.js'
+import {regionalTables,tableChance,menuLine,supplyRegion} from './regional-food.js'
 
 // One loose item on a real work surface. Use the same departments as
 // the surrounding stock, but only the small things that fit on a table.
@@ -55,7 +56,7 @@ export const activities={
   seedlings:stand('Seed trays at home','seed seedList radishSeeds spinachSeeds pepperSeeds cabbageSeeds strawberrySeeds')
 }
 export const displays={
-  ...activities,
+  ...activities,...regionalTables,
   ...Object.fromEntries(Object.entries(shown).map(([key,ids])=>[key,stand(specialties[key].name,ids)])),
   reception:stand('Public desks','letter book coilPhone pagerShell'),
   mall:stand('Shopping centre','letter tape tillRoll postcard'),
@@ -95,7 +96,10 @@ export function displayFor(room,place){
   const venue=stockVenue(room)
   const tenant=room.level?null:lookup(venues,venue)??lookup(local,room.business)??
     specialtyFor({venue,business:room.business,fitting:'shelf'})
-  const line=tenant??(Object.hasOwn(activities,place)?place:lookup(services,place))
+  const region=!tenant&&!room.level&&room.company==null&&supplyRegion(room,place)
+  const menu=region&&menuLine(place,region,room.cuisine)
+  const localLine=menu&&(menu.startsWith('menu_')||random(hash(room.id+'/local-service',room.salt))()<tableChance)?menu:null
+  const line=tenant??localLine??(Object.hasOwn(activities,place)?place:lookup(services,place))
   const stand=lookup(displays,line)
   if(!stand)return
   const item=random(hash(room.id+'/worktop',room.salt)).pick(stand.ids)
