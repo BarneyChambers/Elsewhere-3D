@@ -1,6 +1,8 @@
 import {at,hash,random,scale} from './geo.js'
 import {T} from './mesh.js'
 import {houseNumber} from './russian-signs.js'
+import {courtyardHome} from './arabian-gates.js'
+import {arabianThreshold} from './arabian-thresholds.js'
 
 // Cut from the same material as the mapped house. The street determines
 // which details tend to recur. House-specific work is a separate stream
@@ -128,6 +130,12 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
   const clear=(x,half)=>x>half&&x+half<wall.len&&
     wall.holes.every(h=>Math.abs(x-h.x)>=h.w*.5+half+.025)
   const x=mid+1.185,badge=f.tags['addr:housenumber']
+  const good=clear(x,.284)
+  const lamp=good&&(!style.medina&&!style.chinese)&&(room.tier>0||seed%5===0)
+  if(lamp)door.porch={p:q(x,.585),y:y+2.052,kind:'porch'}
+  if(courtyardHome(room.district)&&!room.venue){
+    return arabianThreshold(tile,f,room,style,{q,u,flip,y,mid,notice,x,badge,good,clear,seed,lit:lamp})
+  }
   const metal=0x333b38,brass=0xaa8150
   const modern=room.architecture==='panel'||room.architecture==='glass'
   const traditional=!modern&&!style.chinese&&!style.medina
@@ -156,7 +164,6 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
     tab(left,.093,.839,.398,.55,0xece2c7,T.paper)
     for(const k of [-1,1])tab(left+k*.163,.096,1.345,.018,.018,brass,T.brass)
   }
-  const good=clear(x,.284)
   if(badge){
     if(good&&room.district?.region==='ru')houseNumber(tile,{q,u,flip,y},x,badge)
     else if(good){
@@ -168,7 +175,6 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
       tile.label(q(mid,.256),u,y+2.383,.371,.147,badge,0x24393a,flip)
     }
   }
-  const lamp=good&&(!style.medina&&!style.chinese)&&(room.tier>0||seed%5===0)
   if(!lamp)return
   // A real, shielded pool of light on the sill. Keep these decorative
   // fittings out of the light list used by wildlife generation.
@@ -188,7 +194,6 @@ export function threshold(tile,f,door,room,wall,q,u,flip,y,mid,notice,style){
     strip(x,.248,1.984,.198,.245,.142,0xd4bb8d,T.tube)
     for(const b of [1.947,2.217])strip(x,.253,b,.229,.047,.17,metal,T.metal)
   }
-  door.porch={p:q(x,.585),y:y+2.052,kind:'porch'}
   // A bell and a modest ceramic cable run, outboard of the opening.
   strip(x,.093,1.201,.084,.12,.039,metal,T.metal)
   tab(x,.114,1.244,.043,.04,brass,T.brass)
