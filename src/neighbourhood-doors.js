@@ -2,13 +2,16 @@ import {districtFor} from '../Elsewhere/src/districts.js'
 import {hash,scale} from './geo.js'
 import {Batch,T} from './mesh.js'
 import {doorHeight,doorHandle} from './interaction.js'
+import {courtyardDoor,courtyardLeaf} from './arabian-gates.js'
 
 // Select from the mapped home itself. Preserve specialist doors, leases,
 // ventilation grilles and the openings used by working garage shutters.
 export function districtLeaf(f){
   if(f.w!==1.42||f.store||!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
-    f.shopfront||f.entrance==='grille'||f.entrance==='louver'||f.entrance==='modern')return
+    f.shopfront||f.entrance==='modern')return
   const q=districtFor(f.tags)
+  if(q?.region==='ar')return courtyardLeaf(f,q)
+  if(f.entrance==='grille'||f.entrance==='louver')return
   if(q?.region!=='zh'||q.district!=='lilong')return
   const rural=q.form==='court'||q.form==='homestead'
   if(rural)return hash(f.id)%3?'chestnut':'lacquer'
@@ -21,6 +24,7 @@ const metal=0x2b2625,oldGold=0xac7f42
 // handle sits on the same side as the survivor's hand. Both faces render
 // since the atlas can wind a parcel in either direction.
 export function gateLeaf(kind){
+  if(kind.startsWith('ar/'))return courtyardDoor(kind)
   const m=new Batch(),u=[1,0],w=1.42,c=w/2
   const door={a:[0,0],out:[0,1],u,y:0,w}
   const wood=tones[kind],dark=scale(wood,.671),bronze=scale(oldGold,.574)

@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2,Grid,centerBox} from './geo.js'
 import {weeds,bush} from './flora.js'
+import {courtPier,courtPost,courtSection} from './arabian-boundaries.js'
 
 const paints=[0xe0c896,0xd8c6aa,0x8a573a,0x466965,0x74442a,0xbfa469]
 export function wallStyle(r){
@@ -14,6 +15,7 @@ function pier(tile,p,u,style,y,gate){
   const {h,kind}=style
   const color=kind==='hedge'?0x765941:style.color
   if(kind==='hedge'&&!gate)return
+  if(style.court)return courtPier(tile,p,u,style,y,gate)
   const c=kind==='brick'||kind==='stone'||kind==='iron',w=c?gate?.383:.29:gate?.18:.119
   const m=tile.base,level=h+(gate?.19:.062)
   m.box(p,y-.106,w,level+.106,w,color,c?T.brick:T.wood,u)
@@ -150,7 +152,10 @@ function section(tile,a,b,y,z,style,u,v,r,post,cut){
   const top=(width,height,c,mat,st=1)=>m.quad(at(add(a,v,-width),y+height),at(add(a,v,width),y+height),
     at(add(b,v,width),z+height),at(add(b,v,-width),z+height),c,mat,width*2,st,[0,1,0])
   const c0=scale(c,r(.92,1.067))
-  if(kind==='picket'||kind==='rail'){
+  const brace=kind==='rail'&&r()<.21
+  if(style.court&&kind!=='hedge'){
+    courtSection(style,len,ribbon,top,c0)
+  }else if(kind==='picket'||kind==='rail'){
     const bars=kind==='rail'
     for(const d of [.282,h-.176]){
       if(bars){
@@ -159,7 +164,7 @@ function section(tile,a,b,y,z,style,u,v,r,post,cut){
       }else ribbon(.025,d,d+.082,scale(c0,.72),T.wood,len*.48,.071)
     }
     if(!bars)ribbon(-.031,.064,h,c,T.fence,Math.round(len/.176))
-    if(bars&&r()<.21)n.beam(at(a,y+.245),at(b,z+h-.148),.046,c0,T.wood,4)
+    if(brace)n.beam(at(a,y+.245),at(b,z+h-.148),.046,c0,T.wood,4)
   }else if(kind==='iron'){
     const foot=h*.373
     for(const side of [-1,1]){
@@ -244,13 +249,16 @@ function returnGate(tile,plan,a,style,y){
   const p=add(a,out,style.kind==='hedge'?.29:.172)
   const c=plan.r.pick([0x862821,0x224658,0x23473a,0x9d3426])
   const mid=y+style.h*.73,front=add(p,out,.108)
-  tile.base.box(p,mid-.159,.438,.322,.202,c,T.metal,u)
-  tile.base.box(p,mid+.148,.488,.039,.246,scale(c,1.32),T.metal,u)
-  tile.near.box(front,mid+.069,.303,.025,.014,0x1a2726,T.metal,u)
-  if(no)tile.label(add(p,out,.125),facing,mid-.123,.36,.157,no,c,-1)
-  const hinge=add(p,u,.245*v)
-  tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
-  tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  if(style.court)courtPost(tile,plan,a,front,mid,style.court)
+  else{
+    tile.base.box(p,mid-.159,.438,.322,.202,c,T.metal,u)
+    tile.base.box(p,mid+.148,.488,.039,.246,scale(c,1.32),T.metal,u)
+    tile.near.box(front,mid+.069,.303,.025,.014,0x1a2726,T.metal,u)
+    if(no)tile.label(add(p,out,.125),facing,mid-.123,.36,.157,no,c,-1)
+    const hinge=add(p,u,.245*v)
+    tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
+    tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  }
   if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox',null,{post:true})
 }
 export function obstructed(tile,p,r){

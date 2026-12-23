@@ -2,6 +2,7 @@ import {grounds} from './grounds.js'
 import {T} from './mesh.js'
 import {add,at,sub,dot,dir,dist2,normal,hash,random,roll,scale,rect,TAU} from './geo.js'
 import {boundary,wallStyle,obstructed} from './boundaries.js'
+import {gardenScreen} from './arabian-boundaries.js'
 import {yardSale} from './yard-sale.js'
 import {plot} from './plots.js'
 import {portico} from './frontage.js'
@@ -319,6 +320,7 @@ function frontage(tile,g,d,moves){
     style.kind=palette===1?'picket':'rail';style.h=modest?.735:.829
     style.color=[0x675343,0x7d7669,0x655b50][palette]
   }
+  style.court=gardenScreen(g.f)
   const sides=[[-1,lx,left],[1,rx,right]]
   for(const [s,edge,wall] of sides){
     const gate=d.bay*s>0?d.bay+s*2.394:gateX+s*(corridor+.233)
