@@ -1,3 +1,4 @@
+import {carePreview,dressingOptions} from './recovery-panel.js'
 import {conditionAdvice} from './condition-guide.js'
 import {skillProgress} from './skills.js'
 import {button,esc,icon} from './icons.js'
@@ -65,22 +66,28 @@ function dressingInfo(g,aid,used){
   return (used===aid?'Applied':item+' used')+' · '+(g.bag[used]||0)+' left'
 }
 function injuries(g,treated){
-  const aid=nextDressing(g)
+  let uncovered=g.bleed&&!nextDressing(g)
   const rows=Object.entries(areas).map(([key,[name,effect]])=>{
     const severity=Math.ceil(g.wellbeing[key])
     if(!severity&&!treated?.has(key))return ''
     // Keep the same control (and its keyboard focus) until the tab closes.
+    const aid=nextDressing(g,key)
     const enabled=severity&&aid
-    const label=!severity?'Treated':aid?items[aid].name:'Needs dressing'
+    const forecast=enabled?carePreview(g,items[aid],key):''
+    const alternatives=severity?dressingOptions(g,key,aid):''
+    if(severity&&!aid&&!alternatives)uncovered=true
+    const label=!severity?'Treated':aid?items[aid].name:alternatives?'Reserve only':'Needs dressing'
     const result=dressingInfo(g,enabled,treated?.get(key))
     const control='<button type="button" class="button" data-do="personal:dress/'+key+
       '" aria-label="'+esc(label+' for '+name)+'" aria-describedby="injury-'+key+'"'+
       (enabled?'':' aria-disabled="true"')+'>'+icon(severity?'cross':'check')+
       '<span>'+esc(label)+'<span class="dressingInfo">'+esc(result)+'</span></span></button>'
-    return '<div class="injuryRow"><div><strong>'+name+'</strong> <span id="injury-'+key+'">'+severity+'% severity</span>'+
-      '<div class="note">'+(severity?effect:'Recovered')+'</div></div>'+control+'</div>'
+    return '<div class="injuryRow"><div><strong>'+name+'</strong> <span id="injury-'+key+'">'+severity+'% severity'+
+      (forecast?'<span class="srOnly"> · '+esc(forecast)+'</span>':'')+'</span>'+
+      '<div class="note">'+(severity?effect:'Recovered')+'</div>'+
+      (forecast?'<div class="aidForecast" aria-hidden="true">'+esc(forecast)+'</div>':'')+'</div>'+control+alternatives+'</div>'
   }).join('')
-  const hint=!aid&&(g.bleed||Object.keys(areas).some(key=>g.wellbeing[key]>0))&&wrapHint(g)
+  const hint=uncovered&&wrapHint(g)
   if(!rows)return hint?note(hint):''
   return '<section class="injuries"><h3>Injury severity</h3>'+note(hint||'Higher percentages mean worse injuries. Treatment lowers them.')+rows+'</section>'
 }

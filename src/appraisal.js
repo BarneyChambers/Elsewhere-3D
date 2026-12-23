@@ -1,3 +1,4 @@
+import {areas} from './care.js'
 import {needsRelayPart} from './mission-rules.js'
 import {items,recipes} from './items.js'
 import {isPaper} from './finds.js'
@@ -22,6 +23,10 @@ function need(g,i){
   if(g.bleed&&(i.bleed||i.id==='firstbox'))return 'For bleeding'
   if(g.infection&&i.infection)return 'For infection'
   if(g.illness&&i.illness)return 'For sickness'
+  if(i.site&&g.wellbeing?.[i.site])return 'Treat '+areas[i.site][0].toLowerCase()
+  if(i.site)return ''
+  if(i.strain&&g.wellbeing?.strain>45)return 'Ease strain'
+  if(i.stress&&g.wellbeing?.stress>45)return 'Ease stress'
   if(g.health<50&&i.heal)return 'Heal now'
   if(g.pain>45&&i.pain)return 'Pain relief'
   if(g.warmth<35&&(i.warmth>0||['coat','scarf'].includes(i.id)&&g.equip[i.slot]!==i.id))return 'Warm up'

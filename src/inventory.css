@@ -198,6 +198,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .benefits{gap:6px 12px;margin:7px 0 12px;color:#afdbbb}
 .benefits span{display:inline-flex;align-items:center;gap:4px;font-size:15px;line-height:1}
 .benefits .caution{color:#ffad89}
+.invFacts .carePreview{color:#b6e5ca;line-height:1.28;overflow-wrap:anywhere}
+.carePreview b{color:var(--warm)}
 @media(max-height:680px) and (min-width:686px){
  /* Keep the action row whole. Only a long description needs to scroll. */
  .invInspect{display:flex;flex-direction:column;max-height:clamp(43%,167px,52%);padding-top:5px}

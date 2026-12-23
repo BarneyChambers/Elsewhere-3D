@@ -62,7 +62,7 @@ import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {alarmSetting,journalPoint} from './finds.js'
-import {nextDressing,personalAction} from './wellbeing.js'
+import {dressingChoice,personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
@@ -1363,11 +1363,11 @@ class App{
     }
     else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
       const scroll=$('panel').querySelector('.journalPage').scrollTop
+      const dressing=cmd==='personal'&&dressingChoice(g,k)
       if(cmd==='select')this.selected=k
       else{
-        const dressing=k.startsWith('dress/')&&nextDressing(g)
         if(personalAction(g,k)){
-          if(dressing)(this.treated??=new Map()).set(k.slice(6),dressing)
+          if(dressing)(this.treated??=new Map()).set(dressing.key,dressing.id)
           if(k==='exercise')this.circuitResult=g.messages.at(-1)?.text
           this.save()
         }
@@ -1376,7 +1376,8 @@ class App{
       }
       panel(this)
       $('panel').querySelector('.journalPage').scrollTop=scroll
-      const chosen=cmd==='personal'&&$('chosen-'+k.split('/')[0])
+      const chosen=dressing?$('panel').querySelector('[data-do="personal:dress/'+dressing.key+'"]'):
+        cmd==='personal'&&$('chosen-'+k.split('/')[0])
       if(chosen){
         chosen.focus({preventScroll:true})
         chosen.scrollIntoView({block:'nearest'})

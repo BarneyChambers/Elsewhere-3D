@@ -1,9 +1,10 @@
 import {missionRules,relayParts,relayShipment} from './mission-rules.js'
-import {campIntegrity,healing} from './skills.js'
+import {applyCare} from './care.js'
+import {campIntegrity} from './skills.js'
 import {campContact,packingReason} from './camp-contact.js'
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
-import {freshCondition,nourish,dress,recover,learning,study,areas} from './wellbeing.js'
+import {freshCondition,nourish,recover,learning,study,areas} from './wellbeing.js'
 import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
@@ -196,11 +197,8 @@ export class Survival {
       const drink=sip(id)
       this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
     }else if(it.group==='Care'){
-      if(it.bleed&&!dress(this,id,source?.area))return false
-      this.health=clamp(this.health+(it.heal||0)*healing(this.skill('care')),0,100)
-      this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))
-      this.bleed=Math.max(0,this.bleed-(it.bleed||0));this.illness=Math.max(0,this.illness-(it.illness||0))
-      this.train('care',2);this.sound('bandage')
+      if(!applyCare(this,it,source?.area))return false
+      this.sound('bandage')
     }else if(it.slot){
       const next={...this.equip}
       if(next[it.slot]===id)delete next[it.slot]
@@ -247,15 +245,17 @@ export class Survival {
       return fillBottle(this,source)
     }else if(id==='rag'){return this.craft('cloth')}
     else {this.message(it.note);return false}
-    this.energy=clamp(this.energy+(it.energy||0),0,100)
-    this.warmth=clamp(this.warmth+(it.warmth||0),0,100)
-    this.mood=clamp(this.mood+(it.mood||0),0,100)
+    if(it.group!=='Care'){
+      this.energy=clamp(this.energy+(it.energy||0),0,100)
+      this.warmth=clamp(this.warmth+(it.warmth||0),0,100)
+      this.mood=clamp(this.mood+(it.mood||0),0,100)
+    }
     if(consume)this.give(id,-1)
     if(it.returns&&!this.give(it.returns)){
       this.addDrop(this.p,'dropped',null,{[it.returns]:1})
       this.message(items[it.returns].name+' left at your feet')
     }
-    if(it.bleed&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left',3.35,'treatment')
+    if(it.injury&&source?.area)this.message(areas[source.area][0]+' · Used '+it.name+' · '+(this.bag[id]||0)+' left',3.35,'treatment')
     else if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
     this.checkMission()
     return true

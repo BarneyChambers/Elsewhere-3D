@@ -28,16 +28,16 @@ function feverTime(minutes){
 export function conditionAdvice(g){
   const advice=[]
   if(!active(g))advice.push('Passive survival damage and natural healing are off in this mode.')
-  if(g.bleed)advice.push('Bleeding prevents sleep. Use a bandage, a cloth wrap or a first aid kit.')
+  if(g.bleed)advice.push('Bleeding prevents sleep. Use a bandage, a cloth wrap or a first aid kit. Pressure dressings and rescue rolls also stop bleeding.')
   if(g.infection){
     if(g.infection>=feverLimit)advice.push(active(g)?'Fever is draining health. Treat it immediately.':'Severe infection.')
     else advice.push('Infection grows. Fever begins in about '+feverTime(Math.ceil((feverLimit-g.infection)/infectionGrowth))+'.')
-    advice.push('Herbal salve removes 11 infection. An inhibitor removes 65. Reach zero to stop it growing.')
+    advice.push('Herbal salve removes 11 infection. An inhibitor removes 65. An inhibitor patch removes 28. Reach zero to stop it growing.')
   }
   if(g.illness){
     const severe=g.illness>sickLimit
     advice.push((severe&&active(g)?'Illness is draining health. ':'Illness fades over time. ')+
-      'Electrolyte salts remove 48. Untreated symptoms clear in about '+Math.ceil(g.illness/illnessRecovery)+' min.')
+      'Electrolyte salts remove 48. Travel drops remove 28. Untreated symptoms clear in about '+Math.ceil(g.illness/illnessRecovery)+' min.')
   }
   if(g.warmth<18)advice.push('Cold exposure. Leave the water, go indoors or stand by a lit fire. Herbal tea also warms you.')
   if(g.food<18||g.water<18)advice.push('Eat or drink before a reserve reaches zero. Clean water and cooked food avoid illness.')

@@ -9,7 +9,8 @@ export const ingredientIn=(id,g)=>recipesFor(g).some(r=>r.cost[id])
 const nutrients=[
   ['food','Food','food'],['water','Water','drop'],['energy','Energy','energy'],['warmth','Warmth','warm'],
   ['mood','Mood','plus'],['risk','Illness','skull'],['heal','Health','health'],['pain','Pain relief','cross'],
-  ['infection','Infection relief','cross'],['illness','Sickness relief','cross'],['bleed','Bleeding relief','cross']
+  ['infection','Infection relief','cross'],['illness','Sickness relief','cross'],['bleed','Bleeding relief','cross'],
+  ['injury','Injury relief','cross'],['strain','Strain relief','cross'],['stress','Stress relief','cross']
 ]
 export function benefitLine(i){
   const effects=nutrients.flatMap(([key,label,glyph])=>{
