@@ -1,20 +1,10 @@
-import {at,clamp,dot,intersection,scale,segDist2,street,sub,width} from './geo.js'
+import {at,clamp,dot,scale,sub} from './geo.js'
+import {millRoad} from './chinese-mill-eaves.js'
 import {T} from './surfaces.js'
 import {awningBlocked} from './chinese-eaves.js'
 import {millBuilding} from './chinese-mill-ends.js'
 
-// The high fixed panes are part of the sealed factory wall. Fit their
-// sills around the actual number board and the company's raised emblem.
-// The glass cuts at walking height are untouched.
-export function highLightSpan(w,x,span,low){
-  const {factory,number,store,title,mid,len,y,bay,top}=w
-  if(!factory&&(!number||store||!title||len<4.95||w.gap<.55))return span
-  const b=y+(bay?2.82:2.573),h=Math.min(top-b-.048,.94)
-  if(!factory&&(h<.383||top<=b+h+1.24||b+h+1.002<low-.14))return span
-  const half=Math.min(6.41,len-.62)*.5+.22
-  const centre=factory?mid:clamp(mid,half,len-half)
-  return Math.min(span,2*(Math.abs(x-centre)-(factory?2.157:1.265)))
-}
+export {highLightSpan} from './chinese-mill-screens.js'
 
 // A receiving shutter occupies a whole bay even where the stock door
 // is narrower. Leave room for its steel awning, struts and display.
@@ -44,16 +34,7 @@ function reserved(w,l,r){
 function clear(tile,w,s){
   const {l,r,h,depth}=s
   if(awningBlocked(tile,w,s))return false
-  const a=w.q(l,depth*.5),b=w.q(r,depth*.5)
-  for(const road of tile.paths){
-    if(!street(road.tags)||road.tags.bridge||road.tags.tunnel)continue
-    const clearance=(width(road.tags)*.5+depth*.5+.269)**2
-    for(let i=1;i<road.p.length;i++){
-      const p=road.p[i-1],q=road.p[i]
-      if(segDist2(p,a,b)<clearance||segDist2(q,a,b)<clearance||
-        segDist2(a,p,q)<clearance||segDist2(b,p,q)<clearance||intersection(a,b,p,q))return false
-    }
-  }
+  if(millRoad(tile,w,l,r,depth))return false
   const steps=Math.ceil((r-l)/.87)
   for(let j=0;j<=steps;j++){
     const x=l+(r-l)*j/steps

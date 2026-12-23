@@ -3,6 +3,7 @@ import {T} from './mesh.js'
 import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
 import {isLooseRoad} from './road-profile.js'
 import {roadEdge} from './road-edge.js'
+import {roadDistrict,streetFixtures} from './street-fixtures.js'
 import {touchesJunction} from './junctions.js'
 import {poster} from './frontage.js'
 import {walkConnection} from '../Elsewhere/src/topology.js'
@@ -61,11 +62,14 @@ export function roadSpace(tile){
   return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis,lowered=false)=>{
     if(metroAccess(tile,p,margin))return false
     if(!kerbAxis&&margin>=1)for(const m of mouths)if(segDist2(p,m.a,m.b)<(m.w+margin)**2)return false
+    // Atlas draws the sidewalk before the town limit cuts its road.
+    // Only the parallel kerb shares that strip, never a parking bay.
+    const source=kerbAxis&&id?.replace(/\/limit\/\d+$/,'')
     for(const x of gaps){
       if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
       // The pavement belonging to this segment runs along its kerb.
       // A corner return, ramp or crossing still needs a dropped section.
-      if(kerbAxis&&(x.parent===id||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
+      if(kerbAxis&&(x.parent===id||x.parent===source||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
       // Short shop and garden paths on resurfaced local streets can
       // meet a flush stone. Driveways, corners and crossings stay open.
       if(lowered&&kerbAxis&&x.doorstep&&Math.abs(dot(kerbAxis,x.axis))<.18)continue
@@ -128,22 +132,26 @@ export function guardRails(tile,f,u,v,q,s,e,len,k){
   }
 }
 
-// Straight blocks and curved returns share the same bevel. Adjacent arc
+// Straight blocks and curved returns share their end heights. Adjacent arc
 // sections share the normal at each vertex, keeping their top faces joined.
-function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps,gradeA=a,gradeB=b){
+function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps,gradeA=a,gradeB=b,profile){
   const y=tile.h(gradeA),z=tile.h(gradeB),n=tile.near
   if(Math.abs(z-y)>.404)return
-  const top=scale(0xbbad94,tint),lip=scale(0x867c72,tint),span=Math.sqrt(dist2(a,b))
+  const span=Math.sqrt(dist2(a,b))
   const left=(d,h)=>at(add(a,na,d),y+h),right=(d,h)=>at(add(b,nb,d),z+h)
-  function strip(d,h,k,l,c){
-    n.quad(left(d,h(ha)),right(d,h(hb)),right(k,l(hb)),left(k,l(ha)),c,T.slab,
+  function strip(d,h,k,l,c,skin=T.slab){
+    n.quad(left(d,h(ha)),right(d,h(hb)),right(k,l(hb)),left(k,l(ha)),c,skin,
       span*.48,Math.hypot(d-k,l(.106)-h(.106))*.51)
   }
-  const bottom=()=>-.168,edge=t=>t*.72,level=t=>t
-  strip(-.055,bottom,-.055,edge,lip)
-  strip(-.055,edge,-.016,level,top)
-  strip(-.016,level,.214,level,top)
-  strip(.214,level,.252,bottom,lip)
+  if(profile)profile(strip,tint)
+  else{
+    const bottom=()=>-.168,edge=t=>t*.72,level=t=>t
+    const top=scale(0xbbad94,tint),lip=scale(0x867c72,tint)
+    strip(-.055,bottom,-.055,edge,lip)
+    strip(-.055,edge,-.016,level,top)
+    strip(-.016,level,.214,level,top)
+    strip(.214,level,.252,bottom,lip)
+  }
   if(caps)for(const [pt,rise] of [[left,ha],[right,hb]])n.quad(pt(-.055,-.112),pt(.241,-.112),
     pt(.214,rise),pt(-.028,rise),0x57504b,T.concrete,.122,.063)
   return true
@@ -198,7 +206,9 @@ export function kerbs(tile,f,u,q,s,e,len,k){
   const t=f.tags,w=width(t),n=tile.near
   if(!roadEdge(f).walk||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
   const valid=roadSpace(tile)
-  const count=Math.max(1,Math.ceil(len/1.74)),pitch=len/count
+  const maxSpan=1.74,count=Math.max(1,Math.ceil(len/maxSpan)),pitch=len/count
+  const city=roadDistrict(tile,f.id,q(len*.5,0))
+  const profile=streetFixtures(tile,city)?.kerbs?.(f,k,city,maxSpan)
   const start=Math.max(0,Math.floor(s/pitch)-1)
   for(const side of [-1,1]){
     const v=w*.5*side,out=normal([u[0]*side,u[1]*side])
@@ -237,7 +247,7 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       return [x<l?l:x>=r?r:joint[0],y<t?t:y>=b?b:joint[1]]
     }
     let previous=clear(start-1),current=clear(start)
-    for(let j=start;j<count&&j*pitch<e+1.74;j++){
+    for(let j=start;j<count&&j*pitch<e+maxSpan;j++){
       const left=previous,draw=current
       previous=current
       current=clear(j+1)
@@ -253,7 +263,7 @@ export function kerbs(tile,f,u,q,s,e,len,k){
         return low||other.low?.045:.106
       }
       if(!kerbBlock(tile,a,b,out,out,rise(joinA,left),rise(joinB,current),tint,true,
-        grade(a,lo,joinA?null:left),grade(b,hi,joinB?null:current)))continue
+        grade(a,lo,joinA?null:left),grade(b,hi,joinB?null:current),profile?.(j)))continue
       if(j%13===5&&!low&&!draw.lowered&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)

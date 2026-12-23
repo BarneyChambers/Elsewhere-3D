@@ -5,6 +5,7 @@ import {sweptCottage} from './russian-eaves.js'
 import {timberHome,timberOutline} from './russian-verges.js'
 import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
+import {turretOutline} from './russian-turrets.js'
 import {T} from './surfaces.js'
 import {windowStyles,windowCode} from './horizon-windows.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
@@ -39,9 +40,8 @@ export function housingStyle(a,venue){
   if(q.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(q.district))return windowStyles.compound
   if(exchangeOffice(q)&&a.tex===T.ashlar)return windowStyles.stone
   if(estateApartment(q))return windowStyles.panel
-  if(timberHome(q)||perimeterBlock(q)){
-    return a.tex===T.siding?windowStyles.timber:windowStyles.stone
-  }
+  if(perimeterBlock(q))return a.tex===T.siding?windowStyles.timber:windowStyles.perimeter
+  if(timberHome(q))return a.tex===T.siding?windowStyles.timber:windowStyles.stone
 }
 
 export {outsideWall}
@@ -99,7 +99,10 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     const t=streetOrder(a,fabricFor(f.tags))
     if(t.plain&&!t.shop)return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w)atticOutline(a,w,t,base+height,origin,vertex,indices)
+    if(w){
+      atticOutline(a,w,t,base+height,origin,vertex,indices)
+      turretOutline(a,w,t,base+height,origin,vertex,indices)
+    }
     return
   }
   if(timberHome(a?.quarter)||perimeter){
@@ -113,7 +116,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   const q=a?.quarter
   if(a?.works==='ru')return foundryOutline(f,a,base,height,levels,roof,vicinity(f,blocks),origin,vertex,indices)
-  if(a?.works==='zh'&&roof?.shell)return millOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
+  if(a?.works==='zh'&&roof)return millOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices,height)
   if(a?.works==='ar')return depotOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(!q||venue&&q.region==='ar')return
   if(q.region==='ar'&&!roof?.rise)terraceOutline(f,a,base+height,origin,vertex,indices)

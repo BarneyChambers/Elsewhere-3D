@@ -9,6 +9,7 @@ import {add,centerBox,centroid,dist,hash,normal,sub,unit} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {homeStory} from '../src/places.js'
 import {architecture,massing} from '../src/regions.js'
+import {brickStack,shopStack} from '../src/russian-flues.js'
 import {stoveStack} from '../src/russian-stoves.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {Land} from '../src/tiles.js'
@@ -25,7 +26,8 @@ function survey(world,fs,id,origin,top){
   const vertex=(...v)=>points.push(v)-1
   assert.equal(plan.finish.gable,a.c)
   plan.finish.outline(f,a,plan,world.s,top,origin,vertex,indices,tenant)
-  assert(points.length<=57&&points.every(v=>v.every(Number.isFinite)))
+  const limit=a.quarter.form==='cottage'?42:72
+  assert(points.length<=limit&&points.every(v=>v.every(Number.isFinite)))
   assert(indices.length>0&&indices.every(i=>i>=0&&i<points.length))
   return {f,a,plan,points,indices,loft:cottageSurvey(f,plan,world.s,tenant)}
 }
@@ -72,27 +74,31 @@ test('Мостинск keeps its central flue, household stove and dormers throu
 test('estate rows, apartment walkups and a market café keep only surveyed street roof details on the horizon',()=>{
   const world=new World(seed,{cacheScale:.06}),land=new Land(world)
   const lots=[
-    ['p1/1183/571/b18sh7oc~ba/lot2-8',145150,70016,'row'],
-    ['p1/1183/571/bnwpwlx~abaab/lot0-2',145151,70016,'walkup'],
-    ['p1/-283/613/b11lkl1d~b/lot0-0',-34691,75174,'walkup'],
+    ['p1/1183/571/b18sh7oc~ba/lot2-8',145150,70016,'row',true],
+    ['p1/1183/571/bnwpwlx~abaab/lot0-2',145151,70016,'walkup',false],
+    ['p1/-283/613/b11lkl1d~b/lot0-0',-34691,75174,'walkup',true],
     ['p2/-6008/-2905/b16t4q5u~abab/lot4-1',-196207,-94855,'market']
   ]
-  for(const [id,x,z,form] of lots){
+  for(const [id,x,z,form,paired] of lots){
     const tile=land.generate(x,z,0,'explore'),box=centerBox(tile.origin,172)
     const room=tile.rooms.find(r=>r.id===id)
     const full=survey(world,streetFeatures(world,box,19),id,tile.origin,room.top)
     const {a,f,plan,points,indices}=full
     assert.equal(a.quarter.form,form)
-    assert.equal(plan.finish.stack,undefined)
     if(form==='market'){
       assert.equal(room.business,'cafe')
-      assert.equal(points.length,8)
-      assert.equal(indices.length,30)
+      assert.equal(plan.finish.stack,undefined)
+      assert.equal(plan.finish.outlet,shopStack)
+      assert.equal(points.length,24)
+      assert.equal(indices.length,90)
     }else{
       assert(!room.store)
       if(form==='walkup')assert.equal(full.loft,undefined) // Standard cottage selection excludes apartments.
-      assert.equal(points.length,47) // Three pitched dormers and the offset masonry chimney.
-      assert.equal(indices.length,111)
+      assert.equal(plan.finish.stack,brickStack)
+      // Three dormers plus a single stack, or two banks of paired flues.
+      assert.equal(!!plan.finish.hearth,paired)
+      assert.equal(points.length,paired?72:32)
+      assert.equal(indices.length,paired?261:111)
       const suppressed=[]
       plan.finish.outline(f,a,plan,world.s,room.top,tile.origin,()=>assert.fail(),suppressed,{shop:'bakery'})
       assert.deepEqual(suppressed,[])

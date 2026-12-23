@@ -1,8 +1,10 @@
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {householdBrief} from '../Elsewhere/src/dwellings.js'
-import {scale} from './geo.js'
+import {add,area,at,dist,lerp,middle,scale,sub} from './geo.js'
 import {T} from './surfaces.js'
 import {cottageOutline} from './russian-cottages.js'
+import {loftFinish} from './russian-dormers.js'
+import {brickStack,commonFlue,flueSite,shopStack} from './russian-flues.js'
 import {stoveOutlet,stoveStack} from './russian-stoves.js'
 
 // Merchant streets keep runs of green painted standing seam. Replacements
@@ -26,6 +28,34 @@ function sheet(a,replaced){
   }
   if(district==='perimeter'&&(form==='merchant'||run<3))return green
   return run<2||replaced?zinc:oxide
+}
+
+// On a merchant roof the standing gutter is folded up from the sheet
+// above the eave. Each run falls from its middle towards the two hips.
+// Measure the fall vertically so adjacent sheets meet even on a short hip.
+function foldedGutter(tile,plan,part,y){
+  const {ps,left,right,rise}=part,{colour}=plan.finish
+  const m=tile.base,crest=[left,right,right,left]
+  m.beam(at(left,y+rise),at(right,y+rise),.121,scale(colour,1.24),T.metal,5)
+  const edge=scale(colour,1.439),shade=scale(colour,.471),fold=0x90a7a5
+  const step=area(ps)<0?1:3
+  for(let i=0;i<4;i++){
+    const j=(i+step)%4,half=dist(ps[i],ps[j])/2
+    const section=(a,b,fall)=>{
+      const p=(h,lift)=>at(add(a,sub(b,a),h/rise),y+h+lift)
+      // The back fold lands directly on the measured roof surface.
+      return [p(.038,.021),p(fall,.021),p(fall+.019,.129),p(fall+.071,0)]
+    }
+    // Stop the upstand short of each hip to leave an outfall.
+    const t=.134/half
+    const crown=section(middle(ps[i],ps[j]),middle(crest[i],crest[j]),.244+Math.min(.23,half*.016))
+    const end=s=>section(lerp(ps[i],ps[j],s),lerp(crest[i],crest[j],s),.244)
+    for(const [a,b] of [[end(t),crown],[crown,end(1-t)]]){
+      m.quad(a[0],b[0],b[1],a[1],edge,T.seam,half/3.18,.346)
+      m.quad(a[1],b[1],b[2],a[2],shade,T.metal,half,.103)
+      m.quad(a[2],b[2],b[3],a[3],fold,T.metal,half,.159)
+    }
+  }
 }
 
 export function russianCover(f,a,plan){
@@ -63,6 +93,14 @@ export function russianCover(f,a,plan){
   if(!plan.rise)return finish
   const {district,form}=quarter
   const loft=!plan.shell&&!plan.pyramid
+  if(['mansion','row','walkup','cottage'].includes(form)){
+    const site=flueSite(f,a,plan,fabric)
+    if(site){
+      finish.hearth=site
+      finish.flues=commonFlue
+      finish.outline=cottageOutline
+    }
+  }
   if(district==='timber'&&form==='cottage'){
     finish.gable=a.c
     if(!loft){
@@ -81,8 +119,15 @@ export function russianCover(f,a,plan){
     district==='estate'&&(form==='row'||form==='walkup')||district==='timber'&&form==='walkup'){
     finish.gable=a.c
     if(fabric?.outlet==='pots'||fabric?.outlet==='stack')finish.pots=true
+    if((form==='market'||form==='merchant')&&skin===T.seam&&f.tags['roof:shape']==='hipped'&&
+        (f.tags.building==='retail'||f.tags.building==='commercial')&&!plan.parts&&plan.ps?.length===4&&
+        plan.inset>3.1&&plan.depth>8.1&&plan.rise>1.91&&
+        dist(plan.ps[2],add(plan.ps[1],sub(plan.ps[3],plan.ps[0])))<.005)finish.ridge=foldedGutter
+    if(fabric?.outlet==='pots'&&plan.span>=5.4&&(form==='market'||form==='merchant'))finish.outlet=shopStack
     // On commercial lots only the central flue is fixed by the survey.
-    if(finish.pots||loft&&['mansion','row','walkup'].includes(form))finish.outline=cottageOutline
+    if(loft&&['mansion','row','walkup'].includes(form))finish.stack=brickStack
+    if(finish.pots||finish.stack)finish.outline=cottageOutline
   }
+  if(loft&&finish.outline)loftFinish(finish,a)
   return finish
 }

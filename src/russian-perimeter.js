@@ -1,6 +1,7 @@
 import {scale} from './geo.js'
 import {T} from './surfaces.js'
 import {streetOrder,streetAttic} from './russian-attics.js'
+import {streetTurrets} from './russian-turrets.js'
 import {streetPortal} from './russian-passages.js'
 import {ironBays,ironBasket,stoneWindows} from './russian-windows.js'
 import {solidRuns,timberWall} from './russian-timber.js'
@@ -131,7 +132,10 @@ export function perimeterWall(tile,f,a,w){
   pilasters(tile,a,w,t)
   cornice(tile,a,w,t)
   if(estateRow(a.quarter))lowRoofEdge(tile,a,w)
-  else streetAttic(tile,a,w,t)
+  else{
+    streetAttic(tile,a,w,t)
+    streetTurrets(tile,a,w,t)
+  }
   if(w.open&&!w.dock){
     stoneWindows(tile,w,t)
     for(const bay of ironBays(a,w,t))ironBasket(tile,w,t,bay)

@@ -4,10 +4,11 @@ import {World} from '../Elsewhere/src/world.js'
 import {districtRoof} from '../src/district-roofs.js'
 import {cityRoof} from '../src/city-roofs.js'
 import {aatProfile} from '../src/aat-roofs.js'
+import {roofHeight} from '../src/roof-height.js'
 import {roofPlan,skyline} from '../src/roofline.js'
 import {architecture,massing} from '../src/regions.js'
-import {centerBox,centroid} from '../src/geo.js'
-import {STRIDE,T} from '../src/mesh.js'
+import {at,centerBox,centroid,rect,scale} from '../src/geo.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {Land} from '../src/tiles.js'
 import {overviewVenue,tenantIndex} from '../src/venues/sites.js'
@@ -93,7 +94,8 @@ test('upright faces on a swept roof opt into wall paint without moving any roof 
     assert.equal(wing.form,shape==='gambrel'?'gambrel':'bonnet')
     const finish=districtRoof(f,a,plan)
     assert.equal(finish.gable,a.c)
-    assert.equal(finish.outline,undefined)
+    assert.equal(!!finish.hearth,shape!=='butterfly')
+    assert.equal(!!finish.outline,!!finish.hearth)
     const draw=finish=>{
       const points=[],indices=[]
       skyline({...plan,finish},5,[1,2],(...p)=>points.push(p)-1,indices)
@@ -107,5 +109,38 @@ test('upright faces on a swept roof opt into wall paint without moving any roof 
       assert.deepEqual(p.slice(0,3),plain.points[i].slice(0,3))
       assert.equal(p[3],p[4]===78?a.c:finish.colour)
     }
+  }
+})
+
+test('standing gutters follow both windings of a broad merchant hip without changing its crest or walkable profile',()=>{
+  const a={block:817,seed:1120,quarter:{region:'ru',district:'perimeter',form:'merchant'}}
+  const tags={building:'retail','roof:shape':'hipped','roof:material':'metal','roof:height':'4.21'}
+  const ring=rect([0,0],[.8,.6],26,18),top=12
+  for(const p of [ring,[...ring].reverse()]){
+    const f={id:'trade/hip',p,tags},plan=roofPlan(f)
+    plan.finish=districtRoof(f,a,plan)
+    const room={id:f.id,p,top,roof:{shape:'hipped',height:'4.21',building:'retail',cover:'metal'}}
+    const base=new Batch(),layout=new BatchLayout(),original=new Batch()
+    for(const mesh of [base,layout])plan.finish.ridge({base:mesh},plan,plan,top)
+    const ridge=top+plan.rise
+    original.beam(at(plan.left,ridge),at(plan.right,ridge),.121,scale(plan.finish.colour,1.24),T.metal,5)
+    assert.equal(layout.n,base.n)
+    assert.equal(layout.indices.length,base.indices.length)
+    assert.equal(base.n-original.n,96)
+    assert.equal(base.indices.length-original.indices.length,48*3)
+    const {data}=base.bake()
+    assert.deepEqual(data.subarray(0,original.n*STRIDE),original.bake().data)
+    let ties=0
+    for(let k=original.n*STRIDE;k<data.length;k+=STRIDE){
+      const y=roofHeight(room,[data[k],data[k+2]])
+      assert(data[k+4]>0)
+      if(Math.abs(data[k+1]-y)<.0001)ties++
+      else assert(data[k+1]>y+.02&&data[k+1]<y+.13&&data[k+1]<ridge)
+    }
+    assert.equal(ties,16)
+  }
+  for(const change of [{'roof:shape':'gabled'},{'roof:material':'roof_tiles'},{building:'house'}]){
+    const f={id:'trade/plain',p:ring,tags:{...tags,...change}}
+    assert.equal(districtRoof(f,a,roofPlan(f)).ridge,undefined)
   }
 })

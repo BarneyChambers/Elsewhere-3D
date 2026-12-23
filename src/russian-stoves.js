@@ -1,5 +1,6 @@
 import {at,basis,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {brickOutline,shopSite,shopStack} from './russian-flues.js'
 
 const brick=[0x924d39,0x784738,0x9c5c47],white=0xd9cdb1,metal=0x3c484c
 const soot=0x231f1c,iron=0x3c3732,cap=0x89867e
@@ -88,16 +89,13 @@ export function stoveOutline(plan,centre,chimney,put,indices){
   if(chimney)silhouette(plan,hood(chimney),put,indices)
 }
 
-// In the centre of town the coping and shaft survive on the skyline.
-// The individual clay pots are finer than the body, as on the street.
-export function masonryOutline(plan,centre,chimney,put,indices){
-  if(centre){
+// In town the mapped outlet and the offset household stack can coexist.
+// A shop retains its central outlet even when there is no domestic loft.
+export function masonryOutline(plan,centre,chimney,put,indices,farOrigin){
+  if(centre&&plan.finish.outlet===shopStack)brickOutline(plan,shopSite(centre),put,indices,farOrigin)
+  else if(centre){
     const {p,width:w,height}=centre,c=0x8e5b47
     silhouette(plan,{p,w,d:w,height,c,lip:scale(c,1.21)},put,indices)
   }
-  if(chimney){
-    const {p,w,brick:c,height}=chimney
-    const shaft={p,w,d:.545,a:(w+.153)*.5,b:.697*.5,h:height+.108,c,lip:0xaaa18a}
-    silhouette(plan,shaft,put,indices)
-  }
+  if(chimney)brickOutline(plan,chimney,put,indices,farOrigin)
 }
