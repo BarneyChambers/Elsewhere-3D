@@ -1,3 +1,4 @@
+import {laneGable} from './chinese-lane-gables.js'
 import {at,scale,clamp} from './geo.js'
 import {T} from './surfaces.js'
 import {chineseGate} from './chinese-streets.js'
@@ -226,6 +227,7 @@ export function laneWall(tile,f,a,w){
   plinth(tile,a,w)
   frame(tile,a,w,old)
   cornice(tile,a,w,old)
+  if(!old&&w.front)laneGable(a,w,w.roof,tile)
   if(w.front&&!w.dock){
     if(w.store||old){
       if(w.gap>(w.store?1.16:.99))chineseGate(tile,a,{...w,flare:0,cover:T.greyTile})
