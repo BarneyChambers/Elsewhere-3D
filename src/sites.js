@@ -4,7 +4,9 @@ import {fieldCode} from './furrows.js'
 import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
 import {urbanRoundabout} from './urban-roundabout.js'
+import {pitchEquipment} from './pitch-equipment.js'
 import {terminalRoundabout} from './terminal-roundabout.js'
+import {chineseSwings} from './chinese-playgrounds.js'
 import {russianSwings} from './russian-swings.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
@@ -13,7 +15,7 @@ import {fountain} from './fountains.js'
 import {waterfall} from './falls.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
-import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
+import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
 import {tree,bush,rock,cropSpace,onApron} from './flora.js'
 import {streetFixtures} from './street-fixtures.js'
 import {align,lamp,bench,stop,crate,barrier,placeCar} from './streets.js'
@@ -167,30 +169,14 @@ export function pointFeature(tile,f) {
     crate(tile,p,u,y);tile.loot(id,p,y+.7,'crate',t.name||'Supply crate')
   }
 }
-function sport(tile,f,p,u){
-  const m=tile.base,y=tile.h(p),t=f.tags
-  if(t.leisure==='playground'){
-    for(const i of [-1,1])for(const j of [-1,1])m.beam(at(basis(p,u)(i*2.5,j),y),at(add(p,u,i*2.5),y+3),.077,0xb65e37,T.metal)
-    m.beam(at(add(p,u,-2.5),y+3),at(add(p,u,2.5),y+3),.091,0x365f60,T.metal)
-    for(const i of [-1,1]){
-      const q=add(p,u,i)
-      m.box(q,y+.54,.72,.086,.38,0x395451,T.metal,u,true)
-      for(const j of [-1,1])m.pole(add(q,u,.3*j),y+.59,2.4,.016,0x575a52,T.metal)
-    }
-    return
-  }
-  for(const i of [0,2]){
-    const c=middle(f.p[i],f.p[(i+1)%f.p.length]),h=tile.h(c)
-    if(t.sport==='basketball'){
-      m.pole(c,h,3.6,.076,0x4f5552,T.metal)
-      m.box(c,h+3.2,1.7,1,.11,0xeae2ca,T.slab,u,true)
-    }else if(t.sport==='tennis'){
-      const a=middle(f.p[0],f.p[3]),b=middle(f.p[1],f.p[2])
-      m.wall(a,b,y,.95,0x5e6053,T.metal)
-    }else{
-      for(let j of [-1,1])m.pole(add(c,u,j*3.6),h,2.4,.066,0xd4d2c2,T.metal)
-      m.box(c,h+2.4,7.28,.13,.13,0xd4d2c2,T.metal,u,true)
-    }
+function swings(tile,p,u){
+  const m=tile.base,y=tile.h(p)
+  for(const i of [-1,1])for(const j of [-1,1])m.beam(at(basis(p,u)(i*2.5,j),y),at(add(p,u,i*2.5),y+3),.077,0xb65e37,T.metal)
+  m.beam(at(add(p,u,-2.5),y+3),at(add(p,u,2.5),y+3),.091,0x365f60,T.metal)
+  for(const i of [-1,1]){
+    const q=add(p,u,i)
+    m.box(q,y+.54,.72,.086,.38,0x395451,T.metal,u,true)
+    for(const j of [-1,1])m.pole(add(q,u,.3*j),y+.59,2.4,.016,0x575a52,T.metal)
   }
 }
 export function siteFeature(tile,f){
@@ -230,11 +216,13 @@ export function siteFeature(tile,f){
       }
     }
   }
+  if(t.leisure==='playground'&&chineseSwings(tile,f,p,u))return
   if(t.leisure==='playground'&&russianSwings(tile,f,p,u))return
+  if(t.leisure==='pitch')return pitchEquipment(tile,f)
   if(!tile.owns(p))return
   const y=tile.h(p)
   if(t.amenity==='fountain')fountain(tile,p,f)
-  if(t.leisure==='playground'||t.leisure==='pitch'&&f.p.length>=4)sport(tile,f,p,u)
+  if(t.leisure==='playground')swings(tile,p,u)
   if(t.man_made==='column'&&f.site?.endsWith('/observation_tower'))return towerPlinth(tile,f)
   if(t.historic==='monument'||t.man_made==='column'){
     const height=+t.height||8

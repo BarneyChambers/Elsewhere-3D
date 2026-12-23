@@ -70,7 +70,7 @@ test('one sector owns the frame while both parts of the sand keep the normal veg
 
 test('ordinary playgrounds and non-park swings retain their original frame and vegetation',()=>{
   const generic=court(parks[0],{lang:'en'})
-  for(const d of [court(parks[0],{lang:'zh'}),court(parks[1],{park:false})]){
+  for(const d of [court(parks[0],{lang:'ja'}),court(parks[1],{park:false})]){
     assert(!d.playAreas)
     assert.deepEqual(d.base.bake(),generic.base.bake())
     assert.equal(d.near.n,0)

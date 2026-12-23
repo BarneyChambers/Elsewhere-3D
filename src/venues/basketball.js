@@ -3,9 +3,10 @@ import {T} from '../mesh.js'
 
 const navy=0x1c3554,white=0xf5f2dc,red=0xd34120,steel=0x9eabad,black=0x1b1715
 
-export function hoop({box,m,pt,bar},height){
+export function hoop(frame,height){
+  const {box,bar}=frame
   const full=height>3,level=full?3.05:1.895
-  const W=full?1.8:1.44,H=full?1.05:.799,bottom=level-.15
+  const H=full?1.05:.799
   // The weighted base and padded upright are wholly inside the mapped
   // stand. A pair of steel stays carries the cantilevered backboard.
   box(0,-.13,.017,1.466,.938,.18,navy,T.enamel)
@@ -17,13 +18,20 @@ export function hoop({box,m,pt,bar},height){
     bar(0,-.449,level-.451,s*.41,-.128,level+.041,.042,steel)
     bar(0,-.449,level+.27,s*.47,-.128,level+H*.53,.046,steel)
   }
-  box(0,-.092,bottom,W,.084,H,navy,T.enamel)
+  basket(frame,level,H)
+}
+
+// The outdoor stand shares the gym backboard and ring. Store the fine
+// weave in the near batch when a court is seen across several streets.
+export function basket({box,m,pt,bar,threads=m,paint=navy},level=3.05,H=1.05){
+  const W=H>1?1.8:1.44,bottom=level-.15
+  box(0,-.092,bottom,W,.084,H,paint,T.enamel)
   box(0,-.048,bottom+.042,W-.084,.018,H-.084,white,T.solid)
   for(const s of [-1,1]){
     box(s*.282,-.031,level-.012,.04,.018,.45,red,T.enamel)
     box(0,-.031,level+.192+s*.204,.604,.019,.044,red,T.enamel)
   }
-  box(0,-.083,bottom-.025,W+.016,.177,.086,navy,T.cloth)
+  box(0,-.083,bottom-.025,W+.016,.177,.086,paint,T.cloth)
   box(0,.016,level-.143,.236,.079,.185,red,T.enamel)
   box(0,.106,level-.065,.163,.122,.052,red,T.enamel)
   for(const s of [-1,1])bar(s*.067,.058,level-.127,s*.095,.245,level-.006,.012,red)
@@ -34,7 +42,7 @@ export function hoop({box,m,pt,bar},height){
   for(let j=1;j<radii.length;j++)for(let i=j%2;i<24;i+=2){
     const lower=point(i,radii[j],.104*j)
     for(const s of [-1,1])
-      m.beam(lower,point(i+s,radii[j-1],.104*(j-1)),.0065,white,T.cloth,4)
+      threads.beam(lower,point(i+s,radii[j-1],.104*(j-1)),.0065,white,T.cloth,4)
   }
 }
 

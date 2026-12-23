@@ -1,5 +1,7 @@
 import {add,at,basis,dist2,dot,hash,inShape,normal,random,rect,scale,TAU} from './geo.js'
 import {T} from './mesh.js'
+import {interiorCaption} from './ticket-captions.js'
+import {interiorNotice} from './interior-notices.js'
 import {companies} from './companies.js'
 import {mural,poster} from './frontage.js'
 import {reserved} from './stairs.js'
@@ -87,7 +89,9 @@ const strokes={
   I:'0646 2620 0040',K:'0006 460340',L:'060040',M:'0006234640',N:'00064046',O:'103041453616050110',
   R:'00063645443303 2340',S:'45160604034341401001',T:'0646 2620',U:'060110304146',Y:'062346 2320'
 }
-export function lettering(m,p,u,y,w,h,text){
+export function lettering(m,p,u,y,w,h,text,limit=h){
+  const cell=m.words?.(text)
+  if(cell)return interiorCaption(m,cell,p,u,y+h*3/7,w,limit)
   const unit=Math.min(w/(text.length*6),h/7),pt=basis(p,u)
   const q=(x,b)=>at(pt((x-text.length*3+1)*unit,0),y+b*unit)
   for(let i=0;i<text.length;i++)for(const stroke of strokes[text[i]].split(' ')){
@@ -170,7 +174,7 @@ export function framedPrint(m,p,u,y,w,h,style,r,scene){
     band(.5,.069,.84,.013,.002,brass)
     const title=titles[style.scene]
     const height=Math.min(.288*h,.84*w*7/(6*title.length))
-    lettering(m,pt(0,.005),u,y+h*.269-height*3/7,.84*w,height,title)
+    lettering(m,pt(0,.005),u,y+h*.269-height*3/7,.84*w,height,title,.304*h)
     return
   }
   const sea=['traveller','transit','hotel'].includes(scene),sky=r()<.48?0xe6a557:0x86a2a0
@@ -215,7 +219,7 @@ export function hangPictures(m,room,style){
     m.panel(pt(0,.023),u,y+.026,w-.052,h-.052,cream,T.cloth)
     if(advertise)mural(m,pt(0,.026),u,y+.0425,w-.085,room.company)
     else if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
-    else if(notice)m.panel(pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5,T.paper)
+    else if(notice)interiorNotice(m,pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5)
     else framedPrint(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
   }
 }
