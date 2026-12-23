@@ -630,6 +630,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
 - **Source** [Chinese apartment balcony frames and upper floors](src/chinese-estate-frames.js)
 - **Tests** [Structural lighting, balcony and roof clearance](tests/chinese-estate-frames.test.mjs)
+- **Source** [Chinese estate facing tile, balcony bases and transfer courses](src/chinese-estate-wings.js)
+- **Tests** [Compound finishes, glazed openings and balcony beams](tests/chinese-estate-wings.test.mjs)
 - **Source** [Chinese apartment entrances and balcony shades](src/chinese-estate-street.js)
 - **Tests** [Garage controls, clear headroom and balcony awnings](tests/chinese-estate-street.test.mjs)
 - **Source** [upland and port apartment cisterns](src/arabian-roof-tanks.js)

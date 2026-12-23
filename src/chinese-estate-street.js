@@ -1,3 +1,4 @@
+import {transfer} from './chinese-estate-wings.js'
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {shutterHeight} from './garage-space.js'
@@ -69,14 +70,20 @@ export function lowerGallery(tile,a,w,plan,bay,first){
   const key=(a.seed+bay.first*347+w.index*929)>>>0
   const hot=a.city?.hot&&!a.city.frozen
   if(!w.front&&(key>>>4)%5>=(hot?3:2))return
-  const level=first+(key>>>7)%eligible
+  let level=first+(key>>>7)%eligible
+  // A deep beam would cross the leading edge of a fitted awning.
+  if(plan.tall)for(let i=0;transfer(plan,level+1,levels);i++){
+    if(i+1===eligible)return
+    level=first+(level-first+1)%eligible
+  }
   const col=bay.first+(key>>>12)%(bay.last-bay.first)
-  const x=(col+.5)*step,half=step*.5-.261,b=y+level*dy
+  const offset=plan.tall?plan.wings.pier+.109:.261
+  const x=(col+.5)*step,half=step*.5-offset,b=y+level*dy
   const m=tile.base,n=tile.near
   const frame=older?masonry:a.ink
   const colour=older||hot?sheets[(key>>>14)%sheets.length]:band
   const rear=Math.max(.13,d-(hot?.798:.581)),edge=d+.014
-  const head=b+dy-.093,lip=head-(hot?.237:.163)
+  const head=b+dy-(plan.tall?.119:.093),lip=head-(hot?.237:.163)
   const pt=(s,z,h)=>at(q(x+s*half,z),h)
   m.quad(pt(-1,rear,head),pt(1,rear,head),pt(1,edge,lip),pt(-1,edge,lip),colour,T.seam,half*8,1)
   m.panel(q(x,edge),u,lip-.077,2*half,.079,frame,T.metal)

@@ -16,7 +16,7 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
   const head=stepped?top+.014+up*(order===0?.498:.622):crest
   const width=Math.min(span*(order===0?.318:.242),2.13)
   const edge=right?r:l,sign=right?-1:1,end=edge+sign*width
-  const dark=scale(masonry,.637),post=order===2?dark:band
+  const dark=plan.wings.stock.core,post=order===2?dark:masonry
   const outer=d+.015,front=d+.024
   const lit=high&&(pair||span>4||w.index%2===0)
   const jamb=lit&&order!==2,detail=!sky||sky.detail
@@ -27,13 +27,22 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
   const strip=(x,p,z,b,t,c,skin)=>face(x,z,p,z,b,t,c,skin)
 
   // Returns and supports live entirely outside the stair landing and
-  // end on the solid 25 cm at either side of the actual window cuts.
+  // turn in along the measured reveal of the working windows.
   for(const x of [l,r]){
     const side=x===edge,lid=side?crest:head
     const inner=x+(x===l?.157:-.157)
     face(x,.018,x,outer,bottom,lid,side?masonry:scale(band,.768),T.precast)
-    if(detail||side&&jamb)strip(x,inner,outer,bottom,head-.292,side?post:band)
-    if(street)face(inner,.071,inner,outer,bottom,head-.292,scale(band,.819),T.plaster)
+    const cladding=side?post:order===0?band:masonry
+    if(detail||side&&jamb)strip(x,inner,outer,bottom,head-.292,cladding)
+    if(street){
+      const wide=x+(x===l?1:-1)*plan.wings.pier
+      const reveal=scale(cladding,.763)
+      if(plan.wings.pier>.158){
+        strip(inner,wide,outer,bottom,top-.185,cladding)
+        face(wide,.071,wide,outer,bottom,top-.185,reveal,T.plaster)
+        face(inner,.071,inner,outer,top-.185,head-.292,reveal,T.plaster)
+      }else face(inner,.071,inner,outer,bottom,head-.292,reveal,T.plaster)
+    }
   }
 
   // A solid cheek turns around the higher end of the open light well.
@@ -73,7 +82,8 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
   // axes are the same masonry joints as those of the apartment below.
   for(let j=bay.first+1;j<bay.last;j++){
     const x=j*step
-    strip(x-.057,x+.057,d-.009,bottom,head-.292,dark,T.metal)
+    const half=Math.min(.232,plan.wings.pier*.412)
+    strip(x-half,x+half,d-.009,bottom,head-.292,order===1?band:dark,T.metal)
   }
   if(order===2&&high){
     const n=Math.max(3,Math.ceil(width/.286))
@@ -88,5 +98,5 @@ export function estateFrame(w,plan,bay,bottom,street,sky){
 // longer shafts at one or two additional structural floors.
 export function estateBelt(plan,level,levels){
   const crown=levels-plan.upper
-  return level===crown||level===1||level<crown-2&&level%(plan.order===0?6:5)===0
+  return level===crown||level===1||level<crown-2&&(level-1)%6===0
 }
