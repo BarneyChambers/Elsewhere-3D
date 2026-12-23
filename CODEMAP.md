@@ -704,7 +704,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Russian civic sites](src/russian-civic.js) · [church walls and porches](src/russian-churches.js) · [cupolas and bell towers](src/russian-cupolas.js) · [schools and hospitals](src/russian-campuses.js) · [lit roof letters and mosaics](src/russian-campus-roof.js)
 - **Tests** [Russian civic buildings](tests/russian-civic.test.mjs)
 - **Source** [regional fittings](src/street-fixtures.js) · [nearest frontage](src/street-quarter.js)
-- **Tests** [approach roads outside built sectors](tests/approach-fixtures.test.mjs)
+- **Tests** [approach roads outside built sectors](tests/approach-fixtures.test.mjs) · [roads between towns](tests/approach-links.test.mjs) · [parallel paving at speed limits](tests/approach-pavements.test.mjs)
 - **Source** [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) · [Russian lamp posts](src/russian-lamp-columns.js) · [utility posts](src/russian-masts.js) · [overhead cable clearances](src/street-cables.js)
 - **Tests** [Russian street furniture](tests/russian-streets.test.mjs) · [district lamp columns](tests/russian-lamp-columns.test.mjs) · [utility poles and clearance](tests/russian-masts.test.mjs) · [wire spans and joints](tests/street-cables.test.mjs)
 - **Source** [birches and poplars](src/russian-trees.js)
