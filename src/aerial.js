@@ -1,4 +1,5 @@
 import {planting,leaves} from './planting.js'
+import {plantedTree} from './chinese-trees.js'
 import {roadEdge} from './road-edge.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
@@ -198,8 +199,9 @@ export function canopy(land,fs,origin,radius=704){
           const tree=planting(env,city,p,w.s,style)
           if(tree==='bare')return
           const palette=leaves[tree]||broad
-          const color=tree==='pine'?0x48553b:palette[(id>>>0)%palette.length]
-          const variant=species[tree]??(tree==='pine'?2:0)
+          const local=city?.lang==='zh'&&plantedTree(tileData,p,tree)
+          const color=local?.colour??(tree==='pine'?0x48553b:palette[(id>>>0)%palette.length])
+          const variant=local?.variant??species[tree]??(tree==='pine'?2:0)
           // Keep the very same trunks as the playable sector. Stagger
           // their fade by identity and favour tall trees on the skyline.
           const rank=.84*(id>>>16)/65536+.16*Math.min(1,h/14)
