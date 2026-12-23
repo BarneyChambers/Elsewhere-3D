@@ -2,6 +2,8 @@ import {strict as assert} from 'node:assert'
 import {fileURLToPath} from 'node:url'
 import {World} from '../Elsewhere/src/world.js'
 import {hash,tile} from '../src/geo.js'
+import {markets} from '../src/food/seasonings.js'
+import {regionalGoods} from '../src/stock/regional-food.js'
 import {surfaceGoods} from '../src/stock/sources.js'
 import {souvenirs,souvenirAt} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
@@ -23,6 +25,7 @@ import {stockFor,restricted} from '../src/local-stock.js'
 
 // The assertions deliberately check the finished bag against its physical
 // source. A second supplement introducing a gun would bypass a pool-only test.
+const groceries=new Set(Object.values(markets).flat())
 export function checkSource(f,bag,seed=0){
   const check=(valid,id)=>assert.ok(valid,f.id+' · '+f.name+' · '+id)
   if(f.pickup){
@@ -62,6 +65,10 @@ export function checkSource(f,bag,seed=0){
   if(bag.found_chefJacket||bag.found_toque)check(f.workwear==='kitchen','kitchen uniform')
   for(const [id,n] of Object.entries(bag)){
     check(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
+    if(groceries.has(id)){
+      const stock=regionalGoods(f)
+      check(!!stock&&(stock.local.includes(id)||stock.imports?.includes(id)),'misplaced regional food '+id)
+    }
     if(items[id].souvenir){
       check(id===keepsake,'misplaced keepsake '+id)
       continue
@@ -87,7 +94,7 @@ export function survey(radius){
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},transport:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},markets:{},harvests:{},transport:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -98,6 +105,14 @@ export function survey(radius){
       if(site)reached.add(site)
       const bag=stockFor(f,key)
       checkSource(f,bag,key)
+      const market=regionalGoods(f)
+      if(market){
+        const row=report.markets[f.region]??={fixtures:0,local:0,imports:0,places:{}}
+        row.fixtures++
+        row.places[f.place]=(row.places[f.place]||0)+1
+        if(market.local.some(id=>bag[id]))row.local++
+        if(market.imports?.some(id=>bag[id]))row.imports++
+      }
       const keepsake=souvenirAt(f)
       if(keepsake){
         report.keepsakes[keepsake]=(report.keepsakes[keepsake]||0)+1

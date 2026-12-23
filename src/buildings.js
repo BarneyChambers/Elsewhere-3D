@@ -437,7 +437,7 @@ export function building(tile,f){
   else if(venue)room.venue=venue.model.id
   if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
-  if(regional)room.architecture=regional.family
+  if(regional){room.architecture=regional.family;room.marketRegion=regional.city.lang}
   if(fabric)room.fabricPlan=fabric.plan
   if(f.highwayStop&&t.tourism==='motel')room.business='motel'
   if(relic){

@@ -117,7 +117,7 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/10` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/11` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
 
 For [salvage](../src/salvage.js), give the object a use in its original workplace or household. Add the ID to a specific stock line and draw it [intact](../src/item-art/salvage.js). Each `items[id].salvage` map lists all the materials recovered from one object. Keep returns within the original weight and use only ordinary materials. The item guide and pack read this map directly. The game checks the entire exchange before dismantling anything.
 
@@ -126,6 +126,8 @@ For [salvage](../src/salvage.js), give the object a use in its original workplac
 `supply.transport` maps the 100 vehicle bodies, 90 cycle types and eight companies to their [luggage tables](../src/stock/transport.js). A company delivery replaces the driver's usual assortment. It also carries its own order. A matching classic can add one owner's item. A recording rolls separately. Use `pnpm stock:rates --vehicle --line ambulance` to inspect just the loose supplies and the optional kit. The content check adds up the heaviest possible skilled draw, full bundle and supplements against the smallest applicable luggage space. Keep the original basket or boot ID to preserve a searched vehicle.
 
 Each [venue keepsake](../src/souvenirs.js) has a permanent item ID, an inventory illustration and an `items[id].souvenir` field pointing to exactly one building style. Only the original ground floor shelf or a bunker expedition case stocks it. Keep this fixed addition separate from weighted assortments and occupational rewards. A new style needs a matching [visit](../src/venues/visits.js). Run `pnpm stock:check --districts` to verify all origins in generated buildings.
+
+`supply.markets` holds two [pantry staples](../src/food/seasonings.js) per language code. The two English naming styles share one code. A building inherits its founding town’s assignment. Give each staple one primary region and at least one recipe. Only shelf-stable food goes in the dry delivery. The [supplier rule](../src/stock/regional-food.js) gives each eligible grocery shelf one additional region for imports. The supply guide can reveal these two ranges without looking at the actual rolls.
 
 `supply.departments.displays` lists small loose items by department. Give each item its own model in [display-models.js](../src/display-models.js). Add the ID to its matching [table assortment](../src/stock/displays.js). Specialist displays must draw from that department’s primary stock. Each item in the list has an equal chance. Keep the existing `/display` key so a collected item stays gone after an update.
 

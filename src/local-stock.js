@@ -1,4 +1,5 @@
 import {extrasFor,rollExtras,rollCargo,privateStorage,uniformCase,extraLuggage} from './stock/extras.js'
+import {rollRegion} from './stock/regional-food.js'
 import {standStock} from './yard-stock.js'
 import {hash,random} from './geo.js'
 import {guns,weapons} from './field-kit.js'
@@ -78,6 +79,7 @@ export function addStock(f,base,seed,skill=0){
   }
   base??=pool?handful(id,seed,skill,pool,1,2):contents(id,f.kind,seed,skill)
   rollExtras(f,pool,plan,result,seed,stock)
+  rollRegion(f,seed,stock)
   if(f.metro&&f.stock==='metro'){
     const extra=random(hash(f.id+'/relief',seed)).pick(relief[f.kind]??relief.bag)
     stock(extra,extra==='cell'?2:1)

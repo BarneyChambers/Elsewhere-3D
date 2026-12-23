@@ -19,9 +19,10 @@ export function pieces(m){
     disc(x,y+h*.74,z,r*.91,h*.26,c,r*.37,n)
   }
   // Counterclockwise sections in XZ for cuts of food, ZY for folded
-  // cartons. The first point fans out across each end of the extrusion.
+  // cartons or XY for a front-facing cut. The first point fans out
+  // across each end of the extrusion.
   function cut(points,y,h,c,top=c,fold=false){
-    const edge=t=>points.map(([x,z])=>(fold?[t,z,x]:[x,t,z]).map(mm))
+    const edge=t=>points.map(([x,z])=>(fold==='front'?[x,z,-t]:fold?[t,z,x]:[x,t,z]).map(mm))
     const lower=edge(y),upper=edge(y+h)
     for(let i=0;i<points.length;i++){
       const j=(i+1)%points.length

@@ -6,6 +6,7 @@ import {essentialArt} from './item-art/essentials.js'
 import {paperArt} from './item-art/papers.js'
 import {findArt} from './item-art/finds.js'
 import {foodArt} from './item-art/provisions.js'
+import {seasonArt} from './item-art/seasonings.js'
 import {pantryArt} from './item-art/pantry.js'
 import {gardenArt} from './item-art/garden.js'
 import {wildArt} from './item-art/wild.js'
@@ -256,7 +257,7 @@ export function packStamp(g,id,fallback,source,chosen){
   return art
 }
 
-for(const table of [foodArt,pantryArt,gardenArt,millArt,wildArt,careArt,salvageArt,souvenirArt,paperArt,essentialArt,findArt])for(const [id,art] of Object.entries(table))
+for(const table of [foodArt,pantryArt,seasonArt,gardenArt,millArt,wildArt,careArt,salvageArt,souvenirArt,paperArt,essentialArt,findArt])for(const [id,art] of Object.entries(table))
   draw(id,()=>illustration(...art))
 
 // The 14 × 14 sheet is packed in save-number order by tools/armory-art.mjs.

@@ -20,9 +20,9 @@ export const traits={
   studious:{name:'Bookish',note:'Six hours of focused practice per manual instead of four. Exercise adds more strain.'}
 }
 export const foods={
-  protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream '+nutKinds.join(' ')],
-  produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes '+[...Object.keys(cultivars),...wildFruit.map(([id])=>id)].join(' ')],
-  starch:['Starches','cereal crackers bread rice potato flour pasta barley cornmeal rye rawBarley wheat oats']
+  protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream miso saltCod tahini '+nutKinds.join(' ')],
+  produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes kraut greenOlives lingonberryJam nori ginger tamarind pickledMushrooms pepperPaste '+[...Object.keys(cultivars),...wildFruit.map(([id])=>id)].join(' ')],
+  starch:['Starches','cereal crackers bread rice potato flour pasta barley cornmeal rye rawBarley wheat oats basmati buckwheat bulgur semolina']
 }
 const groups=Object.fromEntries(Object.entries(foods).flatMap(([key,[,ids]])=>ids.split(' ').map(id=>[id,[key]])))
 const prepared=new Set()

@@ -1,4 +1,5 @@
 import {hash,random,dist2} from './geo.js'
+import {regionalGoods} from './stock/regional-food.js'
 import {packetNames} from './food/garden.js'
 import {withinReach} from './vicinity.js'
 import {transcribe} from './finds.js'
@@ -54,7 +55,11 @@ export function marketDay(g,counter){
       shelf[key]=costOf(key)>=7?1:r.int(2,4)
     }
   }
-  draw((catalogue[counter.place]||staple).split(' '),4)
+  const regional=counter.region&&regionalGoods(counter)
+  // One slot in the ordinary assortment rotates through nearby staples.
+  // Do not grow the till, change the number of offers or refill a sale.
+  if(regional)draw(regional.local,1)
+  draw((catalogue[counter.place]||staple).split(' '),regional?3:4)
   const shop=companies[counter.company]
   if(shop)draw(shop.products,1)
   draw(ordinary,shop?1:2)
