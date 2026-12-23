@@ -176,6 +176,10 @@ The worker sends one box for each run of 32 panorama triangles in large surveys.
 
 Each cut reserves room for small turns and movement. A fast pan, unsupported transform, changed source or unavailable cut falls back to the full survey. Each camera can refresh its buffer once every 12 passes, up to 4 MiB. A new survey releases both buffers. Compare the two colour targets with full draws at the same camera and animation time before changing the margins.
 
+Roof folds, venue trim and projecting bays can reuse corners when every coordinate, colour and material ID matches. Each triangle references the returned indices directly. The wall grid, flat roof rings and foundations still need consecutive indices. An encoded window always gets its own vertex, including when its code is zero.
+
+To check the result, expand each triangle in order and compare all position, colour, material and signed slope bytes, then compare the camera culling boxes. On `8e611648` across nine regional centres and their outskirts at both panorama settings, sharing those corners reduced 4,199,565 vertices to 4,124,629. The 4,013,998 triangles and culling boxes matched exactly. That saves 1,498,720 bytes summed over 18 panoramas. It does not measure a single frame's memory or frame rate. The [index tests](../tests/horizon-indices.test.mjs) exercise the same comparisons on a smaller set of roofs and street fronts.
+
 ### Timing individual changes
 
 | Work sampled | Before | After | Validation |
