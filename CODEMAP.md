@@ -150,6 +150,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Visit a Russian market | [market layout](src/courtyards.js) → [seller signs](src/market.js) → [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js) | [Russian market squares](tests/russian-market.test.mjs) |
 | Follow a Russian garden frontage | [plot and path edges](src/boundaries.js) → [sawn palings, masonry and ironwork](src/russian-fences.js) · [house paint](src/russian-verges.js) · [saved breaks](src/breakage.js) | [Russian garden fences](tests/russian-fences.test.mjs) |
 | Read a garden exchange sign | [reserve the garden](src/gardens.js) → [localized signs and packaged goods](src/yard-sale.js) · [stock and storage](src/yard-stock.js) | [garden exchange signs](tests/yard-signs.test.mjs) · [approach and saves](tests/attics.test.mjs) |
+| Read apartment windows on the skyline | [wall and roof survey](src/panorama.js) → [housing and projections](src/neighbourhood-view.js) → [local bays and floors](src/horizon-windows.js) → [horizon shader](src/shaders.js) | [courtyards, stairs and foundations](tests/horizon-windows.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Walk a regional factory quarter | [district finishes](src/district-palette.js) → [factory street walls](src/works-fronts.js) · [ventilators and factory glazing](src/works-bays.js) → [metal roof sections](src/aat-roofs.js) · [rooftop plant](src/works-roofs.js) | [regional industry](tests/works-districts.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [counter assortments](src/stock/merchants.js) → [prices](src/stock/prices.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [counter sales](tests/merchants.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
@@ -604,6 +605,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js)
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
 - **Source** [Russian fences and gateposts](src/russian-fences.js)
+- **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js)
 - **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [projecting rooms](src/arabian-bays.js) · [court and market silhouettes](src/arabian-skyline.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
@@ -927,6 +929,7 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Tests** [acquisition paths](tests/stock-paths.test.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
 - **Tests** [garden exchange signs and product labels](tests/yard-signs.test.mjs)
+- **Tests** [distant housing windows, foundations and projections](tests/horizon-windows.test.mjs)
 - **Tests** [counter sales](tests/merchants.test.mjs) · [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 
 ### Vehicle models

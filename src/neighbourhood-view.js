@@ -5,6 +5,7 @@ import {timberHome,timberOutline} from './russian-verges.js'
 import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
 import {T} from './surfaces.js'
+import {windowStyles,windowCode} from './horizon-windows.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
 import {estateHousing} from './chinese-housing.js'
 import {chineseOutline} from './chinese-skyline.js'
@@ -16,6 +17,15 @@ import {boulevardOutline} from './arabian-offices.js'
 import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
 import {shopParapet} from './chinese-shophouses.js'
+
+export function housingStyle(a,venue){
+  if(!a?.quarter||venue||a.glazed||a.tex===T.curtain||a.publicHall)return
+  const q=a.quarter
+  if(estateApartment(q))return windowStyles.panel
+  if(timberHome(q)||perimeterBlock(q)){
+    return a.tex===T.siding?windowStyles.timber:windowStyles.stone
+  }
+}
 
 // Use the same outward wall frame in metres as the walkable building.
 // Keep the phase tied to the wall index through changes of origin.
@@ -108,11 +118,16 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
   if(front?!villa&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
-  const quad=(p,q,b,t,c,mat=78)=>{
-    const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
-    const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
+  const quad=(p,q,b,t,c,mat=78,grid)=>{
+    const point=(v,h,x,y)=>grid?
+      vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat,windowCode(grid.style,grid.seed,levels,x,y)):
+      vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
+    const i=point(p,b,0,grid?.start),j=point(q,b,grid?.cols,grid?.start)
+    const k=point(q,t,grid?.cols,grid?.end??levels),l=point(p,t,0,grid?.end??levels)
     indices.push(i,j,k,k,l,i)
+    return [k,l]
   }
+  const cap=([a,b],[c,d])=>indices.push(a,b,c,b,d,c)
   if(front){
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
     if(w&&office&&a.glazed)w.cols=officeBays(w.len)
@@ -131,7 +146,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     w.front=i===0
     w.store=store
     w.pitched=roof?!!roof.rise:!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
-    const stair=estateOutline(a,w,base,height,d,quad,exposed)
+    const stair=estateOutline(a,w,base,height,d,quad,exposed,cap)
     if(walkup&&!i)lowRoofOutline(a,{...w,stair,roof,top:base+height},origin,vertex,indices)
   }
 }
