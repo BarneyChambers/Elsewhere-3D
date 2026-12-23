@@ -60,15 +60,20 @@ export function russianCover(f,a,plan){
   const paint=stock[((block>>>17)+repair)%stock.length]
   const chalk=kind==='slate'||kind==='roof_tiles'
   const finish={skin,colour:scale(paint,.955+.014*((seed>>>8)%8)+wear*(chalk?.125:-.148))}
-  if(quarter.district==='timber'&&quarter.form==='cottage'&&plan.rise&&!plan.shell&&!plan.pyramid){
+  if(!plan.rise)return finish
+  const {district,form}=quarter
+  const loft=!plan.shell&&!plan.pyramid
+  if(district==='timber'&&form==='cottage'&&loft){
     finish.gable=a.c
     finish.outline=cottageOutline
     finish.stack=stoveStack
     if(record?.outlet==='stack')finish.outlet=stoveOutlet
-  }else if(quarter.district==='perimeter'&&plan.rise&&['merchant','mansion'].includes(quarter.form)){
+  }else if(district==='perimeter'&&['merchant','mansion','market'].includes(form)||
+    district==='estate'&&(form==='row'||form==='walkup')||district==='timber'&&form==='walkup'){
     finish.gable=a.c
     if(fabric?.outlet==='pots'||fabric?.outlet==='stack')finish.pots=true
-    if(finish.pots||quarter.form==='mansion'&&!plan.shell&&!plan.pyramid)finish.outline=cottageOutline
+    // On commercial lots only the central flue is fixed by the survey.
+    if(finish.pots||loft&&['mansion','row','walkup'].includes(form))finish.outline=cottageOutline
   }
   return finish
 }

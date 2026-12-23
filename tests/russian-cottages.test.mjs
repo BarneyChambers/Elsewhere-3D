@@ -69,6 +69,43 @@ test('Мостинск keeps its central flue, household stove and dormers throu
   assert.deepEqual(land.generate(...cell,'near'),tile.near)
 })
 
+test('estate rows, apartment walkups and a market café keep only surveyed street roof details on the horizon',()=>{
+  const world=new World(seed,{cacheScale:.06}),land=new Land(world)
+  const lots=[
+    ['p1/1183/571/b18sh7oc~ba/lot2-8',145150,70016,'row'],
+    ['p1/1183/571/bnwpwlx~abaab/lot0-2',145151,70016,'walkup'],
+    ['p1/-283/613/b11lkl1d~b/lot0-0',-34691,75174,'walkup'],
+    ['p2/-6008/-2905/b16t4q5u~abab/lot4-1',-196207,-94855,'market']
+  ]
+  for(const [id,x,z,form] of lots){
+    const tile=land.generate(x,z,0,'explore'),box=centerBox(tile.origin,172)
+    const room=tile.rooms.find(r=>r.id===id)
+    const full=survey(world,streetFeatures(world,box,19),id,tile.origin,room.top)
+    const {a,f,plan,points,indices}=full
+    assert.equal(a.quarter.form,form)
+    assert.equal(plan.finish.stack,undefined)
+    if(form==='market'){
+      assert.equal(room.business,'cafe')
+      assert.equal(points.length,8)
+      assert.equal(indices.length,30)
+    }else{
+      assert(!room.store)
+      if(form==='walkup')assert.equal(full.loft,undefined) // Standard cottage selection excludes apartments.
+      assert.equal(points.length,47) // Three pitched dormers and the offset masonry chimney.
+      assert.equal(indices.length,111)
+      const suppressed=[]
+      plan.finish.outline(f,a,plan,world.s,room.top,tile.origin,()=>assert.fail(),suppressed,{shop:'bakery'})
+      assert.deepEqual(suppressed,[])
+    }
+    inMesh(tile.base.data,points)
+    for(const zoom of [14,16]){
+      const map=survey(world,streetFeatures(world,box,zoom),id,tile.origin,room.top)
+      assert.deepEqual(map.points,points)
+      assert.deepEqual(map.indices,indices)
+    }
+  }
+})
+
 test('hipped cottages and folded town wings keep the valley returns on the surveyed roof',()=>{
   const world=new World(seed,{cacheScale:.06})
   for(const [id,p] of [['p2/1838/5500/b1tat683/lot2-7',[7683298,22989956]],
