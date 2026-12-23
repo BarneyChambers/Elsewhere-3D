@@ -570,6 +570,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian rows and walk-ups](tests/russian-rows.test.mjs)
 - **Source** [regional civic buildings](src/civic-buildings.js) · [Chinese civic buildings](src/chinese-civic.js) · [temple fronts](src/chinese-temples.js) · [pagodas and bell pavilions](src/chinese-pagodas.js) · [schools and hospitals](src/chinese-campuses.js)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
+- **Source** [Chinese park sites](src/chinese-park-plans.js) · [park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
+- **Tests** [Chinese park courts](tests/chinese-parks.test.mjs)
 - **Tests** [Chinese housing grounds](tests/chinese-grounds.test.mjs)
 - **Tests** [Chinese temples](tests/chinese-temples.test.mjs) · [Chinese schools and hospitals](tests/chinese-campuses.test.mjs)
 - **Source** [Russian civic sites](src/russian-civic.js) · [church walls and porches](src/russian-churches.js) · [cupolas and bell towers](src/russian-cupolas.js) · [schools and hospitals](src/russian-campuses.js) · [lit roof letters and mosaics](src/russian-campus-roof.js)

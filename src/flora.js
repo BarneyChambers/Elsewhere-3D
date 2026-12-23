@@ -11,6 +11,7 @@ import {roadSpace} from './roadside.js'
 import { BatchLayout,T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 import {roadEdge} from './road-edge.js'
+import {pavedGarden} from './chinese-park-plans.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -301,7 +302,7 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
 export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
-  const y=tile.h(p),hidden=onApron(tile,p,w*.65)
+  const y=tile.h(p),hidden=onApron(tile,p,w*.65)||pavedGarden(tile,p)
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
     const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
