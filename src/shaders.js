@@ -2188,6 +2188,22 @@ void main(){
    albedo*=ink;
    emissive=.62+.51*day+.131*shadow;
  }
+ if(m==${T.greyTile}){
+   // Paired cover and pan tiles. Each course drains straight down the
+   // roof. Fade the relief before it aliases on the distant pitch.
+   vec2 run=st*vec2(14.,11.);
+   vec2 blur=fwidth(run);
+   vec2 tile=fract(run);
+   float endCap=smoothstep(.732,.99,tile.y)*(1.-smoothstep(.12,.66,blur.y));
+   float side=sin((tile.x+.15)*6.2831853);
+   float roll=cos(tile.x*6.2831853);
+   float close=1.-smoothstep(.12,.83,blur.x);
+   float rib=(.24*roll+.19*side)*close;
+   float shade=tex(12,worldXZ*.066).g;
+   float wear=tex(2,worldXZ*.474).g;
+   albedo=vc*vec3(.95,1.,1.056)*(.81+.27*shade+.24*wear+rib-endCap*.381);
+   spec=(.079+.34*wet)*(.782+rib);
+ }
  if(m==55){
    vec3 tile=tex(26,st);
    float shade=tex(12,worldXZ*.061).g;
@@ -2903,7 +2919,7 @@ void main(){
   float icy=m==8&&!rockTint?1.:powder;
   float gritCleared=swept>=1.?.42:0.;
  #else
-  bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
+  bool canSettle=m==74||m==75||m==73||m==50||m==55||m==${T.greyTile}||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif

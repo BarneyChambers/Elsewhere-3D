@@ -18,6 +18,7 @@ export function roofCorners({u,out,index},ring){
 export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
   const {q,u}=w,m=tile.base,n=tile.near
   const end=Math.min(1.07,span*.211),overhang=w.flare??depth*.711
+  const skin=w.cover||T.clay
   const profile=(along,rise)=>{
     const t=along/span+.5
     const flare=corners?depth*(corners[1]*t-corners[0]*(1-t)):overhang*(2*along/span)
@@ -33,8 +34,8 @@ export function sweptEave(tile,w,x,span,y,depth,lift,roof,timber,corners){
     const row=profile(along,rise*lift)
     if(last){
       const du=(along-last.x)/3.09,uv=(last.x+edge)/3.09,p=last.row
-      m.quad(row[1],p[1],p[0],row[0],roof,T.clay,du,.185*depth,null,uv,depth*.17)
-      m.quad(row[2],p[2],p[1],row[1],roof,T.clay,du,.17*depth,null,uv,0)
+      m.quad(row[1],p[1],p[0],row[0],roof,skin,du,.185*depth,null,uv,depth*.17)
+      m.quad(row[2],p[2],p[1],row[1],roof,skin,du,.17*depth,null,uv,0)
       m.quad(row[3],p[3],p[2],row[2],scale(roof,.81),T.seam,du,.113,null,uv)
       m.quad(row[4],p[4],p[3],row[3],scale(timber,.81),T.wood,du,depth*.351,null,uv)
     }

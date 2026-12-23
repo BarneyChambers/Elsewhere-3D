@@ -134,6 +134,14 @@ From the skyline, look for a break of daylight between the roof and the high fra
 
 Try `Salt-1XQQGTC` in 高湾 at 9 柳林巷, then look along 江桥街 at number 22. The [wall tests](../tests/chinese-housing.test.mjs) check the entrance and stairs, clear window openings, clearance at folded walls and the position of the frame as distant housing comes into view.
 
+### Chinese lane houses and village streets
+
+At 318 和平大街 in 白亭, a stone surround rises above the opening. Its broad lintel carries a carved pediment, and the brass knockers move with the door. Walk the row to see the timber balconies, louvred shutters and laundry rails. The lane takes cues from [Shanghai's account of shikumen houses](https://english.shanghai.gov.cn/en-ScenicSpots/20231211/98e70b4d4c54401895104e4dee9f16d8.html).
+
+At 114–118 松关南路 in 柳城, look above the white walls for grey tiled roofs. Stepped walls rise past the roof on some houses. Each follows an exposed gable, including where a house folds around a yard. The references for this fictional village include [the forms of Huizhou houses](https://www.93.gov.cn/review/lxjc/cyzs/1041654438368854220.shtml) and [a regional photo study](https://m.ahjjjc.gov.cn/android/p/42294.html).
+
+The [lane tests](../tests/chinese-lanes.test.mjs) compare the stone caps at both distances, the real window cuts and both faces of the moving door. Both views use the parcel and door after the existing [street clearance pass](../src/street-lots.js). When a lane needs widening the game can move the threshold back relative to the raw atlas point. At 29 朝阳大道 in 柳城 the difference is about 94 cm.
+
 ## What changes
 
 **WLD-12 · Plan the neighbourhood first.** Elsewhere should choose districts, lot sizes, building use, setbacks and heights together. Elsewhere 3D should read that same plan for the footprint, silhouette, entrance and details. Mix eras along believable boundaries. A tram corridor can support an office cluster, a merchant street can keep its narrow frontages, and the next block can open into an apartment court. Keep the choice stable across visits and tile boundaries.
