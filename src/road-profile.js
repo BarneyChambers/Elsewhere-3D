@@ -57,7 +57,7 @@ export function surfaceRoads(fs,seed){
     if(f.kind!=='line'||!t.highway||t.tunnel||f.roadSurface||t.roadSurface||f.ghost||f.port||f.hydro||f.polder||f.abbey||f.campus||f.rotary)continue
     const choices=finish(t)
     if(!choices)continue
-    const id=(f.source||f.id).replace(/(?:\/limit\/\d+|\/part\/\d+|\/bridge\/\d+|:\d+)+$/,'')
+    const id=(f.source||f.id).replace(/(?:\/circle\/\d+|\/limit\/\d+|\/part\/\d+|\/bridge\/\d+|:\d+)+$/,'')
     const surface=choices[hash(id+'/pavement',seed)%choices.length]
     if(surface===roadSurface(t))continue
     // World.query caches ways and their tags. Never write to either.

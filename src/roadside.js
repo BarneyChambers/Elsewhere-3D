@@ -46,17 +46,23 @@ export function roadSpace(tile){
     const route=walkConnection(f)
     segments(route,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
-      gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
+      gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,corner:f.rotary?.kind==='walk',lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
     })
   }
+  // Leave one vehicle length beyond the crossing. Include rings in
+  // the road halo, even when another sector owns the entire island.
+  const mouths=[]
+  for(const f of routes)if(f.circle)for(const a of f.circle.arms)
+    mouths.push({a:a.join,b:add(a.origin,a.u,Math.max(a.crossing+6,a.entry+11)),w:a.w})
   const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
   return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis)=>{
     if(metroAccess(tile,p,margin))return false
+    if(!kerbAxis&&margin>=1)for(const m of mouths)if(segDist2(p,m.a,m.b)<(m.w+margin)**2)return false
     for(const x of gaps){
       if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
       // The pavement belonging to this segment runs along its kerb.
       // A corner return, ramp or crossing still needs a dropped section.
-      if(kerbAxis&&x.parent===id&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
+      if(kerbAxis&&(x.parent===id||x.corner)&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
       // A height survey can split an otherwise straight kerb at a corner.
       if(kerbAxis&&x.id===id&&Math.abs(x.k-k)===1&&dot(kerbAxis,x.axis)>.999)continue
       if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
@@ -144,10 +150,10 @@ export function junctionKerbs(tile){
       !tile.solids.some(s=>segDist2(a.sign,s.a,s.b)<(s.r+.4)**2)&&!tile.blocks.some(f=>inShape(a.sign,f)))
       stopSign(tile,a.sign,a.u)
   }
-  for(const junction of tile.junctions)for(const {p,walkA,walkB,centre,ramp} of junction.corners){
+  for(const junction of tile.junctions)for(const {p,walkA,walkB,centre,ramp,normals} of junction.corners){
     if(!walkA&&!walkB)continue
     const last=p.length-1
-    const outward=i=>unit(sub(centre,p[i]))
+    const outward=i=>normals?.[i]||unit(sub(centre,p[i]))
     const rise=i=>{
       if(ramp){
         const d=Math.abs(dot(sub(p[i],ramp.p),ramp.u))

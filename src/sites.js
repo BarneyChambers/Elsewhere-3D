@@ -3,6 +3,7 @@ import {fieldHarvest} from './stock/gathering.js'
 import {fieldCode} from './furrows.js'
 import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
+import {urbanRoundabout} from './urban-roundabout.js'
 import {terminalRoundabout} from './terminal-roundabout.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
@@ -183,6 +184,7 @@ function sport(tile,f,p,u){
   }
 }
 export function siteFeature(tile,f){
+  if(f.circle)return urbanRoundabout(tile,f)
   if(f.rotary)return terminalRoundabout(tile,f)
   const t=f.tags,m=tile.base,id=f.id
   if(f.kind==='line'||f.p.length<3)return

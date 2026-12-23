@@ -1,7 +1,7 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {springDrop,tread} from './tyre-condition.js'
 import {portalLength,roadSurface} from './road-profile.js'
-import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,surface as coverAt} from './geo.js'
+import {add,clamp,dist2,dot,mix,normal,sub,unit,width,segDist2,inShape,roadLayer,surface as coverAt} from './geo.js'
 import {roadEdge,onGravel} from './road-edge.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
@@ -103,7 +103,13 @@ export function roadContact(space,p,winter,soaked,y){
   // The turning surface extends past the old square intersection of the
   // two lane strips. A car on a different deck keeps that deck's grip.
   const junction=top<12&&d.junctions?.findLast(j=>inShape(p,j))
-  if(junction&&(y==null||Math.abs(space.height(p)-y)<.95))surface=materials[junction.surface]
+  if(junction&&(y==null||Math.abs(space.height(p)-y)<.95)){
+    surface=materials[junction.surface]
+    if(junction.core){
+      const r2=dist2(p,junction.centre)
+      if(r2<junction.apron**2)surface=r2<junction.core**2?grass:materials.cobblestone
+    }
+  }
   if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush

@@ -82,6 +82,7 @@
         "highway=crossing",
         "highway=cycleway",
         "highway=footway",
+        "highway=give_way",
         "highway=living_street",
         "highway=motorway",
         "highway=motorway_link",

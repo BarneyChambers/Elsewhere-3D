@@ -468,7 +468,8 @@ class Sector {
     openParking(this,out.caravans)
     parkCycles(this,out)
     out.streets=this.streets
-    if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface})=>({p,box,surface}))
+    if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface,centre,core,apron,circle})=>
+      circle?{p,box,surface,centre,core,apron}:{p,box,surface})
     out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes

@@ -241,6 +241,58 @@ function fallBed(ctx,f,o){
   ctx.fillStyle=groundColor(rock,142)
   ctx.fill(bed)
 }
+// Bring both pavements up to each tangent. At a close pair of mouths
+// the return can be a shared nose only a metre wide. Fold the paving
+// no farther than its centre and keep both carriageways clear.
+function paintRoundabout(ctx,j,o){
+  const asphalt=roadMaterials[j.surface]
+  const fill=(p,m,shade)=>{
+    ctx.fillStyle=groundColor(m,shade)
+    ctx.fill(path({kind:'area',p},o))
+  }
+  const stripe=(p,w=.16,colour=202,dash=[])=>stroke(ctx,path({p},o),asphalt,w,193,colour,dash)
+  for(const c of j.corners){
+    const outer=c.p.map((p,i)=>add(p,c.normals[i],Math.min(2.09,c.r*.98)))
+    fill(c.p.concat(outer.reverse()),paving,202)
+    stroke(ctx,path(c,o),paving,.57,231)
+  }
+  for(const a of j.arms){
+    const q=basis(a.origin,a.u)
+    for(const [i,start] of a.edges.entries()){
+      const d=i?1:-1
+      const end=Math.max(start,a.depth,a.crossing+.56)
+      fill([q(start,a.w*d),q(start,(a.w+2.07)*d),q(end,(a.w+2.07)*d),q(end,a.w*d)],paving,202)
+    }
+  }
+  fill(j.p,asphalt,197)
+  // Paint the rim first. The circulating lane, cobbled truck apron and
+  // planted core all use the radii also used by the tyre simulation.
+  const disc=(radius,m,shade)=>{
+    ctx.beginPath()
+    ctx.arc(...sub(j.centre,o),radius,0,Math.PI*2)
+    ctx.fillStyle=groundColor(m,shade)
+    ctx.fill()
+  }
+  disc(j.apron,roadMaterials.cobblestone,187)
+  disc(j.core,grass,180)
+  for(const c of j.corners){
+    stroke(ctx,path(c,o),asphalt,.24,133)
+    stripe(c.p.map((p,i)=>add(p,c.normals[i],-.31)),.145,174)
+  }
+  for(const a of j.arms){
+    const q=basis(a.origin,a.u)
+    for(const [i,start] of a.edges.entries()){
+      const y=(i?1:-1)*(a.w-.31)
+      if(a.depth>start+.025)stripe([q(start,y),q(a.depth,y)],.145,174)
+    }
+    const length=a.depth-a.line
+    if(length>1.3){
+      const x=a.line+.14,wide=Math.min(.49,length*.078)
+      stripe([q(a.depth,0),q(x+.24,-wide),q(x,0),q(x+.24,wide),q(a.depth,0)],.144,225)
+    }
+  }
+}
+
 // Overwrite the independent road strokes with one unmarked turning area.
 // Shoulder lines stop at the mouth and the paving follows the kerb returns.
 function paintJunctions(ctx,junctions,o){
@@ -248,6 +300,7 @@ function paintJunctions(ctx,junctions,o){
   ctx.save()
   ctx.lineCap='butt'
   for(const j of junctions){
+    if(j.circle){paintRoundabout(ctx,j,o);continue}
     const m=roadMaterials[j.surface]
     for(const c of j.corners){
       const arc=path(c,o)

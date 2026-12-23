@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {anchors,site} from '../Elsewhere/src/network.js'
 import {add,centerBox,dist,dot,inShape,line,normal,point,rect,sub,tile,width} from '../src/geo.js'
 import {droppedKerb} from '../src/active-street.js'
 import {planJunctions,touchesJunction} from '../src/junctions.js'
@@ -241,9 +242,16 @@ test('fork paint covers the original dividers and continues the same two outer l
   assert.ok(branches[0].points[3][0]*branches[1].points[3][0]<0)
 })
 
-test('the six approaches in 高湾 wrap four survey crossings in a single turning area',()=>{
+test('the junction solver can still wrap all four crossings when no island is available',()=>{
   const world=new World('Salt-1XQQGTC'),p=[3725679,-4977957]
-  const fs=streetFeatures(world,centerBox(p,380))
+  // Replay the six approaches before the town cuts its new ring.
+  // The developed street, with traffic, has its own driving test.
+  const box=centerBox(p,380),town=site(world,0,70,-93),source=world.query(box,19)
+  const end=source.find(f=>f.circle).circle
+  const hosts=new Set(end.arms.map(a=>a.host))
+  const original=[...world.townPlan(town).plan,...anchors(world,town)].filter(f=>hosts.has(f.id))
+  const other=source.filter(f=>!f.rotary&&!hosts.has(f.id.split('/circle/')[0]))
+  const fs=streetFeatures(world,box,19,[...other,...original])
   const roads=fs.filter(f=>f.kind==='line'&&f.tags.highway&&width(f.tags)>4)
   const paths=roads.map(f=>structuredClone(f.p))
   const where=(x,y)=>[p[0]+x,p[1]+y]

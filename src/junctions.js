@@ -45,6 +45,10 @@ function approach(f,i,step,nodes,beyondBend=false){
     if(dist2(p,q)<=span*span)break
     span=dist(p,q)
     const next=nodes.get(key(q,100))
+    if(next?.circleEnd){
+      span-=next.circleEnd
+      break
+    }
     if(next?.length>=3){
       // Leave 16 metres for an ordinary turn at the far end. Only two
       // opposing long forks need to share the whole straight equally.
@@ -280,7 +284,14 @@ export function planJunctions(fs,box){
   // atlas keeps the original deck and route graph for navigation.
   const crossings=fs.some(f=>f.atGrade&&ranks[f.tags.highway]&&hits(f.box,limit))
   const roads=fs.filter(f=>eligible(f,crossings)&&hits(f.box,limit))
-  if(roads.length<2)return []
+  // The atlas has replaced these streets with a closed one-way lane.
+  // Use its tangent returns directly. Keep its internal vertices out of
+  // the ordinary junction solver and reserve the outer end of each mouth.
+  const circles=fs.filter(f=>f.circle&&hits(f.circle.box,pad(box,6))).map(f=>({
+    ...f.circle,circle:true,surface:'fresh_asphalt',id:f.id,
+    corners:f.circle.corners.map(c=>({...c,walkA:true,walkB:true}))
+  }))
+  if(roads.length<2)return circles
   const nodes=new Map(),out=[]
   for(const f of nodeLines(roads,{limit,planar:crossings}).lines){
     for(let i=0;i<f.p.length;i++){
@@ -291,6 +302,10 @@ export function planJunctions(fs,box){
       const rays=nodes.get(id)
       for(const step of [-1,1])if(f.p[i+step]&&dist2(p,f.p[i+step])>.0001)rays.push({f,i,step})
     }
+  }
+  for(const f of fs)if(f.circle&&hits(f.circle.box,limit))for(const a of f.circle.arms){
+    const node=nodes.get(key(a.join,100))
+    if(node)node.circleEnd=a.depth-dot(sub(a.join,a.origin),a.u)+.05
   }
   const signals=fs.filter(f=>f.tags.highway==='traffic_signals').flatMap(f=>f.controls||f.p)
   const crosswalks=crossings?fs.filter(f=>f.tags.highway==='crossing').map(f=>f.p[0]):[]
@@ -314,7 +329,7 @@ export function planJunctions(fs,box){
     if(j&&hits(j.box,pad(box,6)))out.push(j)
   }
   fitRamps(fs,out)
-  return out
+  return circles.length?out.concat(circles):out
 }
 
 export function touchesJunction(junctions,p,margin=0){
