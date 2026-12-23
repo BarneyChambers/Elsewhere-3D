@@ -4,6 +4,7 @@ import {aatProfile} from './aat-roofs.js'
 import {outsideWall} from './facade-space.js'
 import {T} from './surfaces.js'
 import {millEaves} from './chinese-mill-eaves.js'
+import {millScreens} from './chinese-mill-screens.js'
 
 const sections=new Set(['barrel','pointed-barrel','monitor','skillion','sawtooth'])
 
@@ -165,7 +166,8 @@ function section(a,w,part,x,z,high,form,stations,draw){
 
 export function millEnd(tile,f,a,w){
   if(!millBuilding(f,a))return
-  millEaves(f,a,w,tile)
+  const frame=millEaves(f,a,w,tile)
+  if(frame)millScreens(f,a,w,frame,tile)
   ends(a,w,{tile})
 }
 
@@ -181,7 +183,8 @@ export function millOutline(f,a,levels,roof,top,blocks,origin,vertex,indices,hei
     const w=outsideWall(f,i,levels,blocks)
     if(!w||dot(sub(origin,f.p[i]),w.out)<=-324)continue
     w.roof=roof;w.top=top;w.y=top-height
-    millEaves(f,a,w,null,far)
+    const frame=millEaves(f,a,w,null,far)
+    if(frame)millScreens(f,a,w,frame,null,far)
     ends(a,w,far)
   }
 }

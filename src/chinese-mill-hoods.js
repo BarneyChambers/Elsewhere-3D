@@ -4,18 +4,7 @@ import {T} from './surfaces.js'
 import {awningBlocked} from './chinese-eaves.js'
 import {millBuilding} from './chinese-mill-ends.js'
 
-// The high fixed panes are part of the sealed factory wall. Fit their
-// sills around the actual number board and the company's raised emblem.
-// The glass cuts at walking height are untouched.
-export function highLightSpan(w,x,span,low){
-  const {factory,number,store,title,mid,len,y,bay,top}=w
-  if(!factory&&(!number||store||!title||len<4.95||w.gap<.55))return span
-  const b=y+(bay?2.82:2.573),h=Math.min(top-b-.048,.94)
-  if(!factory&&(h<.383||top<=b+h+1.24||b+h+1.002<low-.14))return span
-  const half=Math.min(6.41,len-.62)*.5+.22
-  const centre=factory?mid:clamp(mid,half,len-half)
-  return Math.min(span,2*(Math.abs(x-centre)-(factory?2.157:1.265)))
-}
+export {highLightSpan} from './chinese-mill-screens.js'
 
 // A receiving shutter occupies a whole bay even where the stock door
 // is narrower. Leave room for its steel awning, struts and display.
