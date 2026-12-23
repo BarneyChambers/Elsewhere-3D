@@ -103,10 +103,10 @@ function folds(g){
         m.quad(corner,shoulder,point(centre,z,3.821),point(x,z,3.116),copper,T.brass)
         m.tri(point(centre,web,3.206),point(centre,web,3.939),point(x,web,3.212),iron,T.screen,7,3)
       }
-      m.beam(point(centre,0,3.159),shoulder,.065,iron,T.metal,5)
+      m.beam(point(centre,0,3.159),point(centre,web,3.859),.065,iron,T.metal,5)
       n.beam(point(centre,z,3.194),peak,.051,copper,T.metal,5)
     }
-    m.beam(point(centre,0,3.157),peak,.081,iron,T.metal,6)
+    m.beam(point(centre,0,3.157),point(centre,0,4.552),.081,iron,T.metal,6)
   }
 }
 

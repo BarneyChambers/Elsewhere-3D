@@ -5,7 +5,7 @@ import {Batch,STRIDE,T} from '../src/mesh.js'
 import {stationStyle} from '../src/station-styles.js'
 import {railPlatform} from '../src/rail-platform.js'
 import {terminal} from '../src/terminus.js'
-import {waystationFront,waystations} from '../src/venues/waystations.js'
+import {ticketBuilding,waystationFront,waystations} from '../src/venues/waystations.js'
 import {buildEntrance} from '../src/underworld-entrance.js'
 
 const u=[.8,-.6],p=[0,0],q=basis(p,u)
@@ -122,6 +122,8 @@ test('a platform fascia receives the same headings, span and real supports as it
 
 test('ticket office signs fit each script while the original public room and awning stay in place',()=>{
   const office=waystations.find(m=>m.id==='tickets')
+  assert.equal(ticketBuilding({model:office},{lang:'en'}),undefined)
+  for(const model of waystations)if(model!==office)assert.equal(ticketBuilding({model},{lang:'ru'}),undefined)
   const front={q,u,flip:1,y:0,top:4.45,len:13,mid:6.5,front:true,dw:1.42}
   const reference={id:'station/buildings/tickets'}
   waystationFront(street('en'),office,front,reference)

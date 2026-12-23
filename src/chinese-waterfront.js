@@ -37,6 +37,7 @@ function frame(tile,a,w,modern){
     const h=y+(raised?dy+.053:.12)
     if(top-h<.49)continue
     const thick=end?.191:.141
+    if(w.home&&!raised)w.posts?.push([x-thick*.5,x+thick*.5])
     m.panel(q(x,.14),u,h,thick,top-h,modern?slab:ink,modern?T.slab:T.wood,.08,(top-h)/2.48)
     if(!w.open)continue
     for(const s of sides){

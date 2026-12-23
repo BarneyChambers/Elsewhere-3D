@@ -1,3 +1,4 @@
+import {parcelUV} from './parcel-print.js'
 import {add,at,dir,random,scale} from './geo.js'
 import {T} from './mesh.js'
 
@@ -14,7 +15,11 @@ export function yardScene(tile,{p,u,out},kind,style,seed){
   const block=mesh=>(x,z,h,w,height,d,c=wood,t=T.wood)=>mesh.box(q(x,z),y+h,w,height,d,c,t,u)
   const solid=(x,z,w,d,h)=>tile.obstacle(q(x,z),u,w,d,y-.055,h+.055)
   // Ground accents follow the actual grade, including on sloping plots.
-  const patch=(x,z,w,d,c,t,angle=0,lift=.023)=>n.drape(tile,q(x,z),dir(Math.atan2(u[1],u[0])+angle),lift,w,d,c,t)
+  const patch=(x,z,w,d,c,t,angle=0,lift=.023)=>{
+    const a=dir(Math.atan2(u[1],u[0])+angle)
+    if(t===T.paper)n.drape(tile,q(x,z),a,lift,w,d,c,t,...parcelUV(tile))
+    else n.drape(tile,q(x,z),a,lift,w,d,c,t)
+  }
   tile.shadows.push([p,1.68,.85,Math.atan2(u[1],u[0])])
   scenes[kind]({m,n,u,y,q,point,box:block(m),detail:block(n),solid,patch,r,ink,wood,dye,tile,frozen:style.city?.frozen})
 }
@@ -143,7 +148,7 @@ function boardGame({n,u,q,y,box,detail,solid,patch,r,ink,wood,dye,tile,frozen}){
   n.pole(p,y+.558,.117,.045,ivory,T.ceramic,7,.058,false)
   n.pole(p,y+.672,.003,.053,0x43241c,T.solid,6)
   detail(-.383,.159,.583,.037,.069,.019,ivory,T.ceramic)
-  if(deck)n.flat(q(.438,.694),dir(Math.atan2(u[1],u[0])-.392),y+rise+.025,.225,.331,0xd8bc90,T.paper)
+  if(deck)n.flat(q(.438,.694),dir(Math.atan2(u[1],u[0])-.392),y+rise+.025,.225,.331,0xd8bc90,T.paper,...parcelUV(tile))
   else patch(.444,.691,.225,.331,0xd8bc90,T.paper,-.392,.036)
 }
 
@@ -218,12 +223,12 @@ function painting({m,n,u,y,q,point:a,box,detail,solid,patch,r,wood,ink,dye}){
   patch(-.817,.583,.301,.218,ivory,T.paper,.381,.041)
 }
 
-function carton({n,q,u,y,box,detail,ink},x,z,h,w,height,d,c){
+function carton({tile,n,q,u,y,box,detail,ink},x,z,h,w,height,d,c){
   box(x,z,h,w,height,d,c,T.wood)
   detail(x,z,h+.059,w+.008,.063,d+.009,ink,T.cloth)
   n.flat(q(x,z),u,y+h+height+.002,.063,d,ivory,T.cloth)
   n.panel(q(x,z+d/2+.005),u,y+h+height-.128,.063,.128,ivory,T.cloth)
-  n.panel(q(x+w*.252,z+d/2+.007),u,y+h+height-.14,.168,.114,0xe7d9b0,T.paper)
+  n.panel(q(x+w*.252,z+d/2+.007),u,y+h+height-.14,.168,.114,0xe7d9b0,T.paper,...parcelUV(tile))
 }
 
 // Sack truck parked on its toe, one wheel partly hidden by torn cartons.
@@ -325,7 +330,7 @@ function repair({m,n,y,q,point:a,box,detail,solid,patch,r,ink,dye}){
 
 // Cardboard collected at closing time. A raised lid rests on one
 // flattened box, with more sheets cinched on the ground beside it.
-function recycling({m,n,u,y,q,point:a,box,detail,solid,patch,r,ink,dye}){
+function recycling({tile,m,n,u,y,q,point:a,box,detail,solid,patch,r,ink,dye}){
   for(const s of [-1,1]){
     const x=.296*s
     m.beam(a(x,-.17,.111),a(x-.086*s,-.17,.111),.13,iron,T.solid,7,.13,true)
@@ -334,7 +339,7 @@ function recycling({m,n,u,y,q,point:a,box,detail,solid,patch,r,ink,dye}){
   box(0,.049,-.041,.529,.082,.41,iron,T.metal)
   box(0,.02,.878,.667,.081,.583,scale(ink,1.33),T.metal)
   detail(0,.287,.327,.298,.255,.018,ivory,T.metal)
-  n.panel(q(0,.3),u,y+.381,.152,.117,dye,T.paper)
+  n.panel(q(0,.3),u,y+.381,.152,.117,dye,T.paper,...parcelUV(tile))
   for(const s of [-1,1])n.beam(a(s*.262,-.259,.873),a(s*.262,-.271,1.008),.047,iron,T.metal,5,.047,true)
   for(const x of [-.211,.211])detail(x,.291,.178,.049,.683,.047,scale(ink,1.23),T.metal)
   n.flat(q(0,.02),u,y+.962,.536,.458,iron)

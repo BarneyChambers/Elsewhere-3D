@@ -1,6 +1,7 @@
 import {chineseMetro} from './chinese-metro.js'
 import {chineseRail,chineseBoard} from './chinese-rail.js'
 import {cityAt} from './regions.js'
+import {russianTickets} from './russian-tickets.js'
 import {russianMetro} from './russian-metro.js'
 import {russianBoard,russianRail} from './russian-rail.js'
 import {arabianMetro} from './arabian-metro.js'
@@ -38,15 +39,18 @@ const arabic={
 
 const standard={words:english}
 const styles={
-  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard},
+  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard,hall:russianTickets},
   zh:{words:chinese,metro:chineseMetro,rail:chineseRail,board:chineseBoard},
   ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard}
+}
+
+export function stationDesign(city){
+  return Object.hasOwn(styles,city?.lang)?styles[city.lang]:standard
 }
 
 // The station owns its identity even if its tracks, stair or second
 // platform cross a sector edge. Geometry callbacks draw in the owner only.
 export function stationStyle(tile,id,p){
   const city=tile.world?.terrainAt&&id?cityAt(tile.world,id,p):null
-  const lang=(city??tile.district)?.lang
-  return Object.hasOwn(styles,lang)?styles[lang]:standard
+  return stationDesign(city??tile.district)
 }

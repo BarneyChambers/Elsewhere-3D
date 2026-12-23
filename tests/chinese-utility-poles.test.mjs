@@ -9,7 +9,7 @@ import {Space} from '../src/space.js'
 
 const pins=[-.72,-.4,.4,.72],p=[10724782.14,-2338299.911],v=dir(.763),along=normal(v),q=basis(p,v)
 const y=164.831
-function post(kind,Type=Batch,close=false){
+function post(kind,Type=Batch,close=false,terminals=pins){
   const tags={building:'yes','elsewhere:district':'zh/'+kind+'/row'}
   const wall=polygon('home',rect(q(0,close?.39:6),v,4,.35),tags)
   let seed=0
@@ -19,7 +19,7 @@ function post(kind,Type=Batch,close=false){
       this.labels.push({text,flip,u})
       this.base.panel(c,u,b,w,h,0xffffff,T.sign)
     }}
-  streetFixtures(tile).mast(tile,p,v,y,pins)
+  streetFixtures(tile).mast(tile,p,v,y,terminals)
   return tile
 }
 
@@ -56,6 +56,15 @@ test('old brush bands, lane notices and newer hazard markings all fit the origin
       const pin=pts.filter(a=>a.skin===T.ceramic&&Math.abs(a.x-x)<.076)
       assert.ok(pin.some(a=>a.h>7.96&&a.h<8.06)&&pin.some(a=>a.h<7.84))
     }
+  }
+})
+
+test('shorter crossarms retain four insulators without a brace hanging in open space',()=>{
+  for(const kind of ['lilong','finance'])for(const offsets of [[-.72,-.4,.285,.481],[-.72,-.546,-.372,-.198]]){
+    const t=post(kind,Batch,false,offsets)
+    const head=[...vertices(t.base),...vertices(t.near)].filter(a=>a.h>6.88)
+    assert.ok(head.every(a=>a.x<=Math.max(0,offsets[3])+.125))
+    for(const x of offsets)assert.ok(head.some(a=>a.skin===T.ceramic&&a.h>7.94&&Math.abs(a.x-x)<.075))
   }
 })
 

@@ -1,3 +1,4 @@
+import {printedSheet} from './chinese-notices.js'
 import {at,scale,clamp} from './geo.js'
 import {T} from './mesh.js'
 import {sweptEave,roofCorners} from './chinese-roofs.js'
@@ -151,13 +152,12 @@ export function chineseDisplay(tile,a,w,holes){
   if(tall){
     tile.label(q(x,.241),u,bottom+.051,width-.063,height-.102,storeType('zh',w.type,seed),tone,flip,{vertical:true,ink:0xffedaf})
   }else{
-    const head=seed%2?'营业时间':'公告栏'
+    const head=seed%2?'店内公告':'公告栏'
     tile.label(q(x,.24),u,bottom+height-.317,width-.062,.293,head,tone,flip,{ink:0xffdf96})
     const count=Math.max(1,Math.round(width/.435)),step=(width-.094)/count
     for(let k=0;k<count;k++){
       const pos=x+(k-(count-1)*.5)*step
-      const c=(seed+k)%4===1?0xffaaa1:0xfff1d4
-      n.panel(q(pos,.235),u,bottom+.057,step-.029,.611,c,T.paper)
+      printedSheet(tile,w,pos,.235,bottom+.057,step-.029,.611,(1+(seed%2?3:1)*k)%4)
     }
     n.box(q(x,.18),bottom+height-.016,width+.106,.063,.387,ink,T.metal,u,true)
   }
@@ -258,6 +258,7 @@ export function chineseWall(tile,a,w,ring){
     const bottom=y+(raised?dy+.133:.096)
     const h=top-bottom-.119
     if(h<.271)continue
+    if(w.home&&!raised)w.posts?.push([x-edge*.5,x+edge*.5])
     const tone=modern?columns%2?trim:scale(a.c,.718):ink
     const mat=modern?T.metal:T.wood
     m.panel(q(x,.111),u,bottom,edge,h,tone,mat,.078,h*.431)

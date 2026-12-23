@@ -56,7 +56,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
 | Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
 | Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
-| Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) | [regional station details](tests/station-styles.test.mjs) |
+| Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) · [ticket halls and clocks](src/venues/waystations.js) · [Russian station architecture](src/russian-tickets.js) | [regional station details](tests/station-styles.test.mjs) · [Russian ticket halls](tests/russian-tickets.test.mjs) |
 | Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
@@ -153,7 +153,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Cross a Russian office district | [office and tower dispatch](src/commercial-towers.js) → [steel profiles and crowns](src/russian-crowns.js) · [tower frames](src/russian-tower-frames.js) · [projected tower walls](src/russian-tower-walls.js) · [glass and stone offices](src/russian-offices.js) → [business entrances and plant screens](src/russian-exchange.js) · [skyline](src/neighbourhood-view.js) | [Russian exchange districts](tests/russian-exchange.test.mjs) · [tower silhouettes](tests/russian-tower-frames.test.mjs) · [tower joints and bay clearance](tests/russian-tower-walls.test.mjs) |
 | Survey small Russian apartment streets | [clearance over lower roofs](src/facade-space.js) → [gable edges and stair heads](src/russian-row-roofs.js) · [estate panels](src/russian-panels.js) → [street walls](src/russian-estates.js) → [number plates](src/house-trim.js) · [skyline](src/neighbourhood-view.js) | [Russian rows and walk-ups](tests/russian-rows.test.mjs) |
 | Visit a Russian church, school or hospital | [Russian civic sites](src/russian-civic.js) → [church walls and porches](src/russian-churches.js) · [cupolas and bell towers](src/russian-cupolas.js) · [schools and hospitals](src/russian-campuses.js) · [lit roof letters and mosaics](src/russian-campus-roof.js) → [venue geometry](src/venues/structure.js) | [Russian civic buildings](tests/russian-civic.test.mjs) |
-| Wait at a Russian bus stop | [street furniture](src/streets.js) → [regional fittings](src/street-fixtures.js) · [nearest frontage](src/street-quarter.js) → [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) · [overhead wires and posts](src/russian-masts.js) → [boarding pads](src/ground.js) · [place signs](src/sites.js) | [Russian street furniture](tests/russian-streets.test.mjs) · [utility poles and clearance](tests/russian-masts.test.mjs) |
+| Wait at a Russian bus stop | [street furniture](src/streets.js) → [regional fittings](src/street-fixtures.js) · [nearest frontage](src/street-quarter.js) → [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) · [utility posts](src/russian-masts.js) · [overhead cable clearances](src/street-cables.js) → [boarding pads](src/ground.js) · [place signs](src/sites.js) | [Russian street furniture](tests/russian-streets.test.mjs) · [utility poles and clearance](tests/russian-masts.test.mjs) · [wire spans and joints](tests/street-cables.test.mjs) |
 | Walk through a Russian city park | [planted borders](src/russian-park.js) → [bench canopies](src/russian-park-shelters.js) · [lyre, rocket and rowan paving](src/russian-park-paving.js) · [park swings](src/russian-swings.js) | [Russian parks](tests/russian-parks.test.mjs) · [playground slopes](tests/russian-swings.test.mjs) |
 | Trace a Russian avenue | [street verges](src/streets.js) · [courtyard walks](src/grounds.js) · [square planters](src/market.js) → [tree placement](src/flora.js) → [birches and poplars](src/russian-trees.js) · [impact replay](src/tree-impact.js) | [Russian avenue planting](tests/russian-trees.test.mjs) |
 | Visit a Russian market | [market layout](src/courtyards.js) → [seller signs](src/market.js) → [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js) | [Russian market squares](tests/russian-market.test.mjs) |
@@ -514,8 +514,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 - **Tests** [Arabic rail decks and route signs](tests/arabian-rail.test.mjs)
 - **Source** [Arabic metro roundels](src/arabian-metro.js) · [entrance arcades](src/arabian-metro-arches.js) · [vaults and pavilions](src/arabian-metro-vaults.js)
 - **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
-- **Source** [regional station styles](src/station-styles.js)
-- **Tests** [regional station signs](tests/station-styles.test.mjs)
+- **Source** [regional station styles](src/station-styles.js) · [Russian station architecture](src/russian-tickets.js)
+- **Tests** [regional station signs](tests/station-styles.test.mjs) · [Russian ticket halls](tests/russian-tickets.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
 - **Tests** [transit](tests/transit.test.mjs) · [interrupted journeys](tests/travel-load.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
 - **Tools** [street to train](tools/railway-walk.mjs)
@@ -620,6 +620,10 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese power line anchors and doorway clearance](tests/chinese-utility-poles.test.mjs)
 - **Source** [Chinese metro entrances](src/chinese-metro.js) · [historic station gates](src/chinese-metro-gates.js) · [rail platforms](src/chinese-rail.js) · [folded and tiled station roofs](src/chinese-station-roofs.js)
 - **Tests** [Chinese station profiles, signs and return walks](tests/chinese-stations.test.mjs)
+- **Source** [Chinese address plates, evacuation sheets and public notices](src/chinese-notices.js)
+- **Tests** [Chinese address and notice clearance](tests/chinese-notices.test.mjs)
+- **Source** [Chinese bus stop flags and street plans](src/chinese-bus-stops.js) · [open-ended bus shelters](src/chinese-bus-shelters.js) · [screen prints and local adverts](src/chinese-bus-glass.js)
+- **Tests** [Chinese bus shelters and boarding routes](tests/chinese-bus-stops.test.mjs)
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
@@ -639,8 +643,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Russian civic sites](src/russian-civic.js) · [church walls and porches](src/russian-churches.js) · [cupolas and bell towers](src/russian-cupolas.js) · [schools and hospitals](src/russian-campuses.js) · [lit roof letters and mosaics](src/russian-campus-roof.js)
 - **Tests** [Russian civic buildings](tests/russian-civic.test.mjs)
 - **Source** [regional fittings](src/street-fixtures.js) · [nearest frontage](src/street-quarter.js)
-- **Source** [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) · [overhead wires and posts](src/russian-masts.js)
-- **Tests** [Russian street furniture](tests/russian-streets.test.mjs) · [utility poles and clearance](tests/russian-masts.test.mjs)
+- **Source** [Russian stop signs, canopies and mosaics](src/russian-transit.js) · [lanterns and street plaques](src/russian-streets.js) · [utility posts](src/russian-masts.js) · [overhead cable clearances](src/street-cables.js)
+- **Tests** [Russian street furniture](tests/russian-streets.test.mjs) · [utility poles and clearance](tests/russian-masts.test.mjs) · [wire spans and joints](tests/street-cables.test.mjs)
 - **Source** [birches and poplars](src/russian-trees.js)
 - **Tests** [Russian avenue planting](tests/russian-trees.test.mjs)
 - **Source** [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js)
@@ -661,8 +665,12 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Arabic street furniture](tests/arabian-fixtures.test.mjs)
 - **Source** [Arabic-speaking residential porches](src/arabian-porticos.js)
 - **Tests** [porch supports and eaves](tests/arabian-porticos.test.mjs)
+- **Source** [Parcel labels, shop tags and waybills](src/parcel-print.js)
+- **Tests** [Sloping paper stock and two-sided bicycle plates](tests/parcel-print.test.mjs)
+- **Source** [Local civic notices on clear masonry piers](src/municipal-notices.js)
+- **Tests** [Fitted notices and local printed stock](tests/municipal-notices.test.mjs)
 - **Source** [Arabic-speaking residential thresholds](src/arabian-thresholds.js)
-- **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs)
+- **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs) · [Arabic civic, court wing and store notices](tests/arabian-notices.test.mjs)
 - **Source** [Arabic town parks](src/arabian-park.js) · [bench canopies](src/arabian-park-shelters.js) · [stone stars and strapwork](src/arabian-park-paving.js)
 - **Tests** [Arabic gardens, seats and walks](tests/arabian-parks.test.mjs)
 - **Source** [Arabic tool rooms](src/arabian-sheds.js) · [rear garden stores](src/arabian-garden-sheds.js)
