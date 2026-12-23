@@ -13,7 +13,8 @@ const origin=[-4352489.255,313267.408],y=253.613,dy=3.24
 const f={tags:{building:'house'}}
 const cases=[
   ['coastal','merchant',{},4,1],['coastal','merchant',{frozen:true},3,2],
-  ['courts','homestead',{arid:true},2,5],['courts','row',{},3,3],['courts','walkup',{},5,7]
+  ['courts','homestead',{arid:true},2,5],['courts','row',{},3,3],['courts','walkup',{},5,7],
+  ['hillside','terrace',{mountain:true},3,4],['hillside','walkup',{frozen:true},5,5]
 ]
 
 function wall([district,form,city,levels,cols],hand=1,gap=2.15){
@@ -37,7 +38,7 @@ test('splayed screens leave the sash, rain pipe, eave and opposing lane clear on
     const cut=laneWindow(t,f,a,w,finish)
     assert(w.windows.includes(cut))
     assert.equal(laneWindow(layout,f,a,w,finish),cut)
-    assert(t.base.indices.length+t.near.indices.length<=24*3)
+    assert(t.base.indices.length+t.near.indices.length<=(finish.hill?92:24)*3)
     for(const layer of ['base','near']){
       const {data,indices}=t[layer].bake(),points=[]
       assert.equal(t[layer].n,layout[layer].n)
@@ -57,7 +58,7 @@ test('splayed screens leave the sash, rain pipe, eave and opposing lane clear on
       }
     }
   }
-  for(const material of [T.woodwork,T.screen,T.fret,T.azulejo,T.arch,T.louver])assert(materials.has(material))
+  for(const material of [T.woodwork,T.screen,T.fret,T.azulejo,T.arch,T.louver,T.frosted])assert(materials.has(material))
 })
 
 test('privacy bays skip the main gallery, shop awning, blind return and obstructed passage',()=>{

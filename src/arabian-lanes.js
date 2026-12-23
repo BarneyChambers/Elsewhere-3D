@@ -1,6 +1,7 @@
 import {at,scale} from './geo.js'
 import {domestic} from './plots.js'
 import {T} from './surfaces.js'
+import {stoneWindow} from './arabian-hills.js'
 
 const sides=[-1,1]
 
@@ -11,12 +12,15 @@ export function laneWindow(tile,f,a,w,finish){
   const {quarter,seed}=a,{q,u,front,facing,index,levels,cols,len,gap,y,dy}=w
   if(!index||front||facing>.45||levels<2||gap<1.086||w.dock)return
   const port=quarter.district==='coastal'
-  if(quarter.region!=='ar'||!port&&quarter.district!=='courts')return
+  if(quarter.region!=='ar'||!port&&!finish.hill&&quarter.district!=='courts')return
   if(!w.home&&(!w.store||!domestic.has(f.tags.building)))return
-  const phase=(seed>>>7)+index,level=levels>3&&phase%4===2?2:1
-  const column=cols>2?1+phase%(cols-2):phase%cols
+  const phase=(seed>>>7)+index,level=!finish.hill&&levels>3&&phase%4===2?2:1
+  // Bring a carved return towards the street end of an exposed flank.
+  const flank=finish.hill&&facing>-.45&&cols>2
+  const column=flank?(index===1?1:cols-2):cols>2?1+phase%(cols-2):phase%cols
   const o=w.windows.find(o=>o.level===level&&o.k===column)
   if(!o||o.retail)return
+  if(finish.hill)return stoneWindow(tile,a,w,o,finish.stone)
   const {x,base,h}=o,{glaze,earth,cold,modern,stone}=finish
   const r=o.w*.5,room=Math.min(x-.404,len-x-.404,len/cols*.5-.178)-r
   const head=base+h,limit=Math.min(w.top-.456,y+dy*(level+1)-.192)

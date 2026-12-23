@@ -404,7 +404,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const urban=vergeWalk(t),rural=!urban&&linedRoute(t),edge=roadEdge(f),walk=edge.walk
   if(!t.bridge&&!t.tunnel){
     tile.debris?.road(id,a,b,u,len,w/2,urban)
-    if(urban)kerbs(tile,f,u,q,s,e,len,k)
+    if(walk)kerbs(tile,f,u,q,s,e,len,k)
     else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
     const sides=parking(tile,f,u,q,len,k,each)
     streetBays(tile,f,k,u,q,s,e,len,clear,sides)

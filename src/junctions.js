@@ -71,7 +71,7 @@ function approach(f,i,step,nodes,beyondBend=false){
     }
   }
   const surface=f.roadSurface||roadSurface(t)
-  return {u,w:w*.5,span,walk:vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
+  return {u,w:w*.5,span,walk:f.pavedVerge||vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
     stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
     inbound:one!==step,oneWay:!!one,lined:linedRoute(t)&&roadMaterials[surface]<24}
 }
