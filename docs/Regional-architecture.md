@@ -177,17 +177,23 @@ At 114–118 松关南路 in 柳城, look above the white walls for grey tiled r
 
 The [lane tests](../tests/chinese-lanes.test.mjs) compare the stone caps at both distances, the real window cuts and both faces of the moving door. Both views use the parcel and door after the existing [street clearance pass](../src/street-lots.js). When a lane needs widening the game can move the threshold back relative to the raw atlas point. At 29 朝阳大道 in 柳城 the difference is about 94 cm.
 
+Follow the loading road in a mill district. [Enamel eaves](../src/chinese-mill-eaves.js) run above the industrial doors, including on flat-roofed sheds. Where the ground climbs into the frame, the builder leaves the bay clear. [Test the gate and the wall](../tests/chinese-mill-eaves.test.mjs) from both sides.
+
 ### Russian courtyards, market streets and timber towns
 
 In Малинка, start with **Neighbourhood park** and follow the path from the star bed to the surrounding flats. On the [precast blocks](../src/russian-panels.js), compare the sheltered ground floor with the repeating recessed loggias and the service rooms on the roof. Cross to **High windows** for a commercial skyline. The upper glazing follows the office floors, and the paired tower views share the height and crown plan with the street.
 
 In Степанино, start at **Merchant row**. Look at the height of the shop openings, the rhythm of the brick piers and the dates above the windows. In Липовский, compare **Market clock** with **Back gardens**. The service lane behind the shopfronts has garden gates and sheds. Farther out, [timber houses](../src/russian-timber.js) use painted boards and shaped surrounds. Follow the slope of a roof over two wings and compare the colours on the gable and the roof itself.
 
+On seed `Salt-1XQQGTC` in Липовский, face 106° from `18579295.79, 8961950.45`. Look up at the date 1885. The [two copper tents](../src/russian-turrets.js) on this building sit on corbels above the outer window bays. A louvred opening and six folded ribs rise to a small brass finial. Look behind them from a higher floor for the unobstructed tile roof. The [same eave and crest positions](../tests/russian-turrets.test.mjs) survive at three map scales. On other roofs look for the [separate chimney heads](../src/russian-flues.js) over a shared stack. The [distant window material](../src/horizon-windows.js) carries pale lintels, pilasters and a heavier base course across the street.
+
 ### Arabic courtyards, ports and hillside streets
 
 In بئر الجبل, **Wind tower** starts near the market. Compare the open head of the wind tower with the deeper window hoods and [screens of the houses](../src/arabian-houses.js). Take **Gold ribs** to follow the bronze-coloured ribs of a glazed office from its entrance to the crown. In سوق السرو, **Blue doorway** leads to a much smaller terrace with a shaded roof. In برج الرمل, **Friday square** faces the dome and minarets across an open forecourt.
 
 On ordinary streets look up the sides of buildings as well as at their entrances. [Upland gables](../src/arabian-stone-eaves.js) carry the layered stone up the sloping end. [Port galleries](../src/arabian-port-eaves.js) shade an upper room beneath the ridge. Their width depends on the space beside the house. Check an open corner, a shared wall and a narrow passage separately.
+
+On a paved approach road, follow the [alternating stone kerbs](../src/arabian-kerbs.js) into a residential street. The darker stones become less frequent. A ramp or a crossing interrupts the run. At a change in speed limit the road can have two identifiers while the footway still has one. The [parallel pavement check](../tests/approach-pavements.test.mjs) keeps these stones beside their own road and leaves independent paths open.
 
 ### Shared structures and services
 
@@ -316,3 +322,56 @@ The [harbour planner](../Elsewhere/src/harbour-blocks.js) now looks for a dry bl
 Use the seeds in the second study and compare generators `b577f6796e6b` and `484846db7a13`. At zoom 18 query a square extending 1.3 town radii each way. Keep features whose IDs begin with the town ID and a slash. Count `building` tags and `/business` IDs separately. Route from the town centre to the doors of the ten nearest businesses with a five-centimetre snap limit.
 
 Across 723 coastal settlements, 35 lacked residential or landmark blocks. The planner recovered 32 and left three without enough room for a safe connection. The other 688 kept the same street shapes, block IDs, uses and centres. A separate case in Österyd protects an existing school. The new road turns around the grounds and the original gate still connects to the high street. These checks describe street access and building supply. The recognition scores above still refer to the old map.
+
+### Third masked study
+
+**AI preflight · game `5afe89ac`.** Five separate sessions of the same model saw 120 new photographs in different orders. They identified 547 of 600 correctly. Four of the six groups reached 90. The five-person review remains open. Shared model biases and changes of route between studies limit comparisons.
+
+| Region | View | Noon / 50 | Midnight / 50 | Combined / 100 |
+| --- | --- | ---: | ---: | ---: |
+| Chinese | Street | 43 | 50 | 93 |
+| Chinese | Skyline | 45 | 49 | 94 |
+| Russian | Street | 47 | 42 | 89 |
+| Russian | Skyline | 45 | 34 | 79 |
+| Arabic | Street | 50 | 43 | 93 |
+| Arabic | Skyline | 50 | 49 | 99 |
+
+| True region | Chose Chinese | Chose Russian | Chose Arabic | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese | 187 | 6 | 1 | 6 |
+| Russian | 3 | 168 | 20 | 9 |
+| Arabic | 0 | 3 | 192 | 5 |
+
+Village views received 120 correct answers in 120, centres 226 in 240 and outskirts 201 in 240. 39 of the 53 misses were on the outskirts.
+
+Before opening the images we recorded the routes and their alternates. The draw has SHA-256 digest `da40d2c4e77a69e7958eb174bea072af06a5b949326048c13e4ee9e4bf274bc0`. We used 116 first choices, 4 first alternates and 0 second alternates. All cameras used a 53° field of view, clear weather, noon or midnight and a 1440 × 810 frame. We hid the interface and text and excluded views towards named landmarks. After a byte-for-byte rebuild of the original worker and game we removed the physical school, metro and interior lettering from the review copy only. Snow, vegetation and terrain remained.
+
+Midnight above Russian streets was the hardest group, with 34 correct answers in 50. Twenty of the 200 answers for Russian views placed them in the Arabic region. All five sessions mentioned a dome on route 004. On 066 they described flat roofs and mistook vents for wind towers. On the Chinese industrial approach at 047, wide concrete yards and a plain loading bay dominated the view. On the Arabic road at 068, snow and trees obscured most of the town. A single ambiguous route can cost five answers. We use those locations to inspect the geometry and keep new draws separate for evaluation.
+
+<details>
+<summary>Revisit the 18 scenes with misses, including the 10 that a majority missed</summary>
+
+All positions and absolute altitudes are in metres. Angles are in degrees. Scores count correct answers out of five on the tested revision.
+
+| Route | Region | View | Time | Correct | Seed | X | Y | Altitude | Yaw | Pitch |
+| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 004 | Russian | skyline | Noon | 0 | `Survey-d653f1e6b7bb` | 15339405.345 | 20934698.266 | 533.475 | -42.71 | -12 |
+| 012 | Chinese | street | Noon | 4 | `Survey-d653f1e6b7bb` | -7752091.663 | 8292208.544 | 234.748 | 98.389 | 4 |
+| 018 | Russian | street | Midnight | 1 | `Survey-d653f1e6b7bb` | -6008984.282 | 20328820.482 | 204.761 | -91.235 | 4 |
+| 019 | Russian | skyline | Midnight | 2 | `Survey-d653f1e6b7bb` | -22587775.229 | -12777069.613 | 32.443 | -102.399 | -12 |
+| 041 | Arabic | skyline | Midnight | 4 | `Survey-c34a687a3328` | -18190031.776 | 8319737.66 | 758.446 | -10.596 | -12 |
+| 042 | Russian | street | Midnight | 1 | `Survey-c34a687a3328` | -6332864.891 | 4823841.905 | 123.965 | -14.092 | 4 |
+| 044 | Russian | street | Noon | 3 | `Survey-c34a687a3328` | -96949.661 | -10076373.533 | 349.056 | -126.068 | 4 |
+| 047 | Chinese | street | Noon | 1 | `Survey-c34a687a3328` | -20440076.704 | 18303885.884 | 190.092 | 99.769 | 4 |
+| 066 | Russian | skyline | Midnight | 0 | `Survey-62c31d8ef3ed` | -15010693.705 | 19964330.598 | 258.695 | -170.16 | -12 |
+| 068 | Arabic | street | Midnight | 0 | `Survey-62c31d8ef3ed` | -989850.713 | -25405666.862 | 3.971 | 67.605 | 4 |
+| 069 | Chinese | skyline | Noon | 1 | `Survey-62c31d8ef3ed` | 10508245.043 | -25375310.138 | 263.541 | -32.777 | -12 |
+| 075 | Arabic | street | Midnight | 3 | `Survey-62c31d8ef3ed` | 5400268.649 | -11260781.873 | 1795.499 | -179.874 | 4 |
+| 093 | Russian | street | Noon | 4 | `Survey-2f5b6c58dcea` | -15130439.37 | 3735217.227 | 338.1 | 12.746 | 4 |
+| 097 | Russian | skyline | Midnight | 0 | `Survey-2f5b6c58dcea` | 9093973.163 | 26420816.487 | 231.125 | 97.245 | -12 |
+| 098 | Chinese | street | Noon | 3 | `Survey-2f5b6c58dcea` | -12832172.167 | 18165655.219 | 327.521 | -109.438 | 4 |
+| 100 | Chinese | skyline | Midnight | 4 | `Survey-2f5b6c58dcea` | -2813095.232 | -24660926.633 | 48.329 | -52.407 | -12 |
+| 105 | Chinese | skyline | Noon | 4 | `Survey-2f5b6c58dcea` | -12971800.696 | 23060085.112 | 642.816 | -67.852 | -12 |
+| 109 | Russian | skyline | Midnight | 2 | `Survey-2f5b6c58dcea` | -12480366.933 | -11716730.526 | 583.237 | -143.004 | -12 |
+
+</details>
