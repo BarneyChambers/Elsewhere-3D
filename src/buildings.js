@@ -52,6 +52,8 @@ import {chineseDisplay} from './chinese-streets.js'
 import {medinaDisplay} from './medina.js'
 import {cityRoof,raisedRoof} from './city-roofs.js'
 import {localTenant,fascia,storeType} from './regional-signs.js'
+import {perimeterBlock,streetOrder} from './russian-attics.js'
+import {courtArch} from './russian-passages.js'
 import {hoursBoard} from './russian-signs.js'
 import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
@@ -630,6 +632,8 @@ export function building(tile,f){
         tile.solid(q(left),q(right),y+2.48,height-2.48)
         for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
         n.box(q(len/2),y+2.438,1.78,.126,.24,frame,T.wood,u)
+        if(perimeterBlock(regional?.quarter))
+          courtArch(tile,{q,u,y,dy,mid:len*.5,dw:right-left},streetOrder(regional,fabric))
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
@@ -660,6 +664,9 @@ export function building(tile,f){
         facade.plaza=!front&&facade.open&&store&&len>4.28&&facade.facing<-.71
       }else if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
       const cuts=fabric||custom?[]:null
+      // Fixed panes are single-sided too. A courtyard winds in the
+      // opposite direction from the street face around its perimeter.
+      const paneAxis=flip<0&&perimeterBlock(regional?.quarter)?[-u[0],-u[1]]:u
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
@@ -693,7 +700,7 @@ export function building(tile,f){
             windows[i].push(cut)
             // Opaque from the street until occupied. Look out from the inside.
             tile.glass.panel(q(x,depth),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,curtain?T.officeGlass:T.pane,1,1,sx,sy)
-          }else m.panel(q(x,depth),u,base,w,h,glassColor,curtain?T.curtain:retail?T.store:T.pane,1,1,sx,sy)
+          }else m.panel(q(x,depth),paneAxis,base,w,h,glassColor,curtain?T.curtain:retail?T.store:T.pane,1,1,sx,sy)
           if(curtain)continue
           if(level===0){
             const casing=retail&&!local?(shop?.ink||storeColor):frame

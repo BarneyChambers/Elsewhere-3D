@@ -2,6 +2,8 @@ import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
+import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
+import {T} from './surfaces.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {projection} from './neighbourhood-walls.js'
 
@@ -55,7 +57,16 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
-  if(timberHome(a?.quarter)){
+  const perimeter=perimeterBlock(a?.quarter)
+  if(perimeter&&a.tex!==T.siding){
+    if(levels<2)return
+    const t=streetOrder(a,fabricFor(f.tags))
+    if(t.plain&&!t.shop)return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w)atticOutline(a,w,t,base+height,origin,vertex,indices)
+    return
+  }
+  if(timberHome(a?.quarter)||perimeter){
     if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
     const nearby=vicinity(f,blocks)
     for(let i=0;i<f.p.length;i++){

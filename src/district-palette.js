@@ -1,6 +1,7 @@
 import {T} from './surfaces.js'
 import {scale} from './geo.js'
 import {estateApartment} from './russian-panels.js'
+import {perimeterBlock} from './russian-attics.js'
 import {timberHome} from './russian-verges.js'
 
 // Turn the surveyed wall material into a local finish. The three columns
@@ -67,6 +68,7 @@ export function districtPalette(a,quarter,material){
         district==='estate'||district==='gardens'||district==='workUnits'?T.precast:T.plaster
     }
   }
+  if(perimeterBlock(quarter)&&material==='wood')field=[0x456e6c,0x4d7181,0x826148,0x975538,0x777952]
   if(timberHome(quarter)){
     if(material==='brick')field=[0xb56d54,0x965646,0xac775a,0xb5806a]
     else if(material==='stone'||material==='concrete')field=palette.estate[0]
