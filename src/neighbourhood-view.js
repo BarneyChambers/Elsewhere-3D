@@ -39,9 +39,8 @@ export function housingStyle(a,venue){
   if(q.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(q.district))return windowStyles.compound
   if(exchangeOffice(q)&&a.tex===T.ashlar)return windowStyles.stone
   if(estateApartment(q))return windowStyles.panel
-  if(timberHome(q)||perimeterBlock(q)){
-    return a.tex===T.siding?windowStyles.timber:windowStyles.stone
-  }
+  if(perimeterBlock(q))return a.tex===T.siding?windowStyles.timber:windowStyles.perimeter
+  if(timberHome(q))return a.tex===T.siding?windowStyles.timber:windowStyles.stone
 }
 
 export {outsideWall}

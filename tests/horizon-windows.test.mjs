@@ -60,7 +60,7 @@ test('a graded courtyard keeps its entrance, driveway, real floor datum and open
       if(colour[i*4+3]!==2)continue
       const x=position[3*i]+offset,y=position[3*i+1],z=position[3*i+2]
       const [bay,row,mark,code]=slope.slice(4*i,4*i+4)
-      assert.equal(Math.floor(-code/8),windowStyles.stone)
+      assert.equal(Math.floor(-code/8),windowStyles.perimeter)
       if(row>0){
         assert(Math.abs(y-datum-height)<.001)
         assert.equal(row,3*8)
@@ -128,4 +128,18 @@ test('courtyard, hillside and compound glazing follows the mapped district witho
   for(const district of ['gardens','workUnits','quay','lilong'])assert.equal(style('zh',district),windowStyles.compound)
   for(const [region,district] of [['ar','depot'],['ar','boulevard'],['zh','finance'],['zh','arcade'],['zh','mill'],['ru','foundry']])
     assert.equal(style(region,district),undefined)
+})
+
+test('masonry perimeter houses retain their own window surrounds across climate boundaries',()=>{
+  const house=(district,form,tex=T.plaster)=>({quarter:{region:'ru',district,form},tex})
+  for(const [d,f] of [['perimeter','mansion'],['perimeter','market'],['estate','row'],['estate','court']]){
+    const a=house(d,f)
+    assert.equal(housingStyle(a),windowStyles.perimeter)
+    assert.equal(housingStyle({...a,tex:T.brick}),windowStyles.perimeter)
+    assert.equal(housingStyle({...a,tex:T.siding}),windowStyles.timber)
+    assert.equal(housingStyle(a,true),undefined)
+    assert.equal(housingStyle({...a,publicHall:true}),undefined)
+  }
+  assert.equal(housingStyle(house('timber','cottage')),windowStyles.stone)
+  assert.equal(housingStyle({quarter:{region:'ar',district:'boulevard',form:'office'}}),windowStyles.stone)
 })
