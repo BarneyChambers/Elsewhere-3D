@@ -1,6 +1,7 @@
 import {Grid,pad} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline,exposedFloor} from './russian-panels.js'
+import {sweptCottage} from './russian-eaves.js'
 import {timberHome,timberOutline} from './russian-verges.js'
 import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
@@ -95,7 +96,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     return
   }
   if(timberHome(a?.quarter)||perimeter){
-    if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
+    if(!roof?.rise||f.tags['roof:shape']!=='gabled'&&!sweptCottage(a,roof))return
     const nearby=vicinity(f,blocks)
     for(let i=0;i<f.p.length;i++){
       const w=outsideWall(f,i,levels,nearby)

@@ -1,0 +1,89 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
+import {centerBox,centroid} from '../src/geo.js'
+import {architecture,massing} from '../src/regions.js'
+import {roofPlan} from '../src/roofline.js'
+import {cityRoof} from '../src/city-roofs.js'
+import {aatProfile} from '../src/aat-roofs.js'
+import {districtOutline} from '../src/neighbourhood-view.js'
+import {streetFeatures} from '../src/street-lots.js'
+import {joinery} from '../src/russian-verges.js'
+import {sweptCottage,endBoards,sweptEnds} from '../src/russian-eaves.js'
+import {Land} from '../src/tiles.js'
+
+const house={quarter:{region:'ru',district:'timber',form:'cottage'},seed:327,block:101,
+  tex:T.siding,c:0x9b7150,trim:0xdfd8c5}
+const end={q:(x,d=0)=>[12+d,-x],u:[0,-1],out:[1,0],len:8,gap:2.15,top:6.4}
+function roof(shape){
+  return roofPlan({id:'dacha/'+shape,p:[[0,0],[12,0],[12,-8],[0,-8]],
+    tags:{building:'house','roof:material':'metal','roof:shape':shape,'roof:height':'2.47'}})
+}
+
+test('cut boards only follow the exposed part of an end wall, including the offset saltbox ridge',()=>{
+  const r=roof('saltbox')
+  assert(sweptCottage(house,r))
+  for(const change of [{region:'zh'},{district:'estate'},{form:'walkup'}])
+    assert(!sweptCottage({...house,quarter:{...house.quarter,...change}},r))
+  for(const shape of ['gabled','mansard','hipped','monitor'])assert(!sweptCottage(house,roof(shape)))
+  for(const wall of [{...end,gap:.742},{...end,q:(x,d=0)=>[9+d,-x]}])
+    assert.deepEqual(endBoards(wall,r),[])
+  const partial={...end,q:(x,d=0)=>[12+d,-x-1.4],len:5.1}
+  const [run]=endBoards(partial,r),[[,start],[x]]=aatProfile(r,r).stations
+  assert.equal(run.length,3)
+  assert(run[0][0]>0&&run[2][0]<partial.len)
+  assert(Math.abs(run[1][0]-(x*8-1.4))<.001&&Math.abs(run[1][1]-r.rise)<.001)
+  assert(run[0][1]>start*r.rise)
+})
+
+test('eaves, carved strips and attic vents fit beneath the measured roof and above the real lintels',()=>{
+  for(const shape of ['gambrel','butterfly','skillion','saltbox'])for(const gap of [.8,2.15]){
+    const r=roof(shape),w={...end,gap},profile=aatProfile(r,r).stations
+    const draw=C=>{
+      const tile={base:new C(),near:new C()}
+      sweptEnds(w,r,house,joinery(house),w.top,p=>p,(...args)=>tile.base.quad(...args),tile)
+      return tile
+    }
+    const tile=draw(Batch),layout=draw(BatchLayout)
+    for(const layer of ['base','near']){
+      const {data,indices}=tile[layer].bake()
+      assert(indices.length>0&&data.every(Number.isFinite))
+      assert.equal(layout[layer].n,data.length/STRIDE)
+      assert.equal(layout[layer].indices.length,indices.length)
+      for(let i=0;i<data.length;i+=STRIDE){
+        const d=data[i]-12,x=-data[i+2]/8,h=data[i+1]-w.top
+        assert(d>=0&&d<gap*.5&&x>0&&x<1&&h>-.361)
+        const j=profile.findIndex(p=>p[0]>=x)
+        const [l,b]=profile[j-1],[k,t]=profile[j]
+        assert(h<r.rise*(b+(t-b)*(x-l)/(k-l))+.001,shape)
+      }
+    }
+  }
+})
+
+test('wooden lean-to and masonry gambrel retain every far corner on two generated streets',()=>{
+  const world=new World('Salt-1XQQGTC'),land=new Land(world)
+  const houses=[
+    [-34693,75177,'p1/-283/613/bv0qilm~babb/lot1-5','skillion'],
+    [145148,70015,'p1/1183/571/b1b4zdpu~baab/lot6-8','gambrel']
+  ]
+  for(const [i,j,id,shape] of houses){
+    const tile=land.generate(i,j,0,'explore'),room=tile.rooms.find(r=>r.id===id)
+    const {data}=tile.base,street=new Set(),key=(x,y,z)=>[x,y,z].map(Math.fround).join()
+    for(let k=0;k<data.length;k+=STRIDE)street.add(key(data[k],data[k+1],data[k+2]))
+    const frames=[]
+    for(const zoom of [19,16,14]){
+      const fs=streetFeatures(world,centerBox(tile.origin,153),zoom),f=fs.find(g=>g.id===id)
+      const a=architecture(world,f),{levels,height}=massing(f),plan=cityRoof(f,centroid(f.p),a,levels)
+      assert.equal(plan.shell.shape,shape)
+      const v=[],indices=[]
+      districtOutline(f,a,room.y,height,levels,tile.origin,(...p)=>v.push(p)-1,indices,fs,plan)
+      assert(v.length>12&&indices.every(i=>v[i]))
+      assert(v.every(p=>street.has(key(...p))))
+      frames.push([v,indices])
+    }
+    assert.deepEqual(frames[1],frames[0])
+    assert.deepEqual(frames[2],frames[0])
+  }
+})
