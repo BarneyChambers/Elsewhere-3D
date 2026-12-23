@@ -183,7 +183,10 @@ export function waystationFront(tile,model,wall,door,hall){
     const x=mid+sign*(dw*.5+.132)
     box(x,.111,.054,.171,.247,2.616,frame)
     const a=mid+sign*span*.416
-    m.beam(pt(a,.054,2.379),pt(a,depth,2.701),.091,frame,T.wood,5)
+    // The old bracket anchors lie inside the two outermost panes.
+    // Carry each regional truss from the masonry beside the jamb.
+    const anchor=hall?mid+sign*(len*.5-.55):a
+    m.beam(pt(anchor,.054,2.379),pt(a,depth,2.701),.091,frame,T.wood,5)
     n.box(q(mid+sign*1.451,depth*.61),y+2.56,.479,.091,.177,0xffefc7,T.shopLamp,u)
     if(port||house){
       const X=mid+sign*(port?4.826:3.424)

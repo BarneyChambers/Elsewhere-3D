@@ -1,6 +1,7 @@
 import {chineseMetro} from './chinese-metro.js'
 import {chineseRail,chineseBoard} from './chinese-rail.js'
 import {cityAt} from './regions.js'
+import {russianTickets} from './russian-tickets.js'
 import {russianMetro} from './russian-metro.js'
 import {russianBoard,russianRail} from './russian-rail.js'
 import {arabianMetro} from './arabian-metro.js'
@@ -38,7 +39,7 @@ const arabic={
 
 const standard={words:english}
 const styles={
-  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard},
+  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard,hall:russianTickets},
   zh:{words:chinese,metro:chineseMetro,rail:chineseRail,board:chineseBoard},
   ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard}
 }

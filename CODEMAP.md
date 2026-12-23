@@ -56,7 +56,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
 | Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
 | Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
-| Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) · [ticket halls and clocks](src/venues/waystations.js) | [regional station details](tests/station-styles.test.mjs) |
+| Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) · [ticket halls and clocks](src/venues/waystations.js) · [Russian station architecture](src/russian-tickets.js) | [regional station details](tests/station-styles.test.mjs) · [Russian ticket halls](tests/russian-tickets.test.mjs) |
 | Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
@@ -514,8 +514,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 - **Tests** [Arabic rail decks and route signs](tests/arabian-rail.test.mjs)
 - **Source** [Arabic metro roundels](src/arabian-metro.js) · [entrance arcades](src/arabian-metro-arches.js) · [vaults and pavilions](src/arabian-metro-vaults.js)
 - **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
-- **Source** [regional station styles](src/station-styles.js)
-- **Tests** [regional station signs](tests/station-styles.test.mjs)
+- **Source** [regional station styles](src/station-styles.js) · [Russian station architecture](src/russian-tickets.js)
+- **Tests** [regional station signs](tests/station-styles.test.mjs) · [Russian ticket halls](tests/russian-tickets.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
 - **Tests** [transit](tests/transit.test.mjs) · [interrupted journeys](tests/travel-load.test.mjs) · [touring](tests/touring.test.mjs) · [surface boarding](tests/rail-platforms.test.mjs)
 - **Tools** [street to train](tools/railway-walk.mjs)
