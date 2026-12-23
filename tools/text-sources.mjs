@@ -109,7 +109,7 @@ function roleFor(ctx,file,scope,source){
   if(call==='hint'&&index===0&&file==='src/hud.js')return 'prompt'
   if(call==='gauge'&&index===1&&file==='src/hud.js')return 'prompt'
   if(file==='src/textures.js'&&scope==='notice'&&call==='fillText'&&index===0)return 'art'
-  if(file==='src/underworld-hall.js'&&['storySigns','roomNames'].includes(scope)||
+  if(file==='src/underworld-signs.js'&&['storySigns','roomNames'].includes(scope)||
     file==='src/underworld-branch.js'&&scope==='works')return 'art'
   if(call==='button'&&index===1||call==='square'&&index===2||call==='arrow'&&index===2)return 'button'
   if(call==='setAttribute'&&index===1&&/^(?:aria-label|aria-description|aria-valuetext|title|placeholder|alt)$/.test(attr))return 'attribute'

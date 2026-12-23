@@ -24,7 +24,7 @@ const printed={
 }
 const requiredSigns=[
   ['src/textures.js','notice',3],['src/underworld-branch.js','works',18],
-  ['src/underworld-hall.js','roomNames',9],['src/underworld-hall.js','storySigns',12]
+  ['src/underworld-signs.js','roomNames',9],['src/underworld-signs.js','storySigns',12]
 ]
 
 function artwork(){
