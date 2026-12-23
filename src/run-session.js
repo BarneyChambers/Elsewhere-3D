@@ -1,4 +1,4 @@
-import {mapChanged,runId,backupNotice,gameFormat,exportRun} from './saves.js'
+import {mapChanged,runId,backupNotice,gameFormat,exportRun,requireGameWorld} from './saves.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
@@ -111,7 +111,9 @@ export async function readBackup(file,current){
   return importOptions(await readWorldSave(text))
 }
 
-export function importOptions({seed,camera,progress}){
+export function importOptions(data){
+  requireGameWorld(data)
+  const {seed,camera,progress}=data
   const result={seed,point:[camera.x,camera.y]}
   if(progress==null)return result
   try{result.saved=validateSurvivor(progress,seed)}

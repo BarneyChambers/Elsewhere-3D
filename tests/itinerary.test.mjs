@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {applyRoute,atlasRoute,currentJourney,plannedTicket,journeyChange,resumeJourney,boardingGuide} from '../src/itinerary.js'
-import {atDestination,confirmLift,followLift,plannedLift} from '../src/itinerary.js'
+import {atDestination,confirmLift,followLift,plannedLift,restoreDirections} from '../src/itinerary.js'
 import {FieldMap} from '../src/map.js'
 import {Game} from '../src/game.js'
 
@@ -232,4 +232,67 @@ test('a pin beyond a bend cannot shortcut a turn, dismount or exit',()=>{
   assert.match(exit.text,/Exit/)
   assert.equal(exit.next,g.room.door)
   assert.ok(!exit.preview&&!exit.bearing)
+})
+
+test('a transfer survives JSON reload and a changed stop never inherits the old cursor',async()=>{
+  const start={seed:'City',p:p[2],town:'City',centre:p[0],yaw:0}
+  const g=new Game(start,{mode:'explore'})
+  g.marker=p.at(-1)
+  applyRoute(g,{...plan,cursor:2})
+  const saved=JSON.parse(JSON.stringify(g.snapshot()))
+  assert.equal(saved.route,undefined)
+  assert.equal(saved.navigation.cursor,2)
+  const next=new Game(start,{saved})
+  next.resumeRoute.cursor=1
+  assert.equal(await restoreDirections(next,{ask:()=>structuredClone(plan)}),false)
+  assert.equal(currentJourney(next),null)
+  next.resumeRoute.cursor=2
+  const changed=structuredClone(plan)
+  changed.legs[1].line='changed'
+  assert.equal(await restoreDirections(next,{ask:()=>changed}),false)
+  assert.equal(currentJourney(next),null)
+  assert.equal(await restoreDirections(next,{ask:()=>structuredClone(plan)}),true)
+  assert.equal(currentJourney(next).cursor,2)
+  assert.deepEqual(next.route,legs[2].p)
+})
+
+test('a failed regional rebuild keeps the pin and request without following its stale street trace',async()=>{
+  const start={seed:'City',p:p[0],town:'City',centre:p[0],yaw:0}
+  const g=new Game(start,{mode:'explore'})
+  atlasRoute(g,{journey:p,plan:{p},mode:'wheelchair'})
+  const saved=JSON.parse(JSON.stringify(g.snapshot()))
+  assert.deepEqual(saved.route,p)
+  const next=new Game(start,{saved})
+  let request
+  assert.equal(await restoreDirections(next,{ask(op,q){request={op,...q};return null}}),false)
+  assert.deepEqual(request,{op:'route',a:p[0],b:p.at(-1),mode:'wheelchair',regional:true})
+  assert.deepEqual(next.marker,p.at(-1))
+  assert.equal(next.route,null)
+  assert.deepEqual(next.snapshot().navigation,saved.navigation)
+  assert.equal(await restoreDirections(next,{ask:()=>({p})}),true)
+  assert.equal(next.route,p)
+  assert.equal(next.resumeRoute,null)
+  const legacy=new Game(start,{saved:{...saved,navigation:undefined}})
+  assert.equal(await restoreDirections(legacy,{ask:assert.fail}),false)
+  assert.deepEqual(legacy.route,p)
+})
+
+test('a late saved route cannot replace a new journey or report an obsolete failure',async()=>{
+  const start={seed:'City',p:p[0],town:'City',centre:p[0],yaw:0}
+  const g=new Game(start,{mode:'explore'})
+  g.marker=p.at(-1)
+  applyRoute(g,plan)
+  const saved=g.snapshot()
+  for(const response of [plan,null]){
+    const next=new Game(start,{saved}),late=Promise.withResolvers()
+    next.message=assert.fail
+    const pending=restoreDirections(next,{ask:()=>late.promise})
+    const destination=[3,9],route=[p[0],destination]
+    next.marker=destination
+    applyRoute(next,{p:route},'walk')
+    late.resolve(response)
+    assert.equal(await pending,false)
+    assert.equal(next.route,route)
+    assert.equal(next.marker,destination)
+  }
 })

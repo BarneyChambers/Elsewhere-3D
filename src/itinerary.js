@@ -1,8 +1,10 @@
+import {usableRoute} from '../Elsewhere/src/routing.js'
 import {dist,dist2,readableDistance} from './geo.js'
 
 // Leave the final pin in place. Navigation projects the survivor onto
 // one street leg only, never onto a train alignment or a shipping lane.
 export function applyRoute(g,plan,mode=plan?.mode){
+  g.resumeRoute=null
   const staged=plan?.legs?.length
   if(plan?.mode==='indoor')g.marker=plan.p.at(-1).slice()
   g.routePlan=plan?{...plan,mode:staged?plan.mode:mode,...(staged&&{cursor:plan.cursor??0})}:null
@@ -11,7 +13,7 @@ export function applyRoute(g,plan,mode=plan?.mode){
 }
 export function atlasRoute(g,q){
   g.marker=q.journey?.at(-1)||[q.x,q.y]
-  applyRoute(g,q.plan,q.mode)
+  applyRoute(g,q.plan?{...q.plan,regional:true}:null,q.mode)
   if(!q.plan&&q.mode!=='transit')g.route=q.journey||null
 }
 export function currentJourney(g){
@@ -64,6 +66,8 @@ export function confirmLift(g,frame){
 }
 export function atDestination(g){
   if(!g.marker||dist2(g.p,g.marker)>=3**2)return false
+  const intent=g.resumeRoute
+  if(intent?.marker===g.marker&&intent.floors&&publicLevel(g)!==intent.floors.endLevel)return false
   const plan=currentJourney(g)
   return !plan||plan.cursor===plan.legs.length-1&&
     (plan.mode!=='indoor'||plan.endLevel===publicLevel(g))
@@ -155,4 +159,64 @@ export function boardingGuide(g,cue){
   const metres=cue?.metres??dist(g.p,from.p)
   return {...cue,next:cue?.next||from.p,arrow:'◆',title,metres,remaining:cue?.remaining??metres,
     text:title+(metres>3?' · '+Math.round(metres)+' m':'')}
+}
+
+// Store the request and progress through its stops. Lift timers, current
+// vehicle references and directions are local to the running simulation.
+export function routeIntent(g){
+  if(!g.marker)return
+  if(g.resumeRoute?.marker===g.marker){
+    const {marker,...intent}=g.resumeRoute
+    return intent
+  }
+  const plan=currentJourney(g) || (g.route && g.routePlan?.p===g.route && g.routePlan)
+  if(!plan?.p?.length)return
+  let mode=plan.mode
+  const stepFree=plan.access==='wheelchair'
+  if(mode==='indoor')mode=stepFree?'wheelchair':'walk'
+  if(mode==='transit'){
+    const park=plan.legs[0].role==='park'
+    mode=park?(stepFree?'stepParkTransit':'parkTransit'):(stepFree?'stepTransit':'transit')
+  }else if(mode==='cycle'&&plan.legs?.[0].role==='park')mode='park'
+  if(!mode)return
+  const intent={mode,origin:plan.p[0].slice(),cursor:plan.cursor??0,regional:!!plan.regional}
+  if(plan.mode==='indoor')intent.floors={startLevel:plan.startLevel,endLevel:plan.endLevel}
+  if(plan.legs)intent.stops=plan.legs.map(stopKey)
+  return intent
+}
+
+function stopKey(leg){
+  // Only immutable service/landing identifiers are compared on resume.
+  return JSON.stringify([leg.role,leg.fixture,leg.line,leg.from?.id,leg.to?.id,leg.parking?.id,leg.level])
+}
+
+// Rebuild from authoritative map data rather than trusting serialized legs.
+// A changed transfer must never advance the cursor to a different station.
+export async function restoreDirections(g,world){
+  const intent=g.resumeRoute
+  if(!intent||intent.marker!==g.marker)return false
+  const {mode,origin,marker,cursor,regional,floors,stops}=intent
+  try{
+    const plan=await world.ask('route',{a:origin,b:marker,mode,regional,...(floors&&{floors})})
+    if(g.resumeRoute!==intent||g.marker!==marker)return false
+    // A saved cursor can point only to an independently navigable leg.
+    // Vehicle and lift legs are advanced by the simulation.
+    const leg=plan?.legs?.[cursor]
+    const navigable=!plan?.legs||leg&&!['ride','lift'].includes(leg.role)
+    if(navigable&&usableRoute(plan)&&(!floors||plan.mode==='indoor'&&plan.endLevel===floors.endLevel)&&
+        (stops?plan.legs?.length===stops.length&&plan.legs.every((leg,i)=>stopKey(leg)===stops[i]):floors||!plan.legs)){
+      applyRoute(g,{...plan,cursor,regional},mode)
+      return true
+    }
+  }catch{
+    // The saved character can still resume if route generation is unavailable.
+  }
+  if(g.resumeRoute===intent&&g.marker===marker){
+    // A compatible save can contain both a request and a legacy street
+    // trace. Once the request fails the old trace can point to a changed
+    // crossing or station. Keep the marker and floor for a map retry.
+    g.route=g.routePlan=g.navigator=g.directions=null
+    g.message('Waypoint kept. Recalculate directions in the map.',6)
+  }
+  return false
 }

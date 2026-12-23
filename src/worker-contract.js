@@ -44,6 +44,7 @@ export function validWorldRequest(q,terrain=false){
     }
     case 'route':{
       if(!point(q.a)||!point(q.b)||q.mode!==undefined&&!routes.has(q.mode))return false
+      if(q.regional!==undefined&&typeof q.regional!=='boolean')return false
       const f=q.floors
       if(f===undefined)return true
       return (q.mode==='walk'||q.mode==='wheelchair')&&record(f)&&level(f.startLevel)&&level(f.endLevel)&&

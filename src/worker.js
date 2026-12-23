@@ -1,10 +1,7 @@
 import {createWorld} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
-import {route} from '../Elsewhere/src/path.js'
-import {planIndoor} from '../Elsewhere/src/indoor.js'
-import {planJourney} from '../Elsewhere/src/passenger-services.js'
-import {parkingJourney} from '../Elsewhere/src/cycle-parking.js'
+import {planRoute} from '../Elsewhere/src/routing.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
 import {batchSphere,panoramaBlocks,sectorBlocks} from './mesh.js'
@@ -14,12 +11,12 @@ import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
 import {findAirfield} from './airfield-plan.js'
 import {streetFeatures} from './street-lots.js'
-import {centerBox,dist,pad} from './geo.js'
+import {centerBox,pad} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
 import {validWorldRequest} from './worker-contract.js'
-import {gameFormat,mapChanged} from './saves.js'
+import {gameFormat,mapChanged,requireGameWorld} from './saves.js'
 function packBlocks(mesh,files){
   if(!mesh)return
   const blocks=sectorBlocks(mesh)
@@ -94,24 +91,14 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='garage'){
       data=nearestMotor(world,q.p)??null
     }else if(op==='route'){
-      if(q.floors){
-        if(dist(q.a,q.b)>1200)throw Error('Choose public passages within 1.2 km.')
-        data=planIndoor(world,q.a,q.b,{mode:q.mode,...q.floors})
-      }else if(q.mode==='park'){
-        data=parkingJourney(world,q.a,q.b,{maxSnap:160})
-      }else if(['transit','stepTransit','parkTransit','stepParkTransit'].includes(q.mode)){
-        const parkBike=q.mode==='parkTransit'||q.mode==='stepParkTransit'
-        data=planJourney(world,q.a,q.b,{access:q.mode.startsWith('step')?'wheelchair':'walk',maxSnap:160,parkBike})
-      }else{
-        if(dist(q.a,q.b)>6200)throw Error('For longer journeys, plan a route in World Atlas.')
-        data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160,roadbook:q.mode==='drive'})
-      }
+      data=planRoute(world,q.a,q.b,{mode:q.mode,floors:q.floors},q.regional?'atlas':'field')
     }else if(op==='save'){
       if(q.progress.seed!==world.seed||q.progress.format!==gameFormat)throw Error('The survivor belongs to a different world.')
       if(mapChanged(q.progress))throw Error('Open a copy on the current map before exporting.')
       data=await saveWorld(world,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress,compact:true})
     }else if(op==='open'){
       data=await readWorldSave(q.text)
+      requireGameWorld(data)
     }else if(op==='details'){
       data=inspect(world,q.p)
     }else throw Error('Unknown world request')

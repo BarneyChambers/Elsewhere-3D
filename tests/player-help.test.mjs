@@ -65,8 +65,8 @@ test('the player checklist uses real settings, menu choices and the backup downl
   for(const name of ['Start game','World seed or Elsewhere link','Field guide','Export save','Save and quit','Import survivor',
     'Open as a copy','Explore world only','Load file','Leave without saving','Save report','Retry save'])
     assert(menu.includes(name)&&sheet.includes(name),name)
-  const main=read('src/main.js')
-  assert(main.includes('Saved on this device')&&sheet.includes('Saved on this device'))
+  const saveMenu=read('src/save-menu.js')
+  assert(saveMenu.includes('Saved on this device')&&sheet.includes('Saved on this device'))
   assert(read('src/saves.js').includes('Elsewhere-3D-backup-')&&sheet.includes('Elsewhere-3D-backup-'))
   assert(menu.includes('helpPanel()'))
 })

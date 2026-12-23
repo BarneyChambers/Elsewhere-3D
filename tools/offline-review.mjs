@@ -128,6 +128,21 @@ await reviewSession('offline',async({page,action,dir,manifest,click,key,option,s
   const frame=page.frameLocator('#atlas iframe')
   await action('pinAtlas').waitFor()
   await frame.locator('#map[aria-busy=false]').waitFor({timeout:120000})
+  for(const seed of ['Cedar','Halcyon']){
+    await frame.locator('#seed').fill(seed)
+    await frame.locator('#seed').press('Enter')
+    await page.waitForFunction(seed=>{
+      const view=document.querySelector('#atlas iframe')?.contentWindow?.atlasView?.()
+      return view?.seed===seed&&!view.pending
+    },seed)
+    await action('travel').filter({hasText:seed==='Halcyon'?'Travel to centre':'Play at centre'}).waitFor()
+    await frame.locator('#map[aria-busy=false]').waitFor({timeout:120000})
+    assert.equal(await action('pinAtlas').isVisible(),seed==='Halcyon')
+  }
+  record('Changing seeds and returning restores the active survivor before export')
+  await frame.locator('#plus').click()
+  await frame.locator('#zoom').filter({hasText:'16.0'}).waitFor()
+  await frame.locator('#map[aria-busy=false]').waitFor({timeout:120000})
   await frame.locator('#plus').click()
   await frame.locator('#zoom').filter({hasText:'17.0'}).waitFor()
   await frame.locator('#map[aria-busy=false]').waitFor({timeout:120000})
