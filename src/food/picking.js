@@ -1,4 +1,5 @@
 import {T} from '../mesh.js'
+import {kitchen} from './hand-props.js'
 import {berryTones,nutKinds} from './wild.js'
 
 const branch=0x593e27,shell=0x94502b,cream=0xffefbc,leaf=0x66823b
@@ -22,37 +23,60 @@ const kernels={walnuts:0xab6d43,chestnuts:0x743d25,hazelnuts:0xce8245,pineNuts:0
 // A handful is modelled about the grip. The origin stays fixed through
 // the eating animation. These dimensions are in millimetres.
 export function wildModel(m,id){
-  const ring=(x,y,z,r,h,c,top=r,n=9)=>m.pole([x/1000,z/1000],y/1000,h/1000,r/1000,c,T.slab,n,top/1000)
-  const oval=(x,y,z,r,h,c,n=9)=>{
-    ring(x,y,z,r*.45,h*.39,c,r,n)
-    ring(x,y+h*.39,z,r,h*.39,c,r*.88,n)
-    ring(x,y+h*.78,z,r*.88,h*.22,c,r*.35,n)
-  }
-  if(Object.hasOwn(berryTones,id)||nutKinds.includes(id)||id==='dates'){
+  const {disc:ring,oval,rod}=kitchen(m)
+  if(id==='dates'||id==='currant'){
+    // A date palm and a currant both yield a full stem. The currants
+    // hang from little branches, the dates hang from the crown itself.
+    const small=id==='currant',c=small?berryTones.currant:0x833b24
+    rod([0,-18,0],[0,68,0],4,branch,3)
+    for(let i=0;i<7;i++){
+      const a=i*2.4,r=small?27:34,x=r*Math.cos(a),z=r*Math.sin(a)
+      const y=small?41-i*13:29-i%3*13
+      rod([0,small?y+15:54,0],[x,y,z],2,leaf)
+      oval(x,y-(small?26:58),z,small?14:15,small?29:62,c,7)
+    }
+    rod([0,65,0],[35,70,0],10,leaf,1)
+  }else if(Object.hasOwn(berryTones,id)||nutKinds.includes(id)){
     const berry=Object.hasOwn(berryTones,id)
-    const tone=berry?berryTones[id]:id==='dates'?0x833b24:kernels[id]
-    const narrow=id==='dates'||id==='mulberry'||id==='pineNuts'
-    const size=berry?14:narrow?15:20,count=berry?7:narrow?5:4
-    // A paper twist lets the survivor hold small fruit in one hand.
+    const tone=berry?berryTones[id]:kernels[id]
+    const narrow=id==='mulberry'||id==='pineNuts',chestnut=id==='chestnuts'
+    const size=chestnut?24:berry?14:narrow?12:20,count=chestnut?3:berry?7:narrow?5:4
+    // The paper cone carries loose kernels and individual small fruits.
     ring(0,-54,0,21,75,0xb88b54,50,7)
     ring(0,18,0,51,15,cream,54,7)
     for(let i=0;i<count;i++){
       const a=i*Math.PI*2/count,r=berry?33:29
       const x=r*Math.cos(a),z=r*Math.sin(a),y=21+i%3*3
       oval(x,y,z,size,narrow?47:33,tone,7)
-      if(id==='blueberry'||id==='currant')ring(x,y+32,z,5,3,branch,3,5)
-      if(id==='hazelnuts'||id==='chestnuts')ring(x,y+30,z,8,9,cream,1,5)
+      if(id==='blueberry')ring(x,y+32,z,5,3,branch,3,5)
+      if(id==='hazelnuts'||chestnut)ring(x,y+30,z,8,9,cream,1,5)
+      if(chestnut)rod([x,25,z],[x*1.7,74,z*1.7],13,leaf,2,5)
+      if(id==='blackberry'||id==='raspberry')ring(x,y+29,z,8,5,id==='blackberry'?0x6d416e:0xa41f2a,6,5)
     }
     oval(0,29,0,size+3,narrow?42:36,tone)
-    if(berry)m.beam([0,.061,0],[.033,.076,.008],.011,leaf,T.leaf,4,.004,true)
+    if(id==='cloudberry')for(let i=0;i<5;i++){
+      const t=i*Math.PI*.4
+      rod([0,62,0],[Math.cos(t)*38,71,Math.sin(t)*38],8,leaf,2,5)
+    }
+    else if(berry)rod([0,61,0],[33,76,8],11,leaf,4,5)
+    if(id==='raspberry')ring(0,63,0,10,6,0xa41f2a,6,7)
   }else if(Object.hasOwn(treeFruit,id)){
-    const c=treeFruit[id],taper=id==='fig'||id==='guava'
+    const c=treeFruit[id],taper=id==='fig'
     ring(0,-52,0,21,24,c,47)
     ring(0,-28,0,47,48,c,taper?36:49)
     ring(0,20,0,taper?36:49,taper?40:29,c,taper?12:24)
     ring(0,taper?60:49,0,5,19,branch,4)
-    m.beam([0,.067,0],[.039,.078,.013],.013,leaf,T.leaf,5,.003,true)
-    if(id==='peach')m.beam([0,.044,.029],[.003,-.026,.048],.003,0xdc5c41,T.slab,4)
+    rod([0,67,0],[39,78,13],13,leaf,3,5)
+    if(id==='peach')rod([0,44,29],[3,-26,48],3,0xdc5c41,3,4)
+    if(id==='guava'||taper){
+      const radius=taper?23:32
+      rod([0,-9,28],[0,-9,48],radius,cream,radius,12)
+      rod([0,-9,48],[0,-9,50],radius-3,taper?0xad3551:0xf48877,radius-3,12)
+      for(let i=0;i<5;i++){
+        const x=Math.sin(2*i)*11,y=Math.cos(2*i)*11-9
+        rod([x,y,50],[x,y,51],2,cream)
+      }
+    }
   }else if(id==='coconut'){
     ring(0,-63,0,29,42,branch,62,12)
     ring(0,-21,0,62,63,shell,65,12)

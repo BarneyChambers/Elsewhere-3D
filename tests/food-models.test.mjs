@@ -42,16 +42,9 @@ test('the cup, can or bottle rim reaches the lips at the existing point in the d
   }
 })
 
-test('the grocery shop and original recipes have recognisable shapes even without colour',()=>{
-  const subjects=(
-    'water dirty soda beans fish cereal crackers chocolate greens bread rice tea stew jam porridge freshfish cookedfish '+
-    'spoiled vaultRation orchard trailcakes driedfish relish apple pear lemon tomato onion potato carrot mushroom eggs '+
-    'cheese sausage steak flour sugar coffee milk juice lemonade brew latte toast omelette pie tart sandwich skillet '+
-    'roast soup curry skewers pastry marmalade orange waterjar teaBrew milkTea hotCocoa honeyTea broth grapeJuice '+
-    'barleyTea berryBrew guavaJuice'
-  ).split(' ')
+test('every provision has a distinct shape even with colours, vertex order and submillimetre features removed',()=>{
   const geometry=new Map()
-  for(const id of subjects){
+  for(const id of foods){
     const points=vertices(models.get(id)).map(p=>p.map(v=>Math.round(v*1000)).join(','))
     const key=[...new Set(points)].sort().join('|')
     assert.ok(!geometry.has(key),id+' shares geometry with '+geometry.get(key))
