@@ -27,14 +27,14 @@ export class TicketSheet{
     this.painted=0
     this.atlas=new LabelAtlas([])
     this.captions=new Map()
-    this.words=new Map()
+    this.scripts=new Map()
     for(const [lang,title,short,long,paint] of printed){
       const print=(text,c,aspect,ink)=>this.atlas.place(text,c,aspect,{ink,rtl:lang==='ar'})
       this.captions.set(lang,{
         booth:print(undergroundSigns[lang].tickets,paint,short,0xffefce),
         times:print(title,0x171d1d,long,0xffdf91)
       })
-      this.words.set(lang,interiorWords(this.atlas,lang,count=>this.available(count)))
+      this.scripts.set(lang,interiorWords(this.atlas,lang,count=>this.available(count)))
     }
     this.stationCount=this.atlas.entries.length
   }
@@ -58,8 +58,8 @@ export class TicketSheet{
   }
   lettering(room,sector){
     const lang=room.marketRegion??sector?.roomLanguages?.[room.stairs?.id||room.id]
-    const words=this.words.get(lang)
-    if(words)return {words,captions:this.forRoom(room,lang)}
+    const script=this.scripts.get(lang)
+    if(script)return {...script,captions:this.forRoom(room,lang)}
   }
   restore(){
     this.failed=false

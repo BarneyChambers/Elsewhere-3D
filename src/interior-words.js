@@ -1,3 +1,5 @@
+import {reserveEditions} from './print-editions.js'
+
 // Keys are the existing lettered cards and equipment legends. The room,
 // its fittings and the fallback stroke alphabet keep their original IDs.
 const words={
@@ -67,9 +69,8 @@ const strips={
 export function interiorWords(atlas,lang,available){
   const index={ru:0,zh:1,ar:2}[lang]
   const width=[.48,.74,.39][index]
-  let cells,required
-  return key=>{
-    if(!Object.hasOwn(words,key))return
+  let cells,required,covers
+  const ready=()=>{
     if(!cells){
       cells=new Map()
       for(const [id,line] of Object.entries(words)){
@@ -77,8 +78,17 @@ export function interiorWords(atlas,lang,available){
         const [aspect,paint,ink]=strips[id]||[Math.max(2,.59+width*text.length),id==='EMERGENCY'?0x963325:0x23383a,0xffedcb]
         cells.set(id,atlas.place(text,paint,aspect,{ink,rtl:lang==='ar'}))
       }
+      covers=reserveEditions(atlas,lang)
       required=atlas.entries.length
     }
-    if(available(required))return cells.get(key)
+    return available(required)
+  }
+  return {
+    words(key){
+      if(Object.hasOwn(words,key)&&ready())return cells.get(key)
+    },
+    press(){
+      if(ready()&&covers)return {lang,prints:[],atlas}
+    }
   }
 }

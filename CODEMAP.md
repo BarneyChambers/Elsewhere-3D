@@ -759,7 +759,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
 
 - **Source** [regional captions on room fittings](src/interior-words.js) · [household notices](src/interior-notices.js)
-- **Tests** [regional interior lettering and texture recovery](tests/interior-words.test.mjs) · [wall and floor notices](tests/interior-notices.test.mjs)
+- **Tests** [regional interior lettering and texture recovery](tests/interior-words.test.mjs) · [wall and floor notices](tests/interior-notices.test.mjs) · [interior posters and shelf prints](tests/interior-editions.test.mjs)
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
 - **Source** [space for each drop](src/stock/placing.js)
 - **Source** [loose stacks](src/stock/loose.js) · [floor models](src/drop-models.js)

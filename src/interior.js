@@ -17,6 +17,8 @@ import {livingSpace,inBay} from './garage-space.js'
 import {hallPlan,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {interiorNotice} from './interior-notices.js'
+import {printEditions} from './print-editions.js'
+import {captionUV} from './ticket-captions.js'
 import {walkingGrid} from './floor-space.js'
 import {planFor,upstairsUse} from './floor-plans.js'
 import {drawFitting,bathFloor} from './interior-fixtures.js'
@@ -526,6 +528,9 @@ export function roomStock(room,cache,previous){
 // Match the silhouette to the size of small round parts. Local to the
 // interior so structural meshes and streamed damage ranges stay unchanged.
 class InteriorBatch extends Batch{
+  // Posters and stock displays ask for a local edition only when drawn.
+  // Without a painted sheet the original, uncropped illustration survives.
+  get edition(){return this.imprint??=this.press?.()}
   beam(a,b,r,c,t,n=5,r2=r,cap){
     if(this.lightDetail){
       const radius=Math.max(r,r2)
@@ -556,7 +561,10 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.streetBlock=!!(power?.coarse&&(room.subdivision||ward))
   m.coarse=!!power?.coarse
   m.captions=power?.captions
-  if(!m.coarse)m.words=power?.words
+  if(!m.coarse){
+    m.words=power?.words
+    m.press=power?.press
+  }
   // Clinics and laboratories share basin models but have their own
   // workplace mesh budget. Keep their detailed fittings intact.
   const domestic=!m.coarse&&!room.workplace&&!room.office&&!room.hall
@@ -677,6 +685,11 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     doorTrack(m,f,power?.coarse)
     pocketLeaf(m,f,power?.coarse,power?.motion)
   }
+  // The indoor prints are ink on paper, even when their street signs glow.
+  if(m.imprint)printEditions({
+    base:m,labelAtlas:m.imprint.atlas,
+    signPanel(cell,p,u,y,w,h){m.panel(p,u,y,w,h,0xffffff,T.sign,...captionUV(cell))}
+  })
   const batch=m.bake()
   const switched=power?.dark||power?.outage||power?.circuitMask
   const localPaper=m.words&&!m.unprinted
