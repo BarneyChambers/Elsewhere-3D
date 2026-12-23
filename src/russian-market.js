@@ -1,5 +1,6 @@
 import {at,basis,normal,scale} from './geo.js'
 import {marketClock,marketFlower} from './russian-market-clock.js'
+import {russianGoods} from './russian-market-goods.js'
 import {T} from './surfaces.js'
 
 const cream=0xffe6bb,iron=0x2a4444,gold=0xe0ac4a,red=0xc85431,sides=[-1,1]
@@ -146,6 +147,6 @@ export function russianMarket(theme){
     canopy:(tile,node,y,c,index)=>canopy(tile,node,y,c,index,theme),
     header:(tile,node,y,c,title)=>header(tile,node,y,c,title,theme),
     panel:(tile,node,y,c)=>panel(tile,node,y,c,theme),
-    clock:marketClock,basin:marketFlower
+    clock:marketClock,basin:marketFlower,goods:russianGoods
   }
 }

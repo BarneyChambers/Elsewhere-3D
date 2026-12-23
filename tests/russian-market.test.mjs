@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {courtPlan} from '../src/courtyards.js'
 import {Game} from '../src/game.js'
-import {add,centerBox,heading,normal,tileAt} from '../src/geo.js'
+import {add,centerBox,heading,normal,random,tileAt} from '../src/geo.js'
 import {offeredChoice} from '../src/interaction-choice.js'
 import {marketStyle,marketTitle} from '../src/market-style.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
@@ -79,6 +79,31 @@ test('all eight trade emblems differ on the same painted counter',()=>{
   assert.equal(marks.size,8)
 })
 
+test('samovars and hand tools sit on the existing counter and keep the festoon random sequence',()=>{
+  const style=marketStyle({lang:'ru'},false,0)
+  for(const seller of Object.keys(sellers)){
+    const special=seller==='coffee'||seller==='hardware'
+    const t=model(tile=>{
+      const r=random(792),original=random(792)
+      assert.equal(style.goods(tile,{p,u:[1,0],seller},.973,r,0xc24127),special)
+      if(special)for(let j=0;j<5;j++)original(.22,.433)
+      assert.equal(r(),original())
+    })
+    assert(!t.base.n&&!t.labels.length&&!t.solids.length)
+    if(!special){assert(!t.near.n);continue}
+    assert(t.near.n>0&&t.near.n<800)
+    const {data}=t.near.bake()
+    let foot=Infinity,top=0
+    for(let k=0;k<data.length;k+=STRIDE){
+      const [x,y,z]=data.slice(k,k+3)
+      assert(Math.abs(x)<1.915&&Math.abs(z+.986)<.4455)
+      assert.notEqual(data[k+8],T.paper)
+      foot=Math.min(foot,y);top=Math.max(top,y)
+    }
+    assert(Math.abs(foot-.973)<1e-6&&top>1.42&&top<1.82)
+  }
+})
+
 test('clock faces, bell and flower jets stay in their respective basins with the existing light and impact height',()=>{
   const u=[.6,.8],style=marketStyle({lang:'ru'},false,2)
   const tower=model(t=>style.clock(u)(t,p,0)),bowl=model(t=>style.basin(u)(t,p,0,2.75))
@@ -126,6 +151,17 @@ function visitSquare(p,id,town,lang,count){
     assert(sector.labels.some(l=>l.text===title),title)
     assert(!sector.labels.some(l=>l.text===name.toUpperCase()))
     assert(stock.court&&stock.counter&&stock.name===name&&stock.place===node.seller)
+    if(lang==='ru'&&['hardware','coffee'].includes(node.seller)){
+      const tex=node.seller==='coffee'?T.porcelain:T.wood
+      const {data}=sector.near
+      const x=stock.p[0]-sector.origin[0],z=stock.p[1]-sector.origin[1]
+      let found=false
+      for(let k=0;k<data.length;k+=STRIDE){
+        if(data[k+8]!==tex||data[k+1]<stock.y||data[k+1]>stock.y+.824)continue
+        if(Math.hypot(data[k]-x,data[k+2]-z)<1.52){found=true;break}
+      }
+      assert(found,node.seller)
+    }
     const front=normal(node.u)
     g.p=add(stock.p,front,-1.43)
     g.y=g.space.height(g.p);g.camYaw=heading(front);g.pitch=.147
