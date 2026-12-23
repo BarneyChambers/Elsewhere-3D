@@ -64,9 +64,9 @@ export function layer(f){
   return roadLayer(f)
 }
 
-export function path(f,o){
+export function path(f,o,rings=[f.p,...(f.holes||[])]){
   const p=new Path2D()
-  for(const ring of [f.p,...(f.holes||[])]){
+  for(const ring of rings){
     if(!ring.length)continue
     p.moveTo(ring[0][0]-o[0],ring[0][1]-o[1])
     for(let i=1;i<ring.length;i++)p.lineTo(ring[i][0]-o[0],ring[i][1]-o[1])
@@ -818,6 +818,15 @@ export function paint(tile,res=1024) {
     else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
   if(beds)paintBeds(ctx,beds,o)
+  // A river bridge shares this map with the slopes beneath it. Suppress
+  // grass in one continuous fill before the deck receives its road finish.
+  if(tile.quaySlopes?.length){
+    ctx.save()
+    ctx.globalCompositeOperation='multiply'
+    ctx.fillStyle='#ff65ff'
+    ctx.fill(path({kind:'area'},o,tile.quaySlopes))
+    ctx.restore()
+  }
   // Meadow blades sample the paint mask even where the street triangles
   // were cut away. Keep road markings on top at the edge of the pavement.
   for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
