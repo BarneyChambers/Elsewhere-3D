@@ -3,7 +3,9 @@ import {venueDoor} from './venues/doors.js'
 import {farmLeaf} from './venues/farm-front.js'
 import {linkedPrograms} from './graphics-recovery.js'
 import {survivorMaterial} from './wardrobe/live.js'
+import {isLamp} from './camp-light.js'
 import {buildLantern,lanternSource} from './watch-lantern.js'
+import {campDistance} from './camp-plan.js'
 import {CampPreview} from './camp-preview.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
@@ -118,11 +120,13 @@ export function walkView(g){
 
 // Smooth the framing preference before casting against the room. The
 // collision limit itself must close immediately when the doorway is tight.
-export function followRoom(state,room,stair,dt,motion){
+export function followRoom(state,room,stair,dt,motion,placing=false){
   const length=stair?1.681:room?1.96:3.38,side=stair?.141:room?.31:.46
   const snap=!motion||state.length===undefined
   state.length=snap?length:decay(state.length,length,10.5,dt)
   state.side=snap?side:decay(state.side,side,11,dt)
+  state.placing=snap?+placing:decay(state.placing??0,+placing,12,dt)
+  if(state.placing<.001)state.placing=0
 }
 const rgb=a=>new V3((a>>16)/255,((a>>8)&255)/255,(a&255)/255)
 
@@ -409,7 +413,7 @@ function objectGeometry(obj){
   }
   if(obj.type==='plot')buildPlot(m,obj)
   if(obj.type==='fruit')drawBerries(m,obj)
-  if(obj.type==='lantern')buildLantern(m)
+  if(isLamp(obj.type))buildLantern(m,obj.type)
   if(obj.type==='cinders'){
     // Low, irregular layers of soot and flaked timber follow the top of
     // each affected fitting. The live plume uses the shared fire material.
@@ -1341,7 +1345,7 @@ export class View {
       }
       this.pos(o.p,o.y,a.position)
       a.rotation.y=-Math.atan2(o.u[1],o.u[0])
-      if(o.type==='lantern'&&dist2(o.p,p)<58**2)lights.push(lanternSource(g,o))
+      if(isLamp(o.type)&&dist2(o.p,p)<58**2)lights.push(lanternSource(g,o))
       if(o.type==='fire')a.children[0].visible=o.until>g.clock&&dist2(o.p,p)<62**2
       if(o.type==='cinders'){
         a.children[0].visible=o.lit
@@ -1445,8 +1449,14 @@ export class View {
     }
     const s=facing(h)
     const framing=this.framing??={}
-    followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving)
-    const offset=g.photo?0:g.shoulder*(framing.side+(room?0:focus*.135))*(1-carMix)
+    // Look past the backpack while lining up small props. Keep the
+    // orbit collision cast and the simulation's placement ray independent.
+    const building=!!g.placement&&g.placement.type!=='board'
+    followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving,building)
+    const placing=g.photo||front||driving||g.focus||g.board||g.dead||g.placement?.type==='board'?0:framing.placing
+    const side=framing.side+(room?0:focus*.135)+placing*(room?.66:1.02)
+    const offset=g.photo?0:g.shoulder*side*(1-carMix)
+    pitch+=placing*clamp(.232-.28*pitch,0,.32)
     const framingLift=this.settings.motion===false?0:transfer?.frame||0
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
@@ -1506,7 +1516,10 @@ export class View {
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
     const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0
-    cam.rotation.set(-pitch,-h,(response?.roll||0)+roll,'YXZ')
+    // Converge on the actual preview, including when a wall shortens
+    // the shoulder offset. Never change the survivor's stored heading.
+    const converge=placing?placing*Math.atan2(offset*k,campDistance+this.camDistance*Math.cos(pitch)):0
+    cam.rotation.set(-pitch,-h+converge,(response?.roll||0)+roll,'YXZ')
     if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
     const angle=this.settings.fov
     const zoom=g.equip.gun?Math.min(angle-19,Math.min(15,angle*.264)+front*6):15
@@ -1700,7 +1713,8 @@ export class View {
     this.crowd.colourPass()
     gl.setRenderTarget(this.frame)
     if(g.placement?.plan?.p&&!g.photo){
-      const preview=this.campPreview??=new CampPreview(this.scene)
+      const preview=this.campPreview??=new CampPreview(this.scene,plan=>
+        this.gear.object(plan.type)||new THREE.Mesh(objectGeometry(plan),this.mat))
       preview.show(this,g.placement.plan)
       try{gl.render(this.scene,cam)}finally{preview.hide()}
     }else gl.render(this.scene,cam)

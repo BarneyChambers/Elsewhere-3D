@@ -6,7 +6,7 @@ import {choiceKey,choiceIntent,resolveChoices,sideTarget,repeatSearch} from './i
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
 import {campContact,campHint,triggerSnare} from './camp-contact.js'
-import {visibleCamp} from './camp-light.js'
+import {visibleCamp,isLamp,lamps} from './camp-light.js'
 import {gameFormat} from './saves.js'
 import {atDestination,boardingGuide,currentJourney,walkFromStand} from './itinerary.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
@@ -714,7 +714,8 @@ export class Game extends Survival{
         if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s)+campHint(this,s),2.7)
         continue
       }
-      const label={wall:'Recover barricade',lantern:'Pack watch lantern',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
+      const label=isLamp(s.type)?'Pack '+lamps[s.type].name.toLowerCase():
+        {wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label+campHint(this,s),2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)

@@ -29,7 +29,7 @@ import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {planCamp,matchesCamp} from './camp-plan.js'
 import {placeCargo} from './mantle.js'
 import {nightWatch,nightRestWarning} from './night-watch.js'
-import {lightRadius} from './camp-light.js'
+import {lightRadius,isLamp} from './camp-light.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipeFor,level,weight,change} from './items.js'
@@ -540,7 +540,7 @@ export class Survival {
   }
   useBuild(s,pack=false){
     if(!this.structures.includes(s)||!campContact(this,s))return false
-    if(pack||['board','wall','snare','lantern'].includes(s.type)){
+    if(pack||isLamp(s.type)||['board','wall','snare'].includes(s.type)){
       if(!this.removeBuild(s))return false
       this.message('Packed '+s.name)
       return true

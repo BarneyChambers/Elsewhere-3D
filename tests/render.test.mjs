@@ -381,6 +381,22 @@ test('the follow camera blends both shoulder and distance through a threshold wi
   assert.equal(state.length,3.38)
 })
 
+test('camp framing eases out to see the footprint and can snap back with camera motion disabled',()=>{
+  const state={}
+  followRoom(state,false,false,1/60,true)
+  assert.equal(state.placing,0)
+  followRoom(state,false,false,1/60,true,true)
+  assert(state.placing>0&&state.placing<.3)
+  for(let i=0;i<50;i++)followRoom(state,true,false,1/60,true,true)
+  assert(state.placing>.999)
+  for(let i=0;i<50;i++)followRoom(state,true,false,1/60,true,false)
+  assert.equal(state.placing,0)
+  followRoom(state,false,false,1/60,false,true)
+  assert.equal(state.placing,1)
+  followRoom(state,false,false,1/60,false)
+  assert.equal(state.placing,0)
+})
+
 test('six local lamps fade in place across a sector rebase and never jump to a new position at full strength',()=>{
   const pool=new LampPool(),vectors=()=>({value:Array.from({length:6},()=>new Vector4())})
   const u={pools:vectors(),paintLight:vectors(),lampBounds:vectors(),day:{value:0}}

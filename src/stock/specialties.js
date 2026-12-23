@@ -72,7 +72,7 @@ export const specialties={
     [3,{lens:1,cloth:1}],[1,{binoculars:1,book:1}]]),
   crossing:line('Ferry departure lounge',{ferryStub:8,tideTable:2,water:4,postcard:3,travelDrops:3,baggageTag:3},.17,[
     [4,{sandwich:1,juice:1}],[1,{tideTable:1,compass:1}]]),
-  marine:line('Boat stores',{tideTable:4,line:6,braid:4,gloves:3,compass:1,water:4,radio:1,driedfish:3,shipLight:3,signalFlag:3,canvasRoll:3},.24,[
+  marine:line('Boat stores',{tideTable:4,line:6,braid:4,gloves:3,compass:1,water:4,radio:1,driedfish:3,shipLight:3,signalFlag:3,canvasRoll:3,markerLamp:1},.24,[
     [5,{line:1,worms:2}],[1,{radio:1,cell:2}]]),
   aquarium:line('Aquarium stores',{fish:3,water:5,cloth:3,parts:3,wire:4,gloves:2,aerator:4},.2,[
     [5,{fish:1,gloves:1}],[1,{pane:2,parts:1}]]),
@@ -94,13 +94,13 @@ export const specialties={
     [5,{parts:2,wire:1}],[1,{toolroll:1,bell:1}]],'cycles'),
   paint:line('Paint workshop',{rag:7,cloth:5,gloves:3,soap:3,tape:4,scrap:2,patchedApron:3,rollerSet:4},.22,[
     [3,{gloves:1,rag:2}],[1,{soap:1,tape:2}]],'repair'),
-  roadside:line('Service station',{fuelSlip:3,repairOrder:2,fuel:6,water:4,service:2,parts:4,rag:4,roadbook:1,dentedFlash:3,tailLight:2,loomBundle:3,flashingBeacon:2},.23,[
+  roadside:line('Service station',{fuelSlip:3,repairOrder:2,fuel:6,water:4,service:2,parts:4,rag:4,roadbook:1,dentedFlash:3,tailLight:2,loomBundle:3,flashingBeacon:2,markerLamp:3},.23,[
     [4,{fuel:1,rag:2}],[1,{jack:1,spare:1}]],'auto'),
   mill:line('Mill stores',{flourOrder:4,flour:9,barley:5,cornmeal:5,wheat:6,rye:3,oats:3,rawBarley:3,wood:4,cloth:3,thread:2,gloves:1,flourSacks:4},.23,[
     [5,{flour:2,cloth:1}],[3,{cornmeal:1,barley:1}],[1,{gloves:1,wood:2}]],'farm'),
-  timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1,packingCase:2,palletEnds:4,oldClamp:3},.26,[
+  timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1,packingCase:2,palletEnds:4,oldClamp:3,workLight:1},.26,[
     [6,{wood:3}],[1,{gloves:1,wrench:1}]],'farm'),
-  electrical:line('Electrical stores',{powerPermit:3,wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3,mainsCord:2,retiredMeter:3,fuseBoard:2,wireCoil:3,powerStation:1},.23,[
+  electrical:line('Electrical stores',{powerPermit:3,wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3,mainsCord:2,retiredMeter:3,fuseBoard:2,wireCoil:3,powerStation:1,workLight:1},.23,[
     [6,{wire:2,tape:1}],[2,{fuse:1,parts:2}],[1,{batterycase:1,cell:2}]],'repair'),
   pottery:line('Ceramics studio',{clay:9,sand:4,unfired:2,crock:1,cloth:3},.22,[
     [5,{clay:2,sand:1}],[1,{crock:1,linen:1}]]),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene} from 'three'
+import {Scene,Mesh,MeshBasicMaterial,BoxGeometry,Vector3} from 'three'
 import {world,flat,aimAt} from './fixture.mjs'
 import {campRequest,confirmCamp,matchesCamp,planCamp,refreshCamp} from '../src/camp-plan.js'
 import {CampPreview} from '../src/camp-preview.js'
@@ -132,4 +132,40 @@ test('one reusable preview renders exact world dimensions, then hides and releas
   ghost.dispose()
   assert.equal(count,5)
   assert.equal(scene.children.length,0)
+})
+
+test('the placement sample keeps world scale, reuses the mesh and leaves world materials and effects alone',()=>{
+  const scene=new Scene(),g=site(),material=new MeshBasicMaterial()
+  let made=0,freed=0,deleted=0
+  material.addEventListener('dispose',()=>deleted++)
+  const ghost=new CampPreview(scene,({w,h,d})=>{
+    const sample=new Mesh(new BoxGeometry(w,h,d),material)
+    sample.layers.enable(1)
+    sample.layers.enable(2)
+    sample.geometry.addEventListener('dispose',()=>freed++)
+    sample.add(new Mesh(sample.geometry,material))
+    made++
+    return sample
+  })
+  const view={pos:([x,z],y,target)=>target.set(x,y,z)}
+  for(const type of ['markerLamp','workLight','lightMast','lantern','wall','fire']){
+    g.bag[type]=1
+    for(const turn of [0,1,4,8]){
+      const plan=preview(g,type,turn)
+      ghost.show(view,plan)
+      const body=ghost.sample
+      assert.equal(body.layers.mask,1)
+      assert.equal(body.children.length,0)
+      assert(body.getWorldScale(new Vector3()).distanceTo(new Vector3(1,1,1))<1e-6)
+      assert(Math.abs(body.getWorldPosition(new Vector3()).y-plan.y-.012)<1e-6)
+    }
+    ghost.hide()
+    assert.equal(made,freed+1)
+  }
+  ghost.dispose()
+  assert.equal(made,6)
+  assert.equal(freed,6)
+  assert.equal(deleted,0)
+  assert.equal(scene.children.length,0)
+  material.dispose()
 })
