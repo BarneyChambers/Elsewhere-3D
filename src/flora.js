@@ -41,9 +41,11 @@ function leafFan(mesh,a,b,w,c,twist=0,floor=-Infinity,top=Infinity) {
   const n=norm([v[0],.565+.295*v[1],v[2]])
   mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,T.leaf,1,1,n)
 }
-export function onApron(tile,p,radius=1.45){
+export function onApron(tile,p,radius=1.45,groundCover=false){
   const aprons=stationAprons(tile)
   for(let i=0;i<aprons.length;i++){
+    // Rail pads clear grass and weeds without moving saved trees or forage.
+    if(aprons[i].rail&&!groundCover)continue
     const {p:c,u,w,d}=aprons[i],x=p[0]-c[0],z=p[1]-c[1]
     if(Math.abs(x*u[0]+z*u[1])<=w*.5+radius&&Math.abs(z*u[0]-x*u[1])<=d*.5+radius)return true
   }
@@ -311,7 +313,7 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   const sand=tile.playAreas?.some(f=>inShape(p,f))
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
-  const y=tile.h(p),hidden=onApron(tile,p,w*.65)||pavedGarden(tile,p)||
+  const y=tile.h(p),hidden=onApron(tile,p,w*.65,true)||pavedGarden(tile,p)||
     tile.stoneWells?.some(ring=>contains(p,ring))||tile.houseYards?.some(yard=>yardStone(yard,p))
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
