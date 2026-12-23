@@ -1,5 +1,6 @@
 import {add,at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {exchangeFrame} from './russian-tower-frames.js'
 
 // The first collar reserves the same roof space as the original mechanical
 // plant. The upper profiles stay inside it, including the projecting light.
@@ -16,6 +17,7 @@ export function exchangeCrown(a,p,plan,levels){
   layer(.052,1,T.louver,ink)
   layer(.067,1,T.tube,light)
   layer(.109,.941,T.metal,trim)
+  if(exchangeFrame(cap,a,levels,h,sign,layer))return cap
   if(v===0){
     // A long glazed chisel with a second, higher standing seam.
     const cut=sign<0?-.727:.727,b=sign<0?.923:.196
