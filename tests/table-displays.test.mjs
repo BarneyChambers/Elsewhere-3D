@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dir,dot,normal} from '../src/geo.js'
+import {counterModel} from '../src/item-models/counter.js'
 import {Batch,STRIDE} from '../src/mesh.js'
 import {displayFor,displays,visiblePickup} from '../src/stock/displays.js'
 import {specialties} from '../src/stock/specialties.js'
@@ -58,7 +59,7 @@ function generate(room,scene){
 }
 
 test('every visible item has one pickup, a source description and a bounded, removable model at different rotations',()=>{
-  assert.ok(shown.size>=59)
+  assert.ok(shown.size>=300)
   for(const [line,{label,ids}] of Object.entries(displays))for(const id of ids){
     assert.ok(sourceIndex().get(id).get('On tables').has(label),id)
     assert.ok(items[id]&&!restricted(id)&&!items[id].exclusive,id)
@@ -88,6 +89,42 @@ test('every visible item has one pickup, a source description and a bounded, rem
     }
   }
   assert.equal(silhouettes.size,shown.size+1)
+})
+
+test('small goods retain a bounded surface mesh and private stock or oversize items cannot be displayed',()=>{
+  for(const id of ['filmFlash','clockWorks','chilliSeeds','teaBrew','pumpkinPie','repairOrder','oldClamp']){
+    const m=counterModel(id)
+    assert.ok(m?.data?.length,id)
+    assert.equal(counterModel(id),m)
+    assert.ok(m.indices.length<=1530,id)
+    let low=Infinity
+    for(let i=0;i<m.data.length;i+=STRIDE){
+      const [x,y,z]=m.data.subarray(i,i+3)
+      assert.ok(Math.abs(x)<.18&&y>=0&&y<.38&&Math.abs(z)<.19,id)
+      low=Math.min(low,y)
+    }
+    assert.equal(low,0,id)
+  }
+  for(const id of ['__proto__','fw010','found_polo','spare','wall','workLight','costume121','ironBell'])
+    assert.equal(counterModel(id),undefined,id)
+})
+
+test('breakfast shops, electronics, restaurants and repair counters remain distinct',()=>{
+  const services={coffee:['latte','coffee','pastry'],bakery:['bread','ryeBread','raisinLoaf'],
+    electronics:['tapeDeck','pagerShell','coilPhone'],restaurant:['menuCard','ratatouille','sandwich'],
+    auto:['repairOrder','carHorn','tailLight'],hardware:['wrench','hingeSet','trayHandle']}
+  for(const [place,expected] of Object.entries(services)){
+    const found=new Set()
+    for(let salt=1;salt<=360;salt++){
+      const room={id:'merchant/'+salt,salt,y:0,fittings:[table]}
+      const f=generate(room,place)
+      found.add(f.pickup)
+      assert.deepEqual(stockFor(f,973),{[f.pickup]:1})
+      assert.ok(!['signalFlag','ammo','ticket','serum','clogs'].includes(f.pickup))
+      assert.equal(displayFor({...room,level:1},'meal'),undefined)
+    }
+    for(const id of expected)assert.ok(found.has(id),place+'/'+id)
+  }
 })
 
 test('the pickup sits inside the footprint of the object that disappears from the real supporting table',()=>{

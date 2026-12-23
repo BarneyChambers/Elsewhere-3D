@@ -1,13 +1,6 @@
-import {salvageModel} from './item-models/salvage.js'
-import {souvenir} from './item-models/souvenirs.js'
-import {finds} from './item-models/finds.js'
-import {costumeBag} from './item-models/costumes.js'
+import {faceUp,goodsBatch} from './item-models/objects.js'
 import {foldedGeometry,foldedMaterial} from './item-models/folded.js'
 import {inventoryGear} from './wardrobe/ratings.js'
-import {pieces} from './item-models/shapes.js'
-import {firstAid} from './item-models/care.js'
-import {supplies} from './item-models/supplies.js'
-import {campBundle} from './item-models/camp.js'
 import {Batch} from './mesh.js'
 import {geometry} from './actors.js'
 import {dist2} from './geo.js'
@@ -16,14 +9,11 @@ import {propMesh} from './field-props.js'
 import {guns} from './field-kit.js'
 import {ordnance} from './ordnance.js'
 import {blades} from './melee-kit.js'
-import {rationBatch} from './food-props.js'
 import {hasDisplayModel} from './display-models.js'
 import {floorDisplay} from './interior-props.js'
 import {weaponMaterial} from './weapon-finish.js'
 
 const field=id=>Object.hasOwn(guns,id)||Object.hasOwn(blades,id)||Object.hasOwn(ordnance,id)
-const flat=new Set(['wristSplint','shinBrace','tonic','feverStrip','herbs','rush','flax','batterycase','bouquet',
-  'carrot','greens','skewers','bacon','sausage','radishToast','toast','oatBar','strawberry','runner','leek','chilli'])
 const equipment=id=>id==='grenade'||id==='sword'||field(id)
 
 // Only a few of the close objects can need the full weapon finish. Use
@@ -46,13 +36,9 @@ export function detailDrops(placed,p){
 }
 
 export function objectBatch(id){
-  if(items[id]?.group==='Provisions')return rationBatch(id)
-  const m=new Batch(),k=pieces(m)
-  if(items[id]?.costume)costumeBag(k,items[id].costume)
-  else if(items[id]?.souvenir)souvenir(k,id)
-  else if(items[id]?.salvage)salvageModel(k,id)
-  else if(hasDisplayModel(id))floorDisplay(m,id)
-  else if(!firstAid(k,id)&&!supplies(m,k,id)&&!campBundle(k,id)&&!finds(k,id))return
+  if(items[id]?.group==='Provisions'||!hasDisplayModel(id))return goodsBatch(id)
+  const m=new Batch()
+  floorDisplay(m,id)
   return m.bake()
 }
 
@@ -72,7 +58,7 @@ export function looseGeometry(id,skeleton,fabric){
     mesh=geometry(raw)
   }
   if(tool)mesh.rotateZ(Math.PI/2).rotateY(Math.PI/2)
-  else if(flat.has(id)||id.endsWith('Seeds'))mesh.rotateX(-Math.PI/2)
+  else if(faceUp(id))mesh.rotateX(-Math.PI/2)
   mesh.computeBoundingBox()
   const {min,max}=mesh.boundingBox
   mesh.translate(-(max.x+min.x)/2,.006-min.y,-(max.z+min.z)/2)

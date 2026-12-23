@@ -6,32 +6,72 @@ import {stockVenue} from './workwear.js'
 // the surrounding stock, but only the small things that fit on a table.
 // Each listed item has an equal share of that department's displays.
 const shown={
-  optician:'lens',dentist:'gauze coldPack',paediatric:'comfortTin plasters',ambulance:'fieldPad foilSheet',
-  prescriptions:'travelDrops gauze',veterinary:'gauze',watches:'watch',art:'postcard slides',
-  photography:'slides',cinema:'soda chocolate',theatre:'thread sewing',strings:'cassette',jazz:'cassette soda',
-  sanctuary:'book letter',library:'book diary',sorting:'letter parcel',terminal:'ticket postcard',
-  coachHall:'postcard',flightHall:'postcard',crossing:'water postcard',
-  freight:'parcel tape',ramp:'tape letter',radar:'cell compass',astronomy:'lens slides',
-  marine:'compass line',aquarium:'water',alpine:'heatPouch fieldTonic',sports:'boostGel coldPack muscleRub',
-  dance:'ankleWrap coldPack',boxing:'fingerTape coldPack',pool:'soap muscleRub',games:'dice soda',
-  billiards:'eightball',bicycle:'bell',paint:'tape',roadside:'roadbook water',mill:'flour oats',
-  timber:'braid',electrical:'cell fuse wire',pottery:'crock',haberdashery:'sewing thread',laundry:'soap',
-  footwear:'thread',produce:'apple tomato lemon',orchard:'apple pear marmalade',dairy:'milk cheese',apiary:'honey',
-  greenhouse:'seed',stables:'carrot',seafood:'tuna lemon',smokehouse:'sausage matches',cold:'milk cheese',
-  cannery:'beans tuna sweetcorn',deli:'cheese tomato',takeaway:'soda',sweets:'chocolate honey',gelato:'milk chocolate'
+  optician:'lens eyeChart book cloth',dentist:'dentalCard gauze coldPack wrap soap',
+  paediatric:'shiftSheet book bandage comfortTin plasters water',ambulance:'shiftSheet fieldPad rescueRoll ribBrace shinBrace foilSheet',
+  prescriptions:'rxSlip tonic salve gauze bandage feverStrip tablets travelDrops ankleWrap',
+  veterinary:'petCard gauze herbs wrap soap',watches:'watch cell clockWorks twinBell parts',
+  art:'postcard slides galleryGuide diary paintFrame',photography:'slides photoSlip slideProjector filmFlash postcard',
+  cinema:'soda chocolate crackers boxStub juice',theatre:'thread sewing playbill perfume tornCurtain balletSkirt',
+  strings:'setList cassette tinSpeaker oldHeadset stageMic',jazz:'cassette soda gigPass juice lemon stageMic',
+  sanctuary:'book letter bouquet water',library:'libraryCard book diary letter postcard',
+  sorting:'letter parcel parcelSlip waybill postcard tape',terminal:'ticket postcard sandwich water roadbook',
+  coachHall:'coachPass postcard travelDrops crackers',flightHall:'boardingPass postcard travelDrops baggageTag',
+  crossing:'ferryStub tideTable water postcard baggageTag',freight:'parcel tape waybill packingCase canvasRoll',
+  ramp:'tape letter waybill radio',radar:'cell compass radio weatherCard weatherVane',
+  astronomy:'lens slides starChart book brokenScope',marine:'compass line tideTable shipLight markerLamp radio braid',
+  aquarium:'water aerator parts',alpine:'heatPouch fieldTonic trailMap trailcakes compass foilSheet',
+  sports:'boostGel coldPack muscleRub water ankleWrap wrap',dance:'danceCard ankleWrap coldPack balletSkirt thread',
+  boxing:'boutCard fingerTape coldPack chestWrap wristSplint water',pool:'swimPass soap muscleRub cloth water',
+  games:'dice soda prizeStrip coins chocolate',billiards:'eightball dice soda coins crackers',
+  bicycle:'bell tyreTag wrench cycleLight hubDynamo parts',paint:'tape rag patchedApron rollerSet',
+  roadside:'roadbook water fuelSlip repairOrder dentedFlash tailLight flashingBeacon',
+  mill:'flourOrder flour cornmeal wheat barley rye oats rawBarley flourSacks',timber:'braid oldClamp palletEnds',
+  electrical:'cell fuse wire powerPermit mainsCord retiredMeter fuseBoard wireCoil',
+  pottery:'clay sand unfired crock',haberdashery:'patternBook sewing thread cloth linen offcutBox darnKit',
+  laundry:'laundrySlip soap cloth coins linenBundle',footwear:'thread rag oldGaiters',
+  produce:'apple tomato lemon beetroot radish parsnip leek cabbage spinach cauliflower broccoli cucumber aubergine courgette pepper chilli pumpkin runner strawberry pear plum peach fig guava onion greens carrot potato mushroom',
+  orchard:'apple pear marmalade grapes plum peach fig guava juice',dairy:'milk cheese eggs butter cream',
+  apiary:'honey crock empty herbs',greenhouse:'seedList seed herbs compost beetrootSeeds radishSeeds parsnipSeeds leekSeeds cabbageSeeds spinachSeeds cauliflowerSeeds broccoliSeeds cucumberSeeds aubergineSeeds courgetteSeeds pepperSeeds chilliSeeds pumpkinSeeds strawberrySeeds',
+  stables:'petCard carrot braid water',seafood:'tuna lemon freshfish fish driedfish tideTable',
+  smokehouse:'sausage matches bacon driedfish',cold:'milk cheese steak freshfish chicken cream',
+  cannery:'beans tuna sweetcorn chickpeas peaches empty tomato',deli:'menuCard cheese sandwich bread tomato oil vinegar nuts walnuts hazelnuts dates pineNuts',
+  takeaway:'menuCard soda sandwich potato sausage',sweets:'chocolate honey shortbread sugar cocoa pastry tart nuts',
+  gelato:'milk chocolate lemon berries sugar cream cocoa'
 }
 const stand=(label,ids)=>({label,ids:ids.split(' ')})
 export const displays={
   ...Object.fromEntries(Object.entries(shown).map(([key,ids])=>[key,stand(specialties[key].name,ids)])),
-  reception:stand('Public desks','letter book'),mall:stand('Shopping centre','letter tape'),
-  patrol:stand('Police station','radio cell'),rescue:stand('Fire station','fieldPad foilSheet'),
-  garage:stand('Repair garage','wire fuse'),guest:stand('Hotel','soap travelDrops'),
-  barber:stand('Barber and salon','soap'),grain:stand('Grain stores and drying houses','oats braid')
+  reception:stand('Public desks','letter book coilPhone pagerShell'),
+  mall:stand('Shopping centre','letter tape tillRoll postcard'),
+  patrol:stand('Police station','radio cell pagerShell dentedFlash'),
+  rescue:stand('Fire station','fieldPad foilSheet rescueRoll breather'),
+  garage:stand('Repair garage','wire fuse dashboardClock carHorn tailLight toolbox service repairOrder'),
+  guest:stand('Hotel','soap travelDrops postcard water'),
+  barber:stand('Barber and salon','soap perfume cloth'),
+  grain:stand('Grain stores and drying houses','oats braid barley flourOrder wheat cornmeal'),
+  breakfast:stand('Coffee shop','latte teaBrew coffee milkTea hotCocoa honeyTea pastry shortbread oatBar peachOats berryCream brew honeySandwich crumble'),
+  bakehouse:stand('Bakery','bread yeast flatbread ryeBread cornbread raisinLoaf crispbread pastry tart pie brownie courgetteCake pumpkinPie rolls'),
+  butcher:stand('Butcher','steak bacon chicken sausage'),
+  pantry:stand('Grocery','apple orange coconut chestnuts cereal oats rice pasta lentils splitPeas nutSpread blackTea spices salt paste yeast stockCube raisins honey pickles rapeseed'),
+  bar:stand('Pub','juice brew lemonade milk water soda grapeJuice nuts crackers baconRoll sausage pie'),
+  diner:stand('Restaurant','sandwich menuCard toast omelette skillet stew soup roast chickenSoup curry peaSoup polenta roastRoots ratatouille skewers stuffedPeppers slaw bread gardenSalad soupPumpkin pastaBake pudding'),
+  parts:stand('Hardware shop','trayHandle hingeSet wrench parts oldClamp repairOrder tape wire'),
+  audio:stand('Electronics','tapeDeck stageMic filmFlash deskFan cell doorChime coilPhone pagerShell oldHeadset fuseBoard radio'),
+  offices:stand('Office','letter diary coilPhone book tape deskFan'),
+  letterDesk:stand('Home writing desk','letter diary postcard tape parcel parcelSlip'),
+  musicDesk:stand('Home stereo','radio tapeDeck cassette tinSpeaker oldHeadset cell wire'),
+  laboratory:stand('Laboratory','diary lens slides wire cell'),
+  travel:stand('Traveller’s home','roadbook postcard camera baggageTag water travelDrops'),
+  growers:stand('Home potting table','seed radishSeeds bouquet seedList compost pumpkinSeeds chilliSeeds herbs')
 }
 
 const local={police:'patrol',fire_station:'rescue'}
 const venues={mall:'mall',oast:'grain',gambrel:'grain',spares:'garage'}
-const services={civic:'reception',salon:'barber',hotel:'guest'}
+const services={
+  civic:'reception',salon:'barber',hotel:'guest',coffee:'breakfast',bakery:'bakehouse',butcher:'butcher',
+  grocery:'pantry',pub:'bar',restaurant:'diner',hardware:'parts',auto:'garage',electronics:'audio',radio:'musicDesk',
+  office:'offices',letters:'letterDesk',laboratory:'laboratory',traveller:'travel',garden:'growers'
+}
 const lookup=(table,key)=>Object.hasOwn(table,key)?table[key]:null
 
 export function displayFor(room,place){

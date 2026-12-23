@@ -15,8 +15,7 @@ const drinks=['water','waterjar','dirty','soda','juice','milk','lemonade','grape
 export const sip=id=>drinks.includes(id)||mug(id)
 export const gripOffset=id=>mug(id)?.071:id==='soda'?.069:sip(id)?.129:.058
 const recipes=[marketProduce,packed,dishes,garnish,cupboard]
-export function rationBatch(id){
-  const m=new Batch()
+export function rationBatch(id,m=new Batch()){
   if(cropModel(m,id)||drawServing(m,id)||wildModel(m,id))return m.bake()
   const k=pieces(m)
   for(const draw of recipes)if(draw(k,id))break

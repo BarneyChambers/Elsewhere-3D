@@ -1,7 +1,8 @@
 import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
 import {displayFor} from './stock/displays.js'
 import {items} from './items.js'
-import {drawDisplay} from './display-models.js'
+import {drawDisplay,hasDisplayModel} from './display-models.js'
+import {counterModel,putOnCounter} from './item-models/counter.js'
 import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
 import {surfaces} from './furnishings.js'
@@ -32,6 +33,7 @@ function surface(m,f,y,r){
   const axis=a=>a?add([u[0]*Math.cos(a),u[1]*Math.cos(a)],v,Math.sin(a)):u
   return {
     point:p,
+    goods:(id,x,z)=>putOnCounter(m,p(x,z),u,y,id),
     triangle:(x,z,b,w,h,c)=>m.tri(at(p(x-w/2,z),y+b),at(p(x+w/2,z),y+b),at(p(x,z),y+b+h),c),
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
@@ -497,7 +499,16 @@ const offset=[-.207,.042]
 function workplaceDisplay(s,style,r,empty,shown,line){
   // Leave props to the right in place when the object on the left goes.
   const {scene,ink,spot}=style
-  if(['terminal','marine','alpine','roadside','radar'].includes(line))travel(s,.376,-.018,ink,true)
+  if(['bakehouse','butcher','pantry','produce','seafood','deli'].includes(line))market(s,'butcher',ink,r,true)
+  else if(['diner','breakfast','bar','takeaway','gelato'].includes(line))placeSetting(s,.323,.016,ink)
+  else if(['terminal','marine','alpine','roadside','radar','travel'].includes(line))travel(s,.376,-.018,ink,true)
+  else if(line==='growers')flowers(s,.31,-.02,spot,r)
+  else if(line==='letterDesk')correspondence(s,.326,.019,ink)
+  else if(line==='musicDesk'){
+    s.flat(.315,.019,.003,.396,.321,paper,T.paper,-.048)
+    for(let i=0;i<4;i++)s.flat(.262,-.084+i*.039,.005,.21-i*.025,.007,dark)
+    mug(s,.497,.097,spot)
+  }
   else if(['pool','sports','dance','boxing'].includes(line))linens(s,.326,-.045,spot)
   else if(line==='billiards'){
     for(const sign of [-1,1]){
@@ -516,7 +527,10 @@ function workplaceDisplay(s,style,r,empty,shown,line){
     s.box(.404,-.023,.006,.16,.014,.014,ink,T.slab,.24)
   }else if(['clothes','hotel','pavilion'].includes(scene))linens(s,.348,-.039,ink)
   else mug(s,.425,-.029,spot)
-  if(!empty)drawDisplay(s,shown,...offset)
+  if(!empty){
+    if(hasDisplayModel(shown))drawDisplay(s,shown,...offset)
+    else s.goods(shown,...offset)
+  }
 }
 
 export function dressFurniture(m,room,style,empty=false,shown=room.display?.item){
@@ -569,7 +583,7 @@ export function dressFurniture(m,room,style,empty=false,shown=room.display?.item
       else hardbacks(s,-.57,-.067,ink,r)
       if(r()<.65)mug(s,.674,.093,spot)
     }else if(type==='bench'||type==='table'||type==='dining'){
-      if(f===focus&&room.display?.line&&(empty||shown===room.display.item||shown==='spoiled'))workplaceDisplay(s,style,r,empty,shown,room.display.line)
+      if(f===focus&&room.display?.line&&(empty||hasDisplayModel(shown)||counterModel(shown)))workplaceDisplay(s,style,r,empty,shown,room.display.line)
       else if(f===focus&&scene==='meal'&&homeKitchen(room))homeMeal(m,f,room.y+height,style,empty)
       else if(f===focus)firstTable(s,style,r,empty)
       else if(others++<6&&r()>(style.sparse?.65:.29)){
