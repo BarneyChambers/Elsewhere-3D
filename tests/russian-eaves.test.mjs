@@ -11,6 +11,7 @@ import {districtOutline} from '../src/neighbourhood-view.js'
 import {streetFeatures} from '../src/street-lots.js'
 import {joinery} from '../src/russian-verges.js'
 import {sweptCottage,endBoards,sweptEnds} from '../src/russian-eaves.js'
+import {upperBay} from '../src/russian-upper-bays.js'
 import {Land} from '../src/tiles.js'
 
 const house={quarter:{region:'ru',district:'timber',form:'cottage'},seed:327,block:101,
@@ -85,5 +86,43 @@ test('wooden lean-to and masonry gambrel retain every far corner on two generate
     }
     assert.deepEqual(frames[1],frames[0])
     assert.deepEqual(frames[2],frames[0])
+  }
+})
+
+test('cross gables shelter whole upper windows without projecting into a tight lane or meeting the walking pitch',()=>{
+  const plan=roof('skillion'),w={...end,index:0,dy:3.3,levels:2,len:13.5,cols:5,u:[1,0],out:[0,1],q:(x,z=0)=>[x,z]}
+  for(const patch of [{levels:1},{dy:3.06},{gap:1.74},{cols:2},{index:3,u:[0,1]}])
+    assert(!upperBay({...w,...patch},plan,house,[]))
+  assert(!upperBay(w,plan,house,[[[0,0],[10,2.12]]]))
+  for(const cols of [3,4,5,7])for(const gap of [1.78,2.15]){
+    const len=cols*2.7,t={...w,len,cols,gap}
+    const b=upperBay(t,plan,house,[])
+    assert(b&&b.lift<plan.rise)
+    const draw=C=>{
+      const tile={base:new C(),near:new C()}
+      sweptEnds(t,plan,house,joinery(house),t.top,p=>p,(...args)=>tile.base.quad(...args),tile)
+      return tile
+    }
+    const tile=draw(Batch),layout=draw(BatchLayout)
+    for(const layer of ['base','near']){
+      const {data,indices}=tile[layer].bake()
+      assert(indices.length>0&&data.every(Number.isFinite))
+      assert.equal(layout[layer].n,data.length/STRIDE)
+      assert.equal(layout[layer].indices.length,indices.length)
+      for(let j=0;j<indices.length;j+=3){
+        const v=Array.from(indices.subarray(j,j+3),k=>data.subarray(k*STRIDE,k*STRIDE+3))
+        for(const [x,y,z] of v){
+          assert(x>0&&x<len&&z>=0&&z<gap*.5)
+          assert(y<t.top+plan.rise&&y>t.top-t.dy+.174)
+          if(y>t.top)assert(z>.363)
+        }
+        const y=v.map(p=>p[1]-t.top+t.dy)
+        if(Math.max(...y)<=.81||Math.min(...y)>=2.51)continue
+        for(let k=0;k<cols;k++){
+          const x=v.map(p=>p[0]-(k+.5)*2.7)
+          assert(Math.min(...x)>.84||Math.max(...x)<-.84)
+        }
+      }
+    }
   }
 })

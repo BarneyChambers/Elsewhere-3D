@@ -1,3 +1,4 @@
+import {rowHood} from './chinese-row-doors.js'
 import {unitBays,unitGallery,unitLanding} from './chinese-walkups.js'
 import {estateCap} from './chinese-estate-caps.js'
 import {estateWings,balconyBase,beamDrop} from './chinese-estate-wings.js'
@@ -93,7 +94,7 @@ function stack(tile,a,w,plan,bay){
   if(first>=levels)return
   if(bay.enclosed)return unitGallery(tile,w,plan,bay,first)
   const m=tile.base,n=tile.near
-  if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m)
+  if(tall)estateFrame(w,plan,bay,y+dy*first-.1,m,null,n)
   else frames(tile,a,w,plan,bay,y+dy*first-.1)
   if(tall||a.quarter.form==='walkup')lowerGallery(tile,a,w,plan,bay,first)
   const glass=phase%3!==0&&!older
@@ -128,7 +129,7 @@ function stack(tile,a,w,plan,bay){
 // Street-facing communal entry. The tenant gets the frontage when the
 // ground storey is leased. Keep the original threshold and number plate.
 function unitGate(tile,a,w,scheme){
-  const {q,u,y,mid,dw,len,number,flip,gap}=w
+  const {q,u,y,mid,dw,len,gap}=w
   const {masonry,older,band}=scheme
   if(!w.front||w.dock||gap<.42)return
   if(w.store){
@@ -141,6 +142,10 @@ function unitGate(tile,a,w,scheme){
   const width=Math.min(dw+(older?.965:1.732),2*Math.min(mid,len-mid,space)-.061)
   const depth=Math.min(gap-.071,older?.788:1.193)
   if(width<dw+.183||depth<.284||w.dy<2.9)return
+  if(rowHood(tile,a,w,width,depth)){
+    entryPlate(tile,w,width,depth,older)
+    return width
+  }
   const n=tile.near,m=tile.base
   if(scheme.tall||a.quarter.form==='walkup'){
     entranceCap(tile,w,scheme,width,depth)
@@ -167,6 +172,11 @@ function unitGate(tile,a,w,scheme){
       for(let j=0;j<4;j++)n.panel(q(x,.244),u,y+1.95+j*.092,.139,.023,a.ink,T.metal)
     }
   }
+  entryPlate(tile,w,width,depth,older)
+}
+
+function entryPlate(tile,w,width,depth,older){
+  const {q,u,mid,dw,y,number,flip,gap}=w,m=tile.base,n=tile.near
   if(!older&&tile.label&&gap>.56){
     const k=mid-dw*.5-.118
     n.box(q(k,.271),y+1.194,.172,.412,.071,0x323737,T.metal,u,true)
@@ -261,8 +271,9 @@ export function housingWall(tile,f,a,w){
   if(w.gap>.235)pilasters(tile,a,w,plan)
   if(landing)unitLanding(tile,w,plan)
   for(const bay of plan.stacks)stack(tile,a,w,plan,bay)
+  let cover
   if(w.front||(w.store&&w.plaza)){
-    unitGate(tile,a,w,plan)
+    cover=unitGate(tile,a,w,plan)
     community(tile,w,plan)
     if(w.open&&w.store)streetSigns(tile,a,w)
   }
@@ -281,7 +292,8 @@ export function housingWall(tile,f,a,w){
     const width=wings?wings.pier:.133
     for(const s of sides){
       const edge=x+s*(step*.5-(wings?width*.5+.03:.136))
-      tile.base.panel(q(edge,.207),u,low,width,run,wings?dark:band,T.slab)
+      const stone=!wings||plan.order===1&&s===(phase%2?1:-1)
+      tile.base.panel(q(edge,.207),u,low,width,run,stone?band:dark,T.slab)
       const jamb=wings?edge-s*width*.5:edge
       tile.base.wall(q(jamb,.015),q(jamb,.208),low,run,dark,T.slab)
     }
@@ -301,7 +313,8 @@ export function housingWall(tile,f,a,w){
       tile.near.panel(q(x,.158),u,base-.127,span,.139,band,T.slab)
       tile.near.panel(q(x,.163),u,head+.013,span,.089,older?a.ink:masonry,T.metal)
       tile.near.flat(q(x,.089),u,head+.014,span,.153,a.ink,T.metal)
-      if(older&&w.gap>.813&&(!w.front||!w.store)&&(level+cut.k*5+phase)%4<2&&head+.267<w.top-.112){
+      const sheltered=cover&&!level&&Math.abs(x-w.mid)<(span+cover)*.5+.047
+      if(!sheltered&&older&&w.gap>.813&&(!w.front||!w.store)&&(level+cut.k*5+phase)%4<2&&head+.267<w.top-.112){
         const dye=[0x467782,0x6e958c,0x99483c,0x2d6278][(cut.k+phase)%4]
         hood(tile,w,x,span,head,.552+.053*(phase%4),dye)
       }

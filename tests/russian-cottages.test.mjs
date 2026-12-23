@@ -106,6 +106,30 @@ test('estate rows, apartment walkups and a market café keep only surveyed stree
   }
 })
 
+test('an asymmetric cottage keeps its surveyed brick chimney through changes of distance',()=>{
+  const world=new World(seed,{cacheScale:.06}),land=new Land(world)
+  const cases=[
+    ['p1/1183/571/b1b4zdpu~baab/lot6-8',145148,70015,'gambrel','pots'],
+    ['p1/1183/571/b1b4zdpu~baab/lot0-4',145148,70015,'mansard','stack'],
+    ['p1/1183/571/bnwpwlx~aabbb/lot5-6',145152,70017,'saltbox','stack']
+  ]
+  for(const [id,x,z,shape,kind] of cases){
+    const tile=land.generate(x,z,0,'explore'),box=centerBox(tile.origin,160)
+    const room=tile.rooms.find(r=>r.id===id)
+    const full=survey(world,streetFeatures(world,box,19),id,tile.origin,room.top)
+    assert.equal(full.plan.shell.shape,shape)
+    assert.equal(fabricFor(full.f.tags).outlet,kind)
+    assert.equal(full.loft,undefined)
+    assert.equal(full.points.length,8)
+    assert.equal(full.indices.length,30)
+    inMesh(tile.base.data,full.points)
+    for(const zoom of [14,16]){
+      const distant=survey(world,streetFeatures(world,box,zoom),id,tile.origin,room.top)
+      assert.deepEqual(distant.points,full.points)
+    }
+  }
+})
+
 test('hipped cottages and folded town wings keep the valley returns on the surveyed roof',()=>{
   const world=new World(seed,{cacheScale:.06})
   for(const [id,p] of [['p2/1838/5500/b1tat683/lot2-7',[7683298,22989956]],

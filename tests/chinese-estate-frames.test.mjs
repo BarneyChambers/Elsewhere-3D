@@ -100,3 +100,39 @@ test('night strips stay on the supporting concrete at street, district and outer
     }
   }
 })
+
+test('short terrace lenses remain legible at 150 m without enlarging the lit area',()=>{
+  for(let order=0;order<3;order++)for(const levels of [11,15,18]){
+    const w=wall(levels,false),plan=gardenBays(finish(order,levels),w)
+    let headers=0
+    for(const bay of plan.stacks){
+      const m=new Batch(p),n=new Batch(p)
+      estateFrame(w,plan,bay,y+dy-.1,m,null,n)
+      const rows=baked(m)
+      let area=0,count=0
+      for(let i=0;i<rows.length;i+=4){
+        if(rows[i][3]!==T.tube)continue
+        const width=Math.abs(rows[i+1][0]-rows[i][0])
+        const high=rows[i+2][1]-rows[i][1]
+        area+=width*high
+        count++
+        if(rows[i][1]<w.top)continue
+        headers++
+        // One pixel at 150 m in a 492-line, 36-degree projection.
+        assert.ok(high*246/Math.tan(Math.PI/10)/150>1)
+        assert.ok(width<bay.span-.23)
+        if(width>1.22){
+          const bars=baked(n)
+          assert.equal(bars.length,4)
+          assert.ok(bars.every(([x,h,z])=>Math.abs(x-(rows[i][0]+rows[i+1][0])*.5)<.054&&
+            h>=rows[i][1]&&h<=rows[i+2][1]&&z>rows[i][2]&&z<w.gap))
+        }
+      }
+      const jamb=order===2?0:.139*(plan.upper*dy-.989)
+      const beam=order===0?0:.142*(bay.span-.302)
+      assert.ok(area<jamb+beam)
+      assert.ok(count<=(order===1?2:1))
+    }
+    assert.equal(headers,order===0?2:1)
+  }
+})

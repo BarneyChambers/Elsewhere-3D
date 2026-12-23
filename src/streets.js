@@ -16,7 +16,7 @@ import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} f
 import {poster} from './frontage.js'
 import {roadEdge} from './road-edge.js'
 import { T } from './mesh.js'
-import { tree,bush,weeds,rock } from './flora.js'
+import { tree,treeBed,bush,weeds,rock } from './flora.js'
 import { at,add,sub,unit,dir,dist,dist2,dot,area,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
 
 export function align(tile,p) {
@@ -384,17 +384,6 @@ function inPullIn(tile,p){
   if(!tile.streets)return false
   tile.pullIns??=tile.streets.lanes.flatMap(l=>[...l.fwdBays||[],...l.revBays||[]])
   return tile.pullIns.some(b=>dist2(b.p,p)<8.35**2)
-}
-
-// A flush soil well with a cast rim supports street planting. Keep
-// the rim within the footway and out of a falling tree's vertex range.
-function treeBed(tile,p,u,space){
-  const n=tile.near,v=normal(u),d=Math.min(.54,space-.01)
-  n.drape(tile,p,u,.021,1.264,2*d-.102,0x534135,T.gravel)
-  for(const s of [-1,1]){
-    n.drape(tile,add(p,v,s*(d-.03)),u,.032,1.363,.06,0x45423c,T.metal)
-    n.drape(tile,add(p,u,s*.654),u,.032,.057,2*d-.12,0x45423c,T.metal)
-  }
 }
 
 function occupyRoad(tile,f,a,b,u,v,s,e,len,k){

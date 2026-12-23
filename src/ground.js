@@ -878,6 +878,21 @@ export function paint(tile,res=1024) {
     else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
   if(beds)paintBeds(ctx,beds,o)
+  for(const stone of tile.homeCourts||[]){
+    const p=path(stone,o)
+    // Recess the contrasting border within the stone so planting and
+    // wheel contact meet the same edge. Paths and roads paint last.
+    p.closePath()
+    ctx.fillStyle=groundColor(paving,stone.tone)
+    ctx.fill(p)
+    if(stone.border){
+      ctx.save()
+      ctx.clip(p)
+      stroke(ctx,p,paving,stone.border===2?.94:.54,stone.tone-52)
+      if(stone.border===2)stroke(ctx,p,paving,.41,stone.tone-7)
+      ctx.restore()
+    }
+  }
   if(tile.houseYards)for(const yard of tile.houseYards)paveYard(ctx,yard,o,groundColor,paving)
   // A river bridge shares this map with the slopes beneath it. Suppress
   // grass in one continuous fill before the deck receives its road finish.

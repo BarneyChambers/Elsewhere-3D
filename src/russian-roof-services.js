@@ -15,27 +15,27 @@ function casing(t,box){
   const wall=render[h>>>9&3],trim=tilework[h>>>12&3]
   const deck=apex-r*[1.19,1.482,1.013][form]
   box(0,0,0,deck-.106*r,1.754,1.252,wall,T.precast)
-  box(0,0,deck-.106*r,deck,1.887,1.383,lead,T.seam)
+  box(0,0,deck-.106*r,deck,1.887,1.383,lead,T.seam,true)
   if(pair){
     // Separate cowls over the two risers, with sky between the caps.
     for(const s of [-1,1]){
       const top=s===sign?apex:apex-r*.217
       box(.407*s,0,deck,top-.176*r,.589,.912,wall,T.slab)
-      box(.407*s,0,top-.176*r,top-.06*r,.542,.863,iron,T.louver)
-      box(.407*s,0,top-.06*r,top,.683,1.016,trim,T.metal)
+      box(.407*s,0,top-.176*r,top-.06*r,.542,.863,iron,T.louver,true)
+      box(.407*s,0,top-.06*r,top,.683,1.016,trim,T.metal,true)
     }
   }else if(aerial){
     // A common television dipole grows from a short duct on a walk-up.
     box(0,0,deck,deck+.361*r,1.297,.827,trim,T.wallTile)
-    box(0,0,deck+.361*r,deck+.466*r,1.371,.91,lead,T.seam)
+    box(0,0,deck+.361*r,deck+.466*r,1.371,.91,lead,T.seam,true)
     box(.248*sign,0,deck+.466*r,apex-.061*r,.073,.073,iron,T.metal)
     box(.248*sign,0,apex-.061*r,apex,1.191,.092,zinc,T.metal)
   }else{
     // A stair-step in the casing keeps a separate service flue clear.
     box(-.198*sign,0,deck,apex-.363*r,1.143,1.031,trim,T.wallTile)
-    box(-.198*sign,0,apex-.363*r,apex-.271*r,1.244,1.103,lead,T.metal)
+    box(-.198*sign,0,apex-.363*r,apex-.271*r,1.244,1.103,lead,T.metal,true)
     box(.611*sign,0,deck,apex-.124*r,.252,.643,wall,T.slab)
-    box(.611*sign,0,apex-.124*r,apex,.351,.725,iron,T.louver)
+    box(.611*sign,0,apex-.124*r,apex,.351,.725,iron,T.louver,true)
   }
   return {deck,wall,trim,aerial,sign}
 }
@@ -81,15 +81,28 @@ export function coveredTank(tile,t,base){
   fittings(tile,t,q,base,plan)
 }
 
+// A lip, louvre and slab on one shaft occupy a fraction of a pixel at
+// distance. Connect the original bottom ring to its real cap, keeping
+// separate shafts, the gap between them and the thin dipole silhouette.
 export function coveredTankOutline(t,point,indices){
   const local=basis(t.p,t.u)
-  casing(t,(x,z,b,top,w,d,c)=>{
-    const ring=rect(local(x*t.r,z*t.r),t.u,w*t.r,d*t.r)
-    const foot=ring.map(p=>point(p,b,c)),head=ring.map(p=>point(p,top,c))
+  let foot,head
+  function close(){
+    if(!foot)return
+    const upper=head.ring.map(p=>point(p,head.y,head.c))
     for(let i=0;i<4;i++){
       const j=(i+1)%4
-      indices.push(foot[i],foot[j],head[j],head[j],head[i],foot[i])
+      indices.push(foot[i],foot[j],upper[j],upper[j],upper[i],foot[i])
     }
-    indices.push(head[3],head[2],head[1],head[1],head[0],head[3])
+    indices.push(upper[3],upper[2],upper[1],upper[1],upper[0],upper[3])
+  }
+  casing(t,(x,z,b,top,w,d,c,skin,lip)=>{
+    const ring=rect(local(x*t.r,z*t.r),t.u,w*t.r,d*t.r)
+    if(!lip){
+      close()
+      foot=ring.map(p=>point(p,b,c))
+    }
+    head={ring,y:top,c}
   })
+  close()
 }

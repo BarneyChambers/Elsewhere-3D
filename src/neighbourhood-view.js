@@ -102,7 +102,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     const nearby=vicinity(f,blocks)
     for(let i=0;i<f.p.length;i++){
       const w=outsideWall(f,i,levels,nearby)
-      if(w)timberOutline(w,roof,a,base+height,origin,vertex,indices)
+      if(w)timberOutline({...w,dy:height/levels},roof,a,base+height,origin,vertex,indices)
     }
     return
   }

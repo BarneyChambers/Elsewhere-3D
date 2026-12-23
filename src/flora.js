@@ -122,6 +122,17 @@ export function cropSpace(tile,p,height=6,minimum=.56){
   }
   return true
 }
+// A flush soil well with a cast rim supports street planting. Keep
+// the rim within the footway and out of a falling tree's vertex range.
+export function treeBed(tile,p,u,space){
+  const n=tile.near,v=normal(u),d=Math.min(.54,space-.01)
+  n.drape(tile,p,u,.021,1.264,2*d-.102,0x534135,T.gravel)
+  for(const s of [-1,1]){
+    n.drape(tile,add(p,v,s*(d-.03)),u,.032,1.363,.06,0x45423c,T.metal)
+    n.drape(tile,add(p,u,s*.654),u,.032,.057,2*d-.12,0x45423c,T.metal)
+  }
+}
+
 export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
@@ -154,7 +165,11 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
     if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null,
       {gathering:treeHarvest(id,tile.seed,bare?'bare':mode)})
-    if(!bed)weeds(tile,p,r,.36,.9,3)
+    if(!bed){
+      const terrace=tile.homeCourts?.find(f=>inShape(p,f))
+      if(terrace)treeBed(tile,p,unit(sub(terrace.p[1],terrace.p[0])),.55)
+      weeds(tile,p,r,.36,.9,3)
+    }
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
@@ -314,7 +329,8 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
   const y=tile.h(p),hidden=onApron(tile,p,w*.65,true)||pavedGarden(tile,p)||
-    tile.stoneWells?.some(ring=>contains(p,ring))||tile.houseYards?.some(yard=>yardStone(yard,p))
+    tile.stoneWells?.some(ring=>contains(p,ring))||tile.houseYards?.some(yard=>yardStone(yard,p))||
+    tile.homeCourts?.some(f=>inShape(p,f))
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
     const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])

@@ -6,6 +6,7 @@ import {scale} from './geo.js'
 import {windowCode,windowStyles} from './horizon-windows.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 import {walkupBays,walkupOutline} from './arabian-walkups.js'
+import {marketRoof} from './arabian-market-roofs.js'
 import {marketEave} from './arabian-souk.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 
@@ -101,6 +102,7 @@ export function courtOutline(f,a,w,origin,vertex,indices,roof){
     }
   }
   w.pitched=!!pitched
+  if(store&&finish.market&&pitched)marketRoof(a,{...w,roof},f,finish,null,{point,face})
   const bays=!store&&walkupBays(a,w,finish)
   if(bays)walkupOutline(w,bays,point,face)
   else rooms(a,w,finish,point,face)
