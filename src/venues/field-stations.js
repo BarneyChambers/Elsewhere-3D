@@ -1,3 +1,4 @@
+import {farmAwning} from './farm-awning.js'
 import {T} from '../mesh.js'
 import {at,TAU} from '../geo.js'
 
@@ -181,7 +182,7 @@ export function fieldFront(tile,site,wall,door){
     }
   }
   if(!front)return
-  const width=Math.min(5.593,Math.max(2.977,title.length*.259+.47),len-.283),depth=timber?1.261:.821
+  const awning=farmAwning(tile,site.model,wall),{span:width,depth}=awning
   box(mid,depth*.5,2.61,width,depth,.113,trim,T.seam)
   box(mid,depth,2.45,width,.173,.533,trim)
   tile.label(q(mid,depth+.092),u,y+2.499,width-.124,.429,title,trim,flip,{ink:white})
@@ -191,5 +192,5 @@ export function fieldFront(tile,site,wall,door){
     if(energy)for(let j=0;j<4;j++)box(x,.246,.114+j*.246,.186,.026,.118,amber,T.mark)
     n.beam(at(q(x,.011),y+3.145),at(q(x,depth),y+2.664),.049,iron,T.metal,6)
   }
-  door.awning={p:q(mid,depth),y:y+2.45,depth,span:width,left:tile.h(q(mid-width/2,depth)),right:tile.h(q(mid+width/2,depth))}
+  door.awning=awning
 }

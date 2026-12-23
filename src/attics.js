@@ -140,12 +140,13 @@ export function atticSurvey(f,plan,face,scene,seed){
   return {lights,chimney,mast}
 }
 
-// Cottage lots keep the street entrance on wall zero even when the
-// overview omits door points. Match planRoom's salt after excluding
-// shops, short frontages and special buildings with a separate survey.
-export function cottageSurvey(f,plan,seed,tenant){
+// Only opt in to lots with their street entrance on wall zero, even
+// when the overview omits door points. Match planRoom's salt after
+// excluding shops and special buildings with a separate survey.
+const houses=['house','detached','semidetached_house']
+export function cottageSurvey(f,plan,seed,tenant,types=houses){
   const t=f.tags
-  if(tenant||t.shop||t.amenity||t.tourism||!['house','detached','semidetached_house'].includes(t.building))return
+  if(tenant||t.shop||t.amenity||t.tourism||!types.includes(t.building))return
   const [a,b]=f.p,size=area(f.p)
   if(dist(a,b)<=2.48||Math.abs(size)<=8||f.wing||f.split||plan.main)return
   const face=normal(unit(sub(b,a)))

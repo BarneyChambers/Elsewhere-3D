@@ -13,6 +13,7 @@ import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
 import {villaOutline} from './arabian-villa-forms.js'
+import {tradingOffice,tradingOutline} from './arabian-trading.js'
 import {boulevardOutline} from './arabian-offices.js'
 import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
@@ -120,9 +121,10 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     return
   }
   const estate=estateApartment(q),walkup=timberWalkup(q)
-  const villa=q.region==='ar'&&q.district==='villas'&&!a.glazed
-  const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
-  const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
+  const villa=q?.region==='ar'&&q.district==='villas'&&!a.glazed
+  const trade=tradingOffice(f,a,levels)
+  const office=trade||q?.region==='ar'&&q.district==='boulevard'&&q.form==='office'
+  const front=villa?villaOutline:trade?tradingOutline:office?boulevardOutline:q?.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
   const low=front===hillOutline&&q.form==='terrace'&&f.tags['roof:shape']==='flat'
   if(front?!villa&&!low&&levels<(office?3:2):!estate||levels<(walkup?3:4))return

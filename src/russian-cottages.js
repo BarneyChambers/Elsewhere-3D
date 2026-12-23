@@ -26,10 +26,11 @@ function dormer(d,a,colour,put,indices){
   }
 }
 
+const apartments=['apartments']
 export function cottageOutline(f,a,plan,seed,top,origin,vertex,indices,tenant){
   const put=(p,h,c,kind=78)=>vertex(p[0]-origin[0],top+h,p[1]-origin[1],c,kind)
   const centre=(plan.finish.outlet||plan.finish.pots)&&outletSurvey(f,plan,seed)
-  const loft=cottageSurvey(f,plan,seed,tenant)
+  const loft=cottageSurvey(f,plan,seed,tenant,a.quarter.form==='walkup'?apartments:undefined)
   const flues=plan.finish.stack?stoveOutline:masonryOutline
   flues(plan,centre,loft?.chimney,put,indices)
   if(loft)for(const d of loft.lights)dormer(d,a,plan.finish.colour,put,indices)

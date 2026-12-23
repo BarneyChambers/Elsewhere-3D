@@ -9,8 +9,8 @@ import {venueSite,overviewVenue} from '../src/venues/sites.js'
 import {roomBatch} from '../src/interior.js'
 
 const examples=[
-  ['Elsewhere',[21819.468,-13099.587],'p1/1/-1~p1/2/0/farm40','weather-station','Instrument store'],
-  ['barney',[16748.331,18405.923],'p0/0/0/river/0/1/bank1/farm47','sawmill','Timber store']
+  ['Elsewhere',[21819.468,-13099.587],'p1/1/-1~p1/2/0/farm40','weather-station','Instrument store','器材库'],
+  ['barney',[16748.331,18405.923],'p0/0/0/river/0/1/bank1/farm47','sawmill','Timber store','Timber store']
 ]
 
 test('a clipped farm survey resolves the same primary operation across sectors and zooms',()=>{
@@ -35,14 +35,15 @@ test('a clipped farm survey resolves the same primary operation across sectors a
 })
 
 test('a storage bay replaces only the duplicate equipment and preserves saved inventory and routes',()=>{
-  for(const [seed,p,farm,id,title] of examples){
+  for(const [seed,p,farm,id,title,inscription] of examples){
     const w=new World(seed),parcel=farm+'/store'
     const current=new Land(w).generate(...p.map(tile),0)
     const room=current.rooms.find(r=>r.id===parcel)
     assert.equal(room.venue,undefined)
     assert.equal(room.storageFor,id)
     assert.equal(room.name,title)
-    assert.ok(current.labels.some(l=>l.text===title))
+    assert.ok(current.labels.some(l=>l.text===inscription))
+    if(inscription!==title)assert.ok(!current.labels.some(l=>l.text===title))
     const stock=room.fittings.find(f=>f.stored)
     assert.equal(stock.machine,id)
     assert.ok(roomBatch(room).data.every(Number.isFinite))
@@ -57,8 +58,8 @@ test('a storage bay replaces only the duplicate equipment and preserves saved in
     assert.ok(old.roofObstacles.length&&!room.roofObstacles)
     const inventory=tile=>tile.containers.filter(c=>c.id.startsWith(parcel+'/'))
     assert.ok(inventory(current).length>1)
-    // The main shelf carries the sign over the door. Only that display
-    // name changes. Even the old per-room shelf and counter keys survive.
+    // The shelf uses the room's catalogue name independently of the
+    // local inscription. Even the old shelf and counter keys survive.
     const expected=inventory(previous).map(c=>c.id===parcel+'/shelf'?{...c,name:title}:c)
     assert.deepEqual(inventory(current),expected)
     const space=new Space(),door=current.doors.find(d=>d.id===parcel)
