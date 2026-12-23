@@ -51,6 +51,8 @@ test('a graded courtyard keeps its entrance, driveway, real floor datum and open
     const datum=grade(centroid(outer)[0])-(res?0:.65)
     const corners=[],top=new Set()
     for(let i=0;i<position.length/3;i++){
+      // Coarse roofs can share the top corners, or use a painted deck.
+      if(colour[i*4+3]===4&&Math.abs(position[3*i+1]-datum-height)<.001)top.add(i)
       if(colour[i*4+3]!==2)continue
       const x=position[3*i]+offset,y=position[3*i+1],z=position[3*i+2]
       const [bay,row,mark,code]=slope.slice(4*i,4*i+4)

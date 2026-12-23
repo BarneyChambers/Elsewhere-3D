@@ -373,7 +373,7 @@ export function panorama(land,origin,res=0,moved){
     }
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const housing=housingStyle(regional,hall||venue)
-    const points=[],holes=[],tops=!res&&!plan.rise?[]:null
+    const points=[],holes=[],tops=!res&&!plan.rise&&!plan.finish?[]:null
     for(const ring of [f.p,...(f.holes||[])]){
       if(ring.length<3)continue
       if(points.length)holes.push(points.length/2)
