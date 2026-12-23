@@ -1,4 +1,4 @@
-import {stations,stationFor,craftPlan} from './craft-plan.js'
+import {stations,stationFor,craftPlan,craftLimit} from './craft-plan.js'
 import {shoppingPlan} from './shopping.js'
 
 // Offer one explicit exchange. A list may contain multiple trips' worth of
@@ -13,7 +13,7 @@ export function nextCraft(g,plan=shoppingPlan(g)){
   for(const {key,recipe:r,count} of plan.steps){
     if(!stationFor(bench,r)||r.fire&&!fire)continue
     const materials=Object.entries(r.cost)
-    let n=Math.min(12,count)
+    let n=Math.min(craftLimit,count)
     for(const [id,q] of materials)n=Math.min(n,Math.floor(((g.bag[id]||0)-(hold.get(id)||0))/q))
     for(;n>0;n--){
       const check=craftPlan(g,r,n,fire,bench)

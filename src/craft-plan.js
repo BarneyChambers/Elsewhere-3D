@@ -4,6 +4,8 @@ import {trades} from './trade-goods.js'
 import {roomFor} from './packing.js'
 import {withinReach,reachRadius} from './vicinity.js'
 
+export const craftLimit=12
+
 // Resolve both stations once for an open catalogue. Check again at the
 // moment of crafting, including for a machine whose loose goods are gone.
 export function stations(g){
@@ -29,7 +31,7 @@ export function stationFor(place,r){
 // Both the menu and the action price the whole exchange. A larger batch can
 // free a stack slot that a single item would leave occupied.
 export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered){
-  if(!r||!Number.isInteger(count)||count<1||count>12)return {reason:'Invalid batch'}
+  if(!r||!Number.isInteger(count)||count<1||count>craftLimit)return {reason:'Invalid batch'}
   const delta={...recovered}
   let missing=0,have=0
   for(const [id,n] of Object.entries(r.cost)){
@@ -49,7 +51,7 @@ export function craftPlan(g,r,count=1,fire=g.atFire,bench,recovered){
   return {r,reason,cold,needsBench,missing,have,total,delta}
 }
 export function maxBatch(g,r){
-  const ceiling=Math.min(12,...Object.entries(r.cost).map(([k,n])=>Math.floor((g.bag[k]||0)/n)))
+  const ceiling=Math.min(craftLimit,...Object.entries(r.cost).map(([k,n])=>Math.floor((g.bag[k]||0)/n)))
   if(ceiling<2)return 0
   const fire=g.atFire,bench=r.bench&&stations(g)
   for(let n=ceiling;n>=2;n--)if(!craftPlan(g,r,n,fire,bench).reason)return n
