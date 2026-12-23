@@ -187,6 +187,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Shape a worn household object | [salvage](src/item-models/salvage.js) · [pigments](src/item-models/enamel.js) → [object on the ground](src/drop-models.js) | [ground coverage](tests/loose-goods.test.mjs) |
 | Build a venue collectible | [pigments and fittings](src/item-models/enamel.js) · [landmarks](src/item-models/landmarks.js) · [town and country](src/item-models/souvenirs.js) → [floor models](src/drop-models.js) | [distinct silhouettes](tests/loose-finds.test.mjs) |
 | Lay out a recording or paper trail | [printed goods](src/item-models/papers.js) · [travel goods and sleeves](src/item-models/finds.js) → [floor models](src/drop-models.js) | [finds on the ground](tests/loose-finds.test.mjs) |
+| Leave space for dropped items | [pick a reachable surface](src/stock/placing.js) → [manual drop](src/survival.js) · [loose stack](src/stock/loose.js) | [walls and crowded floors](tests/placing.test.mjs) |
 | Drop a stack on the ground | [public stack and label](src/stock/loose.js) → [world placement](src/game.js) · [floor models](src/drop-models.js) · [small parts](src/item-models/shapes.js) · [first aid](src/item-models/care.js) · [materials](src/item-models/supplies.js) · [packed camp](src/item-models/camp.js) → [scene](src/renderer.js) · [vicinity](src/inventory.js) | [loose goods](tests/loose-goods.test.mjs) |
 | Place a visible item on a worktop | [table assortments](src/stock/displays.js) → [surface frames](src/interior-props.js) · [models](src/display-models.js) → [pickup](src/survival.js) · [saved stock](src/renderer.js) | [worktop displays](tests/table-displays.test.mjs) · [interiors](tests/interior.test.mjs) |
 | Set weights, bundles and specialist shelves | [departments](src/stock/specialties.js) → [weighted draws](src/stock/drop-table.js) → [local stock](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) · [district checks](tools/stock-audit.mjs) | [drop tables](tests/drop-tables.test.mjs) |
@@ -539,6 +540,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
 
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
+- **Source** [space for each drop](src/stock/placing.js)
 - **Source** [loose stacks](src/stock/loose.js) · [floor models](src/drop-models.js)
 - **Source** [small geometry](src/item-models/shapes.js) · [first aid models](src/item-models/care.js) · [supplies and seeds](src/item-models/supplies.js) · [camp bundles](src/item-models/camp.js)
 - **Source** [folded clothes](src/item-models/folded.js) · [costume bags](src/item-models/costumes.js) · [case embroidery](src/item-art/stagewear.js)
@@ -547,6 +549,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [enamel finishes](src/item-models/enamel.js) · [institutional keepsakes](src/item-models/landmarks.js) · [souvenirs](src/item-models/souvenirs.js)
 - **Source** [maps and printed paper](src/item-models/papers.js) · [motoring, music and travel](src/item-models/finds.js)
 - **Tests** [models for finds](tests/loose-finds.test.mjs)
+- **Tests** [surface clearance](tests/placing.test.mjs)
 - **Tests** [loose goods](tests/loose-goods.test.mjs)
 - **Source** [tabletop models](src/display-models.js) · [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
 - **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)

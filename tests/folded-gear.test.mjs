@@ -5,6 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {library} from '../src/crowd.js'
 import {inventoryGear} from '../src/wardrobe/ratings.js'
 import {looseGeometry,looseMaterial} from '../src/drop-models.js'
+import {dropRadius} from '../src/stock/placing.js'
 import {looseFabric} from '../src/item-models/folded.js'
 import {dress,garmentFabric} from '../src/wardrobe/wardrobe.js'
 import {items} from '../src/items.js'
@@ -30,6 +31,8 @@ test('all loose wearable cuts are finite, fit the ground and keep their trims wi
     assert.ok(m.index.array.every(i=>i<position.count),id)
     assert.ok(m.boundingSphere.radius>0&&m.boundingSphere.radius<1.25,id)
     assert.ok(Math.abs(m.boundingBox.min.y-.006)<1e-5&&m.boundingBox.max.y<.8,id)
+    const {max}=m.boundingBox
+    assert.ok(Math.hypot(max.x,max.z)<=dropRadius(id),id+' overhangs its floor space')
     assert.ok(!skinIndex&&!rigJoints,id)
     for(const attribute of Object.values(m.attributes)){
       assert.equal(attribute.count,position.count,id)
