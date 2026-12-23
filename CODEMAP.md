@@ -548,6 +548,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian apartment estates](tests/russian-estates.test.mjs)
 - **Source** [Chinese waterfront galleries](src/chinese-waterfront.js) · [bank survey](src/chinese-banks.js) · [stone landings](src/chinese-landings.js)
 - **Tests** [Chinese waterfront](tests/chinese-waterfront.test.mjs)
+- **Source** [Covered shopping streets](src/chinese-arcades.js) · [Shophouse galleries and parapets](src/chinese-shophouses.js)
+- **Tests** [Chinese retail arcades](tests/chinese-arcades.test.mjs)
 - **Source** [timber walls and porch](src/russian-timber.js) · [carved window cases](src/russian-casings.js) · [gable boards and roofline](src/russian-verges.js)
 - **Tests** [Russian timber streets](tests/russian-timber.test.mjs)
 - **Source** [Chinese bridge parapets](src/chinese-bridges.js) · [stone revetments](src/chinese-revetments.js)

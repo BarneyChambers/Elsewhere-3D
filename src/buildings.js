@@ -812,7 +812,7 @@ export function building(tile,f){
         wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
       if(!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
-        const pier=custom&&regional.quarter.region==='ru'?{cols,cuts,gap:facade.gap}:null
+        const pier=custom&&(regional.arcade||regional.quarter.region==='ru')?{cols,cuts,gap:facade.gap}:null
         trailingIvy(n,q,u,len,top,height,front?mid:null,r,pier)
       }
       if(hall&&ring===ps)hall.front(tile,f,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},name,door)

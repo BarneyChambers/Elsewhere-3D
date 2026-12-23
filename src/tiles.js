@@ -40,6 +40,7 @@ import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
+import {seatPiers} from './chinese-arcades.js'
 import {building,serviceLocations} from './buildings.js'
 import {venueIndex,nearbyVenues} from './wardrobe/sites.js'
 import {parkHomeCars} from './garage-parking.js'
@@ -427,6 +428,7 @@ class Sector {
       if(clumps)vergeClumps(this,clumps.filter(c=>!occupied(c.p,c.width*.5)),yards)
       if(this.riverFlow)buildRiverCover(this,occupied)
     }
+    if(this.arcadePiers)seatPiers(this)
     if(pass==='near')return this.near.bake()
     return this.finish(paint(this,detail))
   }
