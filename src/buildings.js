@@ -34,6 +34,7 @@ import {enclosedCourt} from './aat-courts.js'
 import {innerCasement} from './arabian-courts.js'
 import {pavedWell,courtProfile,courtEaves} from './chinese-court-roofs.js'
 import {courtWall} from './chinese-courts.js'
+import {courtPassage} from './chinese-court-passage.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -558,8 +559,12 @@ export function building(tile,f){
   const elevated=fabric?.foundation==='piers'||fabric?.foundation==='posts'
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
   const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
+  const fitCourt=court&&accessible&&home
   for(const ring of [ps,...(f.holes||[])]){
-    const well=court&&ring!==ps
+    const well=court&&ring===f.holes[0]
+    // All exterior windows are known here. Plan the occupied rooms once
+    // before cutting the inner gate so no saved fitting has to move.
+    if(well&&fitCourt)court.offset=courtPassage(room,planRoom(tile,f,room,e,room.walls))
     const flip=(area(ring)>0?-1:1)*(ring===ps?1:-1)
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length],len=dist(a,b)
@@ -568,6 +573,7 @@ export function building(tile,f){
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
       const passage=ring!==ps&&i===2&&accessible&&fabric?.plan==='ring'&&home&&len>3
+      const centerline=passage?len/2+(court?.offset||0):0
       const mid=front?dist(a,e.p):0
       const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
@@ -607,7 +613,8 @@ export function building(tile,f){
           n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
-      if(fabric&&!bay)footing(tile,fabric,q,u,len,y,low,front,mid,dw)
+      if(well&&passage)footing(tile,fabric,q,u,len,y,low,true,centerline,1.64)
+      else if(fabric&&!bay)footing(tile,fabric,q,u,len,y,low,front,mid,dw)
       let notice=false,paper=false
       if(front){
         let left=0,right=len
@@ -645,14 +652,16 @@ export function building(tile,f){
       }else if(passage){
         // The front wing opens into the court. Leave a real gap in both
         // the wall and the movement surface, with a solid lintel above.
-        const left=len/2-.82,right=len/2+.82
+        const left=centerline-.82,right=centerline+.82
         face(0,left);face(right,len)
         m.wall(q(left),q(right),y+2.48,height-2.48,c,style.tex)
         tile.solid(q(left),q(right),y+2.48,height-2.48)
-        for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
-        n.box(q(len/2),y+2.438,1.78,.126,.24,frame,T.wood,u)
-        if(perimeterBlock(regional?.quarter))
-          courtArch(tile,{q,u,y,dy,mid:len*.5,dw:right-left},streetOrder(regional,fabric))
+        if(!well){
+          for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
+          n.box(q(centerline),y+2.438,1.78,.126,.24,frame,T.wood,u)
+          if(perimeterBlock(regional?.quarter))
+            courtArch(tile,{q,u,y,dy,mid:centerline,dw:right-left},streetOrder(regional,fabric))
+        }
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
@@ -701,7 +710,7 @@ export function building(tile,f){
           const h=curtain?dy-.94:retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
           const base=y+level*dy+(curtain?.5:retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
-          if(passage&&!level&&Math.abs(x-len/2)<w*.5+1)continue
+          if(passage&&!level&&Math.abs(x-centerline)<w*.5+(well?1.086:1))continue
           if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
           if(round)continue
@@ -852,7 +861,7 @@ export function building(tile,f){
     }
   }
   if(accessible){
-    planRoom(tile,f,room,e,room.walls)
+    if(!fitCourt)planRoom(tile,f,room,e,room.walls)
     layFloor(m,livingSpace(room,room.garage))
   }
   if(college)collegeEntrance(tile,f,e,y,top)

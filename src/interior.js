@@ -238,6 +238,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   }
   if(!room.ghost)placeFind(tile,room,placeType)
   stairStorage(tile,room,reachable?grid:null)
+  return grid
 }
 
 // Emit complete panels between sorted openings. UVs remain continuous from

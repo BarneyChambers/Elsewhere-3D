@@ -36,8 +36,8 @@ function leaf(tile,s,{q,u},{x,w,h,base,level,k},side){
 
 // Carry the head through to the entrance room. The 1.64 m opening and
 // the existing underside of the lintel remain completely clear.
-function gate(tile,s,{q,u,y,len}){
-  const m=tile.base,n=tile.near,x=len*.5
+function gate(tile,s,{q,u,y},x){
+  const m=tile.base,n=tile.near
   const casing=s.stone||s.work?s.trim:s.wood
   const skin=s.stone?T.ashlar:s.work?T.wallTile:T.woodwork
   for(const sign of [-1,1]){
@@ -81,8 +81,9 @@ export function courtWall(tile,s,w){
     leaf(tile,s,w,cut,1)
     if(passage&&!cut.level)leaf(tile,s,w,cut,-1)
   }
-  if(passage)gate(tile,s,w)
-  const edges=passage?[[0,len*.5-.986],[len*.5+.986,len]]:[[0,len]]
+  const opening=len*.5+(s.offset||0)
+  if(passage)gate(tile,s,w,opening)
+  const edges=passage?[[0,opening-.986],[opening+.986,len]]:[[0,len]]
   for(const [left,right] of edges){
     const size=right-left,mid=(left+right)*.5
     m.panel(q(mid,.094),u,y+.016,size,.52,s.edge,s.work?T.wallTile:T.ashlar,size/2,.23)
@@ -146,8 +147,18 @@ export function courtPaving(tile,s,{q,u,w,h,width,depth,center,y}){
     n.tri(at(ring(.186,i-.487),y+.032),at(ring(.186,i+.487),y+.032),at(ring(.537,i),y+.032),ink,T.slab)
   }
   const half=Math.min(width*.217,.737),start=r*Math.cos(Math.PI/count),end=h*.5-.041
-  const rows=Math.max(2,Math.round((end-start)/.552)),step=(end-start)/rows
+  // The passage wall runs opposite the paving axis. A shifted gate
+  // gets a lateral landing between the last pair of pots and the wall.
+  const offset=-(s.offset||0),turn=offset?.662:0
+  const rows=Math.max(1,Math.round((end-start-turn)/.552)),step=(end-start-turn)/rows
   for(let i=0;i<rows;i++){
     n.flat(q(0,start+(i+.5)*step),u,y+.022,half*2,step-.023,i%2?0xc7beab:0xc3baa9,T.slab)
+  }
+  if(offset){
+    const length=Math.abs(offset)+2*half,count=Math.ceil(length/.84),span=length/count
+    for(let i=0;i<count;i++){
+      const x=Math.min(0,offset)-half+(i+.5)*span
+      n.flat(q(x,end-turn*.5),u,y+.022,span-.018,turn-.023,i%2?0xc7beab:0xc3baa9,T.slab)
+    }
   }
 }
