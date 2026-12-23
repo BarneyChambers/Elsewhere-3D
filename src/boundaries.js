@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2,Grid,centerBox} from './geo.js'
 import {weeds,bush} from './flora.js'
+import {gardenPier,gardenPanel} from './chinese-enclosures.js'
 
 const paints=[0xe0c896,0xd8c6aa,0x8a573a,0x466965,0x74442a,0xbfa469]
 export function wallStyle(r){
@@ -11,6 +12,7 @@ export function wallStyle(r){
   return {kind,color,h}
 }
 function pier(tile,p,u,style,y,gate){
+  if(style.finish)return gardenPier(tile,p,u,style,y,gate)
   const {h,kind}=style
   const color=kind==='hedge'?0x765941:style.color
   if(kind==='hedge'&&!gate)return
@@ -149,8 +151,11 @@ function section(tile,a,b,y,z,style,u,v,r,post,cut){
     at(add(b,v,offset),z+top),at(add(a,v,offset),y+top),color,tex,w,ht)
   const top=(width,height,c,mat,st=1)=>m.quad(at(add(a,v,-width),y+height),at(add(a,v,width),y+height),
     at(add(b,v,width),z+height),at(add(b,v,-width),z+height),c,mat,width*2,st,[0,1,0])
-  const c0=scale(c,r(.92,1.067))
-  if(kind==='picket'||kind==='rail'){
+  const shade=r(.92,1.067),c0=scale(c,shade)
+  if(style.finish&&kind!=='hedge'){
+    if(kind==='rail')r() // Keep the diagonal brace roll before weeds and gaps.
+    gardenPanel(tile,a,b,y,z,style,v,shade)
+  }else if(kind==='picket'||kind==='rail'){
     const bars=kind==='rail'
     for(const d of [.282,h-.176]){
       if(bars){
@@ -248,9 +253,14 @@ function returnGate(tile,plan,a,style,y){
   tile.base.box(p,mid+.148,.488,.039,.246,scale(c,1.32),T.metal,u)
   tile.near.box(front,mid+.069,.303,.025,.014,0x1a2726,T.metal,u)
   if(no)tile.label(add(p,out,.125),facing,mid-.123,.36,.157,no,c,-1)
-  const hinge=add(p,u,.245*v)
-  tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
-  tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  if(style.finish){
+    tile.near.box(add(front,out,.004),mid+.104,.341,.024,.028,0xafa987,T.brass,u)
+    tile.near.box(add(front,u,.184*v),mid+.068,.027,.067,.021,0xb48e57,T.brass,u)
+  }else{
+    const hinge=add(p,u,.245*v)
+    tile.near.pole(hinge,mid,.33,.01,0x95623a,T.metal,4)
+    tile.near.box(add(hinge,out,.042),mid+.226,.018,.092,.112,0xdd3920,T.metal,u)
+  }
   if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox',null,{post:true})
 }
 export function obstructed(tile,p,r){

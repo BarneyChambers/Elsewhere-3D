@@ -1,4 +1,6 @@
 import {grounds} from './grounds.js'
+import {gardenFinish} from './chinese-enclosures.js'
+import {principalEntrance,estateGate} from './chinese-gatehouses.js'
 import {T} from './mesh.js'
 import {add,at,sub,dot,dir,dist2,normal,hash,random,roll,scale,rect,TAU} from './geo.js'
 import {boundary,wallStyle,obstructed} from './boundaries.js'
@@ -292,7 +294,8 @@ function gardenFeature(tile,g,p,urn,palette){
   const {u}=g
   if(!roomFor(tile,g,p,u,.695,.695))return
   const y=tile.h(p),m=tile.base,n=tile.near
-  if(urn)gatePlant(tile,g,p,y,palette)
+  if(urn&&g.planters)g.planters.push({p,y})
+  else if(urn)gatePlant(tile,g,p,y,palette)
   else{
     const c=[0x346461,0x7d4e37,0x375973][palette]
     m.pole(p,y-.092,1.038,.306,c,T.metal,9,.331)
@@ -319,6 +322,9 @@ function frontage(tile,g,d,moves){
     style.kind=palette===1?'picket':'rail';style.h=modest?.735:.829
     style.color=[0x675343,0x7d7669,0x655b50][palette]
   }
+  const finish=gardenFinish(g,tile.seed)
+  if(finish)style.finish=finish
+  if(finish&&principalEntrance(g,d))g.planters=[]
   const sides=[[-1,lx,left],[1,rx,right]]
   for(const [s,edge,wall] of sides){
     const gate=d.bay*s>0?d.bay+s*2.394:gateX+s*(corridor+.233)
@@ -342,6 +348,9 @@ function frontage(tile,g,d,moves){
       }
     }
     if(!open&&front>1.7&&r()<.84)boundary(tile,g,q(end,front),q(end,modest?-1.16:g.back*.85),style)
+  }
+  if(g.planters?.length&&!estateGate(tile,g,d,finish)){
+    for(const {p,y} of g.planters)gatePlant(tile,g,p,y,palette)
   }
   if(!open&&r()<.73){
     const rear=g.rear
