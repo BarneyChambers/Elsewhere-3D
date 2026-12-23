@@ -625,6 +625,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese address and notice clearance](tests/chinese-notices.test.mjs)
 - **Source** [Chinese bus stop flags and street plans](src/chinese-bus-stops.js) · [open-ended bus shelters](src/chinese-bus-shelters.js) · [screen prints and local adverts](src/chinese-bus-glass.js)
 - **Tests** [Chinese bus shelters and boarding routes](tests/chinese-bus-stops.test.mjs)
+- **Source** [Chinese railway ticket offices](src/chinese-tickets.js) · [clock crowns and gables](src/chinese-ticket-roofs.js)
+- **Tests** [Chinese ticket office sight lines and return walks](tests/chinese-tickets.test.mjs)
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
