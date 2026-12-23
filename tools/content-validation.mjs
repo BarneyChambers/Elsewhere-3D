@@ -27,7 +27,10 @@ import {implementsByUse,issue} from '../src/stock/equipment.js'
 import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
-export const contentFormat='elsewhere3d.content/10'
+import {languageList} from '../Elsewhere/src/languages.js'
+import {foodRates} from '../src/stock/regional-food.js'
+
+export const contentFormat='elsewhere3d.content/11'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -344,9 +347,31 @@ function checkPapers(rows,items,civilian){
   for(const [id,item] of Object.entries(items))if(item.printed)ref(rows,id,root+'.'+id)
 }
 
+function checkMarkets(markets,items,civilian){
+  const path='supply.markets',seen=new Set()
+  fields(markets,path,['staples','foodRates','importChance'])
+  fields(markets.staples,path+'.staples',languageList.map(l=>l.code))
+  for(const [code,ids] of Object.entries(markets.staples)){
+    const label=path+'.staples.'+code
+    civilian(ids,label,2)
+    for(const id of ids){
+      unique(seen,id,label)
+      need(items[id].group==='Provisions'&&!items[id].perish&&!items[id].risk&&!items[id].slot,label,'expected a shelf-stable grocery')
+    }
+  }
+  const chance=(rate,label)=>need(Number.isFinite(rate)&&rate>0&&rate<=1,label,'expected a chance in (0, 1]')
+  chance(markets.importChance,path+'.importChance')
+  fields(markets.foodRates,path+'.foodRates',Object.keys(foodRates))
+  for(const [place,parts] of Object.entries(markets.foodRates)){
+    const label=path+'.foodRates.'+place
+    fields(parts,label,Object.keys(foodRates[place]))
+    for(const [part,rate] of Object.entries(parts))chance(rate,label+'.'+part)
+  }
+}
+
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','harvests','paperStories','transport','departments','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','paperStories','transport','departments','markets','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -362,6 +387,7 @@ function checkSupply({items,supply:s}){
     ref(s.fittings,key,path)
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
+  checkMarkets(s.markets,items,civilian)
   checkDepartments(s.departments,civilian)
   fields(s.harvests,'supply.harvests',Object.keys(harvests))
   for(const [id,row] of Object.entries(s.harvests)){
