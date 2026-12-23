@@ -895,6 +895,7 @@ export function building(tile,f){
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
   if(hall||venue)buildVenue(tile,hall||venue,top,reserve,room)
   if(fabric&&!plan.accent?.outlet)roofOutlet(tile,f,fabric,plan,top,e)
+  if(home&&!hall&&!venue)plan.finish?.flues?.(tile,plan,top,reserve)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve,regional)
   if(service)serviceWall(tile,f,room,e,service)
 }
