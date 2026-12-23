@@ -548,6 +548,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese bridges](tests/chinese-bridges.test.mjs)
 - **Source** [period and skyline](src/russian-attics.js) · [perimeter facades](src/russian-perimeter.js) · [stone lintels and iron balconies](src/russian-windows.js) · [courtyard arches](src/russian-passages.js)
 - **Tests** [Russian courtyard blocks](tests/russian-perimeter.test.mjs)
+- **Source** [Chinese office crowns](src/chinese-towers.js) · [folded frames](src/chinese-tower-frames.js) · [commercial podiums](src/chinese-podiums.js)
+- **Tests** [Chinese commercial towers](tests/chinese-towers.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [port merchant galleries](src/arabian-port.js) · [hillside arcades and fanlights](src/arabian-hills.js) · [stepped wall ends and quoins](src/arabian-ridges.js)

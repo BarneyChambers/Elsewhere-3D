@@ -1,3 +1,6 @@
+import {chinesePodium} from './chinese-podiums.js'
+import {avenueGap} from './chinese-tower-frames.js'
+import {chineseCrown,financeFinish} from './chinese-towers.js'
 import {T} from './surfaces.js'
 import {add,area,at,dist,normal,scale,sub,unit} from './geo.js'
 import {facadeSpace} from './facade-space.js'
@@ -8,6 +11,7 @@ import {towerRibs} from './tower-envelope.js'
 // mesh, roof exclusion and long-distance silhouette.
 export function officeCrown(a,p,plan,levels){
   const {quarter:{region},ink,trim,c,variant}=a
+  if(region==='zh')return chineseCrown(a,p,plan,levels)
   const tall=levels>=30
   const height=(tall?21:11)+variant*1.43
   const sides=region==='ar'?[8,12,8,16][variant]:region==='ru'&&variant===3?8:4
@@ -15,24 +19,11 @@ export function officeCrown(a,p,plan,levels){
   const bands=[[0,envelope]]
   const course=(y,w,mat,col,slope=0,dx=0)=>
     bands.push([height*y,w*envelope,mat,col,height*slope,dx])
-  const light=region==='zh'?0x48dfed:region==='ru'?0xbbd3ed:0xffb047
+  const light=region==='ru'?0xbbd3ed:0xffb047
   let feature='fin'
   course(.039,1,T.louver,ink)
   course(.054,1,T.tube,light)
-  if(region==='zh'){
-    // Terraced lantern rooms with a cut-out shadow line below each lip.
-    const count=variant%2?3:4
-    for(let j=0;j<count;j++){
-      const w=.93-(variant%2?.23:.19)*j
-      const y=.064+.936*(j+1)/count
-      course(y-.084,w,T.curtain,c)
-      course(y-.047,w,T.louver,ink)
-      course(y-.024,w+.04,T.metal,trim)
-      course(y,w+.04,T.tube,light)
-      if(j+1<count)course(y+.006,w-.22,T.metal,ink)
-    }
-    if(tall||variant===2)feature='mast'
-  }else if(region==='ru'){
+  if(region==='ru'){
     // Asymmetric cuts alternate over the business quarter. The slope is
     // part of the mesh, so it still reads when seen from a side street.
     const slope=[.62,.36,.79,.52][variant]
@@ -63,24 +54,28 @@ function envelope(a,f,wall,blocks,face,detail){
   const reach=a.quarter.region==='zh'?1.5:1.21
   const returns=a.quarter.region==='zh'?reach:0
   const {rise}=facadeSpace(f,wall,blocks,reach,returns)
-  towerRibs(a,{...wall,clearAbove:rise},face,detail)
+  const limit=returns?avenueGap(wall,blocks,reach,returns):reach
+  towerRibs(a,{...wall,clearAbove:rise,limit},face,detail)
 }
 
 // The rails lie on opaque jambs and slabs. Keep traversal, shattering
 // and lighting independent of the sun shades and decorative screen.
 export function officeWall(tile,f,a,wall){
   const {u,len,cols,levels,y,top,dy,front,dw,mid}=wall
-  const {gap}=facadeSpace(f,wall,tile.blocks)
+  const space=facadeSpace(f,wall,tile.blocks)
+  const gap=a.quarter.region==='zh'?avenueGap(wall,tile.fs,space.gap):space.gap
   const slim=Math.max(.018,Math.min(1,gap*.76))
   const q=(x,d=0)=>wall.q(x,d*slim)
-  const {quarter:{region},variant,trim,ink}=a
+  const {quarter:{region},variant}=a
+  const finance=region==='zh'&&financeFinish(a,levels)
+  const {trim,ink}=finance||a
   const m=tile.base,n=tile.near
   const high=levels>=20
   const unit=len/cols
   const edge=region==='ar'?T.brass:T.metal
   const podium=high?2:1
   const seam=scale(ink,.68)
-  const colour=region==='zh'?0x47b8d6:region==='ar'?0xe79b48:0x96b3dd
+  const colour=finance?finance.light:region==='ar'?0xe79b48:0x96b3dd
   const course=(base,h,depth,c,material=T.metal)=>{
     m.panel(q(len*.5,depth),u,base,len,h,c,material,len*.39,h*.39)
     m.quad(at(q(0),base),at(q(len),base),at(q(len,depth),base),at(q(0,depth),base),seam,T.metal)
@@ -93,7 +88,7 @@ export function officeWall(tile,f,a,wall){
   for(let i=0;i<=cols;i++){
     const corner=i===0||i===cols
     const feature=corner||(region==='ar'?i%2===0:region==='zh'?(i+variant)%3===0:false)
-    const width=corner?.33:feature?.207:.089
+    const width=corner?(finance?.15:.33):feature?.207:.089
     const x=corner?i?len-width*.5:width*.5:i*unit
     const start=y+dy*podium+.201
     const depth=feature?(region==='ar'?.59:.234):.112
@@ -104,7 +99,6 @@ export function officeWall(tile,f,a,wall){
         const t=x+width*.5*sign
         m.wall(q(t),q(t,depth),start,top-start,scale(finish,.61),T.metal)
       }
-      if(high&&corner&&region==='zh')m.panel(q(x,depth+.007),u,start,.064,top-start,colour,T.tube)
     }
   }
   for(let i=podium+1;i<levels;i++){
@@ -115,7 +109,7 @@ export function officeWall(tile,f,a,wall){
     if(high&&brace&&region==='ar')m.panel(q(len*.5,.249),u,at-.21,len,.086,trim,T.brass)
   }
   course(top-.24,.25,.28,ink)
-  if(high)envelope(a,f,wall,tile.blocks,(...args)=>m.quad(...args),true)
+  if(high)envelope(a,f,wall,finance&&tile.fs||tile.blocks,(...args)=>m.quad(...args),true)
   if(front&&wall.towerLobby)lobby(tile,a,wall,gap)
   else if(front&&!wall.door?.awning&&gap>1.56){
     const span=Math.min(dw+2.48,mid*2-.08,(len-mid)*2-.08)
@@ -125,6 +119,7 @@ export function officeWall(tile,f,a,wall){
       n.panel(q(mid,1.552),u,y+2.59,span-.14,.041,colour,T.tube)
     }
   }
+  if(finance)chinesePodium(tile,wall,finance,gap)
 }
 
 // Each glass face needs four vertices on the horizon. Preserve real corner
@@ -165,22 +160,28 @@ export const officeBays=len=>Math.min(28,Math.max(1,Math.floor(len/3.52)))
 // below the first row of opening windows. The light and rain use the same
 // anchors as the metalwork even when the sector lacks its detail batch.
 function lobby(tile,a,w,gap){
-  const {quarter:{region},trim,ink}=a
+  const {quarter:{region}}=a
+  const finance=region==='zh'&&financeFinish(a,w.levels)
+  const {trim,ink}=finance||a
   const {q,u,flip,mid,y,len,dw,door}=w
   const m=tile.base,n=tile.near
   const span=Math.min(len-.16,Math.max(dw+.43,5.86),2*Math.min(mid,len-mid)-.078)
   if(span<dw+.24||gap<.46)return
   const depth=Math.min(gap-.05,region==='ar'?1.51:region==='zh'?1.29:1.14)
   const plate=region==='ar'?T.brass:T.metal
-  const lamp=region==='zh'?0x84ece7:region==='ru'?0xd0e6ff:0xffbc6d
+  const lamp=finance?finance.light:region==='ru'?0xd0e6ff:0xffbc6d
   const height=y+2.552,edge=depth-.083
   const center=q(mid,depth)
   const gapLamp=span*.314
+  // Office windows can reach 2.51 m, above the retail transom. Recess
+  // the side rails and light fittings into the existing canopy in that bay.
+  const inset=finance&&w.windows?.some(v=>!v.level&&v.base+v.h>height-.14&&
+    Math.abs(v.x-mid)<(v.w+span)*.5+.012)
   const title=w.title||door.name
   const border=region==='ar'?.163:.076
   m.box(q(mid,edge*.5),height,span,.122,edge,ink,T.metal,u,true)
   m.box(q(mid,edge),height,span,.567,.155,ink,T.metal,u,true)
-  tile.label(q(mid,depth+.007),u,height+.076,span-border*2-.18,.413,title,ink,flip,{ink:trim,glow:true,rtl:region==='ar'})
+  tile.label(q(mid,depth+.007),u,height+.076,span-border*2-.18,.413,title,a.ink,flip,{ink:a.trim,glow:true,rtl:region==='ar'})
   for(const h of [height,height+.512])m.box(q(mid,depth),h,span,.058,.056,trim,plate,u)
   for(const dir of [-1,1]){
     const x=mid+dir*(dw*.5+.118),end=mid+dir*(span*.5-.079)
@@ -192,16 +193,16 @@ function lobby(tile,a,w,gap){
       n.beam(at(q(end,.088),height+.939),at(q(end,edge),height+.54),.038,trim,T.metal,5)
       n.beam(at(q(x,.239),height-.315),at(q(x,edge-.08),height+.026),.068,trim,T.metal,4)
     }else if(region==='zh'){
-      m.box(q(end,edge*.5),height-.106,.161,.122,edge,trim,T.metal,u)
-      n.box(q(end,edge*.5),height-.123,.077,.021,edge,lamp,T.tube,u,true)
+      m.box(q(end,edge*.5),height-(inset?.006:.106),.161,.122,edge,trim,T.metal,u)
+      n.box(q(end,edge*.5),height-(inset?.023:.123),.077,.021,edge,lamp,T.tube,u,true)
       n.panel(q(end,depth+.017),u,height+.138,.066,.287,lamp,T.tube)
     }else{
       n.wall(q(end,.074),q(end,edge),height-.201,.692,trim,T.screen,3,2)
       m.panel(q(end,depth+.024),u,height+.053,border,.457,trim,T.screen,1,3)
     }
     const light=q(mid+dir*gapLamp,depth-.219)
-    n.pole(light,height-.046,.059,.138,ink,T.metal,8)
-    n.pole(light,height-.06,.014,.106,0xffe7b8,T.shopLamp,8)
+    n.pole(light,height-(inset?.006:.046),.059,.138,ink,T.metal,8)
+    n.pole(light,height-(inset?.02:.06),.014,.106,0xffe7b8,T.shopLamp,8)
   }
   const call=q(mid+dw*.5+.121,.241)
   n.box(call,y+1.176,.149,.262,.059,0x232729,T.metal,u)
