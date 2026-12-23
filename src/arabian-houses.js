@@ -7,6 +7,7 @@ import {squareEave} from './arabian-eaves.js'
 import {laneWindow} from './arabian-lanes.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
+import {partyRoof} from './arabian-party-roofs.js'
 import {walkupBays,walkupFront,onGallery} from './arabian-walkups.js'
 import {arabianPortico} from './arabian-porticos.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
@@ -273,6 +274,7 @@ export function courtyardWall(tile,f,a,w){
     if(w.store)marketShade(tile,a,w,wood)
     else courtyardGate(tile,a,w,finish)
   }
+  if(!w.dock&&(port||hill)&&w.roof?.rise&&w.gap<.873)partyRoof(a,f,w,tile.blocks,tile)
   if(w.gap<.311||w.dock)return
   const lane=laneWindow(tile,f,a,w,finish)
   if(port||hill){

@@ -13,6 +13,7 @@ import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
+import {partyRoof} from './arabian-party-roofs.js'
 import {roofPlan} from './roofline.js'
 import {villaOutline} from './arabian-villa-forms.js'
 import {tradingOffice,tradingOutline} from './arabian-trading.js'
@@ -141,9 +142,12 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(office&&a.glazed)street.cols=officeBays(street.len)
     const frame={y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise,roof}
     front(a,{...street,...frame},quad,f,cap)
-    if(eaves)for(const i of [1,f.p.length-1]){
+    if(eaves)for(let i=1;i<f.p.length;i++){
       const w=outsideWall(f,i,levels,nearby)
-      if(w)front(a,{...w,...frame,streetGap:street.gap},quad,f)
+      if(!w)continue
+      const flank={...w,...frame,streetGap:street.gap}
+      if(w.gap<.873)partyRoof(a,f,flank,nearby,null,{origin,vertex,indices})
+      else front(a,flank,quad,f)
     }
     return
   }
