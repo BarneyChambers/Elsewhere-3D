@@ -1,6 +1,7 @@
 import {cityAt} from './regions.js'
 import {russianMetro} from './russian-metro.js'
 import {russianBoard,russianRail} from './russian-rail.js'
+import {arabianMetro} from './arabian-metro.js'
 
 // These words appear on the street. Stop names, route numbers, destination
 // lists, interaction prompts and ticket records still come from the service.
@@ -33,7 +34,7 @@ const standard={words:english}
 const styles={
   ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard},
   zh:{words:chinese},
-  ar:{words:arabic}
+  ar:{words:arabic,metro:arabianMetro}
 }
 
 // The station owns its identity even if its tracks, stair or second
