@@ -1,5 +1,6 @@
 import {stoneGate} from './chinese-lane-portals.js'
 import {laneGable} from './chinese-lane-gables.js'
+import {laneEnds} from './chinese-lane-ends.js'
 import {at,scale,clamp} from './geo.js'
 import {T} from './surfaces.js'
 import {chineseGate} from './chinese-streets.js'
@@ -175,6 +176,7 @@ export function laneWall(tile,f,a,w){
   const gate=!old&&w.front&&!w.store&&!w.dock&&w.open?stoneGate(tile,a,w):undefined
   cornice(tile,a,w,old,gate)
   if(!old&&w.front)laneGable(a,w,w.roof,tile)
+  else if(!w.front)laneEnds(a,w,w.roof,tile)
   if(w.front&&!w.dock&&(w.store||old)){
     if(w.gap>(w.store?1.16:.99))chineseGate(tile,a,{...w,flare:0,cover:T.greyTile})
     else if(w.store){
