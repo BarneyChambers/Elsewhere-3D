@@ -70,21 +70,35 @@ const reloadCheck=async()=>{
     await p.locator('#loadNotice .empty').waitFor({timeout:8000})
     await p.keyboard.up('t')
     await p.locator('#soundCaptions li').first().waitFor({timeout:5000})
-    for(const state of ['empty','loading']){
-      if(state==='loading')await p.keyboard.press('r')
-      const cue=p.locator('#loadNotice .'+state)
-      await cue.waitFor({timeout:4000})
-      const overlaps=await cue.evaluate(e=>{
-        const a=e.getBoundingClientRect()
+    // A hit between input and the next frame interrupts the reload. Check
+    // the actual displayed frame, then retry only if the prompt disappeared.
+    const measure=async state=>{
+      const result=await p.waitForFunction(state=>{
+        const cue=document.querySelector('#loadNotice .'+state)
+        if(!cue?.getClientRects().length){
+          if(state==='loading'&&!document.querySelector('#loadNotice .empty'))return {interrupted:true}
+          return false
+        }
+        const a=cue.getBoundingClientRect()
         const panels=document.querySelectorAll('#ammoHud,#soundCaptions,#telemetry,#playMessages,#minimap,#reticle')
-        return [...panels].filter(el=>{
+        const overlaps=[...panels].filter(el=>{
           const b=el.getBoundingClientRect()
           return Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)
         }).map(el=>el.id)
-      })
-      record('compact reload '+state,{overlaps})
-      assert.deepEqual(overlaps,[])
+        return {overlaps}
+      },state,{timeout:4000})
+      const data=await result.jsonValue()
+      await result.dispose()
+      record('compact reload '+state,data)
+      if(!data.interrupted)assert.deepEqual(data.overlaps,[])
+      return !data.interrupted
     }
+    for(let attempt=0;attempt<4;attempt++){
+      await measure('empty')
+      await p.keyboard.press('r')
+      if(await measure('loading'))return
+    }
+    assert.fail('No visible reload after four interrupted attempts')
   }finally{
     await p.keyboard.up('t')
     await p.keyboard.up('s')
