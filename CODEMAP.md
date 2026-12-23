@@ -560,6 +560,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian exchange districts](tests/russian-exchange.test.mjs)
 - **Source** [Russian gable edges and stair heads](src/russian-row-roofs.js)
 - **Tests** [Russian rows and walk-ups](tests/russian-rows.test.mjs)
+- **Source** [regional civic buildings](src/civic-buildings.js) · [Chinese civic buildings](src/chinese-civic.js) · [temple fronts](src/chinese-temples.js) · [pagodas and bell pavilions](src/chinese-pagodas.js)
+- **Tests** [Chinese temples](tests/chinese-temples.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [courtyard houses](src/arabian-houses.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [commercial boulevard offices](src/arabian-offices.js) · [bronze doors](src/arabian-lobbies.js) · [tower shades and mechanical crowns](src/arabian-towers.js)

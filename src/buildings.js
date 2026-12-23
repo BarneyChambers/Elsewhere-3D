@@ -47,6 +47,7 @@ import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
 import {ridge} from './chinese-roofs.js'
+import {civicBuilding} from './civic-buildings.js'
 import {fireWalls} from './chinese-gables.js'
 import {chineseDisplay} from './chinese-streets.js'
 import {medinaDisplay} from './medina.js'
@@ -243,8 +244,9 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
   const m=tile.base,t=f.tags,kind=t['roof:material']
   const {rise}=plan
   if(rise)room.roof={shape:plan.shell?.shape||t['roof:shape']||'gabled',height:t['roof:height'],building:t.building,cover:plan.shell?.cover}
-  if(plan.main){
-    const {p,u,r}=plan.main
+  const fixture=plan.main||plan.reservation
+  if(fixture){
+    const {p,u,r}=fixture
     reserve(p,u,2.1*r,2.1*r)
   }
   const local=style.chinese||style.medina
@@ -324,7 +326,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       }
     }
     if(home&&!plan.main&&!local&&!room.venue)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
-    else if(!room.venue&&!room.storageFor&&!local&&!plan.main&&w>6&&r()<.74){
+    else if(!room.venue&&!room.storageFor&&!local&&!fixture&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       reserve(p,u,.98,.82)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
@@ -379,6 +381,7 @@ export function building(tile,f){
   // wall service so existing taps, lockers, hobs and chargers still work.
   const service=plan.utility
   const venue=venueSite(f,plan,businessRole(occupied?.tags||t),shop?.index,regional,!occupied&&!shop,tile.world)
+  const hall=civicBuilding(tile.world,f,regional,plan,venue)
   const lease=venue?.model.lease
   const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
@@ -453,6 +456,7 @@ export function building(tile,f){
     Object.assign(style,{c,tex,trim,roof})
   }
   const local=style.chinese||style.medina
+  if(hall)Object.assign(style,hall.finish)
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   if(f.polder)canalFront(tile,f,plan,y,top,style)
@@ -645,8 +649,8 @@ export function building(tile,f){
         continue
       }
       const custom=districtFace&&ring===ps&&len>=2.62
-      const localFace=(local||custom)&&ring===ps&&len>=2.62
-      if(!glazed&&!localFace&&!round)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      const localFace=!hall&&(local||custom)&&ring===ps&&len>=2.62
+      if(!glazed&&!localFace&&!round&&!hall)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
       if(home&&!localFace&&!round){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
@@ -657,7 +661,7 @@ export function building(tile,f){
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
-      const facade=regional&&ring===ps&&len>=2.62?{
+      const facade=!hall&&regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:towerLobby&&room.business==='commercial'?'office':room.business,
         address,number:t['addr:housenumber'],title:tenantTitle,
@@ -668,7 +672,7 @@ export function building(tile,f){
         facade.open=facade.gap>.73
         facade.plaza=!front&&facade.open&&store&&len>4.28&&facade.facing<-.71
       }else if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
-      const cuts=fabric||custom||venue?.model.mosque?[]:null
+      const cuts=fabric||custom||hall||venue?.model.mosque?[]:null
       // Fixed panes are single-sided too. A courtyard winds in the
       // opposite direction from the street face around its perimeter.
       const paneAxis=flip<0&&perimeterBlock(regional?.quarter)?[-u[0],-u[1]]:u
@@ -724,12 +728,12 @@ export function building(tile,f){
           if(facade&&!fabric&&!custom)regionalWindow(tile,regional,facade,k,x,w,h,base,level)
           if(level<3){
             // Local sills and lintels come from the same window cut.
-            if(!localFace||!facade.open){
+            if(!hall&&(!localFace||!facade.open)){
               n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
               if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
             }
-            if(church&&venue)worshipOpening(tile,venue,{q,u,x,w,base,h,dy})
-            else if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
+            if(church&&venue&&!hall)worshipOpening(tile,venue,{q,u,x,w,base,h,dy})
+            else if(church&&!hall)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
             // Keep inherited window boxes, their obstacles and the trim
             // rolls that select the next pane on Russian housing.
             if(home&&!local&&!fabric&&(!custom||regional.quarter.region==='ru')){
@@ -812,7 +816,8 @@ export function building(tile,f){
         const pier=custom&&regional.quarter.region==='ru'?{cols,cuts,gap:facade.gap}:null
         trailingIvy(n,q,u,len,top,height,front?mid:null,r,pier)
       }
-      if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
+      if(hall&&ring===ps)hall.front(tile,f,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},name,door)
+      else if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
       else if(venue?.model.highStreet&&ring===ps)shopWall(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,levels,dy})
       else if(venue?.model.waystation&&ring===ps)waystationFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door)
       else if(venue?.model.transport&&ring===ps)transportFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door,name,t['addr:housenumber'])
@@ -837,7 +842,7 @@ export function building(tile,f){
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
-  if(venue)buildVenue(tile,venue,top,reserve,room)
+  if(hall||venue)buildVenue(tile,hall||venue,top,reserve,room)
   if(fabric&&!plan.accent?.outlet)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(service)serviceWall(tile,f,room,e,service)

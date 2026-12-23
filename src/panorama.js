@@ -26,6 +26,7 @@ import {waterHeight,waterProfiles} from './basins.js'
 import {skyline} from './roofline.js'
 import {overviewVenue,tenantIndex} from './venues/sites.js'
 import {venueSkyline} from './venues/structure.js'
+import {civicBuilding} from './civic-buildings.js'
 import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {fieldPlan} from './airfield-plan.js'
@@ -356,7 +357,8 @@ export function panorama(land,origin,res=0,moved){
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
     const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res,land.w)
-    const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=venue?.model.wall??regional?.c??side(f)
+    const hall=civicBuilding(land.w,f,regional,plan,venue)
+    const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
       towerSkyline(f,regional,base,height,levels,origin,vertex,indices,fs)
       distantRoof(plan.accent,h,origin,vertex,indices)
@@ -387,7 +389,7 @@ export function panorama(land,origin,res=0,moved){
     if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan)
     if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
-    if(venue)venueSkyline(venue,h,origin,vertex,indices)
+    if(hall||venue)venueSkyline(hall||venue,h,origin,vertex,indices)
     buildings++
   }
   const slope=reliefLight(pos,xs.row,zs.row)

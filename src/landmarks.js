@@ -108,14 +108,14 @@ export function landmarkRoof(tile,f,feature,y){
 
 // All columns land on a solid pier or stand clear in front of one. A
 // dedicated collision post keeps a run parallel to the full porch clear.
-function column(tile,p,u,y,h,r){
+export function porchColumn(tile,p,u,y,h,r,paint=0xbeb297){
   const m=tile.base,n=tile.near
   const floor=Math.min(y-.1,tile.h(p)-.082)
   const block=(base,w,height,c)=>m.box(p,base,w*r,height,w*r,c,T.slab,u,true)
   block(floor,2.93,y-floor+.43,shade)
   block(y+.409,2.84,.17,limestone)
   m.pole(p,y+.531,.22,r*1.394,light,T.slab,12,r*1.13)
-  m.pole(p,y+.739,h-1.36,r,0xbeb297,T.slab,12,r*.849)
+  m.pole(p,y+.739,h-1.36,r,paint,T.slab,12,r*.849)
   for(let j=0;j<3;j++)n.pole(p,y+.749+(h-1.36)*(j+1)/4,.064,r*(.99-.04*j),0x9a8c75,T.slab,12)
   m.pole(p,y+h-.64,.33,r*.96,light,T.slab,12,r*1.336)
   block(y+h-.31,2.861,.333,limestone)
@@ -130,7 +130,7 @@ function portico(tile,f,q,u,flip,y,mid,postXs,h,rise,depth,r){
   const l=postXs[0]-.53,b=postXs.at(-1)+.53,x=(l+b)/2,w=b-l
   const top=y+h,ledge=top+.89,rear=.032,front=depth+.573
   const trim=(dy,width,height,d,c,t=T.slab)=>m.box(q(x,d*.5),top+dy,width,height,d,c,t,u,true)
-  for(const px of postXs)column(tile,q(px,depth),u,y,h,r)
+  for(const px of postXs)porchColumn(tile,q(px,depth),u,y,h,r)
   trim(0,w,.84,front,limestone)
   trim(.013,w+.18,.122,front+.082,shade)
   trim(.804,w+.38,.164,front+.149,light)
@@ -168,9 +168,7 @@ function portico(tile,f,q,u,flip,y,mid,postXs,h,rise,depth,r){
   }
 }
 
-export function civicWall(tile,f,wall){
-  const {q,u,flip,y,top,len,cols,mid,front,dw,dy,church}=wall
-  const m=tile.base,n=tile.near
+export function civicPorch({y,top,len,cols,mid,front,dw,dy,church}){
   const step=len/cols,cap=top-y,storeys=Math.round(cap/dy)
   const r=clamp(step*.102,.197,.357)
   let posts=[]
@@ -191,9 +189,17 @@ export function civicWall(tile,f,wall){
       // two-storey church fits below the upper lights.
       const h=church?2.607:storeys>1&&dy>5.45?dy+2.935:Math.min(cap-.64,dy*2-.471)
       const rise=church?.464:clamp((posts.at(-1)-posts[0])*.168,.67,Math.min(3.78,storeys>2?2*dy-h-.38:3.78))
-      portico(tile,f,q,u,flip,y,mid,posts,h,rise,church?1.324:2.35,church?.186:r)
+      return {posts,h,rise,depth:church?1.324:2.35,r:church?.186:r}
     }
   }
+  return {posts}
+}
+
+export function civicWall(tile,f,wall){
+  const {q,u,flip,y,top,len,cols,mid,front,dw,church}=wall
+  const m=tile.base,n=tile.near,step=len/cols,cap=top-y
+  const {posts,h:height,rise,depth,r}=civicPorch(wall)
+  if(posts.length)portico(tile,f,q,u,flip,y,mid,posts,height,rise,depth,r)
   if(len<4.45)return
   // Wall pilasters sit on the same pitch as the actual window cuts,
   // independent of the number of storeys or the length of this street.

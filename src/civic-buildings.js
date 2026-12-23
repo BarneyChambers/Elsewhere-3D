@@ -1,0 +1,17 @@
+import {centroid} from './geo.js'
+import {cityAt} from './regions.js'
+import {chineseCivic} from './chinese-civic.js'
+
+const civicTypes=new Set(['school','hospital','temple','church','chapel','cathedral','mosque','synagogue'])
+
+// The venue keeps its identity, contents, stairs and gameplay. Only the
+// outer finish, front and roof drawing can be local to the settlement.
+// Skip ordinary parcels before resolving a city or allocating a frame.
+export function civicBuilding(world,f,regional,plan,venue){
+  const t=f.tags,type=t.building
+  if(!civicTypes.has(type))return
+  if(f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder||f.isle||f.wing||f.split||f.airportId||
+    f.propertyId||t['elsewhere:fabric']||regional?.quarter)return
+  const city=regional?.city||cityAt(world,f.id,venue?.p||centroid(f.p))
+  if(city?.lang==='zh')return chineseCivic(world,f,regional,plan,venue,city)
+}
