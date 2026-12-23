@@ -1,4 +1,4 @@
-import {beans,bottle,bowl,cup,round} from './servings.js'
+import {beans,bottle,bowl,cup,plate,round} from './servings.js'
 
 const stem=['bark','M31 25Q25 11 35 5L40 7Q30 15 35 26Z']
 const spray=['leaf','M32 22Q23 7 9 10Q15 26 32 22ZM34 18Q42 5 54 8Q49 23 34 18Z','M16 14L31 22M35 17L47 11']
@@ -102,7 +102,9 @@ export const wildArt={
     ]],
   cloudCream:bowl('gold','ivory',[beans('orange',[[18,23,4],[34,19,5],[42,26,4],[25,28,4]]),
     ['leaf','M22 16Q30 12 32 23Q24 25 22 16Z']],false),
-  berryBrew:cup('paper','wine',[beans('scarlet',[[22,42,4],[30,44,3],[26,36,3]])]),
+  berryBrew:cup('paper','wine',[
+    ['wine','M10 36Q21 29 32 35L44 30L43 38Q33 43 25 39L11 43Z'],
+    beans('scarlet',[[22,42,4],[30,44,4],[26,36,4]])]),
   stewedPlums:bowl('leaf','wine',[
     ['plum','M12 24Q14 15 27 20Q26 30 12 24ZM27 27Q27 15 39 24Q34 33 27 27ZM35 20Q40 15 48 20Q44 26 35 20Z','M19 21L24 23M31 25H35']
   ]),
@@ -118,10 +120,12 @@ export const wildArt={
   pineRice:bowl('pine','paper',[
     ['wheat','M13 25L22 18L24 21L16 27ZM24 25L34 19L36 23L30 27ZM38 28L42 20L48 24Z'],beans('leaf',[[24,19,2],[39,25,3]])
   ]),
-  forestPan:bowl('navy','bark',[
-    ['gold','M13 21Q21 15 28 21L22 24V29H17L18 23ZM30 23Q35 16 44 20L39 24L37 30L32 28L35 24Z'],
-    beans('leaf',[[29,26,3],[42,26,3]])
-  ]),
-  dateBites:bowl('wheat','copper',[beans('cocoa',[[17,23,6],[30,20,6],[42,22,6],[26,28,6],[38,29,5]]),
-    beans('cream',[[16,21,1.6],[28,19,1.5],[40,20,1.7],[25,26,1.6],[36,27,1.4]])],false)
+  forestPan:['navy','M6 25Q8 14 28 14Q49 14 51 25L50 36L61 47L56 53L39 43Q16 49 7 36Z',
+    'M7 31Q29 44 50 31M40 42L50 36M45 41L56 49','M11 33Q17 39 28 39',[
+      ['bark','M6 25Q8 14 28 14Q49 14 51 25Q48 36 28 36Q9 36 6 25Z'],
+      ['gold','M11 21Q17 14 24 20L20 24L21 30H16L17 24ZM26 24Q32 14 42 20L39 24L37 31L31 29L34 24Z'],
+      beans('leaf',[[26,28,3],[44,26,3]])]],
+  dateBites:plate('wheat','M10 32Q13 16 32 16Q52 16 55 31Q52 48 30 48Q12 47 10 32Z','copper',[
+    beans('cocoa',[[17,30,6],[27,23,7],[41,24,7],[28,37,7],[46,36,6]]),
+    beans('cream',[[16,28,1.6],[26,21,1.5],[39,23,1.7],[26,35,1.6],[45,34,1.4]])])
 }

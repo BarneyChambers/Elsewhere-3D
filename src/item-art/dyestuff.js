@@ -40,7 +40,7 @@ export const dyeArt={}
 for(const [id,[,,tone]] of Object.entries(dyes)){
   dyeArt[id]=[tone,'M21 9H43V17L52 24V50Q52 57 44 58H20Q12 57 12 49V24L21 17Z',
     'M15 50Q30 54 49 50M17 21L44 21','M15 27V43',[
-      ['wheat','M19 5H45V15H19Z','M24 7V12M38 8V12'],
+      [id==='plumDye'?'plum':'wheat','M19 5H45V15H19Z','M24 7V12M38 8V12'],
       ['cream','M17 24L28 20H38L47 25V43L39 48H25L17 43Z'],
       [tone,art[id],detail[id]]]]
 }

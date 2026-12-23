@@ -27,6 +27,14 @@ Give every inventory ID its own legible silhouette, marking or finish in [the pa
 3. Run `pnpm test tests/item-art.test.mjs tests/inventory.test.mjs` and `pnpm item:check --gallery`. The second command rasterises every item, checks occupied pixels and duplicate drawings, and writes **dist/Item art.html**. Filter by ID and inspect the real belt and pocket sizes on both backgrounds. `pnpm item:check --json` also lists any drawings that touch a cell edge.
 4. For a field kit item, draw its silhouette in [the matching family](Art.md#field-kit) using its permanent save number and [the shared illustration helper](../tools/armory/plate.mjs). Compare the outline and finish with the world model. Keep distinguishing features visible at 32 px. Rebuild [the inventory sheet](../tools/armory-art.mjs) with `node tools/armory-art.mjs` and inspect the same gallery before updating its digest in `tools/runtime-assets.json`. Run `node tools/armory-art.mjs --check` to confirm a local rebuild produces identical bytes.
 
+### Check that a cut survives recolouring
+
+A colour change can make two items look identical. Use a different outline first. Add [fasteners and trim](../src/wardrobe/trim-art.js) when fabric and stitching alone leave little to tell two cuts apart. The coloured cloth still follows the actual copy on the ground, in the pack or on the belt.
+
+In **Item art.html**, use **All cuts · Lamp black** and **All cuts · Cream** to view the wardrobe in one colour. Open **Compare the eight closest pairs at 32 px**. The [comparison](../tools/item-pairs.mjs) composites each drawing on the pack background, adds the absolute RGB channel differences and divides by three times the average painted area. A score of zero means the small versions look identical on that background. Use the pairs to check visually for details lost at small sizes.
+
+Run `pnpm item:check --fabrics --json` for the full set of plain dyes and dye and print combinations. The audit applies them to every cut to stress the illustration, even when gameplay restricts printing on that material. It leaves saves, fabric eligibility and recipes unchanged.
+
 ## Stock a location
 
 Use the fixture's stable ID, purpose and fittings. Display names and address strings can change with the language. They never select a loot table.
