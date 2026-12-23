@@ -317,7 +317,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         if(!inset&&plan.fireWalls?.some(end=>end.p===start))continue
         m.beam(at(v,y),q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
       }
-      if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,plan.finish?.colour??style.roof)
+      if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,style.roof)
       else if(!pyramid)m.beam(l,h,.121,scale(c,1.24),T.metal,5)
       if(!inset&&depth>4&&rise>1.35&&!style.medina&&!plan.fireWalls){
         for(const [side,side2] of [[a,d],[c0,b]]){

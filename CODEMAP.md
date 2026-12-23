@@ -572,6 +572,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese retail arcades](tests/chinese-arcades.test.mjs)
 - **Source** [timber walls and porch](src/russian-timber.js) · [carved window cases](src/russian-casings.js) · [gable boards and roofline](src/russian-verges.js)
 - **Tests** [Russian timber streets](tests/russian-timber.test.mjs)
+- **Source** [Chinese roof coverings](src/chinese-coverings.js)
+- **Tests** [Chinese roof materials and ridge caps](tests/chinese-coverings.test.mjs)
 - **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)
