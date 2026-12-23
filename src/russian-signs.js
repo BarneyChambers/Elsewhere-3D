@@ -18,6 +18,24 @@ export function russianTrade(type,tags,seed){
   return trades[type]||storeType('ru',type,seed)
 }
 
+// A short enamel blade sits above the tenant's light and rain awning.
+// Reserve the first upper bay and keep both faces below its sill.
+export function tradeBlade(tile,a,w,course){
+  const {q,u,out,len,dy,y,flip}=w
+  if(w.gap<1.376||w.levels<2||len<5.9)return
+  const x=(a.block>>>4)%2?.432:len-.432,z=y+dy+.227
+  const depth=Math.min(w.gap*.87,1.645),field=a.seed%2?0x235563:0x823b2d
+  const title=russianTrade(w.type,w.door?.tags,a.seed)
+  const m=tile.base,n=tile.near
+  if(course)m.panel(q(len*.5,.086),u,z-.044,len,.118,course,T.slab)
+  m.box(q(x,depth*.5),z+.131,.093,.139,depth,0x333f42,T.metal,u,true)
+  const span=depth-.228,mid=depth-span*.5
+  m.box(q(x,mid),z,.17,.463,span,field,T.enamel,u,true)
+  n.box(q(x,mid),z-.021,.178,.039,span,0xf4ce8c,T.tube,u,true)
+  for(const sign of [-1,1])
+    tile.label?.(q(x+sign*.092,mid),out,z+.032,span-.063,.387,title,field,-flip*sign,{ink:0xffedcc})
+}
+
 const days={Mo:'ПН',Tu:'ВТ',We:'СР',Th:'ЧТ',Fr:'ПТ',Sa:'СБ',Su:'ВС'}
 // The atlas owns schedules. Preserve the published intervals, including
 // overnight service, split shifts and the later closing time on weekends.

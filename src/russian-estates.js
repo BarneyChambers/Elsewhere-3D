@@ -2,7 +2,7 @@ import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {loggiaStack} from './russian-loggias.js'
 import {streetSigns} from './regional-signs.js'
-import {russianTrade} from './russian-signs.js'
+import {tradeBlade} from './russian-signs.js'
 import {estatePlan} from './russian-panels.js'
 
 const paint=[0x647e76,0x3d6364,0x984e3b,0x58778e,0x4e5757,0x7b654b]
@@ -135,24 +135,6 @@ function entrance(tile,w,plan){
     n.panel(q(x+.042*(i-1),.345),u,y+1.247+j*.052,.029,.029,0xb3b4a9,T.metal)
 }
 
-// A short enamel blade sits above the tenant's light and rain awning.
-// Reserve the first upper bay and keep both faces below its sill.
-function shop(tile,a,w,plan){
-  const {q,u,out,len,dy,y,flip}=w
-  if(w.gap<1.376||w.levels<2||len<5.9)return
-  const x=plan.series%2?.432:len-.432,z=y+dy+.227
-  const depth=Math.min(w.gap*.87,1.645),field=plan.seed%2?0x235563:0x823b2d
-  const title=russianTrade(w.type,w.door?.tags,a.seed)
-  const m=tile.base,n=tile.near
-  m.panel(q(len*.5,.086),u,z-.044,len,.118,plan.concrete,T.slab)
-  m.box(q(x,depth*.5),z+.131,.093,.139,depth,steel,T.metal,u,true)
-  const span=depth-.228,mid=depth-span*.5
-  m.box(q(x,mid),z,.17,.463,span,field,T.enamel,u,true)
-  n.box(q(x,mid),z-.021,.178,.039,span,0xf4ce8c,T.tube,u,true)
-  for(const sign of sides)
-    tile.label?.(q(x+sign*.092,mid),out,z+.032,span-.063,.387,title,field,-flip*sign,{ink:0xffedcc})
-}
-
 function openings(tile,w,plan){
   const {q,u,windows}=w
   const n=tile.near
@@ -175,7 +157,7 @@ export function estateWall(tile,f,a,w){
   landings(tile,w,plan)
   for(const bay of plan.stacks)loggiaStack(tile,w,plan,bay)
   if(w.front&&!w.dock&&!w.store)entrance(tile,w,plan)
-  if(w.front&&!w.dock&&w.store)shop(tile,a,w,plan)
+  if(w.front&&!w.dock&&w.store)tradeBlade(tile,a,w,plan.concrete)
   if(w.plaza&&w.store&&w.gap>.586)streetSigns(tile,a,w)
   if(!w.dock&&w.open)openings(tile,w,plan)
 }
