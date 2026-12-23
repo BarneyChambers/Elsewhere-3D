@@ -203,6 +203,7 @@ export function buildTunnel(tile,f){
     const holes=occupied?[]:undefined
     if(occupied){
       const kit=stationKit(tile,wreck.station)
+      kit.destination=kit.guide.idle
       rollingStock(kit,wreck.level,holes,2.8)
     }
     tile.underground.push({id:t.id,kind:'metro',tunnel:true,rail,p:floor,box:bounds(floor),holes,

@@ -1,3 +1,4 @@
+import {stationStyle} from './station-styles.js'
 import {buildEntrance} from './underworld-entrance.js'
 import {stockAt} from './underworld-train.js'
 import {buildPlatform} from './underworld-platform.js'
@@ -102,6 +103,7 @@ function palette(style,line){
 export function stationKit(tile,s){
   const spots=[],owner=tile.owns(s.centre),m=tile.base,n=tile.near
   const style=palette(s.style,s.lines[0])
+  const {words}=stationStyle(tile,s.town||s.id,s.entry||s.centre)
   const dark=s.history==='disused',seed=hash(s.id,tile.seed)
   let serial=0,fixture=0
   function surface(p,y,clearance=3.5,holes,rail){
@@ -134,7 +136,7 @@ export function stationKit(tile,s){
   }
   function spot(p,y,kind){spots.push({p,y,kind})}
   if(owner)tile.metroSites.push({station:s,spots})
-  return {tile,m,n,s,owner,style,seed,barrier,surface,sign,light,spot,palette,baffle}
+  return {tile,m,n,s,owner,style,seed,words,guide:words.below,barrier,surface,sign,light,spot,palette,baffle}
 }
 
 // The rubber belt follows the slope, then wraps around the stationary drums
@@ -269,11 +271,11 @@ function access(kit,axis){
 }
 
 function transferSigns(kit,q,u){
-  const {s,m,n,sign}=kit,v=normal(u)
+  const {s,m,n,sign,guide}=kit,v=normal(u)
   for(const [i,level] of s.platforms.entries()){
     const {line,y}=level,below=s.platforms[i+1]
     const colour=parseInt(line.colour.slice(1),16)
-    const upper=i?s.platforms[i-1].line.ref+(s.entry?'  /  EXIT':''):s.entry?'STREET':'HALL'
+    const upper=i?s.platforms[i-1].line.ref+(s.entry?'  /  '+guide.exit:''):s.entry?guide.street:guide.hall
     const lower=below?'↓  '+below.line.ref+'     ':''
     sign(q(-3.15,0),v,y+2.76,3.91,.57,lower+upper+'  ↑',1,navy,gold)
     n.box(q(-3.15,0),y+3.29,.07,2,.08,navy,T.metal,u)
@@ -284,7 +286,7 @@ function transferSigns(kit,q,u){
       m.box(q(1,z),y+.34,7.98,.17,.05,navy,T.metal,u)
       n.box(q(1,z),y+3.46,7.98,.03,.07,kit.style.trim,T.metal,u)
     }
-    sign(q(5.12,0),v,y+1.77,3.51,.75,s.entry?'←   EXIT   →':'←   HALL   →',-1,navy,gold)
+    sign(q(5.12,0),v,y+1.77,3.51,.75,'←   '+(s.entry?guide.exit:guide.hall)+'   →',-1,navy,gold)
     // A plaque below each line band retains the date of that extension.
     sign(q(5.12,0),v,y+1.12,1.87,.37,line.ref+'   '+line.year,-1,colour)
   }
@@ -303,7 +305,7 @@ export function buildStation(tile,s){
     transferSigns(kit,q,u)
     kit.barrier(q(-3,-2),q(-3,0),bottom,2.55)
     kit.barrier(q(-3,0),q(-3,2),hall,1.18,kit.style.trim,T.enamel)
-    kit.sign(q(-3.11,1),normal(u),hall+.38,1.59,.46,'↓   TRAINS',1,navy,gold)
+    kit.sign(q(-3.11,1),normal(u),hall+.38,1.59,.46,kit.words.trains,1,navy,gold)
     for(const side of [-2,2])kit.barrier(q(-3,side),q(5,side),hall,1.18,kit.style.trim,T.enamel)
     kit.barrier(...cross(q,5),hall,1.18,kit.style.trim,T.enamel)
   }
