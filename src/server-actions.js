@@ -105,13 +105,14 @@ const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all',
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
-export function menuAction(cmd,k,data,count){
+export function menuAction(cmd,k,data,count,dye){
   if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
   if(!menu.has(cmd))return null
   const message={cmd,k}
+  if(cmd==='sell'&&dye!==undefined)message.dye=dye
   if((cmd==='take'||cmd==='stow')&&count!==undefined){
     if(!validAmount(count))return null
     message.count=count
@@ -366,6 +367,6 @@ export function action(g,m){
   if(!Object.hasOwn(items,k))return false
   if(cmd==='use')return !!g.use(k)
   if(cmd==='drop')return !!g.drop(k)
-  if(cmd==='buy'||cmd==='sell')return !!exchange(g,k,cmd==='sell')
+  if(cmd==='buy'||cmd==='sell')return !!exchange(g,k,cmd==='sell',m.dye)
   return false
 }

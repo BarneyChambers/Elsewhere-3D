@@ -10,7 +10,9 @@ import {SharedState,restoreState,validateGroup} from '../src/shared-state.js'
 import {packStamp} from '../src/inventory-art.js'
 import {studyDetails} from '../src/item-study.js'
 import {picker} from '../src/wardrobe/fabric-picker.js'
-import {action,packAction} from '../src/server-actions.js'
+import {action,packAction,menuAction} from '../src/server-actions.js'
+import {exchange,quote,marketDay,saleList,saleLots} from '../src/trade.js'
+import {counterPanel} from '../src/trade-panel.js'
 
 const id='found_chefJacket'
 const blue={color:0x195388,pattern:'check'},ivory={color:0xf3e9c8,pattern:'plain'},red={color:0x812532,pattern:'stripe'}
@@ -230,4 +232,77 @@ test('Drop all moves the quantity on the button once and leaves a changed quanti
   assert.deepEqual(g.cache[pile.id],{[id]:4})
   assert.deepEqual(g.storedFabrics[pile.id][id],mixed)
   assert(!g.bag[id]&&!g.fabrics)
+})
+
+function trader(){
+  const g=world({testKit:false})
+  g.readyAtSpawn()
+  g.bag={[id]:4}
+  g.fabrics={[id]:structuredClone(mixed)}
+  g.equip={body:id}
+  const f={id:'shop_1',p:g.p,y:g.y,court:true,counter:true,place:'clothes',name:'Fine threads'}
+  g.space.get(g.p).containers.push(f)
+  return {g,f}
+}
+
+test('a till can buy a specific spare without taking the jacket on the customer',()=>{
+  const {g,f}=trader(),ticket=marketDay(g,f)
+  assert.deepEqual(saleLots(g,id).map(({key,count})=>[key,count]),[[dyeKey(ivory),1],[dyeKey(red),2]])
+  const menu=counterPanel(g)
+  assert(!menu.includes('sell:'+id+':'+dyeKey(blue)))
+  for(const dye of [ivory,red]){
+    assert(menu.includes('sell:'+id+':'+dyeKey(dye)))
+    assert(menu.includes(packStamp(g,id,undefined,undefined,dye)))
+  }
+  const first=quote(g,ticket,id,true)
+  assert.equal(first.key,dyeKey(ivory))
+  assert(exchange(g,id,true))
+  assert.deepEqual(fitted(g),blue)
+  assert.deepEqual(colors(g.fabrics[id],3),keys(blue,red,red))
+  assert.equal(g.bag.coins,first.amount)
+  assert.equal(marketDay(g,f).float+g.bag.coins,ticket.float)
+  assert.deepEqual(resume(g).fabrics,g.fabrics)
+})
+
+test('the authoritative till verifies the colour, including a stale button after the last spare was sold',()=>{
+  const {g}=trader(),check=()=>structuredClone([g.bag,g.fabrics,g.trades,g.stats])
+  const buy=dye=>({cmd:'buy',k:id,dye})
+  const sell=dye=>menuAction('sell',id,null,undefined,dye)
+  assert.deepEqual(sell(dyeKey(red)),{cmd:'sell',k:id,dye:dyeKey(red)})
+  const start=check()
+  for(const value of [dyeKey(blue),'','aa','__proto__',null,red,{key:dyeKey(red)},true,1]){
+    assert(!action(g,buy(value)))
+    assert(!action(g,sell(value)))
+    assert.deepEqual(check(),start)
+  }
+  assert(action(g,sell(dyeKey(red))))
+  assert.deepEqual(colors(g.fabrics[id],3),keys(blue,ivory,red))
+  assert(action(g,sell(dyeKey(red))))
+  const prior=check()
+  assert(!action(g,sell(dyeKey(red))))
+  assert.deepEqual(check(),prior)
+  assert(action(g,sell(dyeKey(ivory))))
+  assert.deepEqual(fitted(g),blue)
+  assert.deepEqual(g.fabrics[id],blue)
+  assert(!saleList(g).includes(id))
+  assert(!action(g,sell(dyeKey(blue))))
+  assert(!action(g,sell()))
+})
+
+test('a duplicate of the worn colour is saleable once while issued gear and failed offers remain intact',()=>{
+  const {g,f}=trader()
+  g.bag[id]++
+  const held=structuredClone(g.fabrics)
+  const ticket=marketDay(g,f)
+  g.trades[f.id]={...ticket,float:0}
+  assert(!exchange(g,id,true,dyeKey(red)))
+  assert.deepEqual(g.fabrics,held)
+  g.trades[f.id]=ticket
+  assert(exchange(g,id,true,dyeKey(blue)))
+  assert(!exchange(g,id,true,dyeKey(blue)))
+  assert.deepEqual(colors(g.fabrics[id],4),keys(blue,ivory,red,red))
+  g.loan=id;g.loanCount=3;g.testKit=true
+  assert(!saleList(g).includes(id))
+  assert(!exchange(g,id,true,dyeKey(ivory)))
+  assert.deepEqual(fitted(g),blue)
 })

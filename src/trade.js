@@ -5,6 +5,7 @@ import {transcribe} from './finds.js'
 import {companies} from './companies.js'
 import {items} from './items.js'
 import {storedCount,roomFor} from './packing.js'
+import {dyeLots,dyeKey,withDye} from './wardrobe/fabric-stack.js'
 
 // Neighbourhood exchanges have a fixed opening float, a request and a few
 // lines of stock. The machine can't restock by unloading a tile or a save.
@@ -60,27 +61,52 @@ export function marketDay(g,counter){
   const wanted=r.pick(requests.filter(k=>!shelf[k]&&tradable(k)))
   return {day,wanted,shelf,float:r.int(12,22)}
 }
+const spares=(g,k)=>storedCount(k,g.bag,g.equip,g.testKit,g.loan,g.loanCount)
 export function saleList(g){
-  return Object.keys(g.bag).filter(k=>tradable(k)&&storedCount(k,g.bag,g.equip,g.testKit)>0)
+  return Object.keys(g.bag).filter(k=>tradable(k)&&spares(g,k)>0)
 }
-export function quote(g,ticket,k,selling=false){
+
+// Only the copies in pocket cells may be traded. The first dye describes
+// the worn copy. The exchange must never change it to reach a spare.
+export function saleLots(g,k){
+  if(!tradable(k))return []
+  let count=spares(g,k)
+  if(!count)return []
+  const f=g.fabrics?.[k]
+  if(!f)return [{count}]
+  const rows=[]
+  let worn=g.equip[items[k].slot]===k
+  for(const dye of dyeLots(f,g.bag[k])){
+    const n=Math.min(count,dye.n-Number(worn))
+    if(n>0)rows.push({dye,key:dyeKey(dye),count:n})
+    count-=n
+    worn=false
+    if(!count)break
+  }
+  return rows
+}
+
+export function quote(g,ticket,k,selling=false,dye){
   if(!tradable(k))return {error:'Unavailable'}
   const amount=selling?bidFor(ticket,k):costOf(k)
   const delta=selling?{[k]:-1,coins:amount}:{coins:-amount,[k]:1}
-  let error=''
+  let error='',lot
   if(selling){
-    if(storedCount(k,g.bag,g.equip,g.testKit)<1)error='Not in pack'
+    const lots=saleLots(g,k)
+    lot=dye===undefined?lots[0]:lots.find(row=>row.key===dye)
+    if(!lot)error=dye===undefined?'Not in pack':'Fabric no longer available'
     else if(amount>ticket.float)error='Till empty'
-  }else if(!(ticket.shelf[k]>0))error='Sold out'
+  }else if(dye!==undefined)error='Unavailable'
+  else if(!(ticket.shelf[k]>0))error='Sold out'
   else if(!(g.bag.coins>=amount))error='Need '+(amount-(g.bag.coins||0))+' more'
-  return {amount,delta,error:error||roomFor(g,delta)}
+  return {amount,delta,error:error||roomFor(g,delta),...lot?.key&&{key:lot.key}}
 }
-export function exchange(g,k,selling=false){
+export function exchange(g,k,selling=false,dye){
   const counter=localCounter(g)
   if(!counter)return false
-  const current=marketDay(g,counter),{amount,delta,error}=quote(g,current,k,selling)
+  const current=marketDay(g,counter),{amount,delta,error,key}=quote(g,current,k,selling,dye)
   if(error){g.message(error);return false}
-  if(!g.exchange(delta))return false
+  if(!withDye(g,k,key,()=>g.exchange(delta)))return false
   if(!selling){
     current.shelf[k]--
     // Buying a letter from a counter earns the same lead as picking one up.
