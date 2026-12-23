@@ -24,7 +24,7 @@ function warning(n,p,v,y){
 // A single precast taper passes through all three painted courses. Its
 // corners lie inside the same 135 mm radius as the round street columns.
 function concrete(m,p,v,base,y,mill){
-  const edge=h=>rect(p,v,.19-h*.008,.187-h*.008).map(q=>at(q,y+h))
+  const edge=h=>rect(p,v,.19-h*.008,.187-h*.008).reverse().map(q=>at(q,y+h))
   let row=edge(0).map(([x,,z])=>[x,base,z]),low=base
   for(const [h,c,t] of [[.846,mill?black:chalk,T.slab],[1.063,mill?0xd4982f:black,T.enamel],
     [1.376,mill?black:chalk,T.slab],[8.13,0xb6b1a4,T.concrete]]){
@@ -97,8 +97,8 @@ function crossarm({m,n,p,v,y,timber,arch,modern,mill,pins}){
 
 // All four pins are supplied by the cable pass. Their ceramic necks
 // intersect the surveyed wires at 7.98 m, including at a sector seam.
-export function russianMast(tile,p,v,y,pins){
-  const m=tile.base,n=tile.near,kind=streetQuarter(tile,p)
+export function russianMast(tile,p,v,y,pins,district=tile.district){
+  const m=tile.base,n=tile.near,kind=streetQuarter(tile,p,district)
   const arch=kind==='perimeter',timber=kind==='timber',modern=kind==='exchange',mill=kind==='foundry'
   let base=y
   for(const q of rect(p,v,.272,.272))base=Math.min(base,tile.h(q))
