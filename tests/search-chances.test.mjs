@@ -2,9 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {items} from '../src/items.js'
+import {fixtureStock} from '../src/stock/fixtures.js'
+import {extrasFor} from '../src/stock/extras.js'
+import {shelfProfile,shelfProfiles} from '../src/stock/shelf-profiles.js'
+import {specialtyFor,specialties} from '../src/stock/specialties.js'
+import {extraDraw} from '../src/skills.js'
 import {tableRates} from '../src/stock/drop-table.js'
 import {harvests} from '../src/stock/gathering.js'
-import {specialties} from '../src/stock/specialties.js'
 import {vehicleStock} from '../src/stock/transport.js'
 import {ranges,uniformStock,byVenue,byBusiness,spareChance} from '../src/stock/workwear.js'
 import {compareChances,combineChances,atLeast,quantities,uniformChances} from '../src/stock/search-chances.js'
@@ -89,4 +93,54 @@ test('quantity controls track the remaining order without asking for hidden stoc
   for(const k of [0,-1,100,1.5,'1',NaN])assert.deepEqual(compareChances('apple',4,k),[])
   assert.deepEqual(compareChances('constructor'),[])
   assert.deepEqual([0,.000042,.195,.99995,1].map(percent),['0%','<0.1%','19.5%','>99.9%','100%'])
+})
+
+test('every ordinary fitting lists the live handful and its own extra draw',()=>{
+  const unique=new Set()
+  for(const {type,key,name,source,profile} of shelfProfiles){
+    const pool=fixtureStock(source)
+    assert(pool&&name&&!name.includes('undefined'))
+    assert(!specialtyFor(source))
+    assert(!unique.has(type+'/'+key))
+    unique.add(type+'/'+key)
+    assert.equal(shelfProfile(pool,source.fitting),profile)
+    const {chance}=extrasFor(source,pool)
+    for(const id of new Set(pool)){
+      assert(Object.hasOwn(items,id))
+      const p=pool.filter(k=>k===id).length/pool.length
+      for(const level of [0,10]){
+        const distribution=quantities(profile,id,level)
+        const mean=distribution.reduce((sum,v,i)=>sum+v*i,0)
+        close(mean,p*(1.5+extraDraw(level)+chance*(id==='coins'?4:1)),key+' '+id)
+        close(distribution[0],((1-p)+(1-p)**2)/2*(1-extraDraw(level)*p)*(1-chance*p))
+        close(distribution.reduce((sum,v)=>sum+v,0),1)
+      }
+    }
+  }
+  assert.equal(unique.size,142)
+})
+
+test('extra picks of coins yield stacks and a dedicated till covers only a missed coin pick',()=>{
+  const pool=['coins','coins','water']
+  const counter=shelfProfile(pool,'counter'),till=shelfProfile(pool,'till')
+  const loose=quantities(counter,'coins'),cash=quantities(till,'coins')
+  const mean=a=>a.reduce((sum,v,i)=>sum+v*i,0)
+  close(mean(loose),1+counter.chance*2/3*4)
+  assert(loose[0]>0)
+  close(mean(cash),4.5)
+  close(cash[0],0)
+  close(atLeast(cash,8),.5*(2/3)**3/5)
+  close(mean(quantities(shelfProfile(['water'],'till'),'coins')),2.5)
+})
+
+test('everyday comparisons distinguish the fitting and keep the long list folded',()=>{
+  const g=world({testKit:false}),html=chancePanel(g,'water')
+  assert.match(html,/Compare \d+ more/)
+  assert.equal(html.split('<details><summary>')[0].match(/scope="row"/g).length,5)
+  const rows=compareChances('milk')
+  const shops=rows.filter(r=>r.type==='Shop')
+  assert(shops.find(r=>r.key==='grocery_shelf').one>shops.find(r=>r.key==='grocery_pallet').one)
+  assert(rows.some(r=>r.type==='Home'||r.key==='pantry'))
+  assert(compareChances('rice').some(r=>r.type==='Kitchen'))
+  assert.match(html,/data-stock-type/)
 })

@@ -1,6 +1,7 @@
 import {presets} from '../wardrobe/catalogue.js'
 import {recoverable} from '../wardrobe/ratings.js'
 import {boost,tableItems} from './drop-table.js'
+import {shelfProfiles} from './shelf-profiles.js'
 import {specialties} from './specialties.js'
 import {vehicleStock} from './transport.js'
 import {harvests} from './gathering.js'
@@ -25,6 +26,16 @@ export function quantities(table,id,skill=0){
   }
   const bonus=p*boost(kind,skill)
   const ordinary=combineChances(base,[1-bonus,bonus])
+  if(table.chance!==undefined){
+    // The extra coin pick contains 2–6. When that pick missed, a till
+    // supplies 1–4 coins even if the original handful already had some.
+    const picked=p*table.chance
+    if(id!=='coins')return combineChances(ordinary,[1-picked,picked])
+    const coins=[table.till?0:1-picked,0,0,0,0,0,0]
+    for(let i=2;i<=6;i++)coins[i]+=picked/5
+    if(table.till)for(let i=1;i<=4;i++)coins[i]+=(1-picked)/4
+    return combineChances(ordinary,coins)
+  }
   if(!extra)return ordinary
   const weight=extra.choices.reduce((sum,c)=>sum+c.weight,0)
   const parcel=[1]
@@ -76,6 +87,7 @@ for(const [type,rows] of [['Specialist',specialties],['Harvest',harvests],['Vehi
     for(const id of new Set(tableItems(table)))register(id,row)
   }
 }
+for(const entry of shelfProfiles)for(const id of Object.keys(entry.profile.stock))register(id,entry)
 for(const [key,line] of Object.entries(ranges)){
   const availability=workplaceChance(key)
   for(const [id,p] of Object.entries(uniformChances(line))){
@@ -95,8 +107,8 @@ export function atLeast(row,need){
 export function compareChances(id,skill=0,need=1){
   if(!Number.isSafeInteger(need)||need<1||need>99)return []
   return (catalogue.get(id)??[]).map(entry=>{
-    const {table,availability,p}=entry
-    const odds=table?quantities(table,id,skill):[1-p*availability,p*availability]
+    const {table,profile,availability,p}=entry
+    const odds=table||profile?quantities(table??profile,id,skill):[1-p*availability,p*availability]
     const three=combineChances(combineChances(odds,odds),odds)
     return {...entry,one:atLeast(odds,need),three:atLeast(three,need),
       mean:odds.reduce((sum,x,i)=>sum+i*x,0)}

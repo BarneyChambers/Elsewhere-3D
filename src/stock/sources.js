@@ -41,14 +41,14 @@ export const workplaces={
   event:'Theatres and cinemas',reception:'Hotels and hostels',cold:'Cold stores',rail:'Clothing shops',
   shoes:'Shoe shops',wardrobe:'Bedroom wardrobes',hall:'Hall stands'
 }
-const tradeNames={
+export const tradeNames={
   coffee:'Coffee shops',pub:'Pubs',restaurant:'Restaurants',grocery:'Grocers',bakery:'Bakeries',
   butcher:'Butchers',medical:'Clinics',clothes:'Clothes shops',salon:'Hair salons',
   electronics:'Electronic shops',auto:'Auto shops',hardware:'Hardware stores',office:'Offices',
   civic:'Civic halls',books:'Bookshops',school:'Schools',laboratory:'Laboratories',pavilion:'Sports halls',
   florist:'Florists',gift:'Gift shops',farm:'Farm stores',transit:'Stations',hotel:'Hotels',bank:'Banks'
 }
-const fittingNames={
+export const fittingNames={
   kitchen:'Kitchen drawers',larder:'Pantry shelves',kitchenPrep:'Kitchen worktops',cold:'Refrigerators',
   pantry:'Home fridges',dairy:'Bakery fridges',chilledMeat:'Butcher’s fridges',drinks:'Drinks fridges',
   dispensary:'Medical fridges',paper:'Desks and files',mail:'Mailboxes',books:'Bookcases',till:'Tills',

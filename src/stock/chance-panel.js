@@ -20,20 +20,31 @@ function label(row){
   return workplaces[row.key]||row.type
 }
 
-function comparison(rows,type,skill){
-  const filtered=rows.filter(row=>!type||row.type===type)
-  const clothing=filtered.some(row=>row.type==='Clothing')
-  const other=filtered.some(row=>row.type!=='Clothing')
-  const notes=[]
-  if(other)notes.push('Forage level '+skill+'. Includes packed bundles.')
-  if(clothing)notes.push('Clothing includes the chance of finding a clean set at an eligible site. Forage skill has no effect on the set.')
-  if(other)notes.push('Extra supplies, such as personal luggage and separate deliveries, can add more.')
-  const body=filtered.map(row=>`<tr>
+function table(rows){
+  const body=rows.map(row=>`<tr>
     <th scope="row">${esc(row.name)}<small>${esc(label(row))}</small></th>${rate(row.one)}${rate(row.three)}
     </tr>`)
-  if(!filtered.some(r=>r.three>1e-12))return '<p>Three searches cannot supply that many. Try a smaller quantity.</p>'
   return `<table><thead><tr><th scope="col">Source</th><th scope="col">Once</th><th scope="col">3 times</th></tr></thead>
-    <tbody>${body.join('')}</tbody></table><p>${notes.join(' ')}</p>`
+    <tbody>${body.join('')}</tbody></table>`
+}
+
+function comparison(rows,type,skill){
+  const filtered=rows.filter(row=>(!type||row.type===type)&&row.three>1e-12)
+  if(!filtered.length)return '<p>Three searches cannot supply that many. Try a smaller quantity.</p>'
+  const notes=[]
+  if(filtered.some(row=>row.type!=='Clothing')){
+    notes.push('Forage level '+skill+'.')
+    if(filtered.some(row=>row.table?.extra))notes.push('Includes packed bundles.')
+    if(filtered.some(row=>row.profile))notes.push('Includes the chance of an extra draw at each fitting.')
+    notes.push('Separate deliveries and personal effects can add more.')
+  }
+  if(filtered.some(row=>row.type==='Clothing')){
+    notes.push('Clothing includes the chance of finding a clean set at an eligible site. Forage skill has no effect on the set.')
+  }
+  const more=filtered.slice(5)
+  return table(filtered.slice(0,5))+(more.length?
+    `<details><summary>Compare ${more.length} more</summary>${table(more)}</details>`:'')+
+    `<p>${notes.join(' ')}</p>`
 }
 
 // Only public tables. A vehicle may also be carrying a consignment, or a
@@ -50,7 +61,7 @@ export function chancePanel(g,id){
   const goals=[...new Set([1,2,3,4,5,6,10,target])].sort((a,b)=>a-b).map(n=>
     `<option value="${n}"${n===target?' selected':''}>${n}${n===left?' · list':''}</option>`)
   return `<details class="searchChances"><summary>Search chances · ${rows.length} ${rows.length===1?'source':'sources'}</summary>
-    <p>Compare one fresh search with three at different places of the same type.</p>
+    <p>Compare one fresh search with three at different places of the same type. Best chance in three searches comes first.</p>
     <div class="chanceSettings"><label>At least <select data-stock-count aria-label="Quantity to find">${goals.join('')}</select></label>${filter}</div>
     <div class="chanceRows" aria-live="polite">${comparison(rows,'',skill)}</div></details>`
 }

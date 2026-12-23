@@ -22,6 +22,7 @@ export const extraLuggage=f=>f.workwear==='rail'||f.workwear==='wardrobe'
 
 // One decision for the rolling code and the map. It describes possibilities
 // only. A private roll, address or seed is never needed to list them.
+export const stockChance=fitting=>get(shopChances,fitting)??.52
 export function extrasFor(f,pool){
   const transport=transportFor(f)
   if(transport)return {transport,cargo:cargoFor(f),recording:recordingOdds(f)}
@@ -32,7 +33,7 @@ export function extrasFor(f,pool){
   const house=Object.hasOwn(homes,place)
   const motor=goods&&(f.company===0||place==='auto'),car=kind==='car'
   return {
-    chance:get(shopChances,fitting)??.52,
+    chance:stockChance(fitting),
     till:!!pool&&fitting==='till',
     keeps:pool&&goods&&main&&house?mementos:null,
     storage:pool?fitting==='clothing'||fitting==='wardrobe':hasStorageDraw(kind),
