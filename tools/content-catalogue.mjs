@@ -6,6 +6,8 @@ import {personalCargo} from '../src/delivery.js'
 import {paperStories} from '../src/papers.js'
 import {displays} from '../src/stock/displays.js'
 import {markets} from '../src/food/seasonings.js'
+import {prices,specialOrder,floatRange} from '../src/stock/prices.js'
+import {counters,specialistCounters} from '../src/stock/merchants.js'
 import {foodRates,importChance} from '../src/stock/regional-food.js'
 import {harvests} from '../src/stock/gathering.js'
 import {items,preparations,skills} from '../src/items.js'
@@ -35,6 +37,7 @@ export function contentCatalogue(){
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
       markets:{staples:markets,foodRates,importChance},
+      merchants:{counters,specialistCounters,prices,specialOrder,floatRange},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}
     },
@@ -51,7 +54,8 @@ export function checkContent(data=contentCatalogue()){
     count(data.items)+' items',Object.values(data.items).filter(it=>it.souvenir).length+' keepsakes',
     Object.values(data.items).filter(it=>it.salvage).length+' salvageable items',
     data.recipes.length+' recipes',count(data.supply.pools)+' pools',
-    count(data.supply.shops)+' shops',count(data.supply.markets.staples)+' regions',count(data.supply.departments.specialties)+' specialties',
+    count(data.supply.shops)+' shops',count(data.supply.merchants.counters)+count(data.supply.merchants.specialistCounters)+' merchants',
+    count(data.supply.markets.staples)+' regions',count(data.supply.departments.specialties)+' specialties',
     count(data.supply.paperStories)+' readable finds',Object.values(data.supply.paperStories).flat().length+' journal entries',
     count(data.supply.transport.vehicleStock)+' vehicle assortments',
     count(data.supply.departments.displays)+' table displays',count(data.supply.harvests)+' harvests',count(data.supply.homes)+' households',

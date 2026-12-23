@@ -6,6 +6,7 @@ import {validList} from './shopping.js'
 import {validKeepsakes} from './souvenirs.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
+import {canTrade,saleProduct} from './stock/merchants.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
@@ -138,6 +139,15 @@ function checkInventory(s){
   if(s.fabrics!==undefined)check(validFabrics(s.fabrics,s.bag),'clothing fabric')
   if(s.storedFabrics!==undefined)for(const [key,rows] of entries(s.storedFabrics,'stored fabric'))
     check(Object.hasOwn(s.cache,key)&&validFabrics(rows,s.cache[key]),'stored fabric')
+  // Older saves may have a different mix of goods. Check the ticket
+  // itself without rerolling or imposing today's range on yesterday.
+  if(s.trades!==undefined)for(const [key,ticket] of entries(s.trades,'shop counters')){
+    check(id(key)&&record(ticket)&&integer(ticket.day,1)&&integer(ticket.float)&&record(ticket.shelf),'shop counter')
+    const {shelf,wanted}=ticket
+    check(text(wanted)&&Object.hasOwn(items,wanted)&&canTrade(items[wanted])&&!Object.hasOwn(shelf,wanted),'shop request')
+    check(Object.keys(shelf).length<=6,'shop stock')
+    for(const [k,n] of Object.entries(shelf))check(Object.hasOwn(items,k)&&saleProduct(items[k])&&integer(n,0,4),'shop stock')
+  }
   if(s.parcelOrders!==undefined)for(const [key,codes] of entries(s.parcelOrders,'shelf parcels'))
     check(id(key)&&!Object.hasOwn(Object.prototype,key)&&!Object.hasOwn(s.cache,key)&&validDelivery(codes),'shelf parcels')
   if(s.exchangePapers!==undefined)for(const [key,ids] of entries(s.exchangePapers,'exchange papers')){

@@ -6,6 +6,7 @@ import {vehicleStock} from './transport.js'
 import {cargoFor} from '../delivery.js'
 import {mementos,homeDeliveries,travel,extrasFor,possibleExtras,privateStorage,uniformCase,extraLuggage} from './extras.js'
 import {markets} from '../food/seasonings.js'
+import {counters,specialistCounters} from './merchants.js'
 import {possibleRegion,locality} from './regional-food.js'
 import {displays} from './displays.js'
 import {gatheringFor,harvests} from './gathering.js'
@@ -107,9 +108,12 @@ export function sourceIndex(){
     add(ids,'Shops and services',locality[key]+' region · Local grocery and restaurant counters')
   }
   for(const {label,ids} of Object.values(displays))add(ids,'On tables',label)
+  for(const {wares,label} of [...Object.values(counters),...Object.values(specialistCounters)])
+    add(wares,'For sale',label)
   for(const [key,ids] of Object.entries(specialtyItems))add(ids,'Specialists',specialties[key].name)
   for(const c of companies){
     add(c.products,'Suppliers',c.name)
+    add(c.products,'For sale',c.name)
     add(c.stock,'Stockrooms',c.name)
   }
   for(const [key,ids] of Object.entries(fittings))add(ids,'Look in',fittingNames[key])

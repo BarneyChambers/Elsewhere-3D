@@ -28,9 +28,10 @@ import {fittings,chillers,motoring} from '../src/stock/fixtures.js'
 import {weapons,starterIds} from '../src/field-kit.js'
 
 import {languageList} from '../Elsewhere/src/languages.js'
+import {canTrade,saleProduct} from '../src/stock/merchants.js'
 import {foodRates} from '../src/stock/regional-food.js'
 
-export const contentFormat='elsewhere3d.content/11'
+export const contentFormat='elsewhere3d.content/12'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -347,6 +348,41 @@ function checkPapers(rows,items,civilian){
   for(const [id,item] of Object.entries(items))if(item.printed)ref(rows,id,root+'.'+id)
 }
 
+function checkMerchants(data,shops,items,civilian){
+  const path='supply.merchants'
+  fields(data,path,['counters','specialistCounters','prices','specialOrder','floatRange'])
+  const ids=Object.values(items).filter(canTrade).map(i=>i.id)
+  fields(data.prices,path+'.prices',ids)
+  for(const [id,cost] of Object.entries(data.prices))units(cost,path+'.prices.'+id)
+  units(data.specialOrder,path+'.specialOrder')
+  fields(data.floatRange,path+'.floatRange',['shop','supplier'])
+  for(const [kind,range] of Object.entries(data.floatRange)){
+    const p=path+'.floatRange.'+kind
+    const [low,high]=list(range,p,2)
+    units(low,p)
+    units(high,p)
+    need(high>=low,p,'opening till limits reversed')
+  }
+  fields(data.counters,path+'.counters',['general',...Object.keys(shops)])
+  const lines=new Set([...Object.values(venueLines),...Object.values(businessLines)])
+  fields(data.specialistCounters,path+'.specialistCounters',[...lines])
+  for(const kind of ['counters','specialistCounters'])for(const [key,row] of Object.entries(data[kind])){
+    const p=path+'.'+kind+'.'+key
+    fields(row,p,['label','wares','wanted'])
+    text(row.label,p+'.label')
+    const seen=new Set()
+    for(const name of ['wares','wanted']){
+      const label=p+'.'+name
+      civilian(row[name],label)
+      need(row[name].length>=(name==='wares'?6:3),label,'too few choices')
+      for(const id of row[name]){
+        unique(seen,id,label)
+        need(name==='wares'?saleProduct(items[id]):canTrade(items[id]),label,'cannot trade '+id)
+      }
+    }
+  }
+}
+
 function checkMarkets(markets,items,civilian){
   const path='supply.markets',seen=new Set()
   fields(markets,path,['staples','foodRates','importChance'])
@@ -371,7 +407,7 @@ function checkMarkets(markets,items,civilian){
 
 function checkSupply({items,supply:s}){
   fields(s,'supply',['pools','draws','shops','homes','wild','stories','placeTypes','fittings','chillers','chances',
-    'companies','stalls','harvests','paperStories','transport','departments','markets','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
+    'companies','stalls','harvests','paperStories','transport','departments','markets','merchants','implementsByUse','issue','motoring','serviceKits','relief','workwear'])
   checkClothes(s.workwear,items)
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
@@ -388,6 +424,7 @@ function checkSupply({items,supply:s}){
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
   checkMarkets(s.markets,items,civilian)
+  checkMerchants(s.merchants,s.shops,items,civilian)
   checkDepartments(s.departments,civilian)
   fields(s.harvests,'supply.harvests',Object.keys(harvests))
   for(const [id,row] of Object.entries(s.harvests)){
