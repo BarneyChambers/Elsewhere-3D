@@ -3,6 +3,12 @@ import {createServer} from 'node:http'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {items,recipes,preparations,skills} from '../src/items.js'
+import {guideItems,outfitPieces,sourceGroups} from '../src/stock/guide.js'
+import {presets} from '../src/wardrobe/catalogue.js'
+import {offcuts} from '../src/wardrobe/offcuts.js'
+import {uniformFor} from '../src/wardrobe/distributions.js'
+import {sewAtTable} from '../src/wardrobe/pattern-book.js'
+import {stamp} from '../src/inventory-art.js'
 import {helpTopics,limitations} from '../src/player-help.js'
 import {playGlossary} from '../src/play-glossary.js'
 import {KeyBindings} from '../src/key-bindings.js'
@@ -17,6 +23,7 @@ import {luggageName} from '../src/cycles/access.js'
 import {roadRatings} from '../src/road-ratings.js'
 import {petrolSpec,rangeKm} from '../src/petrol.js'
 import {outfitRows} from './production/catalogue.mjs'
+import {inspection} from './wiki/inspection.mjs'
 import {roadWidths,roadSurfaces} from '../src/road-profile.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
@@ -39,12 +46,24 @@ const sources=(s,atlas)=>Array.from(s.matchAll(linkPattern),([,name,file])=>link
 
 // Use the same recipes for both directions of the ingredient index.
 const provisions=new Set([...ingredients,...dishes].map(([id])=>id))
-function itemPage(item,jobs){
+function itemPage(item,jobs,row,outfits){
   const recipe=recipes.find(r=>r.id===item.id)||preparations.find(r=>r.id===item.id)
   const uses=preparations.filter(r=>Object.hasOwn(r.cost,item.id))
   const facts=[['Group',item.group],['Weight',item.weight+' kg']]
   const links=[link('src/items.js'),link('src/survival.js')]
   const related=new Set()
+  const supplies=sourceGroups(row).map(({label,list})=>[label,list])
+  const groups=[]
+  function group(label,source){
+    if(!source)return
+    const parts=Object.entries(source)
+    groups.push([label,parts])
+    for(const [id] of parts)related.add('item-'+id)
+  }
+  group('One batch',recipe?.cost)
+  group('Unpick one spare',offcuts[item.id])
+  group('Dismantle one',item.salvage)
+  for(const {name} of outfitPieces(item.id))related.add(outfits.get(name).id)
   if(provisions.has(item.id))links.push(link('src/provisions.js'))
   if(item.slot)facts.push(['Wear or carry',item.slot])
   if(deposits.includes(item.id)||item.id==='waterjar'){
@@ -63,7 +82,7 @@ function itemPage(item,jobs){
     related.add('keeping-a-household')
   }else if(item.group==='Provisions')facts.push(['Shelf life',item.id==='spoiled'?'Already spoiled':'Does not spoil'])
   if(recipe){
-    const station=recipe.bench?'Workbench':recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None'
+    const station=recipe.bench?(sewAtTable(recipe)?'Sewing table or workbench':'Workbench'):recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None'
     const costs=r=>Object.entries(r.cost).map(([id,n])=>n+' × '+items[id].name).join(' · ')
     facts.push(['Ingredients per batch',costs(recipe)],['Makes',recipe.n+' × '+item.name],
       ['Workstation',station],['Skill practice',skills[recipe.skill]])
@@ -89,7 +108,7 @@ function itemPage(item,jobs){
   related.add('action-bar')
   for(const job of jobs)if(job.lootIds.includes(item.id)||job.rare?.id===item.id)related.add('role-'+job.id)
   return {id:'item-'+item.id,title:item.name,group:'Items',subtitle:item.group,
-    body:[item.note||item.name],facts,links,related:[...related]}
+    body:[item.note||item.name],facts,links,related:[...related],supplies,groups}
 }
 
 // The wiki runs independently of a survivor and its device preferences.
@@ -177,12 +196,29 @@ export function pages(){
       links:references('src/cycles/catalogue.js','src/cycles/plan.js','src/cycles/riding.js','src/cycles/parking.js','src/cycles/mount.js','tests/bike-balance.test.mjs','tests/riding.test.mjs'),
       related:['riding-bikes','road-guide']})
   }
-  for(const item of Object.values(items))rows.push(itemPage(item,jobs))
+  const entries=guideItems(),outfits=new Map()
+  for(const row of entries)for(const {name,ids} of outfitPieces(row.id)){
+    if(outfits.has(name))continue
+    const preset=presets.find(p=>p.name===name&&!p.stagewear)
+    const weight=ids.reduce((n,id)=>n+items[id].weight,0)
+    const pieces=ids.map(id=>[id,1])
+    outfits.set(name,{id:'outfit-'+preset.id,title:name+' outfit',group:'Outfits',subtitle:ids.length+' pieces · '+Number(weight.toFixed(2))+' kg',
+      body:['Select a piece to check where to look for it. In the game, choose **3D → Full set** on a piece to see this look and **Track outfit** to plan a trip.'],
+      groups:[['Wear together',pieces]],links:references('src/wardrobe/catalogue.js','src/wardrobe/dressing.js','src/stock/guide.js'),
+      related:[...ids.map(id=>'item-'+id),'help-fitting','help-sewing','help-loot']})
+  }
+  rows.push(...outfits.values())
+  for(const row of entries)rows.push(itemPage(items[row.id],jobs,row,outfits))
   for(const job of jobs){
-    const rare=job.rare
-    const body=[job.clothing,job.near,'Each encounter drops one item from the weighted list. Visible wearable gear can be recovered separately.']
+    const rare=job.rare,pattern=uniformFor(job.id)
+    const outfit=outfits.get(presets.find(p=>p.id===pattern)?.name)
+    if(!outfit)throw Error('Missing work outfit for '+job.id)
+    outfit.related.push('role-'+job.id)
+    const body=[job.near,'Each person carries one pocket item. You can also recover the clothing and gear you see. Dress varies by neighbourhood and conditions.']
     if(rare)body.push('The eight rare occupations share a 1 in '+roster.rareEvery.toLocaleString('en-GB')+' chance per eligible spawn. This one also drops **'+rare.name+'**. '+rare.use)
     rows.push({id:'role-'+job.id,title:job.role,group:'Infected',subtitle:(rare?'Super rare · ':'')+job.group,body,
+      groups:[['Pocket draw',job.lootIds.map((id,i)=>[id,roster.weights[i]+'%'])],...(rare?[['Extra reward',[[rare.id,1]]]]:[])],
+      example:outfit.id,
       facts:job.loot.map((name,k)=>[roster.weights[k]+'%',name]),links:references('src/professions.js','src/infected-designs.js','tests/professions.test.mjs'),
       related:[...job.lootIds,...(rare?[rare.id]:[])].map(id=>'item-'+id)})
   }
@@ -209,27 +245,36 @@ export function pages(){
   for(const page of rows)for(const id of page.related||[])if(!ids.has(id))throw Error('Missing related page '+id)
   return rows
 }
-export function wiki(rows=pages()){
+export function wiki(rows=pages(),models=''){
   const font='@fontsource/bebas-neue'
-  const data=JSON.stringify({rows,generator:GENERATOR_ID}).replaceAll('<','\\u003c')
+  // Index images once. Each displayed illustration uses the same background
+  // as the pack. No hard-coded image paths or copies in search results.
+  const art=Object.fromEntries(Object.keys(items).map(id=>{
+    const match=stamp(id).match(/^<i aria-hidden="true" class="painted" style="([^"]+)"><\/i>$/)
+    if(!match)throw Error('Missing wiki drawing '+id)
+    return ['item-'+id,match[1]]
+  }))
+  const data=JSON.stringify({rows,art,generator:GENERATOR_ID}).replaceAll('<','\\u003c')
   return read('tools/wiki/index.html')
     .replace('/*STYLE*/',()=>read('tools/wiki/wiki.css'))
+    .replace('ARMORY_DATA',()=>encoded('assets/armory.webp'))
     .replace('FONT_DATA',()=>encoded('node_modules/'+font+'/files/bebas-neue-latin-400-normal.woff2'))
     .replace('FONT_LICENSE',()=>read('node_modules/'+font+'/LICENSE').replaceAll('--','- -'))
     .replace('COVER_DATA',()=>encoded('assets/epic.webp'))
     .replace('WIKI_DATA',()=>data)
+    .replace('<!--MODELS-->',()=>models)
     .replace('/*SCRIPT*/',()=>read('tools/wiki/wiki.js'))
 }
-export function writeWiki(){
+export async function writeWiki(){
   const out=join(root,'dist','Elsewhere Wiki.html')
   mkdirSync(join(root,'dist'),{recursive:true})
   const rows=pages()
-  writeFileSync(out,wiki(rows))
+  writeFileSync(out,wiki(rows,await inspection()))
   console.log(rows.length+' wiki entries · '+out)
   return out
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const out=writeWiki()
+  const out=await writeWiki()
   if(process.argv.includes('--serve')){
     const port=Number(process.env.WIKI_PORT||4176)
     createServer((req,res)=>{

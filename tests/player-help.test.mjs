@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES} from '../Elsewhere/src/saves.js'
 import {helpHeading,helpPanel,helpTopics,helpVersion,issueBody,limitations,topicBody} from '../src/player-help.js'
 import {controlActions} from '../src/control-actions.js'
-import {settingTerms} from '../src/play-glossary.js'
+import {playGlossary,searchGlossary,settingTerms,termHTML} from '../src/play-glossary.js'
 import {qualityNames} from '../src/display-options.js'
 import {editorContent} from '../src/key-editor.js'
 import {playerGuide,verifyPlayerGuide} from '../tools/player-help.mjs'
@@ -110,4 +110,26 @@ test('the offline player guide explains solo launches, moorings, service and saf
   const body=topicBody(t)
   for(const word of ['Boat Yard','sea trial','marina','Space','battery','ladder','Shift + V','passenger'])assert.ok(body.includes(word),word)
   assert.ok(sheet.includes(body))
+})
+
+test('the launch sheet and in-game glossary share the shortest paths from a find to an outfit, a meal or a night kit',()=>{
+  const rows=playGlossary()
+  const trips={
+    loot:['loot tables','chef outfit','Search chances','Pocket odds','Who carries this?','Wear set'],
+    fitting:['try on','full set','3D','Try on','Now','Track outfit','Escape'],
+    sewing:['sewing machine','unpick','Sewing','Dye or print','Undo preview','Apply to one','Unpick one'],
+    shopping:['shop route','night kit','Track shortages','Through dawn','Short walk','Take needed'],
+    preserving:['food expiry','mixed dates','Use first','Preserve','Apple butter','Prunes','Stoneware jar']
+  }
+  for(const [id,[first,second,...words]] of Object.entries(trips)){
+    const html=topicBody(topics.get(id))
+    assert(sheet.includes(html)&&inside.includes(html),id)
+    for(const word of words)assert(html.includes(word),word)
+    for(const query of [first,second]){
+      const row=searchGlossary(rows,query,'Help')[0]
+      assert.equal(row.id,id,query)
+      assert(termHTML(row).includes(html))
+      assert(searchGlossary(rows,query).slice(0,3).some(r=>r.kind==='Help'&&r.id===id))
+    }
+  }
 })

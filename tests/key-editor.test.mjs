@@ -176,7 +176,7 @@ test('current action captions appear consistently on every surface, including sh
     ['north','KeyW'],['pin','Numpad4'],['hazards','Numpad0'],['handbrake','Numpad6'],['back','Numpad9']]){
     assert(bindings.assign(id,0,code).ok,id)
   }
-  const avatar={equip:{gun:'courier'},loaded:{courier:0},bag:{courier:1,ammo:12},gunOptics:{}}
+  const avatar={stagger:0,equip:{gun:'courier'},loaded:{courier:0},bag:{courier:1,ammo:12},gunOptics:{}}
   assert.match(ammoReadout(avatar).message,/<kbd>Num 3<\/kbd> Reload/)
   assert.match(helpKeys(avatar),/Tap Num 7/)
   assert.match(helpKeys({driving:'car',vehicles:{car:{}},speed:0}),/Handbrake <kbd>Num 6/)

@@ -105,7 +105,7 @@ export const uniforms={
   NBR:[7,6,6,7,4,113,1,9,13,14]
 }
 const homeRoles={music:11,reading:9,graphics:5,gaming:2,garden:6,repair:6,study:5,travel:14}
-const uniformFor=role=>role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
+export const uniformFor=role=>role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
 
 // Keep newly issued work uniforms and occupational pockets together.
 // Existing saves and travelling pursuers retain their original job IDs.

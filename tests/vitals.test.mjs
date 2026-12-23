@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {reloadField,updateField} from '../src/field-state.js'
 import {drawReticle} from '../src/hud.js'
 import {condition,drawNeeds,ammoReadout} from '../src/vitals.js'
 
-const avatar=()=>({health:83,stamina:81,staminaLimit:90,food:50,water:13,energy:89,warmth:110,
+const avatar=()=>({stagger:0,time:1,health:83,stamina:81,staminaLimit:90,food:50,water:13,energy:89,warmth:110,
   equip:{gun:'courier'},loaded:{courier:8,warden:4},bag:{courier:1,warden:1,ammo:72}})
 
 test('survival warnings start at half and pulse only at a fifth or below',()=>{
@@ -69,6 +70,27 @@ test('large ammo display separates loaded from spare and shows the right next ac
   g.loaded.warden=0
   g.bag.ammo=0
   assert.match(ammoReadout(g).message,/Out of ammo/)
+})
+
+test('keep the empty count and only suggest a reload when the gun can actually take it',()=>{
+  const g={...avatar(),sound(){}}
+  g.loaded.courier=0
+  for(const blocked of [{stagger:.2},{air:true},{interaction:{}},{handBusy:1.2}]){
+    const busy={...g,...blocked}
+    assert.match(ammoReadout(busy).bar,/ammoDial empty/)
+    assert.equal(ammoReadout(busy).message,'')
+    assert.equal(reloadField(busy),false)
+  }
+  assert.match(ammoReadout(g).message,/<kbd>R<\/kbd> Reload/)
+  assert.ok(reloadField(g))
+  g.stagger=.2
+  updateField(g,.01,{})
+  assert.equal(g.reload,null)
+  assert.equal(ammoReadout(g).message,'')
+  g.stagger=0
+  assert.match(ammoReadout(g).message,/<kbd>R<\/kbd> Reload/)
+  assert.ok(reloadField(g))
+  assert.match(ammoReadout(g).message,/Reloading/)
 })
 
 test('clear the whole readout when the prop is put away',()=>{

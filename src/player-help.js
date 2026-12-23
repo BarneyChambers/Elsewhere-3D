@@ -34,6 +34,45 @@ export const helpTopics=[
       'No lantern left? Press **Shift + F** on foot to see the recipe. You need one battery, one wire and one scrap metal. Choose **Find** beside a missing ingredient to look for supplies nearby.',
       'Keep quiet and step away from the windows. Streets can fill with ten times as many infected at night. They hear farther and the fastest can outrun you. At dawn, break sight to shake off any pursuers.'
     ],note:'Lights stop new spawns. Infected already nearby can still walk in. Use the map to check the lit area and board any broken ground-floor windows.'},
+  {id:'loot',title:'Find a chef’s uniform and compare loot chances',
+    intro:'Start in **Tab → Find items**. Search for **chef outfit** and select the jacket. Check the matching outfit to see which pieces you already carry.',
+    steps:[
+      'For a clean set, check staff drawers in a restaurant kitchen or bakery. Open **Search chances** and set **At least** to the quantity you need. Compare one fresh search with three at different places of the same type.',
+      'For clothes you saw on an infected chef, press **Tab** beside the body. Try **Wear set** to take the matching clothes together. You can also take just the toque, jacket, work pants or clogs.',
+      'Use **E** to search the body. Open **Pocket odds** to see what else a chef can carry. Select a pocket item for **Who carries this?** in the guide. The job affects pocket contents. Clothing comes from the outfit you saw.',
+      'Choose **Nearby sources → Mark on map** for a place to try. Search in person to see what remains.'
+    ],note:'Looking at the odds does not roll the contents. Searching the same drawer again shows what you left behind. Forage skill can improve ordinary searches. It does not improve the odds of a clean uniform.'},
+  {id:'fitting',title:'Try on a find or a full outfit in 3D',
+    intro:'Select **3D** on a piece in your backpack, the search window or **Find items**. You can try a look before you collect anything.',
+    steps:[
+      'Choose **Try on** to see the garment on your survivor. Select a fabric if there is more than one. **Now** shows what you are wearing from the same angle.',
+      'Drag to rotate. Use the mouse wheel or the zoom buttons to see the print. A backpack starts facing away so you can see the straps and pockets.',
+      'Choose **Full set** when offered. **Here** shows actual pieces left together. Pick another matching outfit to see an example and use **Track outfit** to add it to your shopping list.',
+      'Check the change in warmth, rain and bite protection, pocket space and weight. Read any warning before you swap. Press **Escape** to go back.'
+    ],note:'Trying on a piece leaves your clothes and supplies alone. Choose **Equip** or **Wear set** after leaving the preview to change your gear.'},
+  {id:'sewing',title:'Sew, dye or unpick clothes',
+    intro:'Open **B → Sewing**. Search by garment, body part or material. **Ready** shows what you can make where you stand.',
+    steps:[
+      'Choose **Hand** for portable work or **Machine** for a project that needs a sewing table or workbench. Look in homes, tailor shops and workshops. Select **Find** beside a missing ingredient.',
+      'Choose **Finishes** for dyes and transfers. In **Tab**, select a suitable garment and choose **Dye or print**. Pick one copy and preview a colour, a pattern or both on your survivor.',
+      'Check whether the chosen copy is worn. **Apply to one** spends the supplies and replaces its old finish. **Undo preview** clears your choices before you commit.',
+      'Use **Unpick** on an eligible spare to see which materials you will get back. Check the fabric first. **Unpick one** permanently takes apart that copy.'
+    ],note:'Different prints can share a stack. Choose the fabric you want before you wear, drop or store a piece. Unpicking leaves the one you are wearing in place.'},
+  {id:'shopping',title:'Plan a supply run before sunset',
+    intro:'Use **Tab → Find items → List**. Track an item or outfit from the guide, or a recipe from crafting. The list subtracts what you already carry.',
+    steps:[
+      'In Survival with infected, open **Night kit** inside the house you want to defend. Check the door, windows, light and supplies **Through dawn**. Choose **Track shortages**.',
+      'Choose **Supply run** for up to three stops. **Wider search** weighs quantities and search chances against the walk. **Short walk** favours nearby stops. Mark one on the map.',
+      'For advertised stock open **Shop route** when available. Check the total and mark a shop. Bring coins and leave room for the order. Prices and stock can change at midnight.',
+      'At a search site, choose **List** in **Vicinity** and press **F** for **Take needed**. Check your route again when you leave.'
+    ],note:'A list does not reserve supplies. A marked search site is a lead. Only the counter offers show a price and quantity you can buy.'},
+  {id:'preserving',title:'Use older food first and preserve a harvest',
+    intro:'Select a stack in **Tab** to check its dates. Portions collected at different times can share one stack and still spoil separately.',
+    steps:[
+      'Open **B → Cooking → Use first** to see recipes for the ingredients that will spoil soonest. **One short** shows dishes within reach. **Balance diet** helps fill gaps.',
+      'Choose **Preserve** to find food that keeps without cooling. Take two apples, sugar and a **Stoneware jar** to a lit fire or canteen hob to make **Apple butter**.',
+      'Eat the apple butter to recover the jar. For a lighter load, turn two plums into **Prunes**. Pack water alongside dried food.'
+    ],note:'Eating, cooking, selling or moving part of a stack uses the oldest portions first. Back up your survivor before changing versions. Use the current build to open a save that contains mixed dates.'},
   {id:'encounters',title:'Raid a house or steal a getaway car',
     intro:'In **Survival**, armed groups have taken over some homes. The occasional driver comes through with a horde close behind. To try either encounter now, choose **New game → Raider house** or **Getaway**. Pick your survivor and choose **Start game**.',
     steps:[

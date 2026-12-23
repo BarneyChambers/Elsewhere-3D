@@ -6,6 +6,10 @@ For an offline first visit, open **Start here.html** beside **Elsewhere 3D.html*
 
 Use **Copy article code** to share an offline article without including a file path. Paste the whole code, such as `#action-bar`, into the other wiki’s search box and press **Enter**. On the web, **Copy link** gives you the article address.
 
+Open an item and choose **Inspect in 3D** to turn its model under a studio light. Drag, use the arrow buttons or press the arrow keys. Use **+** and **−** to zoom or **Home** to reset the view. **Prev** and **Next** step through matching items. Choose **Read article** for the model on screen. **Escape** returns to the original page. On printable garments, compare dyes and transfers on the model and its illustration. These previews do not change your inventory.
+
+To share a look, choose **Copy 3D code** offline or **Copy 3D link** on the web. Paste an offline code into the wiki search box and press **Enter**. Try `#item-found_chefJacket/3d/indigoDye/checkPrint` to open a chef’s jacket in blue gingham. The code saves the item, dye and transfer. Each view starts at its normal angle and scale.
+
 For a repeatable first visit, choose **Postcards**, open **Forest watch**, select **Exploration** and choose **Start here**. You begin near deer with a camera and field glasses. Each visit has its own save.
 
 Choose **New game** for a different starting point. **Exploration** lets you learn the streets in peace. **Survival** adds needs, infected and a radio mission. **Horde** starts a round with up to 250 infected in pursuit.
@@ -154,6 +158,16 @@ Use **J** and open **Shops** to find a branch. Mark an entrance, then use **M** 
 
 [Inventory](../src/inventory.js) · [Capacity](../src/packing.js) · [Prices](../src/appraisal.js) · [Shop directory](../src/shopbook.js) · [Trading](../src/trade.js)
 
+## Tracing a find
+
+For a clean uniform, search the **Outfits** group for **Chef outfit**. Follow the jacket to see where to look, how to sew it and what you could recover from a spare. In play, open **Tab → Find items** to compare fresh search chances at your current Forage level. Use **3D → Full set** to see the look on your survivor.
+
+To find a particular pocket item, search **Items** and look for the job names. Open the related occupation to check the chance once you meet that person. A head chef can carry a menu, tarragon or spices. A working uniform is separate from this draw.
+
+For a meal, select a recipe ingredient to check its sources. Use **Track recipe** in the game and **Plan from scratch** on the list to include items you can make yourself. In **B → Cooking** check **Use first** before you leave a pile of fresh food behind.
+
+[Supply guide](../src/stock/guide.js) · [Outfits](../src/wardrobe/catalogue.js) · [Stock sources](../src/stock/sources.js) · [Shopping list](../src/shopping.js)
+
 ## Action bar
 
 Open **Tab**, select a usable item and press its destination key. You can also click a slot or drag an item from your pockets or **Vicinity** onto it. Assigning an item already on the bar swaps the two slots.
@@ -180,9 +194,9 @@ The 200 occupations vary with nearby businesses, roads and districts. A clinic i
 
 Check the occupation on fallen belongings. Each outfit has three possible pocket items, weighted 50%, 35% and 15% in catalogue order. Visible equipment can add another item. Reopening the same belongings preserves what you left behind.
 
-Ordinary infected have a one-in-four chance to leave one wearable piece from their outfit. Look for trousers, shorts, skirts, tops, outerwear, gloves, shoes or neckwear. A lone shoe or glove does not make a pair. You get the same cut fitted to your survivor, in its standard colour. Recovered chest armour uses the same protection rule as a padded vest, based on its construction.
+An infected with a recorded outfit leaves all the recoverable pieces they wore, including the original colours and prints. A lone shoe or glove does not make a pair. Fancy dress stays together as a single collectible costume. Chest armour reduces bite damage according to its construction.
 
-Click a recovered piece to take and wear it if its equipment slot is empty. If you already have something there, the new piece goes into your backpack. Select it and choose **Equip** to swap. **Take all** packs the clothes with your other supplies. Click recovered trousers in your pack to wear them when the legs slot is free.
+Click a recovered piece to take and wear it if its equipment slot is empty. If you already have something there, the new piece goes into your backpack. Select it and choose **Equip** to swap. **Take all** packs the clothes with your other supplies. Use **Wear set** to put on the matching layers together. To leave clothing behind choose **Take supplies**.
 
 The eight super-rare occupations together have a one in 1,000 chance per infected. Each carries a bonus unique to that role. The **Flight doctor** carries the **Skylark medical roll**, which adds six pockets and leaves your back free for a pack.
 

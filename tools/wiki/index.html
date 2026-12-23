@@ -31,6 +31,47 @@
   </div>
 </main>
 <script type="application/json" id="data">WIKI_DATA</script>
+<dialog id="model" aria-labelledby="model-title">
+  <div class="modelTop">
+    <span id="model-drawing" aria-hidden="true"></span>
+    <div><small>Field guide &nbsp; / &nbsp; Item model</small><h2 id="model-title" aria-live="polite"></h2></div>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </div>
+  <div class="modelBody">
+    <div class="modelStage">
+      <canvas id="model-view" tabindex="0" aria-label="Item model" aria-describedby="model-help"></canvas>
+      <span id="model-scale"></span>
+      <p id="model-error" role="status" hidden>3D needs WebGL 2. The illustration and article are still available.</p>
+    </div>
+    <div id="model-turn">
+      <p id="model-help">Drag or use arrow keys to turn. Use + and − to zoom.</p>
+      <div class="modelKeys">
+        <button data-view="ArrowLeft" aria-label="Rotate left">←</button>
+        <button data-view="ArrowUp" aria-label="Rotate up">↑</button>
+        <button data-view="ArrowDown" aria-label="Rotate down">↓</button>
+        <button data-view="ArrowRight" aria-label="Rotate right">→</button>
+        <button data-view="-" aria-label="Zoom out">−</button>
+        <button data-view="+" aria-label="Zoom in">+</button>
+        <button data-view="Home">Reset</button>
+      </div>
+    </div>
+    <div id="model-fabric" hidden>
+      <label>Dye<select id="model-dye"><option value="">Original colour</option></select></label>
+      <label>Transfer<select id="model-print"><option value="">Original print</option></select></label>
+    </div>
+    <div class="modelSteps">
+      <button id="model-prev" data-view="PageUp">‹ Prev</button>
+      <span id="model-count"></span>
+      <button id="model-next" data-view="PageDown">Next ›</button>
+      <button id="model-copy">Copy 3D code</button>
+      <a id="model-article">Read article</a>
+    </div>
+    <p id="model-result" role="status"></p>
+    <input id="model-field" aria-label="3D link or code" aria-describedby="model-result" readonly hidden spellcheck="false" translate="no">
+    <details><summary>Credits and licences</summary><div id="model-credits"></div></details>
+  </div>
+</dialog>
+<!--MODELS-->
 <script>/*SCRIPT*/</script>
 <!-- FONT_LICENSE -->
 </body>

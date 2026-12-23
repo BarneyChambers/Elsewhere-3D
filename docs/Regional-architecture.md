@@ -21,6 +21,91 @@ The ordinary urban office branch in [the atlas](../Elsewhere/src/blocks.js) draw
 
 To repeat this baseline, use 3D `72caafba` with atlas `13db9dfd`. Query zoom 19 in a square extending 400 metres each way from each `site` centre. Keep building features with at least three points whose ID starts with the site ID and a slash. Count each ID once. Take levels from `massing`, then count `T.curtain` choices after `localStyle(architecture(world, feature), style, null, {})` on an empty style. These six samples describe regional defaults. They cannot measure the final picture, visibility from a street, or the highest building elsewhere in the world.
 
+### How often does a tall building appear in a broader sample?
+
+On 23 December we counted **161,531 buildings in 270 settlements** on game `fcf80970` and atlas `13db9dfd`. The tallest had eight floors. The 90 Chinese-language sites contained 52,741 buildings, including 553 regional glass choices. Every one of those glass choices was in a city. None of the three language groups had a glass skyscraper in the sample.
+
+| Region | Settlement | Sites | Buildings | Tallest in floors | Regional glass choices | Tallest glass choice in floors |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Chinese | City | 30 | 24,782 | 8 | 553 | 8 |
+| Russian | City | 30 | 27,706 | 8 | 714 | 8 |
+| Arabic | City | 30 | 25,144 | 8 | 5,216 | 8 |
+| Chinese | Town | 30 | 24,835 | 6 | 0 | — |
+| Russian | Town | 30 | 24,610 | 6 | 286 | 4 |
+| Arabic | Town | 30 | 24,612 | 6 | 0 | — |
+| Chinese | Village | 30 | 3,124 | 6 | 0 | — |
+| Russian | Village | 30 | 3,359 | 6 | 20 | 4 |
+| Arabic | Village | 30 | 3,359 | 6 | 0 | — |
+
+We drew sites before measuring any buildings. Each size and language gets ten sites on each seed, with the six original sites excluded. Each building counts once in its 800-metre square. The groups have equal numbers of sites even where the world has few cities. Use the results to check model coverage. To measure what players actually see, use the approaches in ART-16 and the recognition study in QA-11.
+
+<details>
+<summary>Repeat the draw from the game checkout with the matching atlas</summary>
+
+Run this from the root of Elsewhere 3D. Keep the site IDs when comparing building changes. Record any sites that disappear or change language after a generator update.
+
+```sh
+node --input-type=module <<'JS'
+import {World} from './Elsewhere/src/world.js'
+import {site,pitches} from './Elsewhere/src/network.js'
+import {languages} from './Elsewhere/src/languages.js'
+import {architecture,massing} from './src/regions.js'
+import {localStyle} from './src/regional-trim.js'
+import {T} from './src/mesh.js'
+const seeds=['Salt-1XQQGTC','Halcyon','Elsewhere']
+const skip=new Set(['p0/70/-93','p1/-955/376','p1/-954/375','p0/74/-25','p0/-228/62','p1/-706/268'])
+const codes=['zh','ru','ar'],draw=[],totals={}
+let state=99371426
+function cell(t){
+  const radius=Math.floor(26646600/pitches[t])
+  state^=state<<13;state^=state>>>17;state^=state<<5
+  return Math.floor((state>>>0)/4294967296*(2*radius+1))-radius
+}
+for(const seed of seeds){
+  const w=new World(seed,{cacheScale:.16})
+  for(const t of [0,1,2]){
+    const used=new Set(),count={zh:0,ru:0,ar:0}
+    for(let tries=0;codes.some(k=>count[k]<10);tries++){
+      if(tries===190000)throw Error('Could not fill sample')
+      const i=cell(t),j=cell(t),key=i+'/'+j
+      if(used.has(key))continue
+      used.add(key)
+      const town=site(w,t,i,j)
+      if(!town||seed===seeds[0]&&skip.has(town.id))continue
+      const lang=languages[town.l].code
+      if(!(count[lang]<10))continue
+      count[lang]++
+      draw.push({seed,t,i,j,lang,id:town.id})
+    }
+  }
+}
+console.log(JSON.stringify(draw))
+for(const seed of seeds){
+  const w=new World(seed,{cacheScale:.16})
+  for(const {t,i,j,id,lang} of draw.filter(r=>r.seed===seed)){
+    const [x,y]=site(w,t,i,j).p
+    const seen=new Set(),r=totals[t+' '+lang]??={sites:0,buildings:0,top:0,glass:0,glassTop:0}
+    r.sites++
+    for(const f of w.query([x-400,y-400,x+400,y+400],19)){
+      if(!f.tags.building||!(f.p?.length>=3)||!f.id.startsWith(id+'/')||seen.has(f.id))continue
+      seen.add(f.id)
+      const {levels}=massing(f),style={}
+      localStyle(architecture(w,f),style,null,{})
+      r.buildings++
+      r.top=Math.max(r.top,levels)
+      if(style.tex===T.curtain){
+        r.glass++
+        r.glassTop=Math.max(r.glassTop,levels)
+      }
+    }
+  }
+}
+console.table(totals)
+JS
+```
+
+</details>
+
 ## What changes
 
 **WLD-12 · Plan the neighbourhood first.** Elsewhere should choose districts, lot sizes, building use, setbacks and heights together. Elsewhere 3D should read that same plan for the footprint, silhouette, entrance and details. Mix eras along believable boundaries. A tram corridor can support an office cluster, a merchant street can keep its narrow frontages, and the next block can open into an apartment court. Keep the choice stable across visits and tile boundaries.
