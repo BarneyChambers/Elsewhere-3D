@@ -115,8 +115,11 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   if(q.region==='ar'&&roof?.rise&&(q.district==='villas'||q.district==='courts'))
     hallOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(q.region==='ar'&&!a.glazed&&(q.district==='courts'||q.district==='souk')){
-    const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w)courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
+    const nearby=vicinity(f,blocks),w=outsideWall(f,0,levels,nearby)
+    if(!w)return
+    const tenant=f.id+'/business'
+    w.store=nearby?.some(g=>g.kind==='point'&&g.id===tenant)
+    courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
     return
   }
   const estate=estateApartment(q),walkup=timberWalkup(q)
