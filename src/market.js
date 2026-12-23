@@ -333,11 +333,23 @@ function stall(tile,node,r,c,style,index){
   const {p,u,id,seller}=node,m=tile.base,n=tile.near,q=basis(p,u),y=tile.h(p),h=y+.973
   const [name,kind]=traders[seller]
   const old=!medina&&tile.district?.chinese&&tile.district.chinese!=='avenue'
+  // Extend the downhill foot of each support without moving the
+  // counter surface, its stock or the shared collision volumes.
+  const drop=(a,w,d,base)=>{
+    let low=base
+    for(const corner of rect(a,u,w,d))low=Math.min(low,tile.h(corner)-.025)
+    return base-low
+  }
+  const casework=(a,base,w,height,d,paint)=>{
+    const extra=drop(a,w,d,base)
+    m.box(a,base-extra,w,height+extra,d,paint,T.wood,u)
+  }
   for(const sign of [-1,1]){
     for(const end of [-1,1]){
       const leg=q(end*2.03,sign*1.323)
       m.pole(leg,y-.21,2.97,.056,medina?brown:iron,medina?T.wood:T.metal,5)
-      m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
+      const extra=drop(leg,.372,.372,y-.18)
+      m.pole(leg,y-.18-extra,.39+extra,.186,stone,T.slab,6,.121)
       tile.solid(leg,leg,y-.18,.39,null,.16)
       tile.solid(leg,leg,y+.21,2.55,null,.056)
       if(!canopy)n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:medina?3.407:3.73)),.053,brown,T.wood,4)
@@ -368,13 +380,13 @@ function stall(tile,node,r,c,style,index){
     for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
   }
   const counter=q(0,-.986)
-  m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
+  casework(counter,y-.156,3.68,1.074,.798,brown)
   m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
   if(panel)panel(tile,node,y,c)
   else if(!medina)m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
   for(const t of [-1,1]){
     const crate=q(t*1.571,.93)
-    m.box(crate,y-.12,.761,.826,.714,wood,T.wood,u)
+    casework(crate,y-.12,.761,.826,.714,wood)
     tile.obstacle(crate,u,.761,.714,y-.12,.826)
   }
   tile.obstacle(counter,u,3.83,.891,y-.156,1.129,id)

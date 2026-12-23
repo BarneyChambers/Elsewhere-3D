@@ -4,7 +4,8 @@ import {World} from '../Elsewhere/src/world.js'
 import {courtPlan,gateSites} from '../src/courtyards.js'
 import {add,basis,centerBox,dist2,heading,inShape,line,normal,polygon,rect,segDist2,tile,tileAt} from '../src/geo.js'
 import {Game} from '../src/game.js'
-import {T} from '../src/mesh.js'
+import {furnishCourts} from '../src/market.js'
+import {Batch,STRIDE,T} from '../src/mesh.js'
 import {Land} from '../src/tiles.js'
 import {localCounter,marketDay} from '../src/trade.js'
 import {withinReach} from '../src/vicinity.js'
@@ -165,4 +166,37 @@ test('two-sided plazas keep public routes, water, buildings and inner courtyards
   assert(kinds.size>1)
   const garage=polygon('full',block.p,{amenity:'parking'})
   assert.equal(courtPlan(block,[block,garage],12),undefined)
+})
+
+test('post shoes, crates and the counter meet a cross slope without moving stock or collision surfaces',()=>{
+  const p=[0,0],u=[.6,.8],id='lane/square'
+  const nodes=[{p,u,id:id+'/stall/1',type:'stall',seller:'books'}]
+  const draw=h=>{
+    const calls=[],log=(...values)=>calls.push(values)
+    const t={base:new Batch(),near:new Batch(),seed:119,h,owns:()=>true,courts:[{id,p,nodes,theme:2}],
+      shadows:[],solid:log,obstacle:log,loot:log,label:log}
+    furnishCourts(t)
+    return {calls,base:t.base.bake(),near:t.near.bake()}
+  }
+  const flat=draw(()=>0)
+  for(const s of [-1,1]){
+    const h=([x,z])=>s*(.123*x+.154*z)
+    const grade=draw(h)
+    assert.deepEqual(grade.calls,flat.calls)
+    assert.deepEqual(grade.near,flat.near)
+    assert.deepEqual(grade.base.indices,flat.base.indices)
+    const data=grade.base.data
+    const lowered=new Set()
+    for(let k=0;k<data.length;k+=STRIDE){
+      const x=data[k],y=data[k+1],z=data[k+2],texture=data[k+8]
+      const was=flat.base.data[k+1]
+      if(was>=0||![T.wood,T.slab].includes(texture)){
+        assert.equal(y,was)
+        continue
+      }
+      assert(y<=h([x,z])-.024)
+      if(y<was)lowered.add(texture)
+    }
+    assert(lowered.has(T.wood)&&lowered.has(T.slab))
+  }
 })
