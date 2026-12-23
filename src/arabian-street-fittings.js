@@ -4,9 +4,8 @@ import {T} from './surfaces.js'
 
 const ink=0x233b3b,tea=0x215b54,brass=0xcf984f,cream=0xffedc9,sides=[-1,1]
 
-export function arabianQuarter(tile,p){
-  const city=tile.district
-  const fallback=city.port?'coastal':city.mountain?'hillside':city.large?'boulevard':'courts'
+export function arabianQuarter(tile,p,district=tile.district){
+  const fallback=district?.port?'coastal':district?.mountain?'hillside':district?.large?'boulevard':'courts'
   return nearestQuarter(tile,p,'ar',fallback)
 }
 
@@ -30,8 +29,8 @@ function lantern(m,n,tip,y,souk,lit){
 
 // A broad reflector on a shallow double bend, or a pendant marine lamp.
 // Keep the lens centred on the same point light as the original post.
-export function arabianLamp(tile,p,u,y,metal,lit){
-  const m=tile.base,n=tile.near,kind=arabianQuarter(tile,p),tip=add(p,u,1.21)
+export function arabianLamp(tile,p,u,y,metal,lit,district=tile.district){
+  const m=tile.base,n=tile.near,kind=arabianQuarter(tile,p,district),tip=add(p,u,1.21)
   const point=(x,h)=>at(add(p,u,x),y+h)
   const lens=lit?T.light:T.frosted,c=lit?0xffe0a2:0xc7d0cb
   const arm=(x,h,z,k,r,paint=metal)=>m.beam(point(x,h),point(z,k),r,paint,T.metal,6)

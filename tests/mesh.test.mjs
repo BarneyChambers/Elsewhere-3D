@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import test from 'node:test'
-import {Batch,STRIDE,T,batchSphere} from '../src/mesh.js'
+import {Batch,BatchLayout,STRIDE,T,batchSphere} from '../src/mesh.js'
 import {geometry} from '../src/actors.js'
 
 const hash=data=>createHash('sha256').update(data).digest('hex')
@@ -123,5 +123,18 @@ test('a closed interior tube keeps both caps without drawing its UV seam as two 
     }
     assert.deepEqual(caps,[sides-2,sides-2])
     assert.equal(indices.length/3,4*sides-4)
+  }
+})
+
+test('the layout keeps subsequent fixture offsets exact for every beam cap mode',()=>{
+  const live=new Batch(),layout=new BatchLayout()
+  for(const cap of ['both','ends','base',true,false,undefined]){
+    for(const n of [4,8,3,7,16]){
+      for(const m of [live,layout])m.pole([0,0],1,.25,.044,0x448072,T.ceramic,n,.034,cap)
+      assert.equal(layout.n,live.n)
+      assert.equal(layout.indices.length,live.indices.length,'cap '+cap+' with '+n+' sides')
+    }
+    for(const m of [live,layout])m.beam([2,3,4],[3,2,7],.06,0x223344,T.metal)
+    assert.equal(layout.indices.length,live.indices.length)
   }
 })

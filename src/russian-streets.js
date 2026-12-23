@@ -4,7 +4,7 @@ import {T} from './surfaces.js'
 
 const iron=0x283737,bronze=0xad8144,blue=0x1c4576,white=0xfff5df,sides=[-1,1]
 
-export const streetQuarter=(tile,p)=>nearestQuarter(tile,p,'ru',tile.district.large?'estate':'timber')
+export const streetQuarter=(tile,p,district=tile.district)=>nearestQuarter(tile,p,'ru',district?.large?'estate':'timber')
 
 // Both boards fit their original posts. Route labels are submitted on
 // both faces with identical lettering so the atlas shares one cell.
@@ -52,8 +52,8 @@ function reflector(m,p,u,y,paint){
 
 // All fittings are inside the original breakable post's captured ranges.
 // The lens and the night halo share the same projection from the column.
-export function russianLamp(tile,p,u,y,metal,lit){
-  const m=tile.base,n=tile.near,kind=streetQuarter(tile,p),tip=add(p,u,1.21)
+export function russianLamp(tile,p,u,y,metal,lit,district=tile.district){
+  const m=tile.base,n=tile.near,kind=streetQuarter(tile,p,district),tip=add(p,u,1.21)
   const point=(x,h)=>at(add(p,u,x),y+h)
   const lens=lit?T.light:T.frosted,c=lit?0xffd797:0xb4bcb6
   const strut=(a,b,d,col=metal)=>n.beam(point(...a),point(...b),d,col,T.metal,5)
