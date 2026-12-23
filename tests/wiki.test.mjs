@@ -113,20 +113,49 @@ test('web wiki shares only the article path and offers the exact code on clipboa
   assert.match(nodes.copyResult.textContent,/copy the text.*Wiki search box/)
   assert.match(nodes.article.innerHTML,/aria-label="Article link or code".*translate="no".*readonly/)
 })
+test('a 3D code reopens the item and selected finishes without disclosing a local path or query',async()=>{
+  const id='item-found_chefJacket'
+  const code='#'+id+'/3d/indigoDye/checkPrint'
+  const page=wikiReader('file:///Private%20Folder/Wiki.html?other=1#first-steps')
+  const {nodes,location,events}=page
+  nodes.search.value=code
+  nodes.search.oninput()
+  events.keydown({key:'Enter',target:nodes.search})
+  assert.equal(location.hash,code)
+  events.hashchange()
+  const {preview,copyArticle,rows}=page.model()
+  assert.deepEqual({...preview},{id,ink:'indigoDye',sheet:'checkPrint'})
+  assert.deepEqual(Array.from(rows,r=>r.id),[id])
+  await copyArticle(code.slice(1),true)
+  assert.equal(page.copied(),code)
+  assert.equal(nodes['model-field'].value,code)
+  const hosted=wikiReader('https://example.invalid/wiki?private=1'+code)
+  await hosted.model().copyArticle(code.slice(1),true)
+  assert.equal(hosted.copied(),'https://example.invalid/wiki'+code)
+  for(const bad of ['#unknown/3d','#first-steps/3d','#item-found_chefJacket/3d/unpaired','#constructor/3d']){
+    assert.equal(wikiReader('file:///Wiki.html'+bad).model(),undefined,bad)
+  }
+})
+
 function wikiReader(url,blocked=false){
   const nodes={},events={},location=new URL(url)
   const byId=id=>nodes[id]??={value:'',add(){},focus(){},select(){this.selected=true},querySelector(){},querySelectorAll(){return []}}
   const rows=['first-steps','action-bar','role-MED-10'].map(id=>({
     id,title:id==='action-bar'?'Action bar':id,body:['Article'],group:'Journal',links:[]
   }))
-  byId('data').textContent=JSON.stringify({rows,generator:'test'})
+  const id='item-found_chefJacket'
+  rows.push({id,title:'Chef’s jacket',body:['Uniform'],group:'Clothing',links:[]})
+  byId('data').textContent=JSON.stringify({rows,generator:'test',art:{[id]:'background:none'}})
+  byId('model-files').textContent='{}'
+  let model
+  byId('model').dispatchEvent=e=>{if(e.type==='inspect')model=e.detail}
   const document={getElementById:byId,addEventListener:(k,fn)=>events[k]=fn,activeElement:byId('copy')}
   let copied
   const navigator={clipboard:{async writeText(text){if(blocked)throw Error('Blocked');copied=text}}}
   runInNewContext(readFileSync(new URL('../tools/wiki/wiki.js',import.meta.url),'utf8'),{
-    location,document,window:document,navigator,matchMedia:()=>({matches:false}),Option:class{}
+    location,document,window:document,navigator,CustomEvent,matchMedia:()=>({matches:false}),Option:class{}
   })
-  return {nodes,events,location,copied:()=>copied}
+  return {nodes,events,location,copied:()=>copied,model:()=>model}
 }
 
 test('the offline wiki loads its embedded index, searches all sections and follows deep links',()=>{

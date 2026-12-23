@@ -20,8 +20,14 @@ let current,filtered
 // A local address can contain a username. Only web pages need an origin
 // and a path. Build from the current article in the index, never a query.
 const web=location.protocol==='http:'||location.protocol==='https:'
-async function copyArticle(id){
-  const result=byId('copyResult'),field=byId('copyText')
+function previewCode(code){
+  const match=/^(item-[\w-]+)\/3d(?:\/([\w-]+)\/([\w-]+))?$/.exec(code)
+  if(match&&index.has(match[1])&&art[match[1]])return {id:match[1],ink:match[2],sheet:match[3]}
+}
+
+async function copyArticle(id,model=false){
+  const result=byId(model?'model-result':'copyResult'),field=byId(model?'model-field':'copyText')
+  const button=byId(model?'model-copy':'copy')
   const text=(web?location.origin+location.pathname:'')+'#'+id
   const tip=web?'Open it in your browser.':'Paste it in the Wiki search box and press Enter.'
   field.value=text
@@ -29,10 +35,11 @@ async function copyArticle(id){
   result.textContent='Copying…'
   try{
     await navigator.clipboard.writeText(text)
-    result.textContent='Copied. '+tip
+    if(field.value===text)result.textContent='Copied. '+tip
   }catch{
+    if(field.value!==text)return
     result.textContent='Select and copy the text below. '+tip
-    if(document.activeElement===byId('copy')&&field===byId('copyText')){
+    if(document.activeElement===button&&button===byId(model?'model-copy':'copy')){
       field.focus()
       field.select()
     }
@@ -40,7 +47,8 @@ async function copyArticle(id){
 }
 function filter(){
   const tokens=fold(search.value.trim()).split(/\s+/)
-  const code=search.value.trim(),linked=code.startsWith('#')&&index.get(code.slice(1))
+  const code=search.value.trim(),key=code.slice(1)
+  const linked=code.startsWith('#')&&index.get(previewCode(key)?.id??key)
   if(linked)group.value=''
   filtered=linked?[linked]:rows.filter(r=>(!group.value||r.group===group.value)&&tokens.every(t=>r.words.includes(t)))
   if(code&&!linked){
@@ -81,7 +89,9 @@ function illustrated(page,embedded=false){
   }).join('')
 }
 function read(){
-  current=index.get(location.hash.slice(1))||index.get('first-steps')
+  const key=location.hash.slice(1),view=previewCode(key),modal=byId('model')
+  if(modal?.open)modal.close()
+  current=index.get(view?.id??key)||index.get('first-steps')
   const {id,title,body,links,facts,subtitle,related}=current
   document.title=title+' · Elsewhere Wiki'
   const visible=(facts||[]).filter(([name])=>name!=='Ingredients per batch'&&!(current.group==='Infected'&&name.endsWith('%')))
@@ -100,11 +110,12 @@ function read(){
     (more?'<h3>Related articles</h3><div class="links">'+more+'</div>':'')+
     '<h3>Source and tests on GitHub</h3><div class="links sources">'+refs+'</div>'
   byId('copy').onclick=()=>copyArticle(id)
-  if(inspect)byId('inspect').onclick=()=>{
+  function openModel(preview){
     const candidates=filtered.includes(current)?filtered:rows
     const items=candidates.filter(row=>art[row.id])
-    byId('model').dispatchEvent(new CustomEvent('inspect',{detail:{id,rows:items}}))
+    modal.dispatchEvent(new CustomEvent('inspect',{detail:{id,rows:items,preview,copyArticle}}))
   }
+  if(inspect)byId('inspect').onclick=()=>openModel()
   entries.querySelector('[aria-current]')?.removeAttribute('aria-current')
   const link=Array.from(entries.querySelectorAll('a')).find(a=>a.hash==='#'+id)
   if(link){
@@ -114,6 +125,10 @@ function read(){
   }
   byId('reader').scrollTop=0
   if(matchMedia('(max-width:760px)').matches&&location.hash)article.scrollIntoView()
+  if(inspect&&view){
+    byId('inspect').focus({preventScroll:true})
+    openModel(view)
+  }
 }
 function reset(){
   search.value=group.value=''
@@ -127,7 +142,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'&&e.target!==search){e.preventDefault();search.focus();search.select()}
   if(e.key==='Escape'&&e.target===search)reset()
   if(e.key==='Enter'&&e.target===search&&filtered.length){
-    location.hash=filtered[0].id
+    const code=search.value.trim()
+    const preview=code.startsWith('#')&&previewCode(code.slice(1))
+    location.hash=preview?code:filtered[0].id
     article.focus()
   }
 })

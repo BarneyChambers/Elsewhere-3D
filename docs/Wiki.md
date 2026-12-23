@@ -8,6 +8,8 @@ Use **Copy article code** to share an offline article without including a file p
 
 Open an item and choose **Inspect in 3D** to turn its model under a studio light. Drag, use the arrow buttons or press the arrow keys. Use **+** and **−** to zoom or **Home** to reset the view. **Prev** and **Next** step through matching items. Choose **Read article** for the model on screen. **Escape** returns to the original page. On printable garments, compare dyes and transfers on the model and its illustration. These previews do not change your inventory.
 
+To share a look, choose **Copy 3D code** offline or **Copy 3D link** on the web. Paste an offline code into the wiki search box and press **Enter**. Try `#item-found_chefJacket/3d/indigoDye/checkPrint` to open a chef’s jacket in blue gingham. The code saves the item, dye and transfer. Each view starts at its normal angle and scale.
+
 For a repeatable first visit, choose **Postcards**, open **Forest watch**, select **Exploration** and choose **Start here**. You begin near deer with a camera and field glasses. Each visit has its own save.
 
 Choose **New game** for a different starting point. **Exploration** lets you learn the streets in peace. **Survival** adds needs, infected and a radio mission. **Horde** starts a round with up to 250 infected in pursuit.

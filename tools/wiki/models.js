@@ -25,7 +25,13 @@ export function connect(modal){
     for(const [key,[name]] of Object.entries(choices))select.add(new Option(name,key))
   }
   el('credits').append(document.getElementById('model-notices').content.cloneNode(true))
-  let gl,item,pose,rows,index,id,frame=0,drag
+  let gl,item,pose,rows,index,id,frame=0,drag,deepLink
+  const field=el('field'),result=el('result')
+  el('copy').textContent=location.protocol==='file:'?'Copy 3D code':'Copy 3D link'
+  function clearCode(){
+    field.value=result.textContent=''
+    field.hidden=true
+  }
   function release(){
     if(!item)return
     item.removeFromParent()
@@ -58,6 +64,7 @@ export function connect(modal){
     queue()
   }
   function dress(resetPose=false){
+    clearCode()
     const cloth=sample(id,dye.value,print.value)
     el('drawing').innerHTML=cloth?packStamp({},id,null,null,cloth):stamp(id)
     release()
@@ -77,7 +84,7 @@ export function connect(modal){
       }catch{unavailable()}
     }
   }
-  function choose(i){
+  function choose(i,preview){
     drag=null
     index=(i+rows.length)%rows.length
     const article=rows[index]
@@ -86,7 +93,9 @@ export function connect(modal){
     el('count').textContent=(index+1)+' / '+rows.length
     el('article').href='#'+article.id
     el('fabric').hidden=!textiles[id]?.printable
-    dye.value=print.value=''
+    const printable=!el('fabric').hidden
+    dye.value=printable&&Object.hasOwn(dyes,preview?.ink)?preview.ink:''
+    print.value=printable&&Object.hasOwn(transfers,preview?.sheet)?preview.sheet:''
     dress(true)
   }
   function move(dx,dy,factor){
@@ -99,7 +108,7 @@ export function connect(modal){
     '-':()=>move(0,0,1/1.2),Home:reset,PageDown:()=>choose(index+1),PageUp:()=>choose(index-1)}
   for(const b of modal.querySelectorAll('[data-view]'))b.onclick=()=>keys[b.dataset.view]()
   modal.onkeydown=e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.tagName==='SELECT')return
+    if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.tagName==='SELECT'||e.target===field)return
     const key=e.key==='='?'+':e.key
     if(Object.hasOwn(keys,key)){
       e.preventDefault()
@@ -127,19 +136,25 @@ export function connect(modal){
   dye.onchange=print.onchange=()=>dress()
   el('article').onclick=()=>modal.close()
   new ResizeObserver(queue).observe(canvas)
-  addEventListener('hashchange',()=>modal.close())
   modal.onclose=()=>{
     if(modal.open)return
+    clearCode()
     cancelAnimationFrame(frame)
     frame=0
     drag=null
     release()
+    if(deepLink&&location.hash===deepLink)history.replaceState(null,'',deepLink.split('/')[0])
   }
   return selection=>{
     rows=selection.rows
+    deepLink=selection.preview?location.hash:null
+    el('copy').onclick=()=>{
+      const finish=dye.value||print.value?'/'+(dye.value||'-')+'/'+(print.value||'-'):''
+      selection.copyArticle('item-'+id+'/3d'+finish,true)
+    }
     el('prev').disabled=el('next').disabled=rows.length<2
     modal.showModal()
-    choose(rows.findIndex(r=>r.id===selection.id))
+    choose(rows.findIndex(r=>r.id===selection.id),selection.preview)
     modal.scrollTop=0
   }
 }
