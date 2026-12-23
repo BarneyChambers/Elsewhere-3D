@@ -87,19 +87,40 @@ export function quote(g,ticket,k,selling=false,dye){
 export function exchange(g,k,selling=false,dye){
   const counter=localCounter(g)
   if(!counter)return false
-  const current=marketDay(g,counter),{amount,delta,error,key}=quote(g,current,k,selling,dye)
+  const current=marketDay(g,counter),{delta,error,key}=quote(g,current,k,selling,dye)
   if(error){g.message(error);return false}
+  return settle(g,counter,current,delta,k,1,selling,key)
+}
+
+export function buyOrder(g,counter,lines){
+  const f=localCounter(g)
+  if(!f||f.id!==counter.id||!lines.length)return false
+  const current=marketDay(g,f),delta={coins:0}
+  let units=0
+  for(const {id,n,price} of lines){
+    if(!tradable(id)||!saleProduct(items[id])||price!==costOf(id)||delta[id]||
+      !Number.isSafeInteger(n)||n<1||!(current.shelf[id]>=n))return false
+    delta.coins-=price*n
+    delta[id]=n
+    units+=n
+  }
+  return settle(g,f,current,delta,lines[0].id,units,false)
+}
+
+function settle(g,counter,current,delta,k,units,selling,key){
   if(!withDye(g,k,key,()=>g.exchange(delta)))return false
-  if(!selling){
-    current.shelf[k]--
+  if(!selling)for(const [id,n] of Object.entries(delta)){
+    if(id==='coins')continue
+    current.shelf[id]-=n
     // Buying a letter from a counter earns the same lead as picking one up.
-    transcribe(g,counter,k)
+    transcribe(g,counter,id)
   }
   current.float-=delta.coins
   g.trades[counter.id]=current
-  g.stats.traded=(g.stats.traded||0)+1
+  g.stats.traded=(g.stats.traded||0)+units
   g.sound(selling?'stow':'take',null,1,undefined,{item:k})
-  g.message((selling?'Sold ':'Bought ')+items[k].name+'  ·  '+amount+(amount===1?' coin':' coins'))
+  const amount=Math.abs(delta.coins),name=units===1?items[k].name:units+' items'
+  g.message((selling?'Sold ':'Bought ')+name+'  ·  '+amount+(amount===1?' coin':' coins'))
   g.checkMission()
   return true
 }
