@@ -1,5 +1,6 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {stoneEaves} from './arabian-stone-eaves.js'
 import {cornerStones,ridgeFaces} from './arabian-ridges.js'
 
 const sides=[-1,1],iron=0x353631
@@ -166,7 +167,7 @@ export function stoneWindow(tile,a,w,o,trim){
   return o
 }
 
-export function hillFace(tile,a,w,finish){
+export function hillFace(tile,a,w,finish,f){
   const {len,q,u,top,dy,levels,y,front,windows,pitched}=w,m=tile.base,n=tile.near
   const used=new Set(),face=stone[(a.block>>>7)%4],trim=scale(a.trim,1.03)
   baseCourse(tile,w,face,trim)
@@ -181,7 +182,9 @@ export function hillFace(tile,a,w,finish){
     m.box(q(len/2,0),top,len,.731,.203,face,T.ashlar,u)
     m.box(q(len/2,0),top+.731,len,.12,.266,trim,T.ashlar,u)
   }
-  ridgeFaces(a,w,(p,q,b,t,c)=>m.wall(p,q,b,t-b,c,T.ashlar),tile)
+  const faceStone=(p,q,b,t,c)=>m.wall(p,q,b,t-b,c,T.ashlar)
+  if(w.roof?.rise)stoneEaves(a,w,f,faceStone,tile)
+  else ridgeFaces(a,w,faceStone,tile)
   if(front){
     cornerStones(tile,a,w)
     m.flat(q(len/2,depth/2),u,top-.172,len,depth,face,T.ashlar)
@@ -192,9 +195,10 @@ export function hillFace(tile,a,w,finish){
   return used
 }
 
-export function hillOutline(a,w,quad){
+export function hillOutline(a,w,quad,f){
   const {q}=w
-  ridgeFaces(a,w,quad)
+  if(w.roof?.rise)stoneEaves(a,w,f,quad)
+  else ridgeFaces(a,w,quad)
   for(const {l,r,low,d,height,spring} of halls(a,w)){
     quad(q(l,d),q(r,d),low,low+.131,a.trim)
     quad(q(l,d+.012),q(r,d+.012),spring,height,a.trim)

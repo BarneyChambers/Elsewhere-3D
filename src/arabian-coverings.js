@@ -67,5 +67,7 @@ export function arabianCover(f,a,plan){
   const lot=renewed||seed%5===0?(seed>>>9)%stock.length:0
   const paint=stock[((block>>>9)+lot)%stock.length]
   const weather=(record?.wear??0)*(material==='roof_tiles'?.102:-.128)
-  return {skin,colour:scale(paint,.951+.009*((seed>>>14)%13)+weather)}
+  const finish={skin,colour:scale(paint,.951+.009*((seed>>>14)%13)+weather)}
+  if(plan.rise&&f.tags['roof:shape']==='gabled')finish.gable=a.c
+  return finish
 }

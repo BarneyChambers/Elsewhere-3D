@@ -218,6 +218,8 @@ export function cityRoof(f,p,a,levels){
   }
   const finish=districtRoof(f,a,plan)
   if(finish)plan.finish=finish
+  if(plan.utility?.type==='tank'&&a.quarter?.region==='ru'&&
+      (f.tags.building==='apartments'||a.quarter.district==='exchange'))plan.utility.russian=a.quarter.form
   if(a.quarter?.form==='tower'&&!plan.rise&&!plan.main&&plan.ps.length===4){
     plan.utility=undefined
     plan.accent=officeCrown(a,p,plan,levels)
