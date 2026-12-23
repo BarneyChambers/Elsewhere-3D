@@ -130,9 +130,9 @@ Start a fresh Explore walk from the local game. Each link places the player on a
 
 | Starting street | Noon | Midnight |
 | --- | --- | --- |
-| 建设南路 · 高湾 | [Walk in](http://127.0.0.1:4173/?visit=skyline-zh) | [After dark](http://127.0.0.1:4173/?visit=skyline-zh-night) |
-| проспект Верхновск · Малинка | [Walk in](http://127.0.0.1:4173/?visit=skyline-ru) | [After dark](http://127.0.0.1:4173/?visit=skyline-ru-night) |
-| طريق وادي السرو · بئر الجبل | [Walk in](http://127.0.0.1:4173/?visit=skyline-ar) | [After dark](http://127.0.0.1:4173/?visit=skyline-ar-night) |
+| 建设南路 · 高湾 | [Walk in](http://127.0.0.1:4173/?capture=off&visit=skyline-zh) | [After dark](http://127.0.0.1:4173/?capture=off&visit=skyline-zh-night) |
+| проспект Верхновск · Малинка | [Walk in](http://127.0.0.1:4173/?capture=off&visit=skyline-ru) | [After dark](http://127.0.0.1:4173/?capture=off&visit=skyline-ru-night) |
+| طريق وادي السرو · بئر الجبل | [Walk in](http://127.0.0.1:4173/?capture=off&visit=skyline-ar) | [After dark](http://127.0.0.1:4173/?capture=off&visit=skyline-ar-night) |
 
 With atlas `b577f6796e6b` we kept the existing centres and surveyed commercial blocks along their approaches. The planner looks for long road frontages, limits the number of satellite groups and favours gaps in the skyline. A narrow building can only carry a shorter crown. The leading address can reach 56 occupied floors. Neighbours step down to 20–27 floors. A fourth tower is possible on a large Chinese office block.
 
@@ -177,6 +177,24 @@ At 114–118 松关南路 in 柳城, look above the white walls for grey tiled r
 
 The [lane tests](../tests/chinese-lanes.test.mjs) compare the stone caps at both distances, the real window cuts and both faces of the moving door. Both views use the parcel and door after the existing [street clearance pass](../src/street-lots.js). When a lane needs widening the game can move the threshold back relative to the raw atlas point. At 29 朝阳大道 in 柳城 the difference is about 94 cm.
 
+### Russian courtyards, market streets and timber towns
+
+In Малинка, start with **Neighbourhood park** and follow the path from the star bed to the surrounding flats. On the [precast blocks](../src/russian-panels.js), compare the sheltered ground floor with the repeating recessed loggias and the service rooms on the roof. Cross to **High windows** for a commercial skyline. The upper glazing follows the office floors, and the paired tower views share the height and crown plan with the street.
+
+In Степанино, start at **Merchant row**. Look at the height of the shop openings, the rhythm of the brick piers and the dates above the windows. In Липовский, compare **Market clock** with **Back gardens**. The service lane behind the shopfronts has garden gates and sheds. Farther out, [timber houses](../src/russian-timber.js) use painted boards and shaped surrounds. Follow the slope of a roof over two wings and compare the colours on the gable and the roof itself.
+
+### Arabic courtyards, ports and hillside streets
+
+In بئر الجبل, **Wind tower** starts near the market. Compare the open head of the wind tower with the deeper window hoods and [screens of the houses](../src/arabian-houses.js). Take **Gold ribs** to follow the bronze-coloured ribs of a glazed office from its entrance to the crown. In سوق السرو, **Blue doorway** leads to a much smaller terrace with a shaded roof. In برج الرمل, **Friday square** faces the dome and minarets across an open forecourt.
+
+On ordinary streets look up the sides of buildings as well as at their entrances. [Upland gables](../src/arabian-stone-eaves.js) carry the layered stone up the sloping end. [Port galleries](../src/arabian-port-eaves.js) shade an upper room beneath the ridge. Their width depends on the space beside the house. Check an open corner, a shared wall and a narrow passage separately.
+
+### Shared structures and services
+
+A passenger still needs to find the platform, and a shop shutter needs room to open in every district. The [rail](../src/arabian-rail.js) and [metro](../src/arabian-metro.js) buildings keep their transport connections. Industrial buildings use a shared [loading layout](../src/works-fronts.js) with different roof equipment. Look for raised ducts in manufacturing districts in Chinese cities, tall stacks in Russian foundries and tilted collector banks over Arabic depots. A site needs a suitable roof and free space around the equipment. [Check the actual roof plan](../src/works-roofs.js) before counting a missing fixture.
+
+Revisit a daylight arrival at midnight from **Postcards → Districts**. Choose the same card, change the time and select **Walk here**. The 36 photographs lead to 18 generated starting positions. Each visit creates a new Explore run. The [arrival tests](../tests/district-cards.test.mjs) check the street and save for each time of day.
+
 ## What changes
 
 **WLD-12 · Plan the neighbourhood first.** Elsewhere should choose districts, lot sizes, building use, setbacks and heights together. Elsewhere 3D should read that same plan for the footprint, silhouette, entrance and details. Mix eras along believable boundaries. A tram corridor can support an office cluster, a merchant street can keep its narrow frontages, and the next block can open into an apartment court. Keep the choice stable across visits and tile boundaries.
@@ -202,3 +220,28 @@ For every sampled high-rise core, draw ten ordinary approach routes before looki
 1. Reserve unseen seeds and randomly draw ordinary routes before capturing any images. For each region collect 20 street views and 20 skyline views, evenly divided between day and night. Include suburbs and small settlements alongside centres. Match weather and camera settings between regions.
 2. Mask text, the map, the interface and unique landmarks. Give the 120 shuffled images to five independent reviewers. Ask them to choose the region or mark it unknown, then name the visual cues they used.
 3. Require at least **90 correct identifications out of 100 for each region at each distance**. Unknown answers count as misses. Publish separate night and day results, a breakdown of which regions were confused and the seeds and routes behind the misses. Rework weak families and repeat on fresh seeds.
+
+### First masked study
+
+**AI preflight only · game `83e4b935`.** This study predates the later work on apartment elevations, pitched roofs and public streets. Five separate sessions of the same AI model reviewed the same 120 photographs in different orders. The model can share biases across sessions. The five-person review is still open.
+
+Four unseen seeds supplied 20 streets and 20 skylines per region. The draw used city centres, town centres, their edges and villages. Each row below covers ten different views and 50 guesses per time of day. We selected roads before inspecting building styles. Four unsuitable approaches used the first preselected alternative in the same group. Frames used a 53° field of view, clear weather, hidden text and interface, and routes screened for nearby named landmarks. Vegetation and snow remained visible.
+
+| Region | View | Noon / 50 | Midnight / 50 | Combined / 100 |
+| --- | --- | ---: | ---: | ---: |
+| Chinese | Street | 45 | 39 | 84 |
+| Chinese | Skyline | 45 | 36 | 81 |
+| Russian | Street | 47 | 45 | 92 |
+| Russian | Skyline | 45 | 42 | 87 |
+| Arabic | Street | 48 | 50 | 98 |
+| Arabic | Skyline | 38 | 43 | 81 |
+
+| True region | Chose Chinese | Chose Russian | Chose Arabic | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese | 165 | 11 | 14 | 10 |
+| Russian | 3 | 179 | 9 | 9 |
+| Arabic | 0 | 9 | 179 | 12 |
+
+Thirty-five frames received at least one wrong or unknown answer. A majority missed eleven. Three of those looked out onto water or woodland and offered little architecture. They still count. Village streets and skylines scored 119/120 overall, while Chinese town and city edges scored 53/80. The hardest inhabited views showed repeating apartment blocks at night, shallow loggias and long groups of similar pitched roofs. Recheck the whole neighbourhood from an approach road as well as the individual building.
+
+Keep the original frames and route IDs together. Use a new draw for the next pass to avoid teaching reviewers the answers. The original draw has SHA-256 digest `e6fd17bbacbc6bca6bc746c632a0ad1c4db0c29435832274cf8b452c7c09ffc5`.

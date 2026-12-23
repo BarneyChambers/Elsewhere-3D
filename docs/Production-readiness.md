@@ -8,11 +8,11 @@ The most immediate risk is **trust in the player's progress**. A recruited compa
 
 The companion [production backlog](Production-backlog.json) contains **237 individually testable work items** across **29 categories**. Use it to assign and close work. This document explains why the work matters, what the audit actually established and which decisions should come first.
 
-## Regional architecture · 22 December update
+## Regional architecture · 23 December update
 
-**Queued for Alpha.** Seven core P1 tasks cover a [full rebuild of the procedural building families](Regional-architecture.md) in Chinese, Russian and Arabic-language regions. A player should know where they are from an ordinary street and from the skyline with all text hidden. The player also reported never seeing a glass skyscraper. In the sampled Chinese city centre the tallest of 809 buildings had eight floors.
+**In progress for Alpha.** Walk 18 real streets from **Postcards → Districts** at noon or midnight. [The neighbourhood plan](Regional-architecture.md) now connects atlas parcels to regional building families in the game. In the original Chinese city sample the tallest building had eight floors. In the wider 30-city Chinese sample we now count 429 glass offices of 20 or more floors, including 144 of at least 30.
 
-Start with the shared neighbourhood plan (WLD-12), then rebuild each region (ART-13, ART-14 and ART-15) and place visible clusters of glass towers (ART-16). Check traversal, existing saves and atlas agreement (WLD-13) before testing recognition with independent players (QA-11). Search **Regional architecture** in the production review to see the full list.
+Search **Regional architecture** in the production review for the seven P1 tasks and their updates. The original evidence remains available alongside each update. Check atlas agreement, play, saves and performance under WLD-13. The [early recognition study](Regional-architecture.md#first-masked-study) found that four of the six groups fell short of the design target. QA-11 remains open for a fresh five-person review.
 
 ## Zombie outfits and loot · 15 December update
 
