@@ -7,7 +7,7 @@ import {tradeBlade} from './russian-signs.js'
 
 // Cut the logs where the glass and its reveal begin. The same cut list
 // also contains the rolled door of a workshop at one end of the house.
-function solidRuns(w,windows){
+export function solidRuns(w,windows){
   const holes=windows?w.windows.filter(o=>!o.level):[]
   if(w.front){
     holes.push({x:w.mid,w:w.dw})

@@ -2,8 +2,15 @@ import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
+import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
+import {T} from './surfaces.js'
+import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
+import {portOutline} from './arabian-port.js'
+import {hillOutline} from './arabian-hills.js'
+import {boulevardOutline} from './arabian-offices.js'
+import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
 
 // Use the same outward wall frame in metres as the walkable building.
@@ -56,7 +63,22 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
-  if(timberHome(a?.quarter)){
+  if(exchangeOffice(a?.quarter)){
+    if(levels<4)return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w)exchangeOutline(a,{...w,top:base+height},exchangeFinish(a,fabricFor(f.tags)),origin,vertex,indices)
+    return
+  }
+  const perimeter=perimeterBlock(a?.quarter)
+  if(perimeter&&a.tex!==T.siding){
+    if(levels<2)return
+    const t=streetOrder(a,fabricFor(f.tags))
+    if(t.plain&&!t.shop)return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w)atticOutline(a,w,t,base+height,origin,vertex,indices)
+    return
+  }
+  if(timberHome(a?.quarter)||perimeter){
     if(!roof?.rise||f.tags['roof:shape']!=='gabled')return
     const nearby=vicinity(f,blocks)
     for(let i=0;i<f.p.length;i++){
@@ -67,12 +89,23 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   const screen=terraceScreen(f,a)
   if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
-  const estate=estateApartment(a?.quarter)
-  if(estate?levels<4:levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
+  const q=a?.quarter
+  if(!q)return
+  const estate=estateApartment(q)
+  const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
+  const front=office?boulevardOutline:q.region==='ar'&&!a.glazed&&
+    (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
+  if(front?levels<3:estate?levels<4:levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
     indices.push(i,j,k,k,l,i)
+  }
+  if(front){
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w&&office&&a.glazed)w.cols=officeBays(w.len)
+    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad)
+    return
   }
   const nearby=estate?vicinity(f,blocks):blocks
   const d=estate&&fabricFor(f.tags)

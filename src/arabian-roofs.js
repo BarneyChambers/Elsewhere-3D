@@ -29,6 +29,7 @@ export function courtyardRoof(f,a,plan,levels){
   const {city,quarter,seed,block,c,trim,ink}=a
   const d=fabricFor(f.tags)
   const mapped=d?.outlet==='wind'
+  if(!mapped&&quarter.district==='hillside')return
   const cool=city.frozen||city.mountain||!city.hot&&!city.arid
   const shade=!mapped&&(seed>>>8)%4===1
   if(!mapped&&(plan.utility||cool||levels<2||d&&d.outlet!=='none'||

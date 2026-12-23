@@ -3,13 +3,15 @@ import {T} from './surfaces.js'
 import {hangingLamp} from './medina.js'
 import {screenWall,terraceScreen} from './arabian-roofs.js'
 import {marketShade,pointedArch} from './arabian-souk.js'
+import {portFace} from './arabian-port.js'
+import {hillFace} from './arabian-hills.js'
 
 const sides=[-1,1]
 const tilework=[0x236061,0x1c5477,0x79402f,0x1a6c62]
 const shutters=[0x734431,0x4d3228,0x275653,0x31535c,0x67412e]
 const linen=[0xbb692d,0x883033,0x265465,0xd3b384]
 export const courtyardQuarter=a=>a?.quarter?.region==='ar'&&!a.glazed&&
-  (a.quarter.district==='courts'||a.quarter.district==='souk')
+  ['courts','souk','coastal','hillside'].includes(a.quarter.district)
 
 // Limit both cheeks to the actual pier. A door may be off-centre, a
 // garage takes several bays, and the floor above can have more windows.
@@ -80,7 +82,7 @@ function reveal(tile,w,o,finish,room){
   const {stone,wood,earth,glaze,modern,phase}=finish
   if(room<.064)return
   const n=tile.near,m=front?tile.base:n
-  const jamb=Math.min(room*.74,retail?.094:.137)
+  const jamb=Math.min(room*.74,retail?.094:front&&finish.hill?.172:.137)
   const span=width+2*jamb,head=base+h
   const d=Math.min(w.gap-.083,retail?.191:front?.294:.174)
   const tint=retail?wood:stone
@@ -110,7 +112,7 @@ function reveal(tile,w,o,finish,room){
       }
     }
   }
-  if(!front)return
+  if(!front||finish.hill)return
   const left=w.y+(level+1)*w.dy-head
   if(!modern&&left>.552){
     n.panel(q(x,.089),u,head+.122,width,.244,wood,T.screen,Math.ceil(width/.23),1)
@@ -267,11 +269,12 @@ function yard(tile,f,w,finish){
 export function courtyardWall(tile,f,a,w){
   const {city,quarter,block,seed}=a
   const cold=city.frozen||city.mountain,market=quarter.district==='souk'
-  const earth=w.fabric?.wall==='adobe'||!w.fabric&&city.arid&&!market
+  const hill=quarter.district==='hillside',port=quarter.district==='coastal'
+  const earth=w.fabric?.wall==='adobe'||!w.fabric&&city.arid&&quarter.district==='courts'
   const modern=quarter.form==='walkup'||quarter.form==='office'
   const wood=cold||earth?a.ink:shutters[((block>>>4)+(seed>>>11)%2)%shutters.length]
-  const stone=scale(a.trim,cold?.884:earth?.931:1.014)
-  const finish={cold,market,earth,modern,wood,stone,glaze:tilework[(block>>>5)%4],phase:seed%3}
+  const stone=scale(a.trim,hill?1.03:cold?.884:earth?.931:1.014)
+  const finish={cold,market,hill,earth,modern,wood,stone,glaze:tilework[(block>>>5)%4],phase:seed%3}
   const screen=!w.index&&!w.pitched&&w.gap>.213&&terraceScreen(f,a,w.fabric)
   if(screen)screenWall(tile,screen,w.top)
   if(w.front&&w.home)yard(tile,f,w,finish)
@@ -280,6 +283,15 @@ export function courtyardWall(tile,f,a,w){
     else gate(tile,a,w,finish)
   }
   if(w.gap<.311||w.dock)return
+  if(port||hill){
+    const used=port?portFace(tile,a,w):hillFace(tile,a,w,finish)
+    for(const o of w.windows){
+      if(used.has(o))continue
+      if(w.front||!o.level)reveal(tile,w,o,finish,margin(w,o))
+      else tile.near.panel(w.q(o.x,.127),w.u,o.base-.139,o.w+.197,.133,stone,T.ashlar)
+    }
+    return
+  }
   coping(tile,a,w,finish,screen)
   openings(tile,a,w,finish)
 }

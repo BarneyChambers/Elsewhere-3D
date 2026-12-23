@@ -1,6 +1,8 @@
 import {courtyardQuarter} from './arabian-houses.js'
 import {courtyardCrown,courtyardRoof} from './arabian-roofs.js'
+import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
+import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
 import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
@@ -87,6 +89,7 @@ function towerCrown(f,a,p,u,r,levels){
     for(let i=1.12;i<2.35;i+=.12)if(edge(extent*i,extent))aspect=i
     for(let i=1.12;i<2.35;i+=.12)if(edge(extent*aspect,extent*i))width=i
   }
+  if(a.quarter?.region==='ar'&&a.quarter.form==='office')return officeHood(a,p,u,w,sides,aspect,width,levels)
   return {p,u,sides,bands,aspect,width,feature:[1,3,5,6].includes(k)?'mast':'fin'}
 }
 
@@ -272,6 +275,11 @@ export function distantRoof(accent,y,origin,vertex,indices){
       indices.push(a[i],a[j],b[j],a[i],b[j],b[i])
     }
   }
+  if(accent.gate)crownGate(accent,y,(a,b,d,e,c,mat)=>{
+    const put=q=>vertex(q[0]-origin[0],q[1],q[2]-origin[1],c,mat===T.tube?79:78)
+    const i=put(a),j=put(b),k=put(d),l=put(e)
+    indices.push(i,j,k,k,l,i)
+  })
   if(accent.feature==='mast'){
     const x=accent.p[0]-origin[0],z=accent.p[1]-origin[1]
     const h=accent.bands.at(-1)[0],col=0x9d9da2
@@ -302,7 +310,8 @@ export function raisedRoof(tile,accent,base){
   })
   const atTop=bands.at(-1),top=base+atTop[0]
   for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],feature==='solar'?0x174569:0x535b61,T.metal)
-  if(feature==='dome'){
+  if(accent.gate)crownGate(accent,base,(...args)=>m.quad(...args))
+  else if(feature==='dome'){
     const r=bands[0][1],h=base+bands[2][0]
     for(let i=0;i<8;i++){
       const t=i*TAU/8,d=add(add(p,u,Math.cos(t)*r),normal(u),Math.sin(t)*r)
@@ -332,4 +341,5 @@ export function raisedRoof(tile,accent,base){
       n.box(q,top-.02,.168,.45,.168,0xc4a98b,T.plaster,u)
     }
   }
+  if(accent.region&&accent.spires)for(const s of accent.spires)raisedRoof(tile,s,base)
 }
