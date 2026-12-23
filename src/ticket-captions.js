@@ -56,9 +56,11 @@ export class TicketSheet{
     const pair=this.captions.get(language)
     if(pair&&this.available(this.stationCount))return pair
   }
-  lettering(room,sector){
+  lettering(room,sector,coarse=false){
     const lang=room.marketRegion??sector?.roomLanguages?.[room.stairs?.id||room.id]
     const script=this.scripts.get(lang)
+    // Street meshes keep the same wall art but omit detailed ticket desks.
+    if(coarse)return script
     if(script)return {...script,captions:this.forRoom(room,lang)}
   }
   restore(){

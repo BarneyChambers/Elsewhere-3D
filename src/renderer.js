@@ -1034,7 +1034,8 @@ export class View {
         const panes=glazed?new Batch(room.center):null
         const stairRange=room.stairs&&!coarse?{}:null
         // Geometry-only views have no canvas atlas. Keep the painted fallback.
-        const lettering=coarse?null:this.ticketSheet?.lettering(room,room.marketRegion?null:this.tiles.get(room.owner)?.d)
+        const lettering=this.ticketSheet?.lettering(room,
+          room.marketRegion?null:this.tiles.get(room.owner)?.d,coarse)
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
           {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange,shown,...lettering})),this.mat,true)
         if(panes?.n){

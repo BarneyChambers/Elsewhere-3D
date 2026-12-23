@@ -24,6 +24,7 @@ test('indoor words load each script once and keep every earlier caption in place
   const sector={roomLanguages:{mill:'ru'}}
   const {words}=sheet.lettering({id:'mill/level/1',stairs:{id:'mill'}},sector)
   for(const key of ['01','A','BAY13','UNKNOWN'])assert.equal(words(key),undefined)
+  assert.equal(sheet.lettering(station,undefined,true).captions,undefined)
   assert.equal(sheets.length,0)
   const pair=sheet.forRoom(station)
   assert.equal(sheets[0].length,6)
@@ -102,22 +103,27 @@ test('translated shop cards stay inside their frames at an isolated mill and a w
     const mesh=power=>roomBatch(room,false,undefined,0,undefined,power)
     const {data}=mesh(local),cell=local.words('TOOLS')
     assert(data.length<mesh().data.length)
-    const corners=[]
-    for(let i=0;i<data.length;i+=STRIDE){
-      if(data[i+8]!==T.sign)continue
-      const s=data[i+6]*signWidth,t=(1-data[i+7])*signWidth
-      if(s<cell.x||s>cell.x+cell.span||t<cell.y||t>cell.y+signHeight)continue
-      const j=corners.length
-      assert(Math.abs(s-cell.x-(j===0||j===3?.5:cell.span-.5))<.001)
-      assert(Math.abs(t-cell.y-(j<2?signHeight-.5:.5))<.001)
-      corners.push([data[i],data[i+1],data[i+2]])
+    const card=vertices=>{
+      const corners=[]
+      for(let i=0;i<vertices.length;i+=STRIDE){
+        if(vertices[i+8]!==T.sign)continue
+        const s=vertices[i+6]*signWidth,t=(1-vertices[i+7])*signWidth
+        if(s<cell.x||s>cell.x+cell.span||t<cell.y||t>cell.y+signHeight)continue
+        const j=corners.length
+        assert(Math.abs(s-cell.x-(j===0||j===3?.5:cell.span-.5))<.001)
+        assert(Math.abs(t-cell.y-(j<2?signHeight-.5:.5))<.001)
+        corners.push([vertices[i],vertices[i+1],vertices[i+2]])
+      }
+      return corners
     }
+    const corners=card(data)
     assert.equal(corners.length,4)
     const [a,b,c]=corners,width=Math.hypot(a[0]-b[0],a[2]-b[2]),height=c[1]-a[1]
     assert(width>.82&&width<.88&&height>.14&&height<.16)
     assert(Math.abs(width-height*cell.aspect)<.001)
     assert.equal(JSON.stringify(room),before)
-    assert.deepEqual(mesh({...local,coarse:true}),mesh({coarse:true}))
+    const street=sheet.lettering(room,sector,true)
+    assert.deepEqual(card(mesh({...street,coarse:true}).data),corners)
 
     const g=world({mode:'explore'},sector)
     g.p=room.center;g.room=room

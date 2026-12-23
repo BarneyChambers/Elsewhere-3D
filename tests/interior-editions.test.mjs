@@ -77,6 +77,10 @@ test('the original film, company and shelf prints stay complete until their loca
     assert(live.titles.includes(title)&&live.titles.includes('فواكه الفجر'))
     assert(live.illustrations.length>=n)
     assert(Math.abs(live.area-old.area)<.00001)
+    const away=mesh({coarse:true}),street=mesh({...sheet.lettering(room,sector,true),coarse:true})
+    assert.equal(street.titles.length,away.illustrations.length)
+    assert(street.titles.includes(title)&&street.titles.every(t=>live.titles.includes(t)))
+    assert(Math.abs(street.area-away.area)<.00001)
     assert.equal(JSON.stringify(room),before)
     sheet.reset()
     offline=true
