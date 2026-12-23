@@ -63,6 +63,8 @@ test('the five porch roofs bear on both knees, outside the upper sash and number
           if(Math.abs(z-deep+.174)<.001&&Math.abs(Math.abs(x)-half+.224)<.092&&h<2.43)
             posts.add(Math.sign(x))
           if(t===T.fret)assert(data[i+7]===0||data[i+7]===1)
+          if(t===T.fret||t===T.screen&&h<2.56||t===T.plaster||t===T.ashlar)
+            assert(z>deep-.174+.062&&z<deep,'front trim stays beyond both diagonal braces')
         }
       }
       assert.equal(posts.size,2)

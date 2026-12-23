@@ -59,15 +59,19 @@ function reeds(tile,{q,u,y,width,half,depth,post,corner,point,wood,earth,glaze})
     const x=i*step-half+.0785
     m.beam(point(x,depth+(i%2?.021:.052),2.611),point(x,bearing,2.609),.042,wood,T.wood,5,.054,'base')
   }
-  m.panel(q(0,post-.01),u,y+2.229,corner*2,.219,glaze,T.fret,Math.ceil(width/.288),1)
-  n.box(q(0,post-.01),y+2.204,corner*2,.042,.059,wood,T.woodwork,u,true)
+  // The knees run in the post centre plane with a .062 m radius.
+  // Hang the screen from the outer lip, between the wider capital blocks.
+  const z=post+.089,r=corner-.164
+  m.panel(q(0,z),u,y+2.229,r*2,.219,glaze,T.fret,Math.ceil(width/.288),1)
+  n.box(q(0,z),y+2.204,2*r+.039,.042,.044,wood,T.woodwork,u,true)
+  for(const s of sides)n.box(q(s*r,z),y+2.233,.038,.216,.042,wood,T.woodwork,u)
   n.panel(q(0,post+.106),u,y+2.484,corner*2-.213,.081,mat,T.wood)
 }
 
 function arcade(tile,g,rain){
   const {q,u,y,corner,post,width,stone,wood,glaze}=g
   const colour=rain?wood:stone
-  pointedArch(tile,q,0,corner-.076,post-.035,post+.121,y+2.123,.274,colour,glaze,.048)
+  pointedArch(tile,q,0,corner-.076,post+.074,post+.142,y+2.123,.274,colour,glaze,.048)
   const span=corner*2-.273
   tile.near.panel(q(0,post+.109),u,y+2.471,span,.097,glaze,T.azulejo,Math.ceil(span/.146),1)
   tile.base.box(q(0,post+.01),y+2.568,width,.069,.229,colour,rain?T.woodwork:T.limewash,u,true)
@@ -101,13 +105,14 @@ function rainRoof(tile,g){
     n.beam(at(p,y+2.428),at(p,y+2.537),.05,metal,T.metal,6,.071,'base')
   }
   if(!cold)return arcade(tile,g,true)
-  const bays=Math.max(3,Math.ceil(corner/.525))
-  for(let i=0;i<bays;i++){
-    const w=corner*2/bays,x=(i+.5)*w-corner
-    m.panel(q(x,post),u,y+2.249,w-.044,.203,glaze,T.screen,5,1)
-    if(i)n.box(q(x-w*.5,post),y+2.226,.055,.228,.069,wood,T.woodwork,u,true)
+  const bays=Math.max(3,Math.ceil(corner/.525)),z=post+.089,r=corner-.168
+  const w=r*2/bays
+  for(let i=0;i<=bays;i++){
+    const x=i*w-r
+    if(i<bays)m.panel(q(x+w*.5,z),u,y+2.249,w-.044,.203,glaze,T.screen,5,1)
+    n.box(q(x,z),y+2.226,.052,.228,.043,wood,T.woodwork,u,true)
   }
-  m.box(q(0,post),y+2.211,corner*2,.041,.075,wood,T.woodwork,u,true)
+  m.box(q(0,z),y+2.211,r*2+.055,.041,.046,wood,T.woodwork,u,true)
 }
 
 export function arabianPortico(tile,cover){
