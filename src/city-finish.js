@@ -26,6 +26,22 @@ bool reliefGap(int id,vec2 uv){
 // UVs on solid walls are in 2.55 m units, continuous over the reveals.
 // Leave uncovered cutouts, lit rooms and breakable panes to the window pass.
 export const cityFinish=`
+ if(m==131){
+   vec2 blade=st-.5;
+   float radius=length(blade);
+   float theta=atan(blade.y,blade.x+.0001);
+   float fin=smoothstep(-.2,.2,sin(theta*5.+radius*8.));
+   float aa=max(.004,min(.22,.64*fwidth(radius)));
+   float rim=1.-smoothstep(.019-aa,.019+aa,abs(radius-.459));
+   float mask=1.-smoothstep(.458-aa,.458+aa,radius);
+   float spindle=1.-smoothstep(.087-aa,.087+aa,radius);
+   vec2 cage=abs(fract(st*vec2(14.,8.))-.5);
+   float mesh=smoothstep(.395,.453,max(cage.x,cage.y))*(1.-smoothstep(.009,.047,aa));
+   albedo=mix(vec3(.719,.728,.678),vc*(.396+.81*fin),mask);
+   albedo=mix(albedo,vec3(.473,.472,.45),max(max(rim,spindle),mesh*mask));
+   ao=.854;
+   shine=.043;
+ }
  if(m==91){
    if(frondGap(st))discard;
    float rib=abs(st.x-.5);

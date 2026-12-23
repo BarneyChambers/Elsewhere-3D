@@ -44,6 +44,7 @@ import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {civic,religious,straightWalls} from './roofline.js'
 import {officeBays,officeWall} from './commercial-towers.js'
+import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
 import {ridge} from './chinese-roofs.js'
 import {chineseDisplay} from './chinese-streets.js'
@@ -429,6 +430,7 @@ export function building(tile,f){
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
   const glazed=regional?.glazed&&fabric&&levels>=3
+  const districtFace=!round&&!glazed&&exterior(regional)
   const towerLobby=glazed&&regional.quarter.form==='tower'&&!venue
   const publicLease=regional?.quarter&&!existing&&occupied?.tags.amenity
   const tenantTitle=publicLease?storeType(regional.city.lang,publicLease):
@@ -626,7 +628,8 @@ export function building(tile,f){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
         continue
       }
-      const localFace=local&&ring===ps&&len>=2.62
+      const custom=districtFace&&ring===ps&&len>=2.62
+      const localFace=(local||custom)&&ring===ps&&len>=2.62
       if(!glazed&&!localFace&&!round)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
       if(home&&!localFace&&!round){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
@@ -636,7 +639,7 @@ export function building(tile,f){
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
-      if(home&&ring===ps&&!local&&!fabric)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
+      if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
       const facade=regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
@@ -644,8 +647,12 @@ export function building(tile,f){
         address,number:t['addr:housenumber'],title:tenantTitle,
         chain:local&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
-      if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
-      const cuts=fabric?[]:null
+      if(custom){
+        facade.gap=projection(f,facade,tile.blocks)
+        facade.open=facade.gap>.73
+        facade.plaza=!front&&facade.open&&store&&len>4.28&&facade.facing<-.71
+      }else if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
+      const cuts=fabric||custom?[]:null
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
@@ -695,7 +702,7 @@ export function building(tile,f){
           }else if(level<5){
             for(const s of [-1,1])n.panel(q(x+s*(w/2+.024),.064),u,base-.02,.101,h+.028,scale(frame,.79),T.wood,.08,.58)
           }
-          if(facade&&!fabric)regionalWindow(tile,regional,facade,k,x,w,h,base,level)
+          if(facade&&!fabric&&!custom)regionalWindow(tile,regional,facade,k,x,w,h,base,level)
           if(level<3){
             // Local sills and lintels come from the same window cut.
             if(!localFace||!facade.open){
@@ -704,7 +711,7 @@ export function building(tile,f){
             }
             if(church&&venue)worshipOpening(tile,venue,{q,u,x,w,base,h,dy})
             else if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
-            if(home&&!local&&!fabric){
+            if(home&&!local&&!fabric&&!custom){
               dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade)
               houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
             }
@@ -732,7 +739,11 @@ export function building(tile,f){
         }
       }
       const posts=notice&&fabric?[]:undefined
-      if(fabric&&ring===ps&&(!round||front)){
+      if(custom){
+        const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts}
+        districtFace(tile,f,regional,wall)
+        if(fabric)rainDetail(tile,f,fabric,wall,plan)
+      }else if(fabric&&ring===ps&&(!round||front)){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
         if(glazed)officeWall(tile,f,regional,{...wall,flip,door,towerLobby,title:tenantTitle})
         else{
@@ -755,7 +766,7 @@ export function building(tile,f){
         if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
-        const display=localFace&&(style.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
+        const display=localFace&&(regional.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
           if(spot){
