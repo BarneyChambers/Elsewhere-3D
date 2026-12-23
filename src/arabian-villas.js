@@ -1,6 +1,7 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {courtyardGate} from './arabian-houses.js'
+import {hallWall} from './arabian-headwalls.js'
 import {pointedArch} from './arabian-souk.js'
 import {dryingRack} from './balcony-fittings.js'
 import {villaFinish,villaFrame,villaShell} from './arabian-villa-forms.js'
@@ -180,6 +181,7 @@ export function villaWall(tile,f,a,w){
   const {q,u,top,len,gap,front,y,windows}=w
   if(front&&!w.store)courtyardGate(tile,a,w,finish,plan&&plan.low-.044)
   if(gap<.324)return
+  if(w.pitched)hallWall(f,a,w,tile)
   if(plan)loggia(tile,a,w,plan,finish)
   const d=Math.min(.288,gap-.078)
   tile.base.panel(q(len/2,d),u,top-.18,len-.024,.167,timber?wood:stone,timber?T.woodwork:T.ashlar)

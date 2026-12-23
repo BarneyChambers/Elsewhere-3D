@@ -11,8 +11,10 @@ import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.
 import {estateHousing} from './chinese-housing.js'
 import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline,terraceOutline} from './arabian-skyline.js'
+import {hallOutline} from './arabian-headwalls.js'
 import {portOutline} from './arabian-port.js'
 import {loggiaEnd} from './arabian-loggias.js'
+import {foundryOutline} from './russian-foundries.js'
 import {depotOutline} from './arabian-depot-walls.js'
 import {hillOutline} from './arabian-hills.js'
 import {partyRoof} from './arabian-party-roofs.js'
@@ -108,12 +110,18 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     return
   }
   const q=a?.quarter
+  if(a?.works==='ru')return foundryOutline(f,a,base,height,levels,roof,vicinity(f,blocks),origin,vertex,indices)
   if(a?.works==='ar')return depotOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(!q||venue&&q.region==='ar')return
   if(q.region==='ar'&&!roof?.rise)terraceOutline(f,a,base+height,origin,vertex,indices)
+  if(q.region==='ar'&&roof?.rise&&(q.district==='villas'||q.district==='courts'))
+    hallOutline(f,a,levels,roof,base+height,vicinity(f,blocks),origin,vertex,indices)
   if(q.region==='ar'&&!a.glazed&&(q.district==='courts'||q.district==='souk')){
-    const w=outsideWall(f,0,levels,vicinity(f,blocks))
-    if(w)courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
+    const nearby=vicinity(f,blocks),w=outsideWall(f,0,levels,nearby)
+    if(!w)return
+    const tenant=f.id+'/business'
+    w.store=nearby?.some(g=>g.kind==='point'&&g.id===tenant)
+    courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
     return
   }
   const estate=estateApartment(q),walkup=timberWalkup(q)

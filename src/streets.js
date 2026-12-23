@@ -3,7 +3,7 @@ import {entry} from './buildings.js'
 import {reserveCycle} from './cycles/street.js'
 import {pierGate} from './boat-sites.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
-import {streetFixtures} from './street-fixtures.js'
+import {roadDistrict,streetFixtures} from './street-fixtures.js'
 import {mastPins,mastPitch,wires} from './street-cables.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
@@ -36,8 +36,6 @@ export function align(tile,p) {
 // The bracket, shade and bulb occupy the same slice of the static mesh as
 // the column. Impacts can still bend it and switch off the light source.
 function lampHead(tile,p,u,y,metal,lit){
-  const local=streetFixtures(tile)
-  if(local?.lamp)return local.lamp(tile,p,u,y,metal,lit)
   const g=tile.district?.family,m=tile.base,n=tile.near,end=add(p,u,1.21)
   const lens=lit?T.light:T.glass
   const c=lit?0xffce81:0xa9afab
@@ -89,9 +87,13 @@ export function lamp(tile,p,u,id,signal=false){
   m.pole(p,y,socket,.173,metal,T.metal,8)
   n.pole(p,y+.09,.068,.182,metal,T.metal,8)
   const base=m.n,near=n.n
-  m.pole(p,y+socket,h-socket,.094,metal,T.metal,7,.047)
-  n.pole(p,y+socket,.77-socket,.168,metal,T.metal,8,.133)
-  for(const z of [.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
+  const district=signal?null:roadDistrict(tile,id,p),local=streetFixtures(tile,district)
+  if(local?.column)local.column(tile,p,u,y,h,district)
+  else{
+    m.pole(p,y+socket,h-socket,.094,metal,T.metal,7,.047)
+    n.pole(p,y+socket,.77-socket,.168,metal,T.metal,8,.133)
+    for(const z of [.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
+  }
   if(signal){
     signalHead(tile,p,u,y,signal.timing)
     tile.solid(p,p,y,h,null,.16)
@@ -99,7 +101,7 @@ export function lamp(tile,p,u,id,signal=false){
     return
   }
   const lit=r()<.29
-  const end=lampHead(tile,p,u,y+h,metal,lit)
+  const end=(local?.lamp||lampHead)(tile,p,u,y+h,metal,lit,district)
   const source=lit?{p:end,y:y+h+.07,kind:'lamp'}:null
   if(source)tile.lights.push(source)
   tile.solid(p,p,y,h,null,.12)
@@ -130,11 +132,12 @@ function mastFoot(tile,p,y){
   }
   return y
 }
-function telegraph(tile,p,v,next){
+function telegraph(tile,p,v,next,id){
   const m=tile.base,n=tile.near,y=tile.h(p),foot=mastFoot(tile,p,y)
   // A bracket over a working entrance keeps the short timber mast.
-  const cut=foot-y,mast=!cut&&streetFixtures(tile)?.mast,pins=mastPins(tile,p,v)
-  if(mast)mast(tile,p,v,y,pins)
+  const cut=foot-y,district=!cut&&roadDistrict(tile,id,p)
+  const mast=!cut&&streetFixtures(tile,district)?.mast,pins=mastPins(tile,p,v)
+  if(mast)mast(tile,p,v,y,pins,district)
   else{
     m.pole(p,foot,8.13-cut,.136-(.136-.088)*cut/8.13,0x66513d,T.wood,7,.088)
     const shift=Math.max(0,pins[3])-.72
@@ -483,7 +486,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       const p=q(x,w/2+1.7)
       if(!tile.owns(p)||!clear(tile,p,.55,true))return
       const next=q(x+mastPitch,w/2+1.7)
-      telegraph(tile,p,v,x+mastPitch<len-4&&clear(tile,next,.55,true)?next:null)
+      telegraph(tile,p,v,x+mastPitch<len-4&&clear(tile,next,.55,true)?next:null,f.id)
       if(j){
         const prev=q(x-mastPitch,w/2+1.7)
         if(!tile.owns(prev)&&clear(tile,prev,.55,true))wires(tile,prev,v,p,mastPins(tile,prev,v))

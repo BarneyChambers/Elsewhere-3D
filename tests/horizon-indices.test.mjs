@@ -6,6 +6,8 @@ import {roofPlan,skyline} from '../src/roofline.js'
 import {distantRoof} from '../src/city-roofs.js'
 import {officeCrown,towerSkyline} from '../src/commercial-towers.js'
 import {polygon} from '../src/geo.js'
+import {districtOutline} from '../src/neighbourhood-view.js'
+import {T} from '../src/surfaces.js'
 
 function mesh(shared){
   const position=[],colour=[],indices=[],slope=[]
@@ -67,8 +69,12 @@ test('roof indexing preserves every rendered triangle and every horizon culling 
   const original=district(false),compact=district(true)
   assert(compact.frameSize<original.frameSize*.91)
   assert(compact.position.length<original.position.length*.7)
-  assert.equal(original.indices.length,compact.indices.length)
   assert(original.colour.some((k,i)=>i%4===3&&k===79))
+  sameTriangles(original,compact)
+})
+
+function sameTriangles(original,compact){
+  assert.equal(original.indices.length,compact.indices.length)
   for(let i=0;i<original.indices.length;i++){
     const a=original.indices[i],b=compact.indices[i]
     assert.equal(original.slope[a],compact.slope[b])
@@ -78,4 +84,33 @@ test('roof indexing preserves every rendered triangle and every horizon culling 
   const boxes=panoramaBlocks(original)
   assert(boxes?.length>0)
   assert.deepEqual(panoramaBlocks(compact),boxes)
+}
+
+function frontage(shared){
+  const meshData=mesh(shared),{put,indices}=meshData
+  const origin=[10725291.15,-2338416.57]
+  const districts=[
+    {quarter:{region:'ar',district:'courts',form:'merchant'},city:{hot:true}},
+    {quarter:{region:'ru',district:'estate',form:'slab'},tex:T.precast},
+    {quarter:{region:'zh',district:'quay'},quay:'lime'}
+  ]
+  for(let i=0;i<126;i++){
+    const a={...districts[i%3],seed:314,block:118,c:0xd9c492,trim:0xffeac4,ink:0x783e28,
+      variant:i%4,roof:0x3d4146,pattern:{tier:2,crown:3,columns:3,windows:2,balcony:5}}
+    const rows=i%3===1?10:4
+    const x=origin[0]+i%14*32,z=origin[1]+Math.floor(i/14)*25
+    const f=polygon('lot'+i,[[x,z],[x+24,z],[x+24,z-15],[x,z-15]],
+      {building:'apartments','building:levels':String(rows),'roof:shape':'flat'})
+    const before=indices.length
+    districtOutline(f,a,35.72,rows*3.2,rows,origin,put,indices,[f],{rise:0})
+    assert.ok(indices.length>before,a.quarter.district)
+  }
+  return meshData
+}
+
+test('district returns reuse trim corners without merging coded windows or changing culling',()=>{
+  const original=frontage(false),compact=frontage(true)
+  assert(compact.slope.some(code=>code!==0))
+  assert(compact.position.length<original.position.length)
+  sameTriangles(original,compact)
 })

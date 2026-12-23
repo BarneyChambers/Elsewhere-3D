@@ -4,6 +4,7 @@ import {officeCrown} from './commercial-towers.js'
 import {distantFrame,raisedFrame} from './crown-frames.js'
 import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
+import {russianFoundry} from './russian-foundries.js'
 import {depotFinish} from './arabian-depot-finish.js'
 import {extraction} from './works-roofs.js'
 import {districtRoof} from './district-roofs.js'
@@ -217,6 +218,7 @@ export function cityRoof(f,p,a,levels){
     }
     if(plan.shell?.cover==='metal'){
       plan.colour=a.roof
+      if(russianFoundry(f,a))plan.finish={gable:a.c}
       plan.extraction=extraction(f,a,plan)
     }
     return plan

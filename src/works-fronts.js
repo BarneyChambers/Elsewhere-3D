@@ -1,5 +1,6 @@
 import {at,clamp,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {foundryWall,russianFoundry} from './russian-foundries.js'
 import {depotWall} from './arabian-depot-walls.js'
 import {worksBays,worksGable} from './works-bays.js'
 
@@ -99,6 +100,7 @@ export function worksWall(tile,f,a,w){
     if(w.glazing)(w.glazing.piers??=[]).push({x,half:b*.5+.04,low:y-.04,high:eave})
   }
   if(front)counter(tile,a,w)
+  if(ru&&russianFoundry(f,a))return foundryWall(tile,a,w)
   worksBays(tile,a,w)
   worksGable(tile,a,w)
   if(ar)depotWall(tile,f,a,w)

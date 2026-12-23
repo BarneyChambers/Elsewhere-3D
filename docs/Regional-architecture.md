@@ -245,3 +245,59 @@ Four unseen seeds supplied 20 streets and 20 skylines per region. The draw used 
 Thirty-five frames received at least one wrong or unknown answer. A majority missed eleven. Three of those looked out onto water or woodland and offered little architecture. They still count. Village streets and skylines scored 119/120 overall, while Chinese town and city edges scored 53/80. The hardest inhabited views showed repeating apartment blocks at night, shallow loggias and long groups of similar pitched roofs. Recheck the whole neighbourhood from an approach road as well as the individual building.
 
 Keep the original frames and route IDs together. Use a new draw for the next pass to avoid teaching reviewers the answers. The original draw has SHA-256 digest `e6fd17bbacbc6bca6bc746c632a0ad1c4db0c29435832274cf8b452c7c09ffc5`.
+
+### Second masked study
+
+**AI preflight · game `4b85e519`.** On a new set of 120 routes, five separate sessions of the same model produced 531 correct answers in 600 attempts. Three of the six groups reached 90. The five-person review remains open. The routes changed between studies, so the difference in scores cannot isolate the effect of the intervening releases.
+
+| Region | View | Noon / 50 | Midnight / 50 | Combined / 100 |
+| --- | --- | ---: | ---: | ---: |
+| Chinese | Street | 50 | 41 | 91 |
+| Chinese | Skyline | 49 | 45 | 94 |
+| Russian | Street | 36 | 50 | 86 |
+| Russian | Skyline | 44 | 34 | 78 |
+| Arabic | Street | 50 | 45 | 95 |
+| Arabic | Skyline | 48 | 39 | 87 |
+
+| True region | Chose Chinese | Chose Russian | Chose Arabic | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese | 185 | 8 | 1 | 6 |
+| Russian | 2 | 164 | 17 | 17 |
+| Arabic | 1 | 9 | 182 | 8 |
+
+Village views received 119 correct identifications in 120 answers, centres 218 in 240 and outskirts 194 in 240. The largest gaps were night views above Russian neighbourhoods and day views from their streets. All five sessions recognised route 008, where individual metal school letters survived the drawn text mask. Counting those five as misses would lower the Russian skyline score to 73. Mask physical letters as well as painted signs for the next study.
+
+We selected roads before seeing the images. One blocked route used its first alternate from the same group. The draw has SHA-256 digest `9a534b27a8740475add8f35ec754afaa97d240df041b0a299957c2c238b4a3f2`. Cameras used clear weather and a 53° field of view with the map and interface hidden. We kept snow, terrain and vegetation.
+
+<details>
+<summary>Revisit the 23 scenes with misses, including the 14 that a majority missed</summary>
+
+Coordinates are in metres. Altitude is absolute, yaw and pitch use degrees. Each score counts correct identifications out of five. The listed cameras refer to the tested revision.
+
+| Route | Region | View | Time | Correct | Seed | X | Y | Altitude | Yaw | Pitch |
+| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 007 | Russian | skyline | Midnight | 2 | `Survey-d8257a483bd4` | 15200060.867 | 8077351.701 | 1374.169 | 48.533 | -12 |
+| 012 | Russian | street | Noon | 0 | `Survey-d8257a483bd4` | -12478930.794 | 24095805.973 | 3.975 | -71.491 | 4 |
+| 015 | Chinese | street | Midnight | 0 | `Survey-d8257a483bd4` | -24337897.162 | -9070813.3 | 154.357 | -34.794 | 4 |
+| 022 | Russian | skyline | Noon | 3 | `Survey-d8257a483bd4` | 22219726.487 | 23117187.877 | 140.012 | 39.377 | -12 |
+| 036 | Russian | skyline | Noon | 2 | `Survey-46bdcd92a884` | 10272731.875 | -11338222.203 | 388.629 | 70.319 | -12 |
+| 038 | Arabic | skyline | Midnight | 4 | `Survey-46bdcd92a884` | 13096970.063 | 21604619.795 | 62.528 | 106.053 | -12 |
+| 047 | Russian | skyline | Midnight | 2 | `Survey-46bdcd92a884` | 15699609.945 | -14319433.496 | 1366.425 | -81.601 | -12 |
+| 051 | Chinese | skyline | Midnight | 4 | `Survey-46bdcd92a884` | 10028173.435 | 24555065.723 | 423.885 | 101.632 | -12 |
+| 052 | Arabic | skyline | Noon | 3 | `Survey-46bdcd92a884` | 12166988.544 | -2556449.679 | 227.35 | 6.069 | -12 |
+| 053 | Arabic | skyline | Midnight | 0 | `Survey-46bdcd92a884` | -21174532.643 | -375122.972 | 248.407 | -18.876 | -12 |
+| 058 | Russian | skyline | Noon | 4 | `Survey-46bdcd92a884` | 9399614.455 | -9364155.362 | 291.841 | -137.78 | -12 |
+| 066 | Arabic | street | Midnight | 0 | `Survey-93f5637f3347` | -5411698.811 | -26545880.597 | 139.139 | -96.262 | 4 |
+| 069 | Chinese | street | Midnight | 1 | `Survey-93f5637f3347` | -7100560.197 | -22479363.997 | 6.008 | -82.214 | 4 |
+| 072 | Russian | street | Noon | 0 | `Survey-93f5637f3347` | -24859550.845 | -25874761.799 | 4.03 | 38.454 | 4 |
+| 074 | Russian | skyline | Midnight | 3 | `Survey-93f5637f3347` | -5174867.239 | -19202114.29 | 238.133 | -145.141 | -12 |
+| 082 | Arabic | skyline | Midnight | 4 | `Survey-93f5637f3347` | 18144661.13 | 10859123.632 | 176.557 | 69.987 | -12 |
+| 098 | Russian | skyline | Midnight | 2 | `Survey-b1beff16f878` | -22840308.155 | 861717.065 | 300.955 | 144.903 | -12 |
+| 100 | Chinese | skyline | Midnight | 4 | `Survey-b1beff16f878` | -11571788.812 | 17879471.642 | 405.568 | 41.69 | -12 |
+| 106 | Russian | street | Noon | 1 | `Survey-b1beff16f878` | -6328660.612 | 6916693.136 | 3.981 | -168.702 | 4 |
+| 107 | Chinese | skyline | Noon | 4 | `Survey-b1beff16f878` | 20000082.94 | 1000609.132 | 1717.269 | -100.35 | -12 |
+| 109 | Chinese | skyline | Midnight | 2 | `Survey-b1beff16f878` | 16629670.021 | -8036324.973 | 295.993 | -83.61 | -12 |
+| 110 | Russian | skyline | Midnight | 0 | `Survey-b1beff16f878` | 1129049.774 | 25105690.347 | 482.377 | -83.743 | -12 |
+| 113 | Arabic | skyline | Midnight | 1 | `Survey-b1beff16f878` | 252423.342 | 10819971.419 | 182.669 | -93.56 | -12 |
+
+</details>

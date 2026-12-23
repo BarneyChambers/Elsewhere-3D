@@ -117,6 +117,26 @@ for(const [town,key,prefix,lots] of streets)test(town+' street projections match
   }
 })
 
+test('the beauty shop in a courtyard house retains its awning across survey zooms',()=>{
+  const world=new World('Elsewhere',{cacheScale:.064})
+  const block=new Land(world).generate(-89305,55101,0)
+  const id='p1/-728/449/b1k3ym8e~baabaa/lot1-6'
+  const room=block.rooms.find(r=>r.id===id),box=centerBox(add(block.origin,[64,64]),168)
+  assert(room.store)
+  let previous
+  for(const zoom of [14,16,19]){
+    const fs=streetFeatures(world,box,zoom),f=fs.find(g=>g.id===id)
+    const a=architecture(world,f),{height,levels}=massing(f),plan=cityRoof(f,centroid(f.p),a,levels)
+    assert.equal(f.tags.building,'house')
+    assert.equal(tenantIndex(fs).get(id),'beauty')
+    const points=outline(f,a,room.y,height,levels,block.origin,fs,plan)
+    assert.equal(points.filter(p=>p[1]<room.y+height/levels).length,4)
+    assert(points.every(p=>p[1]<=room.top&&onStreet(block.base.data,p)))
+    if(previous)assert.deepEqual(points,previous)
+    previous=points
+  }
+})
+
 function crown(accent){
   const origin=accent.p,top=781.2
   const tile={base:new Batch(origin),near:new Batch(origin)},points=[],indices=[]
