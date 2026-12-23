@@ -85,7 +85,7 @@ function rawshan(tile,a,w,plan,used){
     m.panel(q(c,d),u,bottom,width,base-bottom-.019,wood,T.boards,width*.65,.468)
     m.panel(q(c,d),u,head+.008,width,height-head-.008,wood,T.screen,repeat,3)
     m.panel(q(c,d+.037),u,bottom,width+.121,.11,rim,T.woodwork)
-    n.panel(q(c,d+.022),u,bottom+.153,width-.127,base-bottom-.316,shade,T.fret,repeat,2)
+    n.panel(q(c,d+.022),u,bottom+.153,width-.127,base-bottom-.316,shade,T.screen,repeat,2)
     n.panel(q(c,d+.047),u,base-.111,width+.172,.094,rim,T.woodwork)
     n.panel(q(c,d+.039),u,head+.014,width+.156,.071,rim,T.woodwork)
     n.flat(q(c,d*.5),u,base-.018,width,d,wood,T.boards,width,d)

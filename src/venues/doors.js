@@ -1,4 +1,5 @@
 import {shops,shopLeaf} from './high-street.js'
+import {campusDoor} from './arabian-campus-door.js'
 import {prayerDoor} from './arabian-prayer-door.js'
 import {Batch,T} from '../mesh.js'
 import {doorHandle,doorHeight} from '../interaction.js'
@@ -12,6 +13,7 @@ const paint={refuge:0xb63f2d,keeper:0x285469,tickets:0x305741,ferry:0x287488,pol
 // Width belongs to the interactive opening, including both hand poses.
 // Cache these leaves by design and width so a door can open from either side.
 export function venueDoor(id,w){
+  if(id==='ar-school'||id==='ar-hospital')return campusDoor(id,w)
   if(id==='friday'||id==='square-minaret')return prayerDoor(id,w)
   const m=new Batch(),u=[1,0],q=(x,z)=>[x,z],c=w*.5,d=paint[id]??shops.find(v=>v.id===id)?.trim
   const f={a:[0,0],u,out:[0,1],w,y:0}

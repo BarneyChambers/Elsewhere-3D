@@ -100,7 +100,7 @@ function promenade(tile,a,w,gap){
     if(Math.abs(mid-x)<dw*.5+.426)continue
     const span=edge?.173:.347
     m.box(q(x,.136),y+.009,span,line-y,.258,shade,T.ashlar,u)
-    n.panel(q(x,.273),u,y+.197,span*.587,line-y-.66,gold,T.fret,1,10)
+    n.panel(q(x,.273),u,y+.197,span*.587,line-y-.66,gold,T.screen,1,10)
     for(const s of sides){
       const p=(d,b)=>at(q(x+s*span*.44,d),line-b)
       n.tri(p(.182,.491),p(.182,0),p(depth-.061,0),gold,T.brass)

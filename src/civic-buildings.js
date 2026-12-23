@@ -2,6 +2,7 @@ import {centroid} from './geo.js'
 import {cityAt} from './regions.js'
 import {arabicCivic} from './arabian-civic.js'
 import {chineseCivic} from './chinese-civic.js'
+import {russianCivic} from './russian-civic.js'
 
 const civicTypes=new Set(['school','hospital','temple','church','chapel','cathedral','mosque','synagogue'])
 
@@ -16,4 +17,5 @@ export function civicBuilding(world,f,regional,plan,venue){
   const city=regional?.city||cityAt(world,f.id,venue?.p||centroid(f.p))
   if(city?.lang==='ar')return arabicCivic(world,f,regional,plan,venue,city)
   if(city?.lang==='zh')return chineseCivic(world,f,regional,plan,venue,city)
+  if(city?.lang==='ru')return russianCivic(world,f,regional,plan,venue,city)
 }
