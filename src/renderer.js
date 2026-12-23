@@ -64,6 +64,7 @@ import {Scenery} from './scenery.js'
 import {raidDoors,signBatch,syncWarningSign} from './raider-sign.js'
 import {doorLeaf,porchCamera,shopCamera} from './door-leaf.js'
 import {entranceLeaf} from './aat-entrance.js'
+import {districtLeaf,gateLeaf} from './neighbourhood-doors.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
@@ -343,7 +344,9 @@ function nearbyRooms(t,x,z){
 }
 function makeDoorMesh(view,t,leaf){
   const {f}=leaf
-  const model=f.metro?(view.bulkheads[f.w]??=makeBulkhead(f.w)):
+  const local=districtLeaf(f)
+  const model=local?(view.entranceGeo['gate-'+local]??=geometry(gateLeaf(local))):
+    f.metro?(view.bulkheads[f.w]??=makeBulkhead(f.w)):
     f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
     f.venueLeaf?(view.entranceGeo['venue-'+f.venueLeaf+f.w]??=geometry(venueDoor(f.venueLeaf,f.w))):
     f.farmLeaf?(view.entranceGeo['farm-'+f.farmLeaf]??=geometry(farmLeaf(f.farmLeaf))):

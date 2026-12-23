@@ -1,5 +1,6 @@
 import {officeCrown} from './commercial-towers.js'
 import {roofPlan} from './roofline.js'
+import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
 import {add,at,basis,clamp,contains,normal,scale,segDist2,TAU} from './geo.js'
@@ -222,6 +223,7 @@ export function cityRoof(f,p,a,levels){
     for(const part of plan.parts||[])part.colour=a.roof
     if(plan.rise)plan.skin=a.family==='tile'||a.chinese?T.clay:['timber','stone','veranda'].includes(a.family)?T.seam:null
   }
+  if(a.lane)laneRoof(f,a,plan)
   plan.accent=rooftop(f,a,p,plan,levels)
   return plan
 }

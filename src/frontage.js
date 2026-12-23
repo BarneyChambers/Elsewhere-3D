@@ -145,6 +145,20 @@ export function portico(tile,g,d){
     n.panel(q(0,deep-.169),u,y+h-.279,corner*2,.244,paint,T.screen,count*2,1)
     return
   }
+  if(local?.lane==='shikumen'){
+    // Keep the porch and its two posts. Cover its outer bay with a pair
+    // of tiled slopes so the raised stone gate behind can stand clear.
+    const beam=deep-.174,cap=y+h+.222
+    const depth=Math.min(.494,(beam-.39)*.84)
+    m.box(q(0,beam),y+h-.049,half*2,.155,.219,paint,T.wood,u,true)
+    for(const s of [-1,1]){
+      n.beam(point(s*corner,.06,h-.025),point(s*corner,beam,h-.025),.061,paint,T.wood,4)
+      const face={u,q:(x,z)=>q(x,beam+s*z),flare:.119,cover:T.greyTile}
+      sweptEave(tile,face,0,half*2,cap,depth,.112,local.roof,paint)
+    }
+    n.panel(q(0,beam+.134),u,y+h-.253,corner*2,.193,paint,T.screen,Math.ceil(half*4),1)
+    return
+  }
   if(local&&local.chinese!=='avenue'){
     sweptEave(tile,g,0,half*2-.24,y+h+deep*.266,deep,.213,local.roof,local.ink)
     n.panel(q(0,deep-.163),u,y+h-.289,corner*2,.217,paint,T.screen,Math.ceil(half*4),1)

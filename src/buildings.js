@@ -47,6 +47,7 @@ import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
 import {ridge} from './chinese-roofs.js'
+import {fireWalls} from './chinese-gables.js'
 import {chineseDisplay} from './chinese-streets.js'
 import {medinaDisplay} from './medina.js'
 import {cityRoof,raisedRoof} from './city-roofs.js'
@@ -281,7 +282,8 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       const [a,b,c0,d]=part.ps
       const {span,depth,inset,rise,pyramid}=part
       const l=at(part.left,y+rise),h=at(part.right,y+rise)
-      const tw=tex===T.clay?3.69:3.18,th=tex===T.clay?2.81:2.56
+      const tiled=tex===T.clay||tex===T.greyTile
+      const tw=tiled?3.69:3.18,th=tiled?2.81:2.56
       const slope=Math.hypot(rise,depth*.5)/th
       // Shorten the UVs on the ridge of a hip. Every course then keeps
       // its true size as the roof narrows towards the top.
@@ -298,12 +300,15 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       const sh=inset?Math.hypot(rise,inset)/th:rise/2.55
       m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,depth/(inset?tw:2.55),sh)
       m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/(inset?tw:2.55),sh)
-      for(const [p,q] of [[at(d,y),l],[at(a,y),l],[at(b,y),h],[at(c0,y),h]]){
-        m.beam(p,q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
+      for(const [v,q,start] of [[d,l,a],[a,l,a],[b,h,b],[c0,h,b]]){
+        // The tile line on a raised party wall replaces the old exposed
+        // rafters. A bare hip remains visible at the other end of a wing.
+        if(!inset&&plan.fireWalls?.some(end=>end.p===start))continue
+        m.beam(at(v,y),q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
       }
-      if(style.chinese&&style.chinese!=='avenue')ridge(tile,part,y,style.roof)
+      if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,style.roof)
       else if(!pyramid)m.beam(l,h,.121,scale(c,1.24),T.metal,5)
-      if(!inset&&depth>4&&rise>1.35&&!style.medina){
+      if(!inset&&depth>4&&rise>1.35&&!style.medina&&!plan.fireWalls){
         for(const [side,side2] of [[a,d],[c0,b]]){
           const axis=unit(sub(side2,side)),p=middle(side,side2)
           const out=unit(sub(p,middle(a,c0)))
@@ -322,6 +327,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       for(let i=-1;i<=1;i+=2)m.pole(add(p,u,i*.19),y+rise+.79,.36,.14,0x835041,T.brick,7)
     }
   }
+  if(plan.fireWalls)fireWalls(tile,plan.fireWalls,y,reserve)
   landmarkRoof(tile,f,plan.main,y)
 }
 export function businessAt(tile,f){

@@ -31,6 +31,24 @@ const glass={
   ar:[[0x3a8d91,0x2c767f,0x446e73,0x648c94],0xf5d39a,0x644128]
 }
 
+// Village compounds keep their lime finish over the structural masonry.
+// On an urban lane several addresses share the same facing bricks, with
+// occasional replastered bays. Use that same finish out to the horizon.
+function lanePalette(a,form,material){
+  const {block,seed}=a
+  const village=form==='homestead'||form==='court'&&!a.city.large
+  const wood=material==='wood'&&!a.city.large&&(block>>>6)%3!==0
+  const old=village||wood||!a.city.large&&(block>>>5)%5===1
+  const lime=old||material!=='brick'&&((block>>>3)%5===2||seed%7===0)
+  const wall=lime?[0xf0ecdf,0xeae6dc,0xeceadf,0xe9e8e0]:
+    (block>>>3)%3?[0x975444,0x834d44,0x955746,0x854c3f]:[0x636368,0x6b6664,0x696568,0x676363]
+  a.lane=village?'village':wood?'timber':old?'court':'shikumen'
+  a.c=scale(wall[(block+(seed>>>11)%3)%4],.927+.012*((seed>>>2)%10))
+  a.tex=lime?T.limewash:T.brick
+  a.ink=[0x372922,0x464035,0x3a2828,0x46322b,0x262b29][(seed>>>7)%5]
+  a.trim=(old?[0x504c46,0x494445,0x675b4c]:[0xd1c6b0,0xf1dfc3,0xc7bcb0])[(block>>>9)%3]
+}
+
 // Used by both the skyline batch and the full collision tile.
 export function districtPalette(a,quarter,material){
   const {seed,block}=a
@@ -56,6 +74,7 @@ export function districtPalette(a,quarter,material){
   if(region==='zh'){
     a.chinese=({lilong:'lane',quay:'wharf',arcade:'lane'})[district]||'avenue'
     a.infill=material==='plaster'
+    if(district==='lilong')lanePalette(a,form,material)
     a.roof=[0x36393b,0x4a4b4d,0x464547,0x343332][seed%4]
   }else if(region==='ar'){
     a.medina=district!=='souk'&&district!=='boulevard'&&district!=='depot'

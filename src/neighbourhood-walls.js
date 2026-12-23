@@ -1,5 +1,6 @@
 import {facadeSpace} from './facade-space.js'
 import {estateHousing,housingWall} from './chinese-housing.js'
+import {laneWall} from './chinese-lanes.js'
 import {ringsIntersect} from './geo.js'
 
 // The room owns its openings and collision. Select one exterior for a
@@ -7,6 +8,7 @@ import {ringsIntersect} from './geo.js'
 // ground entrance remain attached to the door in the room builder.
 export function exterior(a){
   if(estateHousing(a))return housingWall
+  if(a?.lane)return laneWall
 }
 
 // A folded or L-shaped frontage can face its own return. Test the actual
