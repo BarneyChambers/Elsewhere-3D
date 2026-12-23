@@ -1,3 +1,4 @@
+import {firstExpiry} from '../food/freshness.js'
 import {items} from '../items.js'
 import {stockName} from './specialties.js'
 
@@ -15,7 +16,14 @@ export function looseId(g,f){
     only=id
   }
   if(!only)return
-  return g.storedExpiry?.[f.id]?.[only]<=g.clock?'spoiled':only
+  const dates=g.storedExpiry?.[f.id]?.[only]
+  if(firstExpiry(dates)<=g.clock){
+    // A partially spoiled pile will show as two stacks after the next
+    // storage check. Keep the generic label until the player searches it.
+    if(Array.isArray(dates)&&dates.at(-1)[0]>g.clock)return
+    return 'spoiled'
+  }
+  return only
 }
 
 export function groundName(g,f,prompt=false){

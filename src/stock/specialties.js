@@ -1,3 +1,4 @@
+import {preserveWeights} from '../food/preserves.js'
 import {notionIds} from '../wardrobe/notions.js'
 import {dyeIds,printIds} from '../wardrobe/dyestuff.js'
 import {gatheringFor} from './gathering.js'
@@ -116,11 +117,11 @@ export const specialties={
     [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}],[2,{laces:1,soles:1,hidePatch:1}]]),
   produce:line('Fruit and vegetables',{...produce,apple:6,pear:4,lemon:3,plum:3,peach:3,fig:2,guava:2,raspberry:2,blueberry:2,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
     [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[2,{spinach:1,cucumber:1,lemon:1}],[1,{lemon:2,juice:1}]]),
-  orchard:line('Orchard press',{apple:8,pear:6,grapes:6,plum:4,peach:4,fig:2,guava:2,juice:4,empty:3,marmalade:1},.18,[
+  orchard:line('Orchard press',{...preserveWeights('orchard'),apple:8,pear:6,grapes:6,plum:4,peach:4,fig:2,guava:2,juice:4,empty:3,marmalade:1},.18,[
     [4,{apple:2,juice:1}],[1,{marmalade:1,pear:2}]]),
   dairy:line('Dairy shelves',{milk:8,cheese:6,eggs:4,butter:6,cream:4,cloth:2,empty:2},.19,[
     [4,{milk:2,cheese:1}],[2,{cream:1,butter:1}],[1,{cheese:2,cloth:1}]]),
-  apiary:line('Apiary',{honey:14,herbs:4,gloves:3,empty:6,crock:2,cloth:3,bouquet:2},.18,[
+  apiary:line('Apiary',{...preserveWeights('apiary'),honey:14,herbs:4,gloves:3,empty:6,crock:2,cloth:3,bouquet:2},.18,[
     [6,{honey:2,crock:1}],[4,{gloves:1,herbs:2}],[1,{crock:2,cloth:1}]]),
   greenhouse:line('Nursery',{seedList:4,...packets,seed:8,compost:6,herbs:5,bouquet:2,gloves:2,greens:3},.25,[
     [5,{seed:2,compost:1}],[3,{leekSeeds:1,radishSeeds:1,compost:1}],[2,{chilliSeeds:1,pepperSeeds:1}],[1,{gloves:1,herbs:2}]],'garden'),
@@ -132,9 +133,9 @@ export const specialties={
     [4,{sausage:1,driedfish:1}],[1,{wood:2,matches:1}]],'butcher'),
   cold:line('Cold storage',{steak:4,freshfish:4,cheese:5,milk:4,sausage:6,chicken:6,bacon:4,cream:3},.21,[
     [4,{steak:1,sausage:1}],[1,{milk:2,cheese:1}]],'packing'),
-  cannery:line('Canning line',{beans:7,fish:6,chickpeas:4,sweetcorn:5,peaches:4,tuna:4,empty:4,tomato:4,gloves:1},.26,[
+  cannery:line('Canning line',{...preserveWeights('cannery'),beans:7,fish:6,chickpeas:4,sweetcorn:5,peaches:4,tuna:4,empty:4,tomato:4,gloves:1},.26,[
     [5,{beans:2,fish:1}],[3,{sweetcorn:1,tuna:1}],[1,{gloves:1,empty:2}]],'packing'),
-  deli:line('Delicatessen',{menuCard:2,cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2,oil:2,vinegar:2,nuts:2,walnuts:2,hazelnuts:2,dates:2,pineNuts:1},.2,[
+  deli:line('Delicatessen',{...preserveWeights('deli'),menuCard:2,cheese:6,sausage:6,bread:4,sandwich:3,tomato:4,greens:2,oil:2,vinegar:2,nuts:2,walnuts:2,hazelnuts:2,dates:2,pineNuts:1},.2,[
     [6,{bread:1,cheese:1}],[1,{sandwich:1,juice:1}]],'kitchen'),
   takeaway:line('Takeaway counter',{menuCard:4,bread:4,potato:5,sausage:4,soda:5,sandwich:3,tomato:2},.2,[
     [5,{sandwich:1,soda:1}],[1,{skillet:1,lemonade:1}]],'kitchen'),

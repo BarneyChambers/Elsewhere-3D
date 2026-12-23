@@ -1,3 +1,5 @@
+import {validExpiry} from './food/freshness.js'
+import {items} from './items.js'
 import {validSeat} from './shared-state.js'
 import {validDelivery} from './stock/parcels.js'
 import {stationMinutes,stationLead} from './household.js'
@@ -115,6 +117,9 @@ function inventory(map,valid=count){
   return record(map)&&Object.entries(map).every(([k,n])=>id(k)&&valid(n))
 }
 
+const expiries=(map,bag)=>record(map)&&Object.entries(map).every(([k,n])=>
+  id(k)&&validExpiry(n,items[k]?.perish?bag?.[k]:0))
+
 // Validate every supplied channel that can replace the local actor before
 // consuming its sequence number. A delta may omit an unchanged channel.
 export function validateFrame(f,g){
@@ -155,6 +160,7 @@ export function validateFrame(f,g){
       !t?.driving&&!t?.passenger&&!t?.pilot&&!t?.board&&!t?.rideBoard)
   }
   if(f.stock!==undefined)check(Array.isArray(f.stock)&&f.stock.every(row=>Array.isArray(row)&&
+    (row[2]==null||expiries(row[2],row[1]))&&
     (row[4]?.station===undefined||finite(row[4].checked)&&row[4].checked>=0&&finite(row[4].station)&&
       row[4].station>=0&&row[4].station<=row[4].checked+stationMinutes+stationLead)&&
     (row[6]==null||id(row[0])&&validFabrics(row[6],row[1]))&&
@@ -165,6 +171,6 @@ export function validateFrame(f,g){
       (p.fabrics===undefined||validFabrics(p.fabrics,p.bag))&&
       optional(p,['testKit'],flag)&&optional(p,['loanCount'],count)&&optional(p,['actionBar'],validBar)&&
       optional(p,['order'],v=>Array.isArray(v)&&v.every(k=>k===null||id(k)))&&
-      optional(p,['perishable'],v=>inventory(v,finite))&&optional(p,['prepared'],v=>inventory(v)))
+      optional(p,['perishable'],v=>expiries(v,p.bag))&&optional(p,['prepared'],v=>inventory(v)))
   }
 }

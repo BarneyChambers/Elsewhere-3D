@@ -13,7 +13,7 @@ export function registerTrades(item,provision,recipes){
     ['sand','Fine sand',.25,'Material for a glazier.'],
     ['rush','River rushes',.08,'Braid these stems into strong cord.'],
     ['unfired','Unfired jar',.5,'Fire this at a source of heat.'],
-    ['crock','Stoneware jar',.45,'Use Journal → Trades to fill with two bottles of spring water.'],
+    ['crock','Stoneware jar',.45,'Use for preserves at a stove or fire. Fill with two bottles of spring water in Journal → Trades.'],
     ['brick','Fired brick',.6,'For sturdy storage crates and rain barrels.'],
     ['pane','Window glass',.43,'Use at an unboarded broken window to restore the glass.'],
     ['braid','Rush braid',.11,'Weave two braids into linen or unwind one into twine.'],

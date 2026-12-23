@@ -1516,3 +1516,74 @@ test('a guest with room for only part of a paid stack drops the exact remaining 
   assert.deepEqual(b.storedFabrics[pile.id],{[id]:{...white,spares:[{...red,n:1}]}})
   assert(!a.storedFabrics[f.id])
 })
+
+test('two requests split oldest food first and a failed send leaves all expiry dates untouched',()=>{
+  const {a,b,host,step,snapshots}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0],t=a.clock
+  a.cache[f.id]={milk:6}
+  const dates=[[t+90,2],[t+240,2],[t+320,2]]
+  a.storedExpiry[f.id]={milk:dates}
+  step()
+  const send=host.send
+  host.send=()=>false
+  b.transfer(f,'milk',3)
+  b.transfer(f,'milk',2)
+  step()
+  assert.equal(a.cache[f.id].milk,6)
+  assert.deepEqual(a.storedExpiry[f.id].milk,dates)
+  assert(!b.bag.milk)
+  host.send=send
+  step()
+  assert.deepEqual(snapshots.at(-1).receipts,[
+    [1,3,[[t+90,2],[t+240,1]]],
+    [2,2,[[t+240,1],[t+320,1]]]
+  ])
+  assert.equal(b.bag.milk,5)
+  assert.deepEqual(b.perishable.milk,[[t+90,2],[t+240,2],[t+320,1]])
+  assert.equal(a.cache[f.id].milk,1)
+  assert.equal(a.storedExpiry[f.id].milk,t+320)
+  assert.deepEqual(b.cache[f.id],{milk:1})
+})
+
+test('food that cannot fit after a pending receipt reaches the ground with the original dates',()=>{
+  const {a,b,step}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0],t=a.clock
+  const dates=[[t+72,1],[t+155,2]]
+  a.cache[f.id]={berries:3}
+  a.storedExpiry[f.id]={berries:dates}
+  step()
+  b.transfer(f,'berries',3)
+  b.bag.scrap=200
+  step()
+  assert.deepEqual(a.cache[f.id],{})
+  assert.equal(b.bag.berries,undefined)
+  const drop=b.drops.find(d=>b.cache[d.id]?.berries)
+  assert.equal(b.cache[drop.id].berries,3)
+  assert.deepEqual(b.storedExpiry[drop.id].berries,dates)
+  b.clock=t+73
+  b.checkStorage(drop.id)
+  assert.deepEqual(b.cache[drop.id],{berries:2,spoiled:1})
+})
+
+test('an invalid food receipt cannot consume a ticket and a delayed one spoils just the expired portion',()=>{
+  const {a,b,guest,host,step}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0],t=a.clock
+  a.cache[f.id]={apple:3}
+  a.storedExpiry[f.id]={apple:[[t+10,1],[t+90,2]]}
+  step()
+  host.send=()=>false
+  b.transfer(f,'apple',3)
+  step()
+  assert.equal(guest.pending.size,1)
+  for(const invalid of [[[t+10,1],[t+90,1]],[[t+90,2],[t+10,1]],[[t+10,1],[1e12,2]]]){
+    guest.accept([1,3,invalid])
+    assert.equal(guest.pending.size,1)
+    assert(!b.bag.apple)
+  }
+  b.clock=t+20
+  assert(guest.accept([1,3,[[t+10,1],[t+90,2]]]))
+  assert.equal(guest.pending.size,0)
+  assert.equal(b.bag.apple,2)
+  assert.equal(b.bag.spoiled,1)
+  assert.equal(b.perishable.apple,t+90)
+})

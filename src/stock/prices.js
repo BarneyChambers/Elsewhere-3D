@@ -83,7 +83,8 @@ function clothingPrice(gear){
 function mealPrice(item){
   const portion=Math.max(0,item.food)/11+Math.max(0,item.water)/28
   const comfort=(item.warmth||0)/18+(item.energy||0)/10+(item.mood||0)/14
-  return Math.min(11,Math.round(2+portion+comfort))
+  const jar=item.returns==='crock'?stock.crock:0
+  return jar+Math.min(11,Math.round(2+portion+comfort))
 }
 function price(item){
   const {id,value}=item

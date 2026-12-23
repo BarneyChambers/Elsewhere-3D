@@ -1,3 +1,4 @@
+import {validExpiry,splitExpiry,spoil} from './food/freshness.js'
 import {dist2,turn,clamp,hash} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
@@ -363,8 +364,9 @@ export class CoopWorld{
     this.requests=[]
     // The transport accepted the receipts. Until this point neither a
     // congested socket nor a peer leaving can subtract anything from play.
-    for(const {f,bag,fabrics} of reserved.values()){
+    for(const {f,bag,fabrics,dates} of reserved.values()){
       g.cache[f.id]=bag
+      if(dates)g.storedExpiry[f.id]=dates
       if(fabrics)g.storedFabrics[f.id]=fabrics
       else delete g.storedFabrics[f.id]
       g.checkStorage(f.id)
@@ -540,6 +542,7 @@ export class CoopWorld{
         if(f.fitting==='fridge')connectFridge(g,f)
         g.checkStorage(id)
         const pending=reserved.get(id),bag=pending?.bag??{...g.cache[id]}
+        const dates=pending?pending.dates:g.storedExpiry[id]&&{...g.storedExpiry[id]}
         let fabrics=pending?pending.fabrics:g.storedFabrics[id]
         const ids=set&&confirmedPieces(bag,fabrics,set)
         if(ids){
@@ -547,25 +550,54 @@ export class CoopWorld{
             change(bag,key,-1)
             fabrics=removeDyes(fabrics,key,(bag[key]||0)+1,1)
           }
-          reserved.set(id,{f,bag,fabrics})
+          reserved.set(id,{f,bag,fabrics,dates})
           amount=1
         }else if(!set&&(amount=Math.min(n,bag[item]||0))){
           const dye=fabrics?.[item]
           if(swatch!==undefined?(!dye||n!==amount||fabricKey(dye,bag[item],n)!==swatch):dye)
             return [ticket,0,null]
-          expiry=g.storedExpiry[id]?.[item]??null
+          if(dates?.[item]!=null){
+            const portions=splitExpiry(dates[item],bag[item],amount)
+            expiry=portions.taken
+            if(portions.left!=null)dates[item]=portions.left
+            else delete dates[item]
+          }
           change(bag,item,-amount)
           fabrics=removeDyes(fabrics,item,(bag[item]||0)+amount,amount)
-          reserved.set(id,{f,bag,fabrics})
+          reserved.set(id,{f,bag,fabrics,dates})
         }
       }
     }
     return [ticket,amount,expiry]
   }
+  // Settle only what was sent. The visible shelf can have a different
+  // number of units, especially after two requests in the same tick.
+  receiveFood(f,id,amount,expiry){
+    const g=this.g,food={[id]:amount},dates={[id]:expiry}
+    spoil(food,dates,id,g.clock)
+    const bag=g.cache[f.id]??={}
+    if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
+    for(const [item,n] of Object.entries(food)){
+      bag[item]=n
+      if(dates[item]!=null)g.storeUntil(f.id,item,dates[item])
+      const accepted=g.transfer(f,item,n)
+      if(accepted>=n)continue
+      const overflow=g.addDrop(g.p,'dropped',null,{[item]:n-accepted})
+      const left=g.storedExpiry[f.id]?.[item]
+      if(left!=null){
+        g.storeUntil(overflow.id,item,left)
+        delete g.storedExpiry[f.id][item]
+      }
+      delete bag[item]
+      g.message('Backpack full · supplies left at your feet')
+    }
+    g.checkStorage(f.id)
+  }
   accept(receipt){
     if(!list(receipt,3))return
     const [ticket,amount,expiry]=receipt,request=this.pending.get(ticket)
-    if(!request?.sent||!integer(amount,0,request.n)||!(expiry===null||number(expiry,0,1e9)))return
+    if(!request?.sent||!integer(amount,0,request.n))return
+    if(expiry!==null&&(!items[request.id]?.perish||!validExpiry(expiry,amount,t=>number(t,0,1e9))))return
     this.pending.delete(ticket)
     const {f,id,mode,fabric}=request,g=this.g
     if(!amount){g.message('Supplies unavailable');return true}
@@ -577,11 +609,14 @@ export class CoopWorld{
         receiveSet(g,f,request.set)
         return true
       }
+      if(expiry!==null){
+        this.receiveFood(f,id,amount,expiry)
+        return true
+      }
       const bag=g.cache[f.id]??={}
       bag[id]=fabric?.spares?request.total:Math.max(amount,bag[id]||0)
       if(fabric)(g.storedFabrics[f.id]??={})[id]=fabric
       if(g.storedExpiry[f.id])delete g.storedExpiry[f.id][id]
-      if(expiry!==null)g.storeUntil(f.id,id,expiry)
       // Earlier receipts may already have filled the slot. Only an explicit
       // Wear action can replace gear that is now in use.
       const equip=mode==='wear'||mode==='auto'&&autoWear(g,id,f)
@@ -597,7 +632,6 @@ export class CoopWorld{
         }
         const overflow=g.addDrop(g.p,'dropped',null,{[id]:amount-accepted})
         if(dye)g.storedFabrics[overflow.id]={[id]:splitDyes(dye,total,amount-accepted).taken}
-        if(expiry!==null)g.storeUntil(overflow.id,id,expiry)
         g.message('Backpack full · supplies left at your feet')
       }
     }finally{
