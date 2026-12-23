@@ -688,6 +688,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [villas and walled gardens](tests/arabian-villas.test.mjs)
 - **Source** [commercial boulevard offices](src/arabian-offices.js) · [bronze doors](src/arabian-lobbies.js) · [tower shades](src/arabian-towers.js) · [tower finishes](src/arabian-cladding.js) · [commercial sun blades](src/arabian-fins.js) · [office lift rooms and wind scoops](src/arabian-office-roofs.js) · [mechanical crowns](src/arabian-crowns.js) · [sky lobby trusses](src/arabian-trusses.js)
 - **Tests** [boulevard offices and moving doors](tests/arabian-boulevard.test.mjs) · [tower crowns and screens](tests/arabian-crowns.test.mjs) · [office roof clearances](tests/arabian-office-roofs.test.mjs)
+- **Source** [Arabic rooftop gardens, water storage and hillside canopies](src/arabian-terraces.js)
+- **Tests** [terrace occupancy, village silhouettes and water storage](tests/arabian-terraces.test.mjs)
 - **Source** [port merchant galleries](src/arabian-port.js) · [hillside arcades and fanlights](src/arabian-hills.js) · [stepped wall ends and quoins](src/arabian-ridges.js)
 - **Tests** [port and hillside streets](tests/arabian-quarters.test.mjs)
 - **Source** [painted doors and garage shutters](src/arabian-gates.js) · [garden screens and letterboxes](src/arabian-boundaries.js)

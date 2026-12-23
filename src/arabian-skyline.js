@@ -1,10 +1,26 @@
 import {fabricFor} from '../Elsewhere/src/fabric.js'
-import {roofLife} from '../Elsewhere/src/roof-life.js'
+import {roofLife,roofLifeCatalog as ids} from '../Elsewhere/src/roof-life.js'
+import {terraceCorner} from './aat-terraces.js'
+import {terraceFitting} from './arabian-terraces.js'
 import {scale} from './geo.js'
 import {windowCode,windowStyles} from './horizon-windows.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 import {marketEave} from './arabian-souk.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
+
+// Look up the occupied corner independently of the visible wall. A narrow
+// party wall need not hide the pergola above it from the next street.
+export function terraceOutline(f,a,top,origin,vertex,indices){
+  if(f.wing||f.tags['roof:shape']!=='flat')return
+  const d=fabricFor(f.tags),life=roofLife(d)
+  const water=life.includes(String(ids.tank))
+  if(!water&&!life.includes(String(ids.pergola)))return
+  const deck=terraceCorner(f.p)
+  if(!deck)return
+  const point=(p,y,c)=>vertex(p[0]-origin[0],y,p[1]-origin[1],c,78)
+  const quad=(i,j,k,l)=>indices.push(i,j,k,k,l,i)
+  terraceFitting(a,d,deck,top,water,null,{point,quad})
+}
 
 // At street distance a projecting room has individually framed windows.
 // Merge the lights across a continuous frontage and keep the principal

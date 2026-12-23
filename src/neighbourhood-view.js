@@ -9,7 +9,7 @@ import {windowStyles,windowCode} from './horizon-windows.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
 import {estateHousing} from './chinese-housing.js'
 import {chineseOutline} from './chinese-skyline.js'
-import {courtOutline} from './arabian-skyline.js'
+import {courtOutline,terraceOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
 import {villaOutline} from './arabian-villa-forms.js'
@@ -113,6 +113,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   const q=a?.quarter
   if(!q||venue&&q.region==='ar')return
+  if(q.region==='ar'&&!roof?.rise)terraceOutline(f,a,base+height,origin,vertex,indices)
   if(q.region==='ar'&&!a.glazed&&(q.district==='courts'||q.district==='souk')){
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
     if(w)courtOutline(f,a,{...w,y:base,dy:height/levels,top:base+height,front:true},origin,vertex,indices,roof)
@@ -123,7 +124,8 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
   const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  if(front?!villa&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
+  const low=front===hillOutline&&q.form==='terrace'&&f.tags['roof:shape']==='flat'
+  if(front?!villa&&!low&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
   const quad=(p,q,b,t,c,mat=78,grid)=>{
     const point=(v,h,x,y)=>grid?
       vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat,windowCode(grid.style,grid.seed,levels,x,y)):
@@ -137,7 +139,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   if(front){
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
     if(w&&office&&a.glazed)w.cols=officeBays(w.len)
-    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad,f)
+    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise},quad,f)
     return
   }
   const nearby=vicinity(f,blocks)
