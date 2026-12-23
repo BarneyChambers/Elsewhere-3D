@@ -23,12 +23,15 @@ export function randomTown(world,r){
 export function validLand(p,fs){
   return !fs.some(f=>f.kind==='area' && (f.tags.building || water(f.tags) || f.tags.landuse==='military') && inShape(p,f))
 }
-function townSpawn(w,town,r){
+function townSpawn(w,town,r,needDoors=false){
   const centre=town.p,box=centerBox(centre,230)
   const fs=w.query(centerBox(centre,310),19)
   const streets=fs.filter(f=>f.kind==='line'&&lane(f.tags)&&!f.tags.bridge&&!f.tags.tunnel)
   const shops=fs.filter(f=>f.tags.shop||f.tags.amenity&&f.tags.name)
   const fronts=fs.filter(f=>f.tags.entrance)
+  // A named street can run across an entirely empty town centre. Give
+  // ordinary starts another draw before accepting a road with no loot.
+  if(needDoors&&!fronts.length)return
   const choices=[]
   for(const f of streets) segments(f,box,(a,b,u,v,start,end,len)=>{
     if(end-start<30)return
@@ -67,7 +70,7 @@ export function chooseSpawn(world,nonce,point) {
     return {p:point.slice(),yaw:0,town:town?.name||terrain.name,centre:town?.p||point,terrain}
   }
   for(let tries=0;tries<8;tries++) {
-    const town=randomTown(world,r),spawn=townSpawn(world,town,r)
+    const town=randomTown(world,r),spawn=townSpawn(world,town,r,tries<7)
     if(spawn)return {...spawn,town:town.name,centre:town.p,terrain:world.terrainAt(...spawn.p)}
   }
   throw Error('Could not find a dry starting street. Try another seed.')

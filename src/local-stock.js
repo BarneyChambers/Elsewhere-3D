@@ -11,6 +11,7 @@ import {drawTable} from './stock/drop-table.js'
 import {gatheringFor} from './stock/gathering.js'
 import {uniformStock} from './stock/workwear.js'
 import {souvenirAt,souvenirIds} from './souvenirs.js'
+import {homeSafe,safeStock} from './stock/home-safe.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
 
 // All natural civilian stock goes through one gate, including independent
@@ -33,6 +34,7 @@ export function addStock(f,base,seed,skill=0){
   if(f.stall)return standStock(f,seed)
   if(f.pickup)return {[f.pickup]:1}
   if(privateStorage(f))return {}
+  if(homeSafe(f))return safeStock(f,seed)
   if(f.reserve)return reserveStock(f,seed)
   if(f.metro&&f.stock!=='metro'){
     const sealed={}

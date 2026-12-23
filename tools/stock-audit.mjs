@@ -24,6 +24,7 @@ import {issue,implementsByUse,implementUse} from '../src/stock/equipment.js'
 import {acceptsClothes,uniformStock} from '../src/stock/workwear.js'
 import {specialtyFor,specialties} from '../src/stock/specialties.js'
 import {gatheringFor} from '../src/stock/gathering.js'
+import {homeSafe,safePistols,safeRounds} from '../src/stock/home-safe.js'
 import {stockFor,restricted} from '../src/local-stock.js'
 
 // The assertions deliberately check the finished bag against its physical
@@ -61,6 +62,12 @@ export function checkSource(f,bag,seed=0){
   const armory=f.metro&&f.reserve&&f.stock==='arsenal'
   const sealed=f.metro&&['vaultArms','response','civilDefence'].includes(f.stock)
   const tools=implementsByUse[implementUse(f)]??[]
+  if(homeSafe(f)){
+    const guns=Object.keys(bag).filter(id=>id!=='ammo')
+    check(guns.length===1&&safePistols.includes(guns[0])&&bag[guns[0]]===1,'one compact pistol')
+    check(Number.isInteger(bag.ammo)&&bag.ammo>=safeRounds[0]&&bag.ammo<=safeRounds[1],'safe ammunition')
+    return
+  }
   const issueDesk=f.fitting==='shelf'&&['sporting','police'].includes(f.issue)
   check(Object.keys(bag).length,'empty')
   const line=specialties[specialtyFor(f)],clothing=f.workwear&&uniformStock(f,seed)

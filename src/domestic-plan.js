@@ -5,6 +5,7 @@ import {floorSpace,item} from './interior-space.js'
 import {alongRun,bathroom,compactBathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
 import {chairFrame} from './fitted-seats.js'
+import {wantsSafe} from './stock/home-safe.js'
 import {homeStory} from './places.js'
 import {sharedRooms} from './shared-homes.js'
 import {apartmentPlan} from './apartment-plan.js'
@@ -448,5 +449,9 @@ export function domesticPlan(room,e,grid,overlook){
   meals(site,cook,p,single)
   sharedRooms(site,p,bay,wings)
   extras(site,p,seat,bed,desk||archive)
+  // Use the nearest free wall run after fitting the household. Never evict
+  // a bed, change a saved drawer key or block the way to another fitting.
+  if(wantsSafe(room))alongRun(site,'gunSafe',[.52,.38,.68],entrance,
+    {height:.68,pad:.06,step:.27,attempts:16})
   return stash
 }

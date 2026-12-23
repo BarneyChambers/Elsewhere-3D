@@ -7,6 +7,7 @@ import {stalls} from '../yard-stock.js'
 import {implementsByUse,implementUse,issue,issueChances,ammunition,toolChance} from './equipment.js'
 import {bonusChances,extraLuggage,extrasFor,uniformCase} from './extras.js'
 import {fixtureStock} from './fixtures.js'
+import {homeSafe,safePistols,safeRounds} from './home-safe.js'
 import {gatheringFor} from './gathering.js'
 import {importChance,regionalGoods} from './regional-food.js'
 import {combineChances,quantities,uniformChances} from './search-chances.js'
@@ -114,6 +115,10 @@ export function stopOdds(skill=0){
     if(regrown){
       const stock=newGrowth(f)
       return id=>exact(stock[id])
+    }
+    if(homeSafe(f)){
+      const [lo,hi]=safeRounds
+      return id=>id==='ammo'?Array(hi+1).fill(0).fill(1/(hi-lo+1),lo):single(oneOf(safePistols,id))
     }
     if(f.pickup)return id=>exact(Number(id===f.pickup))
     if(f.stall)return id=>f.stall==='records'&&recording(id)?single(1/recordings.length):

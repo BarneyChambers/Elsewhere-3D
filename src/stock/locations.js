@@ -1,6 +1,7 @@
 import {dist2} from '../geo.js'
 import {hasRegrown} from '../fieldwork.js'
 import {gatheringFor} from './gathering.js'
+import {homeSafe,safePistols} from './home-safe.js'
 import {issue,implementUse,implementsByUse} from './equipment.js'
 
 // The index is inverted from the supply lists. One entry can have several
@@ -33,6 +34,7 @@ for(const table of [issue,implementsByUse])for(const [group,ids] of Object.entri
   if(!sources[group])throw Error('Missing equipment source for '+group)
   for(const id of ids)hint(id,sources[group])
 }
+for(const id of [...safePistols,'ammo'])hint(id,'Gun safes inside some homes')
 hint('warden','Marked relay supplies')
 hint('sword','Underground expedition chests')
 hint('grenade','Sealed armoury cases and military supply reserves')
@@ -61,6 +63,9 @@ export function nearbySources(g,identify,visit){
   }
   const fittings=g.space.nearby(g.p,'containers',480)
   for(const f of fittings){
+    // The guide can name the source without disclosing the contents of
+    // a private address. Visit the house to discover the safe.
+    if(homeSafe(f))continue
     const seen=Object.hasOwn(g.cache,f.id)
     if(seen&&(!g.harvest?.regrowth||!hasRegrown(g,f)))continue
     const ids=identify(f,seen)

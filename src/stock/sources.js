@@ -28,6 +28,7 @@ import {pools,storageDraw} from './supplies.js'
 import {trades,homes,wild,fittings,motoring,fixtureStock} from './fixtures.js'
 import {specialties,specialtyFor} from './specialties.js'
 import {ranges,acceptsClothes} from './workwear.js'
+import {homeSafe,safePistols} from './home-safe.js'
 import {equipmentHint,surfaceEquipment,nearbySources} from './locations.js'
 
 export const workplaces={
@@ -202,6 +203,7 @@ export function surfaceGoods(f,regrown=false){
   if(f.stall)return own(stallItems,f.stall)
   if(f.gathering&&gatheringFor(f))return harvestItems[f.gathering]
   if(f.pickup)return [f.pickup]
+  if(homeSafe(f))return [...new Set(safePistols),'ammo']
   if(privateStorage(f))return
   const clothes=f.workwear&&acceptsClothes(f)?uniforms[f.workwear]:null
   if(clothes&&uniformCase(f))

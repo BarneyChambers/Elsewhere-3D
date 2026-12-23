@@ -186,6 +186,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Try on clothing and compare a full set | [trial outfit](src/wardrobe/try-on.js) → [comparison](src/wardrobe/try-on-panel.js) · [viewer](src/item-study.js) → [survivor](src/pack-stage.js) | [outfit previews](tests/try-on.test.mjs) · [posed model](tests/pack-stage.test.mjs) |
 | Turn over an item from the pack or supply guide | [inspection controls](src/item-study.js) → [camera, pose and scale](src/item-preview.js) → [world models](src/drop-models.js) | [inventory inspection](tests/item-preview.test.mjs) |
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) · [daily signs](src/stock/offers.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) · [advertised offers](tests/offers.test.mjs) |
+| Find a first pistol at home | [home layout](src/domestic-plan.js) → [case and dial](src/gun-safe.js) → [address roll and contents](src/stock/home-safe.js) → [stock audit](tools/stock-audit.mjs) | [search, transfer and reload](tests/home-safe.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
 | Preview a finish and apply it to one garment | [print panel](src/wardrobe/printing-panel.js) → [item viewer](src/item-study.js) · [material exchange](src/wardrobe/printing.js) → [authority](src/server-actions.js) | [printing](tests/printing.test.mjs) |
 | Keep the dye of every copy of a garment | [weave coordinates](src/wardrobe/weave.js) · [fabric choices](src/wardrobe/fabric-picker.js) → [dye groups and quantities](src/wardrobe/fabric-stack.js) → [splitting and merging](src/wardrobe/recovery.js) → [transfers](src/survival.js) · [guest reservations](src/coop-world.js) | [fabric stacks](tests/fabric-stack.test.mjs) |
@@ -757,6 +758,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Tests** [outfit previews](tests/try-on.test.mjs)
 - **Source** [daily shop signs](src/stock/offers.js) · [extra goods](src/stock/extras.js) · [supply guide](src/supply-guide.js) · [supply guide layout](src/supply-guide.css) · [matching and related outfits](src/stock/guide.js) · [item sources](src/stock/sources.js)
 - **Tests** [advertised offers](tests/offers.test.mjs) · [public sources](tests/stock-extras.test.mjs) · [sources and supply guide](tests/supply-guide.test.mjs)
+- **Source** [household gun safe](src/gun-safe.js) · [household pistol stock](src/stock/home-safe.js)
+- **Tests** [gun safe placement, stock and saves](tests/home-safe.test.mjs)
 - **Source** [Armoury location hints and nearby sources](src/stock/locations.js)
 - **Tests** [starting gear and nearby leads](tests/equipment-leads.test.mjs)
 - **Source** [firearm catalogue](src/armory.js) · [melee catalogue](src/melee-kit.js) · [explosives and throwables](src/ordnance.js) · [Armoury and turntable](src/weapon-room.js)
