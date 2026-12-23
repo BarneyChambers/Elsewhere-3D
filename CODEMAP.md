@@ -612,7 +612,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [regional kiosks](src/russian-market.js) · [samovars and hand tools](src/russian-market-goods.js) · [market clock and fountain](src/russian-market-clock.js)
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
 - **Source** [Russian fences and gateposts](src/russian-fences.js)
-- **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js)
+- **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js) · [office glazing and views across the street](src/office-windows.js)
 - **Source** [Russian standing seam, slate, fired tile and patched apartment decks](src/russian-coverings.js)
 - **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
@@ -939,7 +939,7 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Tests** [acquisition paths](tests/stock-paths.test.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
 - **Tests** [garden exchange signs and product labels](tests/yard-signs.test.mjs)
-- **Tests** [distant housing windows, foundations and projections](tests/horizon-windows.test.mjs)
+- **Tests** [distant housing windows, foundations and projections](tests/horizon-windows.test.mjs) · [office glass coatings and room coordinates](tests/office-windows.test.mjs)
 - **Tests** [Russian roof materials at street level and on the skyline](tests/russian-coverings.test.mjs)
 - **Tests** [counter sales](tests/merchants.test.mjs) · [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 

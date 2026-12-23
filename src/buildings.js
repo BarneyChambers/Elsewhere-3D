@@ -45,6 +45,7 @@ import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {plantRoom} from './works-roofs.js'
 import {civic,religious,straightWalls} from './roofline.js'
+import {facingBlock,officeFace,officeUV} from './office-windows.js'
 import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
@@ -662,6 +663,7 @@ export function building(tile,f){
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
+      const opposite=glazed&&stairs&&levels>=20?facingBlock(f,a,u,out,len,tile.blocks):0
       const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
@@ -703,7 +705,8 @@ export function building(tile,f){
           const glassColor=curtain?scale(c,r(.881,1.137)):localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           const shade=home?shadeCode(household,i,x,tier):0
-          const [sx,sy]=retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
+          const [sx,sy]=curtain&&stairs?officeUV(k,level,officeFace(regional.seed,i,flip),opposite):
+            retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
           const depth=cut&&home&&!level?recess(m,q,u,x,w,h,base,frame,household):.056
           if(interior&&level===0){
             interior.holes.push(cut)
