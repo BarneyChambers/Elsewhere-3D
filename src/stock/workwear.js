@@ -77,7 +77,9 @@ export const stockVenue=room=>room.venue||room.storageFor
 export const departmentFor=room=>get(byVenue,stockVenue(room))??get(byBusiness,room.business)
 const cabinets=['wardrobe','cabinet','clothing','rack','industrial']
 const stockPoint=new Set([...cabinets,'shelf'])
+export const spareChance=.32
 const personal=new Set(['shoes','rail','wardrobe','hall'])
+export const workplaceChance=key=>personal.has(key)?1:ranges[key].chance
 export function acceptsClothes(f){
   if(!f.room||!stockPoint.has(f.fitting)||f.issue||f.post||f.storage||f.metro||
     f.vehicle||f.pickup||f.stall||f.reserve||!Object.hasOwn(ranges,f.workwear))return false
@@ -131,7 +133,7 @@ export function uniformStock(f,seed){
   }
   if(line.spares){
     const roll=random(hash(f.id+'/spares',seed))
-    if(roll()<.32){
+    if(roll()<spareChance){
       const cut=roll.pick(line.spares),item=recoverable.get(cut)
       fabrics[item.id]??=garmentFabric(state,cut)
     }

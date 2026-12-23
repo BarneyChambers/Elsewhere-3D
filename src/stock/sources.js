@@ -30,7 +30,7 @@ import {specialties,specialtyFor} from './specialties.js'
 import {ranges,acceptsClothes} from './workwear.js'
 import {equipmentHint,surfaceEquipment,nearbySources} from './locations.js'
 
-const workplaces={
+export const workplaces={
   kitchen:'Restaurant kitchens, bakeries and butchers',service:'Pubs and bars',takeaway:'Takeaways and ice cream counters',
   coffee:'Coffee shops',workshop:'Garages and cycle shops',courier:'Cycle depots',mail:'Post offices and sorting halls',
   ramp:'Air cargo terminals',ship:'Ferry terminals and lighthouses',patrol:'Police stations',turnout:'Fire stations',
