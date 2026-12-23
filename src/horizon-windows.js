@@ -5,7 +5,7 @@ import {clamp,dist} from './geo.js'
 // wall colour and material, including the foundation's darker lower edge.
 export const windowStyles={
   panel:1,stone:2,timber:3,loggia:4,landing:5,balcony:6,
-  hillside:7,courtyard:8,compound:9
+  hillside:7,courtyard:8,compound:9,perimeter:10
 }
 
 // Integer bays and eighths of a floor on low buildings, quarter floors
@@ -86,7 +86,8 @@ export const windowDistance=`
      int style=int(floor(code*.125));
      bool panel=style==${windowStyles.panel};
      bool wood=style==${windowStyles.timber};
-     bool stone=style==${windowStyles.stone};
+     bool classical=style==${windowStyles.perimeter};
+     bool stone=style==${windowStyles.stone}||classical;
      bool stair=style==${windowStyles.landing};
      bool openRail=style==${windowStyles.balcony};
      bool gallery=style==${windowStyles.loggia}||openRail;
@@ -132,7 +133,25 @@ export const windowDistance=`
      }
      if(compound)base*=1.-detail*(.23*sill+.17*belt);
      if(panel)base*=1.-joint*detail*.389;
-     if(stone||wood)base=mix(base,frame,detail*(.53*belt+.32*sill));
+     // Extend the street mesh's granite plinth, pale pilasters and double
+     // cornice into the signed bay grid. Fade the mouldings before they
+     // are narrower than a pixel. The window and door masks stay intact.
+     if(classical){
+       frame=vec3(.958,.915,.821);
+       float granite=1.-smoothstep(.136,.221+span.y,bay.y);
+       base=mix(base,vec3(.338,.317,.298),granite*.69);
+       float ledge=min(abs(bay.y-1.),abs(hillside.z-1.-bay.y));
+       float rim=1.-smoothstep(.009,.044+span.y,ledge);
+       float pier=0.;
+       if(treeUV.y>.999&&treeUV.x>=4.){
+         float post=abs(min(bay.x,treeUV.x-bay.x)-1.);
+         pier=(1.-smoothstep(.026,.07+span.x,post))*smoothstep(.94,1.12,bay.y);
+       }
+       float frieze=1.-smoothstep(.017,.083+span.y,abs(at.y-.843));
+       float head=frieze*(1.-smoothstep(.226,.327+span.x,edge.x));
+       base=mix(base,frame,detail*min(.89,max(head*.83,max(pier*.91,max(.76*rim,.91*belt)))));
+       base*=1.-.22*detail*rim*step(at.y,.5);
+     }else if(stone||wood)base=mix(base,frame,detail*(.53*belt+.32*sill));
      if(gallery||stair){
        float dark=openRail?.682:.466;
        base=mix(base,vec3(.178,.231,.241),dark*window);
@@ -148,4 +167,6 @@ export const windowDistance=`
      float lit=step(stair?.48:gallery?.769:wood?.79:.826,seed)*(1.-smoothstep(.1,.721,day));
      vec3 glow=mix(vec3(1.,.578,.244),vec3(.676,.814,.897),step(.942,seed));
      mirror+=glow*lit*window*occupied*(.52+.42*seed)*(1.-.44*muntin);
+     // A lit room also catches its projecting pale stone reveal.
+     if(classical)mirror+=glow*(lit*occupied*detail*surround*.169);
 `
