@@ -19,7 +19,9 @@ export function pitchLayout(f){
     if(x>=10&&z>=5)return {p,u,v,q,x,z,sport,rim:x-1.573}
   }else if(x>=19&&z>=12){
     const scale=Math.min(1,(x+.082)/40,(z+.082)/25)
-    return {p,u,v,q,x,z,sport,scale}
+    // A trunk rooted just outside the playing field can lean across the
+    // goal line. Leave a narrow mown strip behind both crossbars.
+    return {p,u,v,q,x:x-.4,z,sport,scale}
   }
 }
 

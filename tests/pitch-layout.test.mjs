@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {Box3,Triangle,Vector3} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {add,centerBox,dir,dist,dot,lerp,normal,rect,sub,tileAt} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
@@ -154,4 +155,36 @@ test('a real football pitch streams both ends while the mapped footpath stays op
     h=space.ground(point,h)
     assert(!space.solid(point,h,.34,1.74))
   }
+})
+
+test('grass end lines leave the existing tree at Lingang clear of the crossbar',()=>{
+  const world=new World('Morning Hills 819',{cacheScale:.08}),land=new Land(world)
+  const d=land.generate(47638,38504,0,'explore'),c=[6097651,4928619]
+  const f=streetFeatures(world,centerBox(c,108),19).find(f=>f.id==='p0/114/92/b145svkj~aba/main')
+  const {p,q,x,u,v}=pitchLayout(f)
+  const tree=d.solids.find(a=>a.tree&&dist(a.a,q(x,0))<1.4)
+  assert(tree)
+  const {data,indices}=d.base,bar=[]
+  const point=i=>{
+    const k=i*STRIDE,a=[data[k]+d.origin[0]-p[0],data[k+2]+d.origin[1]-p[1]]
+    return new Vector3(dot(a,u),data[k+1],dot(a,v))
+  }
+  for(let k=0;k<data.length;k+=STRIDE){
+    if(data[k+8]!==T.metal||data[k+9]!==0xe9e8dc)continue
+    const a=point(k/STRIDE)
+    if(Math.abs(a.x-x)<.07&&Math.abs(a.z)<3.74)bar.push(a)
+  }
+  const box=new Box3().setFromPoints(bar)
+  assert(Math.abs(box.getCenter(new Vector3()).x-x)<.002)
+  box.min.y=box.max.y-.124
+  box.expandByScalar(.025)
+  let trunk=0
+  for(let i=0;i<indices.length;i+=3){
+    const k=indices[i]
+    if(k<tree.tree.base||k>=tree.tree.base+tree.tree.n||data[k*STRIDE+8]!==T.bark)continue
+    const face=new Triangle(point(k),point(indices[i+1]),point(indices[i+2]))
+    assert(!box.intersectsTriangle(face))
+    trunk++
+  }
+  assert(trunk>0)
 })
