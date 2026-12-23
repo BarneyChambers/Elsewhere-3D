@@ -3,6 +3,7 @@ import {avenueGap} from './chinese-tower-frames.js'
 import {chineseCrown,financeFinish} from './chinese-towers.js'
 import {T} from './surfaces.js'
 import {add,area,at,dist,normal,scale,sub,unit} from './geo.js'
+import {facingBlock,officeFace,officeTone} from './office-windows.js'
 import {facadeSpace} from './facade-space.js'
 import {towerRibs} from './tower-envelope.js'
 import {boulevardCrown} from './arabian-crowns.js'
@@ -112,8 +113,8 @@ export function boulevardStone(tile,f,a,w){
 // Each vertex carries the number of bays, floor index and house salt.
 export function towerSkyline(f,a,base,height,levels,origin,vertex,indices,blocks){
   const kind=({zh:75,ru:76,ar:77})[a.quarter.region]
-  const put=(p,y,x,level,salt)=>vertex(p[0]-origin[0],y,p[1]-origin[1],
-    (x<<16)|(level<<8)|salt,kind)
+  const put=(p,y,x,level,salt,tone)=>vertex(p[0]-origin[0],y,p[1]-origin[1],
+    (x<<16)|(level<<8)|salt,kind,tone)
   const skirt=f.p.map(p=>vertex(p[0]-origin[0],base-4,p[1]-origin[1],a.ink,78))
   const cornice=[]
   const flip=area(f.p)>0?-1:1
@@ -123,13 +124,14 @@ export function towerSkyline(f,a,base,height,levels,origin,vertex,indices,blocks
     indices.push(i,j,k,k,l,i)
   }
   for(let i=0;i<4;i++){
-    const j=(i+1)%4,l=f.p[i],r=f.p[j],salt=(a.seed+i*31)&255
+    const j=(i+1)%4,l=f.p[i],r=f.p[j],salt=officeFace(a.seed,i,flip)
     const len=dist(l,r),cols=officeBays(len),u=unit(sub(r,l)),v=normal(u)
     const out=v.map(x=>x*flip)
     const q=(x,d=0)=>add(add(l,u,x),out,d)
     envelope(a,f,{q,u,out,len,cols,y:base,dy:height/levels,levels},blocks,shell,false)
-    const lo=put(l,base,0,0,salt),hi=put(r,base,cols,0,salt)
-    const end=put(r,base+height,cols,levels,salt),first=put(l,base+height,0,levels,salt)
+    const tone=officeTone(a.c,facingBlock(f,l,u,out,len,blocks))
+    const lo=put(l,base,0,0,salt,tone),hi=put(r,base,cols,0,salt,tone)
+    const end=put(r,base+height,cols,levels,salt,tone),first=put(l,base+height,0,levels,salt,tone)
     indices.push(lo,hi,end,end,first,lo)
     const low=vertex(l[0]-origin[0],base,l[1]-origin[1],a.ink,78)
     const high=vertex(r[0]-origin[0],base,r[1]-origin[1],a.ink,78)
