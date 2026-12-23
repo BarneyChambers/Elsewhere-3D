@@ -1,5 +1,6 @@
 import {arabianNotice} from './arabian-thresholds.js'
 import {printedSheet} from './chinese-notices.js'
+import {russianNotice} from './russian-notices.js'
 import {posterSpace} from './shopfronts.js'
 
 function chineseNotice(tile,q,u,flip,x,y){
@@ -11,6 +12,7 @@ function chineseNotice(tile,q,u,flip,x,y){
 export function municipalNotice(tile,lang=tile.district?.lang,hall){
   if(lang==='ar')return arabianNotice(hall)
   if(lang==='zh')return chineseNotice
+  if(lang==='ru')return russianNotice
 }
 
 // Wait for the actual ground-floor cuts before posting the sheet. Try
