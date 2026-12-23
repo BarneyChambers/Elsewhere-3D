@@ -216,7 +216,10 @@ function farmBuilding(f,city,model){
 
 export function chineseFarm(f,city,model){
   const exterior=model.field?fieldWorkshop(model):farmBuilding(f,city,model)
-  if(model.house)return exterior
+  return model.house?exterior:withFarmNotice(exterior)
+}
+
+export function withFarmNotice(exterior){
   const draw=exterior.front
   let posted=false
   exterior.notice=()=>{posted=true}

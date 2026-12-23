@@ -578,6 +578,8 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [Chinese farm porches and working fronts](src/chinese-farms.js) · [tiled gables](src/chinese-farm-roofs.js) · [sail mills and drying kilns](src/chinese-farm-machinery.js)
 - **Source** [Chinese field workshops, greenhouse trim and utility canopies](src/chinese-field-stations.js)
 - **Tests** [Chinese station equipment, pierced walls and farm storage](tests/chinese-field-stations.test.mjs)
+- **Source** [Chinese farmyard sheds and loading bays](src/chinese-farm-sheds.js)
+- **Tests** [Chinese outbuilding doors, deck and loading bay clearance](tests/chinese-farm-sheds.test.mjs)
 - **Tests** [Chinese farm roofs, sign clearance and working entrances](tests/chinese-farms.test.mjs)
 - **Tests** [farm exterior dispatch, roof and shelter continuity](tests/farm-buildings.test.mjs)
 - **Tests** [landmark placements](tests/venues.test.mjs) · [worship sites and upper galleries](tests/naves.test.mjs)
