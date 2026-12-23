@@ -1,5 +1,6 @@
-import {add,at,sub,middle,unit,normal,dot,scale,clamp,hash,random} from './geo.js'
+import {add,area,at,dist,sub,middle,unit,normal,dot,scale,clamp,hash,random} from './geo.js'
 import {T} from './mesh.js'
+import {homeStory} from './places.js'
 
 // Each roof is already split into convex wings. Keep the entire dormer on
 // one plane of the largest wing, even when the entrance is in a recess.
@@ -139,13 +140,28 @@ export function atticSurvey(f,plan,face,scene,seed){
   return {lights,chimney,mast}
 }
 
+// Cottage lots keep the street entrance on wall zero even when the
+// overview omits door points. Match planRoom's salt after excluding
+// shops, short frontages and special buildings with a separate survey.
+export function cottageSurvey(f,plan,seed,tenant){
+  const t=f.tags
+  if(tenant||t.shop||t.amenity||t.tourism||!['house','detached','semidetached_house'].includes(t.building))return
+  const [a,b]=f.p,size=area(f.p)
+  if(dist(a,b)<=2.48||Math.abs(size)<=8||f.wing||f.split||plan.main)return
+  const face=normal(unit(sub(b,a)))
+  if(size>0){face[0]*=-1;face[1]*=-1}
+  const scene=homeStory({id:f.id,salt:hash(f.id+'/layout',seed)})
+  return atticSurvey(f,plan,face,scene,seed)
+}
+
 export function attic(tile,f,plan,y,face,decor,scene,tex,reserve){
   const survey=atticSurvey(f,plan,face,scene,tile.seed)
   if(!survey)return
   const {u,left,rise,pyramid}=plan,{lights,chimney,mast}=survey
   for(const a of lights){
     reserve?.(add(a.p,a.out,-a.returnAt/2),a.u,a.half*2+.18,a.returnAt+.35)
-    light(tile,a,y,tex,plan.finish?.colour??plan.colour,decor)
+    const draw=plan.finish?.dormer??light
+    draw(tile,a,y,tex,plan.finish?.colour??plan.colour,decor,plan)
   }
   if(chimney){
     reserve?.(chimney.p,u,chimney.w+.138,.675)

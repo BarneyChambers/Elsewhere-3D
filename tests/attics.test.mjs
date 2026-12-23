@@ -6,7 +6,7 @@ import {Land} from '../src/tiles.js'
 import {T,Batch,STRIDE} from '../src/mesh.js'
 import {roofPlan,skyline} from '../src/roofline.js'
 import {outletSurvey,roofOutlet} from '../src/aat-foundations.js'
-import {attic,atticPlan,atticSurvey} from '../src/attics.js'
+import {attic,atticPlan,atticSurvey,cottageSurvey} from '../src/attics.js'
 import {joinery} from '../src/house-trim.js'
 import {decoration} from '../src/frontage.js'
 import {domestic} from '../src/plots.js'
@@ -78,13 +78,21 @@ test('the distance survey respects household choices and the original chimney an
     attic(tile,f,plan,7.2,face,decoration(f,seed),'radio',T.roof,(...a)=>reserved.push(a))
     return reserved
   }
-  const original=draw(),seen=[]
-  plan.finish={stack:(_tile,_roof,_y,s)=>seen.push(s),outlet:(_tile,_roof,_y,s)=>seen.push(s)}
+  const original=draw(),seen=[],dormers=[]
+  plan.finish={
+    stack:(_tile,_roof,_y,s)=>seen.push(s),outlet:(_tile,_roof,_y,s)=>seen.push(s),
+    dormer:(_tile,d,_y,_tex,_c,_decor,roof)=>{assert.equal(roof,plan);dormers.push(d)}
+  }
   assert.deepEqual(draw(),original)
+  assert.deepEqual(dormers,lights)
   assert.equal(original.length,5)
   assert.deepEqual(original.slice(-2),[[chimney.p,plan.u,chimney.w+.138,.675],[mast.p,plan.u,.36,.36]])
   roofOutlet(tile,f,{outlet:'stack'},plan,7.2)
   assert.deepEqual(seen,[chimney,outletSurvey(f,plan,seed)])
+  assert.equal(cottageSurvey(f,plan,seed,'bakery'),undefined)
+  const cottage=cottageSurvey(f,plan,seed)
+  assert(cottage)
+  for(const d of cottage.lights)assert(dot(d.out,[0,-1])>.99)
 })
 
 test('a painted gable changes only upright faces and preserves the footprint and all ridge heights',()=>{
