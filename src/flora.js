@@ -13,6 +13,7 @@ import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,
 import {russianTree} from './russian-trees.js'
 import {roadEdge} from './road-edge.js'
 import {pavedGarden} from './chinese-park-plans.js'
+import {plantedTree,trainedBoughs} from './chinese-trees.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -126,7 +127,9 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   const ever=mode==='pine'||mode==='cypress'
   const white=r()<.18&&!ever,bare=mode==='bare'||mode==='broad'&&r()<.105
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
-  const tint=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const original=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const local=!bare&&tile.district?.lang==='zh'&&plantedTree(tile,p,mode,bed)
+  const tint=local?.colour??original
   const gap=clearance(tile,p,h*.81)
   const bearing=r(0,TAU),axis=dir(bearing),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>{
@@ -141,6 +144,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   }else tile.shadows.push([p,rad*6+.5,rad*6,0])
   const base=m.n,near=n.n
   function finish(){
+    if(local)trainedBoughs(tile,local,mode,trunk,h,rad,gap)
     // Mature trunks over 63 cm across stay rigid. Otherwise remember
     // only the two vertex ranges, before adding the ground vegetation.
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
