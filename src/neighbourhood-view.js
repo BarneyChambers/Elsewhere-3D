@@ -1,4 +1,4 @@
-import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
+import {add,area,clamp,dist,Grid,normal,pad,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {estateApartment,estateOutline,exposedFloor} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
@@ -6,7 +6,8 @@ import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
 import {T} from './surfaces.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
-import {estateHousing,gardenBays} from './chinese-housing.js'
+import {estateHousing} from './chinese-housing.js'
+import {chineseOutline} from './chinese-skyline.js'
 import {courtOutline} from './arabian-skyline.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
@@ -30,28 +31,10 @@ export function outsideWall(f,index,levels,blocks){
   return w
 }
 
-function housing(w,a,base,top,quad){
-  const {stacks,phase,masonry,band,up,depth:d}=gardenBays(a,w)
-  const {q}=w
-  const lid=top+up,bottom=base+(top-base)/w.levels-.1
-  const line=phase%3!==0
-  for(const {left:l,right:r} of stacks){
-    const face=(x,z,p,b,y,c,m)=>quad(q(x,z),q(p,z),b,y,c,m)
-    // Group the windows into one shaded, inhabited face. Project the
-    // returns, top rail and side piers separately so the sky shows through.
-    face(l,d,r,bottom,top,scale(a.c,line?.741:.871),6)
-    for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,lid,band)
-    for(const x of [l,r-.157])face(x,d+.015,x+.157,bottom,lid,band)
-    face(l,d+.024,r,lid-.301,lid+.013,band)
-    if(!line)face(l+.195,d+.029,r-.195,lid-.265,lid-.209,0xf8b35d,79)
-    face(l,d+.018,r,top-.185,top+.06,masonry)
-  }
-}
-
 // The panorama can include thousands of buildings. Index it once to
 // check each apron against the same nearby lots as the street mesh.
 const surveys=new WeakMap()
-function vicinity(f,blocks){
+function vicinity(f,blocks,radius=2.16){
   if(!f.box||!blocks||blocks.length<128)return blocks
   let grid=surveys.get(blocks)
   if(!grid){
@@ -60,7 +43,7 @@ function vicinity(f,blocks){
       grid.add(g.box,g)
     surveys.set(blocks,grid)
   }
-  return grid.query(pad(f.box,2.16))
+  return grid.query(pad(f.box,radius))
 }
 
 // Only the large projections, colour changes and occupied skylights
@@ -76,6 +59,12 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
       indices.push(i,j,k,k,l,i)
     })
     return
+  }
+  if(estateHousing(a)||a?.quay||a?.lane){
+    // Quay galleries depend on the opposite bank as well as party walls.
+    const nearby=vicinity(f,blocks,a.quay?25.12:2.16)
+    const wall=i=>outsideWall(f,i,levels,nearby)
+    return chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wall,blocks,nearby,roof})
   }
   if(exchangeOffice(a?.quarter)){
     if(levels<4)return
@@ -118,7 +107,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
   const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  if(front?!villa&&levels<(office?3:2):estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
+  if(front?!villa&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
@@ -130,21 +119,19 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad,f)
     return
   }
-  const nearby=estate?vicinity(f,blocks):blocks
-  const d=estate&&fabricFor(f.tags)
-  const store=estate&&nearby?.some(g=>g.id===f.id+'/business')
+  const nearby=vicinity(f,blocks)
+  const d=fabricFor(f.tags)
+  const store=nearby?.some(g=>g.id===f.id+'/business')
   for(let i=0;i<f.p.length;i++){
     const w=outsideWall(f,i,levels,nearby)
     if(!w)continue
-    if(estate){
-      w.dy=height/levels
-      const exposed=exposedFloor(f,w,nearby)
-      if(w.gap<=.581&&!exposed)continue
-      w.front=i===0
-      w.store=store
-      w.pitched=roof?!!roof.rise:!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
-      const stair=estateOutline(a,w,base,height,d,quad,exposed)
-      if(walkup&&!i)lowRoofOutline(a,{...w,stair,roof,top:base+height},origin,vertex,indices)
-    }else if(w.gap>.581)housing(w,a,base,base+height,quad)
+    w.dy=height/levels
+    const exposed=exposedFloor(f,w,nearby)
+    if(w.gap<=.581&&!exposed)continue
+    w.front=i===0
+    w.store=store
+    w.pitched=roof?!!roof.rise:!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
+    const stair=estateOutline(a,w,base,height,d,quad,exposed)
+    if(walkup&&!i)lowRoofOutline(a,{...w,stair,roof,top:base+height},origin,vertex,indices)
   }
 }

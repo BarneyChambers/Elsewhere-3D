@@ -3,6 +3,7 @@ import {T} from './surfaces.js'
 import {chineseGate} from './chinese-streets.js'
 import {storeType} from './regional-signs.js'
 import {dryingRack,condenser} from './balcony-fittings.js'
+import {laneCanopy} from './chinese-eaves.js'
 import {sweptEave} from './chinese-roofs.js'
 
 // Use the actual masonry between the door, vehicle bay and shops. A gate
@@ -205,9 +206,9 @@ function frame(tile,a,w,old){
 function cornice(tile,a,w,old){
   const {q,u,len,top,front}=w,{ink,trim,roof}=a
   const m=tile.base,n=tile.near
-  if(w.open&&(old&&w.facing*w.facing>.41||!old&&front&&w.pitched)){
-    const depth=Math.min(w.gap-.06,(old?.817:.531)+.034*a.pattern.crown)
-    sweptEave(tile,{...w,flare:0,cover:T.greyTile},len*.5,len,top-.029,depth,(old?.103:.041)+.034*a.variant,roof,ink)
+  const canopy=laneCanopy(a,w)
+  if(canopy){
+    sweptEave(tile,{...w,flare:0,cover:T.greyTile},len*.5,len,top-.029,canopy.depth,canopy.lift,roof,ink)
     return
   }
   const stone=old?ink:scale(trim,.84)

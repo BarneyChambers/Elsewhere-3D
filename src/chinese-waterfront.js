@@ -3,6 +3,7 @@ import {T} from './surfaces.js'
 import {dryingRack,condenser} from './balcony-fittings.js'
 import {chineseGate,lantern} from './chinese-streets.js'
 import {sweptEave} from './chinese-roofs.js'
+import {gallerySpan,quayCanopy} from './chinese-eaves.js'
 import {bankFront} from './chinese-banks.js'
 
 const stone=0x656462,slab=0x89847b
@@ -88,11 +89,8 @@ function casement(tile,a,w,o,modern){
 // Open galleries face the canal even when the street door is on the
 // opposite side. Tie every post to a pier in the upper window grid.
 function gallery(tile,a,w,level,depth,modern){
-  const {len,cols,q,u,y,dy,top,river}=w,{seed,pattern,ink,trim}=a,m=tile.base,n=tile.near
-  const step=len/cols
-  const count=river||cols<3?cols:Math.ceil(cols*(pattern.balcony%3===2?.6:.86))
-  const left=pattern.balcony%2?0:cols-count
-  const width=count*step-.253,x=(left+count*.5)*step
+  const {q,u,y,dy,top,river}=w,{seed,pattern,ink,trim}=a,m=tile.base,n=tile.near
+  const {step,count,left,width,x}=gallerySpan(a,w)
   const d=depth-.222,base=y+dy*level
   const cap=level===w.levels-1?top-depth*.242-.163:base+dy-.127
   const timber=modern?stone:ink,mat=modern?T.slab:T.wood
@@ -142,21 +140,18 @@ function gallery(tile,a,w,level,depth,modern){
 export function quayWall(tile,f,a,w){
   if(w.gap<.168)return
   const {q,u,y,top,len,levels,dy,front,store,open,gap}=w
-  const {ink,roof,pattern}=a,modern=a.quay==='walkup',m=tile.base
+  const {ink,roof}=a,modern=a.quay==='walkup',m=tile.base
   const bank=bankFront(tile,w)
   w.river=!!bank
   if(bank&&!front&&!w.dock&&bank.distance<=19){
     ;(tile.landingSites??=[]).push({...bank,id:f.id+'/'+w.index,seed:a.seed})
   }
   frame(tile,a,w,modern)
-  const street=front||w.plaza
-  const veranda=open&&!w.dock&&(bank||street&&pattern.balcony!==7)
-  const pitch=bank?1.62:street?1.11:.58
-  const depth=Math.min(gap-.084,pitch+.069*(pattern.crown%4))
+  const {veranda,depth,sweep,lift}=quayCanopy(a,w)
   const canopy={...w,cover:T.greyTile,flare:0,plaza:w.plaza||!!bank}
   const eave=(h,d,k)=>sweptEave(tile,canopy,len*.5,len-.126,h,d,k,roof,ink)
-  if(open&&(!modern||bank||front)){
-    eave(top-.024,depth,(modern?.069:.167)+pattern.crown*.021)
+  if(sweep){
+    eave(top-.024,depth,lift)
   }else{
     const d=Math.min(.262,gap-.012)
     m.panel(q(len*.5,d),u,top-.213,len,.229,ink,T.wood)
