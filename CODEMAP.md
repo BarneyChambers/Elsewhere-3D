@@ -539,6 +539,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese commercial towers](tests/chinese-towers.test.mjs)
 - **Source** [regional civic buildings](src/civic-buildings.js) · [Chinese civic buildings](src/chinese-civic.js) · [temple fronts](src/chinese-temples.js) · [pagodas and bell pavilions](src/chinese-pagodas.js) · [schools and hospitals](src/chinese-campuses.js)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
+- **Source** [Chinese park sites](src/chinese-park-plans.js) · [park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
+- **Tests** [Chinese park courts](tests/chinese-parks.test.mjs)
 - **Tests** [Chinese housing grounds](tests/chinese-grounds.test.mjs)
 - **Tests** [Chinese temples](tests/chinese-temples.test.mjs) · [Chinese schools and hospitals](tests/chinese-campuses.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)

@@ -1,5 +1,6 @@
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
+import {parkPaving} from './chinese-park-paving.js'
 
 import {fieldCode} from './furrows.js'
 import {paintAirfield} from './airfield-paint.js'
@@ -842,6 +843,7 @@ export function paint(tile,res=1024) {
     }
     if(group===roads)paintJunctions(ctx,tile.junctions,o)
   }
+  if(tile.gardenCourts)for(const plan of tile.gardenCourts)parkPaving(ctx,plan,o,groundColor,paving)
   markCrossings(ctx,fs,o)
   paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)
   // Contact darkening stays attached to the exact footprint, including its inner rings.
