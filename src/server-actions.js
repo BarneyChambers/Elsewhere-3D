@@ -1,5 +1,6 @@
 import {moveAmount,takeContainer,validAmount} from './transfer-plan.js'
 import {putOnSet} from './wardrobe/dressing.js'
+import {applyPrint} from './wardrobe/printing.js'
 import {selectDye,withDye} from './wardrobe/fabric-stack.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
@@ -100,7 +101,7 @@ export function readControls(payload){
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
 const menu=new Set(['drop','use','make','batch','assemble','reclaim','shopping','take','stow','all','dress','contactAction','buy','sell','buyList',
-  'trade','garment','shelter','herd',
+  'trade','garment','printCloth','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','pocket','deposit','all','outfit','bind','selectGun','shade','copies'])
 export function keyAction(key,shift=false,choice){
@@ -334,6 +335,7 @@ export function action(g,m){
     return !!recipe&&g.craft(k,cmd==='batch'?maxBatch(g,recipe):1)
   }
   if(cmd==='trade')return !!k&&tradeAction(g,k)
+  if(cmd==='printCloth')return applyPrint(g,k)
   if(cmd==='garment')return !!k&&garmentAction(g,k)
   if(cmd==='shelter')return !!k&&shelterAction(g,k)
   if(cmd==='herd')return !!k&&herdAction(g,k)

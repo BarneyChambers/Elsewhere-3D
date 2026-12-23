@@ -117,7 +117,9 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/13` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/14` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+
+The `supply.fabrics` table records [textiles](../src/wardrobe/textiles.js), [dyes and transfers](../src/wardrobe/dyestuff.js). Dye uses heat and a transfer uses a bench. Each batch gives two portions. Keep the supply, its pack art and its counter model together. Changing a finish affects one garment, never the whole stack. A new transfer needs a print supported by the avatar, the pack illustration and the dropped garment. Check `pnpm test tests/printing.test.mjs tests/dyestuff.test.mjs tests/textiles.test.mjs`.
 
 For [salvage](../src/salvage.js), give the object a use in its original workplace or household. Add the ID to a specific stock line and draw it [intact](../src/item-art/salvage.js). Each `items[id].salvage` map lists all the materials recovered from one object. Keep returns within the original weight and use only ordinary materials. The item guide and pack read this map directly. The game checks the entire exchange before dismantling anything.
 

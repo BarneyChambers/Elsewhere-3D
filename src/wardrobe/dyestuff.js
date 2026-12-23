@@ -29,11 +29,11 @@ export function registerDyestuff(item,make){
   for(const [id,[name,,,cost]] of Object.entries(dyes)){
     item(id,name+' dye','Supplies',.09,'craft',{value:3,
       note:'Colour one cloth item in your pack. Keeps the current print.'})
-    make(id,cost,2,true)
+    make(id,{...cost},2,true)
   }
   for(const [id,[name,,,cost]] of Object.entries(transfers)){
     item(id,name+' transfer','Supplies',.06,'craft',{value:3,
       note:'Print one cloth item in your pack. Keeps the base colour.'})
-    make(id,cost,2,false,'craft',true)
+    make(id,{...cost},2,false,'craft',true)
   }
 }

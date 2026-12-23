@@ -5,6 +5,8 @@ import {vehicleStock,bodyLoads,cycleLoads,companyRuns} from '../src/stock/transp
 import {personalCargo} from '../src/delivery.js'
 import {paperStories} from '../src/papers.js'
 import {displays} from '../src/stock/displays.js'
+import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
+import {textiles} from '../src/wardrobe/textiles.js'
 import {restaurants} from '../src/stock/kitchens.js'
 import {markets} from '../src/food/seasonings.js'
 import {prices,specialOrder,floatRange} from '../src/stock/prices.js'
@@ -37,6 +39,7 @@ export function contentCatalogue(){
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
+      fabrics:{dyes,transfers,textiles},
       markets:{staples:markets,foodRates,importChance,menus,tableChance,cuisines,restaurants},
       merchants:{counters,specialistCounters,prices,specialOrder,floatRange},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
