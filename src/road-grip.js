@@ -33,7 +33,8 @@ function patch(d,p){
     if(p[0]<f.box[0]-r||p[0]>f.box[2]+r||p[1]<f.box[1]-r||p[1]>f.box[3]+r)continue
     land.push(f)
   }
-  const value={p:p.slice(),roads,land}
+  const courts=d.homeCourts?.filter(f=>p[0]>=f.box[0]-r&&p[0]<=f.box[2]+r&&p[1]>=f.box[1]-r&&p[1]<=f.box[3]+r)
+  const value={p:p.slice(),roads,land,courts}
   patches.set(d,value)
   return value
 }
@@ -111,7 +112,7 @@ export function roadContact(space,p,winter,soaked,y){
     }
   }
   if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
-  if(d.shopAprons?.some(f=>inShape(p,f)))return winter?snow:setts
+  if(d.shopAprons?.some(f=>inShape(p,f))||c.courts?.some(f=>inShape(p,f)))return winter?snow:setts
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush
   if(d.cover)return (soaked?wetVerge:dryVerge)[Math.min(16,Math.round(coverAt(d.cover,d.origin,p[0],p[1])*.25))]

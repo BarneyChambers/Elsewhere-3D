@@ -54,6 +54,7 @@ import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {shopAprons} from './shop-aprons.js'
+import {homeCourts} from './home-courts.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
 import {buildLandings} from './chinese-landings.js'
@@ -353,7 +354,11 @@ class Sector {
       const mask=buildIsles(this,detail)
       return pass==='near'?this.near.bake():this.finish(mask)
     }
-    if(this.paths.length)this.debris=new StreetDebris(this.seed)
+    if(this.paths.length){
+      this.debris=new StreetDebris(this.seed)
+      const stone=homeCourts(this)
+      if(stone.length)this.homeCourts=stone
+    }
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     this.buildMetro(mode)
@@ -489,6 +494,7 @@ class Sector {
     if(this.underground?.length)out.underground=this.underground
     if(this.metroStops)out.metroStops=this.metroStops
     if(this.shopAprons?.length)out.shopAprons=this.shopAprons
+    if(this.homeCourts)out.homeCourts=this.homeCourts
     if(this.cutouts?.length)out.cutouts=this.cutouts
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
