@@ -1,7 +1,8 @@
 import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
 import {displayFor} from './stock/displays.js'
 import {items} from './items.js'
-import {drawDisplay} from './display-models.js'
+import {drawDisplay,hasDisplayModel} from './display-models.js'
+import {counterModel,putOnCounter} from './item-models/counter.js'
 import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
 import {surfaces} from './furnishings.js'
@@ -32,6 +33,8 @@ function surface(m,f,y,r){
   const axis=a=>a?add([u[0]*Math.cos(a),u[1]*Math.cos(a)],v,Math.sin(a)):u
   return {
     point:p,
+    goods:(id,x,z,compact)=>putOnCounter(m,p(x,z),u,y,id,compact),
+    raised:h=>surface(m,{p:origin,u},y+h),
     triangle:(x,z,b,w,h,c)=>m.tri(at(p(x-w/2,z),y+b),at(p(x+w/2,z),y+b),at(p(x,z),y+b+h),c),
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
@@ -479,7 +482,8 @@ export function placeFind(tile,room,place){
   const f=focusTable(room)
   if(!f)return
   const stand=displayFor(room,place)
-  const pick=stand?[stand.item,items[stand.item].name,...offset]:finds[place]
+  const pos=activityPoint(stand?.line)
+  const pick=stand?[stand.item,items[stand.item].name,...pos]:finds[place]
   if(!pick)return
   const [item,name,x,z]=pick,id=room.id+'/display'
   const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
@@ -494,10 +498,39 @@ export function homeKitchen(room){
   return room.type==='home'&&!room.store&&!room.hall&&!room.workplace&&!room.office
 }
 const offset=[-.207,.042]
+// Reuse the native item position in each existing scene, including
+// the inside of the pie dish. Clearing the cache leaves the dish and
+// baking tools. The same anchors are used to place the grab target.
+const lift={bottling:.005,clocks:.005,cards:.004,medic:.004,pieDay:.055,painter:.002}
+function activityPoint(line){
+  const find=Object.hasOwn(householdFinds,line)&&householdFinds[line]
+  return find?[find[2],find[3]]:offset
+}
+
+function placeGoods(s,shown,at,compact=false){
+  if(hasDisplayModel(shown))drawDisplay(s,shown,...at)
+  else s.goods(shown,...at,compact)
+}
+
 function workplaceDisplay(s,style,r,empty,shown,line){
+  if(Object.hasOwn(householdFinds,line)){
+    const original=shown===householdFinds[line][0]
+    household(s,{...style,scene:line},r,empty||!original)
+    if(!empty&&!original)placeGoods(lift[line]?s.raised(lift[line]):s,shown,activityPoint(line),true)
+    return
+  }
   // Leave props to the right in place when the object on the left goes.
   const {scene,ink,spot}=style
-  if(['terminal','marine','alpine','roadside','radar'].includes(line))travel(s,.376,-.018,ink,true)
+  if(['bakehouse','butcher','pantry','produce','seafood','deli'].includes(line))market(s,'butcher',ink,r,true)
+  else if(['diner','breakfast','bar','takeaway','gelato'].includes(line))placeSetting(s,.323,.016,ink)
+  else if(['terminal','marine','alpine','roadside','radar','travel'].includes(line))travel(s,.376,-.018,ink,true)
+  else if(line==='growers')flowers(s,.31,-.02,spot,r)
+  else if(line==='letterDesk')correspondence(s,.326,.019,ink)
+  else if(line==='musicDesk'){
+    s.flat(.315,.019,.003,.396,.321,paper,T.paper,-.048)
+    for(let i=0;i<4;i++)s.flat(.262,-.084+i*.039,.005,.21-i*.025,.007,dark)
+    mug(s,.497,.097,spot)
+  }
   else if(['pool','sports','dance','boxing'].includes(line))linens(s,.326,-.045,spot)
   else if(line==='billiards'){
     for(const sign of [-1,1]){
@@ -516,7 +549,7 @@ function workplaceDisplay(s,style,r,empty,shown,line){
     s.box(.404,-.023,.006,.16,.014,.014,ink,T.slab,.24)
   }else if(['clothes','hotel','pavilion'].includes(scene))linens(s,.348,-.039,ink)
   else mug(s,.425,-.029,spot)
-  if(!empty)drawDisplay(s,shown,...offset)
+  if(!empty)placeGoods(s,shown,offset)
 }
 
 export function dressFurniture(m,room,style,empty=false,shown=room.display?.item){
@@ -569,7 +602,7 @@ export function dressFurniture(m,room,style,empty=false,shown=room.display?.item
       else hardbacks(s,-.57,-.067,ink,r)
       if(r()<.65)mug(s,.674,.093,spot)
     }else if(type==='bench'||type==='table'||type==='dining'){
-      if(f===focus&&room.display?.line&&(empty||shown===room.display.item||shown==='spoiled'))workplaceDisplay(s,style,r,empty,shown,room.display.line)
+      if(f===focus&&room.display?.line&&(empty||hasDisplayModel(shown)||counterModel(shown)))workplaceDisplay(s,style,r,empty,shown,room.display.line)
       else if(f===focus&&scene==='meal'&&homeKitchen(room))homeMeal(m,f,room.y+height,style,empty)
       else if(f===focus)firstTable(s,style,r,empty)
       else if(others++<6&&r()>(style.sparse?.65:.29)){

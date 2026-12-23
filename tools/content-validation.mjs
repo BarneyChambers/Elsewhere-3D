@@ -7,6 +7,7 @@ import {salvage,materials} from '../src/salvage.js'
 import {paperStories} from '../src/papers.js'
 import {souvenirs} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
+import {counterModel} from '../src/item-models/counter.js'
 import {hasDisplayModel} from '../src/display-models.js'
 import {harvests} from '../src/stock/gathering.js'
 import {compatible} from '../src/message-format.js'
@@ -242,7 +243,7 @@ function checkDepartments(d,civilian){
       unique(ids,id,path+'.ids')
       const pool=d.specialties[line]?.stock
       need(pool?own(pool,id):displays[line].ids.includes(id),path+'.ids','out of place '+id)
-      need(hasDisplayModel(id),path+'.ids','missing tabletop model for '+id)
+      need(hasDisplayModel(id)||counterModel(id),path+'.ids','missing tabletop model for '+id)
     }
   }
 }

@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dir,dot,normal} from '../src/geo.js'
+import {householdFinds} from '../src/households.js'
+import {counterModel} from '../src/item-models/counter.js'
 import {Batch,STRIDE} from '../src/mesh.js'
-import {displayFor,displays,visiblePickup} from '../src/stock/displays.js'
+import {activities,displayFor,displays,visiblePickup} from '../src/stock/displays.js'
 import {specialties} from '../src/stock/specialties.js'
 import {placeFind,dressFurniture} from '../src/interior-props.js'
 import {items} from '../src/items.js'
@@ -58,7 +60,7 @@ function generate(room,scene){
 }
 
 test('every visible item has one pickup, a source description and a bounded, removable model at different rotations',()=>{
-  assert.ok(shown.size>=59)
+  assert.ok(shown.size>=300)
   for(const [line,{label,ids}] of Object.entries(displays))for(const id of ids){
     assert.ok(sourceIndex().get(id).get('On tables').has(label),id)
     assert.ok(items[id]&&!restricted(id)&&!items[id].exclusive,id)
@@ -88,6 +90,82 @@ test('every visible item has one pickup, a source description and a bounded, rem
     }
   }
   assert.equal(silhouettes.size,shown.size+1)
+})
+
+test('home activities keep their original scene, work surface and target with different items',()=>{
+  assert.deepEqual(Object.keys(activities).sort(),Object.keys(householdFinds).sort())
+  for(const [scene,{ids}] of Object.entries(activities)){
+    const [original]=householdFinds[scene]
+    assert.ok(ids.includes(original)&&ids.length>=4)
+    const visits=new Set()
+    for(let salt=0;salt<180;salt++){
+      const u=dir(.29+salt*.345),f={...table,u,w:1.39}
+      const room={salt,y:0,id:'flat/'+salt,fittings:[f]}
+      const pickup=generate(room,scene)
+      assert.ok(ids.includes(pickup.pickup))
+      if(visits.has(pickup.pickup))continue
+      visits.add(pickup.pickup)
+      const build=empty=>{
+        const m=new Batch(pickup.p)
+        dressFurniture(m,room,{...style,scene},empty)
+        return m.bake()
+      }
+      const full=build(false),empty=build(true)
+      assert.deepEqual(full.data.slice(0,empty.data.length),empty.data)
+      assert.ok(full.indices.length>empty.indices.length&&empty.indices.length>0)
+      assert.ok(full.indices.length/3<640,scene+'/'+pickup.pickup)
+      const points=full.data.slice(empty.data.length)
+      for(const axis of [0,2]){
+        const offsets=points.filter((_,i)=>i%STRIDE===axis)
+        assert.ok(Math.min(...offsets)<=0&&Math.max(...offsets)>=0,pickup.pickup)
+      }
+      const y=points.filter((_,i)=>i%STRIDE===1)
+      assert.ok(Math.min(...y)>=f.h+(scene==='pieDay'?.0539:-.0001))
+      assert.ok(Math.max(...y)<f.h+.43)
+      if(pickup.pickup===original){
+        delete room.display
+        assert.deepEqual(build(false),full)
+        assert.deepEqual(build(true),empty)
+      }
+    }
+    assert.deepEqual(visits,new Set(ids))
+  }
+})
+
+test('small goods retain a bounded surface mesh and private stock or oversize items cannot be displayed',()=>{
+  for(const id of ['filmFlash','clockWorks','chilliSeeds','teaBrew','pumpkinPie','repairOrder','oldClamp']){
+    const m=counterModel(id)
+    assert.ok(m?.data?.length,id)
+    assert.equal(counterModel(id),m)
+    assert.ok(m.indices.length<=1530,id)
+    let low=Infinity
+    for(let i=0;i<m.data.length;i+=STRIDE){
+      const [x,y,z]=m.data.subarray(i,i+3)
+      assert.ok(Math.abs(x)<.18&&y>=0&&y<.38&&Math.abs(z)<.19,id)
+      low=Math.min(low,y)
+    }
+    assert.equal(low,0,id)
+  }
+  for(const id of ['__proto__','fw010','found_polo','spare','wall','workLight','costume121','ironBell'])
+    assert.equal(counterModel(id),undefined,id)
+})
+
+test('breakfast shops, electronics, restaurants and repair counters remain distinct',()=>{
+  const services={coffee:['latte','coffee','pastry'],bakery:['bread','ryeBread','raisinLoaf'],
+    electronics:['tapeDeck','pagerShell','coilPhone'],restaurant:['menuCard','ratatouille','sandwich'],
+    auto:['repairOrder','carHorn','tailLight'],hardware:['wrench','hingeSet','trayHandle']}
+  for(const [place,expected] of Object.entries(services)){
+    const found=new Set()
+    for(let salt=1;salt<=360;salt++){
+      const room={id:'merchant/'+salt,salt,y:0,fittings:[table]}
+      const f=generate(room,place)
+      found.add(f.pickup)
+      assert.deepEqual(stockFor(f,973),{[f.pickup]:1})
+      assert.ok(!['signalFlag','ammo','ticket','serum','clogs'].includes(f.pickup))
+      assert.equal(displayFor({...room,level:1},'meal'),undefined)
+    }
+    for(const id of expected)assert.ok(found.has(id),place+'/'+id)
+  }
 })
 
 test('the pickup sits inside the footprint of the object that disappears from the real supporting table',()=>{
