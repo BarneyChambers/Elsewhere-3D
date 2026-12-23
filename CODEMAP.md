@@ -696,6 +696,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Arabic farm doors, shelter posts, field machinery and walking surfaces](tests/arabian-farms.test.mjs)
 - **Source** [walkup galleries and roof shades](src/arabian-walkups.js)
 - **Tests** [walkup screens, openings and skyline](tests/arabian-walkups.test.mjs)
+- **Source** [side and rear privacy bays on Arabic streets](src/arabian-lanes.js)
+- **Tests** [service lanes, upper apertures and screens](tests/arabian-lanes.test.mjs)
 - **Source** [lamps, seats and plaques](src/arabian-street-fittings.js) · [Arabic bus signs and shelters](src/arabian-transit.js)
 - **Tests** [Arabic street furniture](tests/arabian-fixtures.test.mjs)
 - **Source** [Arabic-speaking residential porches](src/arabian-porticos.js)

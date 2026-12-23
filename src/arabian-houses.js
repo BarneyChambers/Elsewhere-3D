@@ -4,6 +4,7 @@ import {hangingLamp} from './medina.js'
 import {screenWall,terraceScreen} from './arabian-roofs.js'
 import {marketShade,pointedArch} from './arabian-souk.js'
 import {squareEave} from './arabian-eaves.js'
+import {laneWindow} from './arabian-lanes.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
 import {walkupBays,walkupFront,onGallery} from './arabian-walkups.js'
@@ -214,12 +215,12 @@ function loggia(tile,a,w,o,finish,line,room){
   if((a.seed+level*3+k)%4===0)n.panel(q(x,d+.037),u,low+.036,span*.591,.477,linen[(a.variant+k)%4],T.rug)
 }
 
-function openings(tile,a,w,finish){
+function openings(tile,a,w,finish,lane){
   const plan=walkupBays(a,w,finish)
   if(plan)walkupFront(tile,w,plan)
   const line=!plan&&bayLine(a,w,finish)
   for(const o of w.windows){
-    if(plan&&onGallery(plan.bays,o))continue
+    if(o===lane||plan&&onGallery(plan.bays,o))continue
     const room=margin(w,o)
     if(line&&o.level&&o.level<=line.last&&room>.359&&line.has(o.k)){
       if(line.open)loggia(tile,a,w,o,finish,line,room)
@@ -273,10 +274,11 @@ export function courtyardWall(tile,f,a,w){
     else courtyardGate(tile,a,w,finish)
   }
   if(w.gap<.311||w.dock)return
+  const lane=laneWindow(tile,f,a,w,finish)
   if(port||hill){
     const used=port?portFace(tile,a,w):hillFace(tile,a,w,finish)
     for(const o of w.windows){
-      if(used.has(o))continue
+      if(o===lane||used.has(o))continue
       if(w.front||!o.level)reveal(tile,w,o,finish,margin(w,o))
       else tile.near.panel(w.q(o.x,.127),w.u,o.base-.139,o.w+.197,.133,stone,T.ashlar)
     }
@@ -284,5 +286,5 @@ export function courtyardWall(tile,f,a,w){
   }
   if(market&&w.plaza)finish.gallery=squareEave(tile,a,w,finish)
   coping(tile,a,w,finish,screen)
-  openings(tile,a,w,finish)
+  openings(tile,a,w,finish,lane)
 }
