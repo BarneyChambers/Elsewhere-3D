@@ -16,29 +16,48 @@ const studios=new Map([
 ])
 const studioPage=(page,file)=>join(dirname(page instanceof URL?fileURLToPath(page):page),file)
 
-// The offline game is always complete. Index its postcard block once when
-// starting the server. Keep the starting positions in the first response,
-// and serve the original WebPs by digest only when a gallery is opened.
-const trips=Buffer.from('<script type="application/json" data-payload="trips">')
+// The offline file carries every photograph. Replace only the registered
+// fields of the gallery payloads in the web copy. Keep the original UTF-8
+// bytes between payloads and the saved positions, section data and captions.
+const galleries=[
+  ['trips',['picture']],
+  ['formations',['picture']],
+  ['buildings',['picture','inside']],
+  ['districts',['picture','night']]
+].map(([name,fields])=>({marker:Buffer.from('<script type="application/json" data-payload="'+name+'">'),fields}))
+const webp='data:image/webp;base64,'
 export async function browserPage(page){
   const source=await open(page)
   try{
     const {size,mtimeMs}=await source.stat()
-    const html=await source.readFile(),at=html.indexOf(trips)
-    if(at<0)return null
-    const start=at+trips.length,end=html.indexOf('</script>',start)
-    if(end<0)throw Error('Incomplete postcard payload.')
-    const cards=JSON.parse(html.toString('utf8',start,end)),photos=new Map()
-    const prefix='data:image/webp;base64,'
-    for(const card of Object.values(cards)){
-      if(!card.picture?.startsWith(prefix))continue
-      const image=Buffer.from(card.picture.slice(prefix.length),'base64')
-      const hash=createHash('sha256').update(image).digest('hex')
-      card.picture='/postcards/'+hash+'.webp'
-      photos.set(card.picture,image)
+    const html=await source.readFile(),photos=new Map(),parts=[]
+    let start,end=0
+    // These adjacent blocks are in build order. Older files can omit
+    // any of the later albums, or have no inline pictures at all.
+    for(const {marker,fields} of galleries){
+      const at=html.indexOf(marker,end)
+      if(at<0)continue
+      const offset=at+marker.length,close=html.indexOf('</script>',offset)
+      if(close<0)throw Error('Incomplete postcard payload.')
+      const cards=JSON.parse(html.toString('utf8',offset,close))
+      let changed=false
+      for(const card of Object.values(cards))for(const field of fields){
+        const data=card?.[field]
+        if(typeof data!=='string'||!data.startsWith(webp))continue
+        const image=Buffer.from(data.slice(webp.length),'base64')
+        const hash=createHash('sha256').update(image).digest('hex')
+        card[field]='/postcards/'+hash+'.webp'
+        photos.set(card[field],image)
+        changed=true
+      }
+      if(!changed)continue
+      if(start===undefined)start=offset
+      else parts.push(html.subarray(end,offset))
+      parts.push(Buffer.from(JSON.stringify(cards).replaceAll('<','\\u003c')))
+      end=close
     }
     if(!photos.size)return null
-    const index=Buffer.from(JSON.stringify(cards).replaceAll('<','\\u003c'))
+    const index=Buffer.concat(parts)
     return {size,mtimeMs,start,end,index,photos,length:size-(end-start)+index.length}
   }finally{await source.close()}
 }

@@ -175,6 +175,35 @@ test('browser pages defer only the postcard photos and keep the standalone game 
   assert.equal(await browserPage(page),null)
 })
 
+test('all four galleries share lazy pictures without changing addresses or unrelated payloads',limit,async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const page=join(dir,'Elsewhere 3D.html')
+  const inline=value=>'data:image/webp;base64,'+Buffer.from(value).toString('base64')
+  const script=(id,data)=>'<script type="application/json" data-payload="'+id+'">'+
+    JSON.stringify(data).replaceAll('<','\\u003c')+'</script>'
+  const start={point:[-3.5,7.4],seed:'Test <script>',opaque:inline('start')}
+  const markup=photo=>'高湾'+script('trips',{one:{picture:photo('noon'),start}})+'\n'+
+    script('formations',[{picture:photo('survey'),rows:[[1,2,3]]},{picture:null}])+
+    script('buildings',[{inside:photo('inside'),picture:photo('outside')}])+
+    '<!-- بئر الجبل -->'+script('districts',[{picture:photo('noon'),night:photo('midnight'),title:'Малинка </script>'}])+
+    script('images',{other:{picture:inline('noon')}})
+  const all=markup(inline)
+  await writeFile(page,all)
+  const web=await browserPage(page)
+  assert.equal(web.photos.size,5)
+  const urls=new Map(Array.from(web.photos,([url,image])=>[image.toString(),url]))
+  const {base}=await fixture(t,{page,web:()=>web})
+  const get=path=>fetch(base+path,{headers:{'Accept-Encoding':'identity'}})
+  const full=await get('/Elsewhere%203D.html')
+  assert.equal(await full.text(),all)
+  const compact=await get('/')
+  const expected=markup(name=>urls.get(name))
+  assert.equal(await compact.text(),expected)
+  assert.equal(web.length,Buffer.byteLength(expected))
+  for(const [value,url] of urls)assert.equal(await (await get(url)).text(),value)
+})
+
 test('private postcard photos require the same download cookie as the game',limit,async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
