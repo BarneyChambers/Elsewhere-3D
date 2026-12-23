@@ -100,7 +100,7 @@ function builder(site,top,tile,reserve,far,room){
     if(m)m.box(q(x,z),top+h,width,height,depth,c,t,u)
     else tiers(x,z,[[h,width,depth,c,t],[h+height,width,depth,c,t]])
   }
-  return {w,d,rise,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover,face}
+  return {w,d,rise,room,inset:site.inset??0,u,v,p,m,n,q,pt,top,footprint,tiers,drum,block,section,cover,face}
 }
 
 export function buildVenue(tile,site,top,reserve,room){

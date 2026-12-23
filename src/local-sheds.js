@@ -2,9 +2,11 @@ import {districtFor} from '../Elsewhere/src/districts.js'
 import {cityAt} from './regions.js'
 import {rectangle} from './venues/structure.js'
 import {russianSheds} from './russian-sheds.js'
+import {arabianSheds} from './arabian-sheds.js'
 
 function localSheds(lang){
   if(lang==='ru')return russianSheds
+  if(lang==='ar')return arabianSheds
 }
 
 // The neighbourhood planner places an untagged seven-by-four metre store
