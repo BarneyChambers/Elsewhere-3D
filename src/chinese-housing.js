@@ -108,7 +108,8 @@ function stack(tile,a,w,plan,bay){
     }else if(!tall)m.panel(q(x,d-.074),u,base+.066,span,.666,colour,glass?T.curtain:T.precast,span*.362,.25)
     if(!tall)m.panel(q(x,d-.014),u,base+.711,span,.076,rail,T.metal)
     if(level<=4){
-      n.flat(q(x,d*.5),u,base+.059,span-.142,d,scale(band,.855),T.slab)
+      const inner=tall?d-.074:d
+      n.flat(q(x,inner*.5),u,base+.059,span-.142,inner,scale(band,.855),T.slab)
       // A retrofit frame follows the opaque piers between neighbouring cuts.
       if(!older&&!tall)for(let col=bay.first+1;col<bay.last;col++){
         n.panel(q(col*plan.step,d-.093),u,base+.78,.089,dy-.889,rail,T.metal)

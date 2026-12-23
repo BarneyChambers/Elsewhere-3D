@@ -1,4 +1,4 @@
-import {scale} from './geo.js'
+import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 
 // Each compound orders one batch of facing tiles, stone surrounds and
@@ -49,7 +49,7 @@ export function beamDrop(plan,level,w){
 export function balconyBase(m,w,plan,bay,level,base){
   const {depth:d,wings:{stock},order,upper,phase,stacks}=plan
   const {tile,stone,core,glass}=stock
-  const {q,u,levels}=w,{mid,span}=bay
+  const {q,u,levels}=w,{mid,span,left,right}=bay
   const transferFloor=transfer(plan,level,levels)
   const top=level>=levels-upper,podium=level<=2
   const glazed=phase%3!==0&&order!==0&&!podium&&!top
@@ -58,8 +58,13 @@ export function balconyBase(m,w,plan,bay,level,base){
   const deep=transferFloor?beamDrop(plan,level,w):.113
   const edge=transferFloor?stone:order===2?core:shade
   m.flat(q(mid,d*.5),u,base-deep,span,d,scale(edge,.715),T.slab,span*.438,d*.418)
-  m.panel(q(mid,d),u,base-deep,span,.066+deep,edge,T.slab,span*.38,deep*.44)
-  m.panel(q(mid,d-.074),u,base+.066,span,.666,transferFloor&&!top?stone:shade,
+  // Chamfer the cast edge into the screen and turn the handrail out
+  // again. Disjoint vertical plates leave a slit above every slab.
+  const pane=d-.074,rail=d-.014
+  m.quad(at(q(left,d),base-deep),at(q(right,d),base-deep),at(q(right,pane),base+.066),
+    at(q(left,pane),base+.066),edge,T.slab,span*.38,(deep+.066)*.44)
+  m.panel(q(mid,pane),u,base+.066,span,.666,transferFloor&&!top?stone:shade,
     glazed&&!transferFloor?T.curtain:top?T.wallTile:T.precast,span*.362,.25)
-  m.panel(q(mid,d-.014),u,base+.711,span,.076,core,T.metal)
+  m.quad(at(q(left,pane),base+.732),at(q(right,pane),base+.732),at(q(right,rail),base+.787),
+    at(q(left,rail),base+.787),core,T.metal,span*.571,.061)
 }

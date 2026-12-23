@@ -87,6 +87,11 @@ test('deep balcony edges meet the soffit and leave full depth above every fitted
       assert.ok(low>base-w.dy+2.51)
       for(let j=0;j<4*STRIDE;j+=STRIDE)assert.ok(Math.abs(mesh[j+1]-low)<.0001)
       assert.ok(Math.abs(mesh[4*STRIDE+1]-low)<.0001)
+      // Each course runs from bottom left to top left via the right
+      // edge. Both corners have to meet their neighbours in 3D.
+      for(const [a,b] of [[7,8],[6,9],[11,12],[10,13]])for(let j=0;j<3;j++){
+        assert.ok(Math.abs(mesh[a*STRIDE+j]-mesh[b*STRIDE+j])<.0001)
+      }
     }
   }
 })
