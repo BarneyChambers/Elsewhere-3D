@@ -338,7 +338,7 @@
     "priority": "P1",
     "phase": "Beta",
     "owner": "QA",
-    "evidence": "src/files.js#compressed uses gzip streams and blob workers. src/map.js#Atlas uses an embedded document. README.md describes local saves.",
+    "evidence": "src/files.js#compressed uses gzip streams and blob workers. src/atlas-bridge.js#Atlas uses an embedded document. README.md describes local saves.",
     "gap": "Availability of workers, graphics, downloads, storage and full screen varies by supported launch surface.",
     "acceptance": "Exercise each claimed surface with networking unavailable after acquisition, blocked pointer lock and denied full screen. Confirm a complete local run, map and save export or communicate the documented limitation before purchase.",
     "dependencies": [
@@ -355,7 +355,7 @@
     "priority": "P0",
     "phase": "Foundation",
     "owner": "Privacy lead",
-    "evidence": "src/saves.js#Records and src/main.js#optionKey store local state. src/map.js#Atlas transfers a progress snapshot to the embedded viewer.",
+    "evidence": "src/saves.js#Records and src/main.js#optionKey store local state. src/atlas-bridge.js#Atlas transfers a progress snapshot to the embedded viewer.",
     "gap": "The game, chosen host, storefront and support provider may each handle different data. No end-to-end inventory is present.",
     "acceptance": "Trace local records, preferences, generated links, files, diagnostics, support submissions and any host logs. Record recipient, purpose, retention, disposal, operator and whether each leaves the device.",
     "dependencies": [
@@ -388,7 +388,7 @@
     "priority": "P1",
     "phase": "Alpha",
     "owner": "UI engineering",
-    "evidence": "src/location.js#readLocation parses links. src/photo.js#Photo saves a seed-based name. src/main.js#export writes complete progress.",
+    "evidence": "src/location.js#readLocation parses links. src/photo.js#Photo saves a seed-based name. src/save-menu.js#exportSurvivor writes complete progress.",
     "gap": "Players can mistake a shareable location for a full run or expose a seed they entered as personal text.",
     "acceptance": "Preview the fields each share action includes. Verify a location contains only approved map or view state, no local path or unrelated query. Explain that exports contain progress and allow a neutral filename.",
     "dependencies": [
@@ -421,7 +421,7 @@
     "priority": "P1",
     "phase": "Beta",
     "owner": "Support operations",
-    "evidence": "src/game.js#snapshot includes locations, log entries and a full survivor record. src/main.js#export downloads JSON.",
+    "evidence": "src/game.js#snapshot includes locations, log entries and a full survivor record. src/save-menu.js#exportSurvivor downloads JSON.",
     "gap": "Debugging a report need not expose a player's full save, personal seed or local paths to the support team.",
     "acceptance": "Trial a minimal report using a synthetic seed, request a save only when needed, verify restricted internal access and removal after the documented period. Demonstrate a redacted public bug report.",
     "dependencies": [
@@ -950,8 +950,8 @@
     "priority": "P1",
     "phase": "Alpha",
     "owner": "World engineering",
-    "evidence": "tools/build.mjs#compile checks and rewrites literal strings in the generated viewer. src/atlas-bridge.js consumes viewer globals.",
-    "gap": "An upstream refactor can leave matching text while changing behavior. Regenerating the world can also change persistent feature identities.",
+    "evidence": "tools/build.mjs packages the viewer unchanged. src/atlas-bridge.js exchanges versioned view and survivor messages with Elsewhere/app/embedded.js. tools/offline-review.mjs checks returning to the original seed and exporting progress.",
+    "gap": "Extend the packaged offline test to exercise every atlas action on each pin update. Generator changes still require a compatibility review.",
     "acceptance": "Require an integration test on each pin update for search, inspection, layers, marker, route, link, travel, native save and independent viewer operation. Reject a changed generator ID without a compatibility decision.",
     "dependencies": [
       "GEO-01",
@@ -2263,7 +2263,7 @@
     "priority": "P0",
     "phase": "Foundation",
     "owner": "Game direction",
-    "evidence": "src/flight.js#toggleFlight permits ordinary runs to fly. src/map.js#Atlas offers travel and src/transit.js#canTravel applies separate restrictions. README.md describes different stakes.",
+    "evidence": "src/flight.js#toggleFlight permits ordinary runs to fly. src/atlas-bridge.js#Atlas offers travel and src/transit.js#canTravel applies separate restrictions. README.md describes different stakes.",
     "gap": "Free travel, scouting, local saves, death, optional assists and benchmark behavior need deliberate boundaries. Free camera may be a valued feature.",
     "acceptance": "Approve a matrix covering travel, flight, sky editing, time, needs, challenge labeling, death and restoration in each mode. Verify the same rules through menu, key, link, file and atlas paths.",
     "dependencies": [

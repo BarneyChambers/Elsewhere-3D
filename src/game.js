@@ -68,8 +68,8 @@ import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt,unitName} from './ro
 import {airframes} from './airframes.js'
 import {boardBoat,exitBoat,helmStep,driftBoats,resumeHelm,secureBoat} from './boats/gameplay.js'
 import {integrateBoats,parkedBoats,boatOffer,unloadBoats,releaseHelm} from './boats/berths.js'
-import {restoreBoats,boatSnapshot} from './boats/records.js'
-import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
+import {restoreBoats} from './boats/records.js'
+import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {carrySwimmer,immersion} from './swim.js'
 import {shelterGoal,shelterBell} from './encounter-visits.js'
@@ -82,7 +82,7 @@ import {groundStep} from './ground-motion.js'
 import {Space,suppressWrecks} from './space.js'
 import {recoverParking,restoreParking} from './parking.js'
 import {Survival} from './survival.js'
-import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
+import {Horde,MAX_INFECTED,infected,infectedState} from './horde.js'
 import {restoreMetro} from './population.js'
 import {profession} from './professions.js'
 import {restoredAttire} from './wardrobe/encounters.js'
@@ -102,7 +102,7 @@ import {visiblePickup} from './stock/displays.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics exchangePapers parcelOrders tradeskills trailPack finishedShelves prepared finds keepsakes shopping prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit floorSupply order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+import {fields,survivorSnapshot} from './survivor-snapshot.js'
 const carReach2=3.74**2
 export {gameFormat}
 export class Game extends Survival{
@@ -153,6 +153,7 @@ export class Game extends Survival{
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      if(saved.navigation&&this.marker)this.resumeRoute={...saved.navigation,marker:this.marker}
       for(const v of Object.values(this.vehicles)){
         if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
         restoreModel(v)
@@ -413,74 +414,8 @@ export class Game extends Survival{
       this.y=this.pilot.y;this.room=this.prompt=null
     }else{this.checkMission();this.updateContext()}
   }
-  snapshot(encodeInfected=infectedSnapshot){
-    if(this.trainTrip)return this.trainTrip.checkpoint
-    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(encodeInfected),outfit:this.outfit}
-    if(Object.keys(this.injuredInfected).length)state.injuredInfected={...this.injuredInfected}
-    if(this.metroClears.length)state.metroClears=this.metroClears.slice()
-    if(this.dna)state.dna=this.dna
-    if(this.wardrobe)state.wardrobe=this.wardrobe
-    for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
-    if(this.serverReplica){
-      // A distant stash, or a drop outside the sender's stock budget,
-      // can have a visible shell without known contents. Never generate
-      // fresh loot for that shell or change the online cache on export.
-      state.cache={...this.cache}
-      for(const d of this.drops)if(d.outfit||d.kind==='raider'||d.id.startsWith('drop/'))state.cache[d.id]??={}
-      for(const s of this.structures)if(s.type==='stash')state.cache[s.id]??={}
-      state.enemies=state.enemies.filter(z=>z.hp<=0||!Object.hasOwn(this.killed,z.id))
-    }
-    // A legacy route is a single walk or drive. Keep the destination but
-    // never restore a platform approach as directions for the whole trip.
-    const trip=currentJourney(this)
-    if(trip&&(trip.mode==='indoor'||trip.cursor<trip.legs.length-1))delete state.route
-    if(this.rules)state.rules={...this.rules}
-    if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
-    state.loaded={...this.loaded}
-    if(Object.keys(this.gunOptics).length)state.gunOptics={...this.gunOptics}
-    state.actionBar=this.actionBar.slice()
-    aircraftSnapshot(this,state)
-    boatSnapshot(this,state)
-    if(this.kitRevision)state.kitRevision=this.kitRevision
-    if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
-    if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
-    if(this.effects.flying.length)state.flying=this.effects.snapshot()
-    const confirmed=this.horde.confirmedLures
-    for(const e of confirmed??this.horde.sounds.events)if((confirmed||e.lure)&&e.until>this.time){
-      // A frame can move the replica clock back after a predicted throw.
-      // Bound the exported remaining time without changing live effects.
-      (state.lures??=[]).push({p:e.p.slice(),y:e.y,until:Math.min(e.until,this.time+8)})
-    }
-    if(this.serverReplica)state.lures?.sort((a,b)=>a.until-b.until)
-    const home=this.space.room(this.p)
-    if(!this.flight&&!this.pilot&&!this.helm&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
-    if(!this.flight&&!this.pilot&&!this.helm){
-      const floor=this.space.publicFloor(this.p,this.y)
-      if(floor)state.floor={id:floor.id,y:floor.y}
-    }
-    // Mid-animation saves resume on solid ground, clear of the obstacle.
-    if(this.vault)state.p=(this.vault.progress>.56?this.vault.land:this.vault.start).slice()
-    if(this.support)state.support=this.support
-    if(this.vault?.support&&this.vault.progress>.56)state.support=this.vault.support
-    if(this.descent){
-      state.p=this.descent.land.slice()
-      if(!this.descent.retain)delete state.support
-    }
-    // Untouched vehicles have stable IDs and regenerate with the same fuel.
-    state.caravans=Object.fromEntries(Object.entries(this.caravans).filter(([,t])=>t.modified||!t.generated||this.vehicles[t.puller]?.modified))
-    const raids=this.raids.snapshot()
-    if(raids)state.raids=raids
-    if(this.traffic.active&&(this.traffic.net.patches.size||this.traffic.sim.serial))state.roadLife=this.traffic.snapshot()
-    state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
-    // A lift is transient. Resume a paused pickup on foot, at a spot
-    // clear of the bike, with the machine resting on its original side.
-    const b=this.board
-    if(b?.pickup&&state.vehicles[b.id]){
-      const v=state.vehicles[b.id]={...state.vehicles[b.id],tip:b.pickup.tip}
-      delete v.ride;delete v.bank
-      state.p=b.p.slice()
-    }
-    return state
+  snapshot(encodeInfected){
+    return survivorSnapshot(this,encodeInfected)
   }
   relocate(start,{shared=false}={}){
     cancelLift(this)
@@ -526,7 +461,7 @@ export class Game extends Survival{
     }
     this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     noteTapes(this)
-    this.marker=this.route=this.routePlan=null;this.ready=false
+    this.marker=this.route=this.routePlan=this.resumeRoute=null;this.ready=false
     const previous=this.space
     this.space=new Space(this.clock,previous.panelPhase);this.space.open=previous.open
     if(shared){

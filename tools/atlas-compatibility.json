@@ -4,5 +4,5 @@
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Some commercial blocks in Chinese, Russian and Arabic cities change their footprints, floors and window addresses. Earlier roundabout changes can also move streets, footpaths, nearby plots and parking. Keep native backups with their original build. Open older local runs only as separate copies, then check the player, nearby supplies and parked vehicles. The save schema is unchanged. Multiplayer peers need matching builds."
+  "review": "Some commercial blocks in Chinese, Russian and Arabic cities change their footprints, floors and window addresses. Earlier roundabout changes can also move streets, footpaths, nearby plots and parking. Keep native backups with their original build. Open older local runs only as separate copies, then check the player, nearby supplies and parked vehicles. The save schema is unchanged. Multiplayer peers need matching builds. Navigation can now store the route request and cursor. Resuming regenerates directions. Alternate lake stages use a separate atlas-only schema."
 }

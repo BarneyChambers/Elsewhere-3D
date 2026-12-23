@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {gzipSync} from 'node:zlib'
+import {usableRoute} from '../Elsewhere/src/routing.js'
 import {Atlas,FieldMap,coordinates,atlasPosition,mapReference} from '../src/map.js'
 import {mapPlaces,relativePlace} from '../src/map-controls.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
@@ -63,17 +67,22 @@ test('map labels isolate long names and preserve signs without displaying negati
   assert(coordinates([-.095,-35000.521],2).includes('X -0.10 m  Y -35000.52 m'))
 })
 
-test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
-  const nodes={where3d:{},atlasActions:{}},sent=[]
+function atlasHost(t,globals={}){
+  const nodes={where3d:{},atlasActions:{},atlas:{}}
   let receive
   for(const [key,value] of Object.entries({
-    document:{getElementById:id=>nodes[id]},
+    ...globals,document:{getElementById:id=>nodes[id]},
     addEventListener:(name,call)=>{if(name==='message')receive=call}
   })){
     const old=Object.getOwnPropertyDescriptor(globalThis,key)
     t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
     globalThis[key]=value
   }
+  return {nodes,receive:e=>receive(e)}
+}
+
+test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
+  const {nodes,receive}=atlasHost(t),sent=[]
   const atlas=new Atlas({game:{seed:'Field',snapshot:()=>({seed:'Field'})}})
   const source={postMessage:q=>sent.push(q)}
   atlas.frame={contentWindow:source}
@@ -92,9 +101,124 @@ test('the embedded atlas requires a matching generator before enabling travel or
   assert.match(nodes.atlasActions.innerHTML,/Travel to centre/)
   assert.equal(sent.length,1)
   assert.equal(sent[0].generator,GENERATOR_ID)
+  const select=(seed,revision,lakeStage='current')=>receive({source,data:{
+    source:'elsewhere-atlas',seed,revision,lakeStage,x:1,y:2,generator:GENERATOR_ID
+  }})
+  select('Other',2)
+  select('Field',3)
+  select('Field',3)
+  assert.equal(sent.length,2)
+  assert.equal(sent[1].revision,3)
+  assert.equal(sent[1].progress.seed,'Field')
+  select('Field',4,'high')
+  assert.equal(atlas.view,null)
+  assert.equal(sent.length,2)
+  select('Field',5)
+  assert.equal(sent[2].revision,5)
   view('different')
   assert.equal(atlas.view,null)
   assert.equal(nodes.atlasActions.innerHTML,'')
+})
+
+// Run the pinned viewer's own bridge with the real game host, independent
+// of a browser. Delay replies to exercise an A → B → A load between them.
+test('the pinned atlas previews edits and keeps file progress separate from the live survivor',async t=>{
+  const source=readFileSync(new URL('../Elsewhere/app/embedded.js',import.meta.url),'utf8')
+  const {nodes,receive}=atlasHost(t,{
+    location:{protocol:'file:'},GAME_FILES:{atlas:gzipSync(source).toString('base64')}
+  })
+  const replies=[],handlers={},controls=[],overlay=[]
+  const parent={postMessage:data=>receive({source:child,data:structuredClone(data)})}
+  const child={parent,postMessage:data=>replies.push(structuredClone(data))}
+  const box={getBoundingClientRect:()=>({left:720,right:80,height:56})}
+  const bar={...box,firstElementChild:box,children:[box]}
+  const frame={dataset:{},contentWindow:child,closest:()=>nodes.atlas,
+    getBoundingClientRect:()=>({width:960,left:0,right:960})}
+  nodes.atlas.querySelector=q=>q==='iframe'?frame:q==='.atlasbar'?bar:q==='#where3d'?box:{focus:()=>controls.push(q)}
+  const state={seed:'Field & Lake',x:210.2537,y:-150.6228,z:14.9}
+  let nonce=0,closed=0
+  const game={seed:state.seed,snapshot:()=>({seed:game.seed,p:[13,19],nonce:++nonce})}
+  const atlas=new Atlas({game,close:()=>closed++})
+  await atlas.show(state.seed,[state.x,state.y],state.z)
+  assert.equal(frame.dataset.atlas,'1')
+  assert.equal(frame.dataset.survivor,game.seed)
+  assert.equal(frame.dataset.link,'')
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(frame.dataset.viewport)),
+    {seed:game.seed,x:'210.2537',y:'-150.6228',z:'14.9'})
+  assert.equal(frame.srcdoc,source)
+  assert(!nodes.atlas.innerHTML.includes(game.seed))
+
+  const body={classList:{contains:()=>false}},map={style:{},focus:()=>controls.push('map')}
+  const listen=(name,fn)=>handlers[name]=fn
+  const seed={value:game.seed,addEventListener:listen}
+  const inputs={seed,'share-view':{},'seed-form':{requestSubmit(){state.seed=seed.value;bridge.worldChanged()}}}
+  const scene={window:child,frame,GENERATOR_ID,usableRoute,state,journey:null,travelMode:'walk',map,routeMode:false,active:'',
+    lookupWorld:{lakeStage:'current'},worldProgress:null,screen:p=>p,jumpTo:(x,y,z)=>Object.assign(state,{x,y,z}),
+    addEventListener:listen,requestAnimationFrame:fn=>fn(),ResizeObserver:class{observe(){} disconnect(){}},
+    vp:{insertBefore:el=>overlay.push(el)},$:id=>inputs[id],
+    document:{body,activeElement:body,createElement:()=>({style:{}}),head:{append(){}},
+      documentElement:{style:{setProperty(){}},classList:{toggle(){}}}}}
+  const bridge=runInNewContext(frame.srcdoc+'\nconnectAtlas(frame)',scene)
+  const deliver=data=>handlers.message({source:parent,data})
+  bridge.worldChanged()
+  bridge.sync()
+  assert.deepEqual(controls,['map'])
+  const stale=replies.shift()
+  assert.throws(()=>bridge.progress(),/Waiting for the survivor/)
+  for(const value of ['Pine',game.seed]){
+    seed.value=value
+    handlers.input()
+    assert.match(nodes.atlasActions.innerHTML,/Preview seed/)
+    assert.doesNotMatch(nodes.atlasActions.innerHTML,/pinAtlas/)
+    assert.equal(atlas.destination(),null)
+    const command=replies.shift()
+    assert.equal(command.action,'applySeed')
+    deliver(command)
+    assert.equal(atlas.current().seed,value)
+    assert.match(nodes.atlasActions.innerHTML,value===game.seed?/Travel to centre/:/Play at centre/)
+  }
+  deliver(stale)
+  assert.throws(()=>bridge.progress(),/Waiting for the survivor/)
+  assert(overlay[0].hidden)
+  const fresh=replies.shift()
+  assert.equal(fresh.revision,3)
+  deliver(fresh)
+  assert.equal(bridge.progress().nonce,2)
+  assert.equal(overlay[0].hidden,false)
+  scene.worldProgress={seed:game.seed,nonce:88}
+  assert.equal(bridge.progress().nonce,88)
+  scene.journey=runInNewContext("({mode:'indoor',p:[[1,2]],legs:[{},{}]})")
+  bridge.sync()
+  assert.match(nodes.atlasActions.innerHTML,/Follow route/)
+  const pinned=atlas.current()
+  assert.equal(Object.getPrototypeOf(pinned.plan),Object.prototype)
+  assert.notEqual(pinned.journey,scene.journey.p)
+  assert.equal(pinned.journey,pinned.plan.p)
+  atlas.send('focus',{x:144,y:-210})
+  deliver(replies.shift())
+  assert.deepEqual([atlas.current().x,atlas.current().y,atlas.current().z],[144,-210,17.4])
+
+  const key=(key,extra={})=>handlers.keydown({target:map,key,preventDefault(){},stopImmediatePropagation(){},...extra})
+  key('Tab')
+  key('Tab',{shiftKey:true})
+  assert.deepEqual(controls,['map','[data-do="travel"]','[data-do="close"]'])
+  scene.routeMode=true
+  key('Escape')
+  scene.routeMode=false
+  key('Escape',{target:{matches:()=>true}})
+  key('Escape',{repeat:true})
+  assert.equal(closed,0)
+  key('Escape')
+  assert.equal(closed,1)
+
+  // Until the next paint the host's buttons still describe the old stage.
+  scene.lookupWorld.lakeStage='low'
+  bridge.worldChanged()
+  assert.equal(atlas.destination(),null)
+  bridge.sync()
+  assert.equal(atlas.view,null)
+  assert.equal(nodes.atlasActions.innerHTML,'')
+  assert.equal(replies.length,0)
 })
 
 

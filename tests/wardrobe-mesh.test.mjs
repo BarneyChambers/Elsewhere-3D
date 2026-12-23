@@ -461,6 +461,78 @@ test('the healthy wardrobe body is the only visible player skin before and after
   }
 })
 
+test('both denim cuts stay under the moving field jacket at the back without shifting either boot',async()=>{
+  for(const [model,name] of ['hiker','female-mechanic'].entries()){
+    const {scene,mesh,sk,animations}=await rig(name),mixer=new AnimationMixer(scene)
+    const {clips,fit}=motionClips(animations,sk,name,true)
+    const {state,traits}=identity(starterDNA(name))
+    const dressed=name==='hiker'?state:equip(state,'fieldJacket')
+    const tailor=new Tailor(sk,model,0,state.seed)
+    const hem=tailor.fit('Hips',0,cuts.fieldJacket[1],0).multiplyScalar(.001)
+    const torso=new Set(['Hips','Spine02','Spine01','Spine'].map(j=>tailor.joints[j]))
+    for(const id of ['jeans','skinnyJeans'])for(const lod of [0,1,2]){
+      const worn=equip(dressed,id),opts={lod,traits,skinned:true},label=[name,id,lod].join('/')
+      fit(worn,traits)
+      const geo=mesh.geometry=outfitMesh(sk,model,worn,opts)
+      const offset=id=>{
+        tailor.start(worn.items.find(g=>g.id===id))
+        return Math.fround(tailor.offset)
+      }
+      const jeans=offset(id),jacket=offset('fieldJacket'),boots=offset('workBoots')
+      // Keep the same trouser cut on both sides of the comparison. Its
+      // cuff determines how the boot shaft joins the leg.
+      const bootData=({attributes:{uv,position,skinIndex,skinWeight}})=>{
+        const data=[]
+        for(let i=0;i<uv.count;i++)if(uv.getY(i)===boots){
+          for(const a of [position,skinIndex,skinWeight])
+            for(let k=0;k<a.itemSize;k++)data.push(a.array[i*a.itemSize+k])
+        }
+        return data
+      }
+      const bare=outfitMesh(sk,model,remove(worn,'jacket'),opts)
+      const a=bootData(geo),b=bootData(bare)
+      assert(a.length&&a.length===b.length&&a.every((v,i)=>v===b[i]),label+' boot fit')
+      bare.dispose()
+
+      // The rig origins differ. Cast from the actual rear denim towards
+      // the jacket's back panel, excluding the sleeves and tool belt.
+      const {position,uv,skinIndex}=geo.attributes,index=geo.index.array
+      const points=new Map(),rear=[],shell=[]
+      for(let i=0;i<position.count;i++){
+        const key=uv.getY(i)
+        if(key===jacket&&torso.has(skinIndex.getX(i)))points.set(i,new Vector3())
+        if(key===jeans&&position.getY(i)>hem.y&&position.getZ(i)<hem.z){
+          const p=new Vector3()
+          points.set(i,p)
+          rear.push(p)
+        }
+      }
+      for(let i=0;i<index.length;i+=3)if(uv.getY(index[i])===jacket){
+        const a=points.get(index[i]),b=points.get(index[i+1]),c=points.get(index[i+2])
+        if(a&&b&&c)shell.push([a,b,c])
+      }
+      assert(rear.length&&shell.length,label)
+      const ray=new Ray(new Vector3(),new Vector3(0,0,-1)),hit=new Vector3()
+      for(const clip of [clips.Standing,clips.walk,clips.Sprint_Loop]){
+        const action=mixer.clipAction(clip).play()
+        for(const phase of [0,.25,.5,.75]){
+          mixer.setTime(clip.duration*phase)
+          scene.updateMatrixWorld(true)
+          for(const [i,p] of points)mesh.applyBoneTransform(i,p.fromBufferAttribute(position,i)).applyMatrix4(mesh.matrixWorld)
+          for(const p of rear){
+            ray.origin.copy(p)
+            assert(shell.some(([a,b,c])=>ray.intersectTriangle(a,b,c,false,hit)&&hit.z<p.z-.001),
+              label+' '+clip.name+' '+phase+' rear denim exposed')
+          }
+        }
+        action.stop()
+      }
+      geo.dispose()
+    }
+    mixer.uncacheRoot(scene)
+  }
+})
+
 test('short coats have a continuous fabric back, an open vent and hems driven by the thighs',()=>{
   for(const id of ['raincoat','parka'])for(const lod of [0,1,2]){
     const state=equip({...dress(1),items:[]},id)

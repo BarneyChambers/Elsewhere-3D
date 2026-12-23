@@ -4,6 +4,12 @@ import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {hash} from '../Elsewhere/src/math.js'
 import {saveReference} from './save-status.js'
 
+// The sector stream, host and physics currently model the normal waterline.
+export function requireGameWorld(data){
+  if(data.lakeStage && data.lakeStage!=='current')
+    throw Error('Open this lake stage in Elsewhere. The 3D game requires the current water level.')
+}
+
 export const gameFormat='elsewhere3d/2'
 export const mapChanged=state=>state?.savedGenerator!==undefined&&state.savedGenerator!==GENERATOR_ID
 

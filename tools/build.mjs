@@ -46,14 +46,9 @@ export async function compile({lightingCheck=false,textPreview}={}){
   const [worker,game,raster,tailor]=await Promise.all([
     bundle('src/worker.js',textPreview),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js',textPreview),
     bundle('src/textures-worker.js',textPreview),bundle('src/wardrobe/fit-worker.js',textPreview)])
-  const original=read('Elsewhere/Elsewhere.html')
-  const anchor='const defaultLayers = {'
-  if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
-  const link='new URLSearchParams(cameraHash.slice(1))'
-  if(!original.includes(link))throw Error('Check the Elsewhere location reader')
-  if(!original.includes('const url = shareViewLink('))throw Error('Check the Elsewhere view link integration')
-  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
-    .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
+  // The viewer owns the iframe protocol. Package its own HTML so
+  // exported HTML still opens as the standalone viewer outside the game.
+  const atlas=read('Elsewhere/Elsewhere.html')
   const art={picture:'epic',title:'word',armory:'armory',touring:'touring',wildlife:'wildlife'}
   // The old pack sheets remain in the source art archive. Exclude them
   // from both CSS and the generic texture loader in the offline game.

@@ -304,6 +304,18 @@ function checkActors(s,checked,wounds){
 
 function checkWorld(s){
   if(s.marker!=null)check(point(s.marker),'waypoint')
+  if(s.navigation!==undefined){
+    const n=s.navigation
+    check(record(n)&&point(s.marker)&&point(n.origin)&&typeof n.regional==='boolean'&&
+      ['walk','drive','cycle','wheelchair','park','transit','stepTransit','parkTransit','stepParkTransit'].includes(n.mode)&&
+      integer(n.cursor)&&Object.keys(n).every(k=>['origin','mode','cursor','regional','floors','stops'].includes(k)),'directions')
+    if(n.floors!==undefined)check(['walk','wheelchair'].includes(n.mode)&&record(n.floors)&&
+      Object.keys(n.floors).length===2&&[-1,0,1].includes(n.floors.startLevel)&&
+      [-1,0,1].includes(n.floors.endLevel),'destination floor')
+    check(n.stops===undefined?n.cursor===0:
+      Array.isArray(n.stops)&&n.stops.length<=256&&n.cursor<n.stops.length&&
+      n.stops.every(k=>typeof k==='string'&&k.length<=4096),'journey stops')
+  }
   if(s.route!=null)check(list(s.route,'route').every(point),'route')
   if(s.floor!=null)check(id(s.floor.id)&&(Number.isFinite(s.floor.y)||Number.isFinite(s.floor.above)),'saved floor')
   if(s.mission!=null){

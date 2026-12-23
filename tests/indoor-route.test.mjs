@@ -100,3 +100,47 @@ test('the public tower gallery clears the mast, lift enclosure and parapets at f
   assert.equal(plan.legs[1].metres,365)
   follow(world,plan)
 })
+
+test('field map accepts a vertical-only lift and reload keeps the deck above the lobby',async t=>{
+  const {planRoute}=await import('../Elsewhere/src/routing.js')
+  const {atDestination,restoreDirections}=await import('../src/itinerary.js')
+  const {validateSurvivor}=await import('../src/survivor-save.js')
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  globalThis.document={getElementById:()=>null}
+  const world=new World('Survey-ad0c9d70')
+  const bay=coastalPlaces(world).find(t=>t.id==='bay')
+  const site=world.landmarkSites(bay).find(f=>f.type==='observation_tower')
+  const q=basis(site.p,site.feature.design.axis)
+  const lift=planIndoor(world,q(6,0),q(-10,-9),{mode:'wheelchair',endLevel:1}).legs[1]
+  const start={seed:world.seed,p:lift.from.p,town:'Tower',centre:lift.from.p,yaw:0}
+  const game=new Game(start,{mode:'explore'})
+  game.marker=lift.to.p.slice()
+  const app={game,panelId:'map',world:{ask:async(op,r)=>{
+    assert.equal(op,'route')
+    return planRoute(world,r.a,r.b,r,'field')
+  }}}
+  const map=app.map=new FieldMap(app)
+  map.mode='wheelchair';map.floorTarget=1
+  await map.navigate()
+  assert.equal(currentJourney(game).p.length,1)
+  assert.equal(currentJourney(game).legs[1].metres,365)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(game.snapshot())))
+  assert.equal(saved.navigation.floors.endLevel,1)
+  assert.equal(saved.navigation.mode,'wheelchair')
+  assert.throws(()=>validateSurvivor({...saved,navigation:{...saved.navigation,cursor:99}}))
+  const resumed=new Game(start,{saved})
+  assert.equal(atDestination(resumed),false)
+  assert.equal(await restoreDirections(resumed,{ask:()=>null}),false)
+  assert.equal(atDestination(resumed),false)
+  const retry={game:resumed,panelId:'map',world:{ask:()=>null}}
+  retry.map=new FieldMap(retry)
+  assert.equal(retry.map.floorTarget,1)
+  await retry.map.navigate()
+  assert.equal(atDestination(resumed),false)
+  assert.equal(validateSurvivor(resumed.snapshot()).navigation.floors.endLevel,1)
+  assert.equal(await restoreDirections(resumed,app.world),true)
+  resumed.updateGuidance()
+  assert.match(resumed.directions.text,/Lift/)
+  assert.equal(currentJourney(resumed).endLevel,1)
+})

@@ -569,6 +569,10 @@ The [map integration](Geography.md) uses the pinned [Elsewhere submodule](https:
 
 **Load file** offers to open the survivor as a separate copy. This also works for a backup exported before death. **Explore world only** starts a fresh character at the file’s map location. If the map opens but the survivor data is incompatible, you can choose to explore or cancel. Your existing survivors stay intact.
 
+The game saves your destination, floor, travel mode and position in a journey. When you resume, it checks the route against the map before restoring directions. If a transfer changed or the route cannot be rebuilt, the pin stays in place. Open the field map to replan. Earlier backups may only contain a pin or street line.
+
+The atlas can open low and high lake surveys. These use different shorelines. Open them in Elsewhere and keep the current lake stage for 3D games.
+
 **Export save** suggests a filename starting with **Elsewhere-3D-backup-** followed by the UTC date, time and a short code for the run or copy. The file includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. **New game → Export latest save** shows the saved world and survivor for review before downloading. The seed field only affects a new start.
 
 A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
