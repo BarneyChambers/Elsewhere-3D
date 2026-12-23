@@ -41,7 +41,7 @@ function stencil(m,slot,q,u,y,d,ink){
 
 // p is on the floor. Positive normal(u) faces the approach. Physical
 // protection and guards belong to the room, never to the search target.
-export function reserve(tile,branch,slot,p,y,u){
+export function reserve(tile,branch,slot,p,y,u,marks){
   if(!tile.owns(p))return
   const {id,depth,type,code}=branch
   const [name,mark,w,d,h,shell=services[type]]=cases[slot]
@@ -74,7 +74,7 @@ export function reserve(tile,branch,slot,p,y,u){
   stencil(m,slot,q,u,y+h+.004,d,ink)
   const plate=w*.46
   box(m,0,h*.24,z+.006,plate+.03,h*.3,.021,rubber)
-  tile.label(q(0,z+.02),u,y+h*.27,plate,h*.24,code+'  '+mark,rubber,1,{ink,glow:deep})
+  tile.label(q(0,z+.02),u,y+h*.27,plate,h*.24,code+'  '+(marks?.[slot]??mark),rubber,1,{ink,glow:deep})
   if(final){
     // One to four illuminated seal bars. The last two grades mark the
     // deep reserve and use the same colour as the case's locking straps.

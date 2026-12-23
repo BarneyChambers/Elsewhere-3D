@@ -3,6 +3,8 @@ import {T,span} from './mesh.js'
 import {installMachine} from './underworld-machinery.js'
 import {buildShelter} from './venues/bunker.js'
 import {reserve} from './underworld-reserves.js'
+import {stationStyle} from './station-styles.js'
+import {serviceSigns} from './underworld-works.js'
 
 export const works={
   bunker:['CIVIL DEFENCE','DORMITORIES','SHELTER',0x397a62],
@@ -15,6 +17,8 @@ export const works={
 const iron=0x263335,cream=0xe5dec5,red=0x99372c,yellow=0xe9ac31,slate=0x59605b
 const fire=0xff6229,safe=0x17614f
 const mouths=x=>[x-1.5,x+1.5]
+// Keep the minus sign, number and SI unit together after Arabic lettering.
+const metres=(guide,n)=>(guide.lang==='ar'?'\u200e':'')+n+' m'
 
 // The atlas owns both the site and its grade. The interior uses a local
 // frame with x forward along the line and z away from the rails.
@@ -29,7 +33,10 @@ export function buildBranch(tile,f){
   const frame=branchFrame(f),{q,u,v,branch:b,top,mid,low}=frame
   if(!hits(tile.box,pad(bounds([q(-17,4),q(-17,99),q(69,4),q(69,99)]),1)))return
   const m=tile.base,n=tile.near,owns=(x,z)=>tile.owns(q(x,z))
-  const [name,section,store,colour]=works[b.type]
+  const guide=stationStyle(tile,f.underworld.id,b.portals[0].p).words.below
+  const terms=serviceSigns[guide.lang]
+  const [site,,,colour]=works[b.type]
+  const [name,section,store]=terms.sites?.[b.type]??works[b.type]
   const clean=b.type==='lab',wet=b.type==='drain'
   const wall=clean?0xb0b4aa:wet?0x737e79:0x8a8576,finish=clean?T.wallTile:T.precast
   const ink=clean?0xbdecff:wet?0xbaf8e4:0xffdda3
@@ -38,7 +45,7 @@ export function buildBranch(tile,f){
   function floor(p,structure,clearance,detail){
     const box=bounds(p),id=b.id+'/floor'+serial++
     if(hits(tile.box,box))tile.underground.push({id,box,p,kind:'metro',stacked:true,
-      structure,clearance,branch:b.id,code:b.code,datum:top,site:name,...(b.type==='bunker'&&{bunker:true,...detail})})
+      structure,clearance,branch:b.id,code:b.code,datum:top,site,...(b.type==='bunker'&&{bunker:true,...detail})})
   }
   // One sector owns each static element. Floor polygons also reach the
   // other side of a sector seam so that a step never snaps up to daylight.
@@ -128,7 +135,7 @@ export function buildBranch(tile,f){
   function machine(x,z,y,zone,i,flip=false){
     if(!owns(x,z))return
     const p=q(x,z),axis=flip?[-u[0],-u[1]]:u,large=zone==='plant'
-    installMachine(tile,b,p,y,axis,zone,i)
+    installMachine(tile,b,p,y,axis,zone,i,guide.lang)
     tile.obstacle(p,axis,large?5:3.5,large?3.5:1.8,y,large?4.4:2.4)
   }
   function guards(key,y,points){
@@ -142,21 +149,21 @@ export function buildBranch(tile,f){
     const p=middle(a,c)
     if(tile.owns(p))m.flat(p,unit(sub(c,a)),y+.041,dist(a,c),width,tint,T.mark)
   }
-  const kit={...frame,tile,box,room,guards,fence,lamp,panel,flight,machine,stripe,owns,colour,name,section,store}
+  const kit={...frame,tile,guide,terms,box,room,guards,fence,lamp,panel,flight,machine,stripe,owns,colour,name,section,store}
   const first=tile.solids?.length
   service(kit)
   lowerWorks(kit)
   if(b.type==='bunker')buildShelter(kit)
   if(tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].branch=b.id
   for(const [slot,x,z,y] of [['aid',-4,34,mid],['supply',49,62,mid],['arsenal',60,27,low],['relic',60,33,low]])
-    reserve(tile,b,slot,q(x,z),y,b.side===1?v:v.map(t=>-t))
+    reserve(tile,b,slot,q(x,z),y,b.side===1?v:v.map(t=>-t),terms.marks)
   // Every site has a different vertical datum. Only the booked amount
   // below this particular bore determines the reserve class.
-  if(owns(26,64.78))panel(26,64.78,mid+2.7,3.63,.51,'↓    '+store+'   −'+(top-low)+' m','n',red)
+  if(owns(26,64.78))panel(26,64.78,mid+2.7,3.63,.51,'↓    '+store+'   '+metres(guide,'−'+(top-low)),'n',red)
 }
 
 function service(k){
-  const {tile,q,u,v,branch:b,mid:y,room,lamp,panel,flight,machine,guards,box,owns,stripe,colour,name,section}=k
+  const {tile,guide,terms,q,u,v,branch:b,mid:y,room,lamp,panel,flight,machine,guards,box,owns,stripe,colour,name,section}=k
   const {base:m,near:n}=tile,front=[],yard=b.type==='depot'||b.type==='military'
   for(const [i,gate] of b.portals.entries()){
     const x=52*i,h=gate.y
@@ -176,8 +183,8 @@ function service(k){
       }
       for(let i=0;i<7;i++)box(x-.94+i*.32,5.61,h+.009,.16,.016,.61,iron,T.drain,n)
     }
-    panel(x,4.33,h+2.56,2.74,.47,'STAFF ONLY   /   '+b.code,'n',red)
-    panel(x,5.91,h+2.57,2.17,.43,'↑   TRACKS','s',safe)
+    panel(x,4.33,h+2.56,2.74,.47,guide.rooms.staff+'   /   '+b.code,'n',red)
+    panel(x,5.91,h+2.57,2.17,.43,'↑   '+terms.tracks,'s',safe)
     lamp(x,8,h+2.94,true,v)
     stripe(q(x+1.14,5.4),q(x+1.14,12),h)
     guards('mouth'+i+'-',h,[[x-.69,9.3],[x+.7,11.1]])
@@ -196,7 +203,7 @@ function service(k){
     room(x-2,40,x+2,48,y,3.2,{n:true,s:true})
     lamp(x,44,y+2.99,x===47,v)
     panel(x,39.8,y+3.34,3.96,.57,section+'    ↓','n',colour)
-    panel(x,48.19,y+3.41,3.53,.54,'↑   RAIL ACCESS','s',safe)
+    panel(x,48.19,y+3.41,3.53,.54,'↑   '+terms.rail,'s',safe)
   }
   panel(26,39.8,y+1.74,7.57,.91,b.code+'     /     '+name,'n')
   for(let x=-4;x<=56;x+=12){
@@ -250,14 +257,14 @@ function service(k){
     for(let x=2;x<=50;x+=8)n.beam(at(q(x-.11,z),y+6.18),at(q(x+.11,z),y+6.18),.29,iron,T.metal,10)
   }
   panel(.19,56.5,y+2.55,9.4,1.38,name,'e',colour)
-  panel(51.81,56.5,y+1.84,6.4,1.06,'LEVEL  01    /    '+b.code,'w')
+  panel(51.81,56.5,y+1.84,6.4,1.06,terms.level+'  01    /    '+b.code,'w')
   for(const x of [24.5,27.5])stripe(q(x,49),q(x,65),y,.12)
   guards('works',y,[[4,53],[3,61],[7,54],[9,58],[14,56],[17,60],[21,54],[25,53],[27,59],[28,51],
     [32,62],[34,57],[35,51],[38,56],[45,59],[48,62],[49,56],[47,52]])
 }
 
 function lowerWorks(k){
-  const {tile,q,u,v,branch:b,low:y,mid,room,lamp,panel,flight,machine,guards,box,owns,stripe,colour,store}=k
+  const {tile,guide,terms,q,u,v,branch:b,low:y,mid,room,lamp,panel,flight,machine,guards,box,owns,stripe,colour,store}=k
   const count=b.depth/8-1,exit=count%2?83:61
   for(let i=0;i<count;i++){
     const reverse=i%2,last=i===count-1,x=reverse?30:26,h=mid-8*(i+1),z=reverse?61:83
@@ -270,14 +277,14 @@ function lowerWorks(k){
     })
     lamp(x,z+2,h+2.91,!last)
     panel(x,z+(reverse?.19:3.81),h+1.47,3.34,.61,
-      'B'+(i+2)+'     /    '+(last?'SECURITY':'−'+(16+i*8)+' m'),reverse?'s':'n',last?red:iron)
+      'B'+(i+2)+'     /    '+(last?terms.security:'−'+(16+i*8)+' m'),reverse?'s':'n',last?red:iron)
     guards('turn'+i+'-',h,[[x-1,z+1],[x+1,z+3]])
   }
   room(-8,44,-4,exit,y,3.2,{n:true,s:true})
   for(let z=48;z<exit;z+=8)lamp(-6,z,y+2.96,z%16===0,v)
   for(const x of [-5,4,12,20])lamp(x,exit+2,y+2.93,x===12)
-  panel(-7.8,exit+2,y+1.54,3.04,.65,'SECURITY     '+b.code,'e',red)
-  panel(-6,exit+3.8,y+1.67,3.12,.49,'STAIRS    /    26 m','n',safe)
+  panel(-7.8,exit+2,y+1.54,3.04,.65,terms.security+'     '+b.code,'e',red)
+  panel(-6,exit+3.8,y+1.67,3.12,.49,terms.stairs+'    /    '+metres(guide,26),'n',safe)
   for(const z of [exit+.64,exit+3.36])stripe(q(-5,z),q(24,z),y,.09,red)
   guards('patrol',y,[[-6,49],[-5,55],[1,exit+1],[10,exit+2],[18,exit+3]])
   // The return run passes beneath the live service floor. The intake
@@ -300,8 +307,8 @@ function lowerWorks(k){
   guards('inner',y,[[5,20],[12,21],[16,25],[19,29],[21,31],[24,34],[30,20],[28,19],
     [7,40],[14,39],[19,41],[28,40],[33,39]])
   for(const z of [20,40]){
-    panel(3.83,z,y+3.39,3.67,.5,z===20?'01   /   INTAKE':'02   /   EXHAUST','w',colour)
-    panel(36.18,z,y+3.38,3.58,.53,'↑   RETURN','e',safe)
+    panel(3.83,z,y+3.39,3.67,.5,z===20?'01   /   '+terms.intake:'02   /   '+terms.exhaust,'w',colour)
+    panel(36.18,z,y+3.38,3.58,.53,'↑   '+terms.back,'e',safe)
     stripe(q(4,z-.97),q(36,z-.97),y)
     stripe(q(4,z+.97),q(36,z+.97),y)
   }
@@ -320,8 +327,8 @@ function lowerWorks(k){
     }
     box(47,30,y+2.36,.67,.39,2.64,iron)
   }
-  panel(46.78,30,y+2.91,5.83,.77,'RESTRICTED    /    '+b.code,'w',red)
-  panel(47.24,30,y+2.91,3.64,.55,'↑    EXIT','e',safe)
+  panel(46.78,30,y+2.91,5.83,.77,terms.restricted+'    /    '+b.code,'w',red)
+  panel(47.24,30,y+2.91,3.64,.55,'↑    '+guide.exit,'e',safe)
   panel(62.82,30,y+2.42,9.56,1.14,store+'    /    '+b.code,'w',colour)
   for(const z of [20,30,40])lamp(41.5,z,y+4.97,z===30,v)
   for(const z of [24,36])for(const x of [51,56,60]){

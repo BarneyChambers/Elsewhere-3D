@@ -10,7 +10,7 @@ const lampWhite=0xf4f0c8,orange=0xcf6a2c
 // All five floors share the lower security gallery's surveyed level.
 // The original reserve and escape routes remain outside the blast door.
 export function buildShelter(k){
-  const {tile,branch:b,q,u,v,room,box,stripe,panel,lamp,owns,low:y}=k
+  const {tile,guide,terms,branch:b,q,u,v,room,box,stripe,panel,lamp,owns,low:y}=k
   const {base:m,near:n}=tile
   const id=b.id+'/shelter',a=q(40.66,44),c=q(42.34,44)
   const first=tile.solids?.length
@@ -39,8 +39,8 @@ export function buildShelter(k){
       box(41.5+side*2.79,z,y+.96,1.62,.5,.32,signal,T.enamel)
     }
   }
-  panel(41.5,43.62,y+2.94,6.87,.91,'BUNKER    /    '+b.code,'n',red)
-  panel(41.5,44.51,y+2.76,2.94,.47,'↑   EXIT','s',vault)
+  panel(41.5,43.62,y+2.94,6.87,.91,terms.bunker+'    /    '+b.code,'n',red)
+  panel(41.5,44.51,y+2.76,2.94,.47,'↑   '+guide.exit,'s',vault)
   lamp(41.5,43.17,y+4.05)
   lamp(41.5,47,y+3.25)
   for(const x of [38.3,44.7]){
@@ -57,7 +57,7 @@ export function buildShelter(k){
   const fixture=(key,type,name,x,z,h)=>tile.fixtures.push({id:id+'/'+key,type,name,p:q(x,z),y:y+h})
   // Two tiers of tubular bunks. The lower mattress of each stack can
   // be used for sleep from the cross aisles on either side of the bed.
-  panel(41.5,50.19,y+3.46,5.97,.61,'DORMITORY   /   24','s',blue)
+  panel(41.5,50.19,y+3.46,5.97,.61,terms.dorm+'   /   24','s',blue)
   for(const side of [-1,1])for(let j=0;j<6;j++){
     const x=41.5+side*4,z=53+j*3.46
     if(!owns(x,z))continue
@@ -80,9 +80,9 @@ export function buildShelter(k){
     for(const x of [38.5,44.5])lamp(x,z,y+3.98,false,v)
     if(owns(41.5,z))box(41.5,z,y+4.095,12.86,.241,.28,vault)
   }
-  panel(47.823,55,y+3.34,3.53,.64,'MESS','w',orange)
-  panel(47.823,69,y+3.34,3.53,.64,'RADIO','w',blue)
-  panel(41.5,71.82,y+3.34,5.91,.68,'WATER   /   AIR','n',blue)
+  panel(47.823,55,y+3.34,3.53,.64,terms.mess,'w',orange)
+  panel(47.823,69,y+3.34,3.53,.64,terms.radio,'w',blue)
+  panel(41.5,71.82,y+3.34,5.91,.68,terms.water+'   /   '+terms.air,'n',blue)
   // Mess tables, green enamel benches, mugs and dotted plate settings.
   for(const x of [51.5,56,60.5])for(const z of [53.5,60.5]){
     if(!owns(x,z))continue
@@ -98,7 +98,7 @@ export function buildShelter(k){
     }
     lamp(x,z,y+3.95)
   }
-  panel(62.796,57,y+2.31,6.83,.71,'FIELD KITCHEN','w',orange)
+  panel(62.796,57,y+2.31,6.83,.71,terms.kitchen,'w',orange)
   for(const x of [51.4,60.1]){
     if(!owns(x,66.1))continue
     obstacle(x,66.1,3.03,1.12,1.879)
@@ -134,7 +134,7 @@ export function buildShelter(k){
     fixture('water','water','Fill bottle at filter',41.5,78.2,1.315)
   }
   for(const x of [37,41.5,46,51,56,61])lamp(x,75,y+3.93)
-  panel(41.5,80.817,y+2.26,2.771,.583,'WATER','n',blue)
+  panel(41.5,80.817,y+2.26,2.771,.583,terms.water,'n',blue)
   // Conceal outlines of bunks, machinery and walls together with the floor.
   if(tile.solids)for(let i=first;i<tile.solids.length;i++)tile.solids[i].refuge=id
 }
