@@ -1,5 +1,6 @@
 import {items,recipesFor,recipeFor} from './items.js'
 import {trades} from './trade-goods.js'
+import {offcuts} from './wardrobe/offcuts.js'
 import {needlework,sewAtTable,sewingPatterns,patternGroup} from './wardrobe/pattern-book.js'
 import {stations,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
@@ -18,8 +19,9 @@ const nutrients=[
   ['injury','Injury relief','cross'],['strain','Strain relief','cross'],['stress','Stress relief','cross']
 ]
 export function benefitLine(i,guide=false){
-  if(i.salvage)return '<div class="benefits salvageParts" aria-label="Recovered materials"><strong>Yields</strong>'+
-    Object.entries(i.salvage).map(([id,n])=>{
+  const recovery=i.salvage??(guide&&offcuts[i.id])
+  if(recovery)return '<div class="benefits salvageParts" aria-label="Recovered materials"><strong>'+(i.salvage?'Yields':'Unpick a spare')+'</strong>'+
+    Object.entries(recovery).map(([id,n])=>{
       const label=`<span>${stamp(id)}${esc(items[id].name)} × ${n}</span>`
       return guide?`<button class="invButton" data-piece="${id}">${label}</button>`:label
     }).join('')+'</div>'

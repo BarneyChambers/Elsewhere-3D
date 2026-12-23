@@ -32,11 +32,12 @@ import {canTrade,saleProduct} from '../src/stock/merchants.js'
 import {foodRates,menus,regionalTables,cuisines} from '../src/stock/regional-food.js'
 
 import {sewingTables,sewingPatterns,needlework,sewAtTable,patternGroup} from '../src/wardrobe/pattern-book.js'
+import {offcuts} from '../src/wardrobe/offcuts.js'
 import {textiles} from '../src/wardrobe/textiles.js'
 import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
 import {patterns} from '../src/wardrobe/catalogue.js'
 
-export const contentFormat='elsewhere3d.content/15'
+export const contentFormat='elsewhere3d.content/16'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -452,7 +453,16 @@ function checkMarkets(markets,items,civilian,tables){
 
 function checkFabrics(data,items,recipes){
   const path='supply.fabrics'
-  fields(data,path,['textiles','dyes','transfers','sewing','sewingTables'])
+  fields(data,path,['textiles','dyes','transfers','offcuts','sewing','sewingTables'])
+  fields(data.offcuts,path+'.offcuts',Object.keys(textiles))
+  for(const [id,stock] of Object.entries(data.offcuts)){
+    const p=path+'.offcuts.'+id
+    bag(items,stock,p)
+    fields(stock,p,Object.keys(offcuts[id]))
+    const weight=Object.entries(stock).reduce((sum,[key,n])=>sum+items[key].weight*n,0)
+    need(weight<=items[id].weight+1e-8,p,'recovered material heavier than garment')
+    for(const [key,n] of Object.entries(stock))need(items[key].group==='Supplies'&&n===offcuts[id][key],p,'unexpected material or amount')
+  }
   const lines=new Set()
   for(const line of list(data.sewingTables,path+'.sewingTables',sewingTables.length)){
     unique(lines,line,path+'.sewingTables')

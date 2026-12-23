@@ -7,7 +7,8 @@ import {transcribe} from './finds.js'
 import {companies} from './companies.js'
 import {items} from './items.js'
 import {storedCount,roomFor} from './packing.js'
-import {dyeLots,dyeKey,withDye} from './wardrobe/fabric-stack.js'
+import {pocketLots} from './wardrobe/pocket-lots.js'
+import {withDye} from './wardrobe/fabric-stack.js'
 
 // Neighbourhood exchanges have a fixed opening float, a request and a few
 // lines of stock. The machine can't restock by unloading a tile or a save.
@@ -51,24 +52,8 @@ export function saleList(g){
   return Object.keys(g.bag).filter(k=>tradable(k)&&spares(g,k)>0)
 }
 
-// Only the copies in pocket cells may be traded. The first dye describes
-// the worn copy. The exchange must never change it to reach a spare.
 export function saleLots(g,k){
-  if(!tradable(k))return []
-  let count=spares(g,k)
-  if(!count)return []
-  const f=g.fabrics?.[k]
-  if(!f)return [{count}]
-  const rows=[]
-  let worn=g.equip[items[k].slot]===k
-  for(const dye of dyeLots(f,g.bag[k])){
-    const n=Math.min(count,dye.n-Number(worn))
-    if(n>0)rows.push({dye,key:dyeKey(dye),count:n})
-    count-=n
-    worn=false
-    if(!count)break
-  }
-  return rows
+  return tradable(k)?pocketLots(g,k):[]
 }
 
 export function quote(g,ticket,k,selling=false,dye){

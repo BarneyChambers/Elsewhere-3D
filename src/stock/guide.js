@@ -1,6 +1,7 @@
 import {items} from '../items.js'
 import {guns} from '../field-kit.js'
 import {inventoryGear,recoverable} from '../wardrobe/ratings.js'
+import {offcuts} from '../wardrobe/offcuts.js'
 import {presets} from '../wardrobe/catalogue.js'
 import {sourceIndex} from './sources.js'
 import {equipmentHint} from './locations.js'
@@ -37,10 +38,13 @@ export function guideItems(){
   records=Object.values(items).map(item=>{
     const {id,name}=item,group=shelfGroup(item)
     const sources=index.get(id)??new Map()
-    const tags=[...sources.values()].flatMap(values=>[...values])
+    // A material can come from several unrelated cuts. Listing them all
+    // in ordinary search suggests twine for “chef hat”.
+    const tags=[...sources].flatMap(([label,values])=>label==='Unpick'?[]:[...values])
     const garment=inventoryGear[id]?'outfit uniform '+(slots[item.slot]??item.slot):''
+    const unpick=offcuts[id]?plain('unpick spare fabric '+Object.keys(offcuts[id]).map(k=>items[k].name).join(' ')):''
     if(item.salvage)tags.push('dismantle recover salvage',...Object.keys(item.salvage).map(k=>k+' '+items[k].name))
-    return {id,group,name:plain(name),sources,search:plain([name,group,guns[id]?.family,garment,item.printed?'paper printed journal read':'',careTerms(item),...tags].join(' '))}
+    return {id,group,name:plain(name),sources,unpick,search:plain([name,group,guns[id]?.family,garment,item.printed?'paper printed journal read':'',careTerms(item),...tags].join(' '))}
   })
   return records
 }
@@ -49,14 +53,14 @@ export function guideItems(){
 // has never seen that item. Prefer a name hit to a supplier or outfit hit.
 export function matchingGoods({query='',group='',scope='',leads,bag,parcels,offers}){
   const {text:phrase,matches,exact}=roadMatches(query),words=phrase.split(' ')
-  const direct=[],models=[],related=[]
+  const direct=[],models=[],related=[],salvaging=words.includes('unpick')
   for(const row of guideItems()){
     if(group&&row.group!==group)continue
     if(scope==='local'&&!leads.has(row.id)||scope==='carried'&&!bag[row.id]||scope==='parcels'&&!parcels?.has(row.id))continue
     if((scope==='buy'||scope==='sell')&&!offers?.[scope]?.has(row.id))continue
     if(row.name.includes(phrase))direct.push(row)
     else if(matches.has(row.id))models.push(row)
-    else if(!exact&&words.every(word=>row.search.includes(word)))related.push(row)
+    else if(!exact&&words.every(word=>row.search.includes(word)||salvaging&&row.unpick.includes(word)))related.push(row)
   }
   return direct.concat(models,related)
 }
@@ -79,7 +83,7 @@ export function outfitPieces(id){
 }
 
 const order=['Keepsakes','Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
-  'Unpack','Salvage','Regional kitchens','Make','On tables','Specialists','Look in','Recover','Shops and services','For sale','Street stalls','Household yards',
+  'Unpack','Salvage','Regional kitchens','Make','On tables','Unpick','Specialists','Look in','Recover','Shops and services','For sale','Street stalls','Household yards',
   'Recordings','Vehicle boots','Bikes','Stockrooms','Occasional deliveries','Infected pockets']
 
 // Keep every source in the index available, even when a new kind hasn't
