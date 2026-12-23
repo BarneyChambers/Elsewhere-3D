@@ -14,7 +14,7 @@ import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText
 import {uniformStock} from './stock/workwear.js'
 import {privateParcel,privateContents} from './stock/parcels.js'
 import {stockFor} from './local-stock.js'
-import {announceOutages,fillBottle,settleFridge} from './household.js'
+import {announceOutages,fillBottle,settleFridge,connectFloor,connectFridge} from './household.js'
 import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
@@ -217,6 +217,8 @@ export class Survival {
       this.sound(it.slot==='gun'?'equip':it.slot==='blade'?'sword':'wear');return true
     }else if(it.place){
       if(!this.build(id,source?.placement))return false
+    }else if(id==='powerStation'){
+      return connectFloor(this)
     }else if(id==='cell'){
       if(this.charge>98){this.message('Torch already charged');return false}
       this.charge=100;this.sound('light')
@@ -401,7 +403,7 @@ export class Survival {
       delete this.harvest.regrowth[f.id]
     }
     else this.checkStorage(f.id)
-    if(f.fitting==='fridge')this.fridges[f.id]??={checked:this.clock}
+    if(f.fitting==='fridge')connectFridge(this,f)
     if(fresh||car?.sealed){
       if(car)delete car.sealed
       markSearched(this,f)

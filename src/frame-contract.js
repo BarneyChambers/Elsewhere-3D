@@ -1,5 +1,6 @@
 import {validSeat} from './shared-state.js'
 import {validDelivery} from './stock/parcels.js'
+import {stationMinutes,stationLead} from './household.js'
 import {validList} from './shopping.js'
 import {validKeepsakes} from './souvenirs.js'
 import {validBar} from './action-bar.js'
@@ -124,6 +125,8 @@ export function validateFrame(f,g){
   const health=f.actor.health
   check(finite(health)&&health<=100&&(f.dead||health>0))
   check(Array.isArray(f.pressure)&&f.pressure.length===5&&f.pressure.every((n,i)=>n==null||finite(n)||i===2&&n===Infinity))
+  if(f.floorSupply!=null)check(inventory(f.floorSupply,n=>finite(n)&&n>=0&&n<=f.clock+stationMinutes+stationLead+.001))
+  if(f.unlit!=null)check(inventory(f.unlit,v=>v===true))
   if(f.shopping!=null)check(validList(f.shopping,g.mode))
   if(f.keepsakes!=null)check(validKeepsakes(f.keepsakes,point))
   if(f.finds!=null)check(Array.isArray(f.finds)&&f.finds.every(n=>point(n?.p)&&
@@ -152,6 +155,8 @@ export function validateFrame(f,g){
       !t?.driving&&!t?.passenger&&!t?.pilot&&!t?.board&&!t?.rideBoard)
   }
   if(f.stock!==undefined)check(Array.isArray(f.stock)&&f.stock.every(row=>Array.isArray(row)&&
+    (row[4]?.station===undefined||finite(row[4].checked)&&row[4].checked>=0&&finite(row[4].station)&&
+      row[4].station>=0&&row[4].station<=row[4].checked+stationMinutes+stationLead)&&
     (row[6]==null||id(row[0])&&validFabrics(row[6],row[1]))&&
     (row[7]===undefined||id(row[0])&&row[1]===null&&validDelivery(row[7]))))
   if(f.pack!==undefined){

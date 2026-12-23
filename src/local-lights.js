@@ -1,10 +1,10 @@
 import {dist2} from './geo.js'
-import {mains,switchedOff,unitAt} from './room-power.js'
+import {poweredFloor,switchedOff,unitAt} from './room-power.js'
 
 // Add only installed lights on the occupied floor. Switching off a lamp
 // leaves the screens and audio equipment on their separate circuit.
 export function fixtureLights(lights,g,room){
-  if(!room?.luminaires||!mains(g))return
+  if(!room?.luminaires||!poweredFloor(g,room.id))return
   const dark=switchedOff(g,room),circuit=unitAt(room,g.p)?.unit
   for(const f of room.luminaires){
     // Opaque returns separate the adjacent studios. Their glowing

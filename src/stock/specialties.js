@@ -100,7 +100,7 @@ export const specialties={
     [5,{flour:2,cloth:1}],[3,{cornmeal:1,barley:1}],[1,{gloves:1,wood:2}]],'farm'),
   timber:line('Timber yard',{wood:10,gloves:2,wire:2,parts:3,braid:1,packingCase:2,palletEnds:4,oldClamp:3},.26,[
     [6,{wood:3}],[1,{gloves:1,wrench:1}]],'farm'),
-  electrical:line('Electrical stores',{powerPermit:3,wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3,mainsCord:2,retiredMeter:3,fuseBoard:2,wireCoil:3},.23,[
+  electrical:line('Electrical stores',{powerPermit:3,wire:7,fuse:4,cell:3,parts:6,gloves:2,tape:3,mainsCord:2,retiredMeter:3,fuseBoard:2,wireCoil:3,powerStation:1},.23,[
     [6,{wire:2,tape:1}],[2,{fuse:1,parts:2}],[1,{batterycase:1,cell:2}]],'repair'),
   pottery:line('Ceramics studio',{clay:9,sand:4,unfired:2,crock:1,cloth:3},.22,[
     [5,{clay:2,sand:1}],[1,{crock:1,linen:1}]]),

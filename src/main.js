@@ -1463,7 +1463,7 @@ class App{
       if(finishHome(g,this.data))this.save()
       panel(this)
     }else if(cmd==='powerFridge'&&this.panelId==='loot'){
-      if(powerFridge(g,this.data))this.save()
+      if(powerFridge(g,this.data,k))this.save()
       panel(this)
     }else if(cmd==='salvageWheel'&&this.panelId==='loot'){
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}

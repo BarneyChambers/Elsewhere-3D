@@ -38,7 +38,7 @@ import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
 import {seasonalCrop} from './fieldwork.js'
-import {batteryMinutes,reserveBottles} from './household.js'
+import {batteryMinutes,reserveBottles,stationLead,stationMinutes} from './household.js'
 
 const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 const text=v=>typeof v==='string'&&!!v.trim()
@@ -149,10 +149,13 @@ function checkInventory(s){
     check(integer(n,0,reserveBottles),'sink reserves')
   if(s.hearths!==undefined)for(const [,until] of entries(s.hearths,'hearths'))
     check(within(until,0,s.clock+420),'hearths')
+  if(s.floorSupply!==undefined)for(const [,until] of entries(s.floorSupply,'floor power'))
+    check(within(until,0,s.clock+stationMinutes+stationLead),'floor power')
   if(s.unlit!==undefined)for(const [,off] of entries(s.unlit,'light switches'))
     check(off===true,'light switches')
   if(s.fridges!==undefined)for(const [key,unit] of entries(s.fridges,'refrigerators')){
     check(Object.hasOwn(s.cache,key)&&record(unit)&&within(unit.checked,0,Number.MAX_SAFE_INTEGER)&&
+      (unit.station===undefined||within(unit.station,0,unit.checked+stationMinutes+stationLead))&&
       (unit.backup===undefined||within(unit.backup,0,unit.checked+batteryMinutes)),'refrigerator settings')
   }
   if(s.order!==undefined)check(list(s.order,'pack layout').every(k=>k===null||text(k)),'pack layout')

@@ -105,11 +105,14 @@ for(const [id,name,w,note] of [
   ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
 ])item(id,name,'Camp',w,'camp',{note,place:true})
+item('powerStation','Battery station','Supplies',1.56,'bolt',{action:'Connect to floor',
+  note:'Connect indoors during a power cut or up to 12 hours before it. Runs lights, hobs and fridges on this floor for 24 hours.'})
 export const recipes=[]
 function make(id,cost,n=1,fire=false,skill='craft',bench=false){
   recipes.push({id,cost,n,fire,skill,bench})
 }
 make('cell',{parts:2,wire:1,scrap:1},1,false,'craft',true)
+make('powerStation',{cell:3,parts:2,wire:2,scrap:1},1,false,'craft',true)
 make('ruck',{cloth:4,thread:3,tape:2,scrap:1},1,false,'craft',true)
 make('jacket',{cloth:3,thread:2,rag:1},1,false,'craft',true)
 provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy slices of dried fruit. No fridge needed.',{mood:6})

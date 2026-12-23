@@ -1,6 +1,7 @@
 import {dist2,turn,clamp} from './geo.js'
 import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
+import {connectFridge} from './household.js'
 import {skies} from './climate.js'
 import {visitorSite} from './night-population.js'
 import {sendLights,readLights} from './coop-lights.js'
@@ -525,7 +526,7 @@ export class CoopWorld{
           g.stockContainer(f)
           delete g.harvest.regrowth[id]
         }
-        if(f.fitting==='fridge')g.fridges[id]??={checked:g.clock}
+        if(f.fitting==='fridge')connectFridge(g,f)
         g.checkStorage(id)
         const pending=reserved.get(id),bag=pending?.bag??{...g.cache[id]}
         let fabrics=pending?pending.fabrics:g.storedFabrics[id]

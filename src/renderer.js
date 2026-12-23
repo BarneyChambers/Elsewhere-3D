@@ -68,7 +68,7 @@ import {Traces} from './traces.js'
 import {LampPool,fixtureLights} from './local-lights.js'
 import {Awnings,runoff} from './awning.js'
 import {litRain,shopPower} from './shop-light.js'
-import {burning,circuitMask,mains,switchedOff,unitAt} from './room-power.js'
+import {burning,circuitMask,poweredFloor,switchedOff,unitAt} from './room-power.js'
 import {stairLight} from './stair-landing.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
@@ -999,7 +999,6 @@ export class View {
   }
   roomDetails(g,lights){
     const near=this.interiors
-    const outage=!mains(g)
     const show=(room,distance2=0)=>{
       if(!room?.fittings)return
       let t=near.get(room)
@@ -1012,7 +1011,7 @@ export class View {
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
-      const dark=switchedOff(g,room),off=!!room.zones&&outage
+      const dark=switchedOff(g,room),off=!!room.zones&&!poweredFloor(g,room.id)
       const circuits=circuitMask(g,room)
       if(!t||t.coarse!==coarse||t.shown!==shown||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
         if(t)disposeRoom(t)
@@ -1650,7 +1649,7 @@ export class View {
     }
     u.roomLamp.value.w=0
     const unit=unitAt(room,g.p)
-    if(room?.center&&room.fittings&&(unit?mains(g)&&!g.unlit?.[unit.unit]:!switchedOff(g,room))){
+    if(room?.center&&room.fittings&&(unit?poweredFloor(g,room.id)&&!g.unlit?.[unit.unit]:!switchedOff(g,room))){
       const l=this.roomLight,b=room.box
       this.pos(unit?.p||room.primary?.p||room.center,room.y+2.33,l.position)
       u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,room.finish?.cold?2:1)

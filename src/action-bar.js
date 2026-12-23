@@ -9,7 +9,7 @@ import {keyLabel} from './key-bindings.js'
 export const actionKeys=slotCodes
 export const slotLabel=index=>actionKeys[index]&&keyLabel('slot'+(index+1))
 export const keyCaps=actionKeys.map((_,i)=>slotLabel(i))
-const supplies=new Set(['service','cell','radio','book','token','lure','fuel','line','empty','rag','seed'])
+const supplies=new Set(['service','cell','powerStation','radio','book','token','lure','fuel','line','empty','rag','seed'])
 export const canUse=i=>!!i&&!i.ingredient&&(i.group!=='Supplies'||i.throwable===true||!!i.sows||supplies.has(i.id))
 export const bindable=id=>id==='torch'||id==='grenade'||typeof id==='string'&&Object.hasOwn(items,id)&&canUse(items[id])
 export const actionName=id=>id==='torch'?'Torch':items[id]?.name||'Empty'
