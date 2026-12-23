@@ -301,3 +301,18 @@ Coordinates are in metres. Altitude is absolute, yaw and pitch use degrees. Each
 | 113 | Arabic | skyline | Midnight | 1 | `Survey-b1beff16f878` | 252423.342 | 10819971.419 | 182.669 | -93.56 | -12 |
 
 </details>
+
+### Why two streets had no buildings
+
+Every reviewer missed routes 012 and 072. Both are island harbours. The old map cut the grid at the waterline and left one street with no residential blocks. A different roof or shop front could never reach those cameras.
+
+The [harbour planner](../Elsewhere/src/harbour-blocks.js) now looks for a dry block on the remaining street or the landing road, including space for pavements on both sides. [Short service links](../Elsewhere/src/harbour-access.js) connect inhabited side streets while preserving the public promenade. The ordinary district and building rules then apply. The [3D replay](../tests/coastal-town.test.mjs) checks the road surface at one-metre intervals and walks across a real shop threshold in each town.
+
+| Route and site | Footprints before | Footprints after | Shops after | Sampled shop doors reached on foot |
+| --- | ---: | ---: | ---: | ---: |
+| 012 · Малиново · `p1/-795/1535` | 0 | 900 | 98 | 10/10 |
+| 072 · Северовка · `p1/-1584/-1648` | 0 | 356 | 42 | 10/10 |
+
+Use the seeds in the second study and compare generators `b577f6796e6b` and `64077a9b1d41`. At zoom 18 query a square extending 1.3 town radii each way. Keep features whose IDs begin with the town ID and a slash. Count `building` tags and `/business` IDs separately. Route from the town centre to the doors of the ten nearest businesses with a five-centimetre snap limit.
+
+Across 723 coastal settlements, 35 lacked residential or landmark blocks. The planner recovered 32 and left three without enough room for a safe connection. The other 688 kept the same street shapes, block IDs, uses and centres. These checks describe street access and building supply. The recognition scores above still refer to the old map.

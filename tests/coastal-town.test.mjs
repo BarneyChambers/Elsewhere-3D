@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {add,centerBox,dist,GRID,inside,lane,lerp,tile} from '../src/geo.js'
+import {site} from '../Elsewhere/src/network.js'
+import {add,centerBox,dist,GRID,inside,lane,lerp,segDist2,tile} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 
@@ -64,3 +65,42 @@ test('the Ash waterfront market, shop approaches and intersecting streets share 
   reverse.generate(i-1,j+1,0)
   assert.deepEqual(reverse.generate(i,j,0).heights,a.heights)
 })
+
+for(const [seed,i,j,name] of [
+  ['Survey-d8257a483bd4',-795,1535,'Малиново'],
+  ['Survey-93f5637f3347',-1584,-1648,'Северовка']
+]){
+  test(name+' has a dry road into town and a working shop door near the landing',()=>{
+    const w=new World(seed),town=site(w,1,i,j),land=new Land(w),space=new Space()
+    assert.equal(town.name,name)
+    const box=centerBox(town.p,285),prefix=town.id+'/'
+    const street=w.query(box,13,{roadsOnly:true}).find(f=>f.id===prefix+'harbour/0')
+    assert.equal(street?.tags.highway,'tertiary')
+    const [a,b]=street.p
+    const edge=land.generate(...a.map(tile),0)
+    space.add(edge)
+    // The sector clips the far end to its halo. Compare the actual shared segment.
+    const [start,endPoint]=edge.features.find(f=>f.id===street.id).p
+    assert.deepEqual(start,a)
+    assert.ok(dist(start,endPoint)>50&&segDist2(endPoint,a,b)<1e-8)
+    const length=dist(a,b)
+    for(let m=0;m<50;m++){
+      const p=lerp(a,b,m/length),q=lerp(a,b,(m+1)/length),y=space.height(p)
+      assert.ok(space.get(q)&&space.road(p)&&!space.water(p))
+      assert.ok(!space.solid(p,y,.4,1.8)&&Math.abs(space.height(q)-y)<.09)
+    }
+
+    const centre=land.generate(...town.p.map(tile),0)
+    space.add(centre)
+    const ids=new Set(w.query(box,19).filter(f=>f.id.startsWith(prefix)&&f.id.endsWith('/business'))
+      .map(f=>f.id.slice(0,-'/business'.length)))
+    const door=centre.doors.filter(d=>ids.has(d.room??d.id)&&space.get(add(d.p,d.out,1)))
+      .sort((a,b)=>dist(a.p,town.p)-dist(b.p,town.p))[0]
+    assert.ok(door&&dist(door.p,town.p)<110)
+    const outside=add(door.p,door.out,1)
+    assert.ok(!space.water(outside)&&Math.abs(space.height(outside)-door.y)<.2)
+    space.open.add(door.id)
+    const end=space.move(outside,door.out.map(n=>-n*2),door.y)
+    assert.equal(space.room(end)?.id,door.room??door.id)
+  })
+}
