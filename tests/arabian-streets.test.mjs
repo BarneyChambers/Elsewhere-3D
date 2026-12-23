@@ -98,6 +98,7 @@ test('arcades, canvas and winter eaves keep both live lamps, the local shop titl
     assert.equal(awning.right,(w.len+awning.span)*.005)
     depths.push(awning.depth)
     const [name,address]=tile.labels
+    assert(name[3]/name[4]<6&&name[4]>.5)
     assert.equal(name[5],w.chain)
     assert.equal(name[8].local,w.title)
     assert.equal(address[5],w.address)
@@ -125,6 +126,8 @@ test('a souk and the facing courtyard block share roofs with the skyline and ret
       assert.equal(door.shopfront,'dining')
       assert(door.shopLamp&&door.awning&&plan.accent.outlet)
       assert.equal(plan.utility.type,'plant')
+      const title=sector.labels.find(l=>l.text===door.name&&l.style?.rtl)
+      assert(title.aspect>4&&title.aspect<6)
     }
     assert(space.solid(door.p,door.y,.29))
     space.open.add(door.id)
