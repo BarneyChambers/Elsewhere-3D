@@ -1,5 +1,6 @@
 import {add,area,clamp,dist,normal,scale,sub,unit} from './geo.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
+import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {projection} from './neighbourhood-walls.js'
 
 // Use the same outward wall frame in metres as the walkable building.
@@ -37,6 +38,8 @@ function housing(w,a,base,top,quad){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
+  const screen=terraceScreen(f,a)
+  if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
   if(levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
