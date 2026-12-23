@@ -5,6 +5,10 @@ import {readFileSync} from 'node:fs'
 import {items,recipes,skills} from '../src/items.js'
 import {freshnessHours} from '../src/household.js'
 import {range} from '../src/range.js'
+import {sewAtTable} from '../src/wardrobe/pattern-book.js'
+import {guideItems,outfitPieces,sourceGroups} from '../src/stock/guide.js'
+import {offcuts} from '../src/wardrobe/offcuts.js'
+import {stamp} from '../src/inventory-art.js'
 import {pages,wiki} from '../tools/wiki.mjs'
 
 test('the wiki connects both projects, every model, all item drops and eight rare occupations',()=>{
@@ -29,7 +33,7 @@ test('wiki recipes list actual costs, yields, skills, workstations and ingredien
     const page=byId.get('item-'+recipe.id),facts=Object.fromEntries(page.facts)
     assert.equal(facts.Makes,recipe.n+' × '+items[recipe.id].name)
     assert.equal(facts['Skill practice'],skills[recipe.skill])
-    assert.equal(facts.Workstation,recipe.bench?'Workbench':recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None')
+    assert.equal(facts.Workstation,recipe.bench?(sewAtTable(recipe)?'Sewing table or workbench':'Workbench'):recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None')
     const costs=Object.entries(recipe.cost)
     assert.equal(facts['Ingredients per batch'].split(' · ').length,costs.length)
     for(const [id,n] of costs){
@@ -121,7 +125,8 @@ function wikiReader(url,blocked=false){
 test('the offline wiki loads its embedded index, searches all sections and follows deep links',()=>{
   const data=pages()
   const html=wiki(data)
-  assert(!html.includes('WIKI_DATA')&&!html.includes('COVER_DATA'))
+  assert(!html.includes('WIKI_DATA')&&!html.includes('COVER_DATA')&&!html.includes('ARMORY_DATA'))
+  assert(html.includes('--armory:url(data:image/webp;base64,'))
   assert(!/<script[^>]+src=|<link[^>]+stylesheet/i.test(html))
   const nodes={},events={}
   const byId=id=>nodes[id]??={value:'',add(){},focus(){},querySelector(){},querySelectorAll(){return []}}
@@ -138,15 +143,67 @@ test('the offline wiki loads its embedded index, searches all sections and follo
   assert(!nodes.entries.innerHTML.includes('href="#car-'))
   location.hash='#role-MED-10';events.hashchange()
   assert.match(nodes.article.innerHTML,/#item-skylark/)
+  assert.match(nodes.article.innerHTML,/Typical clothing/)
+  assert.match(nodes.article.innerHTML,/href="#outfit-/)
+  assert.equal(nodes.article.innerHTML.match(/>50%/g).length,1)
   nodes.group.value='Items';nodes.search.value='workbench electronic parts';nodes.search.oninput()
   assert.match(nodes.entries.innerHTML,/#item-cell/)
   location.hash='#item-cell';events.hashchange()
   assert.match(nodes.article.innerHTML,/2 × Electronic parts/)
   assert.match(nodes.article.innerHTML,/#item-wire/)
+  nodes.group.value='';nodes.search.value='chef outfit';nodes.search.oninput()
+  assert.match(nodes.entries.innerHTML,/^[^<]*<h2>Outfits<\/h2><a href="#outfit-19"/)
+  location.hash='#outfit-19';events.hashchange()
+  assert.match(nodes.article.innerHTML,/Wear together/)
+  assert.match(nodes.article.innerHTML,/href="#item-found_chefJacket"/)
+  location.hash='#item-found_chefJacket';events.hashchange()
+  assert.match(nodes.article.innerHTML,/class="drawing"/)
+  assert.match(nodes.article.innerHTML,/Restaurant kitchens, bakeries and butchers/)
+  assert.match(nodes.article.innerHTML,/Sewing table or workbench/)
+  assert.match(nodes.article.innerHTML,/Unpick one spare/)
   nodes.search.value='unfindable98765';nodes.search.oninput()
   assert.match(nodes.entries.innerHTML,/No articles/)
   nodes.reset.onclick()
   assert.equal(nodes.matches.textContent,data.length+' articles')
   location.hash='#fuel-and-roadside-stops';events.hashchange()
   assert.match(nodes.article.innerHTML,/Survey-8d8afa50/)
+})
+
+test('the illustrated index uses every public source, the issued pieces in each set and actual salvage amounts',()=>{
+  const data=pages(),book=new Map(data.map(r=>[r.id,r]))
+  const {art}=JSON.parse(wiki(data).match(/id="data">(.+?)<\/script>/s)[1])
+  assert.equal(Object.keys(art).length,Object.keys(items).length)
+  const seen=new Set()
+  for(const row of guideItems()){
+    const key='item-'+row.id,page=book.get(key),good=items[row.id]
+    assert(art[key]&&stamp(row.id).includes('style="'+art[key]+'"'),key)
+    assert(page.supplies.length,key)
+    assert.deepEqual(page.supplies,sourceGroups(row).map(({label,list})=>[label,list]))
+    for(const set of outfitPieces(row.id)){
+      const look=book.get(page.related.find(k=>book.get(k).title===set.name+' outfit'))
+      assert.equal(look.group,'Outfits')
+      assert.deepEqual(look.groups[0][1],set.ids.map(id=>[id,1]))
+      assert(look.related.includes(key))
+      seen.add(look.id)
+    }
+    for(const bundle of [good.salvage,offcuts[row.id]])if(bundle){
+      for(const [id,n] of Object.entries(bundle)){
+        assert(page.groups.some(([,parts])=>parts.some(([part,qty])=>part===id&&qty===n)))
+        assert(page.related.includes('item-'+id))
+      }
+    }
+  }
+  assert.equal(seen.size,119)
+  const duties=data.filter(r=>r.group==='Infected')
+  assert.equal(duties.length,200)
+  for(const job of duties){
+    const outfit=book.get(job.example)
+    assert.equal(outfit.group,'Outfits')
+    assert(outfit.related.includes(job.id))
+    assert.deepEqual(job.groups[0][1].map(([id,chance])=>[chance,book.get('item-'+id).title]),job.facts)
+  }
+  assert.equal(book.get('role-KIT-01').example,'outfit-19')
+  assert.deepEqual(book.get('item-comet').supplies,[['Equipment',['Reserve armouries at 32 m or deeper']]])
+  assert.equal(Object.fromEntries(book.get('item-found_chefJacket').facts).Workstation,'Sewing table or workbench')
+  assert(!book.get('infected-outfits-and-loot').body.join(' ').includes('one-in-four'))
 })

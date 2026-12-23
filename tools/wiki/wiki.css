@@ -65,3 +65,23 @@ dt{font-weight:600}
   nav{flex:none;max-height:21vh}nav h2{padding-top:12px}nav a{padding:6px 18px}
   .cover{height:115px}article{padding:25px 6% 50px}#reader{overflow:visible}
 }
+
+:root{--armory:url(data:image/webp;base64,ARMORY_DATA)}
+.itemHeading{display:flex;align-items:center;gap:20px;margin:22px 0 24px}
+.itemHeading h1{margin:0;min-width:0}
+.drawing{display:block;flex:none;width:50px;height:50px;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 3px 2px #311d0621)}
+.itemHeading .drawing{width:clamp(68px,9vw,112px);height:clamp(68px,9vw,112px)}
+.goods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr));gap:8px}
+.goods a{display:flex;align-items:center;gap:12px;padding:10px 13px;border:1px solid var(--line);border-radius:5px;background:#faf6e9;text-decoration:none;font-weight:650;line-height:1.32}
+.goods a:hover{background:#e8efe5;border-color:var(--teal);text-decoration:underline}
+.goods b{color:#6c5129;font-weight:550;font-variant-numeric:tabular-nums}
+dl.supplyRows{margin-top:12px}
+dl.supplyRows summary{cursor:pointer;color:var(--teal);text-decoration:underline;text-underline-offset:.16em}
+dl.supplyRows p{margin:.4em 0 0}
+dd,dt,.goods a span{min-width:0}
+@media(max-width:530px){
+  .itemHeading{gap:11px}
+  .itemHeading h1{font-size:clamp(30px,8vw,42px)}
+  dl div{grid-template-columns:1fr;gap:2px;padding:10px}
+  .goods a{padding:7px 9px}
+}
