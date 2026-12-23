@@ -12,7 +12,7 @@ The companion [production backlog](Production-backlog.json) contains **237 indiv
 
 **In progress for Alpha.** Walk 18 real streets from **Postcards → Districts** at noon or midnight. [The neighbourhood plan](Regional-architecture.md) now connects atlas parcels to regional building families in the game. In the original Chinese city sample the tallest building had eight floors. In the wider 30-city Chinese sample we now count 429 glass offices of 20 or more floors, including 144 of at least 30.
 
-Search **Regional architecture** in the production review for the seven P1 tasks and their updates. The original evidence remains available alongside each update. Check atlas agreement, play, saves and performance under WLD-13. The [early recognition study](Regional-architecture.md#first-masked-study) found that four of the six groups fell short of the design target. QA-11 remains open for a fresh five-person review.
+Search **Regional architecture** in the production review for the seven P1 tasks and their updates. The original evidence remains available alongside each update. Check atlas agreement, play, saves and performance under WLD-13. In the [fourth recognition study](Regional-architecture.md#fourth-masked-study), five sessions of the same AI model made 588 correct identifications in 600 attempts. All six groups reached 90%. QA-11 remains open for a five-person playtest using fresh routes.
 
 ## Zombie outfits and loot · 15 December update
 

@@ -126,7 +126,7 @@ The new world changes some addresses and floor plans. Use the matching older bui
 
 ### Office avenues and approaches
 
-Start a fresh Explore walk from the local game. Each link places the player on a pavement, facing the business district. The clock and clear weather start frozen.
+Start a fresh Explore walk from the local game. The links use port 4173. If you started the game on another port, keep the query string and use your local address. Each link places the player on a pavement, facing the business district. The clock and clear weather start frozen.
 
 | Starting street | Noon | Midnight |
 | --- | --- | --- |
@@ -373,5 +373,48 @@ All positions and absolute altitudes are in metres. Angles are in degrees. Score
 | 100 | Chinese | skyline | Midnight | 4 | `Survey-2f5b6c58dcea` | -2813095.232 | -24660926.633 | 48.329 | -52.407 | -12 |
 | 105 | Chinese | skyline | Noon | 4 | `Survey-2f5b6c58dcea` | -12971800.696 | 23060085.112 | 642.816 | -67.852 | -12 |
 | 109 | Russian | skyline | Midnight | 2 | `Survey-2f5b6c58dcea` | -12480366.933 | -11716730.526 | 583.237 | -143.004 | -12 |
+
+</details>
+
+### Fourth masked study
+
+**AI preflight · game `ef3d15d0`.** Five separate sessions of the same model saw 120 new photographs in different orders. They identified 588 of 600 correctly. All six groups reached at least 90 out of 100. The five-person review remains open. Shared model biases and changes of route between studies limit comparisons.
+
+| Region | View | Noon / 50 | Midnight / 50 | Combined / 100 |
+| --- | --- | ---: | ---: | ---: |
+| Chinese | Street | 49 | 50 | 99 |
+| Chinese | Skyline | 50 | 50 | 100 |
+| Russian | Street | 47 | 47 | 94 |
+| Russian | Skyline | 45 | 50 | 95 |
+| Arabic | Street | 50 | 50 | 100 |
+| Arabic | Skyline | 50 | 50 | 100 |
+
+| True region | Chose Chinese | Chose Russian | Chose Arabic | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese | 199 | 1 | 0 | 0 |
+| Russian | 0 | 189 | 11 | 0 |
+| Arabic | 0 | 0 | 200 | 0 |
+
+The model identified 120 of 120 village views, 240 of 240 central views and 228 of 240 views on the outskirts.
+
+Before looking at the images we recorded the routes and their alternates. The draw has SHA-256 digest `5367270c207ca0f54220601ce6e3b2c770d80cfa68975610aaf076fd88dad879`. We used 114 first choices, 6 first alternates and 0 second alternates. All cameras used a 53° field of view, clear weather, noon or midnight and a 1440 × 810 frame. We hid the interface and text and excluded views towards named landmarks. After a byte-for-byte rebuild of the original worker and game we removed the physical school, metro and interior lettering from the review copy only. Snow, vegetation and terrain remained.
+
+Four photographs account for the 12 misses. Eleven were Russian views mistaken for Arabic ones. All five reviewers picked the Arabic region on route 066. Parallel vaults and pale walls filled the nearest block. The survey found 11 houses in the first 180 metres, all in a Russian cottage district. Routes 002 and 092 cross savanna. Three reviewers on each route mentioned the tree silhouettes, paving or a square vent. The nearest surveyed cottage on 002 lay 171 metres away. On route 099 one reviewer took a row of Chinese residential towers for a Russian slab estate.
+
+This is the first of the four AI studies to reach the numerical target in all six groups. Route selection and visibility vary by draw. Keep the scores tied to the tested build. For the player trial, reserve fresh seeds and include warm-climate outskirts as well as the colder housing estates.
+
+The [route archive](Regional-sample.json) records all 120 positions, site and street IDs, masked frame hashes and votes in reviewer order. Route IDs run from 000 to 119 before shuffling. Each camera lists east and south in metres, absolute altitude in metres, then yaw and pitch in degrees. The time values `day` and `night` mean 720 and 0 minutes after midnight. A value of 1 under `alternate` marks a replacement drawn before capture. For each region, distance and time, the ten scenes include four centres, four edges and two villages.
+
+<details>
+<summary>Revisit the four scenes with misses, including the three that a majority missed</summary>
+
+All positions and absolute altitudes are in metres. Angles are in degrees. Scores count correct answers out of five on the tested revision.
+
+| Route | Region | View | Time | Correct | Seed | X | Y | Altitude | Yaw | Pitch |
+| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 002 | Russian | street | Midnight | 2 | `Survey-554294837158` | 7277742.38 | 24631681.526 | 170.229 | -97.794 | 4 |
+| 066 | Russian | skyline | Noon | 0 | `Survey-b9954f978ad0` | -25313903.099 | -10589145.335 | 152.865 | 65.73 | -12 |
+| 092 | Russian | street | Noon | 2 | `Survey-cad824e92050` | 16645497.324 | 22655653.328 | 1080.341 | 89.165 | 4 |
+| 099 | Chinese | street | Noon | 4 | `Survey-cad824e92050` | 5549412.273 | 5751146.951 | 1109.246 | 65.252 | 4 |
 
 </details>

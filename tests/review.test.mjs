@@ -82,6 +82,35 @@ test('regional architecture links the ongoing work to the seven Alpha tasks and 
   assert(select({search:'regional finish'}).some(i=>i.id==='ART-09'))
 })
 
+test('the fourth regional study preserves both times, all six samples and all five votes per frame',()=>{
+  const study=JSON.parse(readFileSync('docs/Regional-sample.json','utf8'))
+  assert.equal(study.study,'AI')
+  assert.equal(study.routes.length,120)
+  assert.equal(new Set(study.routes.map(r=>r.frame)).size,120)
+  assert.equal(new Set(study.routes.map(r=>r.seed)).size,4)
+  assert.equal(study.routes.filter(r=>r.alternate).length,6)
+  for(const [i,r] of study.routes.entries()){
+    assert.equal(r.route,i)
+    assert.match(r.frame,/^[a-f0-9]{64}$/)
+    assert.equal(r.camera.length,5)
+    assert(r.camera.every(Number.isFinite))
+    assert.equal(r.votes.length,5)
+    assert(r.votes.every(v=>['zh','ru','ar','?'].includes(v)))
+  }
+  const totals=[]
+  for(const region of ['zh','ru','ar'])for(const view of ['street','skyline']){
+    const group=study.routes.filter(r=>r.region===region&&r.view===view)
+    for(const time of ['day','night']){
+      const frames=group.filter(r=>r.time===time)
+      assert.equal(frames.length,10)
+      for(const [area,n] of [['centre',4],['edge',4],['village',2]])
+        assert.equal(frames.filter(r=>r.area===area).length,n)
+      totals.push(frames.flatMap(r=>r.votes).filter(v=>v===region).length)
+    }
+  }
+  assert.deepEqual(totals,[49,50,50,50,47,47,45,50,50,50,50,50])
+})
+
 test('building interiors has a focused review list and traceable source revisions',()=>{
   const work=select({search:'building interiors'})
   assert.deepEqual(work.map(i=>i.id).sort(),['ART-09','ART-10','ART-11','WLD-05','WLD-10','WLD-11'])
