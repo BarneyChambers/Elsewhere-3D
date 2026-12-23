@@ -1,0 +1,80 @@
+import {roll,scale} from './geo.js'
+import {T} from './surfaces.js'
+
+export const estateApartment=q=>q?.region==='ru'&&
+  (q.form==='slab'||q.form==='walkup'||q.form==='point')
+
+const mosaic=[0x874a39,0x437f83,0x955947,0x7e8d97,0xac8854,0x4b738e,0x808964,0x557268]
+// Use the same bay grid as buildings.js in the distant and street meshes.
+// Each street shares a series. Its floor count, material, repairs and
+// alterations to individual balconies still belong to the surveyed lot.
+export function estatePlan(a,w,d){
+  const {cols,len,levels,index,gap}=w,{form}=a.quarter
+  const point=form==='point',slab=form==='slab',end=index%2===1
+  const seed=(a.seed+index*1999)>>>0,series=(a.block>>>4)%8
+  const renewed=!!d?.renovated
+  const early=!point&&(d?d.year<1970:series<3)
+  const masonry=d?.structure==='masonry'||a.tex===T.ashlar||a.tex===T.brick
+  const wear=d?.wear??(.13+roll(seed,1)*.23)
+  const juliet=d?.balcony==='juliet'
+  const loggia=!early&&!juliet&&(point||slab||series%3!==1)
+  const accent=mosaic[series],concrete=scale(a.trim,.949-wear*.237)
+  const step=len/cols,start=w.front&&w.store?2:1
+  const stacks=[]
+  // Adjacent estates share the intervening space. Leave a strip for
+  // coping and the downpipe at either end, including the folded returns.
+  const depth=Math.min(gap*.464,juliet?.281:point?1.012:early?.681+.029*series:.822+.041*(series%5))
+  function stack(first,run=1){
+    const last=first+run
+    const left=first*step+(first===0?.337:.163),right=last*step-(last===cols?.337:.163)
+    stacks.push({first,last,left,right,width:right-left,x:(left+right)*.5,depth})
+  }
+  if(cols>1&&start<levels&&d?.balcony!=='none'&&depth>=(juliet?.25:.559)){
+    if(end){
+      if(point&&cols>=4)stack(Math.floor((cols-1)*.5),cols>=6&&series%2?2:1)
+    }else if(cols>=5){
+      const run=!early&&!juliet&&cols>=7&&(slab||point||series%2)?2:1
+      const stepIn=cols>=2*run+4&&series%3!==1?1:0
+      stack(stepIn,run)
+      if(slab&&cols>=13){
+        const i=Math.floor(cols*.307)
+        stack(i)
+        stack(cols-i-1)
+      }
+      stack(cols-stepIn-run,run)
+    }else{
+      stack(index===0||series%2?0:cols-1)
+    }
+  }
+  // A vertical run of recessed landing windows terminates in a louvred
+  // vent box. It sits entirely on the street side of the roof edge.
+  let stair
+  if(!index&&levels>2&&cols>=3&&gap>.795){
+    const span=cols%2?step:step*2
+    const width=span-.378,mid=len*.5
+    if(stacks.every(b=>b.right<=mid-width*.5||b.left>=mid+width*.5)){
+      const rise=w.pitched?0:point?1.41+.157*(series%4):slab?.843+.163*(series%3):.651
+      stair={mid,width,left:mid-width*.5,right:mid+width*.5,rise,projection:Math.min(.441*gap,point?.799:.631)}
+    }
+  }
+  return {point,slab,early,masonry,loggia,renewed,wear,accent,concrete,juliet,seed,series,step,stacks,start,stair}
+}
+
+// Broad faces only. Each projecting stack has the same returns, top and
+// depth as its detailed wall, with the panorama's lit apartment material.
+export function estateOutline(a,w,base,height,d,quad){
+  const {q,levels}=w
+  const {stacks,concrete,accent,start,stair}=estatePlan(a,w,d)
+  const top=base+height,bottom=base+height*start/levels-.12
+  for(const b of stacks){
+    const {left,right,depth:z}=b
+    quad(q(left,z),q(right,z),bottom,top,scale(accent,1.31),6)
+    for(const x of [left,right])quad(q(x,.024),q(x,z),bottom,top,concrete)
+  }
+  if(!stair)return
+  const {left,right,rise,projection:z}=stair
+  const low=base+height/levels
+  for(const x of [left,right])quad(q(x,.022),q(x,z),low,top+rise,scale(accent,.696))
+  quad(q(left,z+.014),q(right,z+.014),top-.305,top+rise,accent)
+  quad(q(left,.125),q(right,.125),low,top-.305,accent,6)
+}

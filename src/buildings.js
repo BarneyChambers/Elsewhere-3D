@@ -717,9 +717,11 @@ export function building(tile,f){
             }
             if(church&&venue)worshipOpening(tile,venue,{q,u,x,w,base,h,dy})
             else if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
-            if(home&&!local&&!fabric&&!custom){
+            // Keep inherited window boxes, their obstacles and the trim
+            // rolls that select the next pane on Russian housing.
+            if(home&&!local&&!fabric&&(!custom||regional.quarter.region==='ru')){
               dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid,shade)
-              houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
+              if(!custom)houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
             }
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
@@ -746,7 +748,7 @@ export function building(tile,f){
       }
       const posts=notice&&fabric?[]:undefined
       if(custom){
-        const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts}
+        const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric}
         districtFace(tile,f,regional,wall)
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){
@@ -772,7 +774,8 @@ export function building(tile,f){
         if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
-        const display=localFace&&(regional.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
+        const display=localFace&&(regional.medina||regional.chinese)&&
+          (regional.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)
         if(store&&notice&&!display&&!publicLease){
           const spot=posterSpace(interior.holes,len,posts)
           if(spot){

@@ -454,6 +454,8 @@ class Sector {
   }
   finish(mask){
     this.labelAtlas?.finish()
+    // Append transparent outer panes after all breakable window slots.
+    if(this.weatherGlass)for(const pane of this.weatherGlass)this.glass.panel(...pane)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     if(this.labelAtlas?.omitted){
       out.omittedSigns=this.labelAtlas.omitted
