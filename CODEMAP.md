@@ -632,6 +632,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Structural lighting, balcony and roof clearance](tests/chinese-estate-frames.test.mjs)
 - **Source** [Chinese apartment entrances and balcony shades](src/chinese-estate-street.js)
 - **Tests** [Garage controls, clear headroom and balcony awnings](tests/chinese-estate-street.test.mjs)
+- **Source** [upland and port apartment cisterns](src/arabian-roof-tanks.js)
+- **Tests** [Arabic rooftop water fittings and wall taps](tests/arabian-roof-tanks.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)
 - **Tests** [Chinese housing skyline](tests/chinese-skyline.test.mjs) · [tile and soffit clearance](tests/chinese-soffits.test.mjs)
 - **Source** [Chinese bridge parapets](src/chinese-bridges.js) · [stone revetments](src/chinese-revetments.js)
