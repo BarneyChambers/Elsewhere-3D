@@ -1,5 +1,7 @@
 import {at,add,normal,clamp,hash,TAU,scale} from './geo.js'
 import {T} from './mesh.js'
+import {districtFor} from '../Elsewhere/src/districts.js'
+import {apartmentTank,apartmentTankOutline} from './chinese-roof-tanks.js'
 
 const rust=0x985c42,deep=0x353b3c,lead=0x526364,zinc=0x829093,ivory=0xd8be96
 const factories=['stack','northlight','tank','northlight','stack','mast','northlight','tank','northlight','plant']
@@ -32,6 +34,8 @@ export function worksPlan(f,p,u,clearance){
   const style=h>>>6
   const base={p,u,type,s,h,room,paint:vats[style%vats.length]}
   if(type==='tank'){
+    const area=kind==='apartments'&&districtFor(t)
+    if(area?.region==='zh'&&['gardens','workUnits','quay','lilong'].includes(area.district))base.chinese=area.district
     const r=Math.min(2.43,room*.627)
     const neck=(2.16+(style%5)*.32)*s,barrel=r*(1.31+(h%6)*.073)
     return {...base,r,neck,barrel,apex:neck+barrel+r*.48}
@@ -65,6 +69,7 @@ function bays(plan,draw){
 }
 export {bays as roofBays}
 export function worksHorizon(plan,point,indices){
+  if(plan.chinese)return apartmentTankOutline(plan,point,indices)
   const {p,u,r,type,apex,paint,neck,s}=plan,q=local(plan)
   if(type==='northlight'){
     bays(plan,(a,b,l,h,c,d,y)=>{
@@ -260,5 +265,6 @@ const model={tank,stack,northlight,mast:antenna,plant}
 export function worksRoof(tile,t,y,reserve){
   if(!t)return
   serviceDeck(tile,t,y,reserve)
+  if(t.chinese)return apartmentTank(tile,t,y)
   model[t.type](tile,t,y)
 }
