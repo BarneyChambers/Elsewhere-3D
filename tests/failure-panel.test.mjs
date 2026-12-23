@@ -143,6 +143,8 @@ test('embedded map unpack failure offers a local retry and late failure cannot c
   files.atlas=gzipSync('<p>A map</p>').toString('base64')
   await atlas.show('湖',[-3,4])
   assert.equal(atlas.frame.srcdoc,'<p>A map</p>')
+  assert.equal(atlas.frame.dataset.atlas,'1')
+  assert.equal(atlas.frame.dataset.survivor,undefined)
   assert.equal(new URLSearchParams(atlas.frame.dataset.viewport).get('seed'),'湖')
   assert.equal(atlas.frame.dataset.link,'')
   atlas.hide()

@@ -96,8 +96,9 @@ export class Atlas{
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
     frame.dataset.atlas='1'
-    if(this.app.game)frame.dataset.survivor=this.app.game.seed
-    const resume=!this.app.game&&this.menuCamera
+    const game=this.app?.game
+    if(game)frame.dataset.survivor=game.seed
+    const resume=!game&&this.menuCamera
     frame.dataset.viewport=viewParams(resume||{seed,x:p[0],y:p[1],z}).toString()
     frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
     frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
