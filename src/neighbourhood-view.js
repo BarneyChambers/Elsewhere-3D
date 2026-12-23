@@ -10,6 +10,7 @@ import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
+import {villaOutline} from './arabian-villa-forms.js'
 import {boulevardOutline} from './arabian-offices.js'
 import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
@@ -109,12 +110,12 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   if(screen)return distantScreen(screen,base+height,origin,vertex,indices)
   const q=a?.quarter
   if(!q)return
-  const estate=estateApartment(q)
+  const estate=estateApartment(q),walkup=timberWalkup(q)
+  const villa=q.region==='ar'&&q.district==='villas'&&!a.glazed
   const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
-  const front=office?boulevardOutline:q.region==='ar'&&!a.glazed&&
+  const front=villa?villaOutline:office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  const walkup=timberWalkup(q)
-  if(front?levels<3:estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
+  if(front?!villa&&levels<3:estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
@@ -123,7 +124,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   if(front){
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
     if(w&&office&&a.glazed)w.cols=officeBays(w.len)
-    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad)
+    if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad,f)
     return
   }
   const nearby=estate?vicinity(f,blocks):blocks

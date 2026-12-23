@@ -23,7 +23,7 @@ function margin(w,cut){
   return Math.max(0,half-width*.5)
 }
 
-function gate(tile,a,w,finish){
+export function courtyardGate(tile,a,w,finish,limit=Infinity){
   const {mid,dw,q,u,y,top,dy,gap,holes}=w
   const {trim,ink}=a,{stone,wood,earth,modern,glaze}=finish
   const m=tile.base,n=tile.near,r=dw*.5
@@ -43,7 +43,7 @@ function gate(tile,a,w,finish){
     n.panel(q(cx,.317),u,y+.357,width-.023,1.815,earth?wood:glaze,earth?T.wood:T.azulejo,1,11)
     for(const b of [y+.014,y+2.223])n.box(q(cx,.179),b,width+.016,.153,.357,trim,T.ashlar,u)
   }
-  const rise=Math.min(top+(w.pitched?-.186:.213),y+dy+.115)-head
+  const rise=Math.min(top+(w.pitched?-.186:.213),y+dy+.115,limit)-head
   if(rise<.211)return
   if(gap>.742&&a.pattern.entrance!==3&&width>.131){
     const x=mid-r-.134
@@ -244,7 +244,7 @@ function coping(tile,a,w,finish,screen){
 // Follow the void itself, whose first edge can be unrelated to the
 // street. The existing riad and haveli already have a columned gallery.
 // Other ring houses get a shaded upper walk, clear of the court passage.
-function yard(tile,f,w,finish){
+export function courtWalk(tile,f,w,finish){
   const ring=f.holes?.[0]
   if(ring?.length!==4||w.fabric?.plan!=='ring'||['riad','haveli'].includes(w.fabric.type))return
   const m=tile.base,n=tile.near,c=middle(ring[0],ring[2])
@@ -277,10 +277,10 @@ export function courtyardWall(tile,f,a,w){
   const finish={cold,market,hill,earth,modern,wood,stone,glaze:tilework[(block>>>5)%4],phase:seed%3}
   const screen=!w.index&&!w.pitched&&w.gap>.213&&terraceScreen(f,a,w.fabric)
   if(screen)screenWall(tile,screen,w.top)
-  if(w.front&&w.home)yard(tile,f,w,finish)
+  if(w.front&&w.home)courtWalk(tile,f,w,finish)
   if(w.front&&!w.dock){
     if(w.store)marketShade(tile,a,w,wood)
-    else gate(tile,a,w,finish)
+    else courtyardGate(tile,a,w,finish)
   }
   if(w.gap<.311||w.dock)return
   if(port||hill){

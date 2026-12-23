@@ -13,6 +13,11 @@ export function gardenScreen(f){
   const clay=f.tags['building:material']==='adobe',seed=hash(f.tags['addr:street']||f.id)
   const c=clay?0xb57950:q.district==='coastal'?0xdfcfb0:0xceac81
   const glaze=[0x104a4d,0x774126,0x264563,0x85402a][seed%4]
+  if(q.district==='villas'){
+    const colour=[0xe6c995,0xd2b58d,0xe4cec2,0xf0dcb7][(seed>>>5)%4]
+    const wood=[0x663826,0x365352,0x663823][(seed>>>3)%3]
+    return {villa:true,c:colour,glaze,trim:0xffeacb,wood}
+  }
   return {c,glaze,trim:clay?0xeac691:0xf1dfbf,wood:clay?0x673216:0x4e3525}
 }
 
@@ -23,6 +28,17 @@ export function courtPier(tile,p,u,style,y,gate){
   const m=tile.base
   m.box(p,y-.113,w,top-y+.113,w,timber?wood:c,timber?T.wood:T.limewash,u)
   if(!gate&&timber)return
+  if(gate&&style.court.villa){
+    // A warm strip beneath the cap lights the existing opening. Short
+    // stone courses keep it within the old gatepost footprint and height.
+    m.box(p,top,w-.032,.068,w-.032,0xffcd82,T.shopLamp,u)
+    m.box(p,top+.068,w+.059,.076,w+.059,trim,T.ashlar,u,true)
+    const n=tile.near
+    n.box(p,top-.174,w+.016,.132,w+.016,glaze,T.limewash,u)
+    for(const s of [-1,1])n.panel(add(p,[-u[1],u[0]],s*.194),u,top-.16,w-.042,.104,glaze,T.azulejo,3,1)
+    n.box(p,top-.042,w+.011,.042,w+.011,brass,T.brass,u)
+    return
+  }
   m.box(p,top,w+.059,.071,w+.059,trim,T.ashlar,u)
   if(gate){
     m.box(p,top+.071,w*.816,.073,w*.816,c,T.limewash,u)
@@ -31,10 +47,10 @@ export function courtPier(tile,p,u,style,y,gate){
 }
 
 export function courtSection(style,len,ribbon,top,stain){
-  const {court:{c,glaze,trim,wood},kind,h}=style
+  const {court:{c,glaze,trim,wood,villa},kind,h}=style
   const timber=kind==='rail'||kind==='picket',iron=kind==='iron'
   const w=timber?.051:.13,body=timber?scale(wood,.73)+scale(stain,.27):c,cap=timber?scale(wood,1.31):trim
-  const foot=h*(timber?kind==='rail'?.234:.518:iron?.373:.652)
+  const foot=villa?h*(timber?.61:iron?.497:.694):h*(timber?kind==='rail'?.234:.518:iron?.373:.652)
   const count=Math.max(3,Math.round(len/.208))
   for(const sign of [-1,1]){
     ribbon(w*sign,timber?.069:-.125,foot,body,timber?T.boards:T.limewash,len*.571,foot*.361)
@@ -42,7 +58,10 @@ export function courtSection(style,len,ribbon,top,stain){
     ribbon((w+.014)*sign,h-.076,h,cap,timber?T.wood:T.ashlar,len*.517,.083)
   }
   top(w+.009,foot+.044,cap,timber?T.wood:T.ashlar,len*.519)
-  ribbon(0,foot+.033,h-.065,iron?0x453932:wood,T.screen,count,Math.max(1,Math.round((h-foot)/.213)))
+  if(villa&&h-foot<.413){
+    const repeats=Math.max(2,Math.round(len/.248))
+    ribbon(0,foot+.033,h-.065,iron?0x403328:wood,T.fret,repeats,1)
+  }else ribbon(0,foot+.033,h-.065,iron?0x453932:wood,T.screen,count,Math.max(1,Math.round((h-foot)/.213)))
   top(w+.014,h,cap,timber?T.wood:T.ashlar,len*.519)
 }
 

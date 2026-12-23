@@ -10,6 +10,7 @@ import {timberHome} from './russian-verges.js'
 import {timberWall} from './russian-timber.js'
 import {perimeterBlock} from './russian-attics.js'
 import {perimeterWall} from './russian-perimeter.js'
+import {villaWall} from './arabian-villas.js'
 import {boulevardStone} from './commercial-towers.js'
 import {exchangeOffice} from './russian-exchange.js'
 import {stoneOffice} from './russian-offices.js'
@@ -23,6 +24,7 @@ export function exterior(a,venue){
   if(a?.lane)return laneWall
   if(a?.arcade)return arcadeWall
   if(estateApartment(a?.quarter))return estateWall
+  if(!venue&&a?.quarter?.region==='ar'&&a.quarter.district==='villas'&&!a.glazed)return villaWall
   if(!venue&&courtyardQuarter(a))return courtyardWall
   if(timberHome(a?.quarter))return timberWall
   if(perimeterBlock(a?.quarter))return perimeterWall
