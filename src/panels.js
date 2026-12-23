@@ -37,6 +37,7 @@ import {fridgeStatus,needsBattery,freshnessHours} from './household.js'
 import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
+import {keepsakePanel} from './keepsake-panel.js'
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
 import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
@@ -148,7 +149,7 @@ export function settingsContent(s,warning=''){
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
   const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
-    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
+    ...(g.mode!=='horde'?['Herd','Trades',...(!app.online?['Team','Add-ons']:[])]:[]),...(g.partner?['Crew']:[]),'Finds','Keepsakes','Shops','Cars','Boats','Tapes','Wildlife','Album','Log','Statistics'],obj.journal)
   return tabs+'<div class="journalPage">'+journalPage(app,g,group,obj)+'</div>'
 }
 function journalPage(app,g,group,obj){
@@ -159,6 +160,7 @@ function journalPage(app,g,group,obj){
   if(group==='Team')return expeditionPanel(g)
   if(group==='Field')return fieldLog(g,app.selected)
   if(group==='Finds')return findsPanel(g,app.data)
+  if(group==='Keepsakes')return keepsakePanel(g,app.selected??app.data?.keepsake)
   if(group==='Shops')return directoryPanel(app,g)
   if(group==='Cars')return motorPanel(app,g)
   if(group==='Boats')return boatBook(app,g)
@@ -861,6 +863,10 @@ export function panel(app){
       action.setAttribute('aria-describedby','travelTarget')
   }
   restore()
+  if(id==='journal'&&app.group==='Keepsakes'){
+    const strip=panel.querySelector('.keepSeries'),tab=strip.querySelector('[aria-pressed=true]')
+    if(strip.scrollWidth>strip.clientWidth&&tab)strip.scrollLeft=tab.offsetLeft-strip.offsetLeft-(strip.clientWidth-tab.offsetWidth)/2
+  }
   if(id==='postcards'&&(app.data.model||app.data.building))revealFormation(panel)
   if(id==='loot')watchOverflow(panel.querySelector?.('#searchRows'))
   if(size==='soloPause')watchOverflow(panel.querySelector?.('.soloPause'),{watchChildren:true})

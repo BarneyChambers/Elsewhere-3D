@@ -94,11 +94,12 @@ import {Raids} from './raids.js'
 import {canCarjack,carjack} from './getaway.js'
 import {getawayPursuit} from './getaway-chase.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
+import {recoverKeepsakes} from './souvenirs.js'
 import {visiblePickup} from './stock/displays.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard nightfall testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder walkView crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments fabrics storedFabrics tradeskills trailPack finishedShelves prepared finds keepsakes prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 const carReach2=3.74**2
 export {gameFormat}
 export class Game extends Survival{
@@ -201,6 +202,7 @@ export class Game extends Survival{
     this.gunOptics=cleanOptics(saved?.gunOptics)
     restoreAircraft(this,saved)
     restoreBoats(this,saved)
+    recoverKeepsakes(this)
     this.sightings=restoreSightings(saved?.sightings)
     this.livestock=careHistory(this,saved?.livestock)
     this.deck=restoreDeck(saved?.deck)

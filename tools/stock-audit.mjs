@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url'
 import {World} from '../Elsewhere/src/world.js'
 import {hash,tile} from '../src/geo.js'
 import {surfaceGoods} from '../src/stock/sources.js'
+import {souvenirs,souvenirAt} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
 import {buildingVisits} from '../src/venues/visits.js'
 import {upperRoom} from '../src/interior.js'
@@ -34,6 +35,8 @@ export function checkSource(f,bag,seed=0){
     check(Object.keys(crop.stock).some(id=>bag[id]),'no crop')
     for(const id of Object.keys(bag))check(crop.stock[id]||crop.extra.choices.some(c=>c.items[id]),id)
   }
+  const keepsake=souvenirAt(f)
+  if(keepsake)check(bag[keepsake]===1,'missing keepsake '+keepsake)
   const armory=f.metro&&f.reserve&&f.stock==='arsenal'
   const sealed=f.metro&&['vaultArms','response','civilDefence'].includes(f.stock)
   const tools=implementsByUse[implementUse(f)]??[]
@@ -44,6 +47,10 @@ export function checkSource(f,bag,seed=0){
   if(bag.found_chefJacket||bag.found_toque)check(f.workwear==='kitchen','kitchen uniform')
   for(const [id,n] of Object.entries(bag)){
     check(Object.hasOwn(items,id)&&Number.isSafeInteger(n)&&n>0,id)
+    if(items[id].souvenir){
+      check(id===keepsake,'misplaced keepsake '+id)
+      continue
+    }
     if(line)check(Object.hasOwn(line.stock,id)||line.extra.choices.some(b=>Object.hasOwn(b.items,id))||
       Object.hasOwn(clothing??{},id)||tools.includes(id),id)
     if(!restricted(id))continue
@@ -58,14 +65,14 @@ export function checkSource(f,bag,seed=0){
 }
 
 export function survey(radius){
-  const sectors=new Map(),visits=new Map(),reached=new Set()
+  const sectors=new Map(),visits=new Map(),reached=new Set(),keepsakes=new Set()
   for(const [name,{seed,point,parcel}] of buildingVisits){
     if(!sectors.has(seed))sectors.set(seed,new Set())
     const [x,z]=point.map(tile)
     for(let i=x-radius;i<=x+radius;i++)for(let j=z-radius;j<=z+radius;j++)sectors.get(seed).add(i+','+j)
     visits.set(seed+'/'+parcel,name)
   }
-  const report={seeds:sectors.size,sectors:0,visits:0,containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
+  const report={seeds:sectors.size,sectors:0,visits:0,keepsakes:{},containers:0,publicSources:0,publicStacks:0,items:{},sources:{},workwear:{},specialties:{},displays:{},harvests:{},launchers:[]}
   for(const [seed,tiles] of sectors){
     const land=new Land(new World(seed,{cacheScale:.25})),key=hash(seed)
     const seen=new Set(),rooms=new Set()
@@ -76,6 +83,15 @@ export function survey(radius){
       if(site)reached.add(site)
       const bag=stockFor(f,key)
       checkSource(f,bag,key)
+      const keepsake=souvenirAt(f)
+      if(keepsake){
+        report.keepsakes[keepsake]=(report.keepsakes[keepsake]||0)+1
+        if(site){
+          assert.equal(site,'building-'+items[keepsake].souvenir,site)
+          assert.ok(!keepsakes.has(site),site+' duplicate keepsake')
+          keepsakes.add(site)
+        }
+      }
       const publicIds=surfaceGoods(f)
       if(publicIds){
         report.publicSources++
@@ -129,7 +145,11 @@ export function survey(radius){
   }
   report.visits=reached.size
   report.distinct=Object.keys(report.items).length
-  if(radius)assert.deepEqual([...buildingVisits.keys()].filter(k=>!reached.has(k)),[])
+  if(radius){
+    assert.deepEqual([...buildingVisits.keys()].filter(k=>!reached.has(k)),[])
+    assert.deepEqual(Object.values(souvenirs).filter(s=>!report.keepsakes[s.id]),[])
+    assert.deepEqual(reached,keepsakes)
+  }
   return report
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
@@ -140,6 +160,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   else{
     console.log(`${s.seeds} seeds · ${s.sectors} sectors · ${s.visits} visits with stock · ${s.containers} containers · ${s.distinct} distinct items`)
     console.log(s.publicStacks+' stacks matched the guide at '+s.publicSources+' public sources')
+    console.log(Object.keys(s.keepsakes).length+' distinct venue keepsakes')
     console.table(s.sources)
     console.table(s.workwear)
     console.log(Object.keys(s.displays).length+' worktop assortments sampled')

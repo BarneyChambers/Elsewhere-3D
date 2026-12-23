@@ -8,6 +8,7 @@ import {specialtyFor,specialties} from './stock/specialties.js'
 import {drawTable} from './stock/drop-table.js'
 import {gatheringFor} from './stock/gathering.js'
 import {uniformStock} from './stock/workwear.js'
+import {souvenirAt,souvenirIds} from './souvenirs.js'
 import {equipmentStock,reserveStock} from './stock/equipment.js'
 
 // All natural civilian stock goes through one gate, including independent
@@ -19,7 +20,10 @@ export const restricted=id=>Object.hasOwn(guns,id)||Object.hasOwn(weapons,id)||
 // All callers use this path before the first interaction. Explicit manifests
 // replace a generic roll and never consume an unrelated random stream.
 export function stockFor(f,seed,skill=0){
-  return addStock(f,null,seed,skill)
+  const bag=addStock(f,null,seed,skill)
+  const souvenir=souvenirAt(f)
+  if(souvenir)bag[souvenir]=1
+  return bag
 }
 
 // Kept separate for authoring tools which inspect just the local contribution.
@@ -47,7 +51,7 @@ export function addStock(f,base,seed,skill=0){
   const specialty=specialtyFor(f),id=f.stockId??f.id
   const result={}
   const put=(k,n=1)=>result[k]=(result[k]||0)+n
-  const stock=(k,n)=>{if(!restricted(k))put(k,n)}
+  const stock=(k,n)=>{if(!restricted(k)&&!souvenirIds.has(k))put(k,n)}
   const harvest=gatheringFor(f)
   if(harvest){
     if(!base)drawTable(harvest,id,seed,skill,stock)

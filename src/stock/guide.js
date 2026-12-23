@@ -12,6 +12,7 @@ const slots={
   base:'base layer',suit:'one piece',wrist:'watch',waist:'belt',neck:'neckwear'
 }
 export function shelfGroup(item){
+  if(item.souvenir)return 'Keepsakes'
   if(item.costume)return 'Costumes'
   if(inventoryGear[item.id])return 'Clothing'
   if(equipmentHint(item.id))return 'Weapons'
@@ -70,7 +71,7 @@ export function outfitPieces(id){
   return groups
 }
 
-const order=['Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
+const order=['Keepsakes','Clean clothing','Equipment','Suppliers','Sealed stores','Rare encounter','Complete costume','Gather','Grow',
   'Unpack','Salvage','Make','On tables','Specialists','Look in','Recover','Shops and services','Street stalls','Household yards',
   'Recordings','Vehicle boots','Stockrooms','Occasional deliveries','Infected pockets']
 

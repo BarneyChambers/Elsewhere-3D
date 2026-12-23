@@ -1,4 +1,5 @@
 import {areas,dressingOrder} from '../src/care.js'
+import {souvenirs} from '../src/souvenirs.js'
 import {displays} from '../src/stock/displays.js'
 import {hasDisplayModel} from '../src/display-models.js'
 import {harvests} from '../src/stock/gathering.js'
@@ -257,7 +258,7 @@ function checkSupply({items,supply:s}){
   fields(s.draws,'supply.draws',['storageDraw','deposits'])
   const civilian=(pool,path,n)=>{
     refs(items,pool,path,n)
-    for(const k of pool)need(!restricted(k)&&!items[k].exclusive&&!items[k].costume,path,'restricted item '+k)
+    for(const k of pool)need(!restricted(k)&&!items[k].exclusive&&!items[k].costume&&!items[k].souvenir,path,'restricted item '+k)
   }
   fields(s.fittings,'supply.fittings',Object.keys(fittings))
   fields(s.motoring,'supply.motoring',Object.keys(motoring))
@@ -563,6 +564,12 @@ export function validateContent(data){
     ref(glyphs,it.icon,path+'.icon')
     if(it.group==='Provisions')checkProvision(it,path)
     if(it.group==='Care')checkCare(it,path)
+    if(own(it,'souvenir')){
+      ref(souvenirs,it.souvenir,path+'.souvenir')
+      need(souvenirs[it.souvenir].id===id&&it.group==='Finds'&&!it.exclusive&&!it.slot,path+'.souvenir','wrong keepsake')
+      number(it.value,path+'.value')
+      text(it.note,path+'.note')
+    }
     if(own(it,'packet')){
       ref(data.items,it.packet,path+'.packet')
       need(it.group==='Provisions'&&data.items[it.packet].sows===id,path+'.packet','expected the matching seed packet')
@@ -573,6 +580,8 @@ export function validateContent(data){
     }
     if(own(it,'returns'))ref(data.items,it.returns,path+'.returns')
   }
+  for(const {id,venue} of Object.values(souvenirs))
+    need(data.items[id]?.souvenir===venue,'items.'+id+'.souvenir','missing keepsake for '+venue)
   for(const id of dressingOrder){
     const supply=data.items[id]
     need(supply?.group==='Care'&&supply.injury&&supply.bleed&&!supply.exclusive,'items.'+id,'expected an ordinary dressing')

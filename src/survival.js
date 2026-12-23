@@ -9,6 +9,7 @@ import {freshCondition,nourish,recover,learning,study,areas} from './wellbeing.j
 import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
+import {recordKeepsake} from './souvenirs.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {uniformStock} from './stock/workwear.js'
 import {stockFor} from './local-stock.js'
@@ -136,6 +137,7 @@ export class Survival {
   #applySupply(id,n,start){
     change(this.bag,id,n)
     if(n>0&&this.loaded&&items[id].slot==='gun')this.loaded[id]??=0
+    if(n>0&&items[id].souvenir)recordKeepsake(this,id)
     if(n>0)offerAction(this,id)
     if(n>0&&this.deck){
       const tape=recording(id)

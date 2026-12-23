@@ -1,5 +1,6 @@
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
+import {souvenirIds} from './souvenirs.js'
 import {hash,random,dist,dist2,lerp,pad2} from './geo.js'
 import {factory,fitSetup,setupName,validSetup} from './tuning.js'
 import {celestial} from './climate.js'
@@ -319,6 +320,7 @@ export function keepPrint(g,jpeg,scene=g,seen=null,onSaved){
 
 export function journalPoint(g,key){
   const i=Number(key.slice(1))
-  const e=key==='home'?g.homePin:key[0]==='p'?g.prints[i]:key[0]==='n'?g.finds[i]?.target:null
+  const souvenir=key.startsWith('k')&&souvenirIds.has(key.slice(1))?g.keepsakes?.[key.slice(1)]:null
+  const e=souvenir??(key==='home'?g.homePin:key[0]==='p'?g.prints[i]:key[0]==='n'?g.finds[i]?.target:null)
   return Array.isArray(e?.p)&&e.p.length===2&&e.p.every(Number.isFinite)?e.p.slice():null
 }

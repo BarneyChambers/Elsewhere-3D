@@ -170,6 +170,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Find items by name, workplace or outfit | [inventory](src/inventory.js) · [recipes](src/recipe-panel.js) → [supply guide](src/supply-guide.js) · [layout](src/supply-guide.css) → [filters and outfits](src/stock/guide.js) · [public sources](src/stock/sources.js) → [nearby entrances](src/stock/locations.js) | [supply guide](tests/supply-guide.test.mjs) |
 | Find field equipment | [Starting loadout](src/field-kit.js) → [stock rules](src/stock/equipment.js) → [location hints](src/stock/locations.js) → [Armoury](src/weapon-room.js) | [field loadout and map leads](tests/equipment-leads.test.mjs) · [shared starts](tests/world-engine.test.mjs) |
 | Stock work clothes | [Floor plan](src/interior.js) → [wardrobes and uniforms](src/stock/workwear.js) → [fabric](src/wardrobe/recovery.js) → [shared storage](src/coop-world.js) · [checkpoint](src/coop-save.js) | [workplaces and clothing shops](tests/workwear.test.mjs) · [shared drawers](tests/coop-world.test.mjs) |
+| Record a keepsake and return to its first find | [collections](src/souvenirs.js) → [progress](src/keepsake-panel.js) · [journal layout](src/keepsakes.css) → [save checks](src/survivor-save.js) · [replication](src/server-frame.js) | [personal records and corrections](tests/keepsakes.test.mjs) |
+| Assign a keepsake to a building | [collections](src/souvenirs.js) · [drawings](src/item-art/souvenirs.js) → [ground floors](src/interior.js) · [sealed stores](src/stock/equipment.js) → [guide](src/stock/sources.js) | [origins and saves](tests/souvenirs.test.mjs) |
 | Place a visible item on a worktop | [table assortments](src/stock/displays.js) → [surface frames](src/interior-props.js) · [models](src/display-models.js) → [pickup](src/survival.js) · [saved stock](src/renderer.js) | [worktop displays](tests/table-displays.test.mjs) · [interiors](tests/interior.test.mjs) |
 | Set weights, bundles and specialist shelves | [departments](src/stock/specialties.js) → [weighted draws](src/stock/drop-table.js) → [local stock](src/local-stock.js) · [exact rates](tools/drop-tables.mjs) · [district checks](tools/stock-audit.mjs) | [drop tables](tests/drop-tables.test.mjs) |
 | Trace a find to its source | [Places](src/places.js) → [fixtures](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [equipment and reserves](src/stock/equipment.js) → [local stock](src/local-stock.js) → [first search](src/survival.js) | [source contracts](tests/stock-sources.test.mjs) · [world audit](tools/stock-audit.mjs) |
@@ -699,7 +701,7 @@ Track the local relay, crew, conversations and partner movement, including trave
 
 Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
 
-- **Source** [first aid drawings](src/item-art/care.js) · [wild foods](src/food/wild.js) · [handfuls and berry clusters](src/food/picking.js) · [wild food drawings](src/item-art/wild.js)
+- **Source** [keepsake drawings](src/item-art/souvenirs.js) · [first aid drawings](src/item-art/care.js) · [wild foods](src/food/wild.js) · [handfuls and berry clusters](src/food/picking.js) · [wild food drawings](src/item-art/wild.js)
 - **Tests** [wild stock](tests/wild-stock.test.mjs)
 - **Source** [gathering profiles](src/stock/gathering.js) · [milling](src/food/milling.js) · [drawings of field crops](src/item-art/milling.js)
 - **Tests** [field stock](tests/field-stock.test.mjs)
@@ -730,9 +732,9 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Source** [staff uniforms and clothing suppliers](src/stock/workwear.js)
 - **Tests** [staff and personal wardrobes](tests/workwear.test.mjs)
 - **Source** [physical fittings](src/stock/fixtures.js) · [base draws](src/stock/supplies.js) · [specialist equipment and sealed manifests](src/stock/equipment.js)
-- **Source** [visible items](src/stock/displays.js) · [specialist shelves](src/stock/specialties.js) · [weighted assortments and rates](src/stock/drop-table.js)
+- **Source** [collections in the journal](src/keepsake-panel.js) · [collection styles](src/keepsakes.css) · [venue keepsakes](src/souvenirs.js) · [visible items](src/stock/displays.js) · [specialist shelves](src/stock/specialties.js) · [weighted assortments and rates](src/stock/drop-table.js)
 - **Tools** [working shelf odds](tools/drop-tables.mjs)
-- **Tests** [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
+- **Tests** [personal collection records](tests/keepsakes.test.mjs) · [keepsakes](tests/souvenirs.test.mjs) · [worktop displays](tests/table-displays.test.mjs) · [weighted stock](tests/drop-tables.test.mjs)
 - **Tests** [source and reachability contracts](tests/stock-sources.test.mjs)
 - **Tools** [district stock audit](tools/stock-audit.mjs)
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)

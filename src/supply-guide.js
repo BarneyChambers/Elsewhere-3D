@@ -57,6 +57,7 @@ function detail(g,row,leads,state){
     ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
     ${makes?`<button class="invButton" data-do="supplyRecipe:${makes.key??id}">${icon('craft',17)} How to make</button>`:''}
     ${uses?`<button class="invButton" data-do="supplyUses:${id}">Used in ${uses} ${uses===1?'recipe':'recipes'}</button>`:''}
+    ${item.souvenir&&state.from!=='journal'?`<button class="invButton" data-do="keepsake:${id}">View collection</button>`:''}
     ${held?`<button class="invButton" data-do="supplyInspect:${id}">View in pack</button>`:''}
     </div>`
   return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
@@ -76,7 +77,7 @@ export function supplyGuide(app){
   host.innerHTML=`<section class="locker supplyBook" role="dialog" aria-modal="true" aria-label="Supply guide">
     <header class="invBar"><div><span class="invInlay">${icon('compass',20)} Supply guide</span>
       <span>${guideItems().length} items</span></div>
-      <nav><button data-do="close">Back to ${state.from==='craft'?'crafting':'inventory'} ${cap('back')}</button></nav></header>
+      <nav><button data-do="close">Back to ${state.from==='craft'?'crafting':state.from==='journal'?'journal':'inventory'} ${cap('back')}</button></nav></header>
     <div class="supplyBody">
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
