@@ -2,6 +2,7 @@ import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {exchangeBase,exchangeCap,exchangeFinish} from './russian-exchange.js'
 import {tradeBlade} from './russian-signs.js'
+import {pressedPanels} from './russian-transfer.js'
 import {exchangeSteel} from './russian-tower-walls.js'
 
 // The granite and limestone offices predate much of the curtain wall.
@@ -126,7 +127,10 @@ export function exchangeGlass(tile,a,w,gap){
     const d=(crown?.284:podium?.731:.293)*slim
     const lo=at-.321,h=podium?.682:crown?.37:.484
     const course=steel?i%6?steel.course:steel.belt:t.trim
-    m.panel(q(len*.5,d),u,lo,len,h,crown?t.ink:podium?t.metal:course,T.metal)
+    if(podium&&levels>=4&&gap>.57){
+      m.panel(q(len*.5,d),u,lo,len,.157,t.metal,T.metal)
+      pressedPanels(m,w,a.variant,lo+.157,lo+h,d,.267*slim)
+    }else m.panel(q(len*.5,d),u,lo,len,h,crown?t.ink:podium?t.metal:course,T.metal)
     m.flat(q(len*.5,d*.5),u,lo,len,d,t.ink,T.metal)
     if(podium||crown||i%6===0){
       m.panel(q(len*.5,d+.017),u,lo+.054,len,.081,t.lamp,T.tube)
