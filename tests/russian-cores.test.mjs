@@ -82,14 +82,22 @@ test('the three silhouettes keep every core corner above the neighbouring roof a
       castCore(w,plan,w.y,top,null,null,tile)
       const {data}=tile.base.bake(),street=new Set(),key=(x,y,z)=>[x,y,z].map(Math.fround).join()
       for(let i=0;i<data.length;i+=STRIDE)street.add(key(data[i],data[i+1],data[i+2]))
-      const points=[]
-      const quad=(l,r,b,h)=>{
+      const points=[],phases=[]
+      const quad=(l,r,b,h,c,kind,grid)=>{
+        if(grid)phases.push([grid.start,grid.end])
         if(end)assert(b>=w.y+5*w.dy)
         for(const [x,z] of [l,r])for(const y of [b,h])points.push(key(x,y,z))
       }
       castCore(w,plan,w.y,top,quad)
       assert(points.length&&points.every(v=>street.has(v)))
       if(!end)silhouettes.add(JSON.stringify(points))
+      else{
+        assert(points.length<=24)
+        assert.equal(phases.length,plan.core.series===2?2:1)
+        assert.ok(Math.abs(phases[0][0]-5)<1e-7)
+        assert.ok(Math.abs(phases.at(-1)[1]-w.levels)<1e-7)
+        if(phases.length===2)assert.equal(phases[0][1],phases[1][0])
+      }
     }
   }
   assert.equal(silhouettes.size,3)
