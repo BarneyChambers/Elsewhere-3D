@@ -109,8 +109,20 @@ function tickets(k,hall){
         for(const [a,b,c,d] of [[0,1,2,3],[0,3,4,7],[4,5,6,7]])face(ring(a),ring(b),ring(c),ring(d),cream,T.enamel)
         continue
       }
-      m.beam(p(0,0,-.017),p(0,0,.091),1.111,trim,T.enamel,20,1.111,true)
-      m.beam(p(0,0,.086),p(0,0,.139),.963,cream,T.enamel,20,.963,true)
+      // A beam's cap shares its rim normals, giving a flat dial an
+      // apparent crease through the centre. Give both discs a single
+      // outward normal, keeping the casing width and hand clearance.
+      const [dx,dz]=axis?k.u:k.v,out=[s*dx,0,s*dz]
+      for(const [back,front,r,c] of [[-.017,.091,1.111,trim],[.086,.139,.963,cream]]){
+        m.beam(p(0,0,back),p(0,0,front),r,c,T.enamel,20,r,!hall)
+        if(!hall)continue
+        const start=m.n
+        for(let i=0;i<20;i++){
+          const a=i*TAU/20,x=Math.cos(a),y=Math.sin(a)
+          const j=m.vertex(p((axis?-x:x)*r,y*r,front),out,.5+.5*x,.5+.5*y,T.enamel,c)
+          if(i>1)m.indices.push(start,j-1,j)
+        }
+      }
       for(let i=0;i<12;i++){
         const tick=r=>p(Math.sin(i*TAU/12)*r,Math.cos(i*TAU/12)*r)
         n.beam(tick(i%3?.763:.683),tick(.921),.037,iron,T.metal,4)

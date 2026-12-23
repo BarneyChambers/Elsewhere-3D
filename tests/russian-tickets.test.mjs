@@ -50,6 +50,25 @@ test('the station clock keeps its real roof, reserved base and matching eight-si
   assert(far.some(v=>v[3]===hall.finish.c)&&far.some(v=>v[3]===hall.finish.roof))
 })
 
+test('the four clock dials have planar enamel faces and cylindrical rims',()=>{
+  const {data,indices}=draw(hall).base.bake()
+  const dials=new Set(),face=new Triangle(),n=new Vector3(),vertex=new Vector3()
+  let caps=0,rims=0
+  for(let i=0;i<indices.length;i+=3){
+    const offsets=[0,1,2].map(j=>indices[i+j]*STRIDE)
+    if(!offsets.every(k=>data[k+8]===T.enamel&&data[k+9]===0xeedeb5))continue
+    face.set(...offsets.map(k=>new Vector3().fromArray(data,k)))
+    face.getNormal(n)
+    if(offsets.every(k=>n.dot(vertex.fromArray(data,k+3))>.9999)){
+      dials.add([n.x,n.z].map(c=>c.toFixed(2)).join())
+      caps++
+    }else rims++
+  }
+  assert.equal(dials.size,4)
+  assert.equal(caps,4*18)
+  assert.equal(rims,4*40)
+})
+
 test('Russian ticket hall trusses and masonry leave the sign, entrance and extra corner windows clear',()=>{
   const tile={district:city,base:new Batch(),near:new Batch(),h:([x,z])=>x*.06+z*.02}
   const wall={u:[1,0],q:basis([0,0],[1,0]),flip:1,y:0,top:3.42,mid:6.5,len:13,front:true,dw:1.42,
