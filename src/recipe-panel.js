@@ -3,6 +3,7 @@ import {trades} from './trade-goods.js'
 import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
+import {reclaimPlans} from './reclaim.js'
 
 export {recipeFor}
 export const ingredientIn=(id,g)=>recipesFor(g).some(r=>r.cost[id])
@@ -12,7 +13,12 @@ const nutrients=[
   ['infection','Infection relief','cross'],['illness','Sickness relief','cross'],['bleed','Bleeding relief','cross'],
   ['injury','Injury relief','cross'],['strain','Strain relief','cross'],['stress','Stress relief','cross']
 ]
-export function benefitLine(i){
+export function benefitLine(i,guide=false){
+  if(i.salvage)return '<div class="benefits salvageParts" aria-label="Recovered materials"><strong>Yields</strong>'+
+    Object.entries(i.salvage).map(([id,n])=>{
+      const label=`<span>${stamp(id)}${esc(items[id].name)} × ${n}</span>`
+      return guide?`<button class="invButton" data-piece="${id}">${label}</button>`:label
+    }).join('')+'</div>'
   const effects=nutrients.flatMap(([key,label,glyph])=>{
     const n=i[key]
     return !n?[]:['<span class="'+(n<0||key==='risk'?'caution':'')+'" title="'+label+'">'+
@@ -26,12 +32,19 @@ export function recipeState(g,r,fire=g.atFire){
 }
 export function recipeList(g,group,from,search=''){
   const fire=g.atFire,bench=atBench(g)
-  return recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade).filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
+  const salvage=group==='Salvage'
+  return recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade).filter(r=>salvage||group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
     group==='Trades'&&r.trade||group==='Add-ons'&&r.custom||
     group==='Workbench'&&r.bench||group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
     .filter(r=>matchesRecipe(r,search))
     .map(r=>craftPlan(g,r,1,fire,bench)).filter(s=>group!=='Available'||!s.reason||maxBatch(g,s.r))
-    .sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||a.missing-b.missing||b.have-a.have)
+    .filter(s=>{
+      if(!salvage)return true
+      if(!s.missing)return false
+      s.plans=reclaimPlans(g,s.r,fire,bench)
+      return s.plans.length>0
+    })
+    .sort((a,b)=>Number(!!(a.plans?.[0]??a).reason)-Number(!!(b.plans?.[0]??b).reason)||a.missing-b.missing||b.have-a.have)
 }
 function requirement(g,id,n){
   const item=items[id],have=g.bag[id]||0,ok=have>=n
@@ -83,20 +96,38 @@ export function revealRecipe(host,scrollTop){
   row.scrollIntoView({block:'nearest',behavior:'instant'})
 }
 
+function salvageList(goods){
+  return Object.entries(goods).map(([id,n])=>
+    `<span>${stamp(id)}${esc(items[id].name)} × ${n}</span>`).join('')
+}
+function offerSalvage(app,plans){
+  if(!plans.length)return ''
+  const index=Math.max(0,plans.findIndex(plan=>plan.token===app.reclaimChoice))
+  const {take,short,left,token,reason}=plans[index]
+  const other=plans[(index+1)%plans.length]
+  const switcher=plans.length>1?button('reclaimChoice:'+other.token,'Next option · '+(index+1)+' / '+plans.length,'arrow'):''
+  const spare=Object.keys(left).length?`<div><strong>Spare</strong>${salvageList(left)}</div>`:''
+  const confirm=reason?`<span class="blocked">${esc(reason)}</span>`:button('reclaim:'+token,'Dismantle and make','craft','primary')
+  return `<section class="craftSalvage" aria-label="Make with salvage"><div><strong>Dismantle</strong>${salvageList(take)}</div>
+    <div><strong>Provides</strong>${salvageList(short)}</div>${spare}<footer>${confirm}${switcher}</footer></section>`
+}
+
 export function renderCraft(app,g){
   const {list,group,from,selected}=catalogue(app,g)
-  const groups=[...(from?['Ingredient']:[]),'All','Available',...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
+  const salvage=group==='Salvage'||Object.keys(g.bag).some(id=>items[id]?.salvage)
+  const groups=[...(from?['Ingredient']:[]),'All','Available',...(salvage?['Salvage']:[]),...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
     'Camp','Equipment','Care','Cooking','Supplies','Workbench']
   const r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
     (name==='Ingredient'?esc(items[from].name):name)+'</button>').join('')
   const left=list.map(s=>{
     const i=items[s.r.id]
-    const label=!s.reason?icon('check',17):s.cold&&!s.missing?icon('fire',15):
+    const option=s.plans?.[0]
+    const label=option?icon(option.reason?'pack':'craft',17):!s.reason?icon('check',17):s.cold&&!s.missing?icon('fire',15):
       s.missing?'<b>−'+s.missing+'</b>':icon('pack',15)
     const choice=s.r.variant||s.r.edition?' · '+(s.r.variant||s.r.edition):''
     return '<button class="item '+(s===selected?'chosen ':'')+(s.reason?'':'ready')+'" data-do="select:'+(s.r.key??i.id)+'" title="'+
-      esc(s.reason||'Ready')+'">'+stamp(i.id,i.icon)+'<span>'+esc(i.name+choice)+'</span>'+label+'</button>'
+      esc(option?(option.reason||'Ready with salvage'):s.reason||'Ready')+'">'+stamp(i.id,i.icon)+'<span>'+esc(i.name+choice)+'</span>'+label+'</button>'
   }).join('')
   let info=''
   if(it){
@@ -106,7 +137,8 @@ export function renderCraft(app,g){
     const made=g.prepared?.[r.id]
     const title=esc(it.name)+(r.n>1?' × '+r.n:'')
     const key=r.key??r.id
-    const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+key,'Make','craft','primary')
+    const plans=selected.missing?selected.plans??reclaimPlans(g,r):[]
+    const make=plans.length?'':selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+key,'Make','craft','primary')
     const count=maxBatch(g,r)
     const batch=count?button('batch:'+key,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
     const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
@@ -116,9 +148,10 @@ export function renderCraft(app,g){
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+
       Object.entries(r.cost).map(([id,n])=>requirement(g,id,n)).join('')+fire+
-      bench+'<div class="actions">'+make+batch+place+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
+      bench+offerSalvage(app,plans)+'<div class="actions">'+make+batch+place+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
   }
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
+    group==='Salvage'?'<p class="note">No more recipes can use the objects in your pack. Look for salvage in Find items.</p>':
     '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
   const search='<input id="recipeSearch" type="text" maxlength="60" aria-label="Search dishes, items and ingredients" placeholder="Search by item or ingredient" value="'+esc(app.recipeSearch)+'">'
   const parent=app.recipeHistory?.at(-1)

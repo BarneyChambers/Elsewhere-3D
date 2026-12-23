@@ -8,6 +8,7 @@ import {registerFood} from './provisions.js'
 import {registerPantry} from './food/pantry.js'
 import {registerGarden} from './food/garden.js'
 import {registerCare} from './care.js'
+import {registerSalvage} from './salvage.js'
 import {registerWild} from './food/wild.js'
 import {registerFields} from './food/milling.js'
 import {registerProducts} from './products.js'
@@ -158,6 +159,7 @@ registerGarden(item,provision,make)
 registerFields(item,provision,make)
 registerWild(provision,make)
 registerCare(med,make)
+registerSalvage(item)
 export const preparations=prepareVariants(recipes,items,workshops)
 export function recipesFor(g){
   const pack=g?.trailPack

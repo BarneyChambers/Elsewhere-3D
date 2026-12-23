@@ -5,7 +5,7 @@ import {cap} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
 import {stamp,packStamp} from './inventory-art.js'
 import {benefitLine} from './recipe-panel.js'
-import {guideItems,matchingGoods,outfitPieces,sourceGroups} from './stock/guide.js'
+import {guideItems,matchingGoods,carriedSalvage,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
 import {parcelLeads} from './stock/parcels.js'
 
@@ -60,6 +60,10 @@ function detail(g,row,leads,state,parcels){
     <div><small>In a parcel · ${readableDistance(Math.sqrt(parcel.distance))}</small>
     <strong>${esc(parcel.name)}</strong><span>${esc(parcel.title)} · ${parcel.count} waiting</span></div>
     <button class="invButton gold" data-delivery>${icon('map',17)} Mark parcel</button></section>`:''
+  const objects=carriedSalvage(g.bag,id)
+  const carried=objects.length?`<section><h3>Dismantle from your pack</h3><div class="supplyActions salvageParts">
+    ${objects.map(key=>`<button class="invButton" data-piece="${key}">${stamp(key)}${esc(items[key].name)} · +${items[key].salvage[id]}</button>`).join('')}
+    </div></section>`:''
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
     ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
@@ -70,7 +74,7 @@ function detail(g,row,leads,state,parcels){
     </div>`
   return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
-    <p>${esc(item.note||'')}</p>${benefitLine(item)}${posted}${local}${actions}
+    <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${local}${actions}${carried}
     <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
 }
 

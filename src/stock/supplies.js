@@ -18,7 +18,7 @@ export const pools=lists({
   garden:'seed seed herbs seed wood wood thread berries tape empty worms',
   clothes:'cloth cloth rag gloves coat trainers boots thread jacket scarf',
   library:'book book token tape cell diary book postcard letter',
-  scrap:'empty cloth scrap tape wood rag wire parts spoiled',
+  scrap:'empty cloth scrap tape wood rag wire parts spoiled shortAerial carHorn hingeSet',
   car:'fuel scrap cell tape fuse parts water bandage cloth matches service',
   bag:'book water apple bandage crackers radio matches cell thread',
   crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio'

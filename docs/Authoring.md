@@ -117,7 +117,9 @@ The content checks reject unknown stops and incomplete dialogue, expired referen
 
 ## Compatibility
 
-`elsewhere3d.content/9` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+`elsewhere3d.content/10` identifies the shape and meaning of the published tables. A different or missing version fails validation. Change the format and its tests together if a field changes meaning. Adding an entry that follows the current contract can keep the same version.
+
+For [salvage](../src/salvage.js), give the object a use in its original workplace or household. Add the ID to a specific stock line and draw it [intact](../src/item-art/salvage.js). Each `items[id].salvage` map lists all the materials recovered from one object. Keep returns within the original weight and use only ordinary materials. The item guide and pack read this map directly. The game checks the entire exchange before dismantling anything.
 
 `supply.paperStories` holds the journal entries for each [paper, diary and set of slides](../src/papers.js). A record contains a unique title, the note itself and two different civilian item IDs. [Parcel addresses](../src/stock/parcels.js) favour a regular supplier of both items, then a match for the main item, then a match for the second. Postal desks and residences can accept a delivery when there is no matching supplier. Keep a note personal when there is no suitable ground-floor shelf within 182 m. Both parcel contents and quantities must match the original journal entry. Reading from the journal never rolls a new parcel. For a new printed item add a matching 64-unit [illustration](../src/item-art/papers.js), supply it in a specific trade or fitting and exercise its pickup in `tests/papers.test.mjs`. The item guide uses those same stock tables.
 
