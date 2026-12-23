@@ -21,8 +21,8 @@ function district(k){
     pattern:{entrance:k%4,columns:k%6,windows:k%6,balcony:k%8,tier:k%4}}
 }
 
-function facade(store,gap){
-  const len=14,mid=7,dw=store?1.83:1.42,cols=5,dy=3.12,levels=3
+function facade(store,gap,levels=3){
+  const len=14,mid=7,dw=store?1.83:1.42,cols=5,dy=3.12
   const windows=[],holes=[{x:mid,w:dw,h:2.37,b:0,door:true}]
   if(!store)holes.push({x:10.27,w:2.91,h:2.46,b:0,door:true})
   for(let level=0;level<levels;level++)for(let k=0;k<cols;k++){
@@ -53,8 +53,10 @@ test('only ordinary court houses and souk frontages receive these window surroun
 
 test('bays, arches and awnings clear real openings, including the garage and every broken window',()=>{
   const textures=new Set()
-  for(let k=0;k<12;k++)for(const gap of [.11,.61,.842,2.15]){
-    const a=district(k),w=facade(k%2===1,gap)
+  for(let k=0;k<24;k++)for(const gap of [.11,.61,.842,2.15]){
+    const a=district(k),w=facade(k%2===1,gap,k>=12?4:3)
+    if(k>=12)a.quarter=k<18?{region:'ar',district:'coastal',form:k%3?'merchant':'walkup'}:
+      {region:'ar',district:'hillside',form:'terrace'}
     const f={tags:{building:w.store?'retail':'house'},p:[[0,0],[14,0],[14,-10],[0,-10]]}
     const cuts=w.windows.concat(w.holes.filter(h=>h.door).map(h=>({...h,base:h.b})))
     const tile=parts(),layout=parts(BatchLayout)
