@@ -1,3 +1,4 @@
+import {notionIds} from '../wardrobe/notions.js'
 import {dyeIds,printIds} from '../wardrobe/dyestuff.js'
 import {gatheringFor} from './gathering.js'
 import {packets,cultivars} from '../food/garden.js'
@@ -106,12 +107,13 @@ export const specialties={
   pottery:line('Ceramics studio',{clay:9,sand:4,unfired:2,crock:1,cloth:3},.22,[
     [5,{clay:2,sand:1}],[1,{crock:1,linen:1}]]),
   haberdashery:line('Tailoring supplies',{patternBook:4,thread:7,cloth:6,linen:2,sewing:2,scarf:1,offcutBox:4,darnKit:3,
+    ...Object.fromEntries(notionIds.map(id=>[id,2])),
     ...Object.fromEntries([...dyeIds,...printIds].map(id=>[id,1]))},.32,[
     [4,{thread:2,cloth:2}],[1,{silk:1,sewing:1}],[2,{indigoDye:1,linePrint:1}],[2,{beetDye:1,checkPrint:1}]]),
-  laundry:line('Laundry supplies',{laundrySlip:3,soap:8,cloth:5,linen:2,thread:3,rag:2,coins:1,linenBundle:4,sootDye:2,indigoDye:2,nutDye:1},.17,[
+  laundry:line('Laundry supplies',{laundrySlip:3,soap:8,cloth:5,linen:2,thread:3,rag:2,coins:1,linenBundle:4,sootDye:2,indigoDye:2,nutDye:1,buttons:2,zipper:1,woolYarn:2,lining:1},.17,[
     [4,{soap:2,cloth:1}],[1,{sewing:1,thread:2}]]),
-  footwear:line('Shoe shop',{trainers:6,boots:5,cloth:4,thread:2,rag:2,oldGaiters:4},.16,[
-    [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}]]),
+  footwear:line('Shoe shop',{trainers:6,boots:5,cloth:4,thread:2,rag:2,oldGaiters:4,laces:4,soles:3,hidePatch:4,rubberRoll:3,buckle:1},.16,[
+    [4,{thread:1,cloth:1}],[1,{boots:1,sewing:1}],[2,{laces:1,soles:1,hidePatch:1}]]),
   produce:line('Fruit and vegetables',{...produce,apple:6,pear:4,lemon:3,plum:3,peach:3,fig:2,guava:2,raspberry:2,blueberry:2,tomato:5,onion:5,greens:4,carrot:5,potato:4,mushroom:2},.22,[
     [5,{apple:2,pear:1}],[3,{tomato:2,greens:1}],[2,{spinach:1,cucumber:1,lemon:1}],[1,{lemon:2,juice:1}]]),
   orchard:line('Orchard press',{apple:8,pear:6,grapes:6,plum:4,peach:4,fig:2,guava:2,juice:4,empty:3,marmalade:1},.18,[

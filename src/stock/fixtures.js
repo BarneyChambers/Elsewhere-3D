@@ -11,7 +11,7 @@ export const trades=lists({
   bakery:'bread pastry flour sugar eggs bread pie tart marmalade yeast flour raisins cornmeal cocoa',
   butcher:'steak sausage sausage fish eggs freshfish steak chicken bacon',
   medical:'firstbox soap tablets tonic bandage wrap salve kit serum serum gauze fieldPad wristSplint chestWrap ankleWrap',
-  clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel',
+  clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel denim lining zipper buttons elastic',
   salon:'perfume soap cloth perfume sewing soap tonic salve breather',
   electronics:'cassette wire cell radio parts fuse camera tapeDeck tinSpeaker pagerShell retiredMeter wireCoil',
   auto:'wrench scrap fuel service parts fuel wire tape gloves dashboardClock loomBundle carHorn',
@@ -37,7 +37,8 @@ export const homes=lists({
   garden:'seed herbs compost onion greens carrot bouquet radishSeeds spinachSeeds',
   medic:'bandage firstbox tablets wrap bandage soap tonic plasters gauze',
   birdwatch:'book apple berries water boots tea binoculars compass',
-  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel offcutBox darnKit goldDye amberDye linePrint checkPrint',
+  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel offcutBox darnKit goldDye amberDye linePrint checkPrint '+
+    'woolYarn woolYarn denim hidePatch zipper elastic buttons batting lining duckCloth',
   clocks:'watch parts wire wire coins cell parts doorChime clockWorks twinBell',
   cards:'coins juice crackers chocolate letter coins',
   lateShow:'cassette parts cassette radio cell soda tape shortAerial oldHeadset deskFan slideProjector',

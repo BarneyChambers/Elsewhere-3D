@@ -1,3 +1,4 @@
+import {notionIds} from '../wardrobe/notions.js'
 import {dyeIds,printIds} from '../wardrobe/dyestuff.js'
 import {restaurantFor} from './kitchens.js'
 import {packetNames} from '../food/garden.js'
@@ -33,7 +34,7 @@ export const counters={
     'tablets tonic soap bandage firstbox salve wrap kit gauze ankleWrap wristSplint plasters coldPack travelDrops',
     'herbs cloth linen thread gloves'),
   clothes:offer('Clothes shops',
-    'cargo scarf gloves jacket satchel coat boots sewing found_jeans found_tee found_polo found_blouse found_beanie found_socks found_belt found_hoodie indigoDye beetDye sootDye checkPrint rosePrint',
+    'cargo scarf gloves jacket satchel coat boots sewing found_jeans found_tee found_polo found_blouse found_beanie found_socks found_belt found_hoodie indigoDye beetDye sootDye checkPrint rosePrint woolYarn hidePatch denim buttons zipper duckCloth',
     'cloth linen thread silk offcutBox'),
   salon:offer('Hair salons',
     'perfume soap salve sewing cloth scarf found_bandanna found_veil found_sunHat',
@@ -126,11 +127,11 @@ const retail={
     'cycleLight hubDynamo spokeBundle scrap'],
   roadside:['fuel water service parts rag roadbook jack spare gloves',
     'tailLight dentedFlash flashingBeacon loomBundle'],
-  haberdashery:['patternBook thread cloth linen sewing scarf silk found_beret found_cardigan '+[...dyeIds,...printIds].join(' '),
+  haberdashery:['patternBook thread cloth linen sewing scarf silk found_beret found_cardigan '+[...dyeIds,...printIds,...notionIds].join(' '),
     'offcutBox darnKit flax linenBundle'],
-  laundry:['soap cloth linen thread rag sewing found_rubberGloves sootDye indigoDye nutDye',
+  laundry:['soap cloth linen thread rag sewing found_rubberGloves sootDye indigoDye nutDye buttons zipper lining woolYarn',
     'linenBundle offcutBox water tape'],
-  footwear:['trainers boots found_clogs found_socks found_runners found_highTops found_sandals found_loafers found_dressShoes',
+  footwear:['trainers boots found_clogs found_socks found_runners found_highTops found_sandals found_loafers found_dressShoes hidePatch laces soles rubberRoll buckle',
     'oldGaiters cloth thread sewing'],
   produce:['beetroot radish parsnip leek cabbage spinach cauliflower broccoli cucumber aubergine courgette pepper chilli pumpkin runner strawberry apple pear lemon plum peach fig guava raspberry blueberry tomato onion greens carrot potato mushroom juice',
     'seed gloves compost honey'],
