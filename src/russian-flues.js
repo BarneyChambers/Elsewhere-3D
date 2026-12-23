@@ -1,4 +1,4 @@
-import {add,at,dist,dot,middle,rect,scale,sub} from './geo.js'
+import {add,at,dist,dot,middle,normal,rect,scale,sub} from './geo.js'
 import {T} from './surfaces.js'
 import {aatProfile} from './aat-roofs.js'
 
@@ -104,14 +104,18 @@ export function commonFlue(tile,plan,y,reserve){
 // The 104 mm notch between the two heads vanishes first. Beyond the
 // street use one breast, still ending on the real outer corners of both
 // caps so neither the higher flue nor the shorter one steps down.
-export function brickOutline(plan,site,put,indices,distant){
+export function brickOutline(plan,site,put,indices,farOrigin){
   sections(plan,site,(p,w,base,top,c,trim,channels,drop=0)=>{
     const lo=rect(p,plan.u,w,.534).map(q=>put(q,base,c))
     const hi=rect(p,plan.u,w+.128,.664).map((q,i)=>put(q,i===1||i===2?top-drop:top,trim))
+    const eye=farOrigin&&sub(farOrigin,p)
+    const x=eye?dot(eye,plan.u):0,z=eye?dot(eye,normal(plan.u)):0
+    // Keep a margin wider than the maximum eye-to-origin displacement.
     for(let i=0;i<4;i++){
+      if(i===0&&z>470||i===1&&x< -470||i===2&&z< -470||i===3&&x>470)continue
       const j=(i+1)%4
       indices.push(lo[j],lo[i],hi[i],hi[i],hi[j],lo[j])
     }
     indices.push(hi[3],hi[2],hi[1],hi[1],hi[0],hi[3])
-  },distant)
+  },!!farOrigin)
 }
