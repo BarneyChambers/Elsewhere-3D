@@ -397,9 +397,9 @@ export function panorama(land,origin,res=0,moved){
       }
     }
     if(!plan.rise){
-      const roof=pos.length/3
-      if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
-      for(const i of earcut(points,holes))indices.push(res?roof+i:tops[i])
+      const roof=pos.length/3,painted=res||plan.finish
+      if(painted)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.finish?.colour??plan.colour,4)
+      for(const i of earcut(points,holes))indices.push(painted?roof+i:tops[i])
     }
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
     if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)

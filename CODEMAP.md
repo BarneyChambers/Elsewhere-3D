@@ -608,6 +608,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js)
 - **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
+- **Source** [district roof finishes](src/district-roofs.js) · [Arabic-language roof coverings](src/arabian-coverings.js)
+- **Tests** [regional roof materials and street continuity](tests/arabian-coverings.test.mjs)
 - **Source** [courtyard houses](src/arabian-houses.js) · [projecting rooms](src/arabian-bays.js) · [court and market silhouettes](src/arabian-skyline.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market eaves](src/arabian-eaves.js) · [market fountains](src/arabian-fountains.js)
 - **Source** [private and merchant courts](src/arabian-courts.js) · [inlaid stone stars](src/arabian-inlay.js)

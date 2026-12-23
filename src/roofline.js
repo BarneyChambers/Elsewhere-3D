@@ -142,11 +142,12 @@ export function skyline(plan,base,origin,vertex,indices){
   const point=(p,y,c)=>vertex(p[0]-origin[0],base+y,p[1]-origin[1],c,4)
   if(plan.shell)aatHorizon(plan,point,indices)
   else if(plan.rise)for(const s of plan.parts||[plan]){
-    const [a,b,c,d]=s.ps.map(p=>point(p,0,s.colour))
-    const l=point(s.left,s.rise,s.colour)
+    const colour=plan.finish?.colour??s.colour
+    const [a,b,c,d]=s.ps.map(p=>point(p,0,colour))
+    const l=point(s.left,s.rise,colour)
     if(s.pyramid)indices.push(a,b,l,b,c,l,c,d,l,d,a,l)
     else{
-      const r=point(s.right,s.rise,s.colour)
+      const r=point(s.right,s.rise,colour)
       indices.push(a,b,r,a,r,l,c,d,l,c,l,r,d,a,l,b,c,r)
     }
   }

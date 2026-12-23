@@ -252,14 +252,14 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
     reserve(p,u,2.1*r,2.1*r)
   }
   const local=style.chinese||style.medina
-  const c=local&&rise&&kind!=='copper'?style.roof:plan.colour
-  const tex=aatRoofSkin(kind)??plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
+  const c=plan.finish?.colour??(local&&rise&&kind!=='copper'?style.roof:plan.colour)
+  const tex=plan.finish?.skin??aatRoofSkin(kind)??plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
   if(plan.shell){
     drawAatRoof(tile,plan,y,style)
     if(plan.extraction)plantRoom(tile,plan.extraction,y,reserve)
   }else if(!rise){
     const works=['industrial','warehouse'].includes(t.building)
-    const skin=aatRoofSkin(kind)??(kind==='copper'?T.seam:works?T.tarRoof:T.concrete)
+    const skin=plan.finish?.skin??aatRoofSkin(kind)??(kind==='copper'?T.seam:works?T.tarRoof:T.concrete)
     m.poly(f.p,y,c,skin,f.holes,undefined,works?plan.u:undefined)
     if(works){
       for(let i=0;i<f.p.length;i++){
@@ -317,7 +317,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         if(!inset&&plan.fireWalls?.some(end=>end.p===start))continue
         m.beam(at(v,y),q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
       }
-      if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,style.roof)
+      if(style.chinese&&style.chinese!=='avenue'||plan.fireWalls&&!pyramid)ridge(tile,part,y,plan.finish?.colour??style.roof)
       else if(!pyramid)m.beam(l,h,.121,scale(c,1.24),T.metal,5)
       if(!inset&&depth>4&&rise>1.35&&!style.medina&&!plan.fireWalls){
         for(const [side,side2] of [[a,d],[c0,b]]){

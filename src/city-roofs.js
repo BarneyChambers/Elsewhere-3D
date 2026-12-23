@@ -5,6 +5,7 @@ import {officeCrown} from './commercial-towers.js'
 import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
 import {extraction} from './works-roofs.js'
+import {districtRoof} from './district-roofs.js'
 import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
@@ -215,6 +216,8 @@ export function cityRoof(f,p,a,levels){
     }
     return plan
   }
+  const finish=districtRoof(f,a,plan)
+  if(finish)plan.finish=finish
   if(a.quarter?.form==='tower'&&!plan.rise&&!plan.main&&plan.ps.length===4){
     plan.utility=undefined
     plan.accent=officeCrown(a,p,plan,levels)
