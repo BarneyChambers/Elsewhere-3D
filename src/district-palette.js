@@ -1,8 +1,10 @@
 import {T} from './surfaces.js'
+import {arcadePalette} from './chinese-arcades.js'
 import {scale} from './geo.js'
 import {estateApartment} from './russian-panels.js'
 import {perimeterBlock} from './russian-attics.js'
 import {timberHome} from './russian-verges.js'
+import {estateRow,timberWalkup} from './russian-row-roofs.js'
 
 // Turn the surveyed wall material into a local finish. The three columns
 // are masonry or render, edge trim and doors. Long streets share suppliers,
@@ -85,6 +87,11 @@ export function districtPalette(a,quarter,material){
         district==='estate'||district==='gardens'||district==='workUnits'?T.precast:T.plaster
     }
   }
+  if(estateRow(quarter)){
+    if(material==='brick')field=[0xb9654a,0x9d553f,0xc9926b,0x945349,0xbe9778]
+    if(material==='stone')field=[0xc8bfa7,0xb3aa9a,0x938579,0xb8a785,0xb2aaa0]
+    if(material==='plaster')field=palette.perimeter[0]
+  }
   if(perimeterBlock(quarter)&&material==='wood')field=[0x456e6c,0x4d7181,0x826148,0x975538,0x777952]
   if(timberHome(quarter)){
     if(material==='brick')field=[0xb56d54,0x965646,0xac775a,0xb5806a]
@@ -97,6 +104,10 @@ export function districtPalette(a,quarter,material){
     [field,trim,ink]=palette.estate
     if(material==='concrete'||!material)a.tex=T.precast
     if(material==='brick')field=[0xb28a6e,0xbb7760,0xc99b86,0xb2664c]
+    if(timberWalkup(quarter)){
+      if(material==='wood')[field,trim,ink]=palette.timber
+      else if(material==='stone'||material==='plaster')field=[0xe0bf83,0xb6c5bd,0xcfa17b,0xb6a9b2]
+    }
   }
   const lot=(seed>>>12)%(seed%5?3:field.length)
   a.c=scale(field[(block+lot)%field.length],.914+((seed>>>5)%16)*.01)
@@ -109,6 +120,7 @@ export function districtPalette(a,quarter,material){
     a.infill=material==='plaster'
     if(district==='lilong')lanePalette(a,form,material)
     if(district==='quay'&&!glazed)quayPalette(a,material)
+    if(district==='arcade'&&!glazed)arcadePalette(a,material)
     a.roof=[0x36393b,0x4a4b4d,0x464547,0x343332][seed%4]
   }else if(region==='ar'){
     a.medina=district!=='souk'&&district!=='boulevard'&&district!=='depot'

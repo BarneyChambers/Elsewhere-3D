@@ -1,7 +1,8 @@
 import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
 import {fabricFor} from '../Elsewhere/src/fabric.js'
-import {estateApartment,estateOutline} from './russian-panels.js'
+import {estateApartment,estateOutline,exposedFloor} from './russian-panels.js'
 import {timberHome,timberOutline} from './russian-verges.js'
+import {estateRow,lowRoofOutline,timberWalkup} from './russian-row-roofs.js'
 import {atticOutline,perimeterBlock,streetOrder} from './russian-attics.js'
 import {T} from './surfaces.js'
 import {exchangeOffice,exchangeFinish,exchangeOutline} from './russian-exchange.js'
@@ -12,6 +13,7 @@ import {hillOutline} from './arabian-hills.js'
 import {boulevardOutline} from './arabian-offices.js'
 import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
+import {shopParapet} from './chinese-shophouses.js'
 
 // Use the same outward wall frame in metres as the walkable building.
 // Keep the phase tied to the wall index through changes of origin.
@@ -63,6 +65,17 @@ function vicinity(f,blocks){
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks,roof){
+  if(a?.arcade){
+    if(levels<2||roof?.rise||a.arcade==='beam')return
+    const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(!w)return
+    const point=(p,c)=>vertex(p[0]-origin[0],p[1],p[2]-origin[1],c,78)
+    shopParapet(a,{...w,top:base+height},(p,q,r,s,c)=>{
+      const i=point(p,c),j=point(q,c),k=point(r,c),l=point(s,c)
+      indices.push(i,j,k,k,l,i)
+    })
+    return
+  }
   if(exchangeOffice(a?.quarter)){
     if(levels<4)return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
@@ -72,6 +85,11 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const perimeter=perimeterBlock(a?.quarter)
   if(perimeter&&a.tex!==T.siding){
     if(levels<2)return
+    if(estateRow(a.quarter)){
+      const w=outsideWall(f,0,levels,vicinity(f,blocks))
+      if(w)lowRoofOutline(a,{...w,roof,top:base+height},origin,vertex,indices)
+      return
+    }
     const t=streetOrder(a,fabricFor(f.tags))
     if(t.plain&&!t.shop)return
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
@@ -95,7 +113,8 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
   const front=office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
-  if(front?levels<3:estate?levels<4:levels<8||!estateHousing(a)||q.district==='workUnits')return
+  const walkup=timberWalkup(q)
+  if(front?levels<3:estate?levels<(walkup?3:4):levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
@@ -112,12 +131,16 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const store=estate&&nearby?.some(g=>g.id===f.id+'/business')
   for(let i=0;i<f.p.length;i++){
     const w=outsideWall(f,i,levels,nearby)
-    if(!w||w.gap<=.581)continue
+    if(!w)continue
     if(estate){
+      w.dy=height/levels
+      const exposed=exposedFloor(f,w,nearby)
+      if(w.gap<=.581&&!exposed)continue
       w.front=i===0
       w.store=store
       w.pitched=roof?!!roof.rise:!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
-      estateOutline(a,w,base,height,d,quad)
-    }else housing(w,a,base,base+height,quad)
+      const stair=estateOutline(a,w,base,height,d,quad,exposed)
+      if(walkup&&!i)lowRoofOutline(a,{...w,stair,roof,top:base+height},origin,vertex,indices)
+    }else if(w.gap>.581)housing(w,a,base,base+height,quad)
   }
 }

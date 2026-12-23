@@ -210,18 +210,28 @@ export function portico(tile,g,d){
 // Use the original decoration stream so later windows keep their state.
 // Tops tuck behind the gutter. Stagger the centres and lean the hanging
 // stems away from the entrance, keeping both edges on the actual facade.
-export function trailingIvy(n,q,u,len,top,height,door,r){
+export function trailingIvy(n,q,u,len,top,height,door,r,pier){
   let x=r(.15,len-.15)
   const side=door==null||x<door?-1:1
   if(door!=null&&Math.abs(x-door)<1.495)x=door+side*1.495
+  // On a fitted facade the vine follows a solid jamb between real cuts.
+  // Keep the seasonal draws even when the whole wall is a party wall.
+  let margin=Infinity
+  if(pier){
+    const step=len/pier.cols
+    x=clamp(Math.round(x/step),1,pier.cols-1)*step
+    margin=pier.cols<2||pier.gap<.273?0:step*.5
+    for(const o of pier.cuts)margin=Math.min(margin,Math.abs(o.x-x)-o.w*.5-.081)
+  }
   for(let k=0;k<4;k++){
     const size=r(1.2,3.7),d=r(.15,Math.min(height,6))
     const sway=r(-.55,.55),c=r.pick([0x7d8a46,0x424c2a,0x8e532c,0x4a562d])
     if(d<.678||k>1&&size<1.749)continue
     const root=top-.129-.022*k,z=.164+k*.017
-    const w=Math.min(len-.18,size*(k===0?.84:.526),.694+d*.52)
+    const w=Math.min(len-.18,size*(k===0?.84:.526),.694+d*.52,margin*1.81)
+    if(w<.194)continue
     const half=w*.5
-    const shift=v=>clamp(v,half+.034,len-half-.034)
+    const shift=v=>pier?clamp(v,x-margin+half,x+margin-half):clamp(v,half+.034,len-half-.034)
     const hi=shift(x+sway)
     if(door!=null&&Math.abs(door-hi)<.89)continue
     const lo=shift(hi+sway*.611)
