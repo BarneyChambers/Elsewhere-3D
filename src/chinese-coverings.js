@@ -1,6 +1,7 @@
 import {fabricFor} from '../Elsewhere/src/fabric.js'
 import {householdBrief} from '../Elsewhere/src/dwellings.js'
 import {scale} from './geo.js'
+import {laneFinish} from './chinese-village-roofs.js'
 import {T} from './surfaces.js'
 
 // Neighbours buy the same firing of paired pan and cover tiles. A dark
@@ -33,7 +34,7 @@ const deck={
 export function chineseCover(f,a,plan){
   const t=f.tags,{quarter:{district},city,seed,block}=a
   if(district==='mill'||t.building==='industrial'||t.building==='warehouse'||t['building:split_level']==='yes')return
-  const record=fabricFor(t)??householdBrief(t)
+  const fabric=fabricFor(t),record=fabric??householdBrief(t)
   const material=t['roof:material']||record?.cover||(plan.rise?'roof_tiles':'concrete')
   const fresh=record?.renovated||record?.year>=1995
   const old=record?.year<1960&&!fresh
@@ -68,5 +69,5 @@ export function chineseCover(f,a,plan){
   const wear=record?.wear??0
   const fade=material==='roof_tiles'?.164:-.133
   const value=.93+.01*((seed>>>15)%11)+(fresh?.085:old?-.036:0)+wear*fade
-  return {skin,colour:scale(stock[batch],value)}
+  return laneFinish(a,plan,{skin,colour:scale(stock[batch],value)},fabric)
 }

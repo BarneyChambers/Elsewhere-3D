@@ -594,6 +594,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian timber streets](tests/russian-timber.test.mjs) · [cottage roof profiles](tests/russian-cottages.test.mjs)
 - **Source** [Chinese roof coverings](src/chinese-coverings.js)
 - **Tests** [Chinese roof materials and ridge caps](tests/chinese-coverings.test.mjs)
+- **Source** [Chinese village ridges and gables](src/chinese-village-roofs.js) · [loft windows and stove flues](src/chinese-lofts.js)
+- **Tests** [Chinese village arrivals and roof clearance](tests/chinese-villages.test.mjs)
 - **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
 - **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)

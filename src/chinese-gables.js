@@ -22,14 +22,18 @@ export function gableEnds(f,a,plan){
       if(span<3.41||Math.abs(dot(u,part.u))>.18)continue
       const n=normal(u),sign=dot(n,part.u)*side>0?1:-1
       const out=[sign*n[0],sign*n[1]]
-      const count=span<5.2||!village?3:span>8.5&&(a.block+a.variant)%3===2?7:5
-      const extra=village?.253+.142*a.variant:.264
+      // A hip sheds water towards a low end parapet. Leave tall
+      // enclosing walls on the older courts and exposed gables.
+      const low=village&&part.inset>.5&&(a.block>>>1)%3!==2
+      const rise=low?Math.min(.876,Math.max(.428,part.rise*.358)):part.rise
+      const count=low||span<5.2||!village?3:span>8.5&&(a.block+a.variant)%3===2?7:5
+      const extra=low?.319:village?.253+.142*a.variant:.264
       const levels=[]
       for(let i=0;i<count;i++){
         const h=Math.min(1,2*Math.min(i+1,count-i)/count)
-        levels.push(part.rise*h+extra)
+        levels.push(rise*h+extra)
       }
-      const moon=village&&part.rise>1.33&&a.seed%5<3
+      const moon=village&&rise>1.33&&a.seed%5<3
       ends.push({p,u,out,span,levels,white:village?a.c:scale(a.c,1.02),cap:a.roof,village,moon})
     }
   }
