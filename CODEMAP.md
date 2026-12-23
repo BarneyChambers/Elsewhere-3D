@@ -151,6 +151,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Follow a Russian garden frontage | [plot and path edges](src/boundaries.js) → [sawn palings, masonry and ironwork](src/russian-fences.js) · [house paint](src/russian-verges.js) · [saved breaks](src/breakage.js) | [Russian garden fences](tests/russian-fences.test.mjs) |
 | Read a garden exchange sign | [reserve the garden](src/gardens.js) → [localized signs and packaged goods](src/yard-sale.js) · [stock and storage](src/yard-stock.js) | [garden exchange signs](tests/yard-signs.test.mjs) · [approach and saves](tests/attics.test.mjs) |
 | Read apartment windows on the skyline | [wall and roof survey](src/panorama.js) → [housing and projections](src/neighbourhood-view.js) → [local bays and floors](src/horizon-windows.js) → [horizon shader](src/shaders.js) | [courtyards, stairs and foundations](tests/horizon-windows.test.mjs) |
+| Compare Russian roofs over the market and estate | [regional finishes](src/russian-coverings.js) → [roof plan](src/city-roofs.js) → [street](src/buildings.js) · [roof shapes](src/aat-roofs.js) · [horizon](src/roofline.js) | [materials, equipment and shop roofs](tests/russian-coverings.test.mjs) |
 | Furnish a small flat above a shop | [domestic plan](src/domestic-plan.js) → [clearances and washrooms](src/room-runs.js) → [studio apartments](src/shared-homes.js) → [walking routes](src/interior-space.js) → [breakfast seats](src/fitted-seats.js) → [place settings and pickups](src/interior-props.js) → [door handles](src/interaction.js) | [walk upstairs, store supplies, close the bathroom and resume](tests/upstairs-homes.test.mjs) · [fridge storage](tests/household.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) |
 | Walk a regional factory quarter | [district finishes](src/district-palette.js) → [factory street walls](src/works-fronts.js) · [ventilators and factory glazing](src/works-bays.js) → [metal roof sections](src/aat-roofs.js) · [rooftop plant](src/works-roofs.js) | [regional industry](tests/works-districts.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [counter assortments](src/stock/merchants.js) → [prices](src/stock/prices.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [counter sales](tests/merchants.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
@@ -414,8 +415,8 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Tools** [scene layers](tools/scene-layers.mjs) · [inspector page](tools/scene-view.mjs) · [inspector controls](tools/scene-client.js) · [packaged review](tools/scene-smoke.mjs)
 - **Tests** [scene reports](tests/scene-report.test.mjs)
 - **Source** [renderer](src/renderer.js) · [room shadow](src/room-shadow.js) · [local-lights](src/local-lights.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [image recovery](src/image-recovery.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js) · [graphics recovery](src/graphics-recovery.js)
-- **Source** [shared horizon roof vertices](src/horizon-indices.js)
-- **Tests** [roof indexing and horizon culling](tests/horizon-indices.test.mjs)
+- **Source** [shared horizon roof vertices](src/horizon-indices.js) · [tower crown frames](src/crown-frames.js)
+- **Tests** [roof indexing and horizon culling](tests/horizon-indices.test.mjs) · [tower crown frames](tests/crown-frames.test.mjs)
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js) · [GPU sample](src/gpu-probe.js)
 - **Tests** [render](tests/render.test.mjs) · [image recovery](tests/image-recovery.test.mjs) · [mirror projection](tests/water-mirror.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs) · [GPU sample](tests/gpu-probe.test.mjs) · [graphics recovery](tests/graphics-recovery.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
@@ -506,7 +507,7 @@ Handle station departures and arrival points. Move between timed fast travel and
 Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic. Garden boundaries keep the rounded hedge ends and close foliage in separate breakable ranges. Each gate has its own planting seed for matching pots, with soil and rooted plants in the base mesh and rolled rims in the detail mesh. Plots reserve walkable decks and raised beds for garden props and wild planting. Gardens place searches and exchanges in the original order before moving equipment clear of beds and decks. A cramped lot keeps the original search if no better site fits.
 
 - **Tests** [city-parking](tests/city-parking.test.mjs) · [street debris](tests/street-debris.test.mjs)
-- **Source** [streets](src/streets.js) · [urban roundabouts](src/urban-roundabout.js) · [junctions](src/junctions.js) · [ramp landings](src/junction-ramps.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [local print editions](src/print-editions.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
+- **Source** [streets](src/streets.js) · [urban roundabouts](src/urban-roundabout.js) · [approach paving](src/roundabout-paving.js) · [junctions](src/junctions.js) · [ramp landings](src/junction-ramps.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [local print editions](src/print-editions.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
 - **Source** [side and rear wall placement](src/backyards.js) · [household work, deliveries and service paving](src/yard-props.js) · [supply positions and contents](src/yard-finds.js)
 - **Tests** [yard clearance, detail streaming, supplies and geometry budget](tests/backyards.test.mjs)
 - **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js) · [street debris](src/street-debris.js)
@@ -514,7 +515,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Tests** [road life](tests/road-life.test.mjs) · [A57 kerbside clearance across a late sector](tests/kerb-passage.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [harbour light](src/harbour-light.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [market styles](src/market-style.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
 - **Tests** [market square paving](tests/square-paving.test.mjs) · [market furniture on slopes](tests/market-footings.test.mjs)
-- **Tests** [plots](tests/plots.test.mjs) · [urban roundabouts](tests/urban-roundabout.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
+- **Tests** [plots](tests/plots.test.mjs) · [urban roundabouts](tests/urban-roundabout.test.mjs) · [approach paving](tests/roundabout-paving.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 
 ### Regional architecture
 
@@ -571,6 +572,10 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese retail arcades](tests/chinese-arcades.test.mjs)
 - **Source** [timber walls and porch](src/russian-timber.js) · [carved window cases](src/russian-casings.js) · [gable boards and roofline](src/russian-verges.js)
 - **Tests** [Russian timber streets](tests/russian-timber.test.mjs)
+- **Source** [Chinese roof coverings](src/chinese-coverings.js)
+- **Tests** [Chinese roof materials and ridge caps](tests/chinese-coverings.test.mjs)
+- **Source** [Chinese apartment water tanks and solar heaters](src/chinese-roof-tanks.js)
+- **Tests** [Chinese rooftop water services](tests/chinese-roof-tanks.test.mjs)
 - **Source** [Chinese housing skyline](src/chinese-skyline.js) · [street and panorama eaves](src/chinese-eaves.js)
 - **Tests** [Chinese housing skyline](tests/chinese-skyline.test.mjs) · [tile and soffit clearance](tests/chinese-soffits.test.mjs)
 - **Source** [Chinese bridge parapets](src/chinese-bridges.js) · [stone revetments](src/chinese-revetments.js)
@@ -606,8 +611,11 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Russian market squares](tests/russian-market.test.mjs)
 - **Source** [Russian fences and gateposts](src/russian-fences.js)
 - **Source** [distant housing windows and local wall coordinates](src/horizon-windows.js)
+- **Source** [Russian standing seam, slate, fired tile and patched apartment decks](src/russian-coverings.js)
 - **Tests** [Russian garden fences](tests/russian-fences.test.mjs)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
+- **Source** [district roof finishes](src/district-roofs.js) · [Arabic-language roof coverings](src/arabian-coverings.js)
+- **Tests** [regional roof materials and street continuity](tests/arabian-coverings.test.mjs)
 - **Source** [courtyard houses](src/arabian-houses.js) · [projecting rooms](src/arabian-bays.js) · [court and market silhouettes](src/arabian-skyline.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [market vaults](src/arabian-market.js) · [fabric shade](src/arabian-market-shades.js) · [market eaves](src/arabian-eaves.js) · [market fountains](src/arabian-fountains.js)
 - **Source** [private and merchant courts](src/arabian-courts.js) · [inlaid stone stars](src/arabian-inlay.js)
@@ -621,7 +629,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [port and hillside streets](tests/arabian-quarters.test.mjs)
 - **Source** [painted doors and garage shutters](src/arabian-gates.js) · [garden screens and letterboxes](src/arabian-boundaries.js)
 - **Tests** [working courtyard gates](tests/arabian-gates.test.mjs)
-- **Tests** [Arabic-language streets, access and skyline](tests/arabian-streets.test.mjs) · [ground and flight silhouettes](tests/arabian-skyline.test.mjs)
+- **Tests** [Arabic-language streets, access and skyline](tests/arabian-streets.test.mjs) · [ground and flight silhouettes and bay windows](tests/arabian-skyline.test.mjs)
 - **Source** [souq](src/souq.js) · [buildings](src/buildings.js) · [city-finish](src/city-finish.js) · [city-roofs](src/city-roofs.js) · [fascia](src/fascia.js) · [house-trim](src/house-trim.js) · [roof-works](src/roof-works.js) · [roofline](src/roofline.js)
 - **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js) · [shopfronts](src/shopfronts.js)
 - **Tests** [regions](tests/regions.test.mjs) · [business districts](tests/business-districts.test.mjs) · [Chinese housing](tests/chinese-housing.test.mjs) · [Chinese lane houses](tests/chinese-lanes.test.mjs) · [district](tests/district.test.mjs) · [local editions](tests/print-editions.test.mjs) · [coastal-town](tests/coastal-town.test.mjs) · [enclaves](tests/enclaves.test.mjs) · [windows](tests/windows.test.mjs)
@@ -930,6 +938,7 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 - **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
 - **Tests** [garden exchange signs and product labels](tests/yard-signs.test.mjs)
 - **Tests** [distant housing windows, foundations and projections](tests/horizon-windows.test.mjs)
+- **Tests** [Russian roof materials at street level and on the skyline](tests/russian-coverings.test.mjs)
 - **Tests** [counter sales](tests/merchants.test.mjs) · [shops](tests/shops.test.mjs) · [shopfronts](tests/shopfronts.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
 
 ### Vehicle models

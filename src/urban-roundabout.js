@@ -1,4 +1,6 @@
 import {add,at,basis,dir,dot,hash,inShape,normal,random,scale,segDist2,sub,TAU,unit} from './geo.js'
+import {refuge} from './roundabout-paving.js'
+import {tactilePaving} from './active-street.js'
 import {clearLamp} from './streetlights.js'
 import {bush} from './flora.js'
 import {T} from './mesh.js'
@@ -196,8 +198,8 @@ function circulatingArrow(tile,plan,i){
 
 function splitter(tile,a){
   const q=basis(a.origin,a.u),m=tile.base
-  const x=a.line+.36,end=Math.min(a.depth-.44,a.crossing-1.53)
-  if(end-x<2.1)return
+  const {front:x,back:end,raised}=refuge(a)
+  if(!raised)return
   const ps=[[x,0],[x+.27,-.317],[end-.41,-.114],[end,0],[end-.41,.114],[x+.27,.317]]
   const base=ps.map(([d,y])=>q(d,y))
   const mid=q((x+end)*.5,0),z=tile.h(mid)
@@ -227,6 +229,13 @@ function mouth(tile,plan,i,id){
     yieldBoard(tile,post,a.u,id+'/arm/'+i+'/yield')
     break
   }
+  // These are the straight dropped sections on the surveyed pedestrian
+  // route. Each landing has its own sector owner at a streaming boundary.
+  const {crossing}=refuge(a)
+  if(crossing)for(const side of [-1,1]){
+    const landing=q(a.crossing,side*(a.w+.36))
+    if(tile.owns(landing))tactilePaving(tile,landing,a.u,1.76)
+  }
   if(!tile.owns(a.join))return
   const n=Math.floor((a.w-.26)/.51)
   for(let k=0;k<n;k++){
@@ -240,7 +249,7 @@ function mouth(tile,plan,i,id){
   splitter(tile,a)
   // Preserve a vehicle-length gap between the yield teeth and the
   // crosswalk. Tight mouths use the shared unmarked path instead.
-  if(a.crossing-a.line>4.25&&a.crossing-Math.max(...a.edges)>1){
+  if(crossing){
     const count=Math.round((a.w*2-.76)/.78)
     for(let k=0;k<count;k++){
       const y=(k-(count-1)*.5)*.78

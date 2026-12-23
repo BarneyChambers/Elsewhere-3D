@@ -1445,6 +1445,7 @@ void main(){
    vec3 fine=tex(1,uv*.39);
    vec3 tar=tex(28,uv*.194+coarse.gb*.057);
    albedo=asphalt(uv,coarse,fine,tar);
+   vec3 aggregate=albedo;
    if(m==15)albedo*=1.15;
    if(m==14)albedo=tex(4,uv*.64)*.76;
    if(m==20){
@@ -1477,6 +1478,12 @@ void main(){
      vec3 chips=tex(4,uv*.93);
      albedo=mix(albedo,vec3(.52,.489,.405)*(.55+chips.r),.58);
      albedo*=.76+grit*2.2+fine.r*.43;
+   }
+   // At a resurfacing joint both asphalt mixes wear back towards
+   // the same aggregate. Neutral road and paving codes are untouched.
+   if(m>=20&&m<=23&&(subcell<3||subcell>4)){
+     float wear=float(subcell<3?subcell+4:subcell-4)/6.;
+     albedo=mix(albedo,aggregate,wear);
    }
    float pool=noise2(uv*.23)*.49+noise2(uv*.69)*.21+noise2(uv*1.85)*.17+grit*.5+fine.g*.12;
    float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);

@@ -89,7 +89,10 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
   // The ordinary slope remains the supporting deck. The structure
   // supplies its own obstructions in place of the generic roof ornament.
   plan.main=plan.accent=plan.utility=undefined
-  if(!f.tags['roof:material'])plan.colour=model.roof
+  if(!f.tags['roof:material']){
+    plan.colour=model.roof
+    if(plan.finish)delete plan.finish
+  }
   return {...frame,rise:plan.rise,inset:plan.inset,model}
 }
 

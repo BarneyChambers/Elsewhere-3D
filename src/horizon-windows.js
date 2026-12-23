@@ -30,9 +30,8 @@ export function applyWindows(slope,windows){
   }
 }
 
-// Continue the integer grid across corners. Where the two halves have
-// different bay counts, return one more pair at the first corner so the
-// closing wall keeps its own width. No subdivision per window or floor.
+// Share the integer grid across corners. Duplicate the first pair only
+// when the closing wall needs a different coordinate to fit its bays.
 export function wallGrid(ring){
   const n=ring.length,row=[0]
   let x=0
@@ -42,6 +41,22 @@ export function wallGrid(ring){
     const forward=i<n*.5&&x+cols<128||x-cols< -127
     x+=forward?cols:-cols
     row.push(x)
+  }
+  // A reversed run of b bays reduces the difference by 2b. Try one
+  // or two returns, leaving the signed entrance width on wall zero.
+  // A balanced ring of nine sides spans at most 4 x 28 signed bays.
+  if(x&&n<=9&&!(x&1)){
+    for(let i=2;i<=n;i++){
+      const first=row[i]-row[i-1]
+      for(let j=i;j<=n;j++){
+        const second=j===i?0:row[j]-row[j-1]
+        if(2*(first+second)!==x)continue
+        for(let k=i;k<j;k++)row[k]-=2*first
+        for(let k=j;k<n;k++)row[k]-=x
+        row.pop()
+        return row
+      }
+    }
   }
   if(!x)row.pop()
   return row

@@ -123,7 +123,7 @@ export function attic(tile,f,plan,y,face,decor,scene,tex,reserve){
   if(scene==='painter'||scene==='birdwatch'||r()<.449){
     for(const a of d){
       reserve?.(add(a.p,a.out,-a.returnAt/2),a.u,a.half*2+.18,a.returnAt+.35)
-      light(tile,a,y,tex,plan.colour,decor)
+      light(tile,a,y,tex,plan.finish?.colour??plan.colour,decor)
     }
   }
   if(!pyramid&&span-inset*2>2.17){

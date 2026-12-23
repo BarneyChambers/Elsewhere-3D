@@ -2,9 +2,11 @@ import {courtyardQuarter} from './arabian-houses.js'
 import {courtyardCrown,courtyardRoof,distantCrown} from './arabian-roofs.js'
 import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
+import {distantFrame,raisedFrame} from './crown-frames.js'
 import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
 import {extraction} from './works-roofs.js'
+import {districtRoof} from './district-roofs.js'
 import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
@@ -215,6 +217,8 @@ export function cityRoof(f,p,a,levels){
     }
     return plan
   }
+  const finish=districtRoof(f,a,plan)
+  if(finish)plan.finish=finish
   if(a.quarter?.form==='tower'&&!plan.rise&&!plan.main&&plan.ps.length===4){
     plan.utility=undefined
     plan.accent=officeCrown(a,p,plan,levels)
@@ -291,6 +295,7 @@ export function distantRoof(accent,y,origin,vertex,indices){
     const i=put(a),j=put(b),k=put(d),l=put(e)
     indices.push(i,j,k,k,l,i)
   })
+  if(accent.frame)distantFrame(accent,y,origin,vertex,indices)
   if(accent.feature==='mast'){
     const x=accent.p[0]-origin[0],z=accent.p[1]-origin[1]
     const h=accent.bands.at(-1)[0],col=0x9d9da2
@@ -319,6 +324,7 @@ export function raisedRoof(tile,accent,base){
     }
     prev=ring
   })
+  if(accent.frame)raisedFrame(tile,accent,base)
   const atTop=bands.at(-1),top=base+atTop[0]
   for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],feature==='solar'?0x174569:0x535b61,T.metal)
   if(accent.gate)crownGate(accent,base,(...args)=>m.quad(...args))

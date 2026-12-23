@@ -1,6 +1,7 @@
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
 import {gardenBays} from './chinese-housing.js'
+import {windowCode,windowStyles} from './horizon-windows.js'
 import {gallerySpan,laneCanopy,quayCanopy} from './chinese-eaves.js'
 
 // Water polygons can be much larger than a city block. Avoid inserting
@@ -22,7 +23,7 @@ function bankSurvey(f,blocks,nearby){
 
 // Each run uses the wall's own bay and floor indices. Leave the garden
 // towers' light wells open above the last level, also on the rear facade.
-function housing(a,w,{quad,detail,far}){
+function housing(a,w,{point,quad,indices,detail,far}){
   const {q,y,top,dy,levels,len,front,store}=w
   const {stacks,phase,masonry,band,depth:d,up,tall,older}=gardenBays(a,w)
   const lid=top+up,first=front&&store?2:1,bottom=y+first*dy-.1
@@ -38,9 +39,15 @@ function housing(a,w,{quad,detail,far}){
       if(!tall)break
     }
   }
-  for(const {left:l,right:r} of stacks){
-    const pane=older?scale(a.c,.677):line?0x597380:scale(a.c,.842)
-    face(l,d,r,bottom,top,pane,6)
+  // The projection begins above the shop or communal entrance. Use
+  // the same column and storey numbers as the street's window cuts.
+  const pane=older?scale(a.c,.677):line?0x597380:scale(a.c,.842)
+  const style=line?windowStyles.loggia:windowStyles.balcony
+  const corner=(x,h,col,row)=>point(q(x,d),h,pane,6,windowCode(style,a.seed+3*w.index,levels,col,row))
+  for(const {left:l,right:r,first:x0,last:x1} of stacks){
+    const i=corner(l,bottom,x0,first),j=corner(r,bottom,x1,first)
+    const k=corner(r,top,x1,levels),end=corner(l,top,x0,levels)
+    indices.push(i,j,k,k,end,i)
     const pier=older?a.ink:band
     for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,lid,older?masonry:band)
     if(!far&&(tall||detail)){
@@ -140,7 +147,7 @@ export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wal
   const detail=range<451,far=range>786
   const bank=a.quay&&bankSurvey(f,blocks,nearby)
   const store=nearby?.some(g=>g.id===f.id+'/business')
-  const point=(p,y,c,m=78)=>vertex(p[0]-origin[0],y,p[1]-origin[1],c,m)
+  const point=(p,y,c,m=78,code)=>vertex(p[0]-origin[0],y,p[1]-origin[1],c,m,code)
   const quad=(p,q,b,t,c,m)=>{
     const i=point(p,b,c,m),j=point(q,b,c,m),k=point(q,t,c,m),l=point(p,t,c,m)
     indices.push(i,j,k,k,l,i)

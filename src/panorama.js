@@ -373,7 +373,7 @@ export function panorama(land,origin,res=0,moved){
     }
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const housing=housingStyle(regional,hall||venue)
-    const points=[],holes=[],tops=!res&&!plan.rise?[]:null
+    const points=[],holes=[],tops=!res&&!plan.rise&&!plan.finish?[]:null
     for(const ring of [f.p,...(f.holes||[])]){
       if(ring.length<3)continue
       if(points.length)holes.push(points.length/2)
@@ -397,9 +397,9 @@ export function panorama(land,origin,res=0,moved){
       }
     }
     if(!plan.rise){
-      const roof=pos.length/3
-      if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
-      for(const i of earcut(points,holes))indices.push(res?roof+i:tops[i])
+      const roof=pos.length/3,painted=res||plan.finish
+      if(painted)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.finish?.colour??plan.colour,4)
+      for(const i of earcut(points,holes))indices.push(painted?roof+i:tops[i])
     }
     if(plan.fireWalls)distantGables(plan.fireWalls,h,origin,vertex,indices)
     if(regional?.quarter)districtOutline(f,regional,base,height,levels,origin,vertex,indices,fs,plan,hall||venue)

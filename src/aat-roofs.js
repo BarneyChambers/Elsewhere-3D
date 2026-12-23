@@ -288,18 +288,19 @@ const accents={
 }
 export function drawAatRoof(tile,plan,y,style){
   const {cover}=plan.shell
-  const skin=aatRoofSkin(cover)??plan.skin??(cover==='metal'||cover==='copper'?T.seam:cover==='roof_tiles'?T.clay:T.roof)
+  const paint=plan.finish?.colour??plan.colour
+  const skin=plan.finish?.skin??aatRoofSkin(cover)??plan.skin??(cover==='metal'||cover==='copper'?T.seam:cover==='roof_tiles'?T.clay:T.roof)
   const m=tile.base
   const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])/2.77
   const face=(a,b,c,d,finish)=>{
     const t=accents[finish]?.[0]??(finish==='wall'?style.tex:skin)
-    const col=accents[finish]?.[1]??(finish==='wall'?style.c:plan.colour)
+    const col=accents[finish]?.[1]??(finish==='wall'?style.c:paint)
     if(d)m.quad(a,b,c,d,col,t,length(a,b),length(b,c))
     else m.tri(a,b,c,col,t,length(a,b),length(b,c))
   }
   const trim=(a,b,detail)=>{
     const metal=detail==='mullion'||skin===T.seam
-    tile.near.beam(a,b,detail?.027:.066,detail?0x483e33:scale(plan.colour,1.17),metal?T.metal:T.wood,4)
+    tile.near.beam(a,b,detail?.027:.066,detail?0x483e33:scale(paint,1.17),metal?T.metal:T.wood,4)
   }
   const details=roofDetails(plan.shell.shape,cover)
   visit(plan,y,face,trim,(part,stations,hip)=>roofFinish(tile.near,part,y,stations,hip,details,style.trim??0xb9aa91))
@@ -307,7 +308,7 @@ export function drawAatRoof(tile,plan,y,style){
 
 export function aatHorizon(plan,point,indices){
   visit(plan,0,(a,b,c,d,skin)=>{
-    const colour=accents[skin]?.[1]??plan.colour
+    const colour=accents[skin]?.[1]??plan.finish?.colour??plan.colour
     const vertex=p=>point([p[0],p[2]],p[1],colour,skin)
     const i=vertex(a),j=vertex(b),k=vertex(c)
     indices.push(i,j,k)
