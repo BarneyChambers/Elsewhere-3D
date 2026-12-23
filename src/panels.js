@@ -180,7 +180,7 @@ function journalPage(app,g,group,obj){
       'Cars taken from drivers':g.stats.carjacks||0,'Drivers killed':g.stats.drivers||0}:{}),
     Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
     Cycled:readableDistance(g.stats.cycled||0),'By motorbike':readableDistance(g.stats.motorcycled||0),
-    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
+    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':(g.stats.archivedParcels||0)+g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint

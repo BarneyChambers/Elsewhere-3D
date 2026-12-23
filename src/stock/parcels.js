@@ -122,9 +122,17 @@ function destination(row,sites){
 export function addressNote(g,f,id){
   const seeded=random(hash(f.id+'/memo/'+id,g.seedInt))
   const stories=paperStories[id]
-  const fresh=stories.filter(([title])=>!g.finds.some(n=>n.title===title))
+  // Keep one live address per story. Collect unseen entries first, then
+  // revisit a faded address or replace a delivery that has been opened.
+  const read=g.finds
+  const fresh=stories.filter(([title])=>!read.some(n=>n.title===title))
+  const choicesLeft=fresh.length?fresh:stories.filter(([title])=>!read.some(n=>n.title===title&&!n.found&&parcelContents(n)))
+  if(!choicesLeft.length){
+    const [title,text]=seeded.pick(stories)
+    return {title,text}
+  }
   const sites=addresses(g,f)
-  const options=(fresh.length?fresh:stories).map(row=>destination(row,sites))
+  const options=choicesLeft.map(row=>destination(row,sites))
   const quality=Math.max(...options.map(t=>t.best))
   const {row,choices}=seeded.pick(options.filter(t=>t.best===quality))
   const [title,text,a,b]=row

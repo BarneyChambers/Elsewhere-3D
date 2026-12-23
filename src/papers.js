@@ -163,3 +163,15 @@ export const paperStories={
     ['Transfers','A tiny hand-drawn lantern on the back. Supplies for the crossing have been moved to a new address.','matches','wood']
   ]
 }
+
+// Clients already have the printed text. Transfer the actual address,
+// dates and status, keeping any older wording that differs from this build.
+const stories=new Map()
+for(const [item,rows] of Object.entries(paperStories))for(const [title,text] of rows)stories.set(title,{item,text})
+export const storyCount=stories.size
+export function originalText(n){
+  const story=stories.get(n.title)
+  if(story?.item===n.item)return story?.text
+}
+export const sendLetter=n=>n.text===originalText(n)?{...n,text:undefined}:n
+export const readLetter=n=>n.text===undefined?{...n,text:originalText(n)}:n
