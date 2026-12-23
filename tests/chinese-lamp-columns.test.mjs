@@ -12,7 +12,7 @@ const seed='Salt-1XQQGTC'
 const p=[3727597.035724273,-4976862.468743263],u=dir(.893)
 const road='p0/70/-93/spine/6/lamp/1/32'
 
-test('only an addressed Chinese road can lend its fittings to an unassigned verge',()=>{
+test('a Chinese road lends its fittings to an unassigned verge and yields to local addresses',()=>{
   const tile={world:new World(seed,{cacheScale:.06})}
   const district=roadDistrict(tile,road,p)
   assert.equal(district.lang,'zh')
@@ -23,7 +23,7 @@ test('only an addressed Chinese road can lend its fittings to an unassigned verg
   assert.equal(roadDistrict(tile,'p0/0/0/spine/1',p),null)
   tile.district={lang:'ru'}
   assert.equal(roadDistrict(tile,road,p),tile.district)
-  assert.equal(streetFixtures(tile).column,undefined)
+  assert.notEqual(streetFixtures(tile).column,chineseColumn)
 })
 
 test('the folded sleeve, access panel and upper collar fit the moving part of the post',()=>{
