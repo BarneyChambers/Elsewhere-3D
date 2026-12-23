@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {parkCourt} from '../src/chinese-park-courts.js'
-import {bedSpans,parkPlan,pavedGarden} from '../src/chinese-park-plans.js'
-import {parkPaving} from '../src/chinese-park-paving.js'
+import {parkCourt,parkPaving} from '../src/park-courts.js'
+import {bedSpans,parkPlan,pavedGarden} from '../src/park-plans.js'
 import {parkPavilion} from '../src/chinese-pavilions.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {add,bounds,centerBox,dist,inside,rect,segDist2,sub} from '../src/geo.js'
@@ -51,7 +50,7 @@ test('the court crosses a sector boundary once, with clear footways and identica
         trace.push([method,...args])
       }
     }
-    parkPaving(ctx,{hub,theme:plan.theme},tile.origin,m=>{assert.equal(m,3);return 'paving'},3)
+    parkPaving(ctx,{hub,theme:plan.theme,lang:plan.lang},tile.origin,m=>{assert.equal(m,3);return 'paving'},3)
     calls.push(trace)
   }
   assert.deepEqual(west.tile.gardenCourts[0].hub,east.tile.gardenCourts[0].hub)
@@ -95,7 +94,7 @@ test('swept and tiered rest shelters land on the back of the mapped bench and ke
   assert.equal(modes.size,3)
 })
 
-test('preserve planted seats, play spaces, crossings and parks outside the Chinese region',()=>{
+test('preserve planted seats, play spaces, crossings and parks outside the supported regions',()=>{
   const {tile,lot}=fixture()
   const tree=add(seat,[1,0],2.2)
   tile.fs.push({kind:'point',id:'oak',p:[tree],box:bounds([tree]),tags:{natural:'tree'}})
@@ -106,8 +105,13 @@ test('preserve planted seats, play spaces, crossings and parks outside the Chine
   const crossing=fixture()
   crossing.tile.fs[1].tags.bridge='yes'
   assert.equal(parkPlan(crossing.tile,crossing.lot),undefined)
-  const other=fixture(1,'ru')
-  assert.equal(parkPlan(other.tile,other.lot),undefined)
+  for(const world of [fixture(1,'en').tile.world,undefined]){
+    const other=fixture()
+    other.tile.world=world
+    parkCourt(other.tile,other.lot)
+    assert.equal(other.tile.gardenCourts,undefined)
+    assert.equal(other.tile.base.n+other.tile.near.n,0)
+  }
 })
 
 // A purlin can clear the ridge and still poke through the dipped face.

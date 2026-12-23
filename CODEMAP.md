@@ -602,7 +602,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
-- **Source** [Chinese park sites](src/chinese-park-plans.js) · [park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
+- **Source** [Regional park courts](src/park-courts.js) · [walks and bench clearance](src/park-plans.js) · [Chinese park planting](src/chinese-park-courts.js) · [stone inlays](src/chinese-park-paving.js) · [bench shelters](src/chinese-pavilions.js)
 - **Source** [Chinese park and street trees](src/chinese-trees.js)
 - **Source** [Chinese market stalls](src/chinese-market.js) · [market sheds, tiled canopies and lantern strings](src/chinese-market-roofs.js)
 - **Source** [Chinese market clocks](src/chinese-market-clock.js) · [bronze lotus fountains](src/chinese-market-lotus.js)

@@ -1,6 +1,6 @@
 import {add,at,lerp,middle,normal,random,scale,TAU} from './geo.js'
 import {T} from './surfaces.js'
-import {bedSpans,parkPlan} from './chinese-park-plans.js'
+import {bedSpans,parkSeat} from './park-plans.js'
 import {parkPavilion} from './chinese-pavilions.js'
 
 const blossom=[0xde9557,0xd87986,0xdec3aa,0xcd4547]
@@ -44,14 +44,8 @@ function flowerBed(tile,{a,b,i,first,last},theme){
   }
 }
 
-export function parkCourt(tile,lot){
-  const plan=parkPlan(tile,lot)
-  if(!plan)return
-  ;(tile.gardenCourts??=[]).push(plan)
-  const {theme,shelter}=plan
-  if(shelter&&tile.owns(shelter.p)){
-    const seat=tile.fixtures.find(f=>f.type==='seat'&&f.id===shelter.id)
-    if(seat)parkPavilion(tile,seat,theme)
-  }
+export function chineseCourt(tile,plan){
+  const {theme}=plan,seat=parkSeat(tile,plan)
+  if(seat)parkPavilion(tile,seat,theme)
   for(const span of bedSpans(plan))if(tile.owns(middle(span.a.p,span.b.p)))flowerBed(tile,span,theme)
 }

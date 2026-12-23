@@ -1,5 +1,5 @@
 import {grounds} from './grounds.js'
-import {parkCourt} from './chinese-park-courts.js'
+import {parkCourt} from './park-courts.js'
 import {gardenFinish} from './chinese-enclosures.js'
 import {principalEntrance,estateGate} from './chinese-gatehouses.js'
 import {T} from './mesh.js'
