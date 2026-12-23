@@ -569,6 +569,8 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [fire, police, postal and banking buildings](src/venues/services.js) · [service fittings](src/venues/service-fittings.js) · [opening venue doors](src/venues/doors.js)
 - **Source** [shopping mall and atrium](src/venues/mall.js) · [mall shop counters](src/venues/mall-shops.js)
 - **Source** [civil defence bunker and refuge fixtures](src/venues/bunker.js) · [explored level and floor controls](src/bunker-plan.js)
+- **Source** [Russian farm and field buildings](src/russian-farms.js) · [porches and signs](src/russian-farm-porches.js) · [gables and grain elevators](src/russian-farm-roofs.js)
+- **Tests** [Russian farm access, stores and roof geometry](tests/russian-farms.test.mjs)
 - **Tests** [windmill sail geometry and horizon](tests/farm-sails.test.mjs)
 - **Source** [farmyard buildings and roof profiles](src/venues/farms.js) · [farm doors and porches](src/venues/farm-front.js) · [farm tools](src/venues/farm-tools.js)
 - **Tests** [Arabic-language mosque entrances and skyline](tests/arabian-mosques.test.mjs)

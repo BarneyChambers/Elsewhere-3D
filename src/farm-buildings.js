@@ -1,9 +1,11 @@
 import {chineseFarm} from './chinese-farms.js'
+import {russianFarm} from './russian-farms.js'
 import {cityAt} from './regions.js'
 import {farmAwning} from './venues/farm-awning.js'
 
 const builders=new Map([
   ['zh',chineseFarm],
+  ['ru',russianFarm],
 ])
 
 function farmWall(tile,f,hall,wall,name,door){
