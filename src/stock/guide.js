@@ -46,12 +46,12 @@ export function guideItems(){
 
 // A query for “chef hat” can match the chef’s toque even when the player
 // has never seen that item. Prefer a name hit to a supplier or outfit hit.
-export function matchingGoods({query='',group='',scope='',leads,bag}){
+export function matchingGoods({query='',group='',scope='',leads,bag,parcels}){
   const {text:phrase,matches,exact}=roadMatches(query),words=phrase.split(' ')
   const direct=[],models=[],related=[]
   for(const row of guideItems()){
     if(group&&row.group!==group)continue
-    if(scope==='local'&&!leads.has(row.id)||scope==='carried'&&!bag[row.id])continue
+    if(scope==='local'&&!leads.has(row.id)||scope==='carried'&&!bag[row.id]||scope==='parcels'&&!parcels?.has(row.id))continue
     if(row.name.includes(phrase))direct.push(row)
     else if(matches.has(row.id))models.push(row)
     else if(!exact&&words.every(word=>row.search.includes(word)))related.push(row)

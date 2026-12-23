@@ -518,3 +518,58 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 }
 :root[data-contrast=high] #panel :is(.takeScope button,.wearSet){border-color:#c9dce4}
 :root[data-contrast=high] #panel .takeScope [aria-pressed=true]{border-color:#ffd079;text-decoration:underline}
+
+/* Letters and parcels */
+.letterBook,.letterBook *{min-width:0}
+.letterBook{--letter-accent:#ffcd85;overflow-wrap:anywhere;padding:4px 1px 12px}
+.letterTools,.letterTools nav,.letterStatus,.letterPages,.letterPages button,.letterGood{
+ display:flex;align-items:center;gap:7px
+}
+.letterTools,.letterStatus{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.letterTools input{
+ flex:1 1 220px;color:var(--paper);background:#031520b8;border:1px solid #e5bb7580;margin:0;
+ font:500 17px/1.25 Barlow,Arial,sans-serif;padding:9px 12px;color-scheme:dark
+}
+.letterTools input::placeholder{color:#c3cecc}
+.letterTools nav{flex-wrap:wrap}
+.letterTools button,.letterPages button,.letterEmpty button{
+ padding:8px 12px;min-height:40px;border:1px solid var(--line);white-space:nowrap;
+ background:#f0f6ff08;color:var(--paper);font:600 16px/1.1 Barlow,Arial,sans-serif;text-align:center
+}
+.letterTools b{font:var(--mono);font-size:13px;margin-left:4px;color:#add4d4}
+.letterTools button[aria-pressed=false]:hover{border-color:var(--letter-accent);background:#ffdca917}
+.letterTools button[aria-pressed=true],.letterPages button:enabled:hover,.letterEmpty button:hover{
+ background:var(--letter-accent);color:#102633
+}
+.letterTools button[aria-pressed=true] b{color:inherit}
+.letterStatus{font:var(--mono);font-size:12px;color:#becfce;letter-spacing:.04em;text-transform:uppercase;margin:12px 0}
+.letterPages button{min-height:33px;padding:6px 10px;font-size:15px;justify-content:center}
+.letterPages button:disabled{opacity:.45}
+.letterEmpty{margin:18px 0;color:var(--paper)}
+.letterEmpty button{margin:7px}
+.letterBook .logbook{margin-top:0;gap:14px}
+.letterBook .foundSheet{padding:16px;min-width:0}
+.letterBook .foundSheet p{margin:12px 0 16px}
+.letterBook .foundSheet footer{padding-top:11px}
+.letterBook .foundSheet footer>div{flex:1 1 130px}
+.letterBook .foundSheet footer b{margin:0}
+.letterBook .foundSheet footer small{margin-top:5px}
+.letterBook .foundSheet .button{min-height:39px;gap:7px;padding:8px 10px}
+.letterPrint{flex:none;display:grid;place-items:center}
+.letterGoods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:12px}
+.letterGood{
+ gap:5px;padding:5px 7px;background:#5d2b100c;color:#372514;border:1px solid #8d613a54;
+ font:600 15px/1.11 Barlow,Arial,sans-serif;text-transform:none
+}
+.letterGood .painted{width:32px;aspect-ratio:1;flex:none}
+.letterPrint:hover,.letterGood:hover{background:#c4924845}
+.foundSheet button:focus-visible{outline:2px solid #8d2b1d;outline-offset:2px}
+@container sheet (max-width:740px){
+ .letterTools{gap:8px}.letterTools nav{width:100%;gap:5px}
+ .letterTools button{flex:auto;padding-inline:7px}.letterStatus{margin:10px 0;gap:7px}
+}
+@container sheet (max-width:420px){
+ .letterTools nav{display:grid;grid-template-columns:1fr 1fr}
+ .letterBook .foundSheet{padding:12px}.letterGood{padding:5px}.letterGood .painted{width:26px}
+ .letterStatus{justify-content:center}.letterPages{width:100%}.letterPages button{flex:1}
+}

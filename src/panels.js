@@ -38,7 +38,7 @@ import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
 import {keepsakePanel} from './keepsake-panel.js'
-import {findsPanel,album,alarmPanel} from './journal-panel.js'
+import {findsPanel,bindFinds,storyProgress,album,alarmPanel} from './journal-panel.js'
 import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
@@ -159,7 +159,7 @@ function journalPage(app,g,group,obj){
   if(group==='Herd')return herdPanel(g)
   if(group==='Team')return expeditionPanel(g)
   if(group==='Field')return fieldLog(g,app.selected)
-  if(group==='Finds')return findsPanel(g,app.data)
+  if(group==='Finds')return findsPanel(g,app.data,app.letterView??{})
   if(group==='Keepsakes')return keepsakePanel(g,app.selected??app.data?.keepsake)
   if(group==='Shops')return directoryPanel(app,g)
   if(group==='Cars')return motorPanel(app,g)
@@ -180,7 +180,7 @@ function journalPage(app,g,group,obj){
       'Cars taken from drivers':g.stats.carjacks||0,'Drivers killed':g.stats.drivers||0}:{}),
     Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),
     Cycled:readableDistance(g.stats.cycled||0),'By motorbike':readableDistance(g.stats.motorcycled||0),
-    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
+    'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':(g.stats.archivedParcels||0)+g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+(a==='Seed'?identifier(b):esc(b))+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
@@ -701,6 +701,9 @@ export function panel(app){
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
       size='wide journalSheet'
+      if(app.group==='Finds'){
+        title='Letters & parcels';tag='Survivor journal   /   '+storyProgress(g)
+      }
       if(app.group==='Wildlife'){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
       }
@@ -852,6 +855,7 @@ export function panel(app){
   if(id==='runtime'){app.previewReport();bindSceneTools(app,panel)}
   if(id==='map')app.map.bind()
   if(id==='journal'&&app.group==='Field')bindFieldNotes(g,panel)
+  if(id==='journal'&&app.group==='Finds')bindFinds(app,panel)
   if(id==='journal'&&app.group==='Add-ons')bindTrailEditor(g,panel)
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)

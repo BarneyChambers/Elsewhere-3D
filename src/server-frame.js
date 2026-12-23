@@ -10,6 +10,7 @@ import {actorFields,packFields,optionalPack,validateFrame,applyFields} from './f
 import {openSource,pendingPanel} from './server-actions.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
 import {showerRunning} from './shower.js'
+import {sendLetter,readLetter} from './papers.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {cleanOptics} from './weapon-design.js'
 import {recordShots,reconcileShots} from './shot-network.js'
@@ -20,7 +21,7 @@ import {raidDrop,raidNotice,raidRows,receiveRaids,receiveStreetCar,streetRow} fr
 // Refresh all channels periodically to correct failed client predictions.
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
-const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
+const characterFields='skills stats wellbeing mission trades deck alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack','keepsakes']
 const encode=new TextEncoder()
 const wireBytes=value=>typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
@@ -315,9 +316,10 @@ function buildFrame(g,context,batch,channels){
     channel('partner',g.partner?{...g.partner,trail:[]}:null)
   }
   if(full||seq%5===0){
-    // Forty-eight addressed letters exceed the ordinary 12k channel.
-    // Keep the journal on its slower cadence with the other large logs.
-    for(const k of characterFields)channel(k,g[k]??null,k==='finds'?36000:undefined)
+    // Keep the complete personal collection on the slower cadence of
+    // the other logs, even for readers with a full legacy journal.
+    channel('finds',g.finds.map(sendLetter),65536)
+    for(const k of characterFields)channel(k,g[k]??null)
     channel('effects',g.effects.snapshot())
   }
   const message=g.messages.at(-1)
@@ -518,7 +520,11 @@ export function applyFrame(g,f,context={}){
   if(f.wildlife)animals(g,f.wildlife)
   const [count,alerted,nearest,pressure,tangle]=f.pressure
   Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
-  if(f.finds&&JSON.stringify(g.finds)!==JSON.stringify(f.finds))refresh=true
+  if(f.finds){
+    const notes=f.finds.map(readLetter)
+    if(JSON.stringify(g.finds)!==JSON.stringify(notes))refresh=true
+    g.finds=notes
+  }
   for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
   for(const k of journalFields)if(Object.hasOwn(f,k)){
     if(f[k]==null)delete g[k]

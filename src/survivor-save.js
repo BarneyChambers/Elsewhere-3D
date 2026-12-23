@@ -400,6 +400,7 @@ function validate(state,seed,cache){
   const stats=state.stats
   if(state.keepsakes!==undefined)check(validKeepsakes(state.keepsakes,point),'keepsakes')
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
+  if(stats?.archivedParcels!==undefined)check(integer(stats.archivedParcels),'parcel statistics')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
     finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0&&

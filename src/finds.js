@@ -32,9 +32,20 @@ export function transcribe(g,f,id){
   if(seen.some(n=>n.source===f.id&&n.item===id))return
   const note={...stamp(g,f.p),source:f.id,item:id,...addressNote(g,f,id)}
   const {title,target:shelf}=note
+  const previous=seen.findIndex(n=>n.item===id&&n.title===title)
+  if(previous!==-1){
+    const old=seen[previous]
+    if(!shelf||!old.found&&parcelContents(old)){
+      g.message('Already in journal  ·  '+title+'  [J]',5)
+      return
+    }
+    // A second copy can restore a faded address or begin a new delivery
+    // after the last one was opened. Keep older outstanding leads intact.
+    if(old.found)g.stats.archivedParcels=(g.stats.archivedParcels??0)+1
+    seen.splice(previous,1)
+  }
   seen.push(note)
   reserveParcel(g,note)
-  if(seen.length>48)seen.splice(Math.max(0,seen.findIndex(n=>!n.target||n.found)),1)
   g.log(title+(shelf?' · '+shelf.name:''))
   g.message('Journal  ·  '+title+(shelf?'  ·  '+shelf.name:'')+'  [J]',6)
 }

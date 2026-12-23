@@ -122,9 +122,17 @@ function destination(row,sites){
 export function addressNote(g,f,id){
   const seeded=random(hash(f.id+'/memo/'+id,g.seedInt))
   const stories=paperStories[id]
-  const fresh=stories.filter(([title])=>!g.finds.some(n=>n.title===title))
+  // Keep one live address per story. Collect unseen entries first, then
+  // revisit a faded address or replace a delivery that has been opened.
+  const read=g.finds
+  const fresh=stories.filter(([title])=>!read.some(n=>n.title===title))
+  const choicesLeft=fresh.length?fresh:stories.filter(([title])=>!read.some(n=>n.title===title&&!n.found&&parcelContents(n)))
+  if(!choicesLeft.length){
+    const [title,text]=seeded.pick(stories)
+    return {title,text}
+  }
   const sites=addresses(g,f)
-  const options=(fresh.length?fresh:stories).map(row=>destination(row,sites))
+  const options=choicesLeft.map(row=>destination(row,sites))
   const quality=Math.max(...options.map(t=>t.best))
   const {row,choices}=seeded.pick(options.filter(t=>t.best===quality))
   const [title,text,a,b]=row
@@ -136,4 +144,28 @@ export function addressNote(g,f,id){
   const name=door&&room.name||s.name
   const via=quality>2?'stock':delivery
   return {title,text,target:{id:s.id,p:(door??s.p).slice(),name,via,goods:pack(a,b)}}
+}
+
+// Known parcels and possible shop supplies have different meanings.
+// Only inspect addresses this survivor has actually read. A distant
+// delivery remains valid when its neighbourhood leaves the loaded map.
+export function parcelLeads(g){
+  const leads=new Map()
+  for(const note of g.finds||[]){
+    if(note.found)continue
+    const goods=parcelContents(note)
+    if(!goods)continue
+    const {id:key,p,name}=note.target
+    if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))continue
+    const distance=dist2(g.p,p)
+    for(const [id,count] of Object.entries(goods)){
+      if(leads.has(id)&&leads.get(id).distance<=distance)continue
+      leads.set(id,{key,p:p.slice(),name,distance,count,title:note.title})
+    }
+  }
+  return leads
+}
+
+export function inJournal(g,id){
+  return g.finds.some(n=>n.item===id||Object.hasOwn(parcelContents(n)??{},id))
 }

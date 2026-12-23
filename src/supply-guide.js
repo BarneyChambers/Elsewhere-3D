@@ -7,6 +7,7 @@ import {stamp,packStamp} from './inventory-art.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
+import {parcelLeads} from './stock/parcels.js'
 
 const size=30
 function locations(row,query){
@@ -45,14 +46,20 @@ function related(g,row,state){
   return `<div class="supplySet">${choices}<section>${setPieces(g,set,row.id)}</section></div>`
 }
 
-function detail(g,row,leads,state){
+function detail(g,row,leads,state,parcels){
   const {id}=row,item=items[id],held=g.bag[id]||0,spot=leads.get(id)
   const recipes=recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade)
   const makes=recipes.find(r=>r.id===id),uses=recipes.filter(r=>r.cost[id]).length
-  const local=spot?`<section class="supplyLead">
+  const parcel=parcels.get(id)
+  const sameDoor=parcel&&spot&&parcel.p.every((x,i)=>x===spot.p[i])
+  const local=spot&&!sameDoor?`<section class="supplyLead">
     <div><small>Possible source · ${readableDistance(Math.sqrt(spot.distance))}</small><strong>${esc(spot.name)}</strong>
       ${spot.vehicle?`<span>Stand beside it · ${cap('boot')} Open ${spot.vehicle}</span>`:''}</div>
     <button class="invButton gold" data-pin>${icon('map',17)} Mark on map</button></section>`:''
+  const posted=parcel?`<section class="supplyLead supplyParcel">
+    <div><small>In a parcel · ${readableDistance(Math.sqrt(parcel.distance))}</small>
+    <strong>${esc(parcel.name)}</strong><span>${esc(parcel.title)} · ${parcel.count} waiting</span></div>
+    <button class="invButton gold" data-delivery>${icon('map',17)} Mark parcel</button></section>`:''
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
     ${pair?`<button class="invButton" data-piece="${pair}">${icon('tree',17)} ${esc(items[pair].name)}</button>`:''}
@@ -63,7 +70,7 @@ function detail(g,row,leads,state){
     </div>`
   return `<div class="supplyHero">${held?packStamp(g,id):stamp(id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
-    <p>${esc(item.note||'')}</p>${benefitLine(item)}${local}${actions}
+    <p>${esc(item.note||'')}</p>${benefitLine(item)}${posted}${local}${actions}
     <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
 }
 
@@ -71,7 +78,7 @@ export function supplyGuide(app){
   const host=document.getElementById('panel'),g=app.game
   const restore=preparePanel(host,'supplies')
   const state=app.supplyPage
-  let find=supplyFinder(g),leads
+  let find=supplyFinder(g),leads,parcels
   const groups=[...new Set(guideItems().map(r=>r.group))]
   const tabs=['',...groups].map(key=>`<button type="button" data-category="${key}">${key||'All'}</button>`).join('')
   host.hidden=false
@@ -83,7 +90,7 @@ export function supplyGuide(app){
       <section class="invPane supplyIndex" aria-label="Browse items">
         <div class="supplySearch">
           <input type="search" spellcheck="false" maxlength="64" placeholder="Search by item, outfit or source" aria-label="Search by item, outfit or source" value="${esc(state.query)}">
-          <select aria-label="Limit items"><option value="">All sources</option><option value="local">Nearby sources</option><option value="carried">In my pack</option></select>
+          <select aria-label="Limit items"><option value="">All sources</option><option value="local">Nearby sources</option><option value="carried">In my pack</option><option value="parcels">In my parcels</option></select>
         </div>
         <nav class="supplyTabs" aria-label="Category">${tabs}</nav>
         <div class="supplyResults invScroll" role="group" aria-label="Items"></div>
@@ -101,7 +108,7 @@ export function supplyGuide(app){
     selected=row
     state.id=row?.id
     for(const b of grid.querySelectorAll('[data-good]'))b.setAttribute('aria-pressed',String(b.dataset.good===state.id))
-    article.innerHTML=row?detail(g,row,leads,state):'<p>Choose another category or search term to see more items.</p>'
+    article.innerHTML=row?detail(g,row,leads,state,parcels):'<p>Choose another category or search term to see more items.</p>'
     const set=article.querySelector('[data-set]')
     if(set)set.onchange=()=>{
       state.setName=set.value
@@ -127,7 +134,8 @@ export function supplyGuide(app){
     state.query=search.value
     state.scope=scope.value
     leads=find(state.query)
-    matches=matchingGoods({...state,bag:g.bag,leads})
+    parcels=parcelLeads(g)
+    matches=matchingGoods({...state,bag:g.bag,leads,parcels})
     if(!keep)state.id=null
     showPage(Math.floor(Math.max(0,matches.findIndex(row=>row.id===state.id))/size))
   }
@@ -167,9 +175,10 @@ export function supplyGuide(app){
       filter(true)
       grid.querySelector('[aria-pressed=true]')?.focus()
     }
-    if(data.pin!==undefined&&selected){
-      const old=leads.get(selected.id)
-      const lead=supplyLeads(g,state.query).get(selected.id)
+    const delivery=data.delivery!==undefined
+    if((data.pin!==undefined||delivery)&&selected){
+      const old=(delivery?parcels:leads).get(selected.id)
+      const lead=(delivery?parcelLeads(g):supplyLeads(g,state.query)).get(selected.id)
       if(!lead||lead.key!==old?.key||lead.p.some((x,i)=>x!==old.p[i])){
         find=supplyFinder(g)
         filter(true)

@@ -114,3 +114,7 @@
  .invBar:has(.findGoods) .armoryButton{padding:6px}
  .invBar:has(.findGoods) button{letter-spacing:.045em}
 }
+
+.supplyParcel{background:#25564e4a;border:1px solid #8dceb872;padding:13px}
+.supplyParcel small{color:#a3edcf}
+.supplyParcel span{display:block;color:#c4dcd4;overflow-wrap:anywhere}

@@ -27,6 +27,7 @@ import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {tickPassengerBoard} from '../src/boarding.js'
 import {boardingPartner} from '../src/passenger.js'
 import {transcribe} from '../src/finds.js'
+import {paperStories} from '../src/papers.js'
 import {findsPanel} from '../src/journal-panel.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
@@ -1096,18 +1097,23 @@ test('different promises from old journals are honoured together and a local cac
 
 test('a full casebook still crosses the wire and refreshes on a shared collection',()=>{
   const {a,b}=pair(),client=player(null,'host')
-  for(let i=0;i<48;i++){
+  const papers=Object.entries(paperStories).flatMap(([id,stories])=>stories.map(()=>id))
+  for(let i=0;i<papers.length;i++){
     const f=parcelShelf(a,'Grand Electric Theatre no. '+i,i+30)
     f.id='p0/99/16/b1nibme~abbbb/main'+i+'/shelf'
-    transcribe(a,{...paper,id:'p0/99/16/b1nibme~ababb/lot1-'+i+'/till'},'boxStub')
+    f.place='garden'
+    delete f.business
+    transcribe(a,{...paper,id:'p0/99/16/b1nibme~ababb/lot1-'+i+'/till'},papers[i])
   }
-  assert.equal(a.finds.filter(n=>n.target).length,48)
+  assert.equal(a.finds.filter(n=>n.target).length,papers.length)
   assert.ok(JSON.stringify(a.finds).length>12000)
   const tx={}
   let updates=0
   const rx={refresh:()=>updates++}
   const frame=wire(makeFrame(a,tx))
-  assert.equal(frame.finds.length,48)
+  assert.equal(frame.finds.length,papers.length)
+  assert.ok(frame.finds.every(n=>n.text===undefined))
+  assert.ok(JSON.stringify(frame.finds).length<JSON.stringify(a.finds).length*.85)
   assert.throws(()=>applyFrame(client,{...frame,finds:[{}]},rx))
   assert.ok(applyFrame(client,frame,rx))
   assert.deepEqual(client.finds,a.finds)

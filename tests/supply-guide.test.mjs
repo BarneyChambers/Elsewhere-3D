@@ -88,3 +88,12 @@ test('mark a nearby unsearched door without opening storage or reading hidden ou
   assert.ok(books.includes('reel0')&&!books.includes('cassette'))
   assert.deepEqual(surfaceGoods({kind:'__proto__',business:'constructor',fitting:'shelf'}),[])
 })
+
+test('the parcel filter combines item names and categories and excludes other nearby or carried supplies',()=>{
+  const options={parcels:new Map([['soda',{}],['chocolate',{}]]),scope:'parcels',leads:new Map([['water',{}]]),bag:{watch:1}}
+  assert.deepEqual(ids(options).sort(),['chocolate','soda'])
+  assert.deepEqual(ids({...options,query:'orange soda'}),['soda'])
+  assert.deepEqual(ids({...options,query:'watch'}),[])
+  assert.deepEqual(ids({...options,group:'Weapons'}),[])
+  assert.deepEqual(ids({...options,parcels:new Map()}),[])
+})
