@@ -24,7 +24,8 @@ export function factoryFront(tile,f,model,wall,shop,door){
   band(x,depth*.5,2.605,w,depth,.139,iron,T.seam)
   band(x,depth,2.429,w+.084,.164,.927,ink)
   band(x,depth,3.341,w+.17,.209,.104,trim)
-  tile.label(q(x,depth+.09),u,y+2.483,w-.073,.786,shop.name,ink,flip,{ink:white,subtitle:model.title.toUpperCase()})
+  tile.label(q(x,depth+.09),u,y+2.483,w-.073,.786,wall.title||shop.name,ink,flip,
+    {ink:white,subtitle:wall.title?shop.name:model.title.toUpperCase()})
   if(door)door.awning={p:q(x,depth),y:y+2.429,span:w,depth,
     left:tile.h(q(x-w*.5,depth)),right:tile.h(q(x+w*.5,depth))}
   for(const s of [-1,1]){

@@ -124,7 +124,7 @@ export function wallSkin(material,fallback){
   return finishes[material]??fallback
 }
 
-const excluded=new Set(['barn','industrial','warehouse','shed','hangar','ruins','garage','garages','roof','greenhouse','hut','church','cathedral','mosque','synagogue','temple','chapel'])
+const excluded=new Set(['barn','shed','hangar','ruins','garage','garages','roof','greenhouse','hut','church','cathedral','mosque','synagogue','temple','chapel'])
 // A capital keeps its glass centre. Place a surviving low-rise quarter
 // towards one edge, with the same orientation for homes and market squares.
 export function medinaAt(city,p){
@@ -136,7 +136,11 @@ export function medinaAt(city,p){
 }
 export function architecture(w,f,p=centroid(f.p)){
   const t=f.tags,b=t.building
-  if(excluded.has(b)||t.aeroway)return null
+  // Only factories surveyed as part of a local manufacturing district
+  // get its street treatment. Keep airport, isolated and port sheds separate.
+  const works=b==='industrial'||b==='warehouse'
+  const quarter=districtFor(t)
+  if(t.aeroway||(works?quarter?.form!=='works':excluded.has(b)))return null
   const city=cityAt(w,f.id,p)
   if(!city)return null
   const seed=hash(f.id+'/facade',w.s)
@@ -160,7 +164,7 @@ export function architecture(w,f,p=centroid(f.p)){
   const ink=join[(seed>>>9)%join.length]
   const style={city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
     c:scale(paint[pigment],shade),trim:trim[(seed>>>4)%trim.length],roof:roofs[(seed>>>7)%roofs.length]}
-  const quarter=districtFor(t)
+  if(works&&quarter.region!==city.lang)return null
   if(quarter)return districtPalette(style,quarter,t['building:material'])
   if(medinaAt(city,p)&&!(+t['building:levels']>=7)){
     const fields=city.port?whitewash:city.mountain?ochres:sandstone
