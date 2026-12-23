@@ -66,7 +66,7 @@ test('enclosed tanks, paired vents and aerials fit the service disk and match ev
     }
     const far=[],indices=[]
     skyline({utility:t},0,p,(...args)=>far.push(args)-1,indices)
-    assert(indices.length<=88*3&&indices.every(i=>i>=0&&i<far.length))
+    assert(far.length<=32&&indices.length<=40*3&&indices.every(i=>i>=0&&i<far.length))
     assert.equal(Math.max(...far.map(v=>v[1])),t.apex)
     for(const [x,y,z] of far)assert(points.has(key(x,y,z)))
     const [a,b]=far.filter(v=>v[1]===t.apex)
