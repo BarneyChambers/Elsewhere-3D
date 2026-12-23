@@ -16,6 +16,14 @@ export function stationAprons(tile){
     const u=unit(sub(s.centre,s.entry))
     reserve({p:basis(s.entry,u)(4,1),u,w:8,d:4})
   }
+  // The hardstanding is drawn by the platform owner. Paint its full
+  // footprint in both adjoining sectors, including the tactile edge and
+  // a 40 cm margin for roots just outside the concrete that sway over it.
+  for(const f of tile.stations??tile.fs??[]){
+    const stop=f.railStop
+    if(f.tags?.railway==='platform'&&stop?.u&&stop.size>0)
+      aprons.push({p:f.p[0],u:stop.u,w:stop.size+.8,d:3.9,rail:true})
+  }
   return aprons
 }
 

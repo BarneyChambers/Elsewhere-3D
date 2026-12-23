@@ -7,7 +7,10 @@ import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {arrival,departures,finishTrip} from '../src/transit.js'
 import {inspect} from '../src/inspection.js'
-import {centerBox,dist,lerp,sub,tile} from '../src/geo.js'
+import {basis,centerBox,dist,lerp,random,sub,tile} from '../src/geo.js'
+import {stationAprons} from '../src/ground-cover.js'
+import {onApron,weeds} from '../src/flora.js'
+import {Batch} from '../src/mesh.js'
 
 const world=new World('Halcyon'),home=new Land(world)
 function visit(centre,id,number='1',stay=false,land=home){
@@ -150,4 +153,28 @@ test('a nearby bus shelter and abandoned bag leave the full branch approach clea
   const {station,board}=visit(cape.stop,cape.id+'/halt','1',false,new Land(w))
   assert.equal(station.railStop.layout,'halt')
   assert.deepEqual(board.trips.map(t=>t.id),['cape/4/halt'])
+})
+
+test('a surveyed pad keeps meadow and weeds off both sides of the sector boundary',()=>{
+  const p=[62,0],u=[.8,.6],q=basis(p,u)
+  const platform={p:[p],tags:{railway:'platform'},railStop:{u,size:14}}
+  const station={p:[q(0,-3.5)],tags:{railway:'station'},railStop:{platforms:[platform]}}
+  const patch={p:[0,21],u,w:8,d:4}
+  const make=origin=>({origin,stations:[station,platform],cutouts:[patch],h:()=>0,near:new Batch(origin)})
+  const west=make([0,0]),east=make([128,0])
+  assert.deepEqual(stationAprons(west),stationAprons(east))
+  assert.deepEqual(stationAprons(west).filter(a=>a.rail),[{p,u,w:14.8,d:3.9,rail:true}])
+  assert(onApron(west,patch.p,0))
+  const a=random(11),b=random(11)
+  for(const sector of [west,east]){
+    for(const x of [-6.99,6.99])for(const z of [-1.54,1.54]){
+      const spot=q(x,z)
+      assert(!onApron(sector,spot,0))
+      assert(onApron(sector,spot,0,true))
+      weeds(sector,spot,a)
+      weeds(sector,q(x,3.45),b)
+    }
+    assert.equal(sector.near.n,32)
+    assert.equal(a(),b())
+  }
 })

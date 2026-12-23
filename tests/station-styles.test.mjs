@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {basis,normal,polygon,rect} from '../src/geo.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
 import {stationStyle} from '../src/station-styles.js'
+import {railPlatform} from '../src/rail-platform.js'
 import {terminal} from '../src/terminus.js'
+import {waystationFront,waystations} from '../src/venues/waystations.js'
 import {buildEntrance} from '../src/underworld-entrance.js'
 
 const u=[.8,-.6],p=[0,0],q=basis(p,u)
@@ -97,4 +99,47 @@ test('both sizes of legacy metro sign preserve the working stop and the original
       for(let i=8;i<data.length;i+=STRIDE)assert.notEqual(data[i],T.paper)
     }
   }
+})
+
+test('a platform fascia receives the same headings, span and real supports as its canopy',()=>{
+  const tile=street('en'),panels=[]
+  const calls=[{line:'L1',ref:'L1',direction:'South'},{line:'L2',ref:'L2',direction:'West'}]
+  const f={tags:{name:'Green Hill'},railStop:{layout:'interchange',number:2,calls,size:14}}
+  let canopy
+  railPlatform(tile,f,p,u,3,{words:stationStyle(tile,'station',p).words,
+    rail(value){canopy=value},board(value){panels.push(value)}})
+  assert.equal(canopy.supports.length,4)
+  assert.deepEqual(panels.map(a=>a.side),[-1,1])
+  for(const a of panels){
+    assert.equal(a.title,'2  ·  L1  ·  2 lines')
+    assert.equal(a.name,'Green Hill')
+    assert.equal(a.z,a.centre+a.side*(a.depth*.5-.145))
+    for(const key of ['supports','span','depth','colour','roof','q'])assert.equal(a[key],canopy[key])
+  }
+  assert.equal(text(tile).filter(s=>s==='Change here').length,2)
+  assert.equal(tile.lights.length,1)
+})
+
+test('ticket office signs fit each script while the original public room and awning stay in place',()=>{
+  const office=waystations.find(m=>m.id==='tickets')
+  const front={q,u,flip:1,y:0,top:4.45,len:13,mid:6.5,front:true,dw:1.42}
+  const reference={id:'station/buildings/tickets'}
+  waystationFront(street('en'),office,front,reference)
+  for(const [lang,text,w] of [['en','Ticket office',3.761],['ru','БИЛЕТНАЯ КАССА',3.91],
+    ['zh','售票处',1.88],['ar','شباك التذاكر',2.77]]){
+    const tile=street(lang),door={id:reference.id}
+    waystationFront(tile,office,front,door)
+    assert.deepEqual(door,reference)
+    assert.equal(tile.labels.length,1)
+    const [p,axis,y,width,h,title,,flip,style,route]=tile.labels[0]
+    assert.equal(title,text)
+    assert.equal(width,w)
+    assert.equal(!!style.rtl,lang==='ar')
+    assert.equal(!!route,lang!=='en')
+    assert(y>2.542&&y+h<3.128)
+    assert.deepEqual(p,q(front.mid,reference.awning.depth+.171))
+    assert.equal(axis,u)
+    assert.equal(flip,1)
+  }
+  assert.equal(office.title,'Ticket office')
 })

@@ -1,4 +1,10 @@
+import {chineseMetro} from './chinese-metro.js'
+import {chineseRail,chineseBoard} from './chinese-rail.js'
 import {cityAt} from './regions.js'
+import {russianMetro} from './russian-metro.js'
+import {russianBoard,russianRail} from './russian-rail.js'
+import {arabianMetro} from './arabian-metro.js'
+import {arabianRail,arabianRailBoard} from './arabian-rail.js'
 
 // These words appear on the street. Stop names, route numbers, destination
 // lists, interaction prompts and ticket records still come from the service.
@@ -8,6 +14,7 @@ const english={
   terminus:'Terminus',rail:'Rail',ferry:'Ferry'
 }
 const russian={
+  office:{text:'БИЛЕТНАЯ КАССА',width:3.91},
   metro:'МЕТРО',info:'СХЕМА ЛИНИЙ',trains:'↓   К ПОЕЗДАМ',entrance:'↓    ВХОД',
   opened:year=>'Открыта в '+year+' г.',halt:'Ост. пункт',change:'Пересадка',
   terminus:'Конечная',rail:'Вокзал',ferry:'Паром',cabinet:'ИНВЕНТАРЬ',
@@ -17,11 +24,13 @@ const russian={
   }
 }
 const chinese={
+  office:{text:'售票处',width:1.88},
   metro:'地铁',info:'线路图',trains:'↓   乘车',entrance:'↓    入口',
   opened:year=>year+'年开通',halt:'招呼站',lines:n=>n+'条线路',change:'换乘',
   terminus:'终点站',rail:'火车站',ferry:'渡口',cabinet:'设备箱'
 }
 const arabic={
+  office:{text:'شباك التذاكر',width:2.77,rtl:true},
   metro:'مترو',info:'خريطة الخطوط',trains:'↓   إلى القطارات',entrance:'↓    مدخل',
   opened:year=>'افتتحت عام '+year,halt:'موقف قطار',lines:n=>'عدد الخطوط '+n,change:'تبديل الخطوط',
   terminus:'نهاية الخط',rail:'قطارات',ferry:'عبّارة',cabinet:'معدات'
@@ -29,9 +38,9 @@ const arabic={
 
 const standard={words:english}
 const styles={
-  ru:{words:russian},
-  zh:{words:chinese},
-  ar:{words:arabic}
+  ru:{words:russian,metro:russianMetro,rail:russianRail,board:russianBoard},
+  zh:{words:chinese,metro:chineseMetro,rail:chineseRail,board:chineseBoard},
+  ar:{words:arabic,metro:arabianMetro,rail:arabianRail,board:arabianRailBoard}
 }
 
 // The station owns its identity even if its tracks, stair or second

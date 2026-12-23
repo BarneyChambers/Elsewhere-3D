@@ -54,6 +54,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
 | Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
 | Reach a surface train | [Atlas · stop sequence](https://github.com/BarneyChambers/Elsewhere/blob/main/src/rail-platforms.js) → [halt and station shelters](src/rail-platform.js) → [fixture](src/terminus.js) → [departures](src/transit.js) → [approach gradients](src/panels.js) | [direction and arrival](tests/rail-platforms.test.mjs) · [physical survey](tools/railway-walk.mjs) |
+| Read an Arabic rail platform | [services and supports](src/rail-platform.js) → [platform clocks and headings](src/arabian-rail.js) → [canopies](src/arabian-rail-roofs.js) | [train access and signs](tests/arabian-rail.test.mjs) |
+| Locate a metro entrance in Arabic-speaking streets | [station style](src/station-styles.js) → [network badge](src/arabian-metro.js) → [open gateways and glazed arcades](src/arabian-metro-arches.js) · [vaults and metal pavilions](src/arabian-metro-vaults.js) → [working descent](src/underworld-station.js) | [street signs and access](tests/arabian-metro.test.mjs) |
 | Follow station signs from the street | [metro and rail language](src/station-styles.js) → [metro entrance](src/underworld-entrance.js) · [rail platforms](src/rail-platform.js) · [station signs and lockers](src/terminus.js) | [regional station details](tests/station-styles.test.mjs) |
 | Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
@@ -132,6 +134,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Visit a purpose-built landmark | [Building atlas](docs/Building-atlas.md) → [street visits](src/venues/visits.js) → [site selection](src/venues/sites.js) → [walkable buildings](src/buildings.js) · [distant view](src/panorama.js) | [model checks](tests/venues.test.mjs) · [walk each visit](tools/venue-survey.mjs) |
 | Find a school or hospital in an Arabic-speaking city | [city](src/civic-buildings.js) → [courtyard and sunshades](src/venues/arabian-campuses.js) → [entrance](src/venues/arabian-campus-gates.js) · [opening door](src/venues/arabian-campus-door.js) → [roof landmarks](src/venues/arabian-campus-roofs.js) |
 | Visit a mosque in an Arabic-speaking city | [city](src/civic-buildings.js) → [Arabic public landmarks](src/arabian-civic.js) → [minaret profiles](src/venues/arabian-minarets.js) · [domes](src/venues/arabian-mosques.js) → [portal](src/venues/arabian-prayer-fronts.js) → [door](src/venues/arabian-prayer-door.js) → [prayer hall](src/venues/prayer-halls.js) |
+| Fit a posted porch to an Arabic-speaking household | [gate](src/arabian-houses.js) → [post clearance](src/frontage.js) → [actual garden](src/gardens.js) → [local shades and rain roofs](src/arabian-porticos.js) | [roof and entrance clearance](tests/arabian-porticos.test.mjs) |
 | Cross a residential threshold in an Arabic-speaking town | [existing door and slab](src/buildings.js) → [fitted trim](src/house-trim.js) → [step, house number and bell](src/arabian-thresholds.js) → [moving leaf](src/arabian-gates.js) · [movement](src/space.js) | [street heights and pier clearance](tests/arabian-thresholds.test.mjs) |
 | Rest in an Arabic-speaking town park | [park sites](src/park-plans.js) → [regional court](src/park-courts.js) → [garden planting](src/arabian-park.js) · [bench canopies](src/arabian-park-shelters.js) → [stone inlay](src/arabian-park-paving.js) · [ground mask](src/ground.js) | [Arabic gardens, seats and walks](tests/arabian-parks.test.mjs) |
 | Wait at a bus stop in an Arabic-speaking town | [street furniture](src/streets.js) → [local fittings](src/street-fixtures.js) · [nearest frontage](src/street-quarter.js) → [lamps, seats and plaques](src/arabian-street-fittings.js) · [Arabic bus signs and shelters](src/arabian-transit.js) | [Arabic street furniture](tests/arabian-fixtures.test.mjs) |
@@ -505,6 +508,12 @@ Build the cliff stair, cloister, hermitage and public interiors. Follow old road
 
 Handle station departures and arrival points. Move between timed fast travel and continuous journeys on S1 and W1, including boarding and camera changes.
 
+- **Source** [Russian stair portals](src/russian-metro.js) · [Russian platform roofs and signs](src/russian-rail.js)
+- **Tests** [Russian metro and rail stations](tests/russian-stations.test.mjs)
+- **Source** [Arabic platform fittings](src/arabian-rail.js) · [rail shelters](src/arabian-rail-roofs.js)
+- **Tests** [Arabic rail decks and route signs](tests/arabian-rail.test.mjs)
+- **Source** [Arabic metro roundels](src/arabian-metro.js) · [entrance arcades](src/arabian-metro-arches.js) · [vaults and pavilions](src/arabian-metro-vaults.js)
+- **Tests** [Arabic metro architecture and service access](tests/arabian-metro.test.mjs)
 - **Source** [regional station styles](src/station-styles.js)
 - **Tests** [regional station signs](tests/station-styles.test.mjs)
 - **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [loading a destination](src/travel-load.js) · [terminus](src/terminus.js) · [rail platforms](src/rail-platform.js)
@@ -609,6 +618,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Tests** [Chinese street lighting, impact and bench clearances](tests/chinese-street-fittings.test.mjs)
 - **Source** [Chinese concrete utility poles and service fittings](src/chinese-utility-poles.js)
 - **Tests** [Chinese power line anchors and doorway clearance](tests/chinese-utility-poles.test.mjs)
+- **Source** [Chinese metro entrances](src/chinese-metro.js) · [historic station gates](src/chinese-metro-gates.js) · [rail platforms](src/chinese-rail.js) · [folded and tiled station roofs](src/chinese-station-roofs.js)
+- **Tests** [Chinese station profiles, signs and return walks](tests/chinese-stations.test.mjs)
 - **Source** [Chinese residential courtyards](src/chinese-courts.js) · [inward eaves and skyline](src/chinese-court-roofs.js) · [occupied court approaches](src/chinese-court-passage.js)
 - **Tests** [Chinese courtyard entrances and roofs](tests/chinese-courts.test.mjs) · [return trips and saved fixtures](tests/chinese-court-passage.test.mjs)
 - **Source** [Chinese estate entrances](src/chinese-gatehouses.js) · [courtyard walls and screens](src/chinese-enclosures.js)
@@ -648,6 +659,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [courtyard houses](src/arabian-houses.js) · [projecting rooms](src/arabian-bays.js) · [court and market silhouettes](src/arabian-skyline.js) · [souk arcades](src/arabian-souk.js) · [wind towers and terrace screens](src/arabian-roofs.js)
 - **Source** [lamps, seats and plaques](src/arabian-street-fittings.js) · [Arabic bus signs and shelters](src/arabian-transit.js)
 - **Tests** [Arabic street furniture](tests/arabian-fixtures.test.mjs)
+- **Source** [Arabic-speaking residential porches](src/arabian-porticos.js)
+- **Tests** [porch supports and eaves](tests/arabian-porticos.test.mjs)
 - **Source** [Arabic-speaking residential thresholds](src/arabian-thresholds.js)
 - **Tests** [step corner, plaque and bell clearances](tests/arabian-thresholds.test.mjs)
 - **Source** [Arabic town parks](src/arabian-park.js) · [bench canopies](src/arabian-park-shelters.js) · [stone stars and strapwork](src/arabian-park-paving.js)

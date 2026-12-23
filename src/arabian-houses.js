@@ -6,6 +6,7 @@ import {marketShade,pointedArch} from './arabian-souk.js'
 import {squareEave} from './arabian-eaves.js'
 import {portFace} from './arabian-port.js'
 import {hillFace} from './arabian-hills.js'
+import {arabianPortico} from './arabian-porticos.js'
 import {bayHeight,bayLine,baySides,courtFinish} from './arabian-bays.js'
 
 const sides=[-1,1]
@@ -44,13 +45,27 @@ export function courtyardGate(tile,a,w,finish,limit=Infinity){
     for(const b of [y+.014,y+2.223])n.box(q(cx,.179),b,width+.016,.153,.357,trim,T.ashlar,u)
   }
   const rise=Math.min(top+(w.pitched?-.186:.213),y+dy+.115,limit)-head
-  if(rise<.211)return
-  if(gap>.742&&a.pattern.entrance!==3&&width>.131){
+  if(rise>=.211&&gap>.742&&a.pattern.entrance!==3&&width>.131){
     const x=mid-r-.134
     n.beam(at(q(x,.26),y+2.374),at(q(x,.531),y+2.374),.026,ink,T.brass,5)
     n.pole(q(x,.531),y+2.289,.09,.014,ink,T.brass,4)
     hangingLamp(tile,q(x,.531),u,y+1.949,.638)
   }
+  const gate={q,u,mid,r,d,edge,y,head,rise,gap,stonework,paint:ink,stain:trim,finish}
+  // Only a garden with room for both real posts gets a deeper roof.
+  // Keep the measured short head on every other door, including portals.
+  if(w.home&&a.medina&&w.door&&!w.door.fittedPortal){
+    const covers=tile.porchCovers??=new Map()
+    covers.set(w.door,{...gate,dy,district:a.quarter.district,humid:a.city.humid,timber:true,draw:gateHead})
+  }else gateHead(tile,gate)
+}
+
+function gateHead(tile,g){
+  if(g.depth)return arabianPortico(tile,g)
+  const {q,u,mid,r,d,edge,y,head,rise,gap,stonework,paint:ink,stain:trim,finish}=g
+  if(rise<.211)return
+  const {wood,earth,modern,glaze}=finish
+  const m=tile.base,n=tile.near
   if(modern||earth){
     const span=2*edge
     const hood=Math.min(gap-.091,modern?.847:.688)
@@ -58,7 +73,7 @@ export function courtyardGate(tile,a,w,finish,limit=Infinity){
     for(let i=-3;i<=3;i++){
       const cx=mid+span*i/7
       const tip=(t,b)=>at(q(cx+t,hood+.012),head+b)
-      n.tri(tip(-.085,.025),tip(.085,.025),tip(0,.133),i%2?a.trim:glaze,T.plaster)
+      n.tri(tip(-.085,.025),tip(.085,.025),tip(0,.133),i%2?trim:glaze,T.plaster)
     }
     m.panel(q(mid,.115),u,head+.144,span,rise-.135,modern?glaze:ink,T.screen,9,2)
     for(const x of [mid-edge+.066,mid+edge-.066]){

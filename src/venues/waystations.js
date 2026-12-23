@@ -1,6 +1,7 @@
 import {at,TAU} from '../geo.js'
 import {T} from '../mesh.js'
 import {layouts} from './waystation-sites.js'
+import {stationStyle} from '../station-styles.js'
 
 const red=0xb63f2d,cream=0xeedeb5,white=0xf1ede1,iron=0x333e40,steel=0x909c99
 const green=0x305741,copper=0x508573,brass=0xd7b35e,navy=0x23526a,wood=0x854f30
@@ -137,8 +138,15 @@ export function waystationFront(tile,model,wall,door){
   const paint=hut||house?trim:frame
   box(mid,depth*.5,2.666,span,depth,.157,paint,T.seam)
   box(mid,depth,2.562,span+.116,.127,.316,frame)
-  box(mid,depth+.067,2.542,3.964,.193,.586,paint,T.enamel)
-  tile.label(q(mid,depth+.171),u,y+2.618,3.761,.438,title,paint,flip,{ink:white,glow:true})
+  // The service and room keep their original title. Only the street
+  // sign follows the platform language, fitted to its own script.
+  const office=id==='tickets'&&stationStyle(tile,door.id,q(mid,0)).words.office
+  const w=office?.width??3.761,style={ink:white,glow:true}
+  if(office?.rtl)style.rtl=true
+  else if(office)style.metro='badge'
+  box(mid,depth+.067,2.542,w+.203,.193,.586,paint,T.enamel)
+  tile.label(q(mid,depth+.171),u,y+(office?2.576:2.618),w,office?.522:.438,
+    office?.text??title,paint,flip,style,!!office)
   for(const sign of [-1,1]){
     const x=mid+sign*(dw*.5+.132)
     box(x,.111,.054,.171,.247,2.616,frame)
