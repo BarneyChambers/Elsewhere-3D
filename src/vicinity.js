@@ -1,4 +1,5 @@
 import {campContact} from './camp-contact.js'
+import {privateParcel} from './stock/parcels.js'
 import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
 import {autoWear,items} from './items.js'
@@ -31,7 +32,10 @@ export function vicinity(g){
   }
   if(!g.driving&&!g.dead&&!g.flight&&!g.board){
     for(const list of [space.nearby(p,'containers',reachRadius,room),g.drops,g.structures.filter(b=>b.storage)]){
-      for(const f of list)if(withinReach(g,f,room))add(f)
+      for(const f of list)if(withinReach(g,f,room)){
+        add(privateParcel(g,f))
+        add(f)
+      }
     }
   }
   const camper=campSource(g)

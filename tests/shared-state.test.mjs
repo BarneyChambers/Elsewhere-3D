@@ -26,6 +26,8 @@ import {packPeer,unpackPeer} from '../src/peer-wire.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {tickPassengerBoard} from '../src/boarding.js'
 import {boardingPartner} from '../src/passenger.js'
+import {transcribe} from '../src/finds.js'
+import {findsPanel} from '../src/journal-panel.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
 const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'},guest2:{name:'Lynx',outfit:'hiker'}}
@@ -908,4 +910,232 @@ test('the shared injury supersedes an absent seat before a kill retires it for e
   assert(!dead.shared.injuredInfected)
   assert.equal(restoreState(game,away.personal,dead.shared).enemies.length,0)
   assert.equal(restoreState(game,injured.personal,dead.shared).enemies.length,0)
+})
+
+test('the room shares one original exchange copy and keeps the resulting journal private',()=>{
+  const {state,a,b}=pair()
+  const f={id:'corner/0/exchange',stall:'books',kind:'crate',storage:true,p:[0,-1],capacity:6}
+  a.reveal(f)
+  assert.deepEqual(b.exchangePapers[f.id],['libraryCard','letter'])
+  assert.equal(b.transfer(f,'letter',1),1)
+  assert.equal(b.transfer(f,'letter',1,true),1)
+  assert.equal(a.transfer(f,'letter',1),1)
+  assert.equal(a.finds.length,0)
+  assert.equal(b.finds.length,1)
+  const {shared,personal}=wire(state.checkpoint('host'))
+  assert.deepEqual(shared.exchangePapers[f.id],['libraryCard'])
+  assert.ok(!Object.hasOwn(personal,'exchangePapers'))
+  const live=new SharedState(config,shared)
+  const c=player(live,'host',restoreState(config,personal,shared))
+  assert.equal(c.transfer(f,'libraryCard',1),1)
+  assert.equal(c.finds[0].item,'libraryCard')
+  assert.deepEqual(c.exchangePapers,{})
+  validateGroup(config,{host:personal},shared)
+})
+
+test('an old room imports only the exchange papers that arrived with their original stock',()=>{
+  const {state}=pair()
+  const {shared,personal}=wire(state.checkpoint('host'))
+  delete shared.exchangePapers
+  const guest=player(null,'guest')
+  const id='corner/0/exchange'
+  guest.reveal({id,stall:'books',kind:'crate',storage:true,p:[0,-1],capacity:6})
+  const legacy=wire(checkpoint(guest,false)).personal
+  const saved=restoreState(config,legacy,shared)
+  assert.deepEqual(saved.exchangePapers[id],['libraryCard','letter'])
+  shared.cache[id]={letter:1}
+  assert.deepEqual(restoreState(config,legacy,shared).exchangePapers,{})
+  assert.throws(()=>restoreState(config,{...personal,exchangePapers:{[id]:['letter']}},shared))
+  assert.equal(shared.exchangePapers,undefined)
+})
+
+function parcelShelf(g,name='Picture house',x=2){
+  const f={id:name+'/shelf',name,p:[x,0],room:name,y:1,kind:'parts',place:'civic',business:'cinema',fitting:'shelf'}
+  g.space.get([0,0]).containers.push(f)
+  return f
+}
+const paper={id:'town/stub',fitting:'counter',room:'town',p:[0,0]}
+test('a guest can collect the parcel at its first search without receiving another journal',()=>{
+  const {state,a,b}=pair()
+  const f=parcelShelf(a)
+  parcelShelf(b)
+  const base=b.peekLoot(f)
+  transcribe(a,paper,'boxStub')
+  const note=a.finds[0]
+  assert.equal(note.target.id,f.id)
+  assert.deepEqual(note.target.goods,{soda:1,chocolate:1})
+  const expected={...base,soda:(base.soda??0)+1,chocolate:(base.chocolate??0)+1}
+  assert.deepEqual(b.peekLoot(f),expected)
+  assert.deepEqual(a.peekLoot(f),expected)
+  assert.equal(a.cache[f.id],undefined)
+  assert.ok(!note.found)
+  const copy=wire(state.checkpointGroup())
+  assert.deepEqual(copy.shared.parcelOrders,{[f.id]:['soda+chocolate']})
+  assert.ok(!JSON.stringify(copy.shared).includes(note.title))
+  assert.ok(!('parcelOrders' in copy.personal.host))
+  assert.deepEqual(copy.personal.guest.finds,[])
+  transcribe(b,paper,'boxStub')
+  assert.equal(b.finds[0].target,undefined,'two readers never reserve the same shelf')
+  const other=parcelShelf(b,'Station cinema',3)
+  transcribe(b,{...paper,id:'south/stub'},'boxStub')
+  assert.equal(b.finds[1].target.id,other.id)
+  b.reveal(f)
+  assert.equal(note.found,true)
+  assert.equal(note.shared,true)
+  assert.match(findsPanel(a),/Opened by the group at Picture house/)
+  assert.ok(!b.finds.some(n=>n.found))
+  assert.deepEqual(a.cache[f.id],expected)
+  assert.ok(!Object.hasOwn(a.parcelOrders,f.id))
+  assert.ok(Object.hasOwn(b.parcelOrders,other.id))
+  assert.equal(a.transfer(f,'soda',1),1)
+  b.reveal(f)
+  assert.equal(b.peekLoot(f).soda??0,base.soda??0)
+  state.checkpointGroup()
+})
+
+test('the room can deliver while a reader is away and settle their old entry on rejoin',()=>{
+  const {state,a}=pair(),f=parcelShelf(a)
+  transcribe(a,paper,'boxStub')
+  const first=wire(state.checkpoint('host'))
+  const later=new SharedState(config,first.shared)
+  const b=player(later,'guest')
+  assert.deepEqual(b.finds,[])
+  assert.deepEqual(b.parcelOrders[f.id],['soda+chocolate'])
+  const stock=b.peekLoot(f)
+  b.reveal(f)
+  assert.deepEqual(b.cache[f.id],stock)
+  assert.deepEqual(b.parcelOrders,{})
+  const shared=wire(later.checkpoint('guest')).shared
+  const saved=restoreState(config,first.personal,shared)
+  const back=player(new SharedState(config,shared),'host',saved)
+  assert.ok(back.finds[0].found&&back.finds[0].shared)
+  assert.ok(!first.personal.finds[0].found,'the original private save was not edited')
+  assert.deepEqual(back.parcelOrders,{})
+  assert.deepEqual(back.peekLoot(f),stock)
+})
+
+test('only the authored bundles can wait on an unopened shelf and legacy notes remain payable',()=>{
+  const {state,a}=pair(),f=parcelShelf(a)
+  transcribe(a,paper,'boxStub')
+  const {personal,shared}=wire(state.checkpoint('host'))
+  for(const bad of [0,[],['soda+chocolate','soda+chocolate'],['soda+comet'],[{}],{soda:1}]){
+    const s={...shared,parcelOrders:{[f.id]:bad}}
+    assert.throws(()=>restoreState(config,personal,s),/shelf parcels/)
+    assert.throws(()=>restoreState(config,null,s),/shelf parcels/)
+  }
+  assert.throws(()=>restoreState(config,personal,{...shared,cache:{[f.id]:{}}}),/shelf parcels/)
+  assert.throws(()=>restoreState(config,{...personal,parcelOrders:{}},shared))
+  assert.throws(()=>restoreState(config,{...personal,parcelReaders:{}},shared))
+  delete shared.parcelOrders
+  const live=new SharedState(config,shared)
+  const owner=player(live,'host',restoreState(config,personal,shared))
+  assert.deepEqual(owner.parcelOrders[f.id],['soda+chocolate'])
+  const other=player(live,'guest')
+  const base=other.peekLoot(f)
+  live.unbind('host')
+  other.reveal(f)
+  assert.deepEqual(other.peekLoot(f),base)
+  assert.deepEqual(other.parcelOrders,{})
+  assert.equal(owner.parcelReaders,null)
+})
+
+test('nearby shelf previews cross the server frame as goods alone and disappear on opening',()=>{
+  const {state,a,b}=pair(),f=parcelShelf(a)
+  parcelShelf(b)
+  const client=player(null,'guest')
+  client.serverReplica=true
+  parcelShelf(client)
+  const base=client.peekLoot(f)
+  transcribe(a,paper,'boxStub')
+  const tx={},rx={}
+  const frame=wire(makeFrame(b,tx))
+  assert.deepEqual(frame.stock.find(r=>r[0]===f.id).slice(6),[null,['soda+chocolate']])
+  assert.ok(!JSON.stringify(frame).includes(a.finds[0].title))
+  for(const corrupt of [row=>row[7]=['comet+comet'],row=>row[1]={},row=>row[7]=[{}]]){
+    const copy=wire(frame)
+    corrupt(copy.stock.find(r=>r[0]===f.id))
+    assert.throws(()=>applyFrame(client,copy,rx))
+    assert.equal(client.parcelOrders,undefined)
+  }
+  assert.ok(applyFrame(client,frame,rx))
+  assert.deepEqual(client.peekLoot(f),b.peekLoot(f))
+  assert.equal(client.peekLoot(f).soda,(base.soda??0)+1)
+  assert.deepEqual(client.finds,[])
+  b.reveal(f)
+  assert.equal(b.transfer(f,'soda'),1)
+  assert.ok(applyFrame(client,wire(makeFrame(b,tx)),rx))
+  assert.deepEqual(client.parcelOrders,{})
+  assert.deepEqual(client.peekLoot(f),a.cache[f.id])
+  state.checkpointGroup()
+})
+
+test('different promises from old journals are honoured together and a local cache cannot erase either',()=>{
+  const {state,a}=pair(),f=parcelShelf(a)
+  const base=a.peekLoot(f)
+  transcribe(a,paper,'boxStub')
+  const {shared,personal}=wire(state.checkpoint('host'))
+  const returning=player(null,'guest')
+  returning.cache[f.id]={}
+  const earlier=wire(checkpoint(returning,false)).personal
+  earlier.finds=[{...personal.finds[0],title:'Sunday bake',item:'diary',
+    target:{...personal.finds[0].target,goods:{flour:1,sugar:1}}}]
+  const joined=restoreState(config,earlier,shared)
+  assert.ok(!Object.hasOwn(joined.cache,f.id))
+  const live=new SharedState(config,shared)
+  const host=player(live,'host',restoreState(config,personal,shared))
+  const guest=player(live,'guest',joined)
+  assert.deepEqual(guest.parcelOrders[f.id],['soda+chocolate','flour+sugar'])
+  guest.reveal(f)
+  const stock=host.peekLoot(f)
+  for(const id of ['soda','chocolate','flour','sugar'])assert.equal(stock[id],(base[id]??0)+1)
+  assert.ok(guest.finds[0].found&&!guest.finds[0].shared)
+  assert.ok(host.finds[0].found&&host.finds[0].shared)
+  assert.deepEqual(host.parcelOrders,{})
+  live.checkpointGroup()
+})
+
+test('a full casebook still crosses the wire and refreshes on a shared collection',()=>{
+  const {a,b}=pair(),client=player(null,'host')
+  for(let i=0;i<48;i++){
+    const f=parcelShelf(a,'Grand Electric Theatre no. '+i,i+30)
+    f.id='p0/99/16/b1nibme~abbbb/main'+i+'/shelf'
+    transcribe(a,{...paper,id:'p0/99/16/b1nibme~ababb/lot1-'+i+'/till'},'boxStub')
+  }
+  assert.equal(a.finds.filter(n=>n.target).length,48)
+  assert.ok(JSON.stringify(a.finds).length>12000)
+  const tx={}
+  let updates=0
+  const rx={refresh:()=>updates++}
+  const frame=wire(makeFrame(a,tx))
+  assert.equal(frame.finds.length,48)
+  assert.throws(()=>applyFrame(client,{...frame,finds:[{}]},rx))
+  assert.ok(applyFrame(client,frame,rx))
+  assert.deepEqual(client.finds,a.finds)
+  const first=a.finds[0]
+  const f=a.space.get([0,0]).containers.find(f=>f.id===first.target.id)
+  b.reveal(f)
+  const initial=updates
+  for(let i=0;i<4;i++)assert.ok(applyFrame(client,wire(makeFrame(a,tx)),rx))
+  assert.ok(client.finds[0].found&&client.finds[0].shared)
+  assert.equal(updates,initial+1)
+})
+
+test('upgrading a private half-open parcel carries the remainder and its original expiry once',()=>{
+  const previous=player(null,'host'),id='drop/mail/town/shelf'
+  previous.cache[id]={apple:1}
+  previous.storedExpiry[id]={apple:previous.clock+5}
+  const old=wire(checkpoint(previous,true))
+  const live=new SharedState(config,old.shared)
+  const g=player(live,'host',restoreState(config,old.personal,old.shared))
+  const pile=g.drops.find(f=>g.cache[f.id]?.apple)
+  assert.ok(pile)
+  assert.deepEqual(g.cache[pile.id],{apple:1})
+  assert.deepEqual(g.storedExpiry[pile.id],{apple:previous.clock+5})
+  assert.deepEqual(g.p,pile.p)
+  assert.ok(!g.cache[id]&&!g.storedExpiry[id])
+  g.readyAtSpawn(true)
+  assert.deepEqual(g.drops.filter(f=>g.cache[f.id]?.apple),[pile])
+  const next=wire(live.checkpoint('host'))
+  assert.deepEqual(next.shared.cache[pile.id],{apple:1})
+  assert.deepEqual(old.personal.cache[id],{apple:1})
 })

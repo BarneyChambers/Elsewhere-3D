@@ -73,7 +73,9 @@ function stock(g,source,drops=[]){
   return Array.from(ids,id=>{
     const row=[id,g.cache[id]??null,g.storedExpiry[id]??null,
       g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null]
-    if(g.storedFabrics[id])row.push(g.storedFabrics[id])
+    const orders=g.parcelOrders?.[id]
+    if(g.storedFabrics[id]||orders)row.push(g.storedFabrics[id]??null)
+    if(orders)row.push(orders)
     return row
   })
 }
@@ -313,7 +315,9 @@ function buildFrame(g,context,batch,channels){
     channel('partner',g.partner?{...g.partner,trail:[]}:null)
   }
   if(full||seq%5===0){
-    for(const k of characterFields)channel(k,g[k]??null)
+    // Forty-eight addressed letters exceed the ordinary 12k channel.
+    // Keep the journal on its slower cadence with the other large logs.
+    for(const k of characterFields)channel(k,g[k]??null,k==='finds'?36000:undefined)
     channel('effects',g.effects.snapshot())
   }
   const message=g.messages.at(-1)
@@ -385,9 +389,15 @@ function receiveTransport(g,t){
 
 function receiveStock(g,rows){
   let changed=false
-  for(const [id,bag,dates,regrowth,fridge,shelf,fabrics] of rows){
+  for(const [id,bag,dates,regrowth,fridge,shelf,fabrics,orders] of rows){
+    if(g.parcelOrders||orders){
+      g.parcelOrders??={}
+      if(JSON.stringify(g.parcelOrders[id])!==JSON.stringify(orders))changed=true
+      if(orders)g.parcelOrders[id]=orders
+      else delete g.parcelOrders[id]
+    }
     if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag)||
-      g.storedFabrics[id]!==fabrics&&JSON.stringify(g.storedFabrics[id])!==JSON.stringify(fabrics))changed=true
+      g.storedFabrics[id]!==fabrics&&JSON.stringify(g.storedFabrics[id]??null)!==JSON.stringify(fabrics??null))changed=true
     for(const [entries,data] of [[g.cache,bag],[g.storedExpiry,dates],[g.harvest.regrowth,regrowth],
       [g.fridges,fridge],[g.finishedShelves,shelf],[g.storedFabrics,fabrics]]){
       if(data==null)delete entries[id]
@@ -508,6 +518,7 @@ export function applyFrame(g,f,context={}){
   if(f.wildlife)animals(g,f.wildlife)
   const [count,alerted,nearest,pressure,tangle]=f.pressure
   Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
+  if(f.finds&&JSON.stringify(g.finds)!==JSON.stringify(f.finds))refresh=true
   for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
   for(const k of journalFields)if(Object.hasOwn(f,k)){
     if(f[k]==null)delete g[k]

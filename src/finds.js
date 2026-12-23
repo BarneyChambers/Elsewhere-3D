@@ -1,6 +1,6 @@
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
-import {addressNote,parcelContents} from './stock/parcels.js'
+import {addressNote,parcelContents,reserveParcel,deliveriesAt} from './stock/parcels.js'
 import {paperStories} from './papers.js'
 import {souvenirIds} from './souvenirs.js'
 import {hash,dist,lerp,pad2} from './geo.js'
@@ -15,42 +15,55 @@ import {items,change} from './items.js'
 export const isPaper=id=>Object.hasOwn(paperStories,id)
 const stamp=(g,p)=>({p:p.slice(),day:g.day,time:g.date,where:g.room?.name||g.street||g.town})
 export function transcribe(g,f,id){
-  if(!isPaper(id)||(!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
-  // A note found in its original shipment can yield a lead once. Moving
-  // that same note between boots must never mint fresh parcel locations.
-  if(f.storage){
+  if(!isPaper(id)||(!f.atShelf&&!f.stall&&!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
+  // Boots and yard exchanges can take deposits. Each original paper
+  // can yield one lead, regardless of how often the item changes hands.
+  if(f.storage||f.stall){
     const car=f.vehicle&&g.vehicles[f.vehicle]
-    if(!car?.papers?.includes(id))return
-    car.papers.splice(car.papers.indexOf(id),1)
-    if(!car.papers.length)delete car.papers
+    const originals=f.stall?g.exchangePapers?.[f.id]:car?.papers
+    if(!originals?.includes(id))return
+    originals.splice(originals.indexOf(id),1)
+    if(!originals.length){
+      if(f.stall)delete g.exchangePapers[f.id]
+      else delete car.papers
+    }
   }
   const seen=g.finds
   if(seen.some(n=>n.source===f.id&&n.item===id))return
   const note={...stamp(g,f.p),source:f.id,item:id,...addressNote(g,f,id)}
   const {title,target:shelf}=note
   seen.push(note)
+  reserveParcel(g,note)
   if(seen.length>48)seen.splice(Math.max(0,seen.findIndex(n=>!n.target||n.found)),1)
   g.log(title+(shelf?' · '+shelf.name:''))
   g.message('Journal  ·  '+title+(shelf?'  ·  '+shelf.name:'')+'  [J]',6)
 }
 export function includeParcel(g,f,bag){
-  if(f.fitting!=='shelf'||!g.finds.length)return bag
-  const note=g.finds.find(n=>!n.found&&n.target?.id===f.id)
-  if(!note)return bag
-  const goods=parcelContents(note)
-  if(!goods)return bag
-  const result={...goods}
-  for(const [id,n] of Object.entries(bag))change(result,id,n)
+  if(f.fitting!=='shelf'||Object.hasOwn(g.cache,f.id))return bag
+  const packages=deliveriesAt(g,f.id)
+  if(!packages.length)return bag
+  const result={}
+  for(const contents of [...packages,bag])for(const [id,n] of Object.entries(contents))change(result,id,n)
   return result
 }
 export function markSearched(g,f){
-  if(f.fitting!=='shelf'||!g.finds.length)return
-  const note=g.finds.find(n=>!n.found&&n.target?.id===f.id)
-  if(note&&parcelContents(note)){
-    note.found=true
-    g.log('Located the parcel · '+note.title)
-    g.message('Parcel found  ·  '+note.title,6)
-    g.sound('page')
+  if(!f.atShelf&&f.fitting!=='shelf')return
+  const order=g.parcelOrders?.[f.id]
+  if(order)delete g.parcelOrders[f.id]
+  const readers=order&&g.parcelReaders?g.parcelReaders.values():[g]
+  for(const reader of readers){
+    for(const note of reader.finds){
+      if(note.found||!!note.personal!==!!f.atShelf||note.target?.id!==(f.atShelf||f.id)||!parcelContents(note))continue
+      note.found=true
+      if(g!==reader){
+        note.shared=true
+        reader.log('Parcel opened by the group · '+note.title)
+      }else{
+        g.log('Located the parcel · '+note.title)
+        g.message('Parcel found  ·  '+note.title,6)
+        g.sound('page')
+      }
+    }
   }
 }
 export function setHome(g){

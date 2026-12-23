@@ -92,6 +92,8 @@ The optional Survivor studio code belongs to a player's profile and personal che
 
 Run `pnpm test tests/boat-party.test.mjs tests/boat-network.test.mjs tests/boat-room.test.mjs` to exercise the generated Claymoor pier. The room test uses two simulated socket endpoints, real simulation and terrain workers, and a temporary SQLite world. It saves while moving, checks both character codes, disconnects the pilot, boards the surviving passenger and reloads the guest first. It measures neither internet latency nor browser rendering.
 
+A paper collected in a dedicated room reserves a parcel at an unopened shelf while its reader is away. Only the item pair travels with the shelf. The story, source and reader’s map pin stay in that character’s journal. Any survivor can collect the parcel once. A reader who rejoins after collection sees the updated journal entry.
+
 Press **F8** in a dedicated game to toggle timing, queue, actor and shot diagnostics. White and gold dots compare the local and server positions, blue marks peers, red marks infected. Fire while open to inspect sampled impact and hit capsules. Report the shot number, outcome and rewind together with build and RTT. Browser event-to-draw and audio dispatch measurements end at submission. They cannot measure monitor scan-out, speaker output or TCP packet loss. Frame sequence gaps are a separate diagnostic.
 
 ```sh
@@ -193,6 +195,8 @@ To pause service without removing storage or certificates, scale the game deploy
 For recovery, stop the writer and preserve the database and its WAL and SHM siblings together. Restore a verified dated copy into an empty data directory as `worlds.sqlite`, owned by the game user (UID 1000) with mode 0600. Start one writer on a compatible release. Check a saved world and its invitation. Keep the previous files until all characters are verified. Protect backups like invitations and arrange encrypted off-machine copies for disk failure recovery. The supplied deployment stores backups on the same server.
 
 **Legacy compatibility.** Set both `DEDICATED=1` and `WORLD_DIR` for server simulation. Omitting the dedicated flag runs the older browser-led relay. Use a separate data directory for legacy worlds. Without a directory the rooms are temporary.
+
+In a browser-led expedition, a paper leads to a personal package on the marked shelf. Use **E** or choose **Your parcel** in **Tab**. The public shelf and its normal supplies stay shared. A partner can clear the shelf without taking your parcel. You can leave some of the contents there and return.
 
 In a browser-led expedition, each survivor owns their camp equipment. While both players are connected, either player’s lanterns and lit campfires protect the other player too. Only the owner can pack them up. The other player sees the nearest 96 lights around their district. Losing the connection removes the temporary view. Rejoining restores it. Dedicated worlds keep the placed objects in the world’s shared checkpoint.
 

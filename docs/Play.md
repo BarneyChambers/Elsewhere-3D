@@ -285,6 +285,10 @@ You can also search for a vehicle by its name or body, such as **Polar Run**, **
 
 Look for printed clues at work. A cinema stub, a ferry ticket and a baggage tag have different stories. Taking one adds a copy to **Journal → Finds**. If someone left a parcel, mark the address on your map and search that shelf. The sender may have left it with a supplier, at a mail desk or with a neighbour. If the address has faded, the entry is a story without a delivery. You can trade the original and keep the directions.
 
+In a browser-led two-player room, press **E** at the marked shelf or choose **Your parcel** in **Tab**. The normal shelf is shared. Your parcel stays separate, even if your friend has already emptied the shelf.
+
+In a dedicated room, your journal stays private. Anyone at the marked shelf can open the parcel, even if you have left the room. Your journal shows **Opened by the group** when someone else gets there first. Check the shelf for any supplies they left behind.
+
 Look in **Find items → Keepsakes** for 100 personal objects, one for each of the buildings in the postcard collection. A playhouse has a painted mask on its main shelf. A weightlifting gym has a miniature kettlebell. In an underground bunker look for the expedition reserve. All can be sold at a trade counter. An old save keeps the contents of places you’ve already searched.
 
 Choose **View collection** from your pack or open **J → Keepsakes**. Your journal marks the first time you take each piece. It remembers the place, date and time after a trade. Select a piece and choose **First find** to pin that spot again. For a missing piece, choose **Find item** to check nearby buildings. Each survivor keeps their own collection in multiplayer.
@@ -334,6 +338,8 @@ Hats and helmets share one position. Glasses and masks have their own. Take off 
 Scroll through **Equipped** to see smaller pieces such as a wristwatch, pouches, socks and elbow pads. Belts and shoulder bags can add pockets. If a sealed suit blocks a fitting, the pack tells you which piece to remove. A bomb disposal rig is heavy. Start with the suit, then add its matching backpack and helmet. You may need to put supplies down first.
 
 ## Shopping and making a home
+
+A library card, note or travel paper left in a book exchange, tape exchange or steamer trunk adds a journal entry when you take it. Returning the same paper to storage does not create another lead.
 
 Walk past the front gardens. Where there’s space by the gate, residents have left a book exchange, farm stand, potting bench, pair of trunks, tape table or clothes rail. Check the shelves with **Tab** or use **E** at the counter. You can leave things in them and collect them later. A house with a tape table has a different sort of clutter inside than a house with a potting bench. Roof windows, chimney pots, aerials, shallow balconies, trusses and awnings vary with the home and its street. Dormers are exterior details above the mapped storeys.
 

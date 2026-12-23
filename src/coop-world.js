@@ -17,6 +17,7 @@ import {privateSignals,hearVisitor} from './raid-signals.js'
 import {observeThrows} from './raid-throws.js'
 import {guestRaids} from './coop-save.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
+import {reserveParcel} from './stock/parcels.js'
 
 // Here "host" means the current simulation leader. Either seat can lead.
 // Terrain and the actor catalogue already exist on both computers.
@@ -172,6 +173,7 @@ export class CoopWorld{
     game.coopLive??=changes()
     this.reset()
     game.coopWorld=this
+    for(const note of game.finds||[])reserveParcel(game,note)
   }
   stale(){
     this.raids.release()

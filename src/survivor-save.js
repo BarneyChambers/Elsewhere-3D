@@ -17,6 +17,8 @@ import {gameFormat} from './saves.js'
 import {freeOfSessionState} from './session-state.js'
 import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
+import {paperStories} from './papers.js'
+import {validDelivery} from './stock/parcels.js'
 import {usedSlots} from './packing.js'
 import {guns,weapons,loanSize} from './field-kit.js'
 import {opticChoices} from './weapon-design.js'
@@ -135,6 +137,13 @@ function checkInventory(s){
   if(s.fabrics!==undefined)check(validFabrics(s.fabrics,s.bag),'clothing fabric')
   if(s.storedFabrics!==undefined)for(const [key,rows] of entries(s.storedFabrics,'stored fabric'))
     check(Object.hasOwn(s.cache,key)&&validFabrics(rows,s.cache[key]),'stored fabric')
+  if(s.parcelOrders!==undefined)for(const [key,codes] of entries(s.parcelOrders,'shelf parcels'))
+    check(id(key)&&!Object.hasOwn(Object.prototype,key)&&!Object.hasOwn(s.cache,key)&&validDelivery(codes),'shelf parcels')
+  if(s.exchangePapers!==undefined)for(const [key,ids] of entries(s.exchangePapers,'exchange papers')){
+    check(key.endsWith('/exchange')&&Object.hasOwn(s.cache,key)&&Array.isArray(ids)&&ids.length>0&&
+      ids.length===new Set(ids).size&&ids.every(id=>typeof id==='string'&&Object.hasOwn(paperStories,id)&&
+      Object.hasOwn(s.cache[key],id)),'exchange papers')
+  }
   if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
     check(integer(n,0,reserveBottles),'sink reserves')
   if(s.hearths!==undefined)for(const [,until] of entries(s.hearths,'hearths'))

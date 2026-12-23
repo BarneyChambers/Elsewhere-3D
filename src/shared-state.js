@@ -5,6 +5,7 @@ import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
 import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
+import {reserveParcel} from './stock/parcels.js'
 import {withInjury} from './population.js'
 import {clearScar,rememberScar,mergeMask,scarRows} from './raid-state.js'
 import {resetCar,parkLoose} from './car-impact.js'
@@ -27,7 +28,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const stores=['cache','storedExpiry','storedFabrics']
-const refs=[...stores,'killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
+const refs=[...stores,'exchangePapers','parcelOrders','killed','injuredInfected','metroClears','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
 const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
   'shelter','livestock','boats','raids']
@@ -203,6 +204,7 @@ function migrateRaids(world,old,visitor){
 function migrate(world,old,visitor){
   world.serial=Math.max(world.serial,old.serial||0)
   world.storedFabrics??={}
+  world.exchangePapers??={}
   old.storedFabrics??={}
   // Exploration also allocated vehicle IDs from personal serial numbers.
   // Preserve each custom build, along with its boot and any hitched trailer.
@@ -256,10 +258,13 @@ function migrate(world,old,visitor){
     if(!world.shelter.some(s=>s.id===site.id)&&world.shelter.length<4)world.shelter.push(site)
   }
   for(const field of ['vehicles','caravans','wreckage','garages','killed','brokenPanes','doorDamage','crashed',
-    'salvaged',...stores,'taps','fridges','finishedShelves']){
+    'salvaged',...stores,'exchangePapers','taps','fridges','finishedShelves']){
     for(const [key,value] of Object.entries(old[field]||{})){
       if(crew(key)||Object.hasOwn(world[field],key))continue
-      if(field==='storedFabrics'&&world.cache[key]!==old.cache[key])continue
+      // A returning version-one seat can have opened this shelf in a
+      // separate world. Keep an outstanding room delivery authoritative.
+      if(world.parcelOrders?.[key]&&stores.includes(field))continue
+      if((field==='storedFabrics'||field==='exchangePapers')&&world.cache[key]!==old.cache[key])continue
       world[field][key]=value
     }
   }
@@ -327,7 +332,7 @@ export function restoreState(game,personal,shared){
 
 function combine(game,personal,shared){
   check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures'].some(key=>Object.hasOwn(personal,key)))
+  check(!['helm','boats','helmSeat','injuredInfected','raids','roomLures','exchangePapers','parcelOrders'].some(key=>Object.hasOwn(personal,key)))
   check(validStores(personal,crew))
   const saved={...personal}
   delete saved.worldFormat
@@ -395,6 +400,22 @@ function reserveStreets(g){
   const snapshot=streets(g.vehicles,{serial:sim.serial,attempt:sim.attempt,agents:sim.pending})
   sim.serial=snapshot.serial
   sim.pending=snapshot.agents
+}
+
+// A two-player save may contain a half-opened personal parcel. When
+// upgrading the room, put the remainder at the returning survivor's feet.
+// It becomes a normal pile and keeps the original best-before times.
+function unpackMail(g){
+  for(const key of Object.keys(g.cache)){
+    if(!key.startsWith('drop/mail/'))continue
+    g.checkStorage(key)
+    const remaining=g.cache[key]
+    if(Object.keys(remaining).length){
+      const pile=g.addDrop(g.p,'dropped',null,remaining)
+      for(const [id,expiry] of Object.entries(g.storedExpiry[key]||{}))g.storeUntil(pile.id,id,expiry)
+    }
+    delete g.cache[key];delete g.storedExpiry[key]
+  }
 }
 
 function companion(g,role){
@@ -484,6 +505,10 @@ export class SharedState{
     g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
+    // Import old private leads only when their reader joins. A shelf
+    // opened in the meantime has already been settled for the room.
+    g.parcelReaders=this.games
+    for(const note of g.finds)reserveParcel(g,note)
     // Travelling rebuilds Horde while the seat remains in this party.
     g.metroParty=this.games
     g.occupiedByPeer=f=>{
@@ -571,6 +596,7 @@ export class SharedState{
     g.readyAtSpawn=(...args)=>{
       spawn(...args)
       companion(g,role)
+      if(old)unpackMail(g)
       // The fallback relay crate has a fixed ID even in an empty atlas tile.
       const signal=b.drops.find(d=>d.id==='signal/box')
       if(signal)b.drops=b.drops.filter(d=>d.id!=='signal/box'||d===signal)
@@ -684,6 +710,7 @@ export class SharedState{
     }
     this.games.delete(role)
     g.metroParty=null
+    g.parcelReaders=null
     g.roomLures=null
     this.indexes.delete(g)
     this.pending.delete(g)

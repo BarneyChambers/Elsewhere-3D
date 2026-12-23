@@ -4,9 +4,15 @@ import {homes} from './fixtures.js'
 import {surfaceGoods} from './sources.js'
 
 const pack=(a,b)=>({[a]:a==='coins'?10:1,[b]:b==='coins'?4:1})
-const parcels=new Map()
+// A shared shelf only needs the two public item keys. Neither the reader,
+// the original paper nor its message are part of a delivery record.
+const parcels=new Map(),deliveries=new Map()
 for(const [id,stories] of Object.entries(paperStories)){
-  for(const [title,,a,b] of stories)parcels.set(title,{id,goods:Object.freeze(pack(a,b))})
+  for(const [title,,a,b] of stories){
+    const goods=Object.freeze(pack(a,b)),code=a+'+'+b
+    parcels.set(title,{id,goods,code})
+    deliveries.set(code,goods)
+  }
 }
 
 // A journal records where the sender put the parcel. Only the authored
@@ -21,6 +27,60 @@ export function parcelContents(note){
   return original.goods
 }
 
+export function validDelivery(codes){
+  return Array.isArray(codes)&&codes.length>0&&codes.length<=deliveries.size&&
+    codes.every(c=>deliveries.has(c))&&new Set(codes).size===codes.length
+}
+
+// A browser-led room shares public stock by reservation. The other
+// computer cannot issue a personal delivery. Keep a separate compartment
+// at the reachable shelf, using the same private store as a personal drop.
+const compartment=id=>'drop/mail/'+id
+const personal=(g,id)=>g.finds?.find(n=>n.personal&&!n.found&&n.target?.id===id)
+
+export function privateParcel(g,f){
+  if(f.fitting!=='shelf'||g.serverReplica||g.parcelReaders)return
+  const id=compartment(f.id),stored=g.cache[id]
+  if(stored?!Object.keys(stored).length:!parcelContents(personal(g,f.id)))return
+  return {id,p:f.p,y:f.y,room:f.room,kind:'dropped',name:'Your parcel',atShelf:f.id}
+}
+
+export function privateContents(g,f){
+  if(!f.atShelf||compartment(f.atShelf)!==f.id)return {}
+  return {...parcelContents(personal(g,f.atShelf))}
+}
+
+// A dedicated world can keep running after the reader disconnects. A
+// legacy pair can also have two different promises at the same shelf.
+// Merge distinct packages in that case and honour the first search once.
+export function reserveParcel(g,note){
+  if(note.found||!parcelContents(note))return
+  if(g.coopWorld){
+    if(g.parcelOrders)delete g.parcelOrders[note.target.id]
+    note.personal=true
+    return
+  }
+  if(!g.parcelOrders)return
+  if(g.parcelReaders)delete note.personal
+  const id=note.target.id
+  if(typeof id!=='string'||!id.trim()||id==='prototype'||Object.hasOwn(Object.prototype,id))return
+  if(Object.hasOwn(g.cache,id)){
+    note.found=note.shared=true
+    return
+  }
+  const code=parcels.get(note.title).code
+  const codes=g.parcelOrders[id]??=[]
+  if(!codes.includes(code))codes.push(code)
+}
+
+export function deliveriesAt(g,id){
+  const codes=g.parcelOrders?.[id]
+  if(validDelivery(codes))return codes.map(code=>deliveries.get(code))
+  const note=g.finds.find(n=>!n.personal&&!n.found&&n.target?.id===id)
+  const goods=parcelContents(note)
+  return goods?[goods]:[]
+}
+
 function handoff(f){
   if(f.post||f.business==='post_office'||['post-office','sorting','freight'].includes(f.venue)||f.company===5)return 'mail'
   if(Object.hasOwn(homes,f.place)||f.kind==='home'&&!f.business)return 'home'
@@ -33,7 +93,7 @@ function addresses(g,f){
   const all=[]
   for(const s of g.space.nearby(f.p,'containers',182)){
     if(!openShelf(s)||s.room===f.room||s.id===f.id||s.id===g.mission?.cache||
-       Object.hasOwn(g.cache,s.id)||taken.has(s.id))continue
+       Object.hasOwn(g.cache,s.id)||Object.hasOwn(g.cache,compartment(s.id))||taken.has(s.id)||g.parcelOrders?.[s.id])continue
     const distance=dist2(s.p,f.p)
     if(!(distance<=182**2))continue
     all.push({s,distance,delivery:handoff(s),stock:new Set(surfaceGoods(s))})

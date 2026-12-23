@@ -12,6 +12,7 @@ import {sip} from './food-props.js'
 import {recordKeepsake} from './souvenirs.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {uniformStock} from './stock/workwear.js'
+import {privateParcel,privateContents} from './stock/parcels.js'
 import {stockFor} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
@@ -86,7 +87,7 @@ export class Survival {
     this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.finds=[];this.prints=[];this.alarm=-1;this.trades={}
-    this.records=[];this.notes=0;this.cache={};this.storedFabrics={};this.killed={}
+    this.records=[];this.notes=0;this.cache={};this.storedFabrics={};this.exchangePapers={};this.killed={}
     this.harvest={regrowth:{},shoals:{}}
     this.fridges={};this.taps={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
@@ -354,6 +355,7 @@ export class Survival {
     // A stash or a dropped item has no procedural stock. Its shell can
     // arrive one frame before the bag in a crowded dedicated room.
     if(f.outfit||this.serverReplica&&(f.type==='stash'||f.id.startsWith('drop/')))return {}
+    if(f.atShelf)return privateContents(this,f)
     if(f.caravan)return campStock(f)
     const bag=includeParcel(this,f,stockFor(f,this.seedInt,this.skill('forage')))
     if(f.id===this.mission?.cache){
@@ -369,13 +371,17 @@ export class Survival {
     return bag
   }
   stockContainer(f){
-    const fabrics=f.workwear&&!Object.hasOwn(this.cache,f.id)&&uniformStock(f,this.seedInt)
+    const first=!Object.hasOwn(this.cache,f.id)
+    const fabrics=f.workwear&&first&&uniformStock(f,this.seedInt)
     const bag=this.cache[f.id]=this.peekLoot(f)
     if(fabrics)this.storedFabrics[f.id]={...fabrics}
     const car=f.vehicle&&this.vehicles[f.vehicle]
-    if(car){
+    if(first&&(car||f.stall)){
       const originals=Object.keys(bag).filter(isPaper)
-      if(originals.length)car.papers=originals
+      if(originals.length){
+        if(car)car.papers=originals
+        else this.exchangePapers[f.id]=originals
+      }
     }
     for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
   }
@@ -399,6 +405,7 @@ export class Survival {
     }
   }
   openLoot(f){
+    f=privateParcel(this,f)??f
     if(f.type==='stash'&&(!this.structures.includes(f)||!campContact(this,f)))return false
     this.reveal(f)
     const item=f.pickup&&visiblePickup(f.pickup,this.cache[f.id])
