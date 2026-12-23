@@ -21,6 +21,22 @@ function sample(){
 
 const planter=(x,tone=0x90afa0)=>({key:'planter',p:[x,1],theta:.4,y:2,tone,scale:1,tilt:0})
 
+test('a shed built into the tile leaves the ordinary shed instances and their GPU slots intact',()=>{
+  const {sector,scene,group,sync,versions,x}=sample()
+  scene.groups.set('shed',group)
+  scene.groups.delete('planter')
+  const sheds=[9,12,14].map(n=>({...planter(n),key:'shed'}))
+  sheds[1].baked=true
+  sector.scenery.push(...sheds)
+  sync()
+  assert.equal(group.count,2)
+  assert.deepEqual([x(0),x(1)],[9,14])
+  const stored=versions()
+  sector.scenery.splice(1,1)
+  sync()
+  assert.deepEqual(versions(),stored)
+})
+
 test('automatic detail changes keep street obstacles in the same GPU slots until the preset changes',()=>{
   const {sector,view,group,sync,versions,x}=sample()
   sector.scenery.push(planter(9),planter(46),planter(74))

@@ -67,10 +67,25 @@ test('the same business district reaches the skyline, occupied top floor and bre
       const door=sector.doors.find(d=>d.id===f.id)
       assert(segDist2(door.p,door.a,door.b)<1e-8)
       assert(dist(door.p,features.find(b=>b.id===f.id+'/door').p[0])<.01)
+      const walls=[]
+      towerSkyline(f,a,room.y,height,levels,p,(x,y,z,c,kind,code)=>{
+        if(kind>=75&&kind<=77&&!(c>>>8))walls.push({wall:c&255,other:code>>>24})
+        return 0
+      },[],features)
+      assert.equal(walls.length,4)
       const {windows}=room.stairs
       assert.equal(windows.length,levels)
       const slots=new Set()
-      for(const floor of windows.slice(1)){
+      for(let level=1;level<windows.length;level++){
+        const floor=windows[level]
+        for(const [i,panes] of floor.entries())for(const [k,hole] of panes.entries()){
+          const slot=hole.slot*STRIDE
+          const x=-sector.glass.data[slot+6]/2-1,y=-sector.glass.data[slot+7]/2-1
+          assert.equal(x%32,k)
+          assert.equal(y%64,level)
+          assert.equal((x>>5&15)+16*(y>>6&15),walls[i].wall)
+          assert.equal((x>>9)+16*(y>>10),walls[i].other,f.id+' wall '+i)
+        }
         const cuts=floor.flat()
         assert(cuts.length>=12)
         for(const hole of cuts){
@@ -96,13 +111,17 @@ test('coarse and refined horizons retain four glass faces per office tower and s
   const towers=world.query(centerBox(town.p,400),19)
     .filter(f=>f.id.startsWith(town.id+'/')&&districtFor(f.tags)?.form==='tower')
   for(const resolution of [0,1024]){
-    const {colour,position,indices}=panorama(land,origin,resolution)
+    const {colour,position,indices,slope}=panorama(land,origin,resolution)
     const count=new Map(),bays=new Set()
     for(let k=3;k<colour.length;k+=4){
       const kind=colour[k]
       if(kind<75||kind>79)continue
       count.set(kind,(count.get(kind)||0)+1)
-      if(kind===75&&colour[k-2]>0)bays.add(colour[k-2])
+      if(kind===75){
+        if(colour[k-2]>0)bays.add(colour[k-2])
+        for(let j=1;j<=3;j++)assert(slope[k-j]>0)
+        assert(slope[k]>=0)
+      }
     }
     assert.equal(count.get(75),towers.length*16)
     assert.deepEqual(bays,new Set(towers.map(f=>massing(f).levels)))

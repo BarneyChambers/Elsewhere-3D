@@ -20,6 +20,7 @@ test('the rotated plant deck, overrun and collector all fit the original roof ob
       const cap=officeHood(a,p,u,r,sides,aspect,width,levels)
       const {bands}=cap
       assert.equal(cap.plant,plant)
+      assert.equal(bands[2][2],T.concrete)
       const reserve=r*Math.cos(Math.PI/sides)
       assert.equal(Math.max(...bands.map(row=>row[1]+Math.abs(row[5]||0))),r)
       const inside=(x,z)=>{

@@ -1,5 +1,6 @@
 import {bounds,dist,dot,hits,pad,scale,sub,unit} from './geo.js'
 import {bankFront} from './chinese-banks.js'
+import {pavedWell,courtProfile,courtOutline} from './chinese-court-roofs.js'
 import {gardenBays} from './chinese-housing.js'
 import {windowCode,windowStyles} from './horizon-windows.js'
 import {gallerySpan,laneCanopy,quayCanopy} from './chinese-eaves.js'
@@ -142,12 +143,13 @@ function terraces(a,w,draw){
 
 export function chineseOutline(f,a,base,height,levels,origin,vertex,indices,{wall,blocks,nearby,roof}){
   const home=!a.quay&&!a.lane
-  if(home&&levels<2)return
   const p=f.p[0],range=dist(p,origin),axis=unit(sub(f.p[1],p))
   const detail=range<451,far=range>786
   const bank=a.quay&&bankSurvey(f,blocks,nearby)
   const store=nearby?.some(g=>g.id===f.id+'/business')
   const point=(p,y,c,m=78,code)=>vertex(p[0]-origin[0],y,p[1]-origin[1],c,m,code)
+  if(pavedWell(f))courtOutline(f.holes[0],courtProfile(a),base+height,point,indices)
+  if(home&&levels<2)return
   const quad=(p,q,b,t,c,m)=>{
     const i=point(p,b,c,m),j=point(q,b,c,m),k=point(q,t,c,m),l=point(p,t,c,m)
     indices.push(i,j,k,k,l,i)

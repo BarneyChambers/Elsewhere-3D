@@ -172,6 +172,7 @@ export class Scenery{
     for(const d of g.space.sectors.values()){
       if(!d.scenery||dist2(g.p,d.origin)>threshold)continue
       for(const prop of d.scenery){
+        if(prop.baked)continue
         const {p,key}=prop
         if(dist2(prop.fall?.end||p,g.p)>max*max*(key==='sack'||key==='cone'?.46:1))continue
         const mesh=this.groups.get(key)

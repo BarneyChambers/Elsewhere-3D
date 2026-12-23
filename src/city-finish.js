@@ -260,25 +260,34 @@ export const clockFace=`
 // continuously. Dirt, blinds and the night shift stay fixed to each room.
 export const officeReflection=`
    if(!gl_FrontFacing)discard;
-   vec2 uv=st*vec2(2.,1.);
+   vec2 key=floor(-st*.5-.25);
+   vec2 pane=st+2.*(key+1.);
+   vec2 bay=mod(key,vec2(32.,64.));
+   vec2 item=floor(key/vec2(32.,64.));
+   float wall=dot(mod(item,16.),vec2(1.,16.));
+   float opposite=dot(floor(item/16.),vec2(1.,16.));
+   vec2 hand=vec2(wall>=128.?1.-pane.x:pane.x,pane.y);
+   vec2 uv=hand*vec2(2.,1.);
+   vec3 suite=officeSuite(bay,wall);
    vec2 cell=abs(fract(uv)-.5);
    vec2 width=max(vec2(.003),.63*fwidth(uv));
    vec2 rail=smoothstep(vec2(.479)-width,vec2(.479)+width,cell);
    float clear=1.-max(rail.x,rail.y);
    vec3 r=reflect(ray,n);
-   float seed=hash2(floor(vc.rg*255.+.5)+vec2(floor(uv.x),floor(vc.b*255.+.5)));
+   float seed=hash2(bay*vec2(2.,1.)+vec2(floor(uv.x),wall));
    float facing=sat(-dot(n,ray));
    float skim=pow(1.-facing,3.);
-   vec3 reflection=mirrorDistrict(vp,r,vc,seed,1.-smoothstep(128.,311.,d));
-   float recessed=st.y+.096*r.y/max(facing,.36);
+   vec4 address=vec4(bay+vec2(.042,.157)+hand*vec2(.916,.707),wall,opposite);
+   vec3 reflection=mirrorDistrict(vp,r,n,vc,seed,1.-smoothstep(122.,304.,d),address);
+   float recessed=pane.y+.096*r.y/max(facing,.36);
    float ceiling=smoothstep(.875,.895,recessed)*(1.-smoothstep(.934,.964,recessed));
-   float blind=seed>.762?smoothstep(.58,.59,recessed):0.;
+   float blind=suite.z*smoothstep(.99-suite.z*.74,1.-suite.z*.74,recessed);
    float laths=blind*(.5+.38*sin(recessed*118.))*(1.-smoothstep(.008,.05,width.y));
-   float lamp=step(.814,seed)*(1.-smoothstep(.08,.73,day));
-   vec3 inside=mix(vec3(.86,.555,.234),vec3(.685,.896,1.),step(.92,seed));
+   float lamp=suite.x;
+   vec3 inside=mix(vec3(.956,.594,.277),vec3(.688,.855,1.),suite.y);
    // A shadowed back wall and ceiling strip slide behind the specular layer.
    float drift=dot(r,vec3(n.z,0.,-n.x))*.274/max(.353,facing);
-   float jamb=1.-smoothstep(.012,.068,abs(fract(st.x+drift)-.5));
+   float jamb=1.-smoothstep(.012,.068,abs(fract(pane.x+drift)-.5));
    float dark=step(.72,seed)*.118+jamb*.112;
    reflections=mix(reflection*(1.-dark),inside*(.659+.469*ceiling-.178*laths-jamb*.139),lamp*.82);
    reflectivity=clear*(.795+.130*skim-.274*laths);

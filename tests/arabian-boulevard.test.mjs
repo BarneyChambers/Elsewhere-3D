@@ -18,7 +18,10 @@ test('the brass office pulls meet the hand on both sides and leave specialist do
   const tags={building:'commercial','elsewhere:district':'ar/boulevard/office'}
   const door={tags,store:true,w:1.83,a:[0,0],u:[1,0],out:[0,1],y:0}
   for(const change of [{entrance:'modern'},{shopfront:'salon'},{venueLeaf:'hotel'},{roller:true},{w:1.42},
-    {tags:{...tags,'elsewhere:district':'ru/exchange/office'}}])assert.equal(districtLeaf({...door,...change}),undefined)
+    {tags:{...tags,'elsewhere:district':'zh/finance/office'}}])assert.equal(districtLeaf({...door,...change}),undefined)
+  const exchange={...door,tags:{...tags,'elsewhere:district':'ru/exchange/office'}}
+  assert.equal(districtLeaf(exchange),'ru/shop/exchange')
+  assert.equal(districtLeaf({...exchange,shopfront:'salon'}),undefined)
   const key=districtLeaf(door),points=[],textures=new Set()
   assert.equal(key,'ar/boulevard/office')
   const {data,indices}=gateLeaf(key)

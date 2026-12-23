@@ -32,6 +32,9 @@ import {wallPipe} from './wall-rain.js'
 import {recess,shadeCode,shadeSalt,shadeUV} from './window-dressing.js'
 import {enclosedCourt} from './aat-courts.js'
 import {innerCasement} from './arabian-courts.js'
+import {pavedWell,courtProfile,courtEaves} from './chinese-court-roofs.js'
+import {courtWall} from './chinese-courts.js'
+import {courtPassage} from './chinese-court-passage.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -45,6 +48,7 @@ import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {plantRoom} from './works-roofs.js'
 import {civic,religious,straightWalls} from './roofline.js'
+import {facingBlock,officeFace,officeUV} from './office-windows.js'
 import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
 import {architecture,massing,wallSkin} from './regions.js'
@@ -554,7 +558,13 @@ export function building(tile,f){
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
   const elevated=fabric?.foundation==='piers'||fabric?.foundation==='posts'
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
+  const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
+  const fitCourt=court&&accessible&&home
   for(const ring of [ps,...(f.holes||[])]){
+    const well=court&&ring===f.holes[0]
+    // All exterior windows are known here. Plan the occupied rooms once
+    // before cutting the inner gate so no saved fitting has to move.
+    if(well&&fitCourt)court.offset=courtPassage(room,planRoom(tile,f,room,e,room.walls))
     const flip=(area(ring)>0?-1:1)*(ring===ps?1:-1)
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length],len=dist(a,b)
@@ -563,6 +573,7 @@ export function building(tile,f){
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
       const passage=ring!==ps&&i===2&&accessible&&fabric?.plan==='ring'&&home&&len>3
+      const centerline=passage?len/2+(court?.offset||0):0
       const mid=front?dist(a,e.p):0
       const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
@@ -602,7 +613,8 @@ export function building(tile,f){
           n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
-      if(fabric&&!bay)footing(tile,fabric,q,u,len,y,low,front,mid,dw)
+      if(well&&passage)footing(tile,fabric,q,u,len,y,low,true,centerline,1.64)
+      else if(fabric&&!bay)footing(tile,fabric,q,u,len,y,low,front,mid,dw)
       let notice=false,paper=false
       if(front){
         let left=0,right=len
@@ -640,14 +652,16 @@ export function building(tile,f){
       }else if(passage){
         // The front wing opens into the court. Leave a real gap in both
         // the wall and the movement surface, with a solid lintel above.
-        const left=len/2-.82,right=len/2+.82
+        const left=centerline-.82,right=centerline+.82
         face(0,left);face(right,len)
         m.wall(q(left),q(right),y+2.48,height-2.48,c,style.tex)
         tile.solid(q(left),q(right),y+2.48,height-2.48)
-        for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
-        n.box(q(len/2),y+2.438,1.78,.126,.24,frame,T.wood,u)
-        if(perimeterBlock(regional?.quarter))
-          courtArch(tile,{q,u,y,dy,mid:len*.5,dw:right-left},streetOrder(regional,fabric))
+        if(!well){
+          for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
+          n.box(q(centerline),y+2.438,1.78,.126,.24,frame,T.wood,u)
+          if(perimeterBlock(regional?.quarter))
+            courtArch(tile,{q,u,y,dy,mid:centerline,dw:right-left},streetOrder(regional,fabric))
+        }
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
@@ -655,13 +669,14 @@ export function building(tile,f){
       }
       const custom=districtFace&&ring===ps&&len>=2.62
       const localFace=!hall&&(local||custom)&&ring===ps&&len>=2.62
-      if(!glazed&&!localFace&&!round&&!hall)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
-      if(home&&!localFace&&!round){
+      if(!glazed&&!localFace&&!round&&!hall&&!well)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(home&&!localFace&&!round&&!well){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
+      const opposite=glazed&&stairs&&levels>=20?facingBlock(f,a,u,out,len,tile.blocks):0
       const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
@@ -695,7 +710,7 @@ export function building(tile,f){
           const h=curtain?dy-.94:retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
           const base=y+level*dy+(curtain?.5:retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
-          if(passage&&!level&&Math.abs(x-len/2)<w*.5+1)continue
+          if(passage&&!level&&Math.abs(x-centerline)<w*.5+(well?1.086:1))continue
           if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
           if(round)continue
@@ -703,7 +718,8 @@ export function building(tile,f){
           const glassColor=curtain?scale(c,r(.881,1.137)):localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           const shade=home?shadeCode(household,i,x,tier):0
-          const [sx,sy]=retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
+          const [sx,sy]=curtain&&stairs?officeUV(k,level,officeFace(regional.seed,i,flip),opposite):
+            retail&&door.shopfront?shadeUV(tradePane[door.shopfront]):home?shadeUV(shade):[0,0]
           const depth=cut&&home&&!level?recess(m,q,u,x,w,h,base,frame,household):.056
           if(interior&&level===0){
             interior.holes.push(cut)
@@ -771,6 +787,7 @@ export function building(tile,f){
           }
         }
       }
+      if(well)courtWall(tile,court,{q,u,len,y,dy,levels,top,windows:cuts,passage})
       const posts=notice&&fabric?[]:undefined
       if(custom){
         const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric,roof:plan}
@@ -844,13 +861,14 @@ export function building(tile,f){
     }
   }
   if(accessible){
-    planRoom(tile,f,room,e,room.walls)
+    if(!fitCourt)planRoom(tile,f,room,e,room.walls)
     layFloor(m,livingSpace(room,room.garage))
   }
   if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
   if(round)roundFrame(tile,f,fabric,y,top,style)
-  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y,accessible&&home)
+  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y,accessible&&home,court)
+  if(court)courtEaves(tile,f.holes[0],court,top)
   // Send only the occupied outlines of rooftop fixtures to the simulation.
   const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)

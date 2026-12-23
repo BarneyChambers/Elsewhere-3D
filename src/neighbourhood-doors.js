@@ -6,22 +6,26 @@ import {estateApartment} from './russian-panels.js'
 import {estateDoor,estateLeaves,cottageDoor,cottageLeaves,hallDoor,hallLeaves} from './russian-doors.js'
 import {perimeterBlock} from './russian-attics.js'
 import {timberHome} from './russian-verges.js'
+import {russianShopDoor,russianShopLeaf} from './russian-shop-doors.js'
 import {courtyardDoor,courtyardLeaf} from './arabian-gates.js'
 import {boulevardDoor} from './arabian-lobbies.js'
 
 // Select from the mapped home itself. Preserve specialist doors, leases,
 // ventilation grilles and the openings used by working garage shutters.
-export function districtLeaf(f){
+export function districtLeaf(f,rooms){
   if(!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
     f.shopfront)return
-  if(f.store&&f.w===1.83&&!f.entrance&&f.tags.building==='commercial'){
-    const q=districtFor(f.tags)
-    if(q?.region==='ar'&&q.district==='boulevard')return 'ar/boulevard/'+q.form
+  if(f.store&&f.w===1.83&&!f.entrance){
+    const parcel=districtFor(f.tags)
+    if(f.tags.building==='commercial'&&parcel?.region==='ar'&&parcel.district==='boulevard')return 'ar/boulevard/'+parcel.form
+    const q=parcel||rooms?.find(r=>r.id===f.id)?.district
+    if(q?.region==='ru')return russianShopLeaf(f,q)
   }
   if(f.w!==1.42||f.store)return
   const q=districtFor(f.tags)
   if(q?.region==='ar'&&f.entrance!=='modern')return courtyardLeaf(f,q)
   if(f.entrance==='grille'||f.entrance==='louver')return
+  if(f.tags.building==='shed'&&f.shedLeaf)return f.shedLeaf
   if(estateApartment(q))return estateLeaves[hash(f.id)%estateLeaves.length]
   if(timberHome(q))return cottageLeaves[hash(f.id)%cottageLeaves.length]
   if(perimeterBlock(q)){
@@ -41,6 +45,7 @@ const metal=0x2b2625,oldGold=0xac7f42
 // handle sits on the same side as the survivor's hand. Both faces render
 // since the atlas can wind a parcel in either direction.
 export function gateLeaf(kind){
+  if(kind.startsWith('ru/shop/'))return russianShopDoor(kind)
   if(estateLeaves.includes(kind))return estateDoor(kind)
   if(kind.startsWith('ar/boulevard/'))return boulevardDoor(kind)
   if(kind.startsWith('ar/'))return courtyardDoor(kind)
