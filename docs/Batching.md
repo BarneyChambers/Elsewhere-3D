@@ -2,9 +2,30 @@
 
 Keep individual commits and run one set of pull request checks for a group of changes that can ship together. For example, the court, balcony and doorway repairs for a gym make one reviewable change. Ship urgent fixes independently.
 
-## Prepare the topics
+## Share progress without restarting CI
 
-Work in clean, separate local branches. Commit each fix and run its focused checks with `pnpm test tests/example.test.mjs` using the actual test paths. Record the test results and any manual checks alongside the issue numbers for the integrator. Keep the topics local until the batch is ready.
+Use `set-of-features` in both repositories for ongoing integration. Push events run CI only on `main`. Pull requests targeting `set-of-features` also skip CI. Check each topic locally and keep the results with the commits. Never use this branch as a release check.
+
+Keep a dedicated worktree on the integration branch. Fetch first. Fast-forward to the shared tip and reconcile the latest main before merging more local work. A typical game-only update uses these commands with the actual topic names.
+
+```sh
+git fetch origin
+git merge --ff-only origin/set-of-features
+git merge origin/main
+git merge --no-ff codex/gym-court
+git merge --no-ff codex/gym-doors
+pnpm atlas:check
+git diff --check origin/main...HEAD
+git push origin HEAD:refs/heads/set-of-features
+```
+
+Resolve conflicts, inspect the combined changes and repeat affected checks before pushing. For a new atlas revision keep both worktrees on the same branch name. Stage and commit the matching pin and use the paired publisher with `--topic` for the rehearsal and `--topic --push` for publication. A rejected push means fetch and integrate the other changes.
+
+Freeze a named release from the reviewed commit with `git branch codex/gym-repairs HEAD`. Open the PR from that snapshot so later integration commits can continue without restarting its checks. With an atlas change take matching snapshots in both repositories. Run the combined checks below once per release. Main-bound PRs and pushes to main keep the full workflows. After landing, bring the main merge back into the integration branch, retaining later work.
+
+## Prepare topics locally
+
+Work in clean, separate local branches. Commit each fix and run its focused checks with `pnpm test tests/example.test.mjs` using the actual test paths. Record the test results and any manual checks alongside the issue numbers for the integrator. For a local batch preview before sharing, follow the steps below.
 
 The integrator needs Git 2.38 or newer and the [usual game setup](../README.md#run-locally). Fetch both repositories. In the game checkout, preview at least two committed local branches in merge order.
 
