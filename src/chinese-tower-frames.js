@@ -34,26 +34,33 @@ export function chineseFrames(a,wall,face,detail){
   const {len,cols,q,y,dy,levels,clearAbove=0,limit=1.5}=wall
   const {form,ink,trim,light}=financeFinish(a,levels)
   const gate=form==='gate',vessel=form==='vessel',terraces=form==='terraces'
+  const moon=form==='moon',twin=form==='twin',spire=form==='spire'
+  const pavilion=form==='pavilion'||form==='lantern'
+  // Deep gallery rails carry the low terraces. By contrast, the tall
+  // split shafts have continuous uprights past the intermediate slabs.
+  const cadence=spire||twin?16:pavilion||terraces?4:8
   const start=Math.max(2,Math.ceil((clearAbove+.42)/dy))
   if(start>=levels||limit<.8)return
   const depth=i=>{
     if(i===2)return .381
     const t=i/levels
     const r=gate?.712+t*.25:vessel?.879-.394*Math.sin(Math.PI*t):
-      terraces?.87-.113*Math.floor(i/8):.77-.251*t
+      moon?.55+.568*t*t:twin?.948-.198*t:spire?1.15-.726*t:
+      pavilion?.774+.202*Math.cos(i*Math.PI/8):terraces?1.07-.098*Math.floor(i/4):.77-.251*t
     return Math.min(limit-.32,r)
   }
   const pt=(x,h,d)=>at(q(x,d),y+h)
-  const shade=scale(ink,.634),edge=terraces?T.metal:T.brass
-  const inset=Math.max(1,Math.floor(cols*(gate?.32:.26)))
+  const shade=scale(ink,.634),edge=terraces||spire||twin||form==='plant'?T.metal:T.brass
+  const inset=Math.max(1,Math.floor(cols*(gate?.32:twin?.419:moon?.21:.26)))
   const ribs=cols>2?[...new Set([inset,cols-inset])]:[]
+  if(spire&&cols%2===0&&cols>=6)ribs.push(cols/2)
 
   // Keep the mezzanine lip behind the vertical signs. The first possible
   // blade starts .532 m out. Higher intakes can have deeper sun shades.
   const intake=i=>{
     const h=i*dy,roof=i===levels
-    const d=i===2?.484:Math.min(limit,depth(i)+(roof?.228:terraces?.51:.346))
-    const back=d-(i===2?.069:.14),lit=!roof&&(!gate||i%16!==8)
+    const d=i===2?.484:Math.min(limit,depth(i)+(roof?.228:pavilion?.634:terraces?.51:.346))
+    const back=d-(i===2?.069:.14),lit=!roof&&form!=='plant'&&(!gate||i%16!==8)&&(!pavilion||i%8===0)
     const strip=(l,k,r,s,c,m)=>face(pt(-r,h+l,r),pt(len+r,h+l,r),
       pt(len+s,h+k,s),pt(-s,h+k,s),c,m,len/2.55,.27)
     if(detail)strip(-.398,-.317,.088,back,shade,T.metal)
@@ -63,7 +70,7 @@ export function chineseFrames(a,wall,face,detail){
     if(detail)strip(.302,.394,d,.092,ink,T.metal)
   }
   for(let i=start;i<levels;){
-    const next=Math.min(levels,(Math.floor(i/8)+1)*8)
+    const next=Math.min(levels,(Math.floor(i/cadence)+1)*cadence)
     const b=depth(i),t=depth(next)
     const lo=i*dy+.319,hi=next*dy-.331
     intake(i)
@@ -75,7 +82,7 @@ export function chineseFrames(a,wall,face,detail){
       const lower=section(lo,b),upper=section(hi,t)
       const fold=(k,c,mat)=>face(lower[k],lower[k+1],upper[k+1],upper[k],c,mat)
       if(detail)fold(0,shade,T.metal)
-      fold(1,gate?trim:ink,gate?edge:T.metal)
+      fold(1,gate||moon||spire?trim:ink,gate||moon?edge:T.metal)
       fold(2,trim,edge)
     }
     // The outer blades stand on opaque mullions. Reflective returns make
@@ -86,10 +93,11 @@ export function chineseFrames(a,wall,face,detail){
       const panel=(w,offset,c,mat)=>face(pt(x-w,lo,l+offset),pt(x+w,lo,l+offset),
         pt(x+w,hi,h+offset),pt(x-w,hi,h+offset),c,mat)
       panel(.137,0,trim,edge)
-      if(gate||vessel&&i>=16)panel(.054,.014,light,T.tube)
+      if(gate||twin||moon&&next===levels||vessel&&i>=16)panel(.054,.014,light,T.tube)
+      else if(spire||form==='sail')panel(.079,.014,ink,T.metal)
       for(const s of [-1,1]){
         const z=x+s*.137
-        if(detail||gate)face(pt(z,lo,.078),pt(z,lo,l),pt(z,hi,h),pt(z,hi,.078),ink,T.metal)
+        if(detail||gate||twin||moon||spire)face(pt(z,lo,.078),pt(z,lo,l),pt(z,hi,h),pt(z,hi,.078),ink,T.metal)
       }
     }
     i=next

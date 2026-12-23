@@ -5,7 +5,9 @@ import {T} from './surfaces.js'
 import {add,area,at,dist,normal,scale,sub,unit} from './geo.js'
 import {facadeSpace} from './facade-space.js'
 import {towerRibs} from './tower-envelope.js'
-import {boulevardCrown} from './arabian-towers.js'
+import {boulevardCrown} from './arabian-crowns.js'
+import {towerFinish} from './arabian-cladding.js'
+import {cornerClearance} from './arabian-fins.js'
 import {boulevardFront} from './arabian-offices.js'
 import {exchangeCrown} from './russian-crowns.js'
 import {exchangeGlass} from './russian-offices.js'
@@ -14,21 +16,9 @@ import {exchangeGlass} from './russian-offices.js'
 // starts above the last usable ceiling. The same rings define its street
 // mesh, roof exclusion and long-distance silhouette.
 export function officeCrown(a,p,plan,levels){
-  const {quarter:{region},ink,variant}=a
-  if(region==='ru')return exchangeCrown(a,p,plan,levels)
-  if(region==='zh')return chineseCrown(a,p,plan,levels)
-  const tall=levels>=30
-  const height=(tall?21:11)+variant*1.43
-  const sides=[8,12,8,16][variant]
-  const envelope=.94/Math.cos(Math.PI/sides)
-  const bands=[[0,envelope]]
-  const course=(y,w,mat,col,slope=0,dx=0)=>
-    bands.push([height*y,w*envelope,mat,col,height*slope,dx])
-  const light=0xffb047
-  course(.039,1,T.louver,ink)
-  course(.054,1,T.tube,light)
-  const feature=boulevardCrown(a,tall,light,course)
-  return {p,u:plan.u,sides,bands,aspect:plan.span*.5,width:plan.depth*.5,feature,region,light}
+  const {region}=a.quarter
+  const crown=region==='ru'?exchangeCrown:region==='zh'?chineseCrown:boulevardCrown
+  return crown(a,p,plan,levels)
 }
 
 function envelope(a,f,wall,blocks,face,detail){
@@ -36,7 +26,8 @@ function envelope(a,f,wall,blocks,face,detail){
   const returns=a.quarter.region==='zh'||a.quarter.region==='ar'?reach:0
   const {rise}=facadeSpace(f,wall,blocks,reach,returns)
   const limit=returns?avenueGap(wall,blocks,reach,returns):reach
-  towerRibs(a,{...wall,clearAbove:rise,limit},face,detail)
+  const corner=a.quarter.region==='ar'?cornerClearance(f,wall,blocks,reach):0
+  towerRibs(a,{...wall,clearAbove:rise,limit,corner},face,detail)
 }
 
 // The rails lie on opaque jambs and slabs. Keep traversal, shattering
@@ -49,7 +40,7 @@ export function officeWall(tile,f,a,wall){
   const q=(x,d=0)=>wall.q(x,d*slim)
   const {quarter:{region},variant}=a
   const finance=region==='zh'&&financeFinish(a,levels)
-  const {trim,ink}=finance||a
+  const {trim,ink}=finance||(region==='ar'&&levels>=20?towerFinish(a):a)
   const m=tile.base,n=tile.near
   const high=levels>=20
   if(region==='ru'){

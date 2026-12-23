@@ -2,6 +2,7 @@ import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {exchangeBase,exchangeCap,exchangeFinish} from './russian-exchange.js'
 import {tradeBlade} from './russian-signs.js'
+import {exchangeSteel} from './russian-tower-walls.js'
 
 // The granite and limestone offices predate much of the curtain wall.
 // Pair the recessed ribbon windows between closely spaced blade piers,
@@ -91,6 +92,7 @@ export function exchangeGlass(tile,a,w,gap){
   const {q,u,len,cols,dy,y,levels,top}=w
   const m=tile.base,n=tile.near,step=len/cols
   const high=levels>=20,slim=Math.min(1,gap*.896)
+  const steel=high&&exchangeSteel[a.variant]
   // The folded flashing starts at the same surveyed roof corners used
   // by the horizon. At party walls its lip stands flush with the roof.
   if(high){
@@ -108,7 +110,7 @@ export function exchangeGlass(tile,a,w,gap){
     const width=corner?.148:feature?.251:.097
     const x=corner?(i?len-width*.5:width*.5):i*step
     const z=(feature?.339:.127)*slim
-    m.panel(q(x,z),u,shaft,width,h,feature?t.trim:seam,T.metal)
+    m.panel(q(x,z),u,shaft,width,h,feature?(steel?.pier??t.trim):seam,T.metal)
     if(!feature)continue
     for(const side of [x-width*.5,x+width*.5])
       m.wall(q(side,.044),q(side,z),shaft,h,t.ink,T.metal)
@@ -123,7 +125,8 @@ export function exchangeGlass(tile,a,w,gap){
     }
     const d=(crown?.284:podium?.731:.293)*slim
     const lo=at-.321,h=podium?.682:crown?.37:.484
-    m.panel(q(len*.5,d),u,lo,len,h,crown?t.ink:podium?t.metal:t.trim,T.metal)
+    const course=steel?i%6?steel.course:steel.belt:t.trim
+    m.panel(q(len*.5,d),u,lo,len,h,crown?t.ink:podium?t.metal:course,T.metal)
     m.flat(q(len*.5,d*.5),u,lo,len,d,t.ink,T.metal)
     if(podium||crown||i%6===0){
       m.panel(q(len*.5,d+.017),u,lo+.054,len,.081,t.lamp,T.tube)

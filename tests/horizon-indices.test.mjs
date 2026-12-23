@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {shareRoofVertices} from '../src/horizon-indices.js'
 import {panoramaBlocks} from '../src/mesh.js'
 import {roofPlan,skyline} from '../src/roofline.js'
-import {towerSkyline} from '../src/commercial-towers.js'
+import {distantRoof} from '../src/city-roofs.js'
+import {officeCrown,towerSkyline} from '../src/commercial-towers.js'
 import {polygon} from '../src/geo.js'
 
 function mesh(shared){
@@ -48,11 +49,23 @@ function district(shared){
     const plan=roofPlan(f)
     skyline(plan,16+i*.079,[0,0],put,indices)
   }
+  // An open crown crosses both unlit steel and the separately coded lights.
+  const plan={u:[.8,.6],span:24,depth:31}
+  for(let i=0;i<4;i++){
+    const a={...office,city:{port:true},block:1559,variant:i,seed:i<<17}
+    const p=[-12171218+i*47,3330994]
+    const crown=officeCrown(a,p,plan,32)
+    assert.equal(typeof crown.frame,'function')
+    const before=block.position.length
+    distantRoof(crown,135,p,put,indices)
+    block.frameSize=(block.frameSize||0)+block.position.length-before
+  }
   return block
 }
 
 test('roof indexing preserves every rendered triangle and every horizon culling box',()=>{
   const original=district(false),compact=district(true)
+  assert(compact.frameSize<original.frameSize*.91)
   assert(compact.position.length<original.position.length*.7)
   assert.equal(original.indices.length,compact.indices.length)
   assert(original.colour.some((k,i)=>i%4===3&&k===79))
