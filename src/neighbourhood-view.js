@@ -116,8 +116,9 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const front=villa?villaOutline:trade?tradingOutline:office?boulevardOutline:q?.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
   // Standalone outline requests may omit the precomputed roof.
-  if(front===hillOutline&&!roof&&f.tags['roof:shape'])roof=roofPlan(f)
-  const eaves=front===hillOutline&&roof?.rise
+  const weathered=front===hillOutline||front===portOutline
+  if(weathered&&!roof&&f.tags['roof:shape'])roof=roofPlan(f)
+  const eaves=weathered&&roof?.rise
   const low=eaves||front===hillOutline&&q.form==='terrace'&&f.tags['roof:shape']==='flat'
   if(front?!villa&&!low&&levels<(office?3:2):!estate||levels<(walkup?3:4))return
   const quad=(p,q,b,t,c,mat=78,grid)=>{
@@ -136,7 +137,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
     if(!street)return
     if(office&&a.glazed)street.cols=officeBays(street.len)
     const frame={y:base,dy:height/levels,top:base+height,pitched:!!roof?.rise,roof}
-    front(a,{...street,...frame},quad,f)
+    front(a,{...street,...frame},quad,f,cap)
     if(eaves)for(const i of [1,f.p.length-1]){
       const w=outsideWall(f,i,levels,nearby)
       if(w)front(a,{...w,...frame,streetGap:street.gap},quad,f)

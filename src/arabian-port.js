@@ -1,5 +1,6 @@
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {portEaves} from './arabian-port-eaves.js'
 import {windowStyles} from './horizon-windows.js'
 
 // The port's projecting rooms (rawashin) run through several floors.
@@ -96,7 +97,7 @@ function rawshan(tile,a,w,plan,used){
 
 // Long timber ties divide the light render into courses on both the
 // waterside and the service lane. The front receives the heavier cornice.
-export function portFace(tile,a,w){
+export function portFace(tile,a,w,f){
   const {q,u,y,top,len,dy,levels,front,gap,pitched}=w,m=tile.base,n=tile.near
   const used=new Set(),stone=scale(a.trim,.937)
   const wood=teak[(a.block>>>6)%teak.length]
@@ -112,13 +113,16 @@ export function portFace(tile,a,w){
     m.box(q(len/2,.019),top,len,.593,.191,a.c,T.limewash,u)
     m.box(q(len/2,.019),top+.59,len,.103,.263,stone,T.ashlar,u)
   }
-  for(const plan of screens(a,w))rawshan(tile,a,w,plan,used)
+  const seats=screens(a,w)
+  for(const plan of seats)rawshan(tile,a,w,plan,used)
+  if(w.roof?.rise)portEaves(a,w,f,seats,wood,tile)
   return used
 }
 
-export function portOutline(a,w,quad){
-  const {q,y,dy}=w
-  for(const {l,r,d,low,high,wood,first,end} of screens(a,w)){
+export function portOutline(a,w,quad,f,cap){
+  const {q,y,dy}=w,seats=screens(a,w)
+  if(w.roof?.rise)portEaves(a,w,f,seats,teak[(a.block>>>6)%teak.length],null,quad,cap)
+  for(const {l,r,d,low,high,wood,first,end} of seats){
     quad(q(l,d),q(r,d),low,high,wood,6,{
       style:windowStyles.courtyard,seed:a.seed+first,cols:end-first,start:(low-y)/dy,end:(high-y)/dy
     })
