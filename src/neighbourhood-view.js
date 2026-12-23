@@ -8,6 +8,8 @@ import {estateHousing,gardenBays} from './chinese-housing.js'
 import {distantScreen,terraceScreen} from './arabian-roofs.js'
 import {portOutline} from './arabian-port.js'
 import {hillOutline} from './arabian-hills.js'
+import {boulevardOutline} from './arabian-offices.js'
+import {officeBays} from './commercial-towers.js'
 import {projection} from './neighbourhood-walls.js'
 
 // Use the same outward wall frame in metres as the walkable building.
@@ -83,7 +85,8 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   const q=a?.quarter
   if(!q)return
   const estate=estateApartment(q)
-  const front=q.region==='ar'&&!a.glazed&&
+  const office=q.region==='ar'&&q.district==='boulevard'&&q.form==='office'
+  const front=office?boulevardOutline:q.region==='ar'&&!a.glazed&&
     (q.district==='coastal'?portOutline:q.district==='hillside'?hillOutline:null)
   if(front?levels<3:estate?levels<4:levels<8||!estateHousing(a)||q.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
@@ -93,6 +96,7 @@ export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blo
   }
   if(front){
     const w=outsideWall(f,0,levels,vicinity(f,blocks))
+    if(w&&office&&a.glazed)w.cols=officeBays(w.len)
     if(w)front(a,{...w,y:base,dy:height/levels,top:base+height},quad)
     return
   }

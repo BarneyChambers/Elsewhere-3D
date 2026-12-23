@@ -2,6 +2,7 @@ import {courtyardQuarter} from './arabian-houses.js'
 import {courtyardCrown,courtyardRoof} from './arabian-roofs.js'
 import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
+import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
 import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
@@ -88,6 +89,7 @@ function towerCrown(f,a,p,u,r,levels){
     for(let i=1.12;i<2.35;i+=.12)if(edge(extent*i,extent))aspect=i
     for(let i=1.12;i<2.35;i+=.12)if(edge(extent*aspect,extent*i))width=i
   }
+  if(a.quarter?.region==='ar'&&a.quarter.form==='office')return officeHood(a,p,u,w,sides,aspect,width,levels)
   return {p,u,sides,bands,aspect,width,feature:[1,3,5,6].includes(k)?'mast':'fin'}
 }
 

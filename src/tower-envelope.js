@@ -1,6 +1,7 @@
 import {chineseFrames} from './chinese-tower-frames.js'
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {boulevardRibs} from './arabian-towers.js'
 
 // The mezzanine and mechanical floors are the fixing points. Both passes
 // use the same outer profile. The detailed pass closes the returns, adds
@@ -41,29 +42,5 @@ export function towerRibs(a,wall,face,detail){
     }
     return
   }
-  // Project a folded bronze shade beside alternate stacks of windows.
-  // Daylight passes through the patterned returns onto the inner glass.
-  const bronze=scale(trim,.76),highlight=scale(trim,1.086)
-  for(let k=1;k<cols;k+=2){
-    const x=k*unit
-    const offset=variant%2===0?0:((k-1)%4===2?2:0)
-    for(let i=2+offset;i<levels;i+=4){
-      if(i*dy<clearAbove)continue
-      const hi=Math.min(i+4,levels)
-      const middle=(i+hi)*.5
-      const s=Math.min(1,(hi-i)*.5),d=.762+.373*s
-      for(const dir of [-1,1]){
-        const inner=x+.103*dir,outer=x+(.281+unit*.153*s)*dir
-        const a=p(inner,i,.387),b=p(inner,middle,d),c=p(inner,hi,.387)
-        const tip=p(outer,middle,d-.212)
-        face(b,c,tip,a,dir>0?bronze:highlight,T.brass)
-        if(detail){
-          const heel=p(outer,middle,.118)
-          face(tip,c,heel,a,trim,T.screen,2,6*s)
-        }
-      }
-      face(p(x-.103,i,.387),p(x+.103,i,.387),p(x+.103,middle,d),p(x-.103,middle,d),trim,T.brass)
-      face(p(x-.103,middle,d),p(x+.103,middle,d),p(x+.103,hi,.387),p(x-.103,hi,.387),highlight,T.brass)
-    }
-  }
+  boulevardRibs(a,wall,face,detail)
 }

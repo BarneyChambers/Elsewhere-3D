@@ -7,12 +7,18 @@ import {estateDoor,estateLeaves,cottageDoor,cottageLeaves,hallDoor,hallLeaves} f
 import {perimeterBlock} from './russian-attics.js'
 import {timberHome} from './russian-verges.js'
 import {courtyardDoor,courtyardLeaf} from './arabian-gates.js'
+import {boulevardDoor} from './arabian-lobbies.js'
 
 // Select from the mapped home itself. Preserve specialist doors, leases,
 // ventilation grilles and the openings used by working garage shutters.
 export function districtLeaf(f){
-  if(f.w!==1.42||f.store||!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
+  if(!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
     f.shopfront)return
+  if(f.store&&f.w===1.83&&!f.entrance&&f.tags.building==='commercial'){
+    const q=districtFor(f.tags)
+    if(q?.region==='ar'&&q.district==='boulevard')return 'ar/boulevard/'+q.form
+  }
+  if(f.w!==1.42||f.store)return
   const q=districtFor(f.tags)
   if(q?.region==='ar'&&f.entrance!=='modern')return courtyardLeaf(f,q)
   if(f.entrance==='grille'||f.entrance==='louver')return
@@ -36,6 +42,7 @@ const metal=0x2b2625,oldGold=0xac7f42
 // since the atlas can wind a parcel in either direction.
 export function gateLeaf(kind){
   if(estateLeaves.includes(kind))return estateDoor(kind)
+  if(kind.startsWith('ar/boulevard/'))return boulevardDoor(kind)
   if(kind.startsWith('ar/'))return courtyardDoor(kind)
   if(cottageLeaves.includes(kind))return cottageDoor(kind)
   if(hallLeaves.includes(kind))return hallDoor(kind)
