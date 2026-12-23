@@ -867,6 +867,14 @@ export function paint(tile,res=1024) {
     }
     ctx.fillStyle='rgb(255,120,255)';ctx.fill(p,'evenodd')
   }
+  // Clear grass roots in the same green channel as contact shadows.
+  // Neither the shoreline nor the ground material moves with a landing.
+  if(tile.quayFootprints)for(const f of tile.quayFootprints){
+    const p=path(f,o)
+    ctx.setLineDash([]);ctx.lineWidth=.763
+    ctx.fillStyle=ctx.strokeStyle='#ff53ff'
+    ctx.fill(p);ctx.stroke(p)
+  }
   const clipped=[]
   for(const [pt,w,d,angle,kind] of tile.shadows){
     const r=Math.abs(w)+Math.abs(d)+1

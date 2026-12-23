@@ -373,6 +373,7 @@ export function gardens(tile){
     backGarden(tile,g)
     yardSale(tile,g,roomFor)
   }
+  if(tile.porchCovers)for(const cover of tile.porchCovers.values())cover.draw(tile,cover)
   tile.yardSpace.push(...decks)
   for(const move of moves)moveEquipment(tile,move)
 }
