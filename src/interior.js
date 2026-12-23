@@ -130,7 +130,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   if(room.counter)shelf.counter=true
   const venue=!room.level&&stockVenue(room)
   const region=supplyRegion(room,placeType)
-  const context={place:placeType,business:room.business,...region&&{region},...venue&&{venue}}
+  const context={place:placeType,business:room.business,...region&&{region},
+    ...!room.level&&placeType==='restaurant'&&room.cuisine&&{cuisine:room.cuisine},...venue&&{venue}}
   const post=shelf?.type==='mailboxes',issue=post?{post}:frontStock(room)
   const staff=staffClothes(room,shelf,issue)
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),post?'library':room.type,

@@ -1,5 +1,5 @@
 import {hash,random,dist2} from './geo.js'
-import {regionalGoods} from './stock/regional-food.js'
+import {regionalGoods,localDish} from './stock/regional-food.js'
 import {merchantFor,canTrade,saleProduct} from './stock/merchants.js'
 import {costOf,bidFor,floatRange} from './stock/prices.js'
 import {withinReach} from './vicinity.js'
@@ -36,6 +36,8 @@ export function marketDay(g,counter){
   const store=merchantFor(counter)
   const regional=counter.region&&regionalGoods(counter)
   if(regional)draw(regional.local,1)
+  const menu=localDish(counter)
+  if(menu)draw(menu,1)
   const shop=companies[counter.company]
   if(shop)draw(shop.products,1)
   const ordinary=shop?store.wares.filter(id=>!shop.products.includes(id)):store.wares

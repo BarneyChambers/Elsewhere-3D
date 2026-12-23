@@ -8,7 +8,7 @@ import {displays} from '../src/stock/displays.js'
 import {markets} from '../src/food/seasonings.js'
 import {prices,specialOrder,floatRange} from '../src/stock/prices.js'
 import {counters,specialistCounters} from '../src/stock/merchants.js'
-import {foodRates,importChance} from '../src/stock/regional-food.js'
+import {foodRates,importChance,menus,tableChance,cuisines} from '../src/stock/regional-food.js'
 import {harvests} from '../src/stock/gathering.js'
 import {items,preparations,skills} from '../src/items.js'
 import {specialties,venueLines,businessLines,freightLines,salesFittings,fittingsByLine} from '../src/stock/specialties.js'
@@ -36,7 +36,7 @@ export function contentCatalogue(){
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
-      markets:{staples:markets,foodRates,importChance},
+      markets:{staples:markets,foodRates,importChance,menus,tableChance,cuisines},
       merchants:{counters,specialistCounters,prices,specialOrder,floatRange},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},
       implementsByUse,issue,serviceKits,relief,workwear:{byBusiness,byVenue,ranges}

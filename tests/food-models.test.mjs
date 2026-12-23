@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {STRIDE} from '../src/mesh.js'
 import {rationBatch,sip,gripOffset} from '../src/food-props.js'
+import {drinks} from '../src/food/tearoom.js'
 import {items} from '../src/items.js'
 
 const foods=Object.values(items).filter(it=>it.group==='Provisions').map(it=>it.id)
@@ -33,6 +34,7 @@ test('each provision fits in a palm as a single finite indexed mesh, including r
 
 test('the cup, can or bottle rim reaches the lips at the existing point in the drink gesture',()=>{
   const mugs='tea soup brew latte teaBrew milkTea hotCocoa honeyTea broth barleyTea berryBrew'.split(' ')
+  mugs.push(...drinks.map(row=>row[1]))
   const bottles='water dirty waterjar juice milk lemonade grapeJuice guavaJuice'.split(' ')
   assert.deepEqual(foods.filter(sip).sort(),[...mugs,...bottles,'soda'].sort())
   for(const [id,model] of models){

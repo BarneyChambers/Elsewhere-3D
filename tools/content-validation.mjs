@@ -29,9 +29,9 @@ import {weapons,starterIds} from '../src/field-kit.js'
 
 import {languageList} from '../Elsewhere/src/languages.js'
 import {canTrade,saleProduct} from '../src/stock/merchants.js'
-import {foodRates} from '../src/stock/regional-food.js'
+import {foodRates,menus,regionalTables,cuisines} from '../src/stock/regional-food.js'
 
-export const contentFormat='elsewhere3d.content/12'
+export const contentFormat='elsewhere3d.content/13'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -383,9 +383,9 @@ function checkMerchants(data,shops,items,civilian){
   }
 }
 
-function checkMarkets(markets,items,civilian){
+function checkMarkets(markets,items,civilian,tables){
   const path='supply.markets',seen=new Set()
-  fields(markets,path,['staples','foodRates','importChance'])
+  fields(markets,path,['staples','foodRates','importChance','menus','tableChance','cuisines'])
   fields(markets.staples,path+'.staples',languageList.map(l=>l.code))
   for(const [code,ids] of Object.entries(markets.staples)){
     const label=path+'.staples.'+code
@@ -397,6 +397,22 @@ function checkMarkets(markets,items,civilian){
   }
   const chance=(rate,label)=>need(Number.isFinite(rate)&&rate>0&&rate<=1,label,'expected a chance in (0, 1]')
   chance(markets.importChance,path+'.importChance')
+  chance(markets.tableChance,path+'.tableChance')
+  fields(markets.cuisines,path+'.cuisines',Object.keys(cuisines))
+  for(const [name,codes] of Object.entries(markets.cuisines)){
+    const p=path+'.cuisines.'+name,allowed=cuisines[name]
+    need(list(codes,p,allowed.length).every((code,i)=>code===allowed[i]),p,'wrong kitchen')
+  }
+  fields(markets.menus,path+'.menus',Object.keys(menus))
+  for(const [place,line] of Object.entries(markets.menus))
+    need(menus[place]===line,path+'.menus.'+place,'wrong table service')
+  for(const [key,{ids}] of Object.entries(regionalTables)){
+    const group=path+'.menus.'+key
+    const offerings=tables?.[key]?.ids
+    civilian(offerings,group,ids.length)
+    need(ids.every(id=>offerings.includes(id)&&items[id].group==='Provisions'&&items[id].perish>0),
+      group,'expected the local serving list')
+  }
   fields(markets.foodRates,path+'.foodRates',Object.keys(foodRates))
   for(const [place,parts] of Object.entries(markets.foodRates)){
     const label=path+'.foodRates.'+place
@@ -423,7 +439,7 @@ function checkSupply({items,supply:s}){
     ref(s.fittings,key,path)
     need(key===chillers[shop],path,'wrong refrigeration line')
   }
-  checkMarkets(s.markets,items,civilian)
+  checkMarkets(s.markets,items,civilian,s.departments?.displays)
   checkMerchants(s.merchants,s.shops,items,civilian)
   checkDepartments(s.departments,civilian)
   fields(s.harvests,'supply.harvests',Object.keys(harvests))
