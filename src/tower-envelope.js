@@ -1,3 +1,4 @@
+import {chineseFrames} from './chinese-tower-frames.js'
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 
@@ -10,43 +11,7 @@ export function towerRibs(a,wall,face,detail){
   const p=(x,level,d,h=0)=>at(q(x,d),y+level*dy+h)
   const shade=scale(ink,.74)
   const unit=len/cols
-  if(region==='zh'){
-    // A series of projecting trays steps in towards the lantern.
-    // The long lip turns the corner above each dark intake.
-    const base=variant%2===0?0x2d6475:0x225468
-    const light=[0x45e4ee,0xffb04b,0x91d9ee,0x26becc][variant]
-    for(let i=2;i<=levels;i+=i===2?6:8){
-      if(i*dy-1.37<clearAbove)continue
-      const d=.495+.93*(1-i/levels)
-      const strip=(lo,hi,a,b,c,mat)=>face(p(-a,i,a,lo),p(len+a,i,a,lo),p(len+b,i,b,hi),p(-b,i,b,hi),c,mat,len/2.55,.25)
-      if(detail)strip(-.398,-.33,.194,d-.142,shade,T.metal)
-      strip(-.33,.109,d-.142,d-.142,base,T.louver)
-      strip(.109,.22,d-.142,d,trim,T.metal)
-      strip(.22,.316,d,d,light,T.tube)
-      if(detail){
-        strip(.316,.411,d,.231,ink,T.metal)
-        for(const t of [0,len]){
-          const s=t?1:-1
-          const j=(h,b)=>p(t+s*b,i,b,h)
-          face(j(-1.37,.235),j(-.296,d-.166),p(t-.137*s,i,d-.166,-.296),p(t-.137*s,i,.235,-1.37),trim,T.metal)
-        }
-      }
-    }
-    // Two taller fins stand over the entrance, set on the opaque piers.
-    const inset=Math.max(1,Math.floor(cols*.276))
-    for(const k of new Set([inset,cols-inset])){
-      const x=k*unit,z=levels-(variant%3)*2
-      const d=variant%2?.742:.542
-      const start=Math.max(2,Math.ceil(clearAbove/dy))
-      if(start>=z)continue
-      face(p(x-.138,start,d),p(x+.138,start,d),p(x+.138,z,d),p(x-.138,z,d),trim,T.metal)
-      if(detail)for(const s of [-1,1]){
-        const t=x+s*.138
-        face(p(t,start,.091),p(t,start,d),p(t,z,d),p(t,z,.091),base,T.metal)
-      }
-    }
-    return
-  }
+  if(region==='zh')return chineseFrames(a,wall,face,detail)
   if(region==='ru'){
     // Two rails climb from each corner to paired steel knees. Their
     // outline changes direction at the service floors, below the cut top.
