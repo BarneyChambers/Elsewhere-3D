@@ -367,7 +367,7 @@ export function panorama(land,origin,res=0,moved){
     const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
       towerSkyline(f,regional,base,height,levels,origin,roofVertex,indices,fs)
-      distantRoof(plan.accent,h,origin,vertex,indices)
+      distantRoof(plan.accent,h,origin,plan.accent.frame?roofVertex:vertex,indices)
       buildings++
       continue
     }
