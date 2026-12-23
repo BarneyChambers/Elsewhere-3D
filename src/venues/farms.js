@@ -144,15 +144,18 @@ function mill(k){
   footprint(x,z,r*2.096,r*2.096)
   drum(x,z,[[0,r],[8.667,r*.714,chalk,T.limewash],[8.826,r*.814,oak,T.siding],
     [9.447,r*.765,iron,T.louver],[11.471,.223,slate,T.seam]],12)
-  if(!m)return
+  // A regional builder supplying its own rotor also owns its skyline.
+  if(k.millSails===false)return
   const plane=z-r*.839
-  m.beam(pt(x,z,8.63),pt(x,plane-.446,8.63),.226,oak,T.wood,8,.316,true)
+  if(m)m.beam(pt(x,z,8.63),pt(x,plane-.446,8.63),.226,oak,T.wood,8,.316,true)
+  else k.block(x,(z+plane-.446)/2,8.41,.44,z-plane+.446,.44,oak,T.wood)
   const L=Math.min(6.59,w*.311),rotor=(a,t,b=0)=>pt(x+Math.cos(a)*t-Math.sin(a)*b,plane-.224,8.63+Math.sin(a)*t+Math.cos(a)*b)
   for(let j=0;j<4;j++){
     const a=j*TAU/4+.676
-    m.beam(rotor(a,0),rotor(a,L),.101,oak,T.wood,4)
-    m.quad(rotor(a,L*.243,.101),rotor(a,L,.101),rotor(a,L,.946),rotor(a,L*.243,.693),chalk,T.cloth)
-    for(let i=0;i<=4;i++){
+    if(m)m.beam(rotor(a,0),rotor(a,L),.101,oak,T.wood,4)
+    else if(j<2)k.face(rotor(a,-L,-.101),rotor(a,L,-.101),rotor(a,L,.101),rotor(a,-L,.101),oak,T.wood)
+    k.face(rotor(a,L*.243,.101),rotor(a,L,.101),rotor(a,L,.946),rotor(a,L*.243,.693),chalk,T.cloth)
+    if(n)for(let i=0;i<=4;i++){
       const t=L*(.243+.184*i)
       n.beam(rotor(a,t),rotor(a,t,.719+.061*i),.037,wood,T.wood,4)
     }
