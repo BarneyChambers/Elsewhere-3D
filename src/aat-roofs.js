@@ -150,6 +150,36 @@ function hipped(part,base,shape,stations,face,trim){
 // Both the map horizon and the streamed street use these exact faces.
 // Wings with a high end wall meet a lower hipped roof rather than another
 // coplanar gable. No geometry bridges a yard or erases its inside corners.
+// Return a strip of continuous sheet metal wide enough for a ventilator.
+// The flashings touch the actual piecewise profile, including short facets
+// on an ogival vault. Never bridge a translucent roof light.
+export function plantStrip(plan,width){
+  const {shape,variation,cover}=plan.shell
+  if(cover!=='metal'||plan.parts||!Object.hasOwn(sections,shape))return
+  const stations=sections[shape](variation,plan.depth,cover)
+  // Use the support radius from roofClear, with room for the seam.
+  const margin=.38/plan.depth,half=.5*width/plan.depth
+  let z=shape==='skillion'?.64:.5
+  if(shape==='sawtooth'){
+    const ramps=stations.filter(([x,h])=>h===1).map(([x])=>x-half-margin)
+    z=ramps.reduce((p,q)=>Math.abs(p-.5)<Math.abs(q-.5)?p:q)
+  }
+  const left=z-half,right=z+half
+  if(left<margin||right>1-margin)return
+  let low=1,high=0
+  for(let k=1;k<stations.length;k++){
+    const [a,b]=stations[k-1],[x,y,tex]=stations[k]
+    if(x<left-margin+.00001||a>right+margin-.00001)continue
+    if(tex||x===a)return
+    if(x<left||a>right)continue
+    const height=s=>b+(y-b)*(s-a)/(x-a)
+    const l=height(Math.max(left,a)),r=height(Math.min(right,x))
+    low=Math.min(low,l,r)
+    high=Math.max(high,l,r)
+  }
+  return {z,low:low*plan.rise,high:high*plan.rise}
+}
+
 function visit(plan,base,face,trim,finish){
   const {shape,cover,variation}=plan.shell
   for(const part of plan.parts||[plan]){

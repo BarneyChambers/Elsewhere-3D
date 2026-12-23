@@ -42,6 +42,7 @@ import {shopFront,tradePane,tradeTrim,posterSpace,approachName} from './shopfron
 import {districtWall} from './worksite.js'
 import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
+import {plantRoom} from './works-roofs.js'
 import {civic,religious,straightWalls} from './roofline.js'
 import {officeBays,officeWall} from './commercial-towers.js'
 import {exterior,projection} from './neighbourhood-walls.js'
@@ -252,8 +253,10 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
   const local=style.chinese||style.medina
   const c=local&&rise&&kind!=='copper'?style.roof:plan.colour
   const tex=aatRoofSkin(kind)??plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
-  if(plan.shell)drawAatRoof(tile,plan,y,style)
-  else if(!rise){
+  if(plan.shell){
+    drawAatRoof(tile,plan,y,style)
+    if(plan.extraction)plantRoom(tile,plan.extraction,y,reserve)
+  }else if(!rise){
     const works=['industrial','warehouse'].includes(t.building)
     const skin=aatRoofSkin(kind)??(kind==='copper'?T.seam:works?T.tarRoof:T.concrete)
     m.poly(f.p,y,c,skin,f.holes,undefined,works?plan.u:undefined)
@@ -466,7 +469,9 @@ export function building(tile,f){
   else if(venue)room.venue=venue.model.id
   if(venue?.model.highStreet)room.business=venue.model.role
   if(lease)room.hall='community'
-  if(regional){room.architecture=regional.family;room.marketRegion=regional.city.lang}
+  // The mill front is an industrial skin. It must not place a new
+  // residential yard or change the existing tenant's stock or joinery.
+  if(regional&&!regional.works){room.architecture=regional.family;room.marketRegion=regional.city.lang}
   if(regional?.quarter)room.district=regional.quarter
   if(business?.tags.cuisine)room.cuisine=business.tags.cuisine
   if(fabric)room.fabricPlan=fabric.plan
@@ -659,7 +664,8 @@ export function building(tile,f){
       const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
-      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina},design)
+      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina,
+        lang:regional?.city.lang,works:regional?.works},design)
       const facade=!hall&&regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:towerLobby&&room.business==='commercial'?'office':room.business,
@@ -765,6 +771,10 @@ export function building(tile,f){
       const posts=notice&&fabric?[]:undefined
       if(custom){
         const wall={...facade,windows:cuts,door,holes:interior?.holes||[],posts,fabric,roof:plan}
+        if(regional.works){
+          wall.factory=venue?.model.work
+          wall.glazing=glazing
+        }
         districtFace(tile,f,regional,wall)
         if(fabric)rainDetail(tile,f,fabric,wall,plan)
       }else if(fabric&&ring===ps&&(!round||front)){
@@ -812,7 +822,7 @@ export function building(tile,f){
         wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
       if(!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
-        const pier=custom&&(regional.arcade||regional.quarter.region==='ru')?{cols,cuts,gap:facade.gap}:null
+        const pier=custom&&(regional.arcade||regional.works||regional.quarter.region==='ru')?{cols,cuts,gap:facade.gap}:null
         trailingIvy(n,q,u,len,top,height,front?mid:null,r,pier)
       }
       if(hall&&ring===ps)hall.front(tile,f,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},name,door)
@@ -823,7 +833,7 @@ export function building(tile,f){
       else if(venue?.model.field&&ring===ps)fieldFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue?.model.home&&ring===ps)homeFront(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,dy})
       else if(venue?.model.service&&ring===ps)serviceFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door,address)
-      else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw},shop,door)
+      else if(venue?.model.work&&ring===ps)factoryFront(tile,f,venue.model,{q,u,flip,y,top,len,cols,mid,front,dw,title:regional?.works&&tenantTitle},shop,door)
       else if(venue?.model.farm&&ring===ps)farmFront(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw},door)
       else if(venue&&!church&&ring===ps)instituteWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy,levels},name,door)
       else if(venue&&church&&ring===ps)worshipWall(tile,f,venue,{q,u,flip,y,top,len,cols,mid,front,dw})

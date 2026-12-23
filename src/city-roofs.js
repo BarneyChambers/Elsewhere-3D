@@ -4,6 +4,7 @@ import {crownGate} from './chinese-towers.js'
 import {officeCrown} from './commercial-towers.js'
 import {officeHood} from './arabian-towers.js'
 import {roofPlan} from './roofline.js'
+import {extraction} from './works-roofs.js'
 import {laneRoof} from './chinese-gables.js'
 import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
@@ -207,6 +208,13 @@ export function cityRoof(f,p,a,levels){
     return plan
   }
   if(!a)return plan
+  if(a.works){
+    if(plan.shell?.cover==='metal'){
+      plan.colour=a.roof
+      plan.extraction=extraction(f,a,plan)
+    }
+    return plan
+  }
   if(a.quarter?.form==='tower'&&!plan.rise&&!plan.main&&plan.ps.length===4){
     plan.utility=undefined
     plan.accent=officeCrown(a,p,plan,levels)
