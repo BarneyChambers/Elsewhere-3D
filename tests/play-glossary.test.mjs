@@ -164,7 +164,11 @@ test('save and load queries expose the guide instructions in one disclosure with
   const items=searchGlossary(rows,'save','Item')
   assert(items.some(row=>row.name==='Bunched carrots'))
   assert(items.every(row=>row.kind==='Item'))
-  assert.equal(searchGlossary(rows,'camera').length,7)
+  const camera=searchGlossary(rows,'camera')
+  assert.ok(camera.every(row=>row.kind!=='Help'))
+  for(const id of ['camera','filmFlash','lens','motionMode','centre','flashMode','sensitivity','captionDirection'])
+    assert.ok(camera.some(row=>row.id===id),id)
+  assert.equal(searchGlossary(rows,'camera flash','Item')[0].id,'filmFlash')
 })
 
 test('save menu labels lead to the help topic that explains the selected action',()=>{
