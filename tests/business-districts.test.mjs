@@ -1,13 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {visitRun,positionVisit} from '../src/benchmark-camera.js'
+import {Game} from '../src/game.js'
+import {startingSectors} from '../src/travel-load.js'
+import {storeType} from '../src/regional-signs.js'
 import {World} from '../Elsewhere/src/world.js'
 import {site} from '../Elsewhere/src/network.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {architecture,massing} from '../src/regions.js'
+import {officeBays,officeWall,towerSkyline} from '../src/commercial-towers.js'
 import {cityRoof,distantRoof,raisedRoof} from '../src/city-roofs.js'
+import {panorama,panoramaOrigin} from '../src/panorama.js'
 import {Land} from '../src/tiles.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {centerBox,centroid,dist,segDist2,inShape,tile} from '../src/geo.js'
+import {add,area,centerBox,centroid,dist,segDist2,inShape,normal,sub,tile,unit} from '../src/geo.js'
 
 const cities=[['zh',70,-93],['ru',74,-25],['ar',-228,62]]
 
@@ -82,4 +88,98 @@ test('the same business district reaches the skyline, occupied top floor and bre
     assert(inspected&&styles.size>=2)
   }
   assert.equal(silhouettes.size,cities.length)
+})
+
+test('coarse and refined horizons retain four glass faces per office tower and split the crown lights',()=>{
+  const world=new World('Salt-1XQQGTC'),land=new Land(world)
+  const town=site(world,0,70,-93),origin=panoramaOrigin(town.p)
+  const towers=world.query(centerBox(town.p,400),19)
+    .filter(f=>f.id.startsWith(town.id+'/')&&districtFor(f.tags)?.form==='tower')
+  for(const resolution of [0,1024]){
+    const {colour,position,indices}=panorama(land,origin,resolution)
+    const count=new Map(),bays=new Set()
+    for(let k=3;k<colour.length;k+=4){
+      const kind=colour[k]
+      if(kind<75||kind>79)continue
+      count.set(kind,(count.get(kind)||0)+1)
+      if(kind===75&&colour[k-2]>0)bays.add(colour[k-2])
+    }
+    assert.equal(count.get(75),towers.length*16)
+    assert.deepEqual(bays,new Set(towers.map(f=>massing(f).levels)))
+    assert(count.get(78)>towers.length*16)
+    assert(count.get(79)>towers.length*8)
+    assert(position.every(Number.isFinite))
+    for(let i=0;i<indices.length;i+=3){
+      const kind=colour[indices[i]*4+3]
+      if(kind<75||kind>79)continue
+      assert.equal(colour[indices[i+1]*4+3],kind)
+      assert.equal(colour[indices[i+2]*4+3],kind)
+    }
+  }
+})
+
+test('outer steel, bronze and lantern profiles share their corners across the streaming boundary',()=>{
+  const world=new World('Salt-1XQQGTC')
+  for(const [region,i,j] of cities){
+    const town=site(world,0,i,j),all=world.query(centerBox(town.p,420),19)
+    const towers=all.filter(f=>f.id.startsWith(town.id+'/')&&districtFor(f.tags)?.form==='tower')
+    for(const f of towers){
+      const p=centroid(f.p),a=architecture(world,f,p)
+      const {height,levels,dy}=massing(f)
+      const tile={base:new Batch(p),near:new Batch(p),blocks:all}
+      const sign=area(f.p)>0?-1:1
+      for(let k=0;k<4;k++){
+        const l=f.p[k],r=f.p[(k+1)%4],len=dist(l,r),u=unit(sub(r,l))
+        const q=(x,d=0)=>add(add(l,u,x),normal(u),d*sign)
+        officeWall(tile,f,a,{q,u,out:normal(u).map(x=>x*sign),len,cols:officeBays(len),levels,y:0,top:height,dy})
+      }
+      const {data}=tile.base.bake(),near=new Set()
+      const key=(x,y,z)=>[x,y,z].map(Math.fround).join()
+      for(let k=0;k<data.length;k+=STRIDE)near.add(key(data[k],data[k+1],data[k+2]))
+      const far=[],indices=[]
+      towerSkyline(f,a,0,height,levels,p,(x,y,z,c,mat)=>far.push({x,y,z,mat})-1,indices,all)
+      const profiles=far.filter(v=>v.mat>=78&&v.y>0)
+      assert(profiles.length>30&&profiles.length<2800,region+' '+profiles.length)
+      const adjacent=all.filter(g=>g.id!==f.id&&g.tags.building&&g.kind==='area'&&massing(g).levels>=2)
+      const blocking=new Set()
+      for(const {x,y,z} of profiles){
+        assert(y>5&&y<=height+.5,'protect the ground floor and stop at the crown')
+        assert(near.has(key(x,y,z)),f.id)
+        const pt=[x+p[0],z+p[1]]
+        for(const g of adjacent)if(inShape(pt,g)&&massing(g).height>=y)blocking.add(g.id)
+      }
+      assert.deepEqual([...blocking],[],f.id)
+    }
+  }
+})
+
+test('the six district links walk onto the same clear streets at noon and midnight',()=>{
+  for(const [lang,i,j] of cities){
+    const key='district-'+lang,options=visitRun(key),world=new World(options.seed)
+    const {point:p,seed}=options,town=site(world,0,i,j)
+    assert.equal(options.mode,'explore')
+    assert.equal(options.benchmark,undefined)
+    assert(dist(p,town.p)<230)
+    const land=new Land(world)
+    const game=new Game({seed,p:p.slice(),town:town.name,centre:town.p,yaw:0},options)
+    for(const [x,z] of startingSectors(p))game.integrate(land.generate(x,z,0,'explore'))
+    game.readyAtSpawn()
+    for(const night of [false,true]){
+      const link=key+(night?'-night':'')
+      positionVisit(game,link)
+      const fresh=visitRun(link)
+      assert.deepEqual(game.p,p)
+      assert.notEqual(game.p,fresh.point)
+      assert.equal(game.clock,night?0:720)
+      assert(game.walkView&&game.street)
+      assert.equal(game.room,null)
+      assert(!game.space.solid(game.p,game.y,.51))
+      assert.equal(game.climateControl.sky,'Clear')
+    }
+    assert.notEqual(storeType(lang,'police'),storeType(lang,'shop'))
+    assert.notEqual(storeType(lang,'office'),storeType(lang,'fire_station'))
+    game.mode='survival'
+    assert.throws(()=>positionVisit(game,key),/Explore/)
+  }
+  assert.equal(visitRun('district-ru?x=1'),undefined)
 })

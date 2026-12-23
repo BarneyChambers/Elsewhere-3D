@@ -38,8 +38,14 @@ const arabicTrades={
   butcher:'ملحمة',shoes:'أحذية',hairdresser:'حلاقة',jewelry:'مجوهرات',deli:'مأكولات',gift:'هدايا',supermarket:'سوبر ماركت',
   laundry:'مغسلة',doctors:'عيادة',dentist:'طبيب أسنان',fast_food:'وجبات سريعة',ice_cream:'مثلجات',hardware:'عدد وأدوات'
 }
+const civic={
+  zh:{police:'派出所',fire_station:'消防站',office:'写字楼'},
+  ru:{police:'ПОЛИЦИЯ',fire_station:'ПОЖАРНАЯ ЧАСТЬ',office:'ОФИСЫ'},
+  ar:{police:'مركز الشرطة',fire_station:'مركز الإطفاء',office:'مكاتب'}
+}
 const department=['日用百货','商贸中心','百货商店','生活超市','便民商店','百货批发']
 export function storeType(lang,type,seed=0){
+  if(civic[lang]?.[type])return civic[lang][type]
   if(lang==='ar'&&arabicTrades[type])return arabicTrades[type]
   if(lang==='zh'){
     if(trades[type])return trades[type]
@@ -177,7 +183,7 @@ export function streetSigns(tile,a,w){
     projectingSign(tile,a,w,x,g==='lantern')
   }
   if(a.chinese==='avenue'&&front){
-    if(!w.pitched&&levels>=3&&len>=6.8&&(seed%3===0||a.publicHall))roofSign(tile,a,w)
+    if(!a.glazed&&!w.pitched&&levels>=3&&len>=6.8&&(seed%3===0||a.publicHall))roofSign(tile,a,w)
     return
   }
   if(g==='lantern'&&seed%3===0){

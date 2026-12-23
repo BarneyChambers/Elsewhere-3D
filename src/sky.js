@@ -36,6 +36,22 @@ vec3 skyBase(vec3 r){
  if(moonlight!=0.)space+=vec3(.136,.272,.39)*moonlight*pow(sat(dot(r,moon)),18.);
  return space;
 }
+// The upper wind shears a distant veil across low cumulus banks. Both
+// layers have parallax from real world-space eye position, even in flight.
+vec3 cirrus(vec3 col,vec3 r,vec3 source){
+ float height=deck.y-source.y;
+ if(height<=0.)return col;
+ vec2 q=cloudUV.zw+(source.xz+r.xz*height/(r.y+.082))/16384.;
+ vec4 curl=texture(weatherField,q);
+ vec4 streak=texture(weatherField,q+vec2(curl.r*.078,curl.g*.027));
+ float density=streak.b*.702+streak.a*.153+curl.g*.145;
+ float opacity=smoothstep(.454,.849,density)*(.523+.33*skyCover);
+ float hot=pow(sat(dot(r,sun)),4.6);
+ vec3 bright=mix(cloudEdge,vec3(1.,.357,.142),twilight*.78*(1.-storm));
+ vec3 fringe=mix(cloudBase,bright,sat(.718+hot*.47-density*.42));
+ float fade=smoothstep(.009,.128,r.y)*smoothstep(0.,680.,height);
+ return mix(col,fringe,opacity*fade);
+}
 vec4 cloudSignal(vec2 p){
  vec2 low=p/8192.+cloudUV.xy;
  vec2 high=p/16384.+cloudUV.zw;
@@ -136,22 +152,6 @@ vec3 firmament(vec3 r){
  return col;
 }
 
-// The upper wind shears a distant veil across low cumulus banks. Both
-// layers have parallax from real world-space eye position, even in flight.
-vec3 cirrus(vec3 col,vec3 r){
- float height=deck.y-cameraPosition.y;
- if(height<=0.)return col;
- vec2 q=cloudUV.zw+(cameraPosition.xz+r.xz*height/(r.y+.082))/16384.;
- vec4 curl=texture(weatherField,q);
- vec4 streak=texture(weatherField,q+vec2(curl.r*.078,curl.g*.027));
- float density=streak.b*.702+streak.a*.153+curl.g*.145;
- float opacity=smoothstep(.454,.849,density)*(.523+.33*skyCover);
- float hot=pow(sat(dot(r,sun)),4.6);
- vec3 bright=mix(cloudEdge,vec3(1.,.357,.142),twilight*.78*(1.-storm));
- vec3 fringe=mix(cloudBase,bright,sat(.718+hot*.47-density*.42));
- float fade=smoothstep(.009,.128,r.y)*smoothstep(0.,680.,height);
- return mix(col,fringe,opacity*fade);
-}
 vec3 cumulus(vec3 col,vec3 r){
  float height=deck.x-cameraPosition.y;
  if(height< -185.)return col;
@@ -233,7 +233,7 @@ void main(){
  vec3 air=airColor(r),color=air;
  if(r.y>.0){
    color=firmament(r);
-   if(quality>0)color=cirrus(color,r);
+   if(quality>0)color=cirrus(color,r,cameraPosition);
    color=cumulus(color,r);
    color=chargedCloud(color,r);
    color=mix(color,air,mistLevel*.743*(1.-smoothstep(.037,.69,r.y)));

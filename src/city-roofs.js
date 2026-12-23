@@ -239,9 +239,12 @@ function rings(accent,put){
 }
 export function distantRoof(accent,y,origin,vertex,indices){
   if(accent.spires)for(const s of accent.spires)distantRoof(s,y,origin,vertex,indices)
-  let prev
+  let prev,last
+  const glow=[]
   rings(accent,(ring,material,c)=>{
-    const next=ring.map(q=>vertex(q[0]-origin[0],q[1]+y,q[2]-origin[1],c??0x494942,material===T.curtain?5:4))
+    const next=ring.map(q=>vertex(q[0]-origin[0],q[1]+y,q[2]-origin[1],c??0x494942,accent.region?78:material===T.curtain?5:4))
+    if(accent.region&&material===T.tube)glow.push([last,ring,c])
+    last=ring
     if(prev)for(let i=0;i<ring.length;i++){
       const j=(i+1)%ring.length
       indices.push(prev[i],prev[j],next[j],prev[i],next[j],next[i])
@@ -249,6 +252,17 @@ export function distantRoof(accent,y,origin,vertex,indices){
     prev=next
   })
   for(let i=2;i<prev.length;i++)indices.push(prev[0],prev[i-1],prev[i])
+  // Separate the light strips from their unlit neighbours. The ridge can
+  // be only a fraction of a pixel across on the far side of the district.
+  for(const [lo,hi,c] of glow){
+    const strip=(q,dy)=>vertex(q[0]-origin[0]+(q[0]-accent.p[0])*.006,
+      q[1]+y+dy,q[2]-origin[1]+(q[2]-accent.p[1])*.006,c,79)
+    const a=lo.map(q=>strip(q,-.116)),b=hi.map(q=>strip(q,.116))
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length
+      indices.push(a[i],a[j],b[j],a[i],b[j],b[i])
+    }
+  }
   if(accent.feature==='mast'){
     const x=accent.p[0]-origin[0],z=accent.p[1]-origin[1]
     const h=accent.bands.at(-1)[0],col=0x9d9da2
