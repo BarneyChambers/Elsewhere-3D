@@ -542,6 +542,8 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 - **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js) · [street debris](src/street-debris.js)
 - **Tools** [through streets in twelve centres](tools/through-streets.mjs)
 - **Tests** [road life](tests/road-life.test.mjs) · [A57 kerbside clearance across a late sector](tests/kerb-passage.test.mjs)
+- **Source** [outdoor court measurements and markings](src/pitch-layout.js) · [net, goals and backboards](src/pitch-equipment.js)
+- **Tests** [court alignment, slope, sector ownership and access](tests/pitch-layout.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [harbour light](src/harbour-light.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [market styles](src/market-style.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
 - **Tests** [market square paving](tests/square-paving.test.mjs) · [market furniture on slopes](tests/market-footings.test.mjs)
 - **Tests** [plots](tests/plots.test.mjs) · [urban roundabouts](tests/urban-roundabout.test.mjs) · [approach paving](tests/roundabout-paving.test.mjs) · [junctions](tests/junctions.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [harbour light](tests/harbour-light.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)

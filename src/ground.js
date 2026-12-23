@@ -7,6 +7,7 @@ import {paveYard} from './chinese-rear-plan.js'
 import {marketInlay} from './chinese-market-paving.js'
 import {cityAt} from './regions.js'
 
+import {courtLines} from './pitch-layout.js'
 import {fieldCode} from './furrows.js'
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
@@ -85,18 +86,6 @@ function stroke(ctx,p,m,w,a=195,line=0,dash=[]){
 }
 function strip(ctx,p,w,len,m,a,line=0,angle=0){
   ctx.save();ctx.translate(...p);ctx.rotate(angle);ctx.fillStyle=groundColor(m,a,line);ctx.fillRect(-w/2,-len/2,w,len);ctx.restore()
-}
-function courtLines(ctx,f,o,m){
-  const ps=f.p
-  if(ps.length<4)return
-  const points=ps.map(q=>sub(q,o)),v=sub(points[1],points[0]),w=Math.hypot(...v),d=Math.hypot(...sub(points[2],points[1]))
-  if(w<2||d<2)return
-  const c=points.reduce((a,b)=>[a[0]+b[0]/points.length,a[1]+b[1]/points.length],[0,0])
-  ctx.save();ctx.translate(...c);ctx.rotate(Math.atan2(v[1],v[0]))
-  const p=new Path2D();p.rect(-w*.47,-d*.47,w*.94,d*.94)
-  p.moveTo(-w*.47,0);p.lineTo(w*.47,0);p.moveTo(w*.14,0);p.arc(0,0,Math.min(w,d)*.14,0,Math.PI*2)
-  for(const j of [-1,1])p.rect(-w*.23,j*d*.47,w*.46,-j*d*.18)
-  stroke(ctx,p,m,.17,202,198);ctx.restore()
 }
 // Use the original line and a bounded mitre at bends. Rebuilding the same
 // path in neighbouring sectors keeps both lane offsets and dash phase.
@@ -861,7 +850,7 @@ export function paint(tile,res=1024) {
       }
       ctx.fill(p,'evenodd')
       if(plan)squarePaving(ctx,plan,p,o,cityAt(tile.world,plan.id,plan.p)?.chinese)
-      if(t.leisure==='pitch')courtLines(ctx,f,o,m)
+      if(t.leisure==='pitch')courtLines(ctx,f,o,m,stroke)
       if(t.amenity==='parking'){
         ctx.save();ctx.clip(p,'evenodd')
         const bay=motorSite(f)
