@@ -46,7 +46,7 @@ Use the shelf's stable ID and the world seed. A primary draw picks a single unit
 ## Add a grocery or a meal
 
 1. Enter a grocery or dish in [the pantry](../src/food/pantry.js). All nutrition values are per serving. Enter a negative hydration value for a drying ration. Shelf life uses world minutes. Flag preparation-only ingredients with `ingredient: true` and give them zero effects. A dish needs a cost, a yield and a heat requirement. Cold preparations set the last field to `false`.
-2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/wellbeing.js) to the ingredient. The dish inherits the groups of its base recipe.
+2. Place a grocery in a [physical fixture](../src/stock/fixtures.js) or [specific trade](../src/stock/specialties.js) and choose which [exchange](../src/trade.js) can sell it. Leave cooked outputs out of raw ingredient pools. Assign the [nutrition group](../src/food/nutrition.js) to the ingredient. The dish inherits the groups of its base recipe, including intermediate steps such as milling and baking. All variants share one stack. Keep the groups the same for any substitutions and check `pnpm test tests/nutrition.test.mjs`.
 3. Draw a [pantry tile](../src/item-art/pantry.js) and a [held portion](../src/food/serving.js). For a drink, put the glaze and liquid colours in `cups` so the player takes a sip. Test the resulting dish with `pnpm test tests/pantry.test.mjs tests/craft-plan.test.mjs`. The pantry tests check serving geometry, stock, heating, expiry, saving and nutrition.
 
 ## Follow the field to the pantry

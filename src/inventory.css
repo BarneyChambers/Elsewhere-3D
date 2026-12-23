@@ -197,6 +197,8 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invActions .invButton{padding:7px clamp(8px, .9vw, 14px);flex:1 1 auto}
 .benefits{gap:6px 12px;margin:7px 0 12px;color:#afdbbb}
 .benefits span{display:inline-flex;align-items:center;gap:4px;font-size:15px;line-height:1}
+.benefits .dietLine{flex-basis:100%;gap:7px;line-height:1.25;color:#e1d4bc;flex-wrap:wrap}
+.benefits .dietLine strong{color:#b8ddb6;font-weight:600}
 .benefits .caution{color:#ffad89}
 .invFacts .carePreview{color:#b6e5ca;line-height:1.28;overflow-wrap:anywhere}
 .carePreview b{color:var(--warm)}

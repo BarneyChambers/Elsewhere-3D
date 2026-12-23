@@ -4,6 +4,7 @@ import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {trackControls} from './shopping-panel.js'
+import {foods,foodGroups} from './food/nutrition.js'
 import {reclaimPlans} from './reclaim.js'
 
 export {recipeFor}
@@ -25,6 +26,12 @@ export function benefitLine(i,guide=false){
     return !n?[]:['<span class="'+(n<0||key==='risk'?'caution':'')+'" title="'+label+'">'+
       icon(glyph,15)+label+' '+(n>0?'+':'')+n+'</span>']
   })
+  const meal=i.group==='Provisions'&&foodGroups(i.id)
+  if(meal?.length){
+    const line=meal.map(k=>foods[k][0]).join(' · ')
+    const label=i.ingredient?'In recipes':meal.length===3?'Balanced':'Diet'
+    effects.push(`<span class="dietLine"><strong>${label}</strong> ${line}</span>`)
+  }
   return effects.length?'<div class="benefits">'+effects.join('')+'</div>':''
 }
 

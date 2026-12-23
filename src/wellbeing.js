@@ -1,11 +1,10 @@
 import {areas,nextDressing} from './care.js'
 import {mealBonus} from './skills.js'
-import {nutKinds,wildFruit} from './food/wild.js'
-import {cultivars} from './food/garden.js'
-import {items,skills,recipes} from './items.js'
+import {foods,foodGroups,preparedFood} from './food/nutrition.js'
+import {items,skills} from './items.js'
 import {clamp,dist2} from './geo.js'
 
-export {areas,nextDressing}
+export {areas,nextDressing,foods}
 
 // Personal choices are optional, including for survivors created before the journal.
 export const backgrounds={
@@ -19,20 +18,9 @@ export const traits={
   restless:{name:'Restless',note:'Strain clears 50% faster, but pressure adds 50% more stress.'},
   studious:{name:'Bookish',note:'Six hours of focused practice per manual instead of four. Exercise adds more strain.'}
 }
-export const foods={
-  protein:['Protein','beans fish freshfish cookedfish steak milk eggs cheese sausage lentils splitPeas chickpeas nutSpread nuts bacon chicken tuna cream miso saltCod tahini '+nutKinds.join(' ')],
-  produce:['Fruit and veg','apple pear orange lemon tomato onion carrot mushroom berries greens herbs peaches paste raisins sweetcorn grapes kraut greenOlives lingonberryJam nori ginger tamarind pickledMushrooms pepperPaste '+[...Object.keys(cultivars),...wildFruit.map(([id])=>id)].join(' ')],
-  starch:['Starches','cereal crackers bread rice potato flour pasta barley cornmeal rye rawBarley wheat oats basmati buckwheat bulgur semolina']
-}
-const groups=Object.fromEntries(Object.entries(foods).flatMap(([key,[,ids]])=>ids.split(' ').map(id=>[id,[key]])))
-const prepared=new Set()
-for(const r of recipes)if(r.skill==='cook'){
-  groups[r.id]=[...new Set(Object.keys(r.cost).flatMap(id=>groups[id]||[]))]
-  if(groups[r.id].length)prepared.add(r.id)
-}
 export function nourish(g,id){
-  for(const group of groups[id]||[])g.wellbeing[group]=g.clock+720
-  if(prepared.has(id))g.mood=Math.min(100,g.mood+mealBonus(g.skill('cook')))
+  for(const group of foodGroups(id))g.wellbeing[group]=g.clock+720
+  if(preparedFood(id))g.mood=Math.min(100,g.mood+mealBonus(g.skill('cook')))
 }
 export const freshCondition=()=>({
   background:'',trait:'',focus:'',until:0,stress:0,strain:0,
