@@ -92,16 +92,18 @@ test('every visible item has one pickup, a source description and a bounded, rem
   assert.equal(silhouettes.size,shown.size+1)
 })
 
-test('home activities keep their original scene, work surface and target with different items',()=>{
+test('home activities and tailors keep their tools, work surface and target with different items',()=>{
   assert.deepEqual(Object.keys(activities).sort(),Object.keys(householdFinds).sort())
-  for(const [scene,{ids}] of Object.entries(activities)){
-    const [original]=householdFinds[scene]
+  for(const [scene,{ids}] of Object.entries({...activities,haberdashery:displays.haberdashery})){
+    const tailor=scene==='haberdashery'
+    const [original]=householdFinds[tailor?'sewingRoom':scene]
     assert.ok(ids.includes(original)&&ids.length>=4)
     const visits=new Set()
-    for(let salt=0;salt<180;salt++){
+    for(let salt=0;salt<(tailor?600:180);salt++){
       const u=dir(.29+salt*.345),f={...table,u,w:1.39}
       const room={salt,y:0,id:'flat/'+salt,fittings:[f]}
-      const pickup=generate(room,scene)
+      if(tailor)room.business=room.venue='tailor'
+      const pickup=generate(room,tailor?'clothes':scene)
       assert.ok(ids.includes(pickup.pickup))
       if(visits.has(pickup.pickup))continue
       visits.add(pickup.pickup)
@@ -122,7 +124,12 @@ test('home activities keep their original scene, work surface and target with di
       const y=points.filter((_,i)=>i%STRIDE===1)
       assert.ok(Math.min(...y)>=f.h+(scene==='pieDay'?.0539:-.0001))
       assert.ok(Math.max(...y)<f.h+.43)
-      if(pickup.pickup===original){
+      if(tailor){
+        const sewing={...room,display:{...room.display,line:'sewingRoom'}}
+        const bare=new Batch(pickup.p)
+        dressFurniture(bare,sewing,{...style,scene},true)
+        assert.deepEqual(empty,bare.bake())
+      }else if(pickup.pickup===original){
         delete room.display
         assert.deepEqual(build(false),full)
         assert.deepEqual(build(true),empty)

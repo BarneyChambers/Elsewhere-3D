@@ -5,6 +5,8 @@ import {preparations,recipeFor} from '../src/items.js'
 import {canExpand} from '../src/material-plan.js'
 import {shoppingPlan,editList,validList,listMatch} from '../src/shopping.js'
 import {shoppingPage} from '../src/shopping-panel.js'
+import {craftLimit} from '../src/craft-plan.js'
+import {nextCraft,confirmCraft} from '../src/assembly.js'
 import {trades} from '../src/trade-goods.js'
 import {action,menuAction} from '../src/server-actions.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
@@ -81,14 +83,40 @@ test('every eligible permanent product and preparation can be made from the quot
     assert(batch.length,row.id)
     const root=row.kind==='recipe'?recipeFor(row.id):null
     for(const {key,count} of batch){
-      assert(g.craft(key,count),row.id+' — '+key+' — '+g.messages.at(-1)?.text)
-      assert.equal(shoppingPlan(g).missing,0,row.id+' — '+key)
+      // The quote totals the material. A survivor still has to submit
+      // separate exchanges when a component takes more than 12 batches.
+      for(let left=count;left>0;left-=craftLimit){
+        assert(g.craft(key,Math.min(left,craftLimit)),row.id+' — '+key+' — '+g.messages.at(-1)?.text)
+        assert.equal(shoppingPlan(g).missing,0,row.id+' — '+key)
+      }
     }
     assert(g.bag[root?.id??row.id]>=(root?.n??1),row.id)
     assert.deepEqual(steps(g),[],row.id)
     planned++
   }
   assert(planned>220)
+})
+
+test('a rucksack uses thirteen batches of braid without bypassing the single exchange limit',()=>{
+  const g=bench()
+  g.shopping=[goal('found_rucksack')]
+  g.bag=missing(g)
+  assert.equal(shoppingPlan(g).steps.find(s=>s.key==='braid').count,13)
+  const before={...g.bag}
+  assert(!g.craft('braid',13))
+  assert.deepEqual(g.bag,before)
+  const batches=[]
+  for(let i=0;i<32;i++){
+    const step=nextCraft(g)
+    if(!step)break
+    if(step.key==='braid')batches.push(step.count)
+    assert(confirmCraft(g,step.token))
+    assert(!confirmCraft(g,step.token))
+    assert.equal(shoppingPlan(g).missing,0)
+  }
+  assert.deepEqual(batches,[12,1])
+  assert.equal(g.bag.found_rucksack,1)
+  assert.deepEqual(steps(g),[])
 })
 
 test('expanded rows and alternatives survive a checkpoint and the dedicated inventory channel',()=>{

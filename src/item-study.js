@@ -9,6 +9,8 @@ import {benefitLine} from './recipe-panel.js'
 import {itemMass} from './appraisal.js'
 import {ItemPreview,orbit,studyFabric} from './item-preview.js'
 import {dyeKey,dyeLots} from './wardrobe/fabric-stack.js'
+import {unpickPlan} from './wardrobe/unpick.js'
+import {unpickPage} from './wardrobe/unpick-panel.js'
 import {printPlan} from './wardrobe/printing.js'
 import {printPage,firstPrint} from './wardrobe/printing-panel.js'
 import {picker} from './wardrobe/fabric-picker.js'
@@ -125,10 +127,11 @@ export function showItemStudy(app){
   }
   const choose=(index,shade,plan)=>{
     finish=plan
-    chosen=plan?.result??shade
     state.index=(index+ids.length)%ids.length
     const id=ids[state.index],article=$('article')
-    article.innerHTML=plan?printPage(g,plan):studyDetails(g,id,state.query,source,chosen)
+    const spare=state.unpicking&&unpickPlan(g,id,shade&&dyeKey(shade))
+    chosen=spare?.lot.dye??plan?.result??shade
+    article.innerHTML=state.unpicking?unpickPage(g,spare):plan?printPage(g,plan):studyDetails(g,id,state.query,source,chosen)
     article.scrollTop=0
     $('nav span').textContent=(state.index+1)+' / '+ids.length
     canvas.setAttribute('aria-label',items[id].name+' in 3D')

@@ -8,6 +8,8 @@ import {studyButton} from './item-study.js'
 import {shoppingPlan} from './shopping.js'
 import {preferNear,stopPlanner,pinStop} from './stock/errands.js'
 import {trackSet,trackControls,shoppingPage} from './shopping-panel.js'
+import {offcuts} from './wardrobe/offcuts.js'
+import {unpickLots} from './wardrobe/unpick.js'
 import {benefitLine} from './recipe-panel.js'
 import {guideItems,matchingGoods,carriedSalvage,outfitPieces,sourceGroups} from './stock/guide.js'
 import {supplyLeads,supplyFinder} from './stock/sources.js'
@@ -85,6 +87,10 @@ function detail(g,row,leads,state,parcels,offers){
   const carried=objects.length?`<section><h3>Dismantle from your pack</h3><div class="supplyActions salvageParts">
     ${objects.map(key=>`<button class="invButton" data-piece="${key}">${stamp(key)}${esc(items[key].name)} · +${items[key].salvage[id]}</button>`).join('')}
     </div></section>`:''
+  const spares=Object.keys(g.bag).filter(k=>offcuts[k]?.[id]&&unpickLots(g,k).length)
+  const cloth=spares.length?`<section><h3>Unpick a spare from your pack</h3><div class="supplyActions salvageParts">
+    ${spares.map(key=>`<button class="invButton" data-piece="${key}">${stamp(key)}${esc(items[key].name)} · +${offcuts[key][id]}</button>`).join('')}
+    </div></section>`:''
   const pair=item.packet||item.sows
   const actions=`<div class="supplyActions">
     ${trackControls(g,'item',id)}
@@ -96,7 +102,7 @@ function detail(g,row,leads,state,parcels,offers){
     </div>`
   return `<div class="supplyHero">${studyButton(g,id)}<div><small>${esc(row.group)} · ${item.weight.toFixed(2)} kg</small>
     <h2>${esc(item.name)}</h2><strong>${held?held+' in your pack':'Not carried'}</strong></div></div>
-    <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${notices}${actions}${carried}
+    <p>${esc(item.note||'')}</p>${benefitLine(item,true)}${posted}${notices}${actions}${carried}${cloth}
     <h3>Where to look</h3>${locations(row,state.query)}${related(g,row,state)}`
 }
 

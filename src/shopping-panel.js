@@ -4,7 +4,8 @@ import {esc,icon} from './icons.js'
 import {readableDistance} from './geo.js'
 import {nextCraft} from './assembly.js'
 import {canExpand} from './material-plan.js'
-import {craftPlan,atBench} from './craft-plan.js'
+import {sewAtTable} from './wardrobe/pattern-book.js'
+import {craftPlan,stations} from './craft-plan.js'
 import {reclaimPlans} from './reclaim.js'
 import {shoppingPlan,listLimit,targetLimit,targetCount,listOutfit} from './shopping.js'
 
@@ -71,10 +72,10 @@ function offer(g,plan){
 
 function making(g,steps){
   if(!steps.length)return ''
-  const fire=g.atFire,bench=atBench(g)
+  const fire=g.atFire,bench=stations(g)
   const lines=steps.map(({key,recipe:r,count},i)=>{
     const {reason}=craftPlan(g,r,1,fire,bench)
-    const station=r.bench?'Workbench':r.fire?'Heat':'By hand'
+    const station=r.bench?sewAtTable(r)?'Sewing table or bench':'Workbench':r.fire?'Heat':'By hand'
     const mark=reason?icon('arrow',16):icon('craft',16)
     return `<li><button class="listLine stepLine" data-do="supplyRecipe:${key}">
       ${stamp(r.id)}<span><small>${i+1} · ${station} · ${count} ${count===1?'batch':'batches'}</small>

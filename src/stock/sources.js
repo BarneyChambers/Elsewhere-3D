@@ -1,3 +1,5 @@
+import {offcuts} from '../wardrobe/offcuts.js'
+import {sewAtTable} from '../wardrobe/pattern-book.js'
 import {souvenirs,souvenirAt} from '../souvenirs.js'
 import {venues} from '../venues/sites.js'
 import {tableItems} from './drop-table.js'
@@ -159,6 +161,7 @@ export function sourceIndex(){
   for(const [id,item] of Object.entries(items)){
     const weapon=equipmentHint(id)
     if(weapon)add([id],'Equipment',weapon)
+    if(offcuts[id])add(Object.keys(offcuts[id]),'Unpick',item.name)
     if(item.salvage)add(Object.keys(item.salvage),'Salvage',item.name)
     if(item.packet)add([id],'Grow',items[item.packet].name+' in a vegetable plot')
     if(item.costume)add([id],'Complete costume','Defeat an infected wearing this rare costume')
@@ -185,6 +188,7 @@ export function sourceIndex(){
   }
   for(const {id,bench,fire,skill} of preparations)
     add([id],'Make',bench?'At a workbench':fire?'At a lit fire or stove':skill==='cook'?'Prepare cold':'By hand')
+  for(const r of preparations)if(r.bench&&sewAtTable(r))add([r.id],'Make','Sewing rooms and tailors')
   index=result
   return index
 }

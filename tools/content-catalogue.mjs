@@ -6,6 +6,8 @@ import {personalCargo} from '../src/delivery.js'
 import {paperStories} from '../src/papers.js'
 import {displays} from '../src/stock/displays.js'
 import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
+import {sewingTables,needlework,sewAtTable,patternGroup} from '../src/wardrobe/pattern-book.js'
+import {offcuts} from '../src/wardrobe/offcuts.js'
 import {textiles} from '../src/wardrobe/textiles.js'
 import {restaurants} from '../src/stock/kitchens.js'
 import {markets} from '../src/food/seasonings.js'
@@ -39,7 +41,8 @@ export function contentCatalogue(){
       pools,draws:{storageDraw,deposits},fittings,chillers,motoring,
       shops,homes,wild,stories,placeTypes,chances,companies,stalls,harvests,paperStories,
       transport:{vehicleStock,bodyLoads,cycleLoads,companyRuns,personalCargo},
-      fabrics:{dyes,transfers,textiles},
+      fabrics:{dyes,transfers,textiles,offcuts,sewingTables,sewing:Object.fromEntries(preparations.filter(needlework)
+        .map(r=>[r.key??r.id,{section:patternGroup(r),table:r.bench&&sewAtTable(r)}]))},
       markets:{staples:markets,foodRates,importChance,menus,tableChance,cuisines,restaurants},
       merchants:{counters,specialistCounters,prices,specialOrder,floatRange},
       departments:{specialties,displays,venueLines,businessLines,freightLines,salesFittings,fittingsByLine},

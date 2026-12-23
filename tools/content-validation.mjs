@@ -31,11 +31,13 @@ import {languageList} from '../Elsewhere/src/languages.js'
 import {canTrade,saleProduct} from '../src/stock/merchants.js'
 import {foodRates,menus,regionalTables,cuisines} from '../src/stock/regional-food.js'
 
+import {sewingTables,sewingPatterns,needlework,sewAtTable,patternGroup} from '../src/wardrobe/pattern-book.js'
+import {offcuts} from '../src/wardrobe/offcuts.js'
 import {textiles} from '../src/wardrobe/textiles.js'
 import {dyes,transfers} from '../src/wardrobe/dyestuff.js'
 import {patterns} from '../src/wardrobe/catalogue.js'
 
-export const contentFormat='elsewhere3d.content/14'
+export const contentFormat='elsewhere3d.content/16'
 
 // Fail at the offending field, with the full path in both build and draft checks.
 // A property inherited from Object.prototype can never be a registered ID.
@@ -451,7 +453,34 @@ function checkMarkets(markets,items,civilian,tables){
 
 function checkFabrics(data,items,recipes){
   const path='supply.fabrics'
-  fields(data,path,['textiles','dyes','transfers'])
+  fields(data,path,['textiles','dyes','transfers','offcuts','sewing','sewingTables'])
+  fields(data.offcuts,path+'.offcuts',Object.keys(textiles))
+  for(const [id,stock] of Object.entries(data.offcuts)){
+    const p=path+'.offcuts.'+id
+    bag(items,stock,p)
+    fields(stock,p,Object.keys(offcuts[id]))
+    const weight=Object.entries(stock).reduce((sum,[key,n])=>sum+items[key].weight*n,0)
+    need(weight<=items[id].weight+1e-8,p,'recovered material heavier than garment')
+    for(const [key,n] of Object.entries(stock))need(items[key].group==='Supplies'&&n===offcuts[id][key],p,'unexpected material or amount')
+  }
+  const lines=new Set()
+  for(const line of list(data.sewingTables,path+'.sewingTables',sewingTables.length)){
+    unique(lines,line,path+'.sewingTables')
+    need(sewingTables.includes(line)&&own(displays,line),path+'.sewingTables','unknown sewing table')
+  }
+  const book=recipes.filter(needlework)
+  fields(data.sewing,path+'.sewing',book.map(r=>r.key??r.id))
+  for(const id of Object.keys(sewingPatterns))ref(data.sewing,id,path+'.sewing')
+  for(const r of book){
+    const key=r.key??r.id,entry=data.sewing[key],p=path+'.sewing.'+key
+    fields(entry,p,['section','table'])
+    need(entry.section===patternGroup(r)&&entry.table===(r.bench&&sewAtTable(r)),p,'wrong section or table')
+    const pattern=sewingPatterns[r.id]
+    if(!pattern)continue
+    need(items[r.id].slot===pattern.slot&&r.bench===pattern.bench&&!r.fire&&r.n===1&&r.skill==='craft',p,'wrong cut or station')
+    const weight=Object.entries(r.cost).reduce((sum,[id,n])=>sum+items[id].weight*n,0)
+    need(weight+1e-8>=items[r.id].weight,p,'insufficient fabric')
+  }
   fields(data.textiles,path+'.textiles',Object.keys(textiles))
   for(const [id,t] of Object.entries(data.textiles)){
     const p=path+'.textiles.'+id

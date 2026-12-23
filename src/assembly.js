@@ -1,4 +1,4 @@
-import {atBench,craftPlan} from './craft-plan.js'
+import {stations,stationFor,craftPlan,craftLimit} from './craft-plan.js'
 import {shoppingPlan} from './shopping.js'
 
 // Offer one explicit exchange. A list may contain multiple trips' worth of
@@ -9,11 +9,11 @@ export function nextCraft(g,plan=shoppingPlan(g)){
   const hold=new Map()
   for(const row of plan.rows)if(row.kind==='item')hold.set(row.id,row.n)
   for(const id of Object.values(g.equip??{}))if(id&&!hold.has(id))hold.set(id,1)
-  const fire=g.atFire,bench=atBench(g)
+  const fire=g.atFire,bench=stations(g)
   for(const {key,recipe:r,count} of plan.steps){
-    if(r.bench&&!bench||r.fire&&!fire)continue
+    if(!stationFor(bench,r)||r.fire&&!fire)continue
     const materials=Object.entries(r.cost)
-    let n=Math.min(12,count)
+    let n=Math.min(craftLimit,count)
     for(const [id,q] of materials)n=Math.min(n,Math.floor(((g.bag[id]||0)-(hold.get(id)||0))/q))
     for(;n>0;n--){
       const check=craftPlan(g,r,n,fire,bench)

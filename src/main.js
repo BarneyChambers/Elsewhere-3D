@@ -17,6 +17,7 @@ import {changeRule,standardRules} from './world-rules.js'
 import {closeExpedition,expeditionAction} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
+import {unpick,unpickLots} from './wardrobe/unpick.js'
 import {applyPrint,printFabric} from './wardrobe/printing.js'
 import {garmentAction} from './garment-care.js'
 import {closetAction,closetInput} from './wardrobe/closet.js'
@@ -867,7 +868,7 @@ class App{
     this.treated=this.circuitResult=null
     if(id==='pack'&&this.panelId!=='pack')this.packScope=null
     this.data=data;this.selected=id==='pack'||id==='craft'?data?.inspectItem??null:null;this.group=data?.group;this.panelId=id
-    this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter
+    this.recipeSearch='';this.recipeHistory=[];this.mealFilter=data?.mealFilter;this.sewingFilter=data?.sewingFilter
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -1039,8 +1040,14 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k,dye]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
-    if(cmd==='studyItem'||cmd==='finishItem'){
+    if(cmd==='studyItem'||cmd==='finishItem'||cmd==='unpickItem'){
       const gallery=itemStudyState(this,k)
+      if(cmd==='unpickItem'){
+        if(gallery?.from!=='pack'||!unpickLots(g,k).length)return
+        gallery.unpicking=true
+        gallery.ids=[k]
+        gallery.index=0
+      }
       if(cmd==='finishItem'){
         if(gallery?.from!=='pack'||!printFabric(g,k))return
         gallery.printing=true
@@ -1054,6 +1061,21 @@ class App{
         this.panelId='itemStudy'
         panel(this)
       }
+      return
+    }
+    if(cmd==='unpick'){
+      const study=this.itemStudy
+      if(this.panelId!=='itemStudy'||!study?.unpicking||study.from!=='pack')return
+      const id=study.ids[study.index]
+      if(k?.split('~')[0]!==id||!unpick(g,k)){
+        g.message('Spare unavailable · check the backpack again')
+        panel(this)
+        return
+      }
+      if(this.online?.dedicated)this.online.command(menuAction(cmd,k))
+      this.selected=g.bag[id]?id:null
+      this.save()
+      this.close()
       return
     }
     if(cmd==='printRecipe'||cmd==='printCloth'){
@@ -1478,8 +1500,8 @@ class App{
       }
     }
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(this.panelId==='craft'&&this.group==='Cooking'&&cmd==='mealFilter'){
-      this.mealFilter=k;this.selected=null;panel(this)
+    else if(this.panelId==='craft'&&(this.group==='Cooking'&&cmd==='mealFilter'||this.group==='Sewing'&&cmd==='sewingFilter')){
+      this[cmd]=k;this.selected=null;panel(this)
       $('panel').querySelector('.recipes .list').scrollTop=0
       $('panel').querySelector('.mealFilters [aria-pressed="true"]').focus({preventScroll:true})
     }
