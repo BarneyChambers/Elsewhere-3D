@@ -37,3 +37,31 @@ test('terraces retain the access strip and vary by use, covering and year',()=>{
   assert.equal(mesh(2002,{roof:'hipped'}).length,0)
   assert.deepEqual(seen,new Set(Object.values(ids).map(String)))
 })
+
+test('every corner of a solar module keeps its support on the deck beyond the near detail range',()=>{
+  const origin=[8458112,3568000],y=320.7925
+  const design={type:'house',roof:'flat',cover:'concrete',wear:.13,plan:'inherited',year:2002}
+  class Rack extends Batch{
+    posts=[]
+    corners=[]
+    quad(a,b,c,d,paint,tex,...args){
+      if(tex===T.photovoltaic)this.corners.push(a,b,c,d)
+      super.quad(a,b,c,d,paint,tex,...args)
+    }
+    beam(a,b,r,paint,tex,...args){
+      if(tex===T.metal&&a[0]===b[0]&&a[2]===b[2])this.posts.push([a,b])
+      super.beam(a,b,r,paint,tex,...args)
+    }
+  }
+  for(const reverse of [false,true]){
+    const p=rect(origin,dir(.37),9,7),base=new Rack(origin),near=new Rack(origin)
+    if(reverse)p.reverse()
+    drawTerrace({base,near},{p},design,y)
+    assert.equal(base.corners.length,12)
+    assert.equal(near.posts.length,0)
+    for(const tip of base.corners){
+      const [x,,z]=tip
+      assert(base.posts.some(([a,b])=>a[0]===x&&a[1]===y&&a[2]===z&&b[1]===tip[1]))
+    }
+  }
+})

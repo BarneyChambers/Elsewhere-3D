@@ -59,7 +59,8 @@ export function drawTerrace(tile,f,d,y,reserve,regional){
       m.quad(point(a,0),point(b,0),point(b,1),point(a,1),0x284869,T.photovoltaic)
       for(const x of [a,b]){
         m.beam(point(x,0),point(x,1),.033,0x9eaaa8,T.metal,4)
-        for(const z of [0,1])n.beam(at(q(x,z*1.56),y),point(x,z),.031,0x767878,T.metal,4)
+        // Keep the rack standing when nearby detail is culled.
+        for(const z of [0,1])m.beam(at(q(x,z*1.56),y),point(x,z),.031,0x767878,T.metal,4)
       }
     }
   }else if(has(ids.garden)){
