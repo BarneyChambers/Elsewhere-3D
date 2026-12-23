@@ -308,6 +308,7 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
   leafFan(n,start,d,w*.856,scale(tint,r(.86,1.2)),r(-2,2),floor,top)
 }
 export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
+  const sand=tile.playAreas?.some(f=>inShape(p,f))
   // Shared garden and verge streams must consume the same draws when a
   // plant is omitted. The jittered vegetation grid has one seed per site.
   const y=tile.h(p),hidden=onApron(tile,p,w*.65)||pavedGarden(tile,p)||
@@ -315,7 +316,7 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2,clumps){
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
     const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
-    if(hidden)continue
+    if(hidden||sand)continue
     if(clumps)clumps.push({p,u,y,width,height,ink})
     else tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }

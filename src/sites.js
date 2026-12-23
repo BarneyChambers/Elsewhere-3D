@@ -5,6 +5,7 @@ import {observationTower,towerPlinth} from './observation-deck.js'
 import {bicycleStand,cyclePost,droppedKerb} from './active-street.js'
 import {urbanRoundabout} from './urban-roundabout.js'
 import {terminalRoundabout} from './terminal-roundabout.js'
+import {russianSwings} from './russian-swings.js'
 import {vergeLamp,signPositions} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
@@ -229,6 +230,7 @@ export function siteFeature(tile,f){
       }
     }
   }
+  if(t.leisure==='playground'&&russianSwings(tile,f,p,u))return
   if(!tile.owns(p))return
   const y=tile.h(p)
   if(t.amenity==='fountain')fountain(tile,p,f)
