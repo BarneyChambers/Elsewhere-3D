@@ -1,3 +1,4 @@
+import {blockCore} from './russian-cores.js'
 import {at,scale} from './geo.js'
 import {T} from './surfaces.js'
 import {windowStyles} from './horizon-windows.js'
@@ -14,7 +15,8 @@ export function crossWalls(a,w,plan,exposed){
   if(pad<.136)return
   const white=scale(a.trim,1.048-plan.wear*.147)
   const tile=scale(plan.accent,.816)
-  const bays=stair?[...stacks,stair]:stacks
+  const core=blockCore(a,w,plan,exposed)
+  const bays=stair||core?[...stacks,stair||core]:stacks
   function profile(left,right,colour){
     const l=Math.round(left/step)*step,r=Math.round(right/step)*step
     const before=bays.some(b=>b.right<=left&&b.right>l-.25)
@@ -29,6 +31,10 @@ export function crossWalls(a,w,plan,exposed){
     if(!exposed&&(!w.front||w.store)&&w.dy>2.991)b.drop=Math.min(.456,w.dy-2.759)
   }
   if(stair)stair.cheeks=profile(stair.left,stair.right,series%2?white:tile)
+  if(core){
+    core.cheeks=stair?.cheeks??profile(core.left,core.right,white)
+    plan.core=core
+  }
   // On a plain gable end a narrow insulated bay carries the same
   // ceramic infill as the stair. It is a lining around the real windows,
   // never an extra balcony. Keep folded returns and lower roofs clear.

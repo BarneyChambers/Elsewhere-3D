@@ -47,15 +47,24 @@ function housing(a,w,draw){
   // the same column and storey numbers as the street's window cuts.
   const pane=tall?(plan.order===1?plan.wings.stock.glass:masonry):older?scale(a.c,.677):line?0x597380:scale(a.c,.842)
   const style=line?windowStyles.loggia:windowStyles.balcony
-  const corner=(x,h,col,row)=>point(q(x,d),h,pane,6,windowCode(style,a.seed+3*w.index,levels,col,row))
+  const corner=(x,h,col,row,closed)=>point(q(x,d),h,closed?plan.unit.palette.tile:pane,6,
+    windowCode(closed?windowStyles.loggia:style,a.seed+3*w.index,levels,col,row))
+  if(plan.unit?.landing){
+    const {landing:{l,r,start,end},palette}=plan.unit
+    const cell=(x,h,col,row)=>point(q(x,.283),h,palette.tile,6,
+      windowCode(windowStyles.compound,a.seed,levels,col,row))
+    const i=cell(l,bottom,start,first),j=cell(r,bottom,end,first)
+    const k=cell(r,top,end,levels),last=cell(l,top,start,levels)
+    indices.push(i,j,k,k,last,i)
+  }
   for(const bay of stacks){
-    const {left:l,right:r,first:x0,last:x1}=bay
-    const i=corner(l,bottom,x0,first),j=corner(r,bottom,x1,first)
-    const k=corner(r,top,x1,levels),end=corner(l,top,x0,levels)
+    const {left:l,right:r,first:x0,last:x1,enclosed}=bay
+    const i=corner(l,bottom,x0,first,enclosed),j=corner(r,bottom,x1,first,enclosed)
+    const k=corner(r,top,x1,levels,enclosed),end=corner(l,top,x0,levels,enclosed)
     indices.push(i,j,k,k,end,i)
     if(tall)estateFrame(w,plan,bay,bottom,null,draw)
     else{
-      for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,top,older?masonry:band)
+      for(const x of [l,r])quad(q(x,.018),q(x,d),bottom,top,enclosed?plan.unit.palette.tile:older?masonry:band)
       if(detail){
         const width=older?.102:.157
         for(const x of [l,r-width])face(x,d+.015,x+width,bottom,top,older?a.ink:band)
@@ -66,7 +75,7 @@ function housing(a,w,draw){
       const h=y+i*dy
       if(tall){
         if(transfer(plan,i,levels))face(l,d+.036,r,h-beamDrop(plan,i,w),h+.72,band)
-      }else face(l,d+.036,r,h-.115,h+(older?.286:.189),older?band:masonry)
+      }else face(l,d+.036,r,h-.115,h+(enclosed?.161:older?.286:.189),enclosed?plan.unit.palette.ceramic:older?band:masonry)
     }
   }
 }

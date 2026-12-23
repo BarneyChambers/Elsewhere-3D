@@ -1,5 +1,6 @@
 import {at,roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {castCore} from './russian-cores.js'
 import {cheekCap,insulatedBay} from './russian-reveals.js'
 import {loggiaStack} from './russian-loggias.js'
 import {streetSigns} from './regional-signs.js'
@@ -184,7 +185,8 @@ export function estateWall(tile,f,a,w){
   if(w.gap<.315&&!exposed)return
   const plan=estatePlan(a,w,w.fabric,exposed)
   panels(tile,a,w,plan,w.gap<.315?exposed:0)
-  landings(tile,w,plan)
+  if(plan.core)castCore(w,plan,w.y,w.top,null,null,tile)
+  else landings(tile,w,plan)
   insulatedBay(tile.base,w,plan)
   for(const bay of plan.stacks)loggiaStack(tile,w,plan,bay)
   if(w.gap<.315)return

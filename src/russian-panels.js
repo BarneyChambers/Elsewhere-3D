@@ -1,5 +1,6 @@
 import {roll,scale} from './geo.js'
 import {T} from './surfaces.js'
+import {castCore} from './russian-cores.js'
 import {crossWalls,insulatedOutline} from './russian-reveals.js'
 import {windowStyles} from './horizon-windows.js'
 import {facadeSpace,projection} from './facade-space.js'
@@ -99,6 +100,10 @@ export function estateOutline(a,w,base,height,d,quad,exposed=0,cap){
     const high=top+(juliet?0:.028)
     quad(q(left,z),q(right,z),bottom,high,b.infill?scale(b.infill,1.293):scale(accent,1.31),6,{style,seed:seed+b.first,cols:b.last-b.first,start})
     returns(b,z,bottom,high,scale(concrete,.791),!juliet)
+  }
+  if(plan.core){
+    castCore(w,plan,base,top,quad,cap)
+    return stair
   }
   if(!stair)return
   const {left,right,rise,projection:z}=stair
