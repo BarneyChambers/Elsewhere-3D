@@ -38,7 +38,7 @@ export function officeHood(a,p,u,r,sides,aspect,width,levels){
   const warm=!city.frozen&&(city.arid||city.hot)
   const plant=plantType(a,warm)
   const hand=(seed>>>8)%2?1:-1,reach=r*Math.cos(Math.PI/sides)
-  const pad=city.port?0x969ea1:warm?0xd7c7a8:0x9a9991
+  const pad=city.port?0xa8aaa2:warm?0xcebfab:0xb0a79a
   const bands=[[0,r],[.223,r,T.slab,scale(pad,.89)]]
   const tier=(h,w,t,c,offset=0,rise=0)=>bands.push([h*height,w*r,t,c,rise*height,offset*reach])
   const narrow=plant==='lift'||plant==='scoop'
@@ -56,7 +56,7 @@ export function officeHood(a,p,u,r,sides,aspect,width,levels){
   }else if(plant==='scoop'){
     // A shaded air intake with a tilted lip and tall raised back.
     const x=.267
-    tier(.147,.346,T.metal,ink,x)
+    tier(.147,.346,T.concrete,pad,x)
     tier(.417,.346,T.ashlar,trim,x)
     tier(.491,.379,T.metal,edge,x)
     tier(.616,.375,T.louver,ink,x,.193)
@@ -75,7 +75,7 @@ export function officeHood(a,p,u,r,sides,aspect,width,levels){
   }else{
     const light=plant==='lantern',w=light?.486+.038*variant:.672
     const x=light?.121*hand:0
-    tier(.168,w,T.metal,ink,x)
+    tier(.168,w,T.concrete,pad,x)
     if(light)tier(.229,w,T.metal,edge,x)
     tier(.281,w-.031,T.metal,trim,x)
     tier(.707,w-.031,light?T.curtain:T.louver,light?glass:ink,x)
