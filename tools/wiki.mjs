@@ -23,6 +23,7 @@ import {luggageName} from '../src/cycles/access.js'
 import {roadRatings} from '../src/road-ratings.js'
 import {petrolSpec,rangeKm} from '../src/petrol.js'
 import {outfitRows} from './production/catalogue.mjs'
+import {inspection} from './wiki/inspection.mjs'
 import {roadWidths,roadSurfaces} from '../src/road-profile.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
@@ -244,7 +245,7 @@ export function pages(){
   for(const page of rows)for(const id of page.related||[])if(!ids.has(id))throw Error('Missing related page '+id)
   return rows
 }
-export function wiki(rows=pages()){
+export function wiki(rows=pages(),models=''){
   const font='@fontsource/bebas-neue'
   // Index images once. Each displayed illustration uses the same background
   // as the pack. No hard-coded image paths or copies in search results.
@@ -261,18 +262,19 @@ export function wiki(rows=pages()){
     .replace('FONT_LICENSE',()=>read('node_modules/'+font+'/LICENSE').replaceAll('--','- -'))
     .replace('COVER_DATA',()=>encoded('assets/epic.webp'))
     .replace('WIKI_DATA',()=>data)
+    .replace('<!--MODELS-->',()=>models)
     .replace('/*SCRIPT*/',()=>read('tools/wiki/wiki.js'))
 }
-export function writeWiki(){
+export async function writeWiki(){
   const out=join(root,'dist','Elsewhere Wiki.html')
   mkdirSync(join(root,'dist'),{recursive:true})
   const rows=pages()
-  writeFileSync(out,wiki(rows))
+  writeFileSync(out,wiki(rows,await inspection()))
   console.log(rows.length+' wiki entries · '+out)
   return out
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const out=writeWiki()
+  const out=await writeWiki()
   if(process.argv.includes('--serve')){
     const port=Number(process.env.WIKI_PORT||4176)
     createServer((req,res)=>{

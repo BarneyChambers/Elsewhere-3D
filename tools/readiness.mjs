@@ -39,7 +39,7 @@ const html=body.replace('REPORT_CSS',()=>styles+'\n'+read('tools/production/revi
 const out=resolve(root,process.argv.slice(2).find(x=>!x.startsWith('--'))||'dist/Elsewhere 3D - Production Review.html')
 mkdirSync(dirname(out),{recursive:true})
 writeFileSync(out,html)
-writeWiki()
+await writeWiki()
 console.log(rows.length+' records · '+audit.categories.size+' categories · '+Object.keys(changes).length+' follow-ups · '+features.length+' features · '+out)
 if(process.argv.includes('--serve')){
   const port=Number(process.env.PORT||4175)

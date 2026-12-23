@@ -10,6 +10,13 @@ import {guideItems,outfitPieces,sourceGroups} from '../src/stock/guide.js'
 import {offcuts} from '../src/wardrobe/offcuts.js'
 import {stamp} from '../src/inventory-art.js'
 import {pages,wiki} from '../tools/wiki.mjs'
+import {inspection} from '../tools/wiki/inspection.mjs'
+import {sample} from '../tools/wiki/models.js'
+import {finishes} from '../tools/wiki/materials.js'
+import {skeleton} from '../src/wardrobe/mesh-packet.js'
+import {textiles} from '../src/wardrobe/textiles.js'
+import {garments} from '../src/wardrobe/catalogue.js'
+import {looseGeometry} from '../src/drop-models.js'
 
 test('the wiki connects both projects, every model, all item drops and eight rare occupations',()=>{
   const rows=pages(),group=name=>rows.filter(r=>r.group===name)
@@ -206,4 +213,51 @@ test('the illustrated index uses every public source, the issued pieces in each 
   assert.deepEqual(book.get('item-comet').supplies,[['Equipment',['Reserve armouries at 32 m or deeper']]])
   assert.equal(Object.fromEntries(book.get('item-found_chefJacket').facts).Workstation,'Sewing table or workbench')
   assert(!book.get('infected-outfits-and-loot').body.join(' ').includes('one-in-four'))
+})
+
+test('wiki models reuse the game cuts, bind frame and shader inputs without loading a world',async()=>{
+  const bundle=await inspection()
+  const html=wiki(pages(),bundle)
+  assert(!html.includes('<!--MODELS-->'))
+  assert(!/<script[^>]+src=|<link[^>]+stylesheet/i.test(html))
+  assert.match(html,/Inspect in 3D/)
+  const markup=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
+  const ids=Array.from(markup.matchAll(/\bid="(model[\w-]*)"/g),m=>m[1])
+  assert.equal(ids.length,new Set(ids).size)
+  assert.match(markup,/<template id="model-notices">[\s\S]*?three [\s\S]*?<\/template>/)
+  assert.match(markup,/<div id="model-credits">/)
+  for(const part of ['three ','earcut ','@fontsource/bebas-neue ','Characters and motion'])assert(bundle.includes(part),part)
+  assert(!bundle.includes('data:model/gltf'))
+  const files=JSON.parse(bundle.match(/id="model-files">(.+?)<\/script>/s)[1])
+  for(const key of ['fabric','dermis'])assert.match(files[key],/^data:image\/webp;base64,/)
+  const rig=skeleton(files.bind),material=finishes(files)
+  for(const [id,attribute] of [['found_chefJacket','dye'],['comet','partData'],['fw100','partData'],['water','surfaceData']]){
+    const geometry=looseGeometry(id,rig,sample(id))
+    assert.ok(geometry.attributes[attribute],id)
+    assert.ok(geometry.boundingBox.max.y>0)
+    if(attribute==='partData'){
+      const shadow=material(geometry).uniforms.shadowDepth.value
+      assert.ok(shadow?.isDepthTexture&&shadow.compareFunction&&shadow.version>0,id)
+    }
+    geometry.dispose()
+  }
+  const script=bundle.match(/<script>(.+?)<\/script>/s)[1]
+  let inspect
+  const modal={addEventListener(type,listener){if(type==='inspect')inspect=listener}}
+  runInNewContext(script,{document:{getElementById(id){assert.equal(id,'model');return modal}}})
+  assert.equal(typeof inspect,'function')
+})
+
+test('wiki dyes change only eligible previews and leave the original catalogue intact',()=>{
+  for(const id of Object.keys(items)){
+    if(!textiles[id]?.printable){
+      assert.equal(sample(id,'amberDye','checkPrint'),undefined,id)
+      continue
+    }
+    const {color,pattern}=garments[textiles[id].cut]
+    assert.deepEqual(sample(id),{color,pattern},id)
+    assert.deepEqual(sample(id,'amberDye','checkPrint'),{color:0xdb7227,pattern:'check'},id)
+    assert.deepEqual(sample(id,'','plaidPrint'),{color,pattern:'tartan'},id)
+    assert.deepEqual(sample(id),{color,pattern},id)
+  }
 })

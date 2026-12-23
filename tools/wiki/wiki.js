@@ -93,12 +93,18 @@ function read(){
   const refs=links.map(l=>'<a rel="noopener" target="_blank" href="'+esc(l.url)+'" title="'+esc(l.file||l.label)+'">'+esc(l.label)+' ↗</a>').join('')
   const example=id==='fuel-and-roadside-stops'?'<p><a target="_blank" rel="noopener" href="'+
     (offline?'./Elsewhere%203D.html':'http://127.0.0.1:4173/')+'?capture=off#seed=Survey-8d8afa50&amp;x=-11047.162&amp;y=-18401.352&amp;z=17">Visit Daybreak Motel on the E97 ↗</a></p>':''
+  const inspect=art[id]&&byId('model-files')?.textContent?'<button id="inspect">Inspect in 3D</button>':''
   article.innerHTML='<div class="crumb"><span>'+esc(current.group)+(subtitle?' / '+esc(subtitle):'')+'</span><button id="copy">'+(web?'Copy link':'Copy article code')+'</button></div>'+
     '<p id="copyResult" role="status"></p><input id="copyText" aria-label="Article link or code" aria-describedby="copyResult" dir="ltr" translate="no" spellcheck="false" readonly hidden>'+
-    (art[id]?'<div class="itemHeading">'+drawing(id)+'<h1>'+esc(title)+'</h1></div>':'<h1>'+esc(title)+'</h1>')+body.map(p=>'<p>'+formatted(p)+'</p>').join('')+example+illustrated(current)+clothing+supplyNotes(current)+details+
+    (art[id]?'<div class="itemHeading">'+drawing(id)+'<h1>'+esc(title)+'</h1>'+inspect+'</div>':'<h1>'+esc(title)+'</h1>')+body.map(p=>'<p>'+formatted(p)+'</p>').join('')+example+illustrated(current)+clothing+supplyNotes(current)+details+
     (more?'<h3>Related articles</h3><div class="links">'+more+'</div>':'')+
     '<h3>Source and tests on GitHub</h3><div class="links sources">'+refs+'</div>'
   byId('copy').onclick=()=>copyArticle(id)
+  if(inspect)byId('inspect').onclick=()=>{
+    const candidates=filtered.includes(current)?filtered:rows
+    const items=candidates.filter(row=>art[row.id])
+    byId('model').dispatchEvent(new CustomEvent('inspect',{detail:{id,rows:items}}))
+  }
   entries.querySelector('[aria-current]')?.removeAttribute('aria-current')
   const link=Array.from(entries.querySelectorAll('a')).find(a=>a.hash==='#'+id)
   if(link){
@@ -117,7 +123,7 @@ function reset(){
 search.oninput=group.onchange=filter
 byId('reset').onclick=reset
 document.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||byId('model')?.open)return
   if(e.key==='/'&&e.target!==search){e.preventDefault();search.focus();search.select()}
   if(e.key==='Escape'&&e.target===search)reset()
   if(e.key==='Enter'&&e.target===search&&filtered.length){

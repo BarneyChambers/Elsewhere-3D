@@ -44,6 +44,8 @@ To run the standalone suite again, rerun the jobs or dispatch **Atlas parity** w
 
 ## Studios and reference guides
 
+An item’s **Inspect in 3D** button loads its game geometry in a separate viewer inside the wiki. The scene uses studio lighting, the original fabric textures and the fitting worker’s bind pose. No character, save or world is needed. Search first to limit **Prev** and **Next** to those matches. With WebGL 2 unavailable you can still read the article and preview printable colours.
+
 Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
 Run `pnpm scene --sample` for a [procedural scene inspection](Scene-inspection.md). Replay a compact capture, compare contacts and examine the original camera, source geometry, terrain, water, colliders and infected together in **dist/Scene inspector.html**.
