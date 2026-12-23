@@ -1,5 +1,6 @@
 import {T} from './surfaces.js'
 import {scale} from './geo.js'
+import {estateApartment} from './russian-panels.js'
 
 // Turn the surveyed wall material into a local finish. The three columns
 // are masonry or render, edge trim and doors. Long streets share suppliers,
@@ -64,6 +65,13 @@ export function districtPalette(a,quarter,material){
       a.tex=region==='ar'?T.limewash:district==='timber'?T.siding:
         district==='estate'||district==='gardens'||district==='workUnits'?T.precast:T.plaster
     }
+  }
+  if(estateApartment(quarter)&&!glazed){
+    // A walk-up can share a street with wooden cottages. Keep its own
+    // render, brick or concrete skin across town climate boundaries.
+    [field,trim,ink]=palette.estate
+    if(material==='concrete'||!material)a.tex=T.precast
+    if(material==='brick')field=[0xb28a6e,0xbb7760,0xc99b86,0xb2664c]
   }
   const lot=(seed>>>12)%(seed%5?3:field.length)
   a.c=scale(field[(block+lot)%field.length],.914+((seed>>>5)%16)*.01)

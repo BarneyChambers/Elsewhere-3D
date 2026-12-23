@@ -1,4 +1,6 @@
-import {add,area,clamp,dist,normal,scale,sub,unit} from './geo.js'
+import {add,area,clamp,dist,Grid,normal,pad,scale,sub,unit} from './geo.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {estateApartment,estateOutline} from './russian-panels.js'
 import {estateHousing,gardenBays} from './chinese-housing.js'
 import {projection} from './neighbourhood-walls.js'
 
@@ -34,17 +36,42 @@ function housing(w,a,base,top,quad){
   }
 }
 
+// The panorama can include thousands of buildings. Index it once to
+// check each apron against the same nearby lots as the street mesh.
+const surveys=new WeakMap()
+function vicinity(f,blocks){
+  if(!f.box||!blocks||blocks.length<128)return blocks
+  let grid=surveys.get(blocks)
+  if(!grid){
+    grid=new Grid(38)
+    for(const g of blocks)if(g.box&&(g.kind==='area'&&g.tags.building||g.kind==='point'&&g.id.endsWith('/business')))
+      grid.add(g.box,g)
+    surveys.set(blocks,grid)
+  }
+  return grid.query(pad(f.box,2.16))
+}
+
 // Only the large projections, colour changes and occupied skylights
 // need vertices beyond the street mesh. Keep low roofs to the roof pass.
 export function districtOutline(f,a,base,height,levels,origin,vertex,indices,blocks){
-  if(levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
+  const estate=estateApartment(a?.quarter)
+  if(estate?levels<4:levels<8||!estateHousing(a)||a.quarter.district==='workUnits')return
   const quad=(p,q,b,t,c,mat=78)=>{
     const point=(v,h)=>vertex(v[0]-origin[0],h,v[1]-origin[1],c,mat)
     const i=point(p,b),j=point(q,b),k=point(q,t),l=point(p,t)
     indices.push(i,j,k,k,l,i)
   }
+  const nearby=estate?vicinity(f,blocks):blocks
+  const d=estate&&fabricFor(f.tags)
+  const store=estate&&nearby?.some(g=>g.id===f.id+'/business')
   for(let i=0;i<f.p.length;i++){
-    const w=outsideWall(f,i,levels,blocks)
-    if(w?.gap>.581)housing(w,a,base,base+height,quad)
+    const w=outsideWall(f,i,levels,nearby)
+    if(!w||w.gap<=.581)continue
+    if(estate){
+      w.front=i===0
+      w.store=store
+      w.pitched=!!f.tags['roof:shape']&&f.tags['roof:shape']!=='flat'
+      estateOutline(a,w,base,height,d,quad)
+    }else housing(w,a,base,base+height,quad)
   }
 }
