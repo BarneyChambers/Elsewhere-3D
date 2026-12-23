@@ -1,4 +1,5 @@
 import {add,at,basis,contains,dot,scale,sub,TAU} from './geo.js'
+import {plantHull,plantFittings} from './russian-factory-plant.js'
 import {plantStrip} from './aat-roofs.js'
 import {T} from './surfaces.js'
 
@@ -53,6 +54,7 @@ function hull(t,y,draw){
     draw(last[0],last[1],last[2],last[3],scale(c,1.18),T.metal)
   }
   block(0,0,w,d,y+base,level,iron)
+  if(t.foundry)return plantHull(t,level,point,draw,block)
   if(kind==='solar'){
     const panel=(x,z)=>point(x,z,level+.473+(z/d+.5)*(height-.473))
     const count=Math.ceil(w/2.11)
@@ -96,17 +98,18 @@ export function plantSkyline(t,base,origin,vertex,indices){
   // Reuse each corner until a material changes. This matters across a
   // whole district, especially on the tall octagonal chimneys.
   const seen=new Map()
-  let colour
+  let colour,kind
   const v=p=>{
     let i=seen.get(p)
     if(i===undefined){
-      i=vertex(p[0]-origin[0],p[1],p[2]-origin[1],colour,78)
+      i=vertex(p[0]-origin[0],p[1],p[2]-origin[1],colour,kind)
       seen.set(p,i)
     }
     return i
   }
-  hull(t,base,(a,b,c,d,paint)=>{
-    if(paint!==colour){seen.clear();colour=paint}
+  hull(t,base,(a,b,c,d,paint,skin)=>{
+    const id=skin===T.tube||skin===T.red?79:78
+    if(paint!==colour||kind!==id){seen.clear();colour=paint;kind=id}
     const i=v(a),j=v(b),k=v(c),l=v(d)
     indices.push(i,j,k,k,l,i)
   })
@@ -122,6 +125,7 @@ export function plantRoom(tile,t,y,reserve){
     const uv=skin===T.photovoltaic
     m.quad(a,b,c,d,colour,skin,uv?1:len(a,b)/2.34,uv?1:Math.max(.314,Math.abs(c[1]-b[1])*.39))
   })
+  if(t.foundry)return plantFittings(tile,t,base,q)
   if(kind==='stack'){
     for(const k of [.126,.356,.59,.949])
       n.pole(p,base+k*height,.081,1.109-k*.45,iron,T.metal,8)
