@@ -1,5 +1,6 @@
 import {keyName} from './key-bindings.js'
-import {add,dist2,facing,nearest} from './geo.js'
+import {add,clamp,dist,dist2,dot,facing,nearest,normal,sub,unit,width} from './geo.js'
+import {approachReach,copyCrossing} from './copy-crossing.js'
 import {walkingRoute} from './walking-route.js'
 import {roofClear} from './roof-height.js'
 import {roadSpeed} from './chassis.js'
@@ -73,6 +74,49 @@ function copyStreets(s,origin){
   return targets
 }
 
+// Leave enough ground to turn at the water's edge. Avoid a tilted
+// shoreline, a new overhang and interiors at the actual landing height.
+function openBank(s,p,y){
+  return !s.room(p,y)&&!s.publicFloor(p,y)&&!s.water(p,y)&&directions.every(step=>{
+    const q=add(p,step)
+    return s.get(q)&&!s.water(q,y)&&Math.abs(s.ground(q,y)-y)<=.4
+  })
+}
+
+// The middle of a wide span can be farther from either bank than the
+// ordinary search radius. Use the verges of the old road's new approaches.
+// Check a walk to the road, since a hedge or retaining wall can separate
+// the verge from the lane even when they are only a few metres apart.
+function approachLanding(g,crossing){
+  if(!crossing)return
+  const s=g.space,options=[]
+  for(const segments of crossing.approaches.values())for(const {a,b,t} of segments){
+    const span=dist(a,b)
+    if(span<4)continue
+    const u=unit(sub(b,a)),v=normal(u),base=clamp(dot(sub(g.p,a),u),2,span-2)
+    for(const offset of [0,-4,4,-9,9,-16,16]){
+      const x=base+offset
+      if(x<2||x>span-2)continue
+      const target=add(a,u,x)
+      for(const side of [-1,1]){
+        const p=add(target,v,side*(.5*width(t)+1.15)),r=dist2(g.p,p)
+        if(r<=approachReach**2)options.push({p,r,target})
+      }
+    }
+  }
+  options.sort((a,b)=>a.r-b.r||a.p[0]-b.p[0]||a.p[1]-b.p[1])
+  let budget=3600
+  for(const {p,target} of options){
+    if(!s.get(p)||!s.get(target))continue
+    const y=s.ground(p)
+    if(!Number.isFinite(y)||!openBank(s,p,y)||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
+    const route=walkingRoute(s,p,y,target,(q,h)=>!s.room(q,h)&&dist2(q,target)<1.5**2,Math.min(300,budget))
+    if(route.p)return {p,y}
+    budget-=route.visits
+    if(budget<=0)return
+  }
+}
+
 function copyLanding(g,room,floor,bank=false){
   const s=g.space,origin=g.p
   const streets=room||floor?[]:copyStreets(s,origin)
@@ -88,12 +132,7 @@ function copyLanding(g,room,floor,bank=false){
     if(room?.stairs&&inWell(room.stairs,p,.34)||floor?.kind==='roof'&&!roofClear(floor.base,p,.42))continue
     const y=s.ground(p,ref)
     if(!Number.isFinite(y)||Math.abs(y-ref)>(bank?5:1.12)||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
-    // Leave space to turn at the water's edge. Reject a tilted shoreline,
-    // a new overhang or any point inside a building at the actual height.
-    if(bank&&(s.room(p,y)||s.publicFloor(p,y)||s.water(p,y)||directions.some(step=>{
-      const q=add(p,step)
-      return !s.get(q)||s.water(q,y)||Math.abs(s.ground(q,y)-y)>.4
-    })))continue
+    if(bank&&!openBank(s,p,y))continue
     if(streets.length){
       const street=streets[next%streets.length]
       // Reserve enough of the fixed search budget for a first route
@@ -121,14 +160,17 @@ export function checkMapCopy(g,previous){
   if(g.driving)return recoverCopiedCar(g,previous)
   if(g.swimming){
     if(!previous.findBank)return
-    const landing=copyLanding(g,null,null,true)
+    const crossing=copyCrossing(g.space,g.p,previous.street),deck=crossing?.surface
+    const keep=deck&&!g.space.solid(g.p,deck.y,.42,1.84)&&clearOfPeople(g,g.p,deck.y)
+    const landing=keep?deck:copyLanding(g,null,null,true)??approachLanding(g,crossing)
     if(!landing)throw Error('No safe bank with a path to a road nearby. To resume swimming, open the copy again with the dry bank option off.')
     const origin=g.p
     g.p=landing.p;g.y=landing.y;g.room=null
     g.swimming=false;g.immersion=g.damp=0
     recoverCopyDrops(g,origin,previous.drops)
     g.navVersion++;g.updateContext()
-    g.message('Map changed · moved '+Math.sqrt(dist2(origin,g.p)).toFixed(1)+' m to a dry bank',6)
+    g.message(keep?'Map changed · back on the bridge':
+      'Map changed · moved '+Math.sqrt(dist2(origin,g.p)).toFixed(1)+' m to a dry bank',6)
     return
   }
   const s=g.space,room=s.room(g.p,g.y),floor=s.publicFloor(g.p,g.y)

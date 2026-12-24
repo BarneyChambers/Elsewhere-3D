@@ -1,6 +1,7 @@
 import {tipPose} from './balance.js'
 import {add,clamp,dist2,normal} from '../geo.js'
 import {bodyContact} from '../body-contact.js'
+import {coveredBridgeSupport} from '../levels.js'
 import {roadContact} from '../road-grip.js'
 
 // Two tyre patches carry the frame. A sidecar's outrigger controls roll
@@ -69,6 +70,7 @@ export function advanceBike(g,v,p,q,u){
     const half=p.pedal?.149:p.kit.panniers?.364:.207
     space.each(q,p.sidecar?2.18:p.F+.49,s=>{
       if(s.entity===v.id||s.y+s.h<v.y+.085||s.y>v.y+Math.max(p.top,p.seat+.98))return
+      if(coveredBridgeSupport(space,s,v.p,v.y,q))return
       const contact=(pt,l,w)=>{
         const c=bodyContact(pt,u,s,l,w)
         if(c&&(!best||c.depth>best.depth))best=c

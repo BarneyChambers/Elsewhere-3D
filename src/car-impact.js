@@ -10,6 +10,7 @@ import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
 
 import {breakThrough} from './breakage.js'
 import {bodyContact} from './body-contact.js'
+import {coveredBridgeSupport} from './levels.js'
 export {bodyContact}
 
 export function dent(v,x,z,strength){
@@ -102,6 +103,7 @@ export function moveCar(g,v,u,p,tune){
       // The driven body solves this pair first. The secondary step still
       // resolves walls and other parked bodies, including chain collisions.
       if(v.rolling&&g.driving&&s.entity===g.driving)return
+      if(!v.tumble&&coveredBridgeSupport(space,s,oldP,v.y,v.p))return
       const deck=s.entity&&space.decks.get(s.entity)
       const c=deck?carPair(v,deck,hull):bodyContact(v.p,u,s,hull.halfLength||2.164,v.tumble?.width||hull.halfWidth)
       if(c){c.height=s.fence||s.y+s.h-y;if(s.span||s.loose||s.lamp||s.tree)c.span=s}

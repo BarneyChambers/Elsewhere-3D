@@ -144,7 +144,7 @@ export function copyStart(source,findBank=true){
   const saved=copyRun(changed?structuredClone(source):source)
   const car=source.driving&&source.vehicles?.[source.driving]
   return {seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,
-    mapCopy:changed&&{floor:source.floor?.id,vehicleY:car?.y,trailerY:source.caravans?.[car?.tow]?.y,
+    mapCopy:changed&&{street:source.street,floor:source.floor?.id,vehicleY:car?.y,trailerY:source.caravans?.[car?.tow]?.y,
       findBank:findBank&&bankChoice(source),drops:source.drops}}
 }
 

@@ -61,7 +61,11 @@ export function holidayTraffic(tile){
 
 export function onAxle(space,t,v){
   const k=camper.track,w=normal(t.u)
-  const height=p=>space.get(p)?space.height(p):t.y
+  // A surveyed viaduct and its river share the same map coordinates.
+  // Follow the puller's road even when the old trailer height still
+  // points at the water, including at the transition off the span.
+  const ref=v?.y??t.y
+  const height=p=>space.get(p)?space.height(p,ref):t.y
   const left=height(add(t.p,w,-k)),right=height(add(t.p,w,k))
   const floor=(left+right)*.5
   const bank=clamp(Math.atan((left-right)/(k*2)),-.41,.41)

@@ -3,6 +3,7 @@ import {StreetLife,streetRadius,streetStep} from '../Elsewhere/src/street-life.j
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 import {add,centerBox,clamp,dist2,facing,hash,heading,lerp,mix,normal,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
+import {coveredBridgeSupport} from './levels.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
 import {indicate} from './vehicle-electrics.js'
@@ -77,7 +78,7 @@ function clear(space,p,e,kind,u=e.u){
   if(kind==='walk')return !space.solid(p,y,.32)
   for(const x of [-1.47,0,1.47]){
     const q=x?add(p,u,x):p
-    if(!space.get(q)||space.solid(q,y,1.05,1.55)||space.room(q,y))return false
+    if(!space.get(q)||space.solid(q,y,1.05,1.55,undefined,p)||space.room(q,y))return false
   }
   return true
 }
@@ -89,6 +90,7 @@ function laneClear(space,p,u,ref){
   const bounds=u[0]*u[0]+u[1]*u[1]>.999999?centerBox(p,radius):undefined
   return !space.each(p,radius,s=>{
     if(s.entity&&space.decks.has(s.entity)||s.y>y+1.42||s.y+s.h<y+.04)return false
+    if(coveredBridgeSupport(space,s,p,y))return false
     return bodyContact(p,u,s,2.34,.985)
   },bounds)
 }

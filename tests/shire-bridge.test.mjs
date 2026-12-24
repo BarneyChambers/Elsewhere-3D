@@ -108,6 +108,53 @@ test('a low dry approach allows individual crowns below the actual grade without
   }
 })
 
+test('a low stone span clears a swimmer without lifting the bearings or steepening the road past 10.5%',()=>{
+  // Hartfield Road at Barnwell. Both dry banks lie just below the surveyed
+  // river datum. A uniform lift once left only 87 cm beneath this slab.
+  const skew=.48,site=crossing({width:6.73,span:26.56,skew})
+  const {row,fs}=site,relief={height:x=>9.849+x*.001}
+  const plan=f=>riverCrossings(relief,[f],[row],row.bounds).get(f.id)
+  const ordinary=plan(lane('ordinary',fs[0].p,{'bridge:material':undefined})).surface
+  const stone=plan(fs[0]),{surface}=stone,{path,heights}=surface.structure
+  assert.ok(supportPoint(ordinary,[0,0])-ordinary.slab<11)
+  assert.deepEqual(path,ordinary.structure.path)
+  assert.equal(surface.slab,ordinary.slab)
+  for(const i of [0,-1])near(heights.at(i),ordinary.structure.heights.at(i))
+  let previous
+  for(let i=1;i<path.length;i++){
+    const grade=(heights[i]-heights[i-1])/dist(path[i],path[i-1])
+    assert.ok(Math.abs(grade)<=.105001)
+    if(i>1)assert.ok(Math.abs(grade-previous)<=.08)
+    previous=grade
+  }
+  const space=new Space(),ref=10-.72
+  space.add(draw({...site,plan:stone}))
+  const a=[-5*skew,-5],b=[5*skew,5]
+  for(let i=-20;i<=20;i++){
+    const p=[i*skew/4,i/4]
+    assert.ok(space.water(p,ref))
+    assert.equal(space.solid(p,ref,.33,1.74),false)
+  }
+  assert.ok(dist(space.move(a,[10*skew,10],ref,.33,1.74),b)<.0001)
+  assert.ok(space.solid([0,0],ref,.33,2.1),'the raised slab still blocks taller objects')
+})
+
+test('the crown meets both streets without a steep first or last ramp',()=>{
+  const {row,fs}=crossing({width:9,span:28})
+  for(const sign of [1,-1]){
+    const relief={height:x=>12.21+sign*.046*x}
+    const make=f=>riverCrossings(relief,[f],[row],row.bounds).get(f.id).surface
+    const old=make(lane('without-stone',fs[0].p,{'bridge:material':undefined}))
+    const deck=make(fs[0]),{heights,path}=deck.structure
+    const grades=s=>s.structure.heights.slice(1).map((h,i)=>
+      Math.abs(h-s.structure.heights[i])/dist(path[i+1],path[i]))
+    assert.ok(Math.max(...grades(old))>.12)
+    assert.ok(Math.max(...grades(deck))<=.105001)
+    for(const i of [0,-1])near(heights.at(i),old.structure.heights.at(i))
+    assert.ok(supportPoint(deck,[0,0])-deck.slab>=12.12)
+  }
+})
+
 test('head clearance, vertical rays and rising camera agree at the crown and the haunch',()=>{
   const road=crossing(),d=draw(road),space=new Space()
   space.add(d)
