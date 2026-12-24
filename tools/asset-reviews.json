@@ -1,4 +1,101 @@
 {
   "format": "elsewhere-asset-reviews/1",
-  "records": []
+  "records": [
+    {
+      "path": "assets/postcards/districts/bridge-en-night.webp",
+      "sha256": "9612302b877255385257de63dfc30db2e401f515527d8c49a70174581070acef",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=bridge-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/bridge-en.webp",
+      "sha256": "a91138fd97fce9e31590a2a86c97400f73091b1c50f63699a89bbc8b0d48663c",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=bridge-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/green-en-night.webp",
+      "sha256": "673a51e39013489e53609f2005b322c25bd0acd3f4e30b43d41dd69c9cb09604",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=green-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/green-en.webp",
+      "sha256": "aca266715ed75048e85a104f5ad44ba92557afe446235644739d82dd0350a14f",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=green-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/inn-en-night.webp",
+      "sha256": "00b616d7b946bef11e99d741a2ad5cd4347088467c5daf937f0def16c84e9b8c",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=inn-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/inn-en.webp",
+      "sha256": "bd871bb08637e7226c5a5df490467b33039171d6e7919e92b1edecbb9381477f",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=inn-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/parish-en-night.webp",
+      "sha256": "123ccb5d15e19507bdb15ca93c1e3a0054fb6e5fdfef0ac2d141d2970c079c39",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=parish-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/parish-en.webp",
+      "sha256": "decbbef11155a2086621a9c2b06f28a6d11111d07d5da43e279859119639f921",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=parish-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/thatch-en-night.webp",
+      "sha256": "eec3818cd2e4586526f2ee04b1008b1e7257b2883a16e616a20f8ac9634a0062",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=thatch-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/thatch-en.webp",
+      "sha256": "095aea6aa95780264d2b552b81f020b687b7749d1c9d2c9735990fe963e056b7",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=thatch-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/village-en-night.webp",
+      "sha256": "65c809cef623a7b3d0adbcc3350c94a264de256ed72de725430bb45e8bdad9ed",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=village-en-night from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    },
+    {
+      "path": "assets/postcards/districts/village-en.webp",
+      "sha256": "44a26d98b6230caeb30fc49558df160451ed042df7ac548422b0bce483224c99",
+      "status": "pending",
+      "reviewer": "Codex (technical checks)",
+      "date": "2026-12-24",
+      "evidence": "Offline game capture ?visit=village-en from src/district-visits.js. Verified rendering, 864 × 544 conversion with tools/district-cards.mjs and arrival in tests/district-cards.test.mjs. Public release approval pending."
+    }
+  ]
 }
