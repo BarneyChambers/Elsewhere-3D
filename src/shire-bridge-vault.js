@@ -279,6 +279,7 @@ export function buildVault(tile,plan){
     const a=edges[0].at(i),b=edges[1].at(i)
     tile.base.wall(a.p,b.p,bottom,a.h-bottom,shire.stone,T.limestone)
     tile.solid(a.p,b.p,bottom,a.h-bottom-.397,null,.073)
+    if(plan.surface.road)tile.solids.at(-1).underBridge=plan.surface.id
   }
   for(let i=0;i<=arches.length;i++){
     const before=arches[i-1],after=arches[i]
@@ -297,6 +298,7 @@ export function buildVault(tile,plan){
       const radius=(after.x-after.half-centre)/Math.hypot(...vault.across)
       const clear=lowestDeck(edges,before.x+before.half,after.x-after.half)-.127
       tile.solid(section(edges[0],centre).p,section(edges[1],centre).p,bottom,clear-bottom,null,radius)
+      if(plan.surface.road)tile.solids.at(-1).underBridge=plan.surface.id
     }
     if(after)barrel(tile,vault,shire,after,bottom)
   }

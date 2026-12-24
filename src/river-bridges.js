@@ -51,6 +51,36 @@ function section(f,rows){
   if(channel?.gap<=0&&length>.2)return {length,channel,confluence}
 }
 
+// Seat both ends on their original bearings. A steep crown can otherwise
+// concentrate most of the climb into the first few metres. The two grade
+// limits form an upper envelope that also tells us how much headroom a
+// low bridge can gain without lifting either street or thinning the slab.
+function fitShireCrown(surface,shire){
+  const {path,heights}=surface.structure
+  const low=shire.level+surface.slab,target=low+1.18,grade=.105
+  const shallow=heights.every(y=>y>=low&&y<target)
+  const stations=[0]
+  for(let i=1;i<path.length;i++)stations.push(stations[i-1]+dist(path[i-1],path[i]))
+  const run=stations.at(-1)
+  if(Math.abs(heights[0]-heights.at(-1))>run*grade)return
+  const fitted=stations.map((x,i)=>{
+    if(!i||i===path.length-1)return heights[i]
+    const ceiling=Math.min(heights[0]+grade*x,heights.at(-1)+grade*(run-x))
+    return Math.min(ceiling,shallow?target:heights[i])
+  })
+  if(shallow&&!fitted.includes(target))return
+  let previous
+  for(let i=1;i<path.length;i++){
+    // Do not trade a usable channel for a gentler slope.
+    if(fitted[i]<heights[i]&&fitted[i]<target)return
+    const slope=(fitted[i]-fitted[i-1])/(stations[i]-stations[i-1])
+    if(!Number.isFinite(slope)||Math.abs(slope)>grade+.000001||
+      shallow&&i>1&&Math.abs(slope-previous)>.08)return
+    previous=slope
+  }
+  surface.structure.heights=fitted
+}
+
 function design(f,relief,rows,ids,fs){
   const crossing=section(f,rows)
   if(!crossing)return
@@ -93,6 +123,7 @@ function design(f,relief,rows,ids,fs){
   const surface={id:f.id,r,box:pad(f.box,r),p,overWater:true,slab,road:!foot&&!rail,structure:{path,heights}}
   const shire=shireCrossing(f,channel)
   if(shire&&crossing.confluence)shire.confluence=true
+  if(shire&&surface.road&&!shire.confluence&&seats.every(gap=>gap>r))fitShireCrown(surface,shire)
   const quay=shire?undefined:quayBridge(f,fs,channel,length,r,heights)
   return {surface,half,sidewalk,foot,rail,length,joins:[],seats,quay,shire}
 }
@@ -243,8 +274,8 @@ export function bridgeApproaches(tile,heights,fixed){
   }
 }
 
-function pier(tile,p,u,h,r,quay,shire){
-  const m=tile.base
+function pier(tile,p,u,h,surface,quay,shire){
+  const m=tile.base,{r}=surface
   const under=h-.44
   m.box(p,under,1.41,.47,2*r-.28,shire?.stone??stone,shire?T.limestone:T.precast,u,true)
   for(const side of [-1,1]){
@@ -255,13 +286,14 @@ function pier(tile,p,u,h,r,quay,shire){
       m.box(q,h-1.03,1.27,.67,1.13,shire?.cap??0x7f827b,shire?T.dressedStone:T.concrete,u)
     }
     tile.solid(q,q,h-12,11.59,null,.6)
+    if(surface.road)tile.solids.at(-1).underBridge=surface.id
   }
 }
 
 // Seat the deck on the dry shoulder. The wing walls retain the approach
 // fill, and flare out at the landward end to expose a little concrete coping.
-function abutment(tile,p,q,y,z,r,slab,bank,quay,shire){
-  const m=tile.base,u=unit(sub(q,p)),v=normal(u)
+function abutment(tile,p,q,y,z,surface,bank,quay,shire){
+  const m=tile.base,u=unit(sub(q,p)),v=normal(u),{r,slab}=surface
   const reach=Math.min(dist(p,q),clamp(.61*bank,.46,5.47))
   const b=add(p,u,reach),h=mix(y,z,reach/dist(p,q))-slab
   if(!shire)tile.near.box(p,y-.011,.137,.021,2*r-.423,0x353837,T.metal,u)
@@ -269,6 +301,7 @@ function abutment(tile,p,q,y,z,r,slab,bank,quay,shire){
   m.box(b,h-4.43,.85,4.14,2*r+.25,wall,finish,u)
   m.box(b,h-.39,1.13,.42,2*r+.42,shire?.cap??0xb5ad9d,shire?T.dressedStone:T.concrete,u,true)
   tile.solid(add(b,v,-r),add(b,v,r),h-4.43,4.41,null,.445)
+  if(surface.road)tile.solids.at(-1).underBridge=surface.id
   for(const side of [-1,1]){
     const inner=add(p,v,(r+.65)*side),outer=add(b,v,(r+.044)*side)
     const axis=unit(sub(outer,inner)),length=dist(inner,outer)
@@ -352,12 +385,12 @@ export function buildRiverBridge(tile,plan,crop){
       tile.solid(l,q,Math.min(y,z)-slab,1.09+slab+Math.abs(z-y),null,.108)
     }
     if(vault)continue
-    if(support)pier(tile,b,u,z-slab,r,quay,shire)
+    if(support)pier(tile,b,u,z-slab,plan.surface,quay,shire)
     for(const j of [i-1,i]){
       if(j!==0&&j!==path.length-1)continue
       if(plan.seats[j?1:0]===null)continue
       const k=j?j-1:j+1
-      abutment(tile,path[j],path[k],heights[j],heights[k],r,slab,plan.seats[j?1:0],quay,shire)
+      abutment(tile,path[j],path[k],heights[j],heights[k],plan.surface,plan.seats[j?1:0],quay,shire)
     }
   }
 }

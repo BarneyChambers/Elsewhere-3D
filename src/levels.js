@@ -1,5 +1,5 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
-import {add,bounds,dist2,inShape,inside,rect,segDist2,sub,unit,pad,width} from './geo.js'
+import {add,bounds,dist2,inShape,inside,nearest,rect,segDist2,sub,unit,pad,width} from './geo.js'
 
 // Keep full source geometry in the small halo of each sector. The owner
 // draws a stair just once, but a neighbouring sector must also support feet.
@@ -25,6 +25,24 @@ export function supportPoint(s,p){
     if(along<-.00001||along>dx*dx+dz*dz+.00001)continue
     if(segDist2(p,a,b)<=s.r*s.r)return structureAt(s.structure,p)
   }
+}
+// On a climb the bonnet can reach a pier higher than the rear axle.
+// Use the last grounded position to identify the actual deck, then check
+// the bearing at the contact station. Both ends of a wet approach can
+// have separate surfaces under the same road ID. Only bearings beneath
+// the running surface are tagged, leaving the parapets and wings solid.
+export function coveredBridgeSupport(space,s,from,ground,to=from){
+  if(!s.underBridge)return false
+  const crossings=space.get(from)?.crossings
+  if(!crossings||!Number.isFinite(ground))return false
+  for(const deck of crossings){
+    if(!deck.road||deck.id!==s.underBridge)continue
+    const y=supportPoint(deck,from)
+    if(y===undefined||Math.abs(y-ground)>=.05)continue
+    if(to!==from&&supportPoint(deck,to)===undefined)continue
+    if(supportPoint(deck,nearest(to,s.a,s.b))>s.y+s.h+.015)return true
+  }
+  return false
 }
 export function walkHeight(surfaces,p,ref,ground){
   if(!surfaces?.length)return ground

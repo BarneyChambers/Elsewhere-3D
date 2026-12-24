@@ -17,7 +17,7 @@ import {shoreMask,inBrook,openChannel} from './shore.js'
 import {marineBed,castSeafloor} from './seafloor.js'
 import {riverDepth} from './riverbed.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
-import {walkHeight,publicFloor,quayHeight,supportPoint} from './levels.js'
+import {walkHeight,publicFloor,quayHeight,supportPoint,coveredBridgeSupport} from './levels.js'
 import {roadLayers,roadCeiling,castRoad} from './road-clearance.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
@@ -569,7 +569,7 @@ export class Space{
     }
     return false
   }
-  solid(p,y,r=.32,h=1.68,ignore){
+  solid(p,y,r=.32,h=1.68,ignore,vehicleCentre){
     if(y<0&&this.seas.size&&y+.02<this.bedHeight(p)&&!this.metro(p,y))return true
     if(this.rockSectors.size&&rockSolid(this.get(p),p,y,r,h))return true
     if(this.roadLayers.size&&roadCeiling(this.roadLayers.get(this.get(p)),p,y,r)<y+h)return true
@@ -579,6 +579,7 @@ export class Space{
     const search=Math.max(this.hullRange||0,r,this.coaches.size?1.06:this.decks.size?1:0)
     return this.each(p,search,s=>{
       if(ignore&&(s.entity===ignore||s.shape===ignore||ignore===routePastPanels&&s.pocket)||s.y>=y+h||s.y+s.h<=y+.02)return false
+      if(vehicleCentre&&coveredBridgeSupport(this,s,vehicleCentre,y,p))return false
       if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
       if(s.hull){
         const {p:q,u,w,d}=s.hull,x=p[0]-q[0],z=p[1]-q[1]

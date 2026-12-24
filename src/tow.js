@@ -2,6 +2,7 @@ import {isBike} from './cycles/catalogue.js'
 import {add,sub,normal,facing,clamp,dot,dist,dist2,turn,decay,rect} from './geo.js'
 import {camper,hitch,socket,makeCaravan,caravanHit,onAxle,settleCaravan,insideCaravan} from './caravan.js'
 import {impact} from './car-impact.js'
+import {coveredBridgeSupport} from './levels.js'
 import {cargoWeight} from './items.js'
 
 const topAngle=camper.limit
@@ -19,10 +20,11 @@ export function followAxle(t,ball){
   return {yaw,u,p:add(ball,u,-draw)}
 }
 
-function hit(space,t,puller,pad=0){
+function hit(space,t,puller,pad=0,from=t.p){
   let best
   space.each(t.p,2.55+pad,s=>{
     if(s.entity===t.id||s.entity===puller)return
+    if(coveredBridgeSupport(space,s,from,t.y,t.p))return
     const c=caravanHit(t,s,pad)
     if(c&&(!best||best.depth<c.depth))best=c
   })
@@ -160,7 +162,7 @@ function deflect(g,v,t,next,ball,contact,dt){
     pose.u=facing(next.yaw+side*angle)
     pose.p=add(ball,pose.u,-draw)
     return Math.abs(turn(v.yaw,next.yaw+side*angle))<topAngle&&
-      !hit(g.space,pose,v.id)&&traversable(g.space,pose,v.id)
+      !hit(g.space,pose,v.id,0,t.p)&&traversable(g.space,pose,v.id)
   }
   let l=0
   for(let i=1;i<=4;i++){
@@ -198,7 +200,7 @@ export function advanceTow(g,v,tow,old,dt){
     }
     return
   }
-  const contact=hit(g.space,next,v.id)
+  const contact=hit(g.space,next,v.id,0,t.p)
   if(contact){
     const {nx,nz,arm}=contact
     const speed=dot(sub(next.p,t.p),add([next.u[0]*nx,next.u[1]*nx],normal(next.u),nz))/dt

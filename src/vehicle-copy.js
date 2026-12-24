@@ -1,6 +1,7 @@
 import {add,clamp,dist,dist2,dot,heading,normal,segDist2,sub,turn,unit} from './geo.js'
 import {exitPoint} from './boarding.js'
 import {bodyContact} from './body-contact.js'
+import {coveredBridgeSupport} from './levels.js'
 import {resetCar} from './car-impact.js'
 import {camper,hitch,hitchLength,linked,settleCaravan} from './caravan.js'
 import {commissioned,footprint} from './coach/plan.js'
@@ -25,6 +26,7 @@ function trapped(space,v,length,width,roof){
   // qualify here, never the driver's hull or another passing vehicle.
   return space.each(p,Math.hypot(length,width)+.4,s=>{
     if(!s.owner||s.entity||s.door||s.y>y+roof||s.y+s.h<y+.142)return
+    if(!v.tumble&&coveredBridgeSupport(space,s,p,v.y))return
     return bodyContact(p,u,s,length,width)?.depth>.88
   })
 }
