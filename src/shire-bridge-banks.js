@@ -3,24 +3,39 @@ import {T} from './mesh.js'
 import {riverDepth,riverSample} from './riverbed.js'
 import {roadSpace} from './roadside.js'
 
-// Short lengths of pitched, mossy stone guard the toes of the abutments.
-// Keep them low enough to cross on foot and bed them in the sampled bank.
-function pitching(tile,p,y,u,v,r,stone){
-  const m=tile.base,n=tile.near
-  const width=r(.397,.417),d=r(.134,.185)
-  const q=(x,z,h)=>at(add(add(p,u,x),v,z),y+h)
-  const lip=r(.086,.155),back=lip+r(.044,.072)
-  const a=q(-width,-d,lip),b=q(width,-d,lip),c=q(width,d,back),e=q(-width,d,back)
-  const tone=scale(stone,r(.72,1.01))
-  m.quad(a,b,c,e,tone,T.stone)
-  m.quad(q(-width,-d-.108,-.64),q(width,-d-.108,-.64),b,a,scale(tone,.73),T.limestone,2*width,.78)
-  for(const side of [-1,1]){
-    m.quad(q(side*width,d,-.56),q(side*width,-d-.108,-.64),q(side*width,-d,lip),
-      q(side*width,d,back),scale(tone,.82),T.dressedStone)
+// Pitch the toe of the bank in metre-scale courses. Sample both ends on
+// the actual slope. The centres alone can leave hanging rectangular blocks
+// where a house apron lifts the grass just beyond the bridge.
+function pitching(tile,p,u,v,r,stone,taper){
+  const m=tile.base,width=.421
+  const point=(x,z)=>add(add(p,u,x),v,z)
+  const ground=(x,z)=>surface(tile.heights,tile.origin,...point(x,z))
+  const tint=scale(stone,r(.724,.917)),lip=r(.087,.134)*taper
+  const end=x=>{
+    const toe=ground(x,-.284),land=ground(x,.163)
+    const crown=Math.min(land+.137,ground(x,0)+lip)
+    // A slightly battered face, ochre weathering at the cap and a
+    // submerged foot. The visible lip remains low enough to step over.
+    return [
+      at(point(x,-.284),Math.min(toe-.172,crown-.395)),
+      at(point(x,-.175),crown-.103),
+      at(point(x,-.175),crown-.038),
+      at(point(x,-.137),crown),
+      at(point(x,.163),crown+.029),
+      at(point(x,.163),Math.min(land-.142,crown-.395))
+    ]
   }
-  m.quad(c,e,q(-width,d,-.56),q(width,d,-.56),tone,T.limestone,2*width,.75)
-  n.quad(q(-width,-d-.08,lip-.362),q(width,-d-.08,lip-.362),q(width,-d-.019,lip-.012),
-    q(-width,-d-.019,lip-.012),0x535c37,T.grime)
+  const a=end(-width),b=end(width)
+  const colours=[scale(tint,.706),scale(tint,.884),tint,scale(tint,1.086),tint]
+  for(let j=0;j<5;j++){
+    const tex=j===0||j===4?T.limestone:T.dressedStone
+    m.quad(a[j],b[j],b[j+1],a[j+1],colours[j],tex,width*2,
+      Math.hypot(a[j+1][0]-a[j][0],a[j+1][1]-a[j][1],a[j+1][2]-a[j][2]))
+  }
+  for(const side of [a,b]){
+    m.quad(side[0],side[1],side[4],side[5],scale(tint,.747),T.limestone)
+    m.quad(side[1],side[2],side[3],side[4],tint,T.dressedStone)
+  }
 }
 
 function flags(tile,p,y,flow,r,wet,flowers){
@@ -74,19 +89,22 @@ export function bridgeBanks(tile,{surface:{structure:{path},r},shire}){
     const edge=add(p,v,shire.width*.5)
     const along=dot(sub(middle(path[0],path.at(-1)),edge),outward)/cross
     const start=add(edge,flow,along)
+    const toe=add(add(start,v,.795),flow,-.795*dot(v,outward)/cross)
+    const length=5+seed%4
     for(const sign of [-1,1])for(let i=0;i<14;i++){
       const line=add(start,flow,sign*((r+.84)/Math.abs(cross)+i*.848))
       for(let j=-1;j<=1;j++){
         const rnd=random(gridHash(seed,bank*(i+1),sign*(j+2)))
-        const wall=j===0&&i<5+(seed%4)
+        const wall=j===0&&i<length
         if(!wall&&rnd()<(j===0?.46:.29))continue
-        const q=wall?add(line,v,.795):add(add(line,v,.61+1.09*j+rnd(-.43,.43)),flow,rnd(-.34,.34))
+        const q=wall?add(toe,flow,sign*((r+.643)/Math.abs(cross)+i*.848)):
+          add(add(line,v,.61+1.09*j+rnd(-.43,.43)),flow,rnd(-.34,.34))
         if(!tile.owns(q))continue
         const rise=-riverDepth(tile,q)
         if(!rise||rise<-.212||rise>1.18||!clear(q,.515)||riverSample(tile.riverRows,...q)?.row.id!==stream)continue
         if(tile.blocks.some(f=>f.tags.building&&inShape(q,f)))continue
         const y=surface(tile.heights,tile.origin,...q)
-        if(wall&&rise>.031&&rise<.76)pitching(tile,q,y,flow,v,rnd,stone)
+        if(wall&&rise>.031&&rise<.76)pitching(tile,q,flow,v,rnd,stone,i===length-1?.34:i===length-2?.71:1)
         else flags(tile,q,y,flow,rnd,rise<.331,rnd()<.386)
       }
     }

@@ -53,38 +53,64 @@ function pillar(tile,f,p,u,y,h,stone,r){
   }
 }
 
-function wall(tile,ref,lo,hi,c,h,q){
+// The coping follows the same grade as the masonry, even when a block
+// straddles a survey station or streaming seam. Independent height
+// samples at stone centres can leave bright steps in mid-air on a bank.
+function coping(tile,seed,h,c,lo,hi,len,u,q,field,y,z){
+  const n=tile.near,count=Math.max(1,Math.round(len/(field?.575:.37))),pitch=len/count
+  const grade=x=>h+y+(z-y)*(x-lo)/(hi-lo)
+  for(let j=Math.max(0,Math.floor(lo/pitch));j<Math.min(count,Math.ceil(hi/pitch));j++){
+    const start=j*pitch+.007,end=(j+1)*pitch-.007
+    const a=Math.max(start,lo),b=Math.min(end,hi)
+    if(b-a<.0001)continue
+    const r=random(hash(j,seed)),height=r(.103,.164),d=r(.383,.418)*.5
+    const stone=scale(c,r(.842,1.151)),span=b-a
+    const cut=(x,side)=>{
+      const p=q(x,side*d),low=grade(x)-.054
+      return [at(p,low),at(p,low+height)]
+    }
+    const [A,B]=cut(a,-1),[C,D]=cut(b,-1),[E,F]=cut(b,1),[G,H]=cut(a,1)
+    n.quad(A,B,D,C,stone,T.dressedStone,span,height)
+    n.quad(E,F,H,G,stone,T.dressedStone,span,height)
+    n.quad(H,F,D,B,stone,T.dressedStone,span,2*d)
+    if(a===start)n.quad(G,H,B,A,stone,T.dressedStone,2*d,height)
+    if(b===end)n.quad(C,D,F,E,stone,T.dressedStone,2*d,height)
+    const x=(j+.5)*pitch
+    if(j%3===1&&x>=lo&&x<hi){
+      const ss=r()<.5?1:-1
+      n.panel(q(x,ss*.208),u,grade(x)-.054-r(.16,.304),.596,.283,0x5a672e,T.ivy)
+    }
+  }
+}
+
+function wall(tile,ref,lo,hi,c,h,q,seed,u,field){
   const a=q(lo,0),b=q(hi,0),y=tile.h(a),z=tile.h(b)
-  const m=tile.base,span=hi-lo,base=Math.min(y,z)-.229
+  const m=tile.base,span=hi-lo
+  // Follow incised banks closely. A single collider over a long steep
+  // section would also block a walker well above the visible wall.
+  const mid=(lo+hi)*.5,below=tile.h(q(mid,0))
+  if(span>.72&&(Math.abs(z-y)>.32||Math.abs(below-(z+y)*.5)>.09)){
+    wall(tile,ref,lo,mid,c,h,q,seed,u,field)
+    wall(tile,ref,mid,hi,c,h,q,seed,u,field)
+    return
+  }
+  const drop=.236+Math.max(0,(y+z)*.5-below)
+  const base=Math.min(y,z)-drop
   for(const s of [-1,1]){
     const A=q(lo,s*.216),B=q(hi,s*.216)
     // A slight batter on the faces. Continuous UVs avoid fresh joints
     // every time the terrain or a tile edge subdivides the wall.
-    m.quad(at(A,y-.219),at(B,z-.219),at(q(hi,s*.169),z+h),at(q(lo,s*.169),y+h),
-      c,T.limestone,span,h+.219,null,lo,0)
+    m.quad(at(A,y-drop),at(B,z-drop),at(q(hi,s*.169),z+h),at(q(lo,s*.169),y+h),
+      c,T.limestone,span,h+drop,null,lo,-drop)
   }
   m.quad(at(q(lo,-.169),y+h),at(q(hi,-.169),z+h),at(q(hi,.169),z+h),at(q(lo,.169),y+h),scale(c,.916),T.dressedStone,span,.343)
   solid(tile,a,b,base,Math.max(y,z)-base+h+.084,.203)
   if(lo<.001||hi>=ref-.001)for(const x of [lo,hi]){
     if(x>.001&&x<ref-.001)continue
     const k=x===lo?y:z
-    m.quad(at(q(x,-.216),k-.219),at(q(x,.216),k-.219),at(q(x,.169),k+h),at(q(x,-.169),k+h),c,T.limestone,.436,h+.219)
+    m.quad(at(q(x,-.216),k-drop),at(q(x,.216),k-drop),at(q(x,.169),k+h),at(q(x,-.169),k+h),c,T.limestone,.436,h+drop)
   }
-}
-
-function coping(tile,seed,h,c,start,end,len,u,q,field){
-  const count=Math.max(1,Math.round(len/(field?.575:.37))),pitch=len/count
-  for(let j=Math.max(0,Math.floor(start/pitch));j<Math.min(count,Math.ceil(end/pitch));j++){
-    const p=q((j+.5)*pitch,0)
-    if(!tile.owns(p))continue
-    const r=random(hash(j,seed)),height=r(.103,.164)
-    const y=tile.h(p)+h-.054
-    tile.near.box(p,y,pitch-.014,height,r(.383,.418),scale(c,r(.842,1.151)),T.dressedStone,u)
-    if(j%3===1){
-      const ss=r()<.5?1:-1
-      tile.near.panel(q((j+.5)*pitch,ss*.208),u,y-r(.16,.304),.596,.283,0x5a672e,T.ivy)
-    }
-  }
+  coping(tile,seed,h,c,lo,hi,ref,u,q,field,y,z)
 }
 
 // A shaded, continuous interior behind the translucent hawthorn sprays.
@@ -204,11 +230,10 @@ export function shireBoundary(tile,f){
         const next=hedgeRing(tile,seed,q,h,field,hi,v,c)
         hedge(tile,last,next,len,c,lo,hi,u,field)
         last=next
-      }else wall(tile,len,lo,hi,c,h,q)
+      }else wall(tile,len,lo,hi,c,h,q,seed,u,field)
       lo=hi
     }
     if(live)sprays(tile,field,seed,s,e,len,h,c,q,v)
-    else coping(tile,seed,h,c,s,e,len,u,q,field)
   })
   if(f.shire.gate&&f.shire.inward&&tile.owns(f.p[1])){
     const [a,p]=f.p,u=unit(sub(p,a))

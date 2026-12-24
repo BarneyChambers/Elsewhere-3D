@@ -1,6 +1,13 @@
 import {T,plus,minus} from './mesh.js'
 import {at,add,TAU,clamp,dir,normal,gridHash,scale} from './geo.js'
 
+// Only trees explicitly surveyed in the English village use these forms.
+// A genus elsewhere on the map keeps its ordinary regional planting.
+export function shireTreeMode(f){
+  if(f.shire?.kind!=='tree')return
+  return f.tags.genus==='Malus'?'shireApple':f.tags.genus==='Salix'?'shireWillow':'shireOak'
+}
+
 // Seed the species at the trunk so detailed trees and the horizon use
 // the same plan even when a tile streams in from the other side of town.
 export function planting(env,city,p,seed,mode){
@@ -8,7 +15,7 @@ export function planting(env,city,p,seed,mode){
   const b=env.biome,g=city?.family
   const hot=(b==='rainforest'||b==='savanna'||env.temperature>.595)&&!city?.frozen
   const frozen=city?.frozen||['taiga','ice','alpine','tundra','glacier'].includes(b)
-  if(mode==='shireOak'||mode==='shireApple')return mode
+  if(mode==='shireOak'||mode==='shireApple'||mode==='shireWillow')return mode
   if(mode==='pine')return 'pine'
   // The warm edge of an Atlantic valley can also meet the more
   // general humid-climate rule. Keep its mapped crowns deciduous.
@@ -34,6 +41,7 @@ export function planting(env,city,p,seed,mode){
 export const leaves={
   shireOak:[0x566b30,0x4d6a31,0x5b7125,0x627c38,0x43602f,0x627336],
   shireApple:[0x6d8439,0x5d822f,0x628448,0x6c8344],
+  shireWillow:[0x899644,0x799651,0x839561,0x969e4e,0x748b52,0x889950],
   date:[0x777c37,0x879147,0x727e48,0x838e49],
   palm:[0x537b3a,0x658b39,0x537335,0x64814a],
   umbrella:[0x989238,0x718239,0x788241,0x9f8e44],

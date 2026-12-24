@@ -145,7 +145,8 @@ function masonry(m,edge,sign,l,r,y,z,finish){
 function archRing(tile,edge,sign,finish,arch){
   const {x,cy,radius,angle,stones}=arch
   const {stone,seed}=finish
-  const m=tile.base,n=tile.near,step=2*angle/stones
+  const m=tile.base,step=2*angle/stones
+  const rim=j=>radius+.32+.032*roll(seed,j+Math.round(x*100)+sign*139)
   const radiusAt=(theta,r,lift)=>{
     const t=section(edge,x+Math.sin(theta)*r)
     return at(add(t.p,finish.outward,sign*lift),cy+Math.cos(theta)*r)
@@ -154,44 +155,84 @@ function archRing(tile,edge,sign,finish,arch){
     const a=i*step-angle,b=a+step
     const key=i===(stones-1)/2
     const vein=roll(seed,i+Math.round(arch.x*100)+sign*57)
-    const outer=radius+(key?.446:.318+.035*vein)
+    const l=key?radius+.446:rim(i),r=key?radius+.446:rim(i+1)
     const projection=key?.117:.076
-    const colour=scale(stone,key?1.248:.965+vein*.19)
+    const colour=scale(stone,key?1.187:.925+vein*.175)
     const left=radiusAt(a,radius,projection),right=radiusAt(b,radius,projection)
-    const top=radiusAt(b,outer,projection),back=radiusAt(a,outer,projection)
-    m.quad(left,right,top,back,colour,T.dressedStone)
+    const top=radiusAt(b,r,projection),back=radiusAt(a,l,projection)
+    // Split off a narrow band of mortar on the same two chord edges.
+    // Separate decals break up into black specks at oblique angles.
+    if(i){
+      const inset=(p,q)=>p.map((v,j)=>mix(v,q[j],.019/(radius*step)))
+      const low=inset(left,right),high=inset(back,top)
+      m.quad(left,low,high,back,scale(stone,.786),T.dressedStone)
+      m.quad(low,right,top,high,colour,T.dressedStone)
+    }else m.quad(left,right,top,back,colour,T.dressedStone)
     m.quad(left,radiusAt(a,radius,0),radiusAt(b,radius,0),right,scale(colour,.72),T.dressedStone)
-    m.quad(back,top,radiusAt(b,outer,-.016),radiusAt(a,outer,-.016),scale(colour,.88),T.dressedStone)
-    // One narrow, recessed-looking line per wedge. The cheeks close the
-    // raised keystone and cast a small shadow down both sides at dusk.
-    if(i)n.quad(radiusAt(a,radius,projection+.004),radiusAt(a+.013/radius,radius,projection+.004),
-      radiusAt(a+.013/radius,outer,projection+.004),radiusAt(a,outer,projection+.004),0x665b46,T.slab)
+    m.quad(back,top,radiusAt(b,r,-.016),radiusAt(a,l,-.016),scale(colour,.88),T.dressedStone)
     if(key||!i||i===stones-1)for(const phi of key?[a,b]:[i?b:a]){
+      const outer=phi===a?l:r
       m.quad(radiusAt(phi,radius,0),radiusAt(phi,radius,projection),
         radiusAt(phi,outer,projection),radiusAt(phi,outer,0),scale(colour,.79),T.dressedStone)
     }
   }
 }
 
-// A pointed nose divides the flow. The sloping cap carries the buttress
-// back into the face before it reaches the parapet.
+// A shallow pilaster bears the string course above each pier and flanks
+// the outer springers. The back enters the masonry slightly. All exposed
+// edges follow the skew of the arch, so none projects into its opening.
+function buttress(tile,edge,sign,x,w,foot,finish){
+  const m=tile.base,{stone,level,flow,downstream}=finish
+  const point=(s,d)=>add(section(edge,s).p,flow,sign*downstream*d)
+  const top=Math.min(section(edge,x-w-.05).h,section(edge,x+w+.05).h)-.074
+  const low=foot??top-.637
+  const sectionAt=(h,width,depth)=>[
+    at(point(x-width,-.064),h),at(point(x-width,depth),h),
+    at(point(x+width,depth),h),at(point(x+width,-.064),h)
+  ]
+  let previous=sectionAt(low,w,.174)
+  const seat=previous
+  function course(h,width,depth,colour,tex){
+    const row=sectionAt(h,width,depth)
+    for(let i=0;i<3;i++)m.quad(previous[i],previous[i+1],row[i+1],row[i],
+      colour,tex,i===1?2*width:depth+.064,h-previous[i][1],null,x-w,previous[i][1]-level)
+    previous=row
+  }
+  if(low<level)course(level+.14,w,.174,damp,T.limestone)
+  course(top-.183,w,.174,scale(stone,1.032),T.limestone)
+  course(top-.127,w+.023,.213,stone,T.dressedStone)
+  course(top-.044,w+.023,.213,finish.cap,T.dressedStone)
+  course(top,w,.152,stone,T.dressedStone)
+  m.quad(...previous,stone,T.dressedStone)
+  tile.solid(point(x-w,.123),point(x+w,.123),low,top-low,null,.103)
+  return seat
+}
+
+// The pointed cutwater rises to a pair of pitched faces. Finish against
+// the underside of the pilaster instead of laying a vertical triangle on
+// the existing wall, where the two surfaces would compete for depth.
 function cutwater(tile,edge,sign,l,r,foot,spring,finish){
   const a=section(edge,l+.105),b=section(edge,r-.105)
   const p=middle(a.p,b.p),depth=Math.min(1.16,(r-l)*.83)
   const tip=add(p,finish.flow,sign*finish.downstream*depth)
   const {stone,level}=finish,m=tile.base
-  const line=Math.min(a.h,b.h)-.72
-  const head=Math.min(line-.21,spring+.52)
+  const [rearL,left,right,rearR]=buttress(tile,edge,sign,(l+r)/2,(r-l)*.25,null,finish)
+  const head=Math.min(left[1]-.247,spring+.53),shoulder=head+.092
   const base=[a.p,tip,b.p]
   for(let k=1;k<3;k++){
     const x=base[k-1],y=base[k],len=dist(x,y)
     m.wall(x,y,foot,level+.18-foot,damp,T.limestone,len,level+.18-foot)
     m.wall(x,y,level+.18,head-level-.18,stone,T.limestone,len,head-level-.18)
-    m.wall(x,y,head,.092,scale(stone,1.11),T.dressedStone)
+    m.wall(x,y,head,.092,scale(stone,1.078),T.dressedStone)
   }
-  m.quad(at(a.p,head+.092),at(tip,head+.092),at(p,line),at(a.p,line),scale(stone,1.06),T.stone)
-  m.quad(at(tip,head+.092),at(b.p,head+.092),at(b.p,line),at(p,line),scale(stone,.94),T.stone)
-  for(const q of [a.p,b.p])tile.solid(q,tip,foot,head+.102-foot,null,.077)
+  const nose=at(tip,shoulder),heelL=at(a.p,shoulder),heelR=at(b.p,shoulder)
+  const ridge=at(add(p,finish.flow,sign*finish.downstream*.232),left[1])
+  m.quad(heelL,nose,ridge,left,scale(stone,.987),T.dressedStone)
+  m.quad(nose,heelR,right,ridge,scale(stone,.935),T.dressedStone)
+  m.tri(heelL,left,rearL,stone,T.dressedStone)
+  m.tri(heelR,rearR,right,stone,T.dressedStone)
+  m.tri(left,ridge,right,stone,T.dressedStone)
+  for(const q of [a.p,b.p])tile.solid(q,tip,foot,shoulder-foot,null,.077)
 }
 
 function barrel(tile,span,finish,arch,bottom){
@@ -249,6 +290,7 @@ export function buildVault(tile,plan){
       const a=section(edge,l),b=section(edge,r)
       tile.solid(a.p,b.p,bottom,Math.min(a.h,b.h)-bottom-.127,null,.099)
       if(before&&after)cutwater(tile,edge,sign,l,r,bottom,spring,shire)
+      else if(r-l>1.012)buttress(tile,edge,sign,before?l+.619:r-.619,.287,bottom,shire)
     }
     if(before&&after){
       const centre=(before.x+before.half+after.x-after.half)*.5

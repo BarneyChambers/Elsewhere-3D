@@ -1,6 +1,7 @@
 import {add,at,basis,dir,dist,hash,lerp,middle,normal,random,scale,sub,TAU,unit} from './geo.js'
 import {T} from './surfaces.js'
 import {tree} from './flora.js'
+import {shireTreeMode} from './planting.js'
 import {shireBoundary} from './shire-boundaries.js'
 import {borderPlants,flower} from './shire-planting.js'
 
@@ -109,8 +110,8 @@ export function shireGarden(tile,f){
   const p=kind==='tree'?f.p[0]:middle(f.p[0],f.p[2])
   if(!tile.owns(p))return
   if(kind==='tree'){
-    const apple=f.tags.genus==='Malus'
-    if(tree(tile,p,f.id,+f.tags.height,apple?'shireApple':'shireOak',apple)&&apple){
+    const mode=shireTreeMode(f),apple=mode==='shireApple'
+    if(tree(tile,p,f.id,+f.tags.height,mode,apple,false,null,f.shire.toWater)&&apple){
       const fruit=add(p,dir(hash(f.id,tile.seed)*.001),.586)
       tile.loot(f.id+'/windfall',fruit,tile.h(fruit)+.34,'crops','Apple tree',null,{gathering:'apple'})
     }

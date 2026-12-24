@@ -1,5 +1,5 @@
 import {distantTurf} from './shire-landscape.js'
-import {planting,leaves} from './planting.js'
+import {planting,leaves,shireTreeMode} from './planting.js'
 import {plantedTree} from './chinese-trees.js'
 import {roadEdge} from './road-edge.js'
 import {streetDistrict} from './regions.js'
@@ -206,7 +206,7 @@ export function canopy(land,fs,origin,radius=704){
           const tree=planting(env,city,p,w.s,style)
           if(tree==='bare')return
           const palette=leaves[tree]||broad
-          const local=city?.lang==='zh'&&plantedTree(tileData,p,tree)
+          const local=city?.lang==='zh'&&tree!=='shireWillow'&&plantedTree(tileData,p,tree)
           const color=local?.colour??(tree==='pine'?0x48553b:palette[(id>>>0)%palette.length])
           const variant=local?.variant??species[tree]??(tree==='pine'?2:0)
           // Keep the very same trunks as the playable sector. Stagger
@@ -220,8 +220,7 @@ export function canopy(land,fs,origin,radius=704){
         }
         for(const f of sector)if(f.kind==='point'&&f.tags.natural==='tree'&&inside(f.p[0],box)){
           const h=hash(f.id,w.s)
-          const mode=f.shire?.kind==='tree'?(f.tags.genus==='Malus'?'shireApple':'shireOak'):
-            f.tags.leaf_type==='needleleaved'?'pine':'broad'
+          const mode=shireTreeMode(f)??(f.tags.leaf_type==='needleleaved'?'pine':'broad')
           emit(f.p[0],parseFloat(f.tags.height)||6+h%5,mode,h)
         }
         vegetation(tileData,emit)

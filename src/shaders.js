@@ -1418,7 +1418,12 @@ void main(){
  bool underBridge=riverBank.y>.27;
  // Parcel fills stop above an exposed river slope, including industrial
  // yards surveyed only in plan. Flat roads and engineered decks stay dry.
- bool riverCut=riverBank.x<3.6&&n.y<.973&&m!=5;
+ // Grass grows to the water's edge on a village meadow. Replacing it
+ // wholesale with dirt at a slope threshold draws angular brown wedges
+ // along the banks. Use the signed height to feather the silt instead.
+ int meadowCode=m==1&&band==255.?int(round(inkCell.b*255.))-132:-1;
+ bool riverMeadow=meadowCode>=0&&meadowCode<8;
+ bool riverCut=riverBank.x<3.6&&n.y<.973&&m!=5&&!riverMeadow;
  if(river)m=5;
  else if(underBridge||riverCut||((matID==4||matID==5)&&m==5&&band==255.))m=9;
  vec2 uv=worldXZ;
@@ -1429,8 +1434,8 @@ void main(){
  float swept=snowCleared(m)?1.:0.;
  float paved=m==3?1.:0.;
  int subcell=groundRed&7;
- int turfGrade=m==1&&band==255.?int(round(inkCell.b*255.))-132:-1;
- bool villageTurf=turfGrade>=0&&turfGrade<8;
+ int turfGrade=m==1?meadowCode:-1;
+ bool villageTurf=m==1&&riverMeadow;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
     (m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    vec3 blend=walkBlend(st,size);
@@ -1878,6 +1883,12 @@ void main(){
    vec3 soil=mix(gravel,vec3(.139,.116,.083),wetSilt*.67);
    vec3 sod=tex(10,uv*.52)*vec3(.66,.71,.57);
    soil=mix(soil,sod,smoothstep(.66,2.29,rise+broad*2.58+grit-.44));
+   if(villageTurf){
+     float damp=rise+.171-broad*1.335+grit*.731;
+     beach=1.-smoothstep(.183,1.28,damp);
+     vec3 fringe=vec3(.794,.903,.87)+(.145*broad+.11*grit);
+     albedo*=mix(fringe,vec3(1.),smoothstep(.42,2.78,damp));
+   }
    albedo=mix(albedo,soil,beach);
    spec+=.079*wetSilt;
  }

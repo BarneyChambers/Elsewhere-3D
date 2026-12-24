@@ -1,5 +1,5 @@
 import {add,at,dist,hash,lerp,middle,mix,nearest,normal,roll,scale,sub,unit} from './geo.js'
-import {T} from './mesh.js'
+import {norm,T} from './mesh.js'
 
 // The atlas selects real crossings of local streams. The ordinary channel
 // survey supplies orientation, stage and width, including for oblique roads.
@@ -12,6 +12,46 @@ export function shireCrossing(f,channel){
   const seed=hash(f.id+'/parish bridge')
   const stone=[0xb7a589,0xafa18a,0xb9aa88,0xafa08a,0xa79c85][seed%5]
   return {seed,stone,cap:scale(stone,1.105),level,width,p,flow:unit(river),outward:normal(unit(sub(end,start))),stream:row.id}
+}
+
+// A continuous, lightly weathered coping. Cut the shallow mortar joints
+// into the section itself. Thin strips on top of a continuous block
+// shimmer when viewed from the far bank, particularly along the drip.
+const coping=[
+  [-.024,.831,.981,-.19],[.009,.852,.964,-.22],[.009,.933,.985,.16],
+  [-.027,.978,.355,.935],[-.245,.978,-.355,.935],
+  [-.278,.933,-.985,.16],[-.278,.852,-.964,-.22],[-.246,.831,-.981,-.19]
+]
+
+function copingCourse(m,p,u,v,grade,side,distance,length,seed,cap){
+  const pitch=.654+.181*roll(seed,side)
+  let previous
+  const ring=x=>{
+    const t=(x-distance)/length,start=m.n
+    const j=Math.round(x/pitch),groove=Math.max(0,1-Math.abs(x-j*pitch)/.021)
+    const age=roll(seed,Math.floor(x/pitch)*73+side)
+    const colour=scale(cap,mix(.93+.09*age,.78,groove))
+    for(const [d,h,out,up] of coping){
+      const q=h===.831?p(t,d,h):p(t,d-.006*out*groove,h-.006*up*groove)
+      const n=norm([side*out*v[0]-grade*up*u[0],up,side*out*v[1]-grade*up*u[1]])
+      m.vertex(q,n,x,h+d,T.dressedStone,colour)
+    }
+    if(previous!==undefined){
+      for(let k=0;k<coping.length-1;k++){
+        const a=(side>0?previous:start)+k,b=(side>0?start:previous)+k
+        m.indices.push(a,b,b+1,a,b+1,a+1)
+      }
+    }
+    previous=start
+  }
+  ring(distance)
+  for(let j=Math.floor(distance/pitch);j*pitch<distance+length+.021;j++){
+    for(const gap of [-.021,0,.021]){
+      const x=j*pitch+gap
+      if(x>distance+.0001&&x<distance+length-.0001)ring(x)
+    }
+  }
+  ring(distance+length)
 }
 
 // The public path, slope and lane width remain on the shared road mesh.
@@ -35,41 +75,19 @@ export function stoneParapet(tile,plan,sides,i,side,distance){
     strip(inner,.071,half-r,.071,scale(stone,.95),T.paving)
     strip(half-r,.071,half-r,0,stone)
   }
-  // Heavy string course, a shallow drip groove and a slightly hogged
-  // coping. The capping stones project a little past both wall faces.
-  strip(0,0,.046,.058,stone)
-  strip(.046,.058,.046,.139,cap)
-  strip(.046,.139,-.024,.153,scale(stone,.76))
-  strip(-.024,.153,-.024,.831,stone,T.limestone)
+  // The weathered string course follows the same mitres as the road.
+  strip(0,0,.029,.043,stone)
+  strip(.029,.043,.029,.126,scale(cap,.971))
+  strip(.029,.126,-.024,.161,stone)
+  strip(-.024,.161,-.024,.831,stone,T.limestone)
   strip(inner,.831,inner,0,scale(stone,.94),T.limestone)
-  strip(-.024,.831,.023,.855,scale(stone,.61))
-  strip(.023,.855,.023,.936,cap)
-  strip(.023,.936,-.017,.978,cap)
-  strip(-.017,.978,-.265,.978,cap)
-  strip(-.265,.978,-.293,.94,cap)
-  strip(-.293,.94,-.293,.851,cap)
-  strip(-.293,.851,inner,.831,scale(stone,.65))
-  // Keep the joints in world metres, even if the atlas has split one
-  // continuous lane into many short line segments.
-  const pitch=.654+.181*roll(seed,side)
-  for(let j=Math.ceil(distance/pitch);j*pitch<distance+length;j++){
-    const t=(j*pitch-distance)/length,w=.008/length
-    const tone=roll(seed,j*3+side)<.35?0x68614c:0x77705c
-    n.quad(p(t-w,-.017,.981),p(t+w,-.017,.981),p(t+w,-.265,.981),p(t-w,-.265,.981),tone,T.slab)
-    for(const d of [.026,-.296]){
-      n.quad(p(t-w,d,.858),p(t+w,d,.858),p(t+w,d,.933),p(t-w,d,.933),tone,T.slab)
-    }
-    if(roll(seed,j*91+side)>.72&&length>.81&&t>.22&&t<.78){
-      const l=.113/length
-      n.quad(p(t-l,-.018,.831),p(t+l,-.018,.831),p(t+l,-.018,.578),p(t-l,-.018,.578),0x63654a,T.grime)
-    }
-  }
+  const u=unit(sub(b,a))
+  copingCourse(m,p,u,normal(u),(z-y)/length,side,distance,length,seed,cap)
 
   // Close the courses at their terminals. The recessed end blocks are
   // independent of which sector draws the preceding or following span.
   const post=(t,h)=>{
     const q=atEdge(i-1+t,-.103)
-    const u=unit(sub(b,a))
     m.box(q,h-.043,.372,1.026,.328,stone,T.limestone,u)
     m.box(q,h+.954,.437,.104,.384,cap,T.dressedStone,u)
     n.box(q,h+.911,.408,.044,.363,scale(stone,.79),T.dressedStone,u)

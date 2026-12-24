@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {centerBox,bounds,dist,GRID,HALF,SIZE,tileAt} from '../src/geo.js'
+import {centerBox,bounds,dist,GRID,HALF,SIZE,surface,tileAt} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {buildRiverBridge,riverCamera,riverCrossings} from '../src/river-bridges.js'
 import {supportPoint} from '../src/levels.js'
@@ -23,13 +23,13 @@ function crossing({width=12,skew=0,span=32,centre=0,tags,other=[]}={}){
   return {plan:decks.get(f.id),centre,width,skew,row,fs}
 }
 
-function draw({plan,centre,width,skew,row,fs},Mesh=Batch,origin=[0,0],owns=p=>tileAt(p)===tileAt(origin)){
+function draw({plan,centre,width,skew,row,fs,bankGrade=0},Mesh=Batch,origin=[0,0],owns=p=>tileAt(p)===tileAt(origin)){
   const heights=new Float32Array((GRID+1)**2),riverDepth=new Float32Array(heights.length)
   const box=centerBox(origin,HALF)
   for(let i=0;i<heights.length;i++){
     const x=box[0]+(i%(GRID+1))*SIZE/GRID,z=box[1]+Math.floor(i/(GRID+1))*SIZE/GRID
     const gap=Math.abs(x-centre-z*skew)/Math.hypot(1,skew)-width/2
-    const rise=Math.max(-1.4,Math.min(3,gap*.4))
+    const rise=Math.max(-1.4,Math.min(3,gap*.4+bankGrade*z))
     heights[i]=10+rise
     riverDepth[i]=-rise
   }
@@ -141,4 +141,41 @@ test('both passes reproduce the full stonework and waterside planting across an 
     for(let i=8;i<data.length;i+=STRIDE)textures.add(data[i])
   }
   for(const t of [T.limestone,T.dressedStone,T.weeds])assert.ok(textures.has(t))
+})
+
+test('coping follows every station and the pitched pier caps have no triangles on the masonry face',()=>{
+  const site=crossing(),{surface:deck}=site.plan
+  const {data,indices}=draw(site).base.bake()
+  for(const side of [-1,1]){
+    const joints=[],joins=new Set()
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(data[i+8]!==T.dressedStone)continue
+      const x=data[i],d=side*data[i+2]-deck.r,h=data[i+1]-supportPoint(deck,[x,0])
+      if(Math.abs(d+.024)<.00001&&Math.abs(h-.831)<.00001)joins.add(x.toFixed(4))
+      if(d>-.031&&d<-.022&&h>.971&&h<.976)joints.push(x)
+    }
+    for(const [x] of deck.structure.path)assert.ok(joins.has(x.toFixed(4)))
+    assert.ok(joints.length>28,'the groove is part of the coping itself')
+  }
+  for(let i=0;i<indices.length;i+=3){
+    const face=[indices[i],indices[i+1],indices[i+2]].map(k=>k*STRIDE)
+    if(data[face[0]+8]!==T.dressedStone)continue
+    assert.equal(face.every(k=>Math.abs(Math.abs(data[k+2])-deck.r)<.00001&&
+      data[k+1]<supportPoint(deck,[data[k],0])-.03),false,'cap flush against the wall')
+  }
+})
+
+test('the ends of the coping stones on the stream bank bed into the rising turf',()=>{
+  const site=crossing(),d=draw({...site,bankGrade:.029})
+  const {data}=d.base.bake()
+  let ends=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    const x=Math.abs(data[i]),z=data[i+2]
+    if(Math.abs(z)<site.plan.surface.r+.21||data[i+8]!==T.dressedStone||
+      Math.abs(x-site.width/2-.658)>.00001)continue
+    const grade=surface(d.heights,d.origin,Math.sign(data[i])*(site.width/2+.795),z)
+    assert.ok(data[i+1]-grade>.023&&data[i+1]-grade<.14)
+    ends++
+  }
+  assert.ok(ends>=16)
 })

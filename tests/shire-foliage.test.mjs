@@ -4,6 +4,8 @@ import {random} from '../src/geo.js'
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {shireBoundary} from '../src/shire-boundaries.js'
 import {shireCrown} from '../src/shire-trees.js'
+import {tree} from '../src/flora.js'
+import {planting} from '../src/planting.js'
 
 const origin=[1746055.51,-5028119.34],east=x=>[origin[0]+x,origin[1]]
 function survey(Mesh=Batch,lo=-1,hi=12){
@@ -61,7 +63,7 @@ test('both kinds of hawthorn stay closed, in bounds and continuous across a sect
   }
 })
 
-test('shire crowns retain broadleaf cutouts, a shaded body at every fork and a stable falling mesh',()=>{
+test('every fork of a shire crown has curved leaf cutouts, including the view from underneath',()=>{
   for(const apple of [true,false]){
     const h=apple?4.8:15
     for(const gap of [1.27,h*.81]){
@@ -69,15 +71,39 @@ test('shire crowns retain broadleaf cutouts, a shaded body at every fork and a s
       const trunk=k=>[origin[0]+Math.min(h*.09,gap*.14)*k*k,11+k*h,origin[1]]
       for(const q of [t,layout])shireCrown(q,apple?'shireApple':'shireOak',random(2171),trunk,gap,h,h*.018,0x607536)
       replay(t,layout)
-      closed(t.base)
-      const core=vertices(t.base,T.fieldHedge)
-      assert.ok(core.length>=(apple?8:12)*12)
-      for(const band of ['base','near']){
-        const leaves=vertices(t[band],T.leaf)
-        assert.ok(leaves.length&&leaves.every(v=>v[6]>=0&&v[6]<=1))
-        assert.ok([...core,...leaves].every(([x,y,z])=>Math.hypot(x,z)<gap&&y>=11+Math.min(1.83,h*.396)))
+      // No opaque centre can project below a branch as a solid point.
+      const canopy=vertices(t.base,T.leaf)
+      assert.equal(vertices(t.base,T.bark).length+canopy.length,t.base.n)
+      const bends=canopy.filter(v=>v[6]>0&&v[6]<1&&v[7]>0&&v[7]<1)
+      assert.ok(bends.length>=(apple?8:12)*2)
+      for(const leaves of [canopy,vertices(t.near,T.leaf)]){
+        assert.ok(leaves.length&&leaves.every(v=>v[6]>=0&&v[6]<=1&&v[7]>=0&&v[7]<=1))
+        assert.ok(leaves.every(([x,y,z])=>Math.hypot(x,z)<gap&&y>=11+Math.min(1.83,h*.396)))
       }
       assert.ok(t.base.n<=(apple?700:1060)&&t.near.n<=(apple?960:660))
     }
   }
+})
+
+test('only smaller broadleaves in a village receive the low fans, retaining loot and impact ranges',()=>{
+  const env={biome:'grass'}
+  let seed=0
+  while(seed<64&&planting(env,null,origin,seed,'shireBroad')!=='green')seed++
+  assert.ok(seed<64)
+  function specimen(mode,district){
+    const t={...survey(),fs:[],blocks:[],env,district,seed,roadSpace:()=>true,shadows:[],finds:[],
+      loot(...args){this.finds.push(args)}}
+    assert.ok(tree(t,origin,'sapling',8,mode,false,true))
+    return t
+  }
+  const field=specimen('shireBroad',null),village=specimen('green',{shire:true})
+  const plain=specimen('green',null),outside=specimen('green',{shire:false})
+  assert.deepEqual(village.base.bake(),field.base.bake())
+  assert.deepEqual(outside.base.bake(),plain.base.bake())
+  assert.notDeepEqual(vertices(field.base,T.leaf),vertices(plain.base,T.leaf))
+  replay(field,plain)
+  assert.deepEqual(field.finds,plain.finds)
+  assert.ok(field.solids[0].tree)
+  assert.deepEqual(field.solids,plain.solids)
+  assert.ok(field.base.n<=310&&field.near.n<=424)
 })

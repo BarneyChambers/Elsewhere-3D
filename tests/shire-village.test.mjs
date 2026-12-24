@@ -118,6 +118,39 @@ test('a working kitchen garden keeps its harvest and exact near layout through s
   }
 })
 
+test('a cottage wall on a steep bank beds each coping in its own masonry through a sector cut',()=>{
+  const east=x=>[origin[0]+x,origin[1]]
+  const wall={id:'cottage/return',p:[east(0),east(7.3)],tags:{height:'.82',barrier:'wall'},shire:{kind:'boundary'}}
+  // One cut passes through a stone, the other through a mortar joint.
+  for(const seam of [2.768,2.915])for(const [a,b] of [[0,seam],[seam,7.3]]){
+    const mesh=C=>{
+      const s=survey(C)
+      s.box=[east(a)[0],origin[1]-2,east(b)[0],origin[1]+2]
+      s.owns=p=>p[0]>=s.box[0]&&p[0]<s.box[2]
+      s.h=p=>20+.48*(p[0]-origin[0])
+      shireGarden(s,wall)
+      return s
+    }
+    const s=mesh(Batch),layout=mesh(BatchLayout)
+    assert.equal(s.base.n,layout.base.n)
+    assert.equal(s.near.n,layout.near.n)
+    assert.ok(s.solids.length>2)
+    for(const c of s.solids)assert.ok(c.garden&&c.h<1.54)
+    const {data}=s.near.bake()
+    let top=0,base=0,border=false
+    for(let i=0;i<data.length;i+=STRIDE){
+      if(data[i+8]!==T.dressedStone)continue
+      const x=data[i],y=data[i+1]-s.h(east(x))-.82
+      assert.ok(x>=a-.0001&&x<=b+.0001)
+      if(Math.abs(x-seam)<.0001)border=true
+      if(y<0){base++;assert.ok(Math.abs(y+.054)<.0002)}
+      else{top++;assert.ok(y>.048&&y<.111)}
+    }
+    assert.ok(base&&top)
+    assert.equal(border,seam===2.768)
+  }
+})
+
 test('five-bar field gate opens inwards, preserves the gap and meets the same hedges on the horizon',()=>{
   const t=survey(),posts=[-1,1].map(d=>add(origin,axis,d*1.88))
   fieldGate(t,{posts,shire:{u:axis}})
