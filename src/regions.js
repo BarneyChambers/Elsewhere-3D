@@ -1,3 +1,4 @@
+import {isShire} from '../Elsewhere/src/shires.js'
 import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
@@ -54,7 +55,7 @@ export function cityPlan(lang,terrain,town,key,river=false){
   // their own roof, joinery and shopfront vocabulary, including in snow.
   const chinese=lang==='zh'?(large||metro?'avenue':(port||river)&&!mountain?'wharf':'lane'):undefined
   return {key,lang,family,large,metro,port,hot,humid,arid,frozen,mountain,chinese,
-    name:town?.name,biome:terrain.biome,center:town?.p,radius:town?.r}
+    name:town?.name,biome:terrain.biome,center:town?.p,radius:town?.r,...(isShire(town)&&{shire:true})}
 }
 export function cityAt(w,id,p){
   if(!w?.languageAt)return null
@@ -154,6 +155,7 @@ function approachDistrict({world,paths,box,isles}){
 // concrete slabs as the avenues. A walk alone never creates a census.
 export function streetPaving(tile){
   const city=tile.district||approachDistrict(tile)
+  if(city?.shire||tile.fs?.some(f=>isShire(f)&&f.tags.surface==='paving_stones'))return pavingTypes.stone
   if(city?.lang==='ru'&&city.hot&&!city.frozen)return pavingTypes.panel
   return pavingTypes[tile.district?.family]||0
 }
@@ -183,7 +185,7 @@ export function architecture(w,f,p=centroid(f.p)){
   // get its street treatment. Keep airport, isolated and port sheds separate.
   const works=b==='industrial'||b==='warehouse'
   const quarter=districtFor(t)
-  if(t.aeroway||(works?quarter?.form!=='works':excluded.has(b)))return null
+  if(t['elsewhere:village']==='english'||t.aeroway||(works?quarter?.form!=='works':excluded.has(b)))return null
   const city=cityAt(w,f.id,p)
   if(!city)return null
   const seed=hash(f.id+'/facade',w.s)

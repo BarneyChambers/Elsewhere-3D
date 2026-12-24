@@ -1115,7 +1115,7 @@ export class View {
     fixtureLights(lights,g,active)
     if(active&&burning(g,active.id)){
       const f=active.fittings?.find(f=>f.type==='hearth')
-      if(f)lights.push({kind:'fire',p:f.p,y:active.y+f.h+.12,bounds:active.box,floor:active.y})
+      if(f)lights.push({kind:'fire',p:f.p,y:active.y+(f.plate??f.h)+.12,bounds:active.box,floor:active.y})
     }
     for(const [room,t] of near){
       if(g.time-t.seen>2.7||!g.space.get(room.center)){

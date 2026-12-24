@@ -1,3 +1,4 @@
+import {shireCrown} from './shire-trees.js'
 import {treeHarvest,bushHarvest} from './stock/gathering.js'
 import {planting,leaves,regionalTree} from './planting.js'
 import {bankRegrowth,plantCover,stationAprons} from './ground-cover.js'
@@ -172,6 +173,10 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
     }
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
+  }
+  if(mode==='shireOak'||mode==='shireApple'){
+    shireCrown(tile,mode,r,trunk,gap,h,rad,tint)
+    return finish()
   }
   if(avenue&&decor&&!bare&&russianTree(tile,avenue,mode,trunk,r,h,rad,gap,tint,leafFan))return finish()
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()
@@ -453,7 +458,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       const yard=rearYard(f)
       if(yard)(tile.houseYards??=[]).push(yard)
     }
-    if(t.building||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+    if(t.building||f.shire||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&(t['elsewhere:village']==='english'||['paved','paving_stones','cobblestone','concrete'].includes(t.surface))
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }
@@ -524,11 +529,17 @@ export function vegetation(tile,treesOnly=null,clumps){
       const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
       if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
       const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
-      const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
+      // Grazed paddocks have only occasional trees in the open. The
+      // tall oaks belong to the hedge lines and are separately mapped.
+      const village=area?.tags['elsewhere:village']==='english'
+      const grazed=village&&area.tags.landuse==='meadow'
+      const green=village&&area.tags.landuse==='grass'
+      const tended=green||grazed||village&&kind==='residential'
+      const density=(grazed?.0022:green?.021:woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
       // A mapped wood can straddle a dry sector and a taiga sector.
       // Keep the survey species on both sides, including in the panorama.
       const conifers=woods&&area?.tags.leaf_type==='needleleaved'
-      const style=needles||conifers?'pine':dry?'bare':'broad'
+      const style=village&&!conifers?(grazed||h%3===1?'shireOak':'shireBroad'):needles||conifers?'pine':dry?'bare':'broad'
       if(treesOnly){
         if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
         continue
@@ -552,6 +563,10 @@ export function vegetation(tile,treesOnly=null,clumps){
         }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28,.87,2,clumps)
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
+      }else if(tended){
+        // Greens are kept mown around the seats and pump. Taller meadow
+        // flowers grow in loose drifts, without dry roadside shrubbery.
+        if(!hard&&choice<(grazed?.068:green?.032:.072))weeds(tile,p,r,r(.157,grazed?.36:.237),r(.53,1.05),2,clumps)
       }else if(!hard&&choice<(woods?.31:park?.144:.084)){
         const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays)
         if(r()<.12&&visible){
@@ -563,7 +578,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       // Keep a sample of unoccupied woodland sites without advancing
       // any of the streams for trees, fruit or the aerial survey.
       if(woods&&choice>=.31&&roll(h,95)<.19)gaps.push({p,h,x,z})
-      if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
+      if(!boulders&&!tended&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
     }
   }
   return gaps

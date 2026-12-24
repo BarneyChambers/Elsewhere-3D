@@ -1,3 +1,4 @@
+import {fieldSkyline} from './shire-landscape.js'
 import {islandSample,islandsIn,onIslandShelf} from '../Elsewhere/src/isles.js'
 import {islandSkyline,isleColour} from './isle-skyline.js'
 import {abbeySkyline} from './abbey.js'
@@ -335,6 +336,7 @@ export function panorama(land,origin,res=0,moved){
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
+  if(res)fieldSkyline(fs,origin,elevation,vertex,indices)
   harbourSkyline(fs,land.w.s,origin,centerBox(origin,1640),p=>elevation(p)+(res?0:.65),vertex,indices)
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
@@ -364,7 +366,7 @@ export function panorama(land,origin,res=0,moved){
     if(!res&&d>746**2&&height<6.1)continue
     const plan=cityRoof(f,p,regional,levels),venue=overviewVenue(f,plan,tenants.get(f.id),regional,land.w.s,res)
     const hall=civicBuilding(land.w,f,regional,plan,venue)
-    const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??regional?.c??side(f)
+    const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=hall?.finish.c??venue?.model.wall??plan.shire?.wall??regional?.c??side(f)
     if(plan.accent?.region&&f.p.length===4){
       towerSkyline(f,regional,base,height,levels,origin,detailVertex,indices,fs)
       distantRoof(plan.accent,h,origin,detailVertex,indices)

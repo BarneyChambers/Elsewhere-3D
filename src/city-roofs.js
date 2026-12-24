@@ -207,6 +207,7 @@ function rooftop(f,a,p,plan,levels){
 }
 export function cityRoof(f,p,a,levels){
   const plan=roofPlan(f,p)
+  if(plan.shire)return plan
   const clock=f.campus?.clock
   if(clock){
     // The model's highest finial is 19.56 m above a six metre base.

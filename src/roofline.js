@@ -1,3 +1,4 @@
+import {shireRoof,shireRoofColour,shireSkyline} from './shire-roofs.js'
 import {worksPlan,worksHorizon} from './roof-works.js'
 import {plantSkyline} from './works-roofs.js'
 import {aatRoofKind,aatRoofColour,aatHorizon,radialRoof} from './aat-roofs.js'
@@ -19,6 +20,7 @@ const tiles=[0xa95537,0xac6149,0x934634,0x914633,0x894d3d]
 const metal=[0x535e5b,0x685247,0x414e55,0x665f54,0x425d5a,0x704638]
 export function roofColour(f){
   const t=f.tags
+  if(t['elsewhere:village']==='english')return shireRoofColour(f)
   const local=aatRoofColour(t['roof:material'],f.id)
   if(local!=null)return local
   if(t['roof:material']==='copper')return 0x51736b
@@ -133,12 +135,14 @@ export function roofPlan(f,center=centroid(f.p)){
   if(!plan.main&&!plan.rise&&!church&&!civic(t)&&shape==='flat'){
     plan.utility=worksPlan(f,center,plan.u,extent(center,f))
   }
+  if(t['elsewhere:village']==='english')plan.shire=shireRoof(f,plan)
   return plan
 }
 
 // Six points suffice for either a gable or a hip. Keep the expensive
 // stone trim, hands and louvers in the local tile only.
 export function skyline(plan,base,origin,vertex,indices){
+  if(plan.shire)return shireSkyline(plan,base,origin,vertex,indices)
   const point=(p,y,c,skin,lit)=>skin==='wall'&&plan.finish?.gable!=null?
     vertex(p[0]-origin[0],base+y,p[1]-origin[1],plan.finish.gable,78):
     vertex(p[0]-origin[0],base+y,p[1]-origin[1],c,lit?79:4)

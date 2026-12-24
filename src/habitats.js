@@ -1,4 +1,5 @@
 import {add,dist2,hash,inShape,lane,normal,random,sub,TAU,tileAt,unit,width} from './geo.js'
+import {grazeSites,shireFlock} from './shire-herds.js'
 
 // Distances in metres, gait speeds match the authored in-place cycles.
 function animal(label,focus,radius,walk,trot,shy,feed='graze'){
@@ -46,7 +47,8 @@ export function encounters(d,day,night){
   const base=hash('fauna/'+d.key+'/'+day,d.seed),r=random(base)
   const areas=d.features.filter(f=>f.kind==='area')
   const land=f=>f.tags.landuse||f.tags.natural||f.tags.leisure
-  const fields=areas.filter(f=>farm.has(land(f))),open=areas.filter(f=>cover.has(land(f)))
+  const fields=areas.filter(f=>farm.has(land(f))&&f.tags['elsewhere:village']!=='english')
+  const open=areas.filter(f=>cover.has(land(f)))
   const town=d.rooms.length>6
   const group=(kind,n,p,u=null)=>{
     if(!p)return
@@ -74,7 +76,9 @@ export function encounters(d,day,night){
     if(road)group('hooded-crow',r.int(2,5),road.p,road.u)
   }
   const snowy=cold.has(biome)||d.env.temperature<.29
-  if(fields.length&&r()<.7){
+  const flock=shireFlock(d,areas,day)
+  if(flock)result.unshift(flock)
+  else if(fields.length&&r()<.7){
     const area=r.pick(fields)
     const barn=land(area)==='farmyard'
     const kind=r.pick(barn?['pig','pig','dairy-cow','sheep']:['sheep','sheep','dairy-cow','dairy-cow','pig'])
@@ -113,6 +117,15 @@ export function makeAnimal(kind,p,y,id,group=id){
 }
 export function populate(space,d,plan,animals,limit){
   const {kind,n,p:centre,u,key}=plan,r=random(key),bird=kind==='hooded-crow',bat=kind==='bat'
+  if(plan.meadow){
+    for(const {p,y,id,yaw} of grazeSites(space,d,plan,animals,limit,species[kind].radius,free)){
+      const a=makeAnimal(kind,p,y,id,key)
+      a.sector=d.key;a.meadow=plan.meadow;a.winged=false;a.yaw=yaw
+      if(a.r()<.62)a.action='graze'
+      animals.push(a)
+    }
+    return
+  }
   const span=bird?2.4:domestic(kind)?6.5:4.5
   for(let i=0;i<n&&animals.length<limit;i++){
     const id=hash(String(i),key)

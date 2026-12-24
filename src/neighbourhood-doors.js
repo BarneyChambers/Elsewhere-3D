@@ -1,3 +1,4 @@
+import {shireDoor} from './shire-doors.js'
 import {districtFor} from '../Elsewhere/src/districts.js'
 import {hash,scale} from './geo.js'
 import {Batch,T} from './mesh.js'
@@ -13,6 +14,7 @@ import {boulevardDoor} from './arabian-lobbies.js'
 // Select from the mapped home itself. Preserve specialist doors, leases,
 // ventilation grilles and the openings used by working garage shutters.
 export function districtLeaf(f,rooms){
+  if(f.shireLeaf)return f.shireLeaf
   if(!f.tags||f.metro||f.roller||f.venueLeaf||f.farmLeaf||
     f.shopfront)return
   if(f.store&&f.w===1.83&&!f.entrance){
@@ -45,6 +47,7 @@ const metal=0x2b2625,oldGold=0xac7f42
 // handle sits on the same side as the survivor's hand. Both faces render
 // since the atlas can wind a parcel in either direction.
 export function gateLeaf(kind){
+  if(kind.startsWith('shire/'))return shireDoor(kind)
   if(kind.startsWith('ru/shop/'))return russianShopDoor(kind)
   if(estateLeaves.includes(kind))return estateDoor(kind)
   if(kind.startsWith('ar/boulevard/'))return boulevardDoor(kind)

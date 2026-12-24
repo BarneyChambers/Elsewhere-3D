@@ -4,6 +4,7 @@ import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
 import {alongRun,bathroom,compactBathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
+import {shireHearth} from './shire-interiors-hearth.js'
 import {chairFrame} from './fitted-seats.js'
 import {wantsSafe} from './stock/home-safe.js'
 import {homeStory} from './places.js'
@@ -408,11 +409,22 @@ export function domesticPlan(room,e,grid,overlook){
     room.layout=layout
     room.brief={...room.brief,radial:false}
   }
+  const chimney=room.shire&&!room.level&&room.flueTargets?.length
+  const reservePier=chimney&&!wantsSafe(room)
   let site,p,core
   for(let pass=0;pass<11;pass++){
     room.fittings.length=0
     site=floorSpace(room,e,grid,pass>=7?1.42:undefined)
     p=programme(site,pass)
+    // The chimney breast has just one usable pier. Fit it before furniture
+    // can claim that wall, then retry this exact layout with a clean floor
+    // if the breast prevents a reachable bed, kitchen or washstand.
+    if(pass===0&&reservePier&&shireHearth(site)){
+      core=essentials(site,p)
+      if(core)break
+      room.fittings.length=0
+      site=floorSpace(room,e,grid)
+    }
     core=essentials(site,p)
     if(core)break
   }
@@ -453,5 +465,7 @@ export function domesticPlan(room,e,grid,overlook){
   // a bed, change a saved drawer key or block the way to another fitting.
   if(wantsSafe(room))alongRun(site,'gunSafe',[.52,.38,.68],entrance,
     {height:.68,pad:.06,step:.27,attempts:16})
+  // In the few houses assigned a safe, give it the usual choice of wall.
+  if(chimney&&!reservePier)shireHearth(site)
   return stash
 }

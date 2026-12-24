@@ -1,6 +1,7 @@
 import {keyText} from './control-labels.js'
 import {dist,dist2,hash,readableDistance,roll,tileAt} from './geo.js'
 import {domestic,populate,species} from './habitats.js'
+import {homeMeadow} from './shire-herds.js'
 import {button,esc} from './icons.js'
 
 // Ambient herds use unsigned 32-bit IDs. A family has a permanent tag in
@@ -118,9 +119,10 @@ export function streamFamilies(g,animals,capacity){
         if(replace<0)continue
       }
       // A narrow paddock or a new shelter can obstruct the first ten choices.
+      const meadow=row.kind!=='pig'&&homeMeadow(sector,row.home)
       for(let attempt=0;attempt<3&&animals.length===n;attempt++){
         const key=attempt?hash('pen/'+attempt,row.id):row.id
-        populate(g.space,sector,{kind:row.kind,n:1,p:row.home,key},animals,n+1)
+        populate(g.space,sector,{kind:row.kind,n:1,p:row.home,key,meadow},animals,n+1)
       }
       a=animals[n]
       if(!a)continue

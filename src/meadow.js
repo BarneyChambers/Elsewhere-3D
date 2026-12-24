@@ -188,6 +188,7 @@ void main(){
  vec2 mapXZ=root+modelMatrix[3].xz+shift;
  // Keep the dark grooves visible through the short, dry crop remains.
  int code=int(round(cover.b*255.));
+ bool swath=kind==1&&band==255.&&code>=132&&code<140;
  bool farm=kind==10&&band==255.&&code>=112&&code<128;
  if(kind==10&&furrow(mapXZ,farm?code:128)<(farm?.18:.4)+.22*r.y)return;
  float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
@@ -217,6 +218,7 @@ void main(){
  if(kind==18)height*=1.66;
  if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
  if(kind==12)height*=.35;
+ if(swath)height*=code<136?.303:.71+.31*tuft;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
  vec2 site=root+across*.071;
@@ -243,6 +245,7 @@ void main(){
  if(kind==19)wilt=mix(.96,mix(wilt,.57+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
  vec3 dye=kind==10?straw*vec3(.88,.79,.74):mix(green,straw,wilt);
  if(farm)dye=code<120?mix(straw,vec3(.83,.692,.303),h*tuft):mix(green,vec3(.64,.713,.227),h*tuft);
+ if(swath)dye=mix(green*vec3(.932,1.13,.831),straw,code<136?.057:wilt*(.28+.15*float(code-136)));
  keepTint=kind==10?1.:ice;
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);

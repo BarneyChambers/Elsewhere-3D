@@ -83,6 +83,7 @@ export function placeSign(tile,f){
 }
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
+  if(t.place&&t['elsewhere:village']==='english')return
   if(f.viewing)return observationTower(tile,f)
   if(f.lift)return
   if(t.waterway==='waterfall'){
@@ -206,7 +207,7 @@ export function siteFeature(tile,f){
       // harvest and plant variation everywhere else along the row.
       const paved=onApron(tile,a)
       if(d===10&&!paved){
-        if(!tree(tile,a,id+x+'/'+z,4.1,'broad',true))continue
+        if(!tree(tile,a,id+x+'/'+z,4.1,t['elsewhere:village']==='english'?'shireApple':'broad',true))continue
       }else if(!cropSpace(tile,a,d===10?4.1:6))continue
       else if(d!==10&&t.landuse!=='farmland')bush(tile,a,r,1.16)
       if(r()<.044&&!paved){

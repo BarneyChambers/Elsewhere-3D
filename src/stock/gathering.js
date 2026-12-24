@@ -17,6 +17,7 @@ export function fieldHarvest(f,seed,point,grain){
   if(land==='vineyard')return 'grapes'
   // Distance from the equator at the first vertex keeps the choice
   // stable even if the orchard crosses a latitude band or a sector.
+  if(land==='orchard'&&f.tags['elsewhere:village']==='english')return 'apple'
   if(land==='orchard')return pick(Math.abs(f.p[0][1])<3000000?warm:temperate,f.id,seed)
   if(land==='farmland'){
     if(Object.hasOwn(lowlands,variety))return lowlands[variety]

@@ -1,3 +1,4 @@
+import {distantTurf} from './shire-landscape.js'
 import {planting,leaves} from './planting.js'
 import {plantedTree} from './chinese-trees.js'
 import {roadEdge} from './road-edge.js'
@@ -65,7 +66,7 @@ function colour(f){
   if(f.delta)return {marsh:'#6d844f',levee:'#9a9d5c',barrier:'#ddc697',dune:'#c7ae79'}[f.delta.kind]
   if(f.polder?.kind==='crop')return {wheat:'#b99a58',rapeseed:'#c3af44',sugar_beet:'#6e8a48',flax:'#718777',potato:'#8c9041',barley:'#b19c58'}[t.crop]
   if(f.polder?.kind==='isle'||f.polder?.kind==='quay')return '#9d927e'
-  if(m===mats.grass)return district[hash(f.id)%district.length]
+  if(m===mats.grass)return distantTurf(f)??district[hash(f.id)%district.length]
   if(m===mats.field)return farmland[hash(f.id)%farmland.length]
   if(m===mats.leaves)return '#5e6240'
   return tones[m]
@@ -112,7 +113,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)
       if(fill&&t.aeroway!=='aerodrome'){
-        const natural=!f.polder&&softGround(t)!==undefined
+        const natural=!f.polder&&!t['elsewhere:village']&&softGround(t)!==undefined
         if(natural&&!soft){
           const layer=land.coverSheet??=new OffscreenCanvas(size,size)
           soft=layer.getContext('2d')
@@ -127,6 +128,12 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
       if(f.canyon){
         if(dryWash(f))stroke(path(f,o),width(t),'#c8a77a')
         else if(f.canyon.part==='trail')stroke(path(f,o),1.6,'#e0c296')
+        continue
+      }
+      if(f.shire?.kind==='boundary'){
+        const p=path(f,o),live=t.barrier==='hedge'
+        stroke(p,f.shire.field?4.3:1.4,'rgba(32,41,22,.34)')
+        stroke(p,live?f.shire.field?1.9:.89:.51,live?'#475728':'#938570')
         continue
       }
       const col=lineColour(t,f.roadSurface)
@@ -213,7 +220,9 @@ export function canopy(land,fs,origin,radius=704){
         }
         for(const f of sector)if(f.kind==='point'&&f.tags.natural==='tree'&&inside(f.p[0],box)){
           const h=hash(f.id,w.s)
-          emit(f.p[0],parseFloat(f.tags.height)||6+h%5,f.tags.leaf_type==='needleleaved'?'pine':'broad',h)
+          const mode=f.shire?.kind==='tree'?(f.tags.genus==='Malus'?'shireApple':'shireOak'):
+            f.tags.leaf_type==='needleleaved'?'pine':'broad'
+          emit(f.p[0],parseFloat(f.tags.height)||6+h%5,mode,h)
         }
         vegetation(tileData,emit)
         if(cache.size>=640)cache.delete(cache.keys().next().value)

@@ -1,8 +1,8 @@
 {
-  "generator": "484846db7a13e6cd29e5d244aad359c179d28e4ad96a143c6309ea3e2e18f907",
+  "generator": "5e3ad17e4ea313bd23235a5d8eda946380f8d27d023c7cd1cd29eac778638013",
   "worldFormat": "elsewhere.world/1",
   "format": "elsewhere3d/2",
   "previous": "original-viewer",
   "local": "separate-copy",
-  "review": "Recovered harbour streets, dry frontages, school halls and park access can change former roads and lots. A new local copy checks the survivor or occupied vehicle against the new map before its first save. Some commercial blocks in Chinese, Russian and Arabic cities change their footprints, floors and window addresses. Earlier roundabout changes can also move streets, footpaths, nearby plots and parking. Keep native backups with their original build. Open older local runs only as separate copies, then check the player, nearby supplies and parked vehicles. The save schema is unchanged. Multiplayer peers need matching builds. Navigation can now store the route request and cursor. Resuming regenerates directions. Alternate lake stages use a separate atlas-only schema."
+  "review": "English villages can realign lanes, replace workplaces and plots, alter roofs, doors and window keys, and add walls and bridges. Check survivors, shelters, stock and vehicles when recovering these areas. Recovered harbour streets, dry frontages, school halls and park access can change former roads and lots. A new local copy checks the survivor or occupied vehicle against the new map before its first save. Some commercial blocks in Chinese, Russian and Arabic cities change their footprints, floors and window addresses. Earlier roundabout changes can also move streets, footpaths, nearby plots and parking. Keep native backups with their original build. Open older local runs only as separate copies, then check the player, nearby supplies and parked vehicles. The save schema is unchanged. Multiplayer peers need matching builds. Navigation can now store the route request and cursor. Resuming regenerates directions. Alternate lake stages use a separate atlas-only schema."
 }

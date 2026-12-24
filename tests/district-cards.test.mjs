@@ -18,8 +18,8 @@ import {openAlbum,browseAlbum,galleryHTML,savedTrip} from '../src/postcards.js'
 
 const cards=districtCards()
 test('each district has six distinct night and day pairs with a real visit and offline photographs',async()=>{
-  assert.deepEqual([...new Set(cards.map(c=>c.lang))],['zh','ru','ar'])
-  for(const lang of ['zh','ru','ar'])assert.equal(cards.filter(c=>c.lang===lang).length,6)
+  assert.deepEqual([...new Set(cards.map(c=>c.lang))],['zh','ru','ar','en'])
+  for(const lang of ['zh','ru','ar','en'])assert.equal(cards.filter(c=>c.lang===lang).length,6)
   const frames=new Set(),keys=new Set(),points=new Set()
   for(const card of cards){
     const {lang,id,street,town,region,title,text}=card
@@ -39,8 +39,8 @@ test('each district has six distinct night and day pairs with a real visit and o
       assert.deepEqual(openAlbum({postcard:key},[],cards),{card:'club',survival:false,district:id,midnight:night})
     }
   }
-  assert.equal(points.size,18)
-  assert.equal(frames.size,36)
+  assert.equal(points.size,24)
+  assert.equal(frames.size,48)
   assert.deepEqual(keys,new Set(districtVisits.keys()))
   assert.equal(visitRun('market-ru-night-night'),undefined)
   assert.equal(savedTrip({postcard:'metro-ar?seed=x'},[],cards),undefined)

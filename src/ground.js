@@ -1,3 +1,4 @@
+import {turfGrade} from './shire-landscape.js'
 import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,inShape,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,basis} from './geo.js'
 import {blendApproaches,refuge} from './roundabout-paving.js'
 import {roadEdge,gravelPixels} from './road-edge.js'
@@ -16,7 +17,7 @@ import {paintBanks} from './waterscapes.js'
 import {paintFormations} from './geomorphology.js'
 import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
-import {roadMaterials,roadSurface} from './road-profile.js'
+import {roadMaterials,roadSurface,villageLane} from './road-profile.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
@@ -34,7 +35,8 @@ const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,san
 // Five material bits and three guard bits for resolving antialiased edges.
 export const groundInk=m=>m*8+4
 const groundColor=(m,a=195,line=0)=>'rgb('+groundInk(m)+','+Math.round(a)+','+Math.round(128-line*.497)+')'
-export const roadInk=(t,surface)=>!street(t)&&t.highway!=='track'?paving:roadMaterials[surface||roadSurface(t)]
+export const roadInk=(t,surface)=>!street(t)&&t.highway!=='track'&&
+  !(t['elsewhere:village']==='english'&&t.surface==='fine_gravel')?paving:roadMaterials[surface||roadSurface(t)]
 export function groundType(t){
   if(t.water||t.natural==='water')return sea
   if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
@@ -117,6 +119,16 @@ function curve(ctx,f,p,stage,o){
   const m=t.railway?rail:t.man_made==='pier'?timber:
     t.man_made==='breakwater'?rock:t.waterway?sea:roadInk(t,f.roadSurface)
   if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
+  if(villageLane(t)&&m<27){
+    // One continuous unpainted surface from verge to verge. A little
+    // silt gathers in the channels at the edges of the worn crown.
+    if(stage===1){
+      stroke(ctx,p,m,w,163)
+      stroke(ctx,p,m,w-.24,187)
+      stroke(ctx,p,m,w-.71,197)
+    }
+    return
+  }
   if(stage===0){
     const edge=roadEdge(f)
     if(edge.walk){
@@ -301,7 +313,7 @@ function paintJunctions(ctx,junctions,o){
   ctx.lineCap='butt'
   for(const j of junctions){
     if(j.circle){paintRoundabout(ctx,j,o);continue}
-    const m=roadMaterials[j.surface]
+    const m=roadMaterials[j.surface],village=j.arms.every(a=>a.village)
     for(const c of j.corners){
       const arc=path(c,o)
       if(c.walkA||c.walkB){
@@ -315,7 +327,7 @@ function paintJunctions(ctx,junctions,o){
         ctx.fillStyle=groundColor(paving,202)
         ctx.fill(path({kind:'area',p:c.p.concat(outer.reverse())},o))
         stroke(ctx,arc,paving,.61,236)
-      }else stroke(ctx,arc,mud,.88,155)
+      }else if(!village)stroke(ctx,arc,mud,.88,155)
     }
     ctx.fillStyle=groundColor(m,199)
     ctx.fill(path({kind:'area',p:j.p},o))
@@ -550,7 +562,7 @@ export function resolveSurface(data,res,tile,dryEdge,walk=false){
 function dryRoadEdges(tile,res,base,roads,features){
   if(base===sea||tile.canyonBeds?.length)return
   const edges=[],streams=[],pools=[]
-  for(const [f] of roads)if(roadEdge(f).gravel){
+  for(const [f] of roads)if(roadEdge(f).gravel||villageLane(f.tags)){
     const half=width(f.tags)*.5,ink=groundInk(roadInk(f.tags,f.roadSurface))
     segments(f,pad(tile.box,half+1),(a,b)=>edges.push({a,b,half,ink}))
   }
@@ -841,6 +853,9 @@ export function paint(tile,res=1024) {
       // Keep hard edges on constructed surfaces and water. Natural parcels
       // share the underlying cover field and have no per-polygon tint seam.
       ctx.fillStyle=!plan&&softGround(t)!==undefined?groundColor(tile.cover?mats.blend:m):groundColor(plan?paving:m,178+(hash(f.id)%31))
+      if(m===grass&&!plan&&t['elsewhere:village']==='english'){
+        ctx.fillStyle='rgb('+groundInk(grass)+',197,'+(132+turfGrade(f))+')'
+      }
       if(m===field&&!plan&&t.landuse==='farmland'&&!f.polder){
         ctx.fillStyle='rgb('+groundInk(field)+','+(178+hash(f.id)%31)+','+fieldCode(f,tile.seed)+')'
       }
@@ -910,6 +925,18 @@ export function paint(tile,res=1024) {
   for(const apron of tile.shopAprons||[]){
     ctx.fillStyle=groundColor(paving,191)
     ctx.fill(path(apron,o))
+  }
+  // Silt collects where the grass meets the lane, following its taper.
+  // Paved paths paint over the bank, even in the corner of a dirt drive.
+  if(tile.shireEarth?.length){
+    ctx.fillStyle=groundColor(soil,157)
+    ctx.fill(path({kind:'area'},o,tile.shireEarth))
+  }
+  // The same runs support the dressed stones, suppress meadow blades,
+  // and retain a paved footprint when the close detail streams out.
+  for(const walk of tile.shireWalks||[]){
+    ctx.fillStyle=groundColor(paving,145)
+    ctx.fill(path(walk,o))
   }
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges]){
@@ -990,7 +1017,7 @@ export function paint(tile,res=1024) {
   }
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
-  const walk=roads.some(([f])=>roadEdge(f).walk)
+  const walk=!!tile.shireWalks?.length||roads.some(([f])=>roadEdge(f).walk)
   const mask=resolveSurface(groundMask(ctx,res,walk),res,tile,
     dryRoadEdges(tile,res,baseMaterial,roads,sorted),walk)
   blendApproaches(mask,res,tile)

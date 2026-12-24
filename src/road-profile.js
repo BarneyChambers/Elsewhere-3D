@@ -27,6 +27,8 @@ export function roadSurface(t){
 }
 export const isLooseRoad=(t,surface)=>roadMaterials[surface||roadSurface(t)]>=27
 export const canStripe=t=>roadMaterials[roadSurface(t)]<24
+export const villageLane=t=>t['elsewhere:village']==='english'&&
+  ['primary','secondary','tertiary','unclassified','residential','living_street','service'].includes(t.highway)
 
 // Weight by street role. Even minor town streets get distinct finishes.
 // A bridge, its approaches and sections split by speed limits stay together.
@@ -37,8 +39,12 @@ const shared=['paving_stones','paving_stones','brick','cobblestone']
 const minor=['worn_asphalt','concrete','brick','cobblestone','paving_stones','gravel','compacted','patched_asphalt']
 const country=['asphalt','worn_asphalt','chipseal','chipseal','patched_asphalt','compacted','gravel','fresh_asphalt']
 const farm=['gravel','compacted','dirt','dirt','clay','sand']
+const village=['worn_asphalt']
 function finish(t){
   const h=t.highway
+  // Follow the weathered macadam over each survey cut and bridge deck.
+  // Leave mapped setts, gravel paths and compacted drives as specified.
+  if(villageLane(t))return roadSurface(t)==='asphalt'?village:undefined
   if(h==='track'&&(!t.surface||['ground','earth','unpaved'].includes(t.surface)))return farm
   if(h==='living_street'&&t.surface==='paving_stones')return shared
   if(t.surface&&t.surface!=='asphalt'&&t.surface!=='paved')return

@@ -4,6 +4,8 @@ import {placeKind} from './places.js'
 // The first floor above a shop can be a flat or a continuation of the
 // business. Taller live/work buildings have homes above the working floors.
 export function upstairsUse(base,level){
+  // The village shopkeeper lives over the shop, including the publican.
+  if(base.shire&&base.store&&!base.hall)return null
   if(base.abbey)return base.business
   if(base.campus&&base.campus!=='residence')return base.business
   const kind=placeKind(base)

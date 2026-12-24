@@ -22,7 +22,13 @@ const streets=[
   ['square-ar','برج الرمل','شارع الاستقلال',-107963.13976,-6644112.02806,1.977222,-0.231781],
   ['souk-ar','بئر الجبل','شارع تل الزيتون',-12171400.223192,3331055.699936,-2.796702,-0.243875],
   ['metro-ar','رأس الورد','درب روضة الربيع',18746448.176443,-11164721.273986,-0.206961,-0.083283,'Elsewhere'],
-  ['terrace-ar','سوق السرو','شارع دار الصفا',1524316.862143,-11834542.035627,1.366008,-0.120597,'Halcyon']
+  ['terrace-ar','سوق السرو','شارع دار الصفا',1524316.862143,-11834542.035627,1.366008,-0.120597,'Halcyon'],
+  ['village-en','Goldstead','Winstead Way',-8496.839482,154435.855328,-1.776563,-.075049,'Poppy'],
+  ['thatch-en','Langbury','The Limes',-120956.274799,15696.231989,1.550409,-.174533,'Halcyon'],
+  ['parish-en','Hencastle','The Batch',-86872.396345,28046.199874,-.48385,-.154259,'Halcyon'],
+  ['inn-en','Northead','Westwall Road',-122059.025911,15.276936,-1.962768,-.191986,'Halcyon'],
+  ['bridge-en','Goldley','Church Lane',-2891.464747,-72679.952656,-.697815,-.034907,'Halcyon'],
+  ['green-en','Longfell','Brierstone Road',-19439.968934,20115.444743,-1.568945,-.069813,'Willow']
 ]
 export const districtVisits=new Map()
 for(const [visit,town,street,x,z,yaw,pitch,seed=defaultSeed] of streets){

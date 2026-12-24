@@ -6,6 +6,16 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 The [regional architecture roadmap](Regional-architecture.md) describes the planned rebuild of Chinese, Russian and Arabic-language districts. It includes measured city samples and tests for skyline visibility.
 
+## English countryside
+
+Open **Postcards → Districts → English villages**. Each walk offers noon or midnight and starts in its own Exploration save. To reach another village in the same world, open **World atlas → Places → English villages**. Use the Nearby search for a route closer to your current position.
+
+These villages grow in the [shared atlas](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md#english-countryside). Small inland settlements need a European landscape and the Atlantic English naming profile. The cutoffs are 500 residents and a 315 m founding radius. The village overlays the local climate, so rain, winter cover, hill grades and stream levels still follow the world around it.
+
+Cottages follow the oldest lane and keep their lot numbers. Look for open gates, kitchen gardens and apple trees behind the houses. Some village shops have a pillar box outside, and a projecting sign marks the inn. A churchyard needs room for a nave and a clear approach. The stone arches only occur where a local road actually crosses a suitable stream or river.
+
+For the source of the [six arrivals](../src/district-visits.js), follow the streets in the standalone atlas with the same seed and coordinates. [The village tests](../tests/shire-village.test.mjs) compare the street plan to the game, including working doors, broken casements and harvests. [The bridge checks](../tests/shire-bridge.test.mjs) cover the road deck and swimming clearance.
+
 ## Geomorphology
 
 Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.

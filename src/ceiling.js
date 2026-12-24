@@ -6,7 +6,7 @@ import {metal,steel,ivory} from './fitting-tools.js'
 
 // Intersect a family of parallel lines with the actual ceiling polygon. The
 // even/odd spans exclude stair voids, atria and the missing part of L plans.
-function crossSections(room,axis,pitch,offset,emit){
+export function crossSections(room,axis,pitch,offset,emit){
   const [x,z]=room.box
   const origin=[(x+room.box[2])/2,(z+room.box[3])/2],v=normal(axis)
   const frame=basis(origin,axis)

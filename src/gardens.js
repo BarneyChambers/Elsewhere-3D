@@ -379,11 +379,13 @@ export function gardens(tile){
   const moves=[],decks=[]
   tile.yardSpace=[]
   for(const f of tile.fs)if(f.kind==='area'){
+    if(f.tags['elsewhere:village']==='english')continue
     if(f.tags.landuse==='religious')grounds(tile,f)
     else if(f.tags.leisure==='park')parkCourt(tile,f)
   }
   for(const d of tile.doors){
-    if(tile.ids.get(d.id)?.split||tile.ids.get(d.id)?.ghost)continue
+    const f=tile.ids.get(d.id)
+    if(f?.split||f?.ghost||f?.tags['elsewhere:village']==='english')continue
     const g=plot(tile,d)
     if(!g)continue
     if(!d.fittedPortal)portico(tile,g,d)
