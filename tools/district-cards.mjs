@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {districtVisits} from '../src/district-visits.js'
 
-const regions={zh:'Chinese',ru:'Russian',ar:'Arabic'}
+const regions={zh:'Chinese',ru:'Russian',ar:'Arabic',en:'English villages'}
 const captions=[
   ['district-zh','Three crowns','Look straight up from the corner. The nearest towers step back in tiers while the one across the street ends in a point.'],
   ['skyline-zh','Glass avenue','Follow the blue glass down the avenue. The brick houses at the crossing give way to a wall of towers.'],
@@ -26,7 +26,14 @@ const captions=[
   ['square-ar','Friday square','Two slender minarets frame a turquoise dome. Cross the square for a closer look at the arches below it.'],
   ['souk-ar','Wind tower','Look above the shops for a square tower with open sides. A much taller neighbour rises behind it.'],
   ['metro-ar','Metro stairs','Look for the blue sign at the stairwell. Follow the arrows down to the platforms beneath the glass buildings.'],
-  ['terrace-ar','Blue doorway','Find the blue door beside a flowering vine. Look for the little shaded terrace on the roof.']
+  ['terrace-ar','Blue doorway','Find the blue door beside a flowering vine. Look for the little shaded terrace on the roof.'],
+
+  ['village-en','Rose cottages','Follow the bend past the roses. Look for timber porches and clay chimney pots above the thatch.'],
+  ['thatch-en','Under the eaves','Follow the hedge to the green door. The straw curves up over the little windows in the roof.'],
+  ['parish-en','The parish clock','Take the path across the grass. Look up at the clock below the battlements, then find the headstones beside the church.'],
+  ['inn-en','The White Hart','Look for the red telephone box beneath the inn sign. Pairs of dormers break the line of the slate roof.'],
+  ['bridge-en','Church Lane bridge','Walk along the bank under the willow. Three stone arches carry the lane across the water.'],
+  ['green-en','The village pump','Follow the path between the benches to the iron hand pump. Turn back for a view across the green.']
 ]
 const dir=fileURLToPath(new URL('../assets/postcards/districts/',import.meta.url))
 const photo=key=>join(dir,key+'.webp')

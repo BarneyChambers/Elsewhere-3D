@@ -17,7 +17,7 @@ import {paintBanks} from './waterscapes.js'
 import {paintFormations} from './geomorphology.js'
 import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
-import {roadMaterials,roadSurface,villageLane} from './road-profile.js'
+import {roadMaterials,roadSurface,villageLane,villageTarBlue} from './road-profile.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
@@ -34,6 +34,7 @@ const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,san
 // dark blue values represent ivory and light blue values represent gold.
 // Five material bits and three guard bits for resolving antialiased edges.
 export const groundInk=m=>m*8+4
+const macadamLine=(128-villageTarBlue)/.497
 const groundColor=(m,a=195,line=0)=>'rgb('+groundInk(m)+','+Math.round(a)+','+Math.round(128-line*.497)+')'
 export const roadInk=(t,surface)=>!street(t)&&t.highway!=='track'&&
   !(t['elsewhere:village']==='english'&&t.surface==='fine_gravel')?paving:roadMaterials[surface||roadSurface(t)]
@@ -123,9 +124,20 @@ function curve(ctx,f,p,stage,o){
     // One continuous unpainted surface from verge to verge. A little
     // silt gathers in the channels at the edges of the worn crown.
     if(stage===1){
-      stroke(ctx,p,m,w,163)
-      stroke(ctx,p,m,w-.24,187)
-      stroke(ctx,p,m,w-.71,197)
+      // Keep the registered surface for tyres and snow but use a finer,
+      // rolled aggregate. Keep this pigment through all overlaid strokes.
+      const macadam=m===roadMaterials.worn_asphalt?macadamLine:0
+      stroke(ctx,p,m,w,163,macadam)
+      stroke(ctx,p,m,w-.24,187,macadam)
+      stroke(ctx,p,m,w-.71,197,macadam)
+      if(macadam&&w>4){
+        // Faint wheel paths where the traffic wears the lighter chips.
+        // The centre is still one continuous piece of unmarked tarmac.
+        stroke(ctx,p,m,w*.81,190,macadam)
+        stroke(ctx,p,m,w*.65,199,macadam)
+        stroke(ctx,p,m,w*.34,189,macadam)
+        stroke(ctx,p,m,w*.18,196,macadam)
+      }
     }
     return
   }
@@ -329,9 +341,10 @@ function paintJunctions(ctx,junctions,o){
         stroke(ctx,arc,paving,.61,236)
       }else if(!village)stroke(ctx,arc,mud,.88,155)
     }
-    ctx.fillStyle=groundColor(m,199)
+    const macadam=village&&m===roadMaterials.worn_asphalt?macadamLine:0
+    ctx.fillStyle=groundColor(m,199,macadam)
     ctx.fill(path({kind:'area',p:j.p},o))
-    for(const c of j.corners)stroke(ctx,path(c,o),m,.33,136)
+    for(const c of j.corners)stroke(ctx,path(c,o),m,.33,136,macadam)
     for(const [index,a] of j.arms.entries()){
       const centre=sub(a.origin||j.centre,o)
       let point=basis(centre,a.u)

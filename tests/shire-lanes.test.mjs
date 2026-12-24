@@ -5,7 +5,7 @@ import {area,centerBox,dist,inShape,inside,line,linedRoute,polygon,rect,tileAt,w
 import {Batch,BatchLayout,STRIDE,T} from '../src/mesh.js'
 import {planJunctions} from '../src/junctions.js'
 import {groundInk,paint,roadInk} from '../src/ground.js'
-import {roadMaterials,roadSurface,surfaceRoads} from '../src/road-profile.js'
+import {roadMaterials,roadSurface,surfaceRoads,villageTarBlue} from '../src/road-profile.js'
 import {roadContact} from '../src/road-grip.js'
 import {villageVerge} from '../src/shire-lanes.js'
 import {parkedOn,ways} from '../src/streets.js'
@@ -182,5 +182,7 @@ test('the lane, real T-junction and bridge share unmarked surface ink, even on a
   paint({origin,box,fs,junctions,riverDecks:new Map([['bridge',true]]),env:{biome:'grass'},shadows:[]},16)
   const ink=groundInk(roadMaterials.worn_asphalt)
   assert.equal(inks.filter(v=>v.width===7.2).length,2)
-  assert.ok(inks.every(v=>v.ink.startsWith('rgb('+ink+',')&&v.ink.endsWith(',128)')&&!v.dash.length))
+  assert.ok(inks.every(v=>v.ink.startsWith('rgb('+ink+',')&&v.ink.endsWith(','+villageTarBlue+')')&&!v.dash.length))
+  // Even two rounded passes cannot cross into neutral road ink.
+  assert.ok(villageTarBlue+2<128-2)
 })

@@ -27,6 +27,9 @@ export function roadSurface(t){
 }
 export const isLooseRoad=(t,surface)=>roadMaterials[surface||roadSurface(t)]>=27
 export const canStripe=t=>roadMaterials[roadSurface(t)]<24
+// Blue stores line coverage on marked roads. On an unmarked village
+// surface leave room either side of the code for canvas rounding.
+export const villageTarBlue=122
 export const villageLane=t=>t['elsewhere:village']==='english'&&
   ['primary','secondary','tertiary','unclassified','residential','living_street','service'].includes(t.highway)
 

@@ -86,5 +86,8 @@ In **Postcards → Districts**, choose a region and a photograph. **Show midnigh
 | Chinese | [Follow the path to a pavilion in 清陵](http://127.0.0.1:4173/?visit=pavilion-zh) | [Look up from the foot of the glass towers in 高湾](http://127.0.0.1:4173/?visit=district-zh-night) |
 | Russian | [Look for dates above the merchants’ windows in Степанино](http://127.0.0.1:4173/?visit=avenue-ru) | [Find the clock above the market stalls in Липовский](http://127.0.0.1:4173/?visit=market-ru-night) |
 | Arabic | [Cross the square by the mosque in برج الرمل](http://127.0.0.1:4173/?visit=square-ar) | [Walk towards the towers from the bridge in بئر الجبل](http://127.0.0.1:4173/?visit=skyline-ar-night) |
+| English villages | [Stand beneath the willow at Goldley’s three-arch bridge](http://127.0.0.1:4173/?visit=bridge-en) | [Walk to the lit parish clock at Hencastle](http://127.0.0.1:4173/?visit=parish-en-night) |
 
-The [street register](../src/district-visits.js) gives the seed, town, starting point and viewing angle for all eighteen walks. The album uses [paired photographs from the game](../tools/district-cards.mjs).
+The [street register](../src/district-visits.js) gives the seed, town, starting point and viewing angle for all 24 walks. The album uses [paired photographs from the game](../tools/district-cards.mjs).
+
+The other four [English countryside](Geography.md#english-countryside) walks start on [Greenham Avenue in Goldstead](http://127.0.0.1:4173/?visit=village-en), by [Langbury’s thatched cottages](http://127.0.0.1:4173/?visit=thatch-en), outside [the White Hart in Northead](http://127.0.0.1:4173/?visit=inn-en) and on [Longfell’s village green](http://127.0.0.1:4173/?visit=green-en).

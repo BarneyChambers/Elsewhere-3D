@@ -10,6 +10,7 @@ import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {fasciaBeam,fasciaSpill} from './shop-light.js'
+import {villageTarBlue} from './road-profile.js'
 import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
@@ -1436,6 +1437,9 @@ void main(){
  int subcell=groundRed&7;
  int turfGrade=m==1?meadowCode:-1;
  bool villageTurf=m==1&&riverMeadow;
+ // Antialiased wheel paths can round the same blue value up or down
+ // during source-over blending. Keep the finish continuous across them.
+ bool laneTar=m==21&&band==255.&&abs(inkCell.b*255.-${villageTarBlue}.)<2.5;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
     (m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    vec3 blend=walkBlend(st,size);
@@ -1460,6 +1464,13 @@ void main(){
    if(m==20){
      // New bitumen still has a blue-black binder over its aggregate.
      albedo=mix(albedo,vec3(.127,.144,.164),.42)*.81;
+   }else if(laneTar){
+     // A compact base scatter and light aggregate in the wheel paths.
+     // Leave the broad white scuffing for heavily worn urban asphalt.
+     float chips=(fine.g-.226)*.387+(grit-.07)*.41;
+     float polish=(tar.r-.257)*.438+(coarse.r-.35)*.288+(broad-.232)*.279;
+     vec3 sealed=vec3(.306,.31,.311)*(.99+chips+polish);
+     albedo=mix(sealed,albedo,.128);
    }else if(m==21){
      float rub=smoothstep(.31,.61,coarse.r+.49*grit+.61*broad);
      albedo=mix(albedo,vec3(.36,.348,.332),.145+.328*rub);
@@ -1498,9 +1509,9 @@ void main(){
    float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);
    float spots=m==14?.0:(film*.71+.055+.15*wet)*(m==20?1.12:m==23?.65:1.);
    spec=(.1+spots)*wet;
-   albedo*=1.-spots*.33;
+   albedo*=1.-spots*(laneTar?.076+.254*wet:.33);
    vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*.048,0.).xy-.5)*(.005+.009*rain);
-   n=normalize(n+vec3(warp.x*6.,0.,warp.y*6.));
+   n=normalize(n+vec3(warp.x,0.,warp.y)*(laneTar?3.18:6.));
    reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
  }else if(m==3||m==13||m==11){
    spec=wet*.12;
@@ -1912,7 +1923,7 @@ void main(){
  // road paint would draw a dotted line around the last dry texel.
  float marking=((band==255.&&mask.a<.999?inkCell.b:mask.b)-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&!villageTurf&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&!villageTurf&&!laneTar&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.
