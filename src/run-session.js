@@ -1,6 +1,6 @@
 import {mapChanged,runId,backupNotice,gameFormat,exportRun,requireGameWorld} from './saves.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
-import {checkpointName} from './save-status.js'
+import {bankChoice,checkpointName} from './save-status.js'
 import {failureCode} from './runtime.js'
 import {validateSurvivor} from './survivor-save.js'
 
@@ -136,15 +136,16 @@ export function copyRun(saved){
   return copy
 }
 
-// Keep the old floor identity for this load and its retries only. A lock
-// conflict or a second copy of a matching map needs an ordinary resume.
-export function copyStart(source){
-  // Vehicle restoration can settle the driver, passenger and hitch before
-  // the street checks finish. Keep the input intact even if loading fails.
+// Sector activation settles vehicles and supplies onto the new ground
+// before recovery runs. Keep their original heights for this load and its
+// retries only. Neither a failed load nor a new save may mutate the source.
+export function copyStart(source,findBank=true){
   const changed=mapChanged(source)
-  const saved=copyRun(changed&&source.driving?structuredClone(source):source)
+  const saved=copyRun(changed?structuredClone(source):source)
+  const car=source.driving&&source.vehicles?.[source.driving]
   return {seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,
-    mapCopy:changed&&{floor:source.floor?.id}}
+    mapCopy:changed&&{floor:source.floor?.id,vehicleY:car?.y,trailerY:source.caravans?.[car?.tow]?.y,
+      findBank:findBank&&bankChoice(source),drops:source.drops}}
 }
 
 // Only a local slot carries the map revision recorded by Records.put.

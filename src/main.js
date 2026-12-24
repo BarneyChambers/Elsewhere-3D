@@ -1165,7 +1165,7 @@ class App{
     else if(cmd==='continue'||cmd==='loadRun'){
       await openSelection(this,cmd==='continue'?runId(this.saved):this.data[+k].id)
     }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
-      await this.start(copyStart(this.data.saved))
+      await this.start(copyStart(this.data.saved,$('findBank')?.checked))
     }else if(cmd==='worldOnly'&&this.panelId==='runCopy'){
       const {seed,point}=this.data
       await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})

@@ -338,6 +338,15 @@ test('save failure and import panels expose explicit choices without a running b
   assert.deepEqual(actions('runCopy',{saved:state(),locked:true}),['close','close','copyRun'])
   assert.deepEqual(actions('runCopy',{saved:state(),locked:true,changed:true,omittedTrail:true}),['close','close','copyRun'])
   assert.match(element.innerHTML,/trail pack and its progress stay in the original save/)
+  const named={...state(),street:'Old Lane'}
+  actions('runCopy',{saved:named,locked:true,changed:true})
+  assert.match(element.innerHTML,/id="findBank" type="checkbox" checked/)
+  for(const saved of [{...named,swimming:true},{...named,driving:'car'},{...named,street:''}]){
+    actions('runCopy',{saved,changed:true})
+    assert.doesNotMatch(element.innerHTML,/findBank/)
+  }
+  actions('runCopy',{saved:named})
+  assert.doesNotMatch(element.innerHTML,/findBank/)
   assert.deepEqual(actions('runCopy',{saved:state()}),['close','close','worldOnly','copyRun'])
   assert.doesNotMatch(element.innerHTML,/trail pack/)
 })

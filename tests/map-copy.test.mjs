@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
-import {bounds,dist,line,rect} from '../src/geo.js'
+import {World} from '../Elsewhere/src/world.js'
+import {Game} from '../src/game.js'
+import {bounds,dist,line,polygon,rect,tile} from '../src/geo.js'
+import {Land} from '../src/tiles.js'
+import {withinReach} from '../src/vicinity.js'
 import {infected} from '../src/horde.js'
 import {loadProblem,startAgain} from '../src/load-control.js'
 import {checkMapCopy} from '../src/recovery.js'
@@ -27,6 +31,12 @@ function resume(options,tile){
   if(options.mapCopy)checkMapCopy(g,options.mapCopy)
   return g
 }
+function river(road=true){
+  const d=flat()
+  d.features.push(polygon('brook',rect([0,0],[1,0],124,8),{natural:'water'}))
+  if(road)d.features.push(street())
+  return d
+}
 function enclosed(p){
   // These are independent walls. A test for overlapping prop footprints
   // cannot detect a survivor centred in a wall or in the enclosed yard.
@@ -50,6 +60,57 @@ function clearStreet(g){
   const target=[g.p[0],24]
   assert.ok(walkingRoute(g.space,g.p,g.y,target,q=>dist(q,target)<1.5,1100).p)
 }
+
+test('the removed New Road bridge in Goldley puts a pedestrian and their camping pack on a reachable bank',()=>{
+  const p=[-2905.1814,-72647.0348],id='drop/camp-kit'
+  const saved={...source(),p,seed:'Halcyon',town:'Goldley',street:'New Road',
+    centre:[-2717.111162339691,-72653.06834139109],drops:[{id,kind:'cache',name:'Camping supplies',
+      p:[-2901.9378974202436,-72650.13297662398],y:151.91483638290418}]}
+  saved.cache[id]={wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1}
+  const before=structuredClone(saved),options=copyStart(validateLocalRun(saved))
+  const land=new Land(new World(saved.seed,{cacheScale:.1})),[i,j]=p.map(tile)
+  const g=new Game(saved,options)
+  g.integrateRing([[i,j],[i+1,j],[i,j+1],[i+1,j+1]].map(([x,z])=>land.generate(x,z,0,'explore','coarse')))
+  g.readyAtSpawn(true)
+  assert.ok(g.swimming&&g.space.water(p,g.y))
+  checkMapCopy(g,options.mapCopy)
+  assert.ok(!g.swimming&&!g.immersion&&!g.damp&&!g.space.water(g.p,g.y))
+  assert.ok(dist(p,g.p)<38&&!g.space.solid(g.p,g.y,.42,1.84))
+  assert.equal(g.drops.length,1)
+  assert.ok(!g.space.water(g.drops[0].p)&&withinReach(g,g.drops[0]))
+  assert.deepEqual(g.cache[id],before.cache[id])
+  assert.equal(validateSurvivor(structuredClone(g.snapshot())).swimming,undefined)
+  assert.deepEqual(saved,before)
+})
+
+test('a changed river landing needs a dry public route and leaves the source usable on failure',()=>{
+  const original={...source('survival'),street:'New Road'},before=structuredClone(original)
+  const options=copyStart(original)
+  const g=resume(options,river())
+  clearStreet(g)
+  assert.ok(g.p[1]>4)
+  assert.deepEqual(resume(startAgain(copyStart(original)).options,river()).p,g.p)
+  const isolated=river(false)
+  isolated.features.push(line('private',[[-36,8],[36,8]],{highway:'residential',access:'private'}))
+  assert.throws(()=>resume(copyStart(original),isolated),e=>/No safe bank.*swimming/.test(loadProblem(e)))
+  assert.deepEqual(original,before)
+})
+
+test('a swimmer can stay in the river on old maps and new saves remember that choice',()=>{
+  const saved={...source(),street:'New Road'}
+  const wet=resume(copyStart(saved,false),river())
+  assert.ok(wet.swimming)
+  wet.street='Bank Lane'
+  const next=validateSurvivor(structuredClone(wet.snapshot()))
+  assert.equal(next.swimming,true)
+  for(const entry of [{...next,savedGenerator:saved.savedGenerator},{...saved,street:''},
+    {...saved,savedGenerator:GENERATOR_ID},{...saved,savedGenerator:undefined}]){
+    const g=resume(copyStart(entry),river())
+    assert.ok(g.swimming)
+    assert.deepEqual(g.p,saved.p)
+  }
+  assert.throws(()=>validateSurvivor({...next,swimming:1}),/swimming/)
+})
 
 test('a map copy moves a pavement save clear of a new shop wall before directions and autosave',()=>{
   const original=source('survival'),before=structuredClone(original)
