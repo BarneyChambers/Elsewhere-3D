@@ -1,3 +1,5 @@
+import {lancetGlass} from './shire-church-glass.js'
+import {shireMaterials} from './shire-materials.js'
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {stairFinishes} from './stair-finishes.js'
 import {shadeFinish} from './window-dressing.js'
@@ -8,6 +10,7 @@ import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {fasciaBeam,fasciaSpill} from './shop-light.js'
+import {villageTarBlue} from './road-profile.js'
 import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
@@ -1153,7 +1156,7 @@ flat varying int matID;
 varying vec2 st;
 void main(){
  if(cutaway>.5)discard;
- if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.officeGlass}||matID==${T.stairGlass})discard;
+ if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.lancet}||matID==${T.officeGlass}||matID==${T.stairGlass})discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,cutoutLayer(matID,st))).a<.44)discard;
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
@@ -1416,7 +1419,12 @@ void main(){
  bool underBridge=riverBank.y>.27;
  // Parcel fills stop above an exposed river slope, including industrial
  // yards surveyed only in plan. Flat roads and engineered decks stay dry.
- bool riverCut=riverBank.x<3.6&&n.y<.973&&m!=5;
+ // Grass grows to the water's edge on a village meadow. Replacing it
+ // wholesale with dirt at a slope threshold draws angular brown wedges
+ // along the banks. Use the signed height to feather the silt instead.
+ int meadowCode=m==1&&band==255.?int(round(inkCell.b*255.))-132:-1;
+ bool riverMeadow=meadowCode>=0&&meadowCode<8;
+ bool riverCut=riverBank.x<3.6&&n.y<.973&&m!=5&&!riverMeadow;
  if(river)m=5;
  else if(underBridge||riverCut||((matID==4||matID==5)&&m==5&&band==255.))m=9;
  vec2 uv=worldXZ;
@@ -1427,6 +1435,11 @@ void main(){
  float swept=snowCleared(m)?1.:0.;
  float paved=m==3?1.:0.;
  int subcell=groundRed&7;
+ int turfGrade=m==1?meadowCode:-1;
+ bool villageTurf=m==1&&riverMeadow;
+ // Antialiased wheel paths can round the same blue value up or down
+ // during source-over blending. Keep the finish continuous across them.
+ bool laneTar=m==21&&band==255.&&abs(inkCell.b*255.-${villageTarBlue}.)<2.5;
  if(d<42.&&band==255.&&!river&&!underBridge&&!riverCut&&
     (m<=4||m==19||m==27||abs(inkCell.b-129./255.)<.001)&&(subcell<3||subcell>4||abs(mask.r-inkCell.r)>.0009)){
    vec3 blend=walkBlend(st,size);
@@ -1451,6 +1464,13 @@ void main(){
    if(m==20){
      // New bitumen still has a blue-black binder over its aggregate.
      albedo=mix(albedo,vec3(.127,.144,.164),.42)*.81;
+   }else if(laneTar){
+     // A compact base scatter and light aggregate in the wheel paths.
+     // Leave the broad white scuffing for heavily worn urban asphalt.
+     float chips=(fine.g-.226)*.387+(grit-.07)*.41;
+     float polish=(tar.r-.257)*.438+(coarse.r-.35)*.288+(broad-.232)*.279;
+     vec3 sealed=vec3(.306,.31,.311)*(.99+chips+polish);
+     albedo=mix(sealed,albedo,.128);
    }else if(m==21){
      float rub=smoothstep(.31,.61,coarse.r+.49*grit+.61*broad);
      albedo=mix(albedo,vec3(.36,.348,.332),.145+.328*rub);
@@ -1489,9 +1509,9 @@ void main(){
    float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);
    float spots=m==14?.0:(film*.71+.055+.15*wet)*(m==20?1.12:m==23?.65:1.);
    spec=(.1+spots)*wet;
-   albedo*=1.-spots*.33;
+   albedo*=1.-spots*(laneTar?.076+.254*wet:.33);
    vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*.048,0.).xy-.5)*(.005+.009*rain);
-   n=normalize(n+vec3(warp.x*6.,0.,warp.y*6.));
+   n=normalize(n+vec3(warp.x,0.,warp.y)*(laneTar?3.18:6.));
    reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
  }else if(m==3||m==13||m==11){
    spec=wet*.12;
@@ -1650,6 +1670,16 @@ void main(){
  }else if(m==1||m==2||m==12||m==17||m==18){
    vec3 lawn=tex(10,uv*.33)*vec3(.71,.87,.74),leaf=tex(4,uv*.31);
    albedo=m==2?mix(leaf,lawn,.22):m==12?lawn*vec3(.72,1.,1.):mix(lawn,leaf,smoothstep(.21,.36,broad));
+   if(villageTurf){
+     // A faint roll to the sward on a mown strip. The surrounding
+     // pasture varies in colour with longer seed heads and grazing.
+     float tint=float(turfGrade&3)/3.;
+     float stand=noise2(uv*.034);
+     vec3 grass=turfGrade<4?mix(vec3(.357,.454,.197),vec3(.472,.523,.256),tint):
+       mix(vec3(.396,.472,.213),vec3(.611,.594,.293),tint);
+     float stripe=turfGrade<4?.038*sin(dot(uv,vec2(.951,2.28))):.0;
+     albedo=mix(albedo,grass*(.37+.27*stand+1.11*lawn.g+stripe),.736);
+   }
    if(m==18)albedo*=vec3(.62,.75,.75);
    if(m==17)albedo=mix(albedo,vec3(.52,.22,.07),grit*3.);
  }else if(m==6||m==8||m==7){
@@ -1864,6 +1894,12 @@ void main(){
    vec3 soil=mix(gravel,vec3(.139,.116,.083),wetSilt*.67);
    vec3 sod=tex(10,uv*.52)*vec3(.66,.71,.57);
    soil=mix(soil,sod,smoothstep(.66,2.29,rise+broad*2.58+grit-.44));
+   if(villageTurf){
+     float damp=rise+.171-broad*1.335+grit*.731;
+     beach=1.-smoothstep(.183,1.28,damp);
+     vec3 fringe=vec3(.794,.903,.87)+(.145*broad+.11*grit);
+     albedo*=mix(fringe,vec3(1.),smoothstep(.42,2.78,damp));
+   }
    albedo=mix(albedo,soil,beach);
    spec+=.079*wetSilt;
  }
@@ -1887,7 +1923,7 @@ void main(){
  // road paint would draw a dotted line around the last dry texel.
  float marking=((band==255.&&mask.a<.999?inkCell.b:mask.b)-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&!inclined&&band!=0.&&band!=2.&&m!=3&&m!=10&&!villageTurf&&!laneTar&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.
@@ -2110,7 +2146,7 @@ void main(){
    albedo*=.74+.25*smoothstep(-.23,.03,fract(st.x)-.39);
    ao*=.58+.42*smoothstep(.05,.49,st.y);
  }
- if(m==52){
+ if(m==52||m==${T.fieldHedge}){
    vec2 coords=vec2(worldXZ.x+worldXZ.y*.57,vp.y-worldXZ.x*.13+worldXZ.y*.23);
    vec4 hedge=texture(book,vec3(coords*vec2(1.67,1.87),14.));
    float leaf=noise2(coords*11.)*.31+noise2(coords*24.)*.24+.45*hedge.r*hedge.a;
@@ -2119,6 +2155,15 @@ void main(){
    leaf=max(.074,leaf);
    hedgeSnow=smoothstep(.16,.73,leaf*.78+hedge.a*.27);
    albedo*=.52+leaf*1.13;
+   if(m==${T.fieldHedge}){
+     vec2 cell=vec2(dot(worldXZ,vec2(.34,.931)),vp.y+dot(worldXZ,vec2(.72,-.39)));
+     float clump=noise2(cell*vec2(2.98,3.54));
+     vec4 tips=texture(book,vec3(cell*vec2(1.84,2.015),14.));
+     float leafy=tips.r*tips.a;
+     albedo*=mix(vec3(.665,.761,.755),vec3(1.073,1.091,.899),clump)*(.875+.433*leafy);
+     float relief=(clump-.5)*.44+.26*(leafy-.374);
+     n=normalize(vec3(n.x+relief,abs(n.y)*.74+.39,n.z-relief));
+   }
    ao*=.71+max(n.y,0.)*.33;
    foliage=true;
  }
@@ -2199,6 +2244,7 @@ void main(){
    albedo*=ink;
    emissive=.62+.51*day+.131*shadow;
  }
+ ${shireMaterials}
  if(m==${T.greyTile}){
    // Paired cover and pan tiles. Each course drains straight down the
    // roof. Fade the relief before it aliases on the distant pitch.
@@ -2443,6 +2489,8 @@ void main(){
  if(m==15||m==23||m==38||m==39){
    if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
+   float patternId=max(0.,floor(dress/256.));
+   dress-=patternId*256.;
    bool shop=m==23||m==39;
    float edge=min(min(paneUV.x,1.-paneUV.x),min(paneUV.y,1.-paneUV.y));
    // Each frame has a constant tint. A second layer slides behind the
@@ -2475,7 +2523,22 @@ void main(){
      }
    }
    if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(paneUV.x-.5)-.25)*1.64);
-   float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
+   float casement=0.;
+   if(patternId>0.){
+     // Keep the sash visible after the room mesh streams out. Leading,
+     // glazing bars and transom all release with the broken light.
+     float panes=mod(patternId-1.,3.)+2.;
+     vec2 section=paneUV*vec2(panes*2.,shop?5.:4.);
+     vec2 strips=patternId<4.?vec2(section.x+section.y,section.x-section.y):section;
+     vec2 lead=abs(fract(strips+.5)-.5);
+     float resolve=1.-smoothstep(.009,.029,aa);
+     sash=(patternId<4.?.0047:.0068)*resolve;
+     crossbar=min(lead.x,lead.y)/max(4.,panes*2.)+.092*(1.-resolve);
+     float mullion=abs(fract(paneUV.x*panes+.5)-.5)/panes;
+     float joint=min(mullion*panes*.44,abs(paneUV.y-(shop?.77:.671)));
+     casement=1.-smoothstep(.014-aa,.022+aa,joint);
+   }
+   float clear=(1.-frame)*(1.-casement)*smoothstep(sash*.64-aa,sash+aa,crossbar);
    float value=roomUV.y;
    float type=fract(seed*8.91);
    vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
@@ -2516,6 +2579,7 @@ void main(){
      glass=mix(vec3(.192,.263,.283)+dirt*.12,glass,fade);
    }
    vec3 casing=mix(vec3(.589,.483,.369),vec3(.819,.78,.702),type)*(.62+dirt*.48);
+   if(patternId>0.)casing=mix(patternId<4.?vec3(.146,.145,.131):casing*.752,casing,casement);
    albedo=mix(casing,glass*(.78+vc.r*.354),clear);
    reflectivity=clear*tint;
    reflections=glow;
@@ -2555,6 +2619,7 @@ void main(){
  }
  #endif
  #ifdef WINDOW_PASS
+ if(m==${T.lancet}){${lancetGlass}}
  if(m==${T.officeGlass}){
    ${officeReflection}
  }
@@ -2930,7 +2995,7 @@ void main(){
   float icy=m==8&&!rockTint?1.:powder;
   float gritCleared=swept>=1.?.42:0.;
  #else
-  bool canSettle=m==74||m==75||m==73||m==50||m==55||m==${T.greyTile}||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
+  bool canSettle=m==74||m==75||m==73||m==50||m==55||m==${T.greyTile}||m==${T.thatch}||m==${T.stoneTile}||m==${T.limestone}||m==${T.fieldHedge}||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif
@@ -2951,7 +3016,7 @@ void main(){
       coverage=mix(settled(icy,drift,0.),settled(icy,drift,.42),edge)*smoothstep(.35,.91,n.y);
     }
    #else
-    if(m==52)coverage*=hedgeSnow;
+    if(m==52||m==${T.fieldHedge})coverage*=hedgeSnow;
     if(m==16||m==14){
       float cap=m==16?.69+.28*st.y:.61+.34*st.y;
       // Trimmed sprays use an integral U offset. Let snow lodge on

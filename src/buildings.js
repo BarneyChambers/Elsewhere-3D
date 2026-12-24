@@ -1,3 +1,7 @@
+import {drawShireRoof} from './shire-roofs.js'
+import {cottageStyle,cottageFront} from './shire-cottages.js'
+import {cottageWindows} from './shire-windows.js'
+import {shireLeaf} from './shire-doors.js'
 import {municipalNotice,postNotice} from './municipal-notices.js'
 import {hotelCanopy} from './venues/hospitality.js'
 import {shopWall} from './venues/high-street.js'
@@ -256,6 +260,7 @@ export function lootType(t){
   return 'home'
 }
 function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
+  if(plan.shire)return drawShireRoof(tile,plan,y,style,room,reserve)
   const m=tile.base,t=f.tags,kind=t['roof:material']
   const {rise}=plan
   if(rise)room.roof={shape:plan.shell?.shape||t['roof:shape']||'gabled',height:t['roof:height'],building:t.building,cover:plan.shell?.cover}
@@ -307,7 +312,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
       const {span,depth,inset,rise,pyramid}=part
       const l=at(part.left,y+rise),h=at(part.right,y+rise)
       const tiled=tex===T.clay||tex===T.greyTile
-      const tw=tiled?3.69:3.18,th=tiled?2.81:2.56
+      const tw=tex===T.stoneTile?1:tiled?3.69:3.18,th=tex===T.stoneTile?1:tiled?2.81:2.56
       const slope=Math.hypot(rise,depth*.5)/th
       // Shorten the UVs on the ridge of a hip. Every course then keeps
       // its true size as the roof narrows towards the top.
@@ -321,9 +326,10 @@ function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
         m.tri(at(a,y),at(b,y),l,c,tex,span/tw,slope)
         m.tri(at(c0,y),at(d,y),l,c,tex,span/tw,slope)
       }else{facet(a,b,h,l);facet(c0,d,l,h)}
-      const sh=inset?Math.hypot(rise,inset)/th:rise/2.55
-      m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,depth/(inset?tw:2.55),sh)
-      m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/(inset?tw:2.55),sh)
+      const pitch=style.tex===T.limestone?1:2.55
+      const sh=inset?Math.hypot(rise,inset)/th:rise/pitch
+      m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,depth/(inset?tw:pitch),sh)
+      m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/(inset?tw:pitch),sh)
       for(const [v,q,start] of [[d,l,a],[a,l,a],[b,h,b],[c0,h,b]]){
         // The tile line on a raised party wall replaces the old exposed
         // rafters. A bare hip remains visible at the other end of a wing.
@@ -384,7 +390,7 @@ export function building(tile,f){
   // A shared court's walk joins the middle of the wing's front wall.
   // Its entrance vertex is for routing. Keep one wall for the physical opening.
   const cargo=f.airportId&&t.building==='warehouse'
-  if(church||civic(t)||t.building==='school'||cargo||f.id.endsWith('/court/wing'))f={...f,p:straightWalls(f.p)}
+  if(t['elsewhere:village']==='english'||church||civic(t)||t.building==='school'||cargo||f.id.endsWith('/court/wing'))f={...f,p:straightWalls(f.p)}
   const ps=f.p
   if(ps.length<3)return
   const center=centroid(ps)
@@ -406,7 +412,9 @@ export function building(tile,f){
   const lease=venue?.model.lease
   const business=lease?{tags:{amenity:lease.amenity,name:venue.model.title},ink:venue.model.trim}:occupied
   const campusName=venue?.model.campus&&tile.ids.get(f.id.replace(/\/main$/,'/use'))?.tags.name
-  const design=tradeDesign(f,e,tile.seed,shop)
+  const shire=t['elsewhere:village']==='english'
+  const cottage=shire&&!church
+  const design=shire?null:tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
   const farmName=(venue?.model.farm||venue?.model.field)&&venue.model.title+(address?' · '+address:'')
   const name=business?.tags.name||t.name||campusName||farmName||address||shop?.name||t.building.replaceAll('_',' ')
@@ -478,11 +486,15 @@ export function building(tile,f){
   }
   const local=style.chinese||style.medina
   if(hall)Object.assign(style,hall.finish)
+  const finish=cottage&&cottageStyle(f,plan,style,business?.tags)
+  const repeat=style.tex===T.limestone?1:2.55
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   if(f.polder)canalFront(tile,f,plan,y,top,style)
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
+  if(shire)room.shire=true
+  if(plan.shire)room.flueTargets=plan.shire.flues.map(s=>s.p)
   if(venue?.model.storageFor)room.storageFor=venue.model.storageFor
   else if(venue)room.venue=venue.model.id
   if(venue?.model.highStreet)room.business=venue.model.role
@@ -537,6 +549,7 @@ export function building(tile,f){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
+    if(shire)door.shireLeaf=shireLeaf(f,finish,store)
     if(venue?.model.farm)door.farmLeaf=venue.model.id
     if(venue?.model.highStreet||venue?.model.waystation||venue?.model.service||venue?.model.home||venue?.model.field||venue?.model.transport)
       door.venueLeaf=room.storageFor||venue.model.id
@@ -565,10 +578,13 @@ export function building(tile,f){
     if(venue&&church)room.gallery=naveOpening(room)
     if(venue?.model.id==='mall')room.gallery=mallAtrium(venue,s)
     if(venue?.model.id==='gymnasium')room.gallery=gymOpening(venue,s)
-    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)
+    // Single-storey cottages carry their own plaster lining up to the ridge.
+    if(!plan.shire||s||levels>1)m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...ceilingHoles(room),wellOpening(s)]:f.holes)
+    else room.shireVault=true
     room.walls=roomWalls(f)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
+  const datum=style.tex===T.limestone?top:low
   const elevated=fabric?.foundation==='piers'||fabric?.foundation==='posts'
   if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
   const court=fabric?.plan==='ring'&&regional&&pavedWell(f)?courtProfile(regional):null
@@ -614,13 +630,13 @@ export function building(tile,f){
       const face=(l,h)=>{
         if(h-l<.01)return
         if(interior){
-          if(!elevated)m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
-          m.wall(q(l),q(h),y+ceiling,upperBase-ceiling,c,style.tex,(h-l)/2.55,(upperBase-ceiling)/2.55,l/2.55,(y+ceiling-low)/2.55)
-        }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
-        if(!fabric)m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
+          if(!elevated)m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/repeat,(y-low)/repeat,l/repeat,(low-datum)/repeat)
+          m.wall(q(l),q(h),y+ceiling,upperBase-ceiling,c,style.tex,(h-l)/repeat,(upperBase-ceiling)/repeat,l/repeat,(y+ceiling-datum)/repeat)
+        }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/repeat,(top-low)/repeat,l/repeat,(low-datum)/repeat)
+        if(!fabric&&!shire)m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
         if(glazing)tile.solids.at(-1).glazing=glazing
-        if(h-l>2&&r()<.63){
+        if(!shire&&h-l>2&&r()<.63){
           const w=Math.min(h-l, r(1.3,4.2))
           // Keep decal fragments below the lowest window sill.
           const fade=r(1,2.9)
@@ -637,17 +653,19 @@ export function building(tile,f){
           interior.holes.push({x,w,b:0,h:shutterHeight,door:true})
           if(x<mid){face(0,l);left=r}
           else{face(r,len);right=l}
-          m.wall(q(l),q(r),y+ceiling,upperBase-ceiling,c,style.tex,w/2.55,(upperBase-ceiling)/2.55)
+          m.wall(q(l),q(r),y+ceiling,upperBase-ceiling,c,style.tex,w/repeat,(upperBase-ceiling)/repeat)
           m.wall(q(l),q(r),low,y-low-.077,0x746d62,T.concrete)
         }
         face(left,mid-dw/2);face(mid+dw/2,right)
-        if(home)houseDetails(tile,f,room,q,u,y,mid,len,style)
-        m.wall(q(mid-dw/2),q(mid+dw/2),y+ceiling,upperBase-ceiling,c,style.tex,dw/2.55,(upperBase-ceiling)/2.55,0,.01)
+        if(home&&!shire)houseDetails(tile,f,room,q,u,y,mid,len,style)
+        m.wall(q(mid-dw/2),q(mid+dw/2),y+ceiling,upperBase-ceiling,c,style.tex,dw/repeat,(upperBase-ceiling)/repeat,shire?(mid-dw/2)/repeat:0,shire?(y+ceiling-datum)/repeat:.01)
         m.wall(q(mid-dw/2),q(mid+dw/2),low,y-low,0x746d62,T.concrete)
-        for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
-        cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
-        n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
-        if(towerLobby||souk){
+        if(!shire)for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
+        if(!shire)cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
+        if(!cottage||store)n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
+        if(shire){
+          door.fittedPortal=true
+        }else if(towerLobby||souk){
           if(store)r() // preserve the ordinary storefront's awning draw
           const kind=!shop&&(towerLobby||len>dw+1.4)&&shopFront(door.tags)
           if(kind)door.shopfront=kind
@@ -658,7 +676,7 @@ export function building(tile,f){
           if(!fabric&&!home&&!church&&!venue&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
-        if(r()<.55&&mid>dw*.5+.85){
+        if(!shire&&r()<.55&&mid>dw*.5+.85){
           if(store)notice=true
           else if(hall?.notice)hall.notice(tile,q,u,flip,mid-dw*.5-.61,y+.844)
           else if(!home){
@@ -686,17 +704,17 @@ export function building(tile,f){
       }
       const custom=districtFace&&ring===ps&&len>=2.62
       const localFace=!hall&&(local||custom)&&ring===ps&&len>=2.62
-      if(!glazed&&!localFace&&!round&&!hall&&!well)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
-      if(home&&!localFace&&!round&&!well){
+      if(!shire&&!glazed&&!localFace&&!round&&!hall&&!well)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(!shire&&home&&!localFace&&!round&&!well){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
       }
-      if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
+      if(!shire&&levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const opposite=glazed&&stairs&&levels>=20?facingBlock(f,a,u,out,len,tile.blocks):0
       const cols=glazed?officeBays(len):clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
-      if(home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
+      if(!shire&&home&&ring===ps&&!local&&!fabric&&!custom)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,glazing,chinese:style.chinese,medina:style.medina,
         lang:regional?.city.lang,works:regional?.works},design)
       const panels=sheet||front&&home&&regional?.city?.lang==='zh'&&(paper||t['addr:housenumber'])?[]:null
@@ -712,11 +730,14 @@ export function building(tile,f){
         facade.open=facade.gap>.73
         facade.plaza=!front&&facade.open&&store&&len>4.28&&facade.facing<-.71
       }else if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
-      const cuts=fabric||custom||hall?[]:null
+      const cuts=fabric||custom||hall||cottage?[]:null
+      const localWall=cottage&&{q,u,flip,len,front,mid,dw,store,y,top,dy,levels,i,windows:cuts}
       // Fixed panes are single-sided too. A courtyard winds in the
       // opposite direction from the street face around its perimeter.
       const paneAxis=flip<0&&perimeterBlock(regional?.quarter)?[-u[0],-u[1]]:u
-      for(let level=0;level<levels;level++){
+      if(cottage)cottageWindows(tile,f,room,localWall,finish,interior,stairs,glazing)
+      else if(hall?.openings&&ring===ps)hall.openings(tile,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},interior,stairs,glazing)
+      else for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
         const household=home?shadeSalt(f.id,level,tile.seed):0
@@ -753,7 +774,7 @@ export function building(tile,f){
           }else if(ring!==ps&&fabric?.plan==='ring'&&regional?.quarter?.region==='ar'&&!curtain){
             innerCasement(tile,regional,q,u,x,w,base,h,level,i,k)
           }else m.panel(q(x,depth),paneAxis,base,w,h,glassColor,curtain?T.curtain:retail?T.store:T.pane,1,1,sx,sy)
-          if(curtain)continue
+          if(curtain||shire)continue
           if(level===0){
             const casing=retail&&!local?(shop?.ink||storeColor):frame
             for(const s of [-1,1]){
@@ -833,12 +854,12 @@ export function building(tile,f){
           const holes=stairs.windows[level][i]||[]
           wallPanels({len,holes},(l,h,base,top)=>{
             const bottom=y+level*dy+base
-            m.wall(q(l),q(h),bottom,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(bottom-low)/2.55)
+            m.wall(q(l),q(h),bottom,top-base,c,style.tex,(h-l)/repeat,(top-base)/repeat,l/repeat,(bottom-datum)/repeat)
           },dy)
         }
         interior.holes.sort((a,b)=>a.x-b.x)
         if(sheet)postNotice(tile,sheet,q,u,flip,y,mid,dw,interior,posts)
-        if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style,panels)
+        if(front&&home&&!store&&!shire)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style,panels)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
         const arabic=localFace&&regional.city.lang==='ar'
@@ -856,17 +877,18 @@ export function building(tile,f){
           }
         }
         wallPanels(interior,(l,h,base,top)=>{
-          m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
+          m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/repeat,(top-base)/repeat,l/repeat,(y+base-datum)/repeat)
         },ceiling)
       }
-      if(!round&&len>3.4&&r()<.73&&!fabric){
+      if(!shire&&!round&&len>3.4&&r()<.73&&!fabric){
         wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
-      if(!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
+      if(!shire&&!glazed&&!round&&len>3&&r()<.57&&!bay&&tier<=0){
         const pier=custom&&(regional.arcade||regional.works||regional.quarter.region==='ru')?{cols,cuts,gap:facade.gap}:null
         trailingIvy(n,q,u,len,top,height,front?mid:null,r,pier)
       }
-      if(hall&&ring===ps)hall.front(tile,f,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},name,door)
+      if(cottage)cottageFront(tile,f,localWall,plan,finish,name)
+      else if(hall&&ring===ps)hall.front(tile,f,hall,{q,u,out,index:i,flip,y,top,len,cols,mid,front,dw,dy,levels,windows:cuts},name,door)
       else if(lease&&ring===ps)leaseWall(tile,venue,{q,u,flip,y,top,len,cols,mid,front,dw,dy},name,door)
       else if(venue?.model.highStreet&&ring===ps)shopWall(tile,venue.model,{q,u,y,top,len,cols,mid,front,dw,levels,dy})
       else if(venue?.model.waystation&&ring===ps)waystationFront(tile,venue.model,{q,u,flip,y,top,len,mid,front,dw},door)

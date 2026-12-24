@@ -56,6 +56,8 @@ import {serviceFitting} from './service-fittings.js'
 import {partitions} from './partitions.js'
 import {officeCeiling,studioCeiling} from './ceiling.js'
 import {roomPalette,occupiedFinish} from './room-palette.js'
+import {shireFinish,shirePalette,shireFitting,shireCeiling} from './shire-interiors.js'
+import {shirePictures} from './shire-interiors-art.js'
 import {add,sub,normal,dot,unit,dist,centroid,rect,area,inShape,basis,scale,at,random,hash,TAU} from './geo.js'
 
 // Rooms are planned once in the generation worker. Only lightweight footprints,
@@ -148,6 +150,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   const reachable=room.zones&&grid.walk(pieces,room.pockets)
   if(room.zones){
     room.finish=occupiedFinish(room)
+    if(room.shire)shireFinish(room)
     lightingPlan(room,reachable?grid:null)
     wetFloors(room)
     if(room.switch){
@@ -177,13 +180,14 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
     if(reachable&&(type==='desk'&&piece.chair||(type==='table'||type==='dining')&&piece.chairs||piece.stools))
       fittedSeats(tile,room,piece,key,grid)
-    if(type==='gunSafe'||type==='mallKiosk'||piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
+    const villageCounter=room.finish.shire&&(type==='counter'||type==='till')
+    if(villageCounter||type==='gunSafe'||type==='mallKiosk'||piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
     }
     if(piece===shelf)continue
     const clothes=clothingLabel(staff,piece,room)
-    if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition')room.bays.push(p)
+    if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition'&&type!=='hearth')room.bays.push(p)
     if(type==='gunSafe'){
       tile.loot(key,p,floor+h*.54,'gunSafe','Gun safe',id,{fitting:type})
     }else if(type==='mallKiosk'){
@@ -227,7 +231,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
       if(piece.hob!=null&&!piece.waterJar)tile.fixtures.push({id:key+'/hob',unit:key,
         p:add(p,piece.u,piece.hob),y:floor+h+.035,type:'stove',name:'Cook at the hob',room:id})
     }else if(type==='hearth'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'stove',hearth:true,name:'Cook at the hearth',room:id})
+      tile.fixtures.push({id:key,p,y:floor+(piece.plate??h),type:'stove',hearth:true,name:'Cook at the hearth',room:id})
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
       const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
       const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]
@@ -267,12 +271,14 @@ function lining(m,room,r,style,brokenPanes){
     const p=(x,z)=>add(add(a,u,x),inward,z)
     wallPanels(wall,(l,h,b,t)=>{
       const panel=(b,t,z,c,tex,repeat)=>m.wall(p(l,z),p(h,z),y+b,t-b,c,tex,(h-l)/repeat,(t-b)/2.92,l/repeat,b/2.92)
-      panel(b,t,.087,paint,room.finish.wall,2.4)
+      if(index===room.finish.stoneWall)
+        m.wall(p(l,.087),p(h,.087),y+b,t-b,0xbda983,T.limestone,h-l,t-b,l,b)
+      else panel(b,t,.087,paint,room.finish.wall,2.4)
       if(b===0){
         const base=m.n
         panel(.01,.14,.102,trim,T.wood,2)
         m.observe?.(base,'baseboard')
-        if(t>.96&&room.store)panel(.88,.94,.101,drape,T.metal,1)
+        if(t>.96&&room.store)panel(.88,.94,.101,drape,room.finish.shire?T.wood:T.metal,1)
       }
       if(t===ceiling){
         const height=Math.min(band,t-b)
@@ -296,8 +302,21 @@ function lining(m,room,r,style,brokenPanes){
       m.box(p(x,.082),y+b-.078,w+post*2.2,.085,.33,trim,sill,u,true)
       const broken=brokenPanes?.[paneKey({room:room.stairs?.id||room.id,wall:index},cut,room.level||0)]
       if(!broken){
-        for(const t of mullions)casing(cut,x+t*w,.046,y+b,.04,h,.061,frame,false)
-        if(rail)casing(cut,x,.042,y+b+h*rail,w,.044,.061,frame)
+        if(room.shire&&cut.panes){
+          // One complete sash straddles the pane. Breaking the light
+          // leaves a clear route through the stone jambs from either side.
+          const transom=y+b+h*(cut.retail?.77:.671)
+          for(let j=1;j<cut.panes;j++)
+            casing(cut,x+(j/cut.panes-.5)*w,.009,y+b,.059,h,.147,T.wood,false)
+          casing(cut,x,.014,transom,w,.055,.125,T.wood)
+          if(!m.coarse){
+            const lock=x+(cut.panes===3?w/6:0)
+            m.beam(at(p(lock,.092),transom-.251),at(p(lock-.094,.103),transom-.138),.013,0x997044,T.brass,4)
+          }
+        }else{
+          for(const t of mullions)casing(cut,x+t*w,.046,y+b,.04,h,.061,frame,false)
+          if(rail)casing(cut,x,.042,y+b+h*rail,w,.044,.061,frame)
+        }
       }
       if(room.store||room.hall||room.office||room.workplace)continue
       const draped=r()<.64
@@ -326,6 +345,7 @@ function lining(m,room,r,style,brokenPanes){
     }
   }
   if(!room.level&&(room.venue==='bell-gable'&&!room.runner||room.gallery?.worship))return
+  if(room.finish.shire)return shirePictures(m,room,style)
   return hangPictures(m,room,style)
 }
 function fitting(m,f,y,r,style,room,visited,coarse){
@@ -359,6 +379,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
   }
   if(room.zones){
     const frame=fittingFrame(m,f,y)
+    if(room.finish.shire&&shireFitting(frame,f,room,style,visited,coarse))return
     if(coarse&&room.business==='hospital'&&room.venue&&hospitalStreet(frame,f,style))return
     if(coarse&&streetFitting(frame,f,style))return
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
@@ -591,6 +612,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   if(m.coarse&&room.gallery?.worship)m.lightDetail=true
   const base=interiorStyle(room)
   const style=room.zones?roomPalette(room,base):base
+  if(room.finish.shire)shirePalette(room,style)
   if(room.finish.paint!=null){
     style.wall=room.finish.paint
     style.trim=room.finish.trim
@@ -607,7 +629,8 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }else if(room.gallery&&!room.gallery.deck)galleryLights(m,room)
   else if(!room.office&&!room.workplace&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
   if(room.luminaires)interiorLights(m,room,style,power)
-  if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)
+  if(room.finish.shire)shireCeiling(m,room,style,!!power?.coarse)
+  else if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)
   else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   const sacred=room.venue&&(room.hall==='nave'||room.hall==='hall')
   if(sacred)sanctuaryFloor(m,room)

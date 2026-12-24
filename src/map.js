@@ -23,6 +23,12 @@ import {TAU,clamp,dist,street,water,width,bounds,centroid,contains,readableDista
 export function coordinates(p,places=1){
   return '<bdi dir="ltr" translate="no">X '+metres(p[0],places)+' m  Y '+metres(p[1],places)+' m</bdi>'
 }
+// A cultural landscape can cross grass and forest. Keep the underlying
+// climate and the survivor's saved home town separate from the local sign.
+export function villageHere(g,p=g.p){
+  const village=g.space?.get?.(p)?.village
+  return village&&dist(p,village.center)<village.radius*1.32?village.name:undefined
+}
 export function mapReference(place,seed,p){
   return '<span>'+identifier(place)+'  /  '+identifier(seed)+'  /  '+coordinates(p)+'</span>'
 }
@@ -323,7 +329,7 @@ export class FieldMap{
     if(choices)choices.value=''
     if(this.source?.motor||this.source?.ad||this.source?.shop){
       $('panelTitle').textContent=this.g.street||this.g.town
-      document.querySelector('.mapSeed').innerHTML=mapReference(this.g.town,this.g.seed,this.g.p)
+      document.querySelector('.mapSeed').innerHTML=mapReference(villageHere(this.g)||this.g.town,this.g.seed,this.g.p)
     }
     this.source=undefined
     if($('mapNote').textContent!==mapHint)update('mapNote',mapHint)

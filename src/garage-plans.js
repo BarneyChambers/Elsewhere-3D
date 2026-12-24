@@ -159,7 +159,7 @@ export function residentialDrives(tile,region){
   for(const f of tile.blocks){
     // The shared split-level plan reserves the rear half for its stair
     // hall and upper room. A full-depth bay would occupy both floors.
-    if(f.split)continue
+    if(f.split||f.tags['elsewhere:village']==='english')continue
     if(!domestic.has(f.tags.building)||!tile.ids.has(f.id+'/access')||!hits(f.box,vicinity))continue
     const e=entry(tile,f)
     if(e.w<7.04)continue

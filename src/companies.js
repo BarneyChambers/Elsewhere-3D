@@ -38,7 +38,7 @@ export function tenant(f,seed,business){
   if(t.building==='commercial')return n%6?companies[slot%companies.length]:undefined
 }
 
-const vacant=(t,business)=>!(business||t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)
+const vacant=(t,business)=>!(business||t['elsewhere:village']==='english'||t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)
 
 // Local public counters can take a remaining shopfront. They have no chain
 // index, branded stock or advertising mural. Never mutate the atlas feature.

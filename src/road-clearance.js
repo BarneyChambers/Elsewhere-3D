@@ -1,6 +1,7 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {HALF} from './geo.js'
 import {portalLength,boreProfile,passDeck,upperDeck} from './road-profile.js'
+import {vaultCeiling,vaultPanels} from './shire-bridge-profile.js'
 
 // These are thin slabs in a frame moving with the surveyed road gradient.
 // Keep the open channel or lower street beneath them usable. An ordinary
@@ -49,6 +50,7 @@ export function roadLayers(d){
     // A cropped mountain or city segment instead owns only its own reach.
     const path=s.slab&&s.structure.path||s.p
     const heights=s.structure.path===path?s.structure.heights:null
+    const barrel=s.vault&&vaultPanels(s.vault)
     for(let i=1;i<path.length;i++){
       const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1]
       const len=Math.hypot(dx,dz)
@@ -63,7 +65,12 @@ export function roadLayers(d){
       const slope=((heights?heights[i]:structureAt(s.structure,b))-y)/len
       const low=y+bottom+Math.min(slope*lo,slope*hi)
       const high=y+top+Math.max(slope*lo,slope*hi)
-      spans.push({a,y,ux:dx/len,uz:dz/len,lo,hi,slope,radius,faces,west,east,north,south,low,high})
+      const span={a,y,ux:dx/len,uz:dz/len,lo,hi,slope,radius,faces,west,east,north,south,low,high}
+      if(barrel){
+        span.low=Math.min(low,barrel.spring)
+        span.barrel=barrel
+      }
+      spans.push(span)
     }
   }
   if(d.crossings)for(const s of d.crossings)add(s)
@@ -78,6 +85,10 @@ export function roadCeiling(index,p,ref,r){
     if(ref>=s.high||p[0]<s.west-r||p[0]>s.east+r||p[1]<s.north-r||p[1]>s.south+r)continue
     const x=p[0]-s.a[0],z=p[1]-s.a[1],along=x*s.ux+z*s.uz,side=z*s.ux-x*s.uz
     if(along<s.lo-r||along>s.hi+r||Math.abs(side)>s.radius+r)continue
+    if(s.barrel){
+      const y=vaultCeiling(s.barrel,p,r)
+      if(y>ref+.01&&y<ceiling)ceiling=y
+    }
     for(const face of s.faces){
       if(side<face.left-r||side>face.right+r)continue
       const outer=face.bank<0?Math.min(face.right,side+r):Math.max(face.left,side-r)
@@ -128,6 +139,23 @@ export function castRoad(layers,p,y,q,z,r,bound){
         if(clip(height,climb,-margin,face.depth+margin)){
           bound=Math.min(enter,bound)
           if(!bound)return 0
+        }
+      }
+      // The opening runs with the river, which need not meet the road
+      // square on. Clip to this deck first, then to each intrados chord.
+      if(s.barrel){
+        enter=a;leave=Math.min(b,bound)
+        if(!clip(y-s.y-along*s.slope,dy-forward*s.slope,-Infinity,r*Math.hypot(1,s.slope)))continue
+        const {across:[u,v],p:anchor,scale,panels}=s.barrel
+        const x=(p[0]-anchor[0])*u+(p[1]-anchor[1])*v,delta=dx*u+dz*v
+        const lo=enter,hi=leave
+        for(const f of panels){
+          enter=lo;leave=Math.min(hi,bound)
+          if(!clip(x,delta,f.l-r*scale,f.h+r*scale))continue
+          if(clip(y-f.base-x*f.grade,dy-delta*f.grade,-r*f.normal,Infinity)){
+            bound=Math.min(bound,enter)
+            if(!bound)return 0
+          }
         }
       }
     }

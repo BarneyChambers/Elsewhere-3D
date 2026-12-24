@@ -64,7 +64,7 @@ import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist,heading,sub} from './geo.js'
 import {canTravel,landingName} from './transit.js'
 import {plannedLift,plannedTicket} from './itinerary.js'
-import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference} from './map.js'
+import {FieldMap,atlasPosition,coordinates,localWaterStage,mapReference,villageHere} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {selectedMetro} from './underworld-visits.js'
 import {encounters,needsPursuit,shelterSeconds} from './encounter-visits.js'
@@ -810,7 +810,7 @@ export function panel(app){
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
       app.map=new FieldMap(app);title=app.map.title
-      mapLabel=mapReference(run?.place||ad?.road||motor?.lastTown||g.town,g.seed,at)
+      mapLabel=mapReference(run?.place||ad?.road||motor?.lastTown||villageHere(g,at)||g.town,g.seed,at)
       size='wide';body=app.map.html();break
     }
     case 'success':

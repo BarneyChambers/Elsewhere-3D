@@ -1,4 +1,5 @@
 import {farmBuilding,farmShed} from './farm-buildings.js'
+import {parishChurch} from './shire-church.js'
 import {centroid} from './geo.js'
 import {blockShed} from './local-sheds.js'
 import {ticketBuilding} from './venues/waystations.js'
@@ -14,6 +15,7 @@ const civicTypes=new Set(['school','hospital','temple','church','chapel','cathed
 // Skip ordinary parcels before resolving a city or allocating a frame.
 export function civicBuilding(world,f,regional,plan,venue){
   const t=f.tags,type=t.building
+  if(type==='church'&&t['elsewhere:village']==='english')return parishChurch(world,f,plan)
   if(venue?.model.farm||venue?.model.field)return farmBuilding(world,f,regional,venue)
   if(!venue&&(type==='barn'||type==='shed')&&/\/farm\d+\/(barn|shed|store)$/.test(f.id))return farmShed(world,f,regional,plan)
   if(type==='shed')return blockShed(world,f,plan,venue)

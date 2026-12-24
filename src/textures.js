@@ -1,3 +1,5 @@
+import {villageRelief} from './shire-relief.js'
+import {innSign,chalkBoard} from './shire-signs.js'
 import {signWidth,signHeight} from './label-atlas.js'
 import * as THREE from 'three'
 import {random,TAU,clamp} from './geo.js'
@@ -185,6 +187,7 @@ export async function loadTextures(size=768){
     return failed
   })()
   const [missing,failed]=await Promise.all([raster,painted])
+  villageRelief(data,size)
   const texture=new THREE.DataArrayTexture(data,size,size,layers.length)
   texture.userData.missing=[...missing,...failed]
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping
@@ -312,6 +315,16 @@ export function makeLabels(labels){
     ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fillRect(0,0,width,48)
+    if(style?.chalk){
+      chalkBoard(ctx,width,text)
+      ctx.restore()
+      continue
+    }
+    if(style?.inn){
+      innSign(ctx,width,text)
+      ctx.restore()
+      continue
+    }
     if(style?.edition){
       pressType(ctx,width,text,style)
       ctx.restore()

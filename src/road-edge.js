@@ -3,7 +3,7 @@
 // canopy or free-standing furniture outside that strip.
 import {add,bounds,clamp,dot,hits,lane,lerp,linedRoute,noise,pad,segDist2,segments,SIZE,vergeWalk,width} from './geo.js'
 import {touchesJunction} from './junctions.js'
-import {roadMaterials,roadSurface} from './road-profile.js'
+import {roadMaterials,roadSurface,villageLane} from './road-profile.js'
 
 function profile(margin,walk=false,gravel=false){
   return Object.freeze({
@@ -18,6 +18,9 @@ function profile(margin,walk=false,gravel=false){
 const pavement=profile(2.075,true)
 const rough=profile(.5,false,true)
 const plain=profile(.5)
+// The cottage fronts own a narrow walk on one or both sides. Reserve it
+// for vegetation without moving lots or assuming pavement in open fields.
+const village=Object.freeze({...plain,planting:1.49})
 // The paved strip can run up to an existing frontage. Keep the original
 // reservations for walls, planting and gardens when resurfacing a verge.
 const infill=Object.freeze({...plain,margin:pavement.margin,walk:true})
@@ -27,6 +30,7 @@ const detached=Object.freeze({...plain,margin:0})
 export function roadEdge(f){
   const t=f.tags
   if(t.tunnel||t.bridge&&!f.atGrade||f.rotary||t.sidewalk==='separate')return detached
+  if(villageLane(t))return village
   if(vergeWalk(t,f.atGrade))return pavement
   if(f.pavedVerge)return infill
   if(!lane(t)||linedRoute(t)||f.isle||f.abbey||f.port||f.polder||f.hydro||f.ghost)return plain

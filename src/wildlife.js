@@ -5,6 +5,7 @@ import {careHistory} from './livestock.js'
 import {streamFamilies} from './husbandry.js'
 import {celestial} from './climate.js'
 import {domestic,encounters,free,populate,species} from './habitats.js'
+import {grazeCourse,grazeStep} from './shire-herds.js'
 
 export const animalLimit=32
 const crow='hooded-crow',hare='mountain-hare'
@@ -73,7 +74,7 @@ function route(g,a,want,range,animals){
   const space=g.space
   for(const offset of [0,.56,-.56,1.15,-1.15,1.82,-1.82,Math.PI]){
     const yaw=want+offset* (a.id%2?-1:1),q=add(a.p,facing(yaw),range)
-    if(!free(space,q,a.radius))continue
+    if(!free(space,q,a.radius)||a.meadow&&!grazeStep(space,a,q))continue
     const y=space.height(q)
     if(Math.abs(y-a.y)>range*.47||space.cast(a.p,a.y+.25,q,y+.25,a.radius)<.999)continue
     if(animals.some(b=>b!==a&&b.air<.45&&dist2(q,b.p)<(a.radius+b.radius+.23)**2))continue
@@ -94,7 +95,8 @@ function ground(g,a,animals,dt){
     a.timer=a.r(3,7.2)
     if(!resting&&!a.gait&&a.r()<.59){
       a.gait=1;a.timer=hop?.52:a.r(1.9,4.68);a.scan=0
-      a.wander=dist2(a.p,a.home)>11**2?heading(sub(a.home,a.p)):a.yaw+a.r(-1.53,1.53)
+      a.wander=a.meadow?grazeCourse(a,animals):
+        dist2(a.p,a.home)>11**2?heading(sub(a.home,a.p)):a.yaw+a.r(-1.53,1.53)
     }else{
       a.gait=0
       change(a,a.action===data.feed||a.r()<.31?'idle':data.feed)
@@ -121,7 +123,8 @@ function ground(g,a,animals,dt){
   if(a.speed<.04){a.speed=0;a.pitch=decay(a.pitch,0,5,dt);return}
   const len=a.speed*dt,q=add(a.p,facing(a.yaw),len)
   const h=space.height(q)
-  if(!space.get(q)||Math.abs(h-a.y)>.04+.54*len||space.room(q)||space.water(q)||space.solid(q,h,a.radius,2.2*a.radius)){
+  if(!space.get(q)||Math.abs(h-a.y)>.04+.54*len||a.meadow&&!grazeStep(space,a,q)||
+    space.room(q)||space.water(q)||space.solid(q,h,a.radius,2.2*a.radius)){
     a.speed=0;a.scan=0;return
   }
   // A tangent test only sees the end of a path. Reject steps into another

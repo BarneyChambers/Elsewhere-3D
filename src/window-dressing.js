@@ -48,7 +48,7 @@ const missing=(rows,gap)=>gap?Math.floor((gap-.5)*rows/7):-1
 
 // Orthographic study views sample this same fabric without camera parallax.
 export function shadeSample(u,v){
-  const code=Math.floor(-u*.5-.25)+16*Math.floor(-v*.5-.25)
+  const code=(Math.floor(-u*.5-.25)+16*Math.floor(-v*.5-.25))&255
   const kind=code&7,dye=linen[(code>>3)&3]
   const x=Math.abs(u-Math.round(u))
   if(kind<5){

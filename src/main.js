@@ -83,7 +83,7 @@ import {View} from './renderer.js'
 import {Generator} from './files.js'
 import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
-import {Atlas} from './map.js'
+import {Atlas,villageHere} from './map.js'
 import {panel,updateSaveStep,seedLinkWarning} from './panels.js'
 import {Sound} from './audio.js'
 import {showCaptions} from './captions.js'
@@ -594,7 +594,9 @@ class App{
     if((initial||resume)&&!g.benchmark&&this.view.simplifiedImages)
       g.message('Some images did not load. Using simpler textures. Save and reopen the game to retry.',9)
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
-    update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
+    const village=villageHere(g)
+    const caption=g.mode==='horde'?'Horde  /  '+g.horde.count:village?'English countryside':g.street||g.seed
+    update('intro',`<small>${esc(caption)}</small><h2>${esc(village||start.town)}</h2>`)
     $('loading').hidden=true
     if(initial&&!this.online&&!g.benchmark&&g.mode==='survival'&&this.settings.hints&&!this.walkShown&&!read(walkKey,false))
       g.firstWalk={p:g.p.slice(),until:g.time+12}

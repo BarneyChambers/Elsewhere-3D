@@ -18,8 +18,8 @@ import {openAlbum,browseAlbum,galleryHTML,savedTrip} from '../src/postcards.js'
 
 const cards=districtCards()
 test('each district has six distinct night and day pairs with a real visit and offline photographs',async()=>{
-  assert.deepEqual([...new Set(cards.map(c=>c.lang))],['zh','ru','ar'])
-  for(const lang of ['zh','ru','ar'])assert.equal(cards.filter(c=>c.lang===lang).length,6)
+  assert.deepEqual([...new Set(cards.map(c=>c.lang))],['zh','ru','ar','en'])
+  for(const lang of ['zh','ru','ar','en'])assert.equal(cards.filter(c=>c.lang===lang).length,6)
   const frames=new Set(),keys=new Set(),points=new Set()
   for(const card of cards){
     const {lang,id,street,town,region,title,text}=card
@@ -39,8 +39,8 @@ test('each district has six distinct night and day pairs with a real visit and o
       assert.deepEqual(openAlbum({postcard:key},[],cards),{card:'club',survival:false,district:id,midnight:night})
     }
   }
-  assert.equal(points.size,18)
-  assert.equal(frames.size,36)
+  assert.equal(points.size,24)
+  assert.equal(frames.size,48)
   assert.deepEqual(keys,new Set(districtVisits.keys()))
   assert.equal(visitRun('market-ru-night-night'),undefined)
   assert.equal(savedTrip({postcard:'metro-ar?seed=x'},[],cards),undefined)
@@ -82,6 +82,17 @@ test('browsing remembers a walk in each region and keeps indoor and time control
   assert.equal(data.district,'pavilion-zh')
   go('districtGroup','district-ar')
   assert.equal(data.district,'metro-ar')
+  go('districtGroup','village-en')
+  go('districtCard','bridge-en')
+  assert.match(html(),/English villages/)
+  assert.match(html(),/lang="en" dir="auto">Church Lane · Goldley/)
+  assert.match(html(),/data-do="districtVisit:bridge-en-night"/)
+  go('districtTime')
+  assert.match(html(),/src="day-bridge-en"/)
+  go('districtGroup','district-ar')
+  assert.equal(data.district,'metro-ar')
+  go('districtGroup','village-en')
+  assert.equal(data.district,'bridge-en')
   assert.equal(openAlbum(null,buildings,stops).district,undefined)
 })
 

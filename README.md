@@ -38,6 +38,8 @@ Open **Postcards → Landforms** to compare [57 terrain cross-sections](docs/Pos
 
 Open **Postcards → Buildings** to browse the [building atlas](docs/Building-atlas.md). Compare a wayside chapel with a twin-spired basilica, look inside the gymnasium or start below the railway at the civil defence bunker. Select **Visit building** for a separate Exploration save.
 
+Open **Postcards → Districts → English villages** for [six countryside walks](docs/Postcards.md#districts). Start beside [Goldley’s stone bridge](assets/postcards/districts/bridge-en.webp) or visit [Hencastle at midnight](assets/postcards/districts/parish-en-night.webp). To find your own village, use **Places → English villages** in the world atlas.
+
 ## Underground railways
 
 A station entrance can take you several levels below the city. Check the line diagram in the ticket hall, follow the platform signs and walk through a stranded carriage. The trains have stopped in Survival. You can walk the tracks all the way to the next station.

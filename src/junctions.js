@@ -3,7 +3,7 @@ import {fitRamps} from './junction-ramps.js'
 import {nodeLines} from '../Elsewhere/src/topology.js'
 import {driveDirection,driveable} from '../Elsewhere/src/traffic-rules.js'
 import {add,bounds,clamp,cross,dist,dist2,dot,hits,inShape,inside,intersection,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
-import {isLooseRoad,roadMaterials,roadSurface} from './road-profile.js'
+import {isLooseRoad,roadMaterials,roadSurface,villageLane} from './road-profile.js'
 
 // The outer lips of a shallow fork can stay together for a whole block.
 // This fits within the atlas halo, including the neighbouring node used
@@ -70,8 +70,9 @@ function approach(f,i,step,nodes,beyondBend=false){
       connector=true
     }
   }
-  const surface=f.roadSurface||roadSurface(t)
-  return {u,w:w*.5,span,walk:f.pavedVerge||vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
+  const surface=f.roadSurface||roadSurface(t),village=villageLane(t)
+  return {u,w:w*.5,span,walk:!village&&(f.pavedVerge||vergeWalk(t,f.atGrade)),rank:ranks[t.highway],surface,connector,
+    ...(village&&{village:true}),
     stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
     inbound:one!==step,oneWay:!!one,lined:linedRoute(t)&&roadMaterials[surface]<24}
 }
@@ -153,7 +154,7 @@ function layout(centre,arms,signals,crosswalks){
       a.fork={u:unit(add(a.u,partner.u)),split:Math.max(mouth+1,nose-18)}
       a.line=mouth
     }
-    if(!left.fork&&a.inbound&&a.w>=2.6&&roadMaterials[main.surface]<24){
+    if(!left.fork&&a.inbound&&a.w>=2.6&&roadMaterials[main.surface]<24&&(!a.village||controlled)){
       if(controlled)a.mark='stop'
       else if(Math.max(a.rank,partner?.rank||0)<main.rank&&main.rank>1){
         a.mark=express?'stop':'yield'

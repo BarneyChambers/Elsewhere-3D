@@ -38,6 +38,8 @@ export function tenantIndex(fs){
 // have their own doors, roof access, bridge decks or stacked walkways.
 export function venueSite(f,plan,role,company,regional,vacant=false){
   const type=f.tags.building
+  const shire=f.tags['elsewhere:village']==='english'
+  if(shire&&type!=='church')return
   const facility=publicSites.has(type)
   const works=type==='industrial'||type==='warehouse'
   const rural=type==='barn'||type==='farm'
@@ -69,7 +71,8 @@ export function venueSite(f,plan,role,company,regional,vacant=false){
     if(t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
   }
   let model
-  if(f.waystation)model=waystations.find(m=>m.id===f.waystation&&type===m.type&&
+  if(shire)model=worship.find(m=>m.id==='parish')
+  else if(f.waystation)model=waystations.find(m=>m.id===f.waystation&&type===m.type&&
     Math.abs(frame.w-m.w)<.001&&Math.abs(frame.d-m.d)<.001)
   else if(stop)model=transportModel(f,frame)
   else if(shed){

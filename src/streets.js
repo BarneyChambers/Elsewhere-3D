@@ -15,6 +15,8 @@ import {socket} from './lamp-impact.js'
 import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import {roadEdge} from './road-edge.js'
+import {villageLane} from './road-profile.js'
+import {villageVerge} from './shire-lanes.js'
 import { T } from './mesh.js'
 import { tree,treeBed,bush,weeds,rock } from './flora.js'
 import { at,add,sub,unit,dir,dist,dist2,dot,area,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading,blocksWalk } from './geo.js'
@@ -334,7 +336,7 @@ function parking(tile,f,u,q,len,k,each,record){
     const angle=Math.atan2(u[1],u[0])+(side===1?Math.PI:0)
     const ax=dir(angle+d)
     const drive=r()<.115
-    if(!drive&&(record||rural&&occupied<.76))return
+    if(!drive&&(record||villageLane(t)||rural&&occupied<.76))return
     // A parked car spans several metres. Keep its end caps and the
     // centre clear of crossings, path mouths and other roads. Try
     // nearby stations in the same pitch to preserve the car and loot ID.
@@ -395,6 +397,12 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const each=intervals(tile,id,s,e,len)
   const urban=vergeWalk(t),rural=!urban&&linedRoute(t),edge=roadEdge(f),walk=edge.walk
   if(!t.bridge&&!t.tunnel){
+    if(villageLane(t)){
+      // Keep the private cars and classifieds in step. The parish has
+      // its own mapped lights and signs, with no extra kerbside fleet.
+      if(w>=5.2)parking(tile,f,u,q,len,k,each)
+      return villageVerge(tile,f,a,b,u,v,s,e,len,k)
+    }
     tile.debris?.road(id,a,b,u,len,w/2,urban)
     if(walk)kerbs(tile,f,u,q,s,e,len,k)
     else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
@@ -514,6 +522,8 @@ export function ways(tile,f){
   // No deck at this crossing. Rail meshes and their solids would cut
   // straight across the traffic lanes below the mapped span.
   if(f.atGrade){
+    if(villageLane(f.tags))return segments(f,pad(tile.box,width(f.tags)/2+5),
+      (...segment)=>villageVerge(tile,f,...segment))
     if(vergeWalk(f.tags,true))segments(f,pad(tile.box,width(f.tags)/2+5),(a,b,u,v,s,e,len,k)=>{
       kerbs(tile,f,u,basis(a,u),s,e,len,k)
     })

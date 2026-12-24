@@ -53,6 +53,10 @@ import {buildUniversity} from './university.js'
 import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
+import {parishGround} from './shire-church.js'
+import {greenFixture} from './shire-green.js'
+import {villageFixture} from './shire-village.js'
+import {shireGarden} from './shire-gardens.js'
 import {shopAprons} from './shop-aprons.js'
 import {homeCourts} from './home-courts.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
@@ -124,6 +128,7 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box)||f.underworld?.kind==='station')continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.surface==='field'&&t['elsewhere:village']==='english')entry.surface='field'
     if(f.viewing)Object.assign(entry,{arrival:f.arrival,viewing:f.viewing})
     if(f.lift)Object.assign(entry,{lift:f.lift,stratum:f.stratum})
     if(f.boardingId){
@@ -333,7 +338,12 @@ class Sector {
     const ox=(cell.x+.5)/signWidth,oy=1-(cell.y+signHeight-.5)/signWidth
     const du=(cell.span-1)/signWidth,dv=(signHeight-1)/signWidth
     const material=style?.glow?T.neon:T.sign
-    if(style?.vertical){
+    if(style?.rake){
+      const vSide=normal(v)
+      const edge=(x,z)=>add(add(p,v,x*w*.5),vSide,z)
+      mesh.quad(at(edge(-1,0),y),at(edge(1,0),y),at(edge(1,-style.rake),y+h),
+        at(edge(-1,-style.rake),y+h),0xffffff,material,du,dv,null,ox,oy)
+    }else if(style?.vertical){
       // Long axis of the atlas cell runs down the board. The canvas
       // rotates the individual glyphs back upright before upload.
       const l=add(p,v,-w*.5),r=add(p,v,w*.5)
@@ -382,6 +392,13 @@ class Sector {
       if(f.canyon||f.yard||f.waterscape||f.formation||f.underworld)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
+      if(f.parish){parishGround(this,f);continue}
+      if(f.shire){
+        if(f.shire.kind==='pump'||f.shire.kind==='seat')greenFixture(this,f)
+        else if(f.kind==='point'&&f.shire.kind!=='tree')villageFixture(this,f)
+        else shireGarden(this,f)
+        continue
+      }
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue
@@ -494,6 +511,7 @@ class Sector {
     if(this.underground?.length)out.underground=this.underground
     if(this.metroStops)out.metroStops=this.metroStops
     if(this.shopAprons?.length)out.shopAprons=this.shopAprons
+    if(this.shireWalks?.length)out.shireWalks=this.shireWalks
     if(this.homeCourts)out.homeCourts=this.homeCourts
     if(this.cutouts?.length)out.cutouts=this.cutouts
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
@@ -522,6 +540,10 @@ class Sector {
     if(this.district){
       const {key,lang,metro}=this.district
       out.census={town:key,language:lang,metro}
+      if(this.district.shire){
+        const {name,center,radius}=this.district
+        out.village={name,center,radius}
+      }
     }
     const nearby=nearbyVenues(this.venues,this.box)
     if(nearby.length)out.nearbySites=nearby

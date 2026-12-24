@@ -2,6 +2,7 @@ import {basis,normal} from './geo.js'
 import {item} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
 import {reverse} from './workplace-space.js'
+import {shireHearth} from './shire-interiors-hearth.js'
 
 // Prep is either in a separate kitchen with a clear pass back to the
 // shop or built along a wall. Keep both taps and rings usable by the player.
@@ -82,6 +83,7 @@ export function foodPlan(s){
   if(!s.pieces.some(f=>f.type==='fridge'))
     s.fit('fridge',point(1-side,.931),'cold storage')
   if(!s.pieces.some(f=>f.type==='bench')||!shop)s.counterTable(point(side,.31))
+  if(pub&&s.room.shire&&s.room.flueTargets)shireHearth(s)
   if(!shop||bakery&&variant===0)dining(s,cafe||bakery)
   if(shop){
     // Merchandising is lower than the rear storage. Only leave a counter

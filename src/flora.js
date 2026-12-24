@@ -1,3 +1,5 @@
+import {shireCrown,shireFan} from './shire-trees.js'
+import {pollardHead,shireWillow} from './shire-willow.js'
 import {treeHarvest,bushHarvest} from './stock/gathering.js'
 import {planting,leaves,regionalTree} from './planting.js'
 import {bankRegrowth,plantCover,stationAprons} from './ground-cover.js'
@@ -133,25 +135,29 @@ export function treeBed(tile,p,u,space){
   }
 }
 
-export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
+export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue,toWater){
   if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
-  const r=random(hash(id,tile.seed))
-  const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
+  const seed=hash(id,tile.seed),r=random(seed)
+  const y=tile.h(p),h=size||r(6,13),willow=mode==='shireWillow'
+  const rad=willow?clamp(h*.0197+r(.092,.11),.209,.312):clamp(h*r(.012,.026),.079,.46)
+  const village=mode==='shireBroad'||tile.district?.shire
   mode=planting(tile.env,tile.district,p,tile.seed,mode)
+  const rounded=village&&mode==='green'
   const ever=mode==='pine'||mode==='cypress'
   const white=r()<.18&&!ever,bare=mode==='bare'||mode==='broad'&&r()<.105
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
   const original=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
-  const local=!bare&&tile.district?.lang==='zh'&&plantedTree(tile,p,mode,bed)
-  const tint=local?.colour??original
+  const local=!bare&&!willow&&tile.district?.lang==='zh'&&plantedTree(tile,p,mode,bed)
+  const tint=willow?leaves[mode][(seed>>>0)%leaves[mode].length]:local?.colour??original
   const gap=clearance(tile,p,h*.81)
-  const bearing=r(0,TAU),axis=dir(bearing),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
+  const bearing=r(0,TAU),axis=willow&&toWater&&Math.hypot(...toWater)>.01?unit(toWater):dir(bearing)
+  const lean=(willow?r(.044,.086):r(-.105,.105))*Math.min(1,gap/h*1.49)
   const trunk=t=>{
     const bend=h*lean*t*t
     return [p[0]+axis[0]*bend,y+t*h,p[1]+axis[1]*bend]
   }
-  tile.solid(p,p,y,h*.62,null,rad)
+  tile.solid(p,p,y,willow?pollardHead(h)+.317:h*.62,null,rad)
   const stand=mode==='pine'&&decor&&h>=5
   if(stand){
     const reach=.19*h+rad*2
@@ -163,8 +169,11 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
     // Mature trunks over 63 cm across stay rigid. Otherwise remember
     // only the two vertex ranges, before adding the ground vegetation.
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
-    if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null,
-      {gathering:treeHarvest(id,tile.seed,bare?'bare':mode)})
+    if(!decor&&r()<.44){
+      const spot=add(p,axis,willow?.737:.42)
+      tile.loot(id+'/wood',spot,(willow?tile.h(spot):y)+.21,'woodland','Forage',null,
+        {gathering:treeHarvest(id,tile.seed,bare?'bare':mode)})
+    }
     if(!bed){
       const terrace=tile.homeCourts?.find(f=>inShape(p,f))
       if(terrace)treeBed(tile,p,unit(sub(terrace.p[1],terrace.p[0])),.55)
@@ -173,11 +182,20 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
     if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
+  if(willow){
+    // Keep variations in the drooping sprays independent of the forage roll.
+    shireWillow(tile,random(hash(id+'/shoots',tile.seed)),trunk,gap,h,rad,tint,axis)
+    return finish()
+  }
+  if(mode==='shireOak'||mode==='shireApple'){
+    shireCrown(tile,mode,r,trunk,gap,h,rad,tint)
+    return finish()
+  }
   if(avenue&&decor&&!bare&&russianTree(tile,avenue,mode,trunk,r,h,rad,gap,tint,leafFan))return finish()
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
-  m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
+  m.beam(trunk(.7),trunk(rounded?.927:1),rad*.46,bark,T.bark,5,.021)
   if(stand){
     pineFoot(tile,p,y,r,rad,bark)
     pineCrown(tile,trunk,r,h,rad,gap,bark)
@@ -190,7 +208,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
   // The broad crown fills in at the shoulder. Conifers keep a low tier
   // and narrow towards the leader. Keep the random stream common with
   // standing timber so forage and nearby props keep the same identities.
-  const floor=y+.088*h,top=y+1.096*h
+  const floor=y+(rounded?Math.min(2.21,h*.307):.088*h),top=y+1.096*h
   const count=ever?16:(decor?8:12)
   for(let i=0;i<count;i++){
     const phase=(i+.25)/count
@@ -217,14 +235,17 @@ export function tree(tile,p,id,size,mode='broad',decor=false,bed=false,avenue){
       if(bare){
         for(let k=-1;k<=1;k+=2)n.beam(c,plus(end,[v[0]*.47*k,.52,v[1]*.47*k]),.013,bark,T.bark,3,.003)
       }else{
-        const start=plus(mid,minus(c,mid),ever?-.51:-.38)
-        const colour=scale(tint,r(.802,1.105)*(.715+.34*phase))
-        leafFan(m,start,end,(ever?1.23:1.42)*spread,colour,j*1.02+r(-.5,.5),floor,top)
+        const colour=scale(tint,r(.802,1.105)*(.715+.34*phase)),roll=r(-.5,.5)
+        if(rounded)shireFan(m,mid,end,d,v,spread,j,roll,colour,floor,top)
+        else{
+          const start=plus(mid,minus(c,mid),ever?-.51:-.38)
+          leafFan(m,start,end,(ever?1.23:1.42)*spread,colour,j*1.02+roll,floor,top)
+        }
         if(!decor&&j&&gap>1.16)narrowLeaves(n,c,end,spread,r,tint,floor,top)
       }
     }
   }
-  if(!bare)leafFan(m,trunk(.689),trunk(1.074),Math.min(h*(mode==='cypress'?.102:ever?.175:.307),gap*1.19),tint,r(-1,1),floor,top)
+  if(!bare)leafFan(m,trunk(.689),trunk(1.074),Math.min(h*(mode==='cypress'?.102:ever?.175:rounded?.426:.307),gap*1.19),tint,r(-1,1),floor,top)
   return finish()
 }
 // Let the bark flare from the shaft in a single skirt. Each root has
@@ -453,7 +474,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       const yard=rearYard(f)
       if(yard)(tile.houseYards??=[]).push(yard)
     }
-    if(t.building||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+    if(t.building||f.shire||f.yard||f.abbey||f.ghost||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&(t['elsewhere:village']==='english'||['paved','paving_stones','cobblestone','concrete'].includes(t.surface))
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }
@@ -524,11 +545,17 @@ export function vegetation(tile,treesOnly=null,clumps){
       const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
       if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
       const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
-      const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
+      // Grazed paddocks have only occasional trees in the open. The
+      // tall oaks belong to the hedge lines and are separately mapped.
+      const village=area?.tags['elsewhere:village']==='english'
+      const grazed=village&&area.tags.landuse==='meadow'
+      const green=village&&area.tags.landuse==='grass'
+      const tended=green||grazed||village&&kind==='residential'
+      const density=(grazed?.0022:green?.021:woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
       // A mapped wood can straddle a dry sector and a taiga sector.
       // Keep the survey species on both sides, including in the panorama.
       const conifers=woods&&area?.tags.leaf_type==='needleleaved'
-      const style=needles||conifers?'pine':dry?'bare':'broad'
+      const style=village&&!conifers?(grazed||h%3===1?'shireOak':'shireBroad'):needles||conifers?'pine':dry?'bare':'broad'
       if(treesOnly){
         if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
         continue
@@ -552,6 +579,10 @@ export function vegetation(tile,treesOnly=null,clumps){
         }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28,.87,2,clumps)
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
+      }else if(tended){
+        // Greens are kept mown around the seats and pump. Taller meadow
+        // flowers grow in loose drifts, without dry roadside shrubbery.
+        if(!hard&&choice<(grazed?.068:green?.032:.072))weeds(tile,p,r,r(.157,grazed?.36:.237),r(.53,1.05),2,clumps)
       }else if(!hard&&choice<(woods?.31:park?.144:.084)){
         const sprays=[],visible=bush(tile,p,r,r(.45,1.54),false,null,sprays)
         if(r()<.12&&visible){
@@ -563,7 +594,7 @@ export function vegetation(tile,treesOnly=null,clumps){
       // Keep a sample of unoccupied woodland sites without advancing
       // any of the streams for trees, fruit or the aerial survey.
       if(woods&&choice>=.31&&roll(h,95)<.19)gaps.push({p,h,x,z})
-      if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
+      if(!boulders&&!tended&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
     }
   }
   return gaps
