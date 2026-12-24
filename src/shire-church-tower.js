@@ -160,7 +160,7 @@ export function drawTower(k,hall){
           const span=(.48-.407*t)*s
           for(const i of signs)for(const j of signs){
             const p=k.q(dx+span*i,z+span*j)
-            k.n.box(p,top+bed+(2.466+t*(high-2.466))*s,.146*s,.184*s,.147*s,light,T.slab,k.u)
+            k.n.box(p,k.top+bed+(2.466+t*(high-2.466))*s,.146*s,.184*s,.147*s,light,T.slab,k.u)
           }
         }
       }

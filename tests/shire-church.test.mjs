@@ -106,7 +106,7 @@ function buildWall(C=Batch,mid=15.5,length=31,flip=1,upper=true){
   const glazing={room:f.id,wall:0,u:wall.u,a:[0,0],levels:[interior.holes],rise:wall.dy,y:0}
   hall.openings(tile,hall,wall,interior,stairs,glazing)
   hall.front(tile,f,hall,wall,'St Mary’s, Honeycombe')
-  return {tile,wall,hall,windows,glazing,labels,piers,stairs,...parishBays(hall,wall)}
+  return {tile,wall,hall,windows,glazing,labels,stairs,...parishBays(hall,wall),piers}
 }
 
 test('a six-bay nave has paired lancets, full-height stone mullions and real breakable lights on both floors',()=>{

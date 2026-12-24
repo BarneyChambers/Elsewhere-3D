@@ -22,7 +22,7 @@ export function windowBays({len,front,mid,dw,store,q,u},flues){
   }else if(flues?.length){
     // Keep a full masonry pier below a gable-end stack. The range uses
     // the same hearth centre and can then sit flush to that wall.
-    const a=q(0),v=normal(u),piers=[]
+    const a=q(0,0),v=normal(u),piers=[]
     for(const stack of flues){
       const delta=sub(stack,a),x=dot(delta,u)
       if(Math.abs(dot(delta,v))<1.16&&x>.32&&x<len-.32)piers.push(x)
