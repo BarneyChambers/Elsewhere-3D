@@ -392,6 +392,7 @@ function validate(state,seed,cache){
   checkTree(state,undefined,cache?.depths)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')
+  if(state.swimming!==undefined)check(state.swimming===true,'swimming')
   if(state.nightfall!==undefined)check(state.nightfall===true&&state.mode==='survival'&&seed==='Halcyon','nightfall start')
   if(state.rules!==undefined)check(state.mode==='survival'&&validRules(state.rules),'survival settings')
   check(integer(state.nonce)&&text(state.town),'survivor identity')

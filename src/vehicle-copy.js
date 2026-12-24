@@ -29,8 +29,20 @@ function trapped(space,v,length,width,roof){
   })
 }
 
-const reach=48
+const reach=48,levelTolerance=1.12
 const streets=new Set(['living_street','residential','unclassified','tertiary','secondary','primary'])
+
+// Integrating the new sectors has already settled the car on their terrain.
+// Compare the old running surface with the new one at the contacts checked
+// by moveCar and the hitch. A ford or water beside a parapet is not a drop.
+function missingDeck(space,v,level,front,back=front){
+  if(!Number.isFinite(level))return false
+  for(const x of [0,front,-back]){
+    const p=x?add(v.p,v.u,x):v.p
+    if(space.get(p)&&space.water(p,level)&&level-space.height(p,level)>levelTolerance)return true
+  }
+  return false
+}
 
 // Use the same split junctions, signed lane directions and kerb offsets
 // as traffic. Search both sides of a sector boundary in distance order.
@@ -63,7 +75,7 @@ function candidates(space,origin,front,rear,halfWidth){
   return choices.sort((a,b)=>a.r-b.r||a.p[0]-b.p[0]||a.p[1]-b.p[1])
 }
 
-function landing(g,v,t,body){
+function landing(g,v,t,body,level){
   const s=g.space,offset=sub(exitPoint(v),v.p)
   const doorX=dot(offset,v.u),doorZ=dot(offset,normal(v.u))
   // Reserve room to pull forward and include the entire drawbar and
@@ -75,7 +87,7 @@ function landing(g,v,t,body){
   if(g.partner&&g.partner.ride!==v.id)people.push(g.partner)
   for(const {p,u} of candidates(s,v.p,front,rear,halfWidth)){
     const y=s.height(p)
-    if(!Number.isFinite(y)||Math.abs(y-v.y)>1.12)continue
+    if(!Number.isFinite(y)||Math.abs(y-level)>levelTolerance)continue
     const middle=add(p,u,front-halfLength),side=normal(u)
     if(s.each(middle,Math.hypot(halfLength,halfWidth)+.4,wall=>{
       if(wall.entity===v.id||t&&wall.entity===t.id||wall.y>y+h+.45||wall.y+wall.h<y-.45)return
@@ -105,7 +117,7 @@ function landing(g,v,t,body){
 
 // Called only for a changed-map copy, after the complete starting ring is
 // indexed and before any new checkpoint. Commit the move as one unit.
-export function recoverCopiedCar(g){
+export function recoverCopiedCar(g,previous){
   const v=g.vehicles[g.driving]
   if(!v||isBike(v))return
   // Match moveCar's physical hull here. Reserve the wider deck including
@@ -113,9 +125,13 @@ export function recoverCopiedCar(g){
   const t=linked(g,v),body=footprint(v),tune=carSpec(v),built=commissioned(v)
   const length=built?body.w*.5-.066:tune.halfLength||2.164
   const width=v.tumble?.width||(built?body.d*.5-.066:tune.halfWidth)
-  if(!trapped(g.space,v,length,width,v.tumble?.height||body.h)&&
+  const lost=missingDeck(g.space,v,previous.vehicleY,built?body.w*.5-.37:1.86)||
+    t&&missingDeck(g.space,t,previous.trailerY,1.835,1.827)
+  if(!lost&&!trapped(g.space,v,length,width,v.tumble?.height||body.h)&&
     !(t&&trapped(g.space,t,camper.x,camper.z,camper.roof)))return
-  const target=!v.tumble&&landing(g,v,t,body)
+  // Search at the old deck's elevation. The water can be several metres
+  // below both banks and may have its own unrelated towpath or service road.
+  const target=!v.tumble&&landing(g,v,t,body,lost?previous.vehicleY:v.y)
   if(!target)throw Error('No safe road nearby for this vehicle. Open the original save in its matching game version.')
   const {p,u,y}=target,metres=dist(v.p,p),yaw=heading(u)
   for(const drop of g.drops)if(drop.support===v.id){
@@ -130,7 +146,7 @@ export function recoverCopiedCar(g){
     t.u=v.u.slice();t.yaw=yaw;t.p=add(hitch(v),t.u,-camper.arm);t.modified=true
     settleCaravan(g.space,t,v)
   }
-  g.p=p.slice();g.y=y;g.yaw=yaw;g.velocity=[0,0];g.speed=g.vertical=g.immersion=0
+  g.p=p.slice();g.y=y;g.yaw=yaw;g.velocity=[0,0];g.speed=g.vertical=g.immersion=g.damp=0
   g.room=null;g.air=g.swimming=false
   const a=g.partner
   if(a?.ride===v.id){

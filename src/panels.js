@@ -70,7 +70,7 @@ import {selectedMetro} from './underworld-visits.js'
 import {encounters,needsPursuit,shelterSeconds} from './encounter-visits.js'
 import {outfits} from './survivor.js'
 import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
-import {checkpointName,worldTime} from './save-status.js'
+import {bankChoice,checkpointName,worldTime} from './save-status.js'
 export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
@@ -425,6 +425,8 @@ export function panel(app){
       body=(saved?'<h3>'+identifier(saved.town)+' · '+esc(modes[saved.mode][0])+' · '+worldTime(saved)+'</h3>':'')+
         (app.data.name?'<p class="note save-file">'+identifier(app.data.name)+'</p>':'')+
         '<p>'+esc(note)+'</p>'+
+        (app.data.changed&&bankChoice(saved)?
+          '<label class="testKit"><input id="findBank" type="checkbox" checked> Find a dry bank if my old road is now underwater</label>':'')+
         (app.data.omittedTrail?'<p>The trail pack and its progress stay in the original save. The new copy opens without them.</p>':'')+
         actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
           saved?button('copyRun','Open as a copy','play','primary'):'')

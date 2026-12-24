@@ -9,6 +9,7 @@ import {exitPoint} from './boarding.js'
 import {isBike} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
 import {recoverCopiedCar} from './vehicle-copy.js'
+import {recoverCopyDrops} from './copy-drops.js'
 
 // Walk a bounded grid on the current floor. Crossing a sector boundary
 // requires loaded ground. A door within reach is an ordinary way out,
@@ -72,17 +73,27 @@ function copyStreets(s,origin){
   return targets
 }
 
-function copyLanding(g,room,floor){
+function copyLanding(g,room,floor,bank=false){
   const s=g.space,origin=g.p
   const streets=room||floor?[]:copyStreets(s,origin)
+  // A swimmer's feet are below the waterline. Search from the surface
+  // instead, and require a dry walk back to a public road on this bank.
+  const ref=bank?s.height(origin):g.y
+  if(bank&&!streets.length)return
   const budget={steps:18000}
   let routes=6400,next=0
   for(let i=1;i<=450;i++){
     const p=add(origin,facing(i*2.39996),38*i/450)
-    if(!s.get(p)||s.water(p,g.y)||s.room(p,g.y)!==room||s.publicFloor(p,g.y)?.id!==floor?.id)continue
+    if(!s.get(p)||s.water(p,ref)||s.room(p,ref)!==room||s.publicFloor(p,ref)?.id!==floor?.id)continue
     if(room?.stairs&&inWell(room.stairs,p,.34)||floor?.kind==='roof'&&!roofClear(floor.base,p,.42))continue
-    const y=s.ground(p,g.y)
-    if(!Number.isFinite(y)||Math.abs(y-g.y)>1.12||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
+    const y=s.ground(p,ref)
+    if(!Number.isFinite(y)||Math.abs(y-ref)>(bank?5:1.12)||s.solid(p,y,.42,1.84)||!clearOfPeople(g,p,y))continue
+    // Leave space to turn at the water's edge. Reject a tilted shoreline,
+    // a new overhang or any point inside a building at the actual height.
+    if(bank&&(s.room(p,y)||s.publicFloor(p,y)||s.water(p,y)||directions.some(step=>{
+      const q=add(p,step)
+      return !s.get(q)||s.water(q,y)||Math.abs(s.ground(q,y)-y)>.4
+    })))continue
     if(streets.length){
       const street=streets[next%streets.length]
       // Reserve enough of the fixed search budget for a first route
@@ -107,8 +118,19 @@ function copyLanding(g,room,floor){
 // restoring directions or writing the first checkpoint of a changed map.
 export function checkMapCopy(g,previous){
   if(!previous||g.pilot||g.flight||g.helm||g.support)return
-  if(g.driving)return recoverCopiedCar(g)
-  if(g.swimming)return
+  if(g.driving)return recoverCopiedCar(g,previous)
+  if(g.swimming){
+    if(!previous.findBank)return
+    const landing=copyLanding(g,null,null,true)
+    if(!landing)throw Error('No safe bank with a path to a road nearby. To resume swimming, open the copy again with the dry bank option off.')
+    const origin=g.p
+    g.p=landing.p;g.y=landing.y;g.room=null
+    g.swimming=false;g.immersion=g.damp=0
+    recoverCopyDrops(g,origin,previous.drops)
+    g.navVersion++;g.updateContext()
+    g.message('Map changed · moved '+Math.sqrt(dist2(origin,g.p)).toFixed(1)+' m to a dry bank',6)
+    return
+  }
   const s=g.space,room=s.room(g.p,g.y),floor=s.publicFloor(g.p,g.y)
   // Every occupied multi-storey building records its own floor key. A
   // different key here can put an old pedestrian inside a new building.

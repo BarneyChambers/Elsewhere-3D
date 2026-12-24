@@ -2,16 +2,19 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {streetPatch} from '../Elsewhere/src/traffic-network.js'
+import {World} from '../Elsewhere/src/world.js'
 import {exitPoint} from '../src/boarding.js'
 import {bodyContact,moveCar} from '../src/car-impact.js'
-import {hitch,makeCaravan,socket} from '../src/caravan.js'
-import {add,bounds,centerBox,dist,facing,HALF,line,normal,polygon,rect,turn} from '../src/geo.js'
+import {campSource,hitch,makeCaravan,socket} from '../src/caravan.js'
+import {Game} from '../src/game.js'
+import {add,bounds,centerBox,dist,facing,GRID,HALF,line,normal,polygon,rect,tile,turn} from '../src/geo.js'
 import {loadProblem,startAgain} from '../src/load-control.js'
 import {carSpec} from '../src/range.js'
 import {checkMapCopy} from '../src/recovery.js'
 import {copyStart,validateLocalRun} from '../src/run-session.js'
 import {runId} from '../src/saves.js'
 import {validateSurvivor} from '../src/survivor-save.js'
+import {Land} from '../src/tiles.js'
 import {advanceTow,towLoad} from '../src/tow.js'
 import {flat,world} from './fixture.mjs'
 
@@ -58,6 +61,65 @@ function recover(options,tile,adjacent){
   checkMapCopy(g,options.mapCopy)
   return g
 }
+
+test('a New Road driver in Goldley resumes on the bank with a usable boot, roof load and caravan',()=>{
+  // The previous survey put the middle of an elevated road here. The
+  // replacement Manor Lane is across the sector boundary and 4 m above water.
+  const p=[-2905.1814,-72647.0348],level=151.776
+  const original=driver(p,true)
+  original.seed='Halcyon';original.town='Goldley';original.street='New Road'
+  original.vehicles[car].y=original.caravans[trailer].y=original.partner.y=level
+  original.drops.find(d=>d.id==='drop/test').y+=level
+  const before=structuredClone(original),options=copyStart(original)
+  const land=new Land(new World(original.seed,{cacheScale:.1})),[i,j]=p.map(tile)
+  const g=new Game(original,options)
+  g.integrateRing([[i,j],[i+1,j],[i,j+1],[i+1,j+1]].map(([x,z])=>land.generate(x,z,0,'explore','coarse')))
+  g.readyAtSpawn(true)
+  const v=g.vehicles[car],t=g.caravans[trailer]
+  assert.ok(g.space.water(p,v.y)&&level-v.y>4)
+  checkMapCopy(g,options.mapCopy)
+  assert.equal(g.space.road(v.p).name,'Manor Lane')
+  assert.ok(dist(v.p,p)<=48&&Math.abs(v.y-level)<1)
+  assert.ok(!g.swimming&&!g.damp&&!g.space.water(v.p,v.y)&&!g.space.water(t.p,t.y))
+  assert.deepEqual(g.p,v.p)
+  assert.deepEqual(g.partner.p,v.p)
+  assert.ok(dist(hitch(v),socket(t))<1e-8)
+  const boot=g.bootSource(),side=add(t.p,normal(t.u),1.7)
+  assert.deepEqual(g.cache[boot.id],{water:2})
+  const locker=campSource({p:side,y:t.y,space:g.space,caravans:g.caravans})
+  assert.deepEqual(g.cache[locker.id],{wood:5})
+  const roof=g.drops.find(d=>d.id==='drop/test')
+  assert.ok(roof.support===car&&roof.y>v.y+1&&dist(roof.p,v.p)<.4)
+  assert.deepEqual(g.cache[roof.id],{wood:1})
+  assert.equal(moveCar(g,v,v.u,add(v.p,v.u,.3),carSpec(v)),true)
+  assert.deepEqual(original,before)
+})
+
+test('a removed deck under just the trailer moves the combination to a dry lane',()=>{
+  const original=driver([0,0],true),d=flat()
+  // Lower only the rows under the caravan, keeping both the car and lane dry.
+  const row=z=>(GRID/2+z*GRID/(2*HALF))*(GRID+1)
+  d.heights.fill(-4,row(4),row(10))
+  d.features.push(lane(),polygon('brook',rect([0,6],[1,0],40,4),{natural:'water'}))
+  const g=recover(copyStart(original),d),v=g.vehicles[car],t=g.caravans[trailer]
+  assert.ok(!g.space.water(original.p)&&g.space.water(original.caravans[trailer].p))
+  assert.ok(dist(v.p,[0,20])<2&&dist(hitch(v),socket(t))<1e-8)
+})
+
+test('a shallow ford stays put and the lower river level cannot stand in for a missing road',()=>{
+  const bank=()=>{
+    const d=flat()
+    d.features.push(lane(),polygon('river',rect([0,0],[1,0],12,10),{natural:'water'}))
+    return d
+  }
+  const original=driver()
+  original.vehicles[car].y=.35
+  assert.deepEqual(recover(copyStart(original),bank()).p,original.p)
+  original.vehicles[car].y=4.2
+  const before=structuredClone(original)
+  assert.throws(()=>recover(copyStart(original),bank()),/No safe road.*original save/)
+  assert.deepEqual(original,before)
+})
 
 test('a changed map can trap a driver inside a house without a single wall contact',()=>{
   const original=driver(),before=structuredClone(original)

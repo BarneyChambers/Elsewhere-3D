@@ -56,6 +56,9 @@ export function survivorSnapshot(g,encodeInfected=infectedSnapshot){
   }
   // Mid-animation saves resume on solid ground, clear of the obstacle.
   if(g.vault)state.p=(g.vault.progress>.56?g.vault.land:g.vault.start).slice()
+  // A swimmer can have a street address under a bridge. A future map copy
+  // must not mistake that address for a missing road beneath their feet.
+  if(g.swimming&&!g.driving&&!g.pilot&&!g.helm&&!g.flight&&!g.support)state.swimming=true
   if(g.support)state.support=g.support
   if(g.vault?.support&&g.vault.progress>.56)state.support=g.vault.support
   if(g.descent){
