@@ -16,6 +16,12 @@ Cottages follow the oldest lane and keep their lot numbers. Look for open gates,
 
 For the source of the [six arrivals](../src/district-visits.js), follow the streets in the standalone atlas with the same seed and coordinates. [The village tests](../tests/shire-village.test.mjs) compare the street plan to the game, including working doors, broken casements and harvests. [The bridge checks](../tests/shire-bridge.test.mjs) cover the road deck and swimming clearance.
 
+At Goldley, follow Church Lane over the brook. Manor Lane joins it on the east bank beyond the three limestone arches. Elsewhere a pair of lanes may share a crossing and fork on the far side. A through road can also have a side lane on each bank.
+
+**Returning to an earlier map**
+
+Keep the matching game file with your exported save. In **Saved games**, open a local run as a copy. If the old road is underwater, leave **Find a dry bank** checked. Clear it if the original run was in the water and you want to keep swimming. The copy can use the new height of a surviving bridge or look for a safe approach to a moved crossing. Drivers need space for the whole vehicle, including a hitched caravan. If the game cannot find a safe position, reopen the original run with its matching build. [Crossing recovery tests](../tests/crossing-copy.test.mjs) cover these changes.
+
 ## Geomorphology
 
 Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.

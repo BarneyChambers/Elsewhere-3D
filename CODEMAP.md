@@ -373,8 +373,8 @@ Unpack the inline payloads, claim a save slot or start a separate copy. Validate
 - **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [recovery](src/recovery.js) · [game-pointer](src/game-pointer.js) · [play clock](src/play-clock.js) · [load control](src/load-control.js) · [saves](src/saves.js) · [location](src/location.js) · [studio links](src/studio-links.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
 - **Source** [save menu](src/save-menu.js) · [survivor snapshot](src/survivor-snapshot.js) · [browser actions](src/browser-actions.js) · [run-session](src/run-session.js) · [save status](src/save-status.js) · [survivor-save](src/survivor-save.js) · [session-state](src/session-state.js)
 - **Source** [world rules](src/world-rules.js)
-- **Source** [changed-map vehicle recovery](src/vehicle-copy.js) · [deck supplies](src/copy-drops.js)
-- **Tests** [map copy landings](tests/map-copy.test.mjs) · [vehicle recovery](tests/vehicle-copy.test.mjs) · [loose supplies](tests/copy-drops.test.mjs)
+- **Source** [changed-map vehicle recovery](src/vehicle-copy.js) · [bridge approaches](src/copy-crossing.js) · [deck supplies](src/copy-drops.js)
+- **Tests** [map copy landings](tests/map-copy.test.mjs) · [changed river decks](tests/crossing-copy.test.mjs) · [vehicle recovery](tests/vehicle-copy.test.mjs) · [loose supplies](tests/copy-drops.test.mjs)
 - **Tests** [gameplay](tests/gameplay.test.mjs) · [studio links](tests/studio-links.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [play clock](tests/play-clock.test.mjs) · [load control](tests/load-control.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [save status](tests/save-status.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [save menu](tests/save-menu.test.mjs) · [runtime](tests/runtime.test.mjs) · [browser actions](tests/browser-actions.test.mjs) · [failure panel](tests/failure-panel.test.mjs)
 
 ### Private multiplayer

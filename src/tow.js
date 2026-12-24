@@ -35,15 +35,15 @@ function traversable(space,t,puller,setup=false,driver){
   let missing
   for(const p of ps){
     if(!space.get(p))missing=p
-    else if(space.water(p))return false
+    else if(space.water(p,t.y))return false
   }
   if(missing){
     if(driver)driver.waitingTerrain=missing
     return false
   }
   if(!setup)return true
-  if(space.room(t.p)||space.water(t.p)||hit(space,t,puller,.153))return false
-  const heights=ps.map(p=>space.height(p))
+  if(space.room(t.p,t.y)||space.water(t.p,t.y)||hit(space,t,puller,.153))return false
+  const heights=ps.map(p=>space.height(p,t.y))
   if(Math.max(...heights)-Math.min(...heights)>1.01)return false
   return space.cast(add(t.p,t.u,1.84),t.y+.437,add(t.p,t.u,3.11),t.y+.437,.139,t.id)>.988
 }
@@ -51,7 +51,7 @@ export function vacantHitch(g,v){
   if(isBike(v)||!parked(v)||v.tow)return false
   const t=makeCaravan(v,'preview')
   if(!g.space.get(t.p))return false
-  t.y=g.space.height(t.p)
+  t.y=g.space.height(t.p,v.y)
   return traversable(g.space,t,v.id,true)&&
     (g.driving===v.id||!insideCaravan(t,g.p,.45))&&
     !(g.partner?.p&&!g.partner.ride&&insideCaravan(t,g.partner.p,.43))&&

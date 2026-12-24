@@ -24,7 +24,8 @@ export function saveReference(record,short=false){
 // alongside it. Give those players a choice on the changed-map screen.
 export function bankChoice(s){
   return !!(s&&typeof s.street==='string'&&s.street.trim()&&!s.swimming&&
-    !s.floor&&!s.support&&!s.flight&&!s.pilot&&!s.helm&&!s.driving)
+    (!s.floor||typeof s.floor.id==='string'&&/\/bridge\/\d+$/.test(s.floor.id)&&Number.isFinite(s.floor.y))&&
+    !s.support&&!s.flight&&!s.pilot&&!s.helm&&!s.driving)
 }
 
 export function checkpointName(record){
