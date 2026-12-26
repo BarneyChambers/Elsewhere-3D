@@ -500,6 +500,15 @@ export function openReach(g,z,p,ground,target,ignore){
     g.space.cast(p,ground+heightOf(z),target.p,target.y+(low?.31:1),.065,ignore)>.99
 }
 
+// A newly arrived crew member can physically get between the planted
+// arm and its original target. Check only at contact. Keep the swing
+// committed and never transfer damage to the person blocking its path.
+function crewInWay(g,z,ground,target,other){
+  return other&&other!==target&&other.health!==0&&Math.abs(ground-other.y)<.86&&
+    dist2(z.p,other.p)<dist2(z.p,target.p)&&segDist2(other.p,z.p,target.p)<.24**2&&
+    openReach(g,z,z.p,ground,other)
+}
+
 function assignTarget(z,seat){
   if(z.targetSeat&&z.targetSeat!==seat){
     if(z.attack>0){z.attack=0;z.wait=Math.max(z.wait,.24)}
@@ -1929,7 +1938,8 @@ export class Horde{
         if(same)speed*=z.attack>plantAt?.16:z.attack>recoverAt?0:.14
         const touch=same&&swing>1-reachContact&&z.attack<=1-reachContact
         if(touch&&z.onFriend){
-          if(other&&swipeReaches(z,ground,friend,close?1.055:1.285)){
+          const across=friend===companion?visitor:friend===visitor?companion:null
+          if(other&&swipeReaches(z,ground,friend,close?1.055:1.285)&&!crewInWay(g,z,ground,friend,across)){
             if(friend===visitor)g.coopWorld.bite(z.id)
             else if(friend===victim)g.raids.hurt(friend,close?12:21,{infected:true,from:z.p})
             else wound(g,friend)

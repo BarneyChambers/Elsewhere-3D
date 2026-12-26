@@ -198,6 +198,23 @@ test('a lunge cannot switch between a companion and a newly arrived guest',()=>{
   }
 })
 
+test('only a crew member crossing the planted arm at contact can screen the original target',()=>{
+  for(const mode of ['crossing','aside','behind','upstairs','cleared']){
+    const {g,z}=scene(),a=g.partner=ally()
+    run(g)
+    assert.equal(z.attack,1)
+    const {host}=visitor(g,[.75,0])
+    if(mode==='aside')host.update(.13,{p:[.75,.45],y:0})
+    if(mode==='behind')host.update(.13,{p:[1.52,0],y:0})
+    if(mode==='upstairs')host.update(.13,{p:[.75,0],y:3.1})
+    g.horde.sense(z,4,g)
+    if(mode==='cleared'){run(g,5);host.stale()}
+    run(g,16)
+    assert.equal(a.health,mode==='crossing'?100:86,mode)
+    assert.equal(host.bitten,null,mode)
+  }
+})
+
 test('a guest pose can refresh during a swing, a replaced seat cannot inherit it',()=>{
   for(const reconnect of [false,true]){
     const {g,z}=scene(),{host}=visitor(g)
